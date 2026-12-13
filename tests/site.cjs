@@ -129,6 +129,9 @@ async function main(){
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
   await page.goto(url.href);
   await verifyDownloads(page,url);
+  const interaction=require('./playground.cjs');
+  await interaction.pointer(page);
+  await interaction.touch(b,url,errors);
   await preview(page);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
