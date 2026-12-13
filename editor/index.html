@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -58,10 +58,16 @@
 <script defer src="duel-controls.js"></script>
 <script defer src="comparison.js"></script>
 <script defer src="updater.js"></script>
+<script defer src="desktop.js"></script>
 <script defer src="export.js"></script>
 <script defer src="variants.js"></script>
 <script defer src="pose-library.js"></script>
 <script defer src="model-controls.js"></script>
+<script defer src="library.js"></script>
+<script defer src="assets/ideas.js"></script>
+<script defer src="ideas.js"></script>
+<script defer src="pen.js"></script>
+<script defer src="advanced.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
@@ -70,7 +76,7 @@
   <button data-action="templates" aria-current="page" title="免费测试版"><i data-icon="image"></i>视频封面<span class="beta">测试版</span></button>
   <button data-action="skin"><i data-icon="user"></i>皮肤</button>
   <button data-action="pack"><i data-icon="paint"></i>材质包</button>
-  <button data-action="elements"><i data-icon="box"></i>素材库</button>
+  <button data-action="vault"><i data-icon="box"></i>素材库</button>
  </nav>
  <div class="fill"></div>
  <span class="localflag">免费开源</span><button data-action="update" class="flat update-check"><i data-icon="redo"></i>检查更新</button>
@@ -84,6 +90,7 @@
  <div class="fill"></div>
  <button class="icon" id="undo" data-action="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled><i data-icon="undo"></i></button>
  <button class="icon" id="redo" data-action="redo" title="重做 Ctrl+Y" aria-label="重做" disabled><i data-icon="redo"></i></button>
+ <button data-action="advanced" id="advanced" title="钢笔蒙版、曲线与边缘羽化"><i data-icon="pen"></i>进阶设置</button>
  <button data-action="project" id="project"><i data-icon="save"></i>工程<i data-icon="down"></i></button>
  <button class="primary" data-action="export"><i data-icon="export"></i>导出封面</button>
 </div>
@@ -98,6 +105,7 @@
    <div class="cap">
     <button class="icon" id="expand-left" data-action="fold-left" aria-label="展开左栏" title="展开左栏"><i data-icon="next"></i></button>
     <i data-icon="screen"></i><strong>预览</strong><span class="subtle pixel-size">16∶9</span><span class="fill"></span>
+    <button hidden class="flat" id="reframe" data-action="reframe" title="保留当前镜头与光影，重新取景"><i data-icon="camera"></i>重新取景</button>
     <button class="flat source-info" id="source" data-action="source" title="查看作者与原视频，导入离线原图">来源</button>
     <button id="compare" class="flat" data-action="compare" aria-pressed="false"><i data-icon="split"></i>原封面</button>
     <button data-action="mini" id="mini" aria-pressed="false" class="flat"><i data-icon="phone"></i>缩略图</button>

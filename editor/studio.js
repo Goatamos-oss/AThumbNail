@@ -19,6 +19,7 @@ function title(){
  $('source').hidden=!ref;$('compare').disabled=!ref||A.compareBusy;
  if(ref){$('source').textContent=ref.creator+' · '+ref.id+' ↗';$('source').title=ref.title+' · 作者、原视频与离线原图'}
  const t=A.s.background;
+ $('reframe').hidden=!A.canReframe(t);
  const p=C.plateByRef[t.ref];
  notice(original?'拖动分隔线看差异 · Esc 返回编辑':A.right==='look'?'实时预览 · 调整光源、渲染和氛围':mini?'160 × 90 · 检查缩略图可读性':clean?'仅查看背景 · 点击山形图标返回':A.step==='templates'?'模板已拆分 · 选择画面内容开始编辑':A.step==='backgrounds'&&p?p.hint:'实时预览 · 拖动对象，方向键微调');
 }
@@ -149,6 +150,7 @@ function select(uid,changeStep=true){
  }
  if(before!==A.selection){A.joint='head';A.category=''}
 }
+A.selectObject=select;
 function fold(which){page.dataset.fold=which}
 function goto(step,tab){
  editView();A.right='object';
@@ -331,9 +333,9 @@ A.addLabel=layer=>{
  },false);
  page.classList.remove('no-right');fold('properties');
 };
-function label(id,bind=false){
+function label(id,bind=false,extra={}){
  const f=C.byLabel[id];if(!f)return;
- const layer=C.labelLayer(id);
+ const layer=C.labelLayer(id,extra);
  if(id==='platform'){
   A.showGuides=true;
   const a=A.actor();
@@ -356,7 +358,9 @@ function label(id,bind=false){
  }
  if(bind&&A.actor())layer.text=A.actor().player||'Player';
  A.addLabel(layer);
+ A.rememberElement(id==='resource-icon'?layer.resource:id);
 }
+A.placeLabel=label;
 function deleteObject(){
  const {kind,obj}=A.selected(),s=A.s;
  if(kind==='bg')return;
@@ -400,7 +404,7 @@ const changeOrder=dir=>A.change(()=>{
  if(index>=0&&to>=0&&to<items.length)[items[index],items[to]]=[items[to],items[index]];
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
-const actions={...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+const actions={...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
  templates:()=>goto('templates'),elements:()=>goto('elements'),skin:()=>goto('actors','skin'),gear:()=>goto('actors','gear'),action:()=>goto('actors','pose'),step:goto,next,look,reset,
  library:()=>fold('library'),properties:()=>{A.right='object';fold('properties');A.inspector()},
  'fold-left':()=>page.classList.toggle('no-left'),'fold-right':()=>page.classList.toggle('no-right'),
@@ -610,6 +614,8 @@ function completeEdit(){
  if(key.startsWith('joint.')||key.startsWith('a.'))A.previews($('choices'));
  if(key==='a.name')$('properties').querySelector('.object-head b').textContent=A.actor().name;
 }
+A.canOpenProject=()=>A.s&&!replacing&&!drag&&!document.querySelector('dialog[open]')&&$('busy').hidden;
+A.finishEdit=completeEdit;
 function dispatch(action,arg=''){
  try{
   completeEdit();
@@ -841,7 +847,22 @@ async function start(version=C.local.defaultVersion){
   let draft=null;
   try{draft=await C.draft()}catch{/* Use project files if browser storage is disabled. */}
   A.previous=draft;
-  if(!requested&&draft?.project){  // A direct template link starts a new editable draft.
+  let issue=null;
+  if(A.desktop){
+   const preset=C.pack;
+   try{
+    const opened=await A.desktop.initial();
+    if(opened){
+     // A file opened from Explorer takes priority. Keep the last draft
+     // available until the user actually changes the imported project.
+     await A.replace(await C.restore(opened));saved('工程已打开');
+    }
+   }catch(e){
+    issue=e;
+    if(C.pack!==preset)await C.selectPack(preset.version,preset.custom);
+   }
+  }
+  if(!A.s&&!requested&&draft?.project){  // A direct template link starts a new editable draft.
    try{
     await A.replace(await C.restore(draft));saved('已恢复草稿');
    }catch{A.toast('无法恢复草稿，可以从工程文件继续',true)}
@@ -849,7 +870,9 @@ async function start(version=C.local.defaultVersion){
   if(!A.s){const next=C.template(requested);await C.preferLocalModels(next);await A.replace(next);saved('本地编辑')}
   if(C.vanilla.missing().length)A.toast('部分玩家皮肤未载入，暂用原版角色。可在「人物 → 皮肤」中重试。',true);
   else if(!C.vanilla.storage)A.toast('本机缓存不可用，下次打开需要重新获取 Vanilla。',true);
-  if(!C.local.plates.length)goto('backgrounds')
+  if(!C.local.plates.length)goto('backgrounds');
+  if(issue)A.warn(issue);
+  A.desktop?.ready();
  }finally{A.busy('')}
 }
 function recover(error){

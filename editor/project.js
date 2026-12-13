@@ -33,7 +33,7 @@ C.exportCanvas=(state,bg,width,part='cover',paint)=>{
   if(!state.army.show)throw Error('请先显示人群');
   const g=canvas.getContext('2d'),k=width/1280,p=C.framedPlate(state.background);
   const grid=C.crowd(state.army,C.lightFor(state.light),Math.max(.48,k),p?.ref,state.actors,false);
-  g.save();g.scale(k,k);C.clipMask(g,state.army.mask);g.drawImage(grid,0,0,1280,720);g.restore();
+  g.save();g.scale(k,k);C.paintMasked(g,state.army.mask,ctx=>ctx.drawImage(grid,0,0,1280,720));g.restore();
  }else if(part==='people'){
   const s={...state,labels:[],fx:[],army:{...state.army,show:false},light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
   const g=canvas.getContext('2d');
@@ -103,11 +103,21 @@ function validate(s){
  for(const v of [...s.actors,...s.labels,s.army])if(v?.canvasLocked!=null)check(typeof v.canvasLocked==='boolean');
  for(const obj of [...s.actors,s.army,...s.labels]){
   const m=obj?.mask;if(m==null)continue;
-  check(['edge','polygon'].includes(m.mode)&&typeof m.enabled==='boolean'&&typeof m.invert==='boolean','蒙版格式有误');
-  check(Array.isArray(m.points)&&m.points.length>=(m.mode==='polygon'?3:2)&&m.points.length<=96,'蒙版点数无效');
-  for(const [i,p] of m.points.entries()){
-   check(Array.isArray(p)&&p.length===2&&range(p[0],0,1280)&&range(p[1],0,720),'蒙版坐标无效');
-   if(m.mode==='edge'&&i)check(p[0]>=m.points[i-1][0]);
+  check(['edge','polygon','pen'].includes(m.mode)&&typeof m.enabled==='boolean'&&typeof m.invert==='boolean','蒙版格式有误');
+  if(m.feather!=null)check(range(m.feather,0,48),'羽化范围无效');
+  if(m.parts!=null)check(m.mode==='pen'&&Array.isArray(m.parts)&&m.parts.length<12,'蒙版路径过多');
+  let total=0;
+  for(const part of [m,...(m.parts||[])]){
+   check(Array.isArray(part?.points)&&part.points.length>=(m.mode==='edge'?2:3)&&part.points.length<=(m.mode==='pen'?100:96),'蒙版点数无效');
+   total+=part.points.length;check(total<=256,'请减少蒙版锚点');
+   if(m.mode==='pen'){
+    check(Array.isArray(part.handles)&&part.handles.length===part.points.length,'钢笔控制柄数量不符');
+    for(const h of part.handles)check(Array.isArray(h)&&h.length===4&&h.every(v=>range(v,-1600,1600)),'钢笔控制柄无效');
+   }
+   for(const [i,p] of part.points.entries()){
+    check(Array.isArray(p)&&p.length===2&&range(p[0],0,1280)&&range(p[1],0,720),'蒙版坐标无效');
+    if(m.mode==='edge'&&i)check(p[0]>=part.points[i-1][0]);
+   }
   }
  }
  for(const a of s.actors){
@@ -157,6 +167,16 @@ function validate(s){
   }
   else{
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&typeof l.file==='string'&&l.file.startsWith('file-'),'所选工程的元素版本不可用');
+   if(C.byLabel[l.id]?.type==='name'){
+    for(const [k,limit] of [['prefix',12],['sender',24],['suffix',12]])if(l[k]!=null)check(typeof l[k]==='string'&&l[k].length<=limit);
+    if(l.badgeColor!=null)check(color(l.badgeColor));
+    for(const k of ['shine','pixelBold'])if(l[k]!=null)check(typeof l[k]==='boolean');
+   }
+   if(C.byLabel[l.id]?.type==='title'){
+    if(l.style!=null)check(Object.hasOwn(C.titleStyles,l.style)&&typeof l.style==='string');
+    if(l.bottom!=null)check(color(l.bottom));limits(l,{depth:[0,24]});
+   }
+   if(l.id==='resource-icon')check(typeof l.resource==='string'&&C.resourcePattern.test(l.resource),'无效的物品图标');
    if(l.id==='platform'){
     check(C.platformBlocks.includes(l.block)&&typeof l.bind==='string');
     for(const [k,n] of Object.entries(C.platformLimits))check(Number.isInteger(l[k])&&range(l[k],1,n));

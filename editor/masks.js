@@ -3,21 +3,61 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,bar,line,note}=A;
-const valid=m=>!!m&&m.points?.length>=(m.mode==='polygon'?3:2);
+const valid=m=>!!m&&m.points?.length>=(m.mode==='edge'||m.mode==='line'?2:3);
 const hiddenShape=m=>{
  const p=m.points;
  if(m.mode==='polygon')return p;
  return [[-4096,p[0][1]],...p,[5376,p.at(-1)[1]],[5376,4816],[-4096,4816]];
 };
+function contour(path,part,closed=true){
+ const pts=part.points,t=part.handles;
+ if(!pts?.length)return;
+ path.moveTo(...pts[0]);
+ for(let i=1;i<(closed?pts.length+1:pts.length);i++){
+  const j=i%pts.length,a=pts[i-1],b=pts[j],u=t?.[i-1],v=t?.[j];
+  if(u&&v&&(u[2]||u[3]||v[0]||v[1]))path.bezierCurveTo(a[0]+u[2],a[1]+u[3],b[0]+v[0],b[1]+v[1],...b);
+  else path.lineTo(...b);
+ }
+ if(closed)path.closePath();
+}
+C.maskContour=contour;
+function maskPath(m,outside=false){
+ const path=new Path2D();
+ if(outside)path.rect(-5000,-5000,12000,12000);
+ if(m.mode==='pen'){
+  contour(path,m);
+  for(const part of m.parts||[])contour(path,part);
+ }else contour(path,{points:hiddenShape(m)});
+ return path;
+}
 C.clipMask=(g,m)=>{
- if(!valid(m)||m.enabled===false)return;
- g.beginPath();
- if(!m.invert)g.rect(-5000,-5000,12000,12000);
- const loop=hiddenShape(m);g.moveTo(...loop[0]);
- for(const p of loop.slice(1))g.lineTo(...p);
- g.closePath();g.clip('evenodd');
+ if(valid(m)&&m.enabled!==false)g.clip(maskPath(m,!m.invert),'evenodd');
 };
-C.maskedAt=(m,x,y)=>valid(m)&&m.enabled!==false&&C.pointInPolygon(hiddenShape(m),x,y)!==!!m.invert;
+// Isolate only layers with a soft boundary. Filter alpha in output pixels
+// and draw through the original context to preserve clipping (e.g. PvP).
+C.paintMasked=(g,m,draw)=>{
+ if(!valid(m)||m.enabled===false){draw(g);return}
+ if(!(m.feather>0)){
+  g.save();C.clipMask(g,m);draw(g);g.restore();return;
+ }
+ const {width:w,height:h}=g.canvas,transform=g.getTransform();
+ const image=C.canvas(w,h),part=image.getContext('2d');
+ part.setTransform(transform);
+ part.save();draw(part);part.restore();
+ part.globalCompositeOperation='destination-out';
+ // Blurring a transparent hole with destination-out also preserves alpha
+ // outside the path when it crosses the edges of a cropped label export.
+ part.filter='blur('+Math.min(128,m.feather*Math.hypot(transform.a,transform.b))+'px)';
+ part.fillStyle='#000';part.fill(maskPath(m,!!m.invert),'evenodd');
+ g.save();g.resetTransform();g.drawImage(image,0,0);g.restore();
+ image.width=image.height=1;
+};
+let tester;
+C.maskedAt=(m,x,y)=>{
+ if(!valid(m)||m.enabled===false)return false;
+ const inside=m.mode==='pen'?(tester??=C.canvas(1).getContext('2d')).isPointInPath(maskPath(m),x,y,'evenodd'):C.pointInPolygon(hiddenShape(m),x,y);
+ return inside!==!!m.invert;
+};
 const active=()=>A.maskTool?.uid===A.selection&&A.right==='object'?A.maskTool:null;
 const modes=[['line','水平线'],['edge','沿边描点'],['polygon','多边形']];
 const stop=()=>{A.maskTool=null;$('surface').classList.remove('masking')};
@@ -52,7 +92,7 @@ function removeLast(){
 A.maskActions={
  'mask-line':()=>start('line'),
  'mask-mode':start,
- 'mask-edit':()=>start('edit'),
+ 'mask-edit':()=>A.selected().obj.mask?.mode==='pen'?A.advancedActions.advanced():start('edit'),
  'mask-finish':finish,
  'mask-cancel':()=>{stop();refresh()},
  'mask-back':removeLast,
@@ -62,7 +102,8 @@ A.maskActions={
 };
 A.maskPanel=(obj,actor=false)=>{
  const d=active(),m=obj.mask;
- if(!d&&!m)return actor?'':btn('mask-line','蒙版遮挡','layers','','wide');
+ if(!d&&m?.mode==='pen')return '<div class="mask-panel">'+line(btn('advanced','钢笔蒙版','pen'),btn('mask-show',m.enabled===false?'启用':'停用'),btn('mask-flip',m.invert?'取消反选':'反选'),btn('mask-clear','删除','trash'))+'</div>';
+ if(!d&&!m)return actor?'':line(btn('mask-line','蒙版遮挡','layers'),btn('advanced','钢笔','pen'));
  const editing=d?.mode==='edit';
  const mode=d&&!editing?d.mode:null;
  const caption=mode==='line'?'在画面上点墙沿，下方自动隐藏。':mode==='edge'?'沿边缘从左向右点选，隐藏折线下方。':mode==='polygon'?'沿遮挡物轮廓点选，完成后隐藏内部。':editing?'拖动蓝点调整。按 Enter 收起控制点。':'蒙版固定在画面上，移动对象可改变露出范围。';

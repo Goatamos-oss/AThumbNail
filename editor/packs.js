@@ -134,6 +134,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  await Promise.all([...always,'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
+ C.addStatusIcons?.(candidate.names);
  C.paletteItems=candidate.names.filter(n=>n.startsWith('item/')&&(!/_(\d\d|in_hand|pulling_\d|cast)$/.test(n)||/^(item\/(clock|compass|recovery_compass)_16)$/.test(n))&&!n.endsWith('_model')&&!n.endsWith('_overlay'));
  if(candidate.src('entity/shield/shield_base_nopattern'))C.paletteItems.unshift('item/shield');
  overlaid.clear();handTiles.clear();C.resetRigCache();C.resetCrowdCache?.();

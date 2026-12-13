@@ -4,6 +4,8 @@ const C=window.CoverStudio;
 const paths={
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
  unlock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3',
+ type:'M4 8V4h16v4M12 4v16m-4 0h8',heart:'M12 20 3 11a5.5 5.5 0 0 1 9-7 5.5 5.5 0 0 1 9 7Z',clock:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 6v6l4 2',
+ pen:'M3 21l4-15 8 3 3 8-15 4Zm0 0 7-7m2-3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm3-2 3-4 3 3-3 4',
  star:'M12 2.6 15 9l7 .9-5.1 5 .9 7-5.8-3.4-6 3.4 1-7-5-5L9 9Z',
  film:'M3 3h18v18H3zM7 3v18M17 3v18M3 8h4m10 0h4M3 16h4m10 0h4M7 12h10',
  user:'M15.8 7.5a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 1 1 7.6 0M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2',
@@ -68,7 +70,7 @@ A.selected=()=>{
  if(A.selection==='bg')return {kind:'bg',obj:s.background,name:'背景'};
  if(A.selection==='army')return {kind:'army',obj:s.army,name:'人群'};
  const a=s.actors.find(a=>a.id===A.selection);if(a)return {kind:'actor',obj:a,name:a.name};
- const label=s.labels.find(d=>d.uid===A.selection);if(label)return {kind:'label',obj:label,name:C.byLabel[label.id]?.name||'自定义元素'};
+ const label=s.labels.find(d=>d.uid===A.selection);if(label)return {kind:'label',obj:label,name:C.elementName(label)||'自定义元素'};
  return {kind:'bg',obj:s.background,name:'背景'};
 };
 // A linked stand and its actor share a drag handle. Selecting either one
@@ -167,7 +169,9 @@ A.library=()=>{
  let html='';
  if(st==='templates')html=search('搜作者、标题、题材或编号',A.query)+'<div class="template-filter">'+bar('template-group',[['','全部'],...C.templateGroups.map(n=>[n,n])],A.category)+'</div>'+A.templateTools();
  if(st==='backgrounds'){
-  html=line(btn('world','存档取景','camera','','primary'),btn('image','导入图片','image'))+bar('bg-group',[['plates','背景库'],['buildings','建筑存档'],['scenes','自然地形']],A.bgGroup);
+  const resume=A.canReframe(s.background);
+  html=(resume?line(btn('reframe','重新取景','camera','','primary')):'')+
+   line(btn('world',resume?'换存档':'存档取景','camera','',resume?'':'primary'),btn('image','导入图片','image'))+bar('bg-group',[['plates','背景库'],['buildings','建筑存档'],['scenes','自然地形']],A.bgGroup);
   html+=search('搜索背景或建筑',A.query);
  }
  if(st==='actors'){
@@ -178,7 +182,7 @@ A.library=()=>{
   else html+=bar('army-tab',[['shape','队形'],['skin','队员皮肤'],['pose','动作']],A.armyTab);
   if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
  }
- if(st==='elements')html=search('搜站脚平台、爱心、箭头、名牌…',A.query)+
+ if(st==='elements')html=btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search('搜站脚平台、爱心、箭头、名牌…',A.query)+
   line(choose('元素分类',{...groupList(C.labels,'常用元素'),'*':'全部元素'},A.category,'category'),btn('image-label','导入','plus'));
  $('filter').innerHTML=html;A.choices();
 };
@@ -276,7 +280,7 @@ A.choices=()=>{
  if(st==='elements'){
   const hot=['platform','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
   const all=!!q||!!A.category;
-  const arr=all?filtered(C.labels):hot.map(k=>C.byLabel[k]).filter(Boolean);
+  const arr=all?C.findElements(C.labels,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
   html=section(all?arr.length+' 个元素':'常用 · '+C.labels.length+' 个元素',all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
   html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
   if(!arr.length)html+=blank('找不到这个元素，试试编号或分类');
@@ -463,7 +467,7 @@ A.objectPanel=()=>{
    line(btn('image','导入图片','image'),btn('world','存档取景','camera'))+
    (plate?line(btn('align-all','按背景重排人物','focus')):'')+
    (plate?line(btn('plate-save','保存背景','download',plate.ref),plate.building?btn('structure','重新取景','camera',plate.building):''):'')+
-   (d.kind==='scene'||d.kind==='world'&&A.worldData?.frames?.has(d.file)?line(btn('reframe','重新取景','camera')):''),true,'mountain');
+   (A.canReframe(d)?line(btn('reframe','重新取景','camera')):''),true,'mountain');
   html+=details('画面',slide('背景大小 (%)','b.zoom',100,250)+slide('水平偏移','b.dx',-960,960)+slide('垂直偏移','b.dy',-540,540)+
     slide('背景亮度 (%)','b.brightness',20,170)+slide('背景饱和度 (%)','b.saturation',0,170)+slide('细节清晰度 (%)','b.detail',0,100)+slide('背景虚化','b.blur',0,24));
   html+=details('背景夜色',slide('夜色强度 (%)','b.night',0,100)+color('天光颜色','b.skyColor','#f8103a')+slide('天光横向位置','b.skyX',0,1280),!!d.night,'sun');
@@ -492,7 +496,14 @@ A.objectPanel=()=>{
   const f=C.byLabel[d.id],editable=f?.type;
   let prop='';
   if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
+  if(d.prefix!=null)prop+=textField('头衔','o.prefix',12)+color('头衔底色','o.badgeColor');
+  if(d.sender!=null)prop+=textField('发送者','o.sender',24);
+  else if(d.suffix!=null)prop+=textField('分数','o.suffix',12);
   if(['title','name','arrow','mark','callout'].includes(editable))prop+=color('颜色','o.color');
+  if(editable==='title'){
+   prop+=select('标题字形','o.style',C.titleStyles,'classic');
+   if(d.style&&d.style!=='classic')prop+=color('渐变底色','o.bottom',d.color)+slide('立体厚度','o.depth',0,24);
+  }
   if(d.bracket)prop+=color('方括号','o.bracket');
   if(d.id==='floating-crystal'){
    prop+=slide('旋转进度 (°)','o.crystalPhase',0,360)+slide('朝向 (°)','o.crystalYaw',0,360)+
@@ -520,7 +531,7 @@ A.objectPanel=()=>{
    if(!['mob-magma','mob-bee','mob-ghast','mob-happy-ghast','mob-squid'].includes(d.id))prop+=slide('转头 (°)','o.headTurn',-95,95)+slide('抬头与低头 (°)','o.headNod',-65,65);
    prop+=slide('亮度 (%)','o.exposure',20,200)+slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100);
   }
-  if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
+  if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('像素加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
   if(['title','mark','arrow'].includes(editable)){
    if(editable!=='mark')prop+=color('边线颜色','o.edge');
    prop+=slide('边线宽度','o.border',0,45);
@@ -586,7 +597,7 @@ A.track=()=>{
  $('add-army').hidden=s.army.show;
  if(s.army.show||A.selection==='army')items.push(chip('army','army','人群',true,s.army.show));
  for(const a of s.actors)items.push(chip(a.id,'actor',a.name,true,a.visible));
- for(const l of s.labels)items.push(chip(l.uid,'current-label',C.byLabel[l.id]?.name||'图片',true,l.visible));
+ for(const l of s.labels)items.push(chip(l.uid,'current-label',C.elementName(l)||'图片',true,l.visible));
  row.innerHTML=items.join('');$('layer-count').textContent=items.length+' 项';row.scrollLeft=scroll;
  const picked=row.querySelector('.chosen');
  if(picked&&picked.offsetWidth){const a=picked.getBoundingClientRect(),b=row.getBoundingClientRect();

@@ -44,15 +44,20 @@ A.useScene=async id=>{
   await A.setBackground(image,{kind:'scene',scene:id,name:C.sceneById[id].name});
  }finally{A.busy('')}
 };
-A.worldIntro=()=>{
- A.modal('从存档取景',note('选择 Java 版世界，自动定位玩家上次保存的位置和朝向。选好光影就能做背景。')+
+A.canReframe=b=>b?.kind==='scene'||b?.kind==='world'&&!!b.view?.opt;
+A.worldIntro=(resume=null)=>{
+ const retry=resume&&typeof resume==='object'?resume:null;
+ A.modal(retry?'重新取景 · 连接原存档':'从存档取景',note(retry?
+  '请重新选择原来的「'+(A.s.background.name||'存档')+'」。工程保留了机位、光源和取景范围，存档本身仍在本机。':
+  '选择 Java 版世界，自动定位玩家上次保存的位置和朝向。选好光影就能做背景。')+
   section('完整存档')+A.line(btn('world-dir','打开存档文件夹','folder','','primary'),btn('world-file','选择 ZIP 或 .mca','folder'))+
   '<p class="caption">优先选择包含 level.dat 的世界目录，仅读取附近地形。'+(typeof window.showDirectoryPicker==='function'?' <button type="button" class="flat world-compat" data-action="world-legacy">兼容选择</button>':'')+'</p>'+
-  '<label class="ctrl"><span>初始取景范围</span><select id="world-load-size">'+A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},6)+'</select></label>'+
+  '<label class="ctrl"><span>初始取景范围</span><select id="world-load-size">'+A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||6)+'</select></label>'+
   section('单独的建筑')+btn('world-model','打开 .litematic / .schem / .nbt','box','','wide')+
   '<div class="note" style="margin:14px 0 0">也可以直接拖入存档文件夹、ZIP 或 .mca。只在本机读取。建议先保存并退出世界。</div>'+
   note('支持主世界、下界和末地。实体、半砖、楼梯及特殊模型可能与游戏内不同。超大 ZIP 请先解压。'),
-  btn('close','取消')+btn('scene-view','预览自然地形','camera','orchard'),486);
+  btn('close','取消')+(retry?'':btn('scene-view','预览自然地形','camera','orchard')),486);
+ $('world-load-size').resumeView=retry;
 };
 let finder=null;
 const deg=Math.PI/180,turn=n=>((n%360)+540)%360-180;
@@ -120,6 +125,28 @@ function mapArea(data){
  const pad=Math.max(1,Math.ceil(Math.max(right-left,bottom-top)*.035));
  return [left-pad,top-pad,right-left+2*pad,bottom-top+2*pad];
 }
+// Project the same world-space sun vector used by the volume renderer.
+// The ring and off-screen arrow are editor guides, never part of a PNG.
+function lightGuide(d,cam){
+ const marker=$('world-light'),readout=$('view-origin');
+ const {azimuth,altitude}=d.tune;
+ const a=(azimuth-cam.yaw)*deg,h=altitude*deg,p=cam.pitch*deg;
+ const forward=Math.cos(a)*Math.cos(h);
+ const depth=forward*Math.cos(p)-Math.sin(h)*Math.sin(p);
+ const right=(cam.java?-1:1)*Math.sin(a)*Math.cos(h);
+ const up=Math.sin(h)*Math.cos(p)+forward*Math.sin(p);
+ const dx=cam.shift[0]-640+cam.f*right/Math.max(.08,depth);
+ const dy=cam.shift[1]-360-cam.f*up/Math.max(.08,depth);
+ const scale=Math.min(1,585/Math.max(1,Math.abs(dx)),304/Math.max(1,Math.abs(dy)));
+ const outside=scale<1||depth<=.08;
+ marker.hidden=false;marker.classList.toggle('outside',outside);
+ marker.style.left=(50+dx*scale/12.8)+'%';
+ marker.style.top=(50+dy*scale/7.2)+'%';
+ marker.style.setProperty('--bearing',Math.atan2(dy,dx)+'rad');
+ readout.hidden=false;
+ readout.textContent=(d.lights[d.weather].night?'月光':'主光')+' · 方位 '+azimuth.toFixed(1)+'°　高度 '+altitude.toFixed(1)+'°'+
+  (depth<=.08?'　镜头后方':outside?'　画外':'');
+}
 function updateMap(){
  const d=finder,map=$('map'),g=map.getContext('2d');
  const [x0,z0,w,h]=d.area;
@@ -136,6 +163,10 @@ function updateMap(){
   const a=d.tune.azimuth*deg,r=Math.min(w,h)*.36,cx=x0+w/2,cz=z0+h/2;
   const sx=cx+r*Math.sin(a),sz=cz+r*Math.cos(a);
   g.lineWidth=unit;g.strokeStyle='#ffefa7dc';g.beginPath();g.arc(cx,cz,r,0,2*Math.PI);g.stroke();
+  const facing=c.yaw*deg;
+  g.setLineDash([2.5*unit,2*unit]);g.strokeStyle='#9cc4ff';g.lineWidth=unit*1.6;
+  g.beginPath();g.moveTo(cx,cz);g.lineTo(cx+r*Math.sin(facing),cz+r*Math.cos(facing));g.stroke();
+  g.setLineDash([]);g.strokeStyle='#ffefa7';g.lineWidth=unit*1.25;
   g.beginPath();g.moveTo(cx,cz);g.lineTo(sx,sz);g.stroke();point(sx,sz,'#ffb342',6);point(cx,cz,'#fff3b4',2);
  }else{
   const len=unit*29,alpha=Math.atan(640/c.f),angle=c.yaw*deg;
@@ -147,6 +178,8 @@ function updateMap(){
   }
   point(u,v,'#5587ff');
  }
+ if(d.pane==='light'){lightGuide(d,c);return}
+ $('world-light').hidden=true;
  const el=$('view-origin'),p=d.data.place;
  el.hidden=!p&&!d.opt.fly;
  if(!el.hidden){
@@ -163,14 +196,18 @@ function updateMap(){
 function showControls(){
  const d=finder,opt=d.opt,light=d.pane==='light',p=d.data.place;
  const mode=$('fly-mode');
+ mode.hidden=light;
+ $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
+ $('camera-keys').hidden=light;$('light-keys').hidden=!light;
+ $('worldview').classList.toggle('lighting',light);
  mode.setAttribute('aria-pressed',String(!!opt.fly));
  mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
- const maker=(name,k,min,max,val)=>range(name,k,min,max,Math.round(val),1,'camera');
+ const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(1),step,'camera');
  $('finder-pane').innerHTML=bar('finder-pane',[['camera','取景','camera'],['light','光影','sun']],d.pane);
- $('map-title').textContent=light?'点击地图设置光源方位':'点击地图选择主体';
+ $('map-title').textContent=light?'点击定光 · 蓝虚线为镜头朝向':'点击地图选择主体';
  if(light){
   const t=d.tune;
-  $('lens').innerHTML=maker('光源方位 (°)','azimuth',-180,180,t.azimuth)+maker('光源高度 (°)','altitude',5,88,t.altitude)+
+  $('lens').innerHTML=maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
    maker('曝光 (%)','power',45,175,t.power)+maker('投影强度 (%)','shadows',0,150,t.shadows)+maker('雾浓度 (%)','fog',0,130,t.fog)+
    A.line(btn('light-default','重置场景光影','undo'));
  }else{
@@ -229,14 +266,16 @@ function motion(d){
   d.raf=0;if(d!==finder||d.loading)return;
   // Update existing controls without replacing the slider nodes on every
   // mouse event. This also preserves keyboard focus and slider capture.
-  for(const key of ['angle','yaw','elevation','distance','fov','height']){
+  const relight=d.pane==='light';
+  for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
    const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
    if(!el||el.closest('.slide').contains(document.activeElement))continue;
-   el.value=Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
+   el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
    A.synchronise(el,el.value);
   }
   preview(d.liveWidth,true).catch(A.warn);
  });
+ if(d.pane==='light')lightRefresh(d);
  clearTimeout(d.settle);
  d.settle=setTimeout(()=>{if(finder===d&&!d.loading)preview().catch(A.warn)},135);
 }
@@ -287,17 +326,20 @@ function showFinder(d,restore=null){
   <select id="world-radius" aria-label="读取区块范围">${A.option({4:'8 × 8 区块',6:'12 × 12 区块',8:'16 × 16 区块'},d.data.radius)}</select></div>
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
- A.modal('取景 · '+title,`<div class="finder"><div>
+ A.modal((d.reframe?'重新取景 · ':'取景 · ')+title,`<div class="finder"><div>
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
+   <span id="world-light" hidden aria-hidden="true"></span>
    <span id="view-origin" hidden></span>
    <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
   </div>
   <div id="shots">${names.map((n,i)=>`<button data-action="shot" data-val="${i}"><canvas id="shot-${i}" width="304" height="171"></canvas><span>${n}</span></button>`).join('')}</div>
   <div id="weather"></div>
-  <div class="flight-keys" id="flight-keys">
+  <div id="flight-keys"><div class="flight-keys" id="camera-keys">
    <span><kbd>右键</kbd> 转向</span><span><kbd>WASD</kbd> 移动</span><span><kbd>空格</kbd> 上升</span><span><kbd>Ctrl</kbd> 下降</span><span><kbd>Shift</kbd> 微调</span>
-  </div>
+  </div><div class="flight-keys" id="light-keys" hidden>
+   <span><kbd>右键拖动</kbd> 转光</span><span><kbd>A</kbd> <kbd>D</kbd> 左右</span><span><kbd>W</kbd> <kbd>S</kbd> 高度</span><span><kbd>滚轮</kbd> 曝光</span><span><kbd>Shift</kbd> 微调</span>
+  </div></div>
   <p class="caption" id="find-status" role="status">正在计算机位…</p></div>
   <div><div id="finder-pane"></div><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
   ${coordinates}<div id="lens"></div></div></div>`,
@@ -317,6 +359,9 @@ function showFinder(d,restore=null){
  view.onwheel=e=>{
   e.preventDefault();if(d.loading)return;
   const delta=Math.sign(e.deltaY)*(e.shiftKey?1:3);
+  if(d.pane==='light'){
+   d.tune.power=C.clamp(d.tune.power-delta,45,175);motion(d);return;
+  }
   if(d.opt.eye||d.opt.fly)d.opt.f=focal(C.clamp(fov(d.opt)+delta,30,115));
   else d.opt.distance=C.clamp(d.opt.distance+delta,3,d.maxDistance);
   motion(d);
@@ -330,7 +375,9 @@ function showFinder(d,restore=null){
  }).catch(A.warn);
 }
 function viewSettings(d){
- return {opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,cam:camera(d.opt),tune:{...d.tune},light:sceneLight(d),
+ // Keep the volume's world origin, never a save path or directory handle.
+ const region=d.data.place?{dim:d.data.place.dim,origin:d.data.origin.join(','),radius:d.data.radius}:undefined;
+ return {region,opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,cam:camera(d.opt),tune:{...d.tune},light:sceneLight(d),
   width:Number($('world-output').value),match:$('match-light').checked};
 }
 async function relocate(mode){
@@ -367,7 +414,7 @@ async function relocate(mode){
    delete view.opt;delete view.selected;
    if(place.dim!==previous.dim){delete view.weather;delete view.tune}
   }
-  showFinder({source:d.source,data},view);
+  showFinder({source:d.source,data,reframe:d.reframe},view);
  }catch(e){
   if(d===finder){
    lock(false);$('world-place').value=previous.key;$('world-radius').value=before.radius;
@@ -387,7 +434,7 @@ A.camSlider=(el,n)=>{
  if(k==='height')d.opt.at[1]=n-d.data.origin[1];
  else if(k==='yaw')d.opt.angle=-n;
  else if(k==='fov')d.opt.f=focal(n);
- else if(Object.hasOwn(d.tune,k)){d.tune[k]=n;lightRefresh(d)}
+ else if(Object.hasOwn(d.tune,k))d.tune[k]=n;
  else d.opt[k]=n;
  motion(d);
 };
@@ -409,7 +456,7 @@ async function finishView(downloadOnly){
    if(finder===d)C.download(await C.toBlob(pic),name+'-'+view.width+'.png');
    return;
   }
-  const b=await A.setBackground(pic,{kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view},false,null,syncLight);
+  const b=await A.setBackground(pic,{...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view},false,null,syncLight);
   if(!scene){
    const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
@@ -441,6 +488,8 @@ async function chooseFolder(){
 function pickLegacy(){A.pick('',files=>A.readWorld(files),{directory:true})}
 A.readWorld=async(files,source=null,at=null)=>{
  const radius=Number($('world-load-size')?.value)||6;
+ const resume=$('world-load-size')?.resumeView;
+ const view=resume&&structuredClone(resume);
  A.modal('正在打开存档',
   '<div class="world-load"><strong role="status" id="world-step">读取存档目录…</strong>'+
   '<progress id="world-progress" aria-label="读取进度" max="1"></progress>'+
@@ -456,17 +505,33 @@ A.readWorld=async(files,source=null,at=null)=>{
  try{
   const r=source||await C.openWorld(files,report,signal);
   signal.throwIfAborted();
-  const data=await r.sample(at?.[0]??r.x,at?.[1]??r.z,report,{radius});
+  const old=view?.region;
+  let place,origin;
+  if(old&&r.start){
+   if(!/^-?\d{1,8},-?\d{1,5},-?\d{1,8}$/.test(old.origin)||![4,6,8].includes(old.radius)||
+      !['minecraft:overworld','minecraft:the_nether','minecraft:the_end'].includes(old.dim))
+    throw Error('缺少有效的取景位置，请改用「换存档」');
+   origin=old.origin.split(',').map(Number);
+   const x=origin[0]+old.radius*16,z=origin[2]+old.radius*16;
+   place={key:'manual',kind:'manual',dim:old.dim,x,z};
+  }else if(view&&Object.hasOwn(view,'region')&&!!old!==!!r.start){
+   throw Error('选中的文件类型和原取景不同，请选择原来的存档或蓝图。');
+  }
+  const data=await r.sample(place?.x??at?.[0]??r.x,place?.z??at?.[1]??r.z,report,{radius,place});
+  if(origin){
+   view.opt.at=view.opt.at.map((n,i)=>n+origin[i]-data.origin[i]);
+   if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];
+  }
   signal.throwIfAborted();
   report('载入方块贴图…');
   await C.prepareVolume(data.world);
   signal.throwIfAborted();
   importTask=null;
-  showFinder({source:r,data});
+  showFinder({source:r,data,reframe:view?A.s.background:null},view);
  }catch(e){
   if(signal.aborted)return;
   if(importTask===task)importTask=null;
-  A.worldIntro();
+  A.worldIntro(resume);
   if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('没有读取权限。请先退出世界，再选择含 level.dat 的存档目录，或直接选择 ZIP / .mca。');
   throw e;
  }
@@ -489,15 +554,15 @@ A.viewActions={
  'scene-view':async(id,view)=>{
   A.close();A.busy('加载方块场景…');
   try{
-   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);showFinder({id,scene,data:mapForScene(scene)},view);
+   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);showFinder({id,scene,data:mapForScene(scene),reframe:view?A.s.background:null},view);
   }finally{A.busy('')}
  },
  reframe:async()=>{
   const b=A.s.background;
   if(b.kind==='scene')return A.viewActions['scene-view'](b.scene,b.view);
-  if(!A.worldData||A.worldData.file!==b.file)return A.worldIntro();
+  if(!A.worldData?.frames?.has(b.file))return A.worldIntro(b.view);
   const {source,data}=A.worldData;await C.prepareVolume(data.world);
-  showFinder({source,data},b.view);
+  showFinder({source,data,reframe:b},b.view);
  },
  'turn-lens':degrees=>{
   if(!finder)return;
@@ -506,8 +571,9 @@ A.viewActions={
  },
  'go-coordinate':()=>relocate('manual'),
  'finder-pane':key=>{
-  if(!finder)return;
-  finder.pane=key;showControls();
+  if(!finder||finder.loading)return;
+  finder.nav.release();finder.pane=key;showControls();
+  $('worldview').focus({preventScroll:true});
  },
  'light-default':()=>{
   const d=finder;if(!d)return;

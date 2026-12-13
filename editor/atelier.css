@@ -1,0 +1,59 @@
+/* Shared layout for tools that need a large interactive viewport. */
+#modal:has(.atelier){height:min(93dvh,950px);max-width:96vw}
+#modal-body:has(.atelier){min-height:0;overflow:hidden;flex:1;padding:0}
+.atelier{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(248px,21vw,294px);line-height:1.5}
+.atelier-main,.atelier-inspector,.atelier-stage{min-width:0;min-height:0}
+.atelier-main{display:flex;flex-direction:column;overflow:hidden;background:#151820}
+.atelier-inspector{border-left:1px solid var(--line);background:#1c2029;padding:14px;overscroll-behavior:contain}
+.atelier-tools,.atelier-sub,.atelier-check,.atelier-actions,.atelier-coords{display:flex;align-items:center;gap:7px}
+.atelier-tools{padding:10px 12px;flex-wrap:wrap;background:#1b202a}
+.atelier-tools.lower{padding:8px 12px;gap:10px;border-top:1px solid #2a303e}
+.atelier-tools button,.atelier-actions button,#pen-paths button{font-size:12px;min-height:29px;padding:5px 10px}
+.atelier-tools output{color:#c9d6ee;min-width:40px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.atelier-stage{flex:1;position:relative;background-color:#0d1017;background-image:radial-gradient(#30374a77 1px, transparent 1px);background-size:16px 16px;overflow:hidden}
+.atelier-stage>canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none;outline:none}
+.atelier-stage>canvas:focus-visible{outline:none}
+.atelier-inspector .atelier-label{display:grid;gap:7px;color:#b7c4da;font-size:12px}
+.atelier-label select{width:100%;min-width:0;color:#f1f4fc}
+.atelier-section{border-top:1px solid #353c4a;margin-top:14px;padding-top:13px}
+.atelier-sub b{font-size:13px}
+.atelier-sub small,.atelier-sub output{color:#9cb8e3;font-size:12px;font-variant-numeric:tabular-nums}
+.atelier-actions{margin:8px 0}
+.atelier-actions>*{flex:1}
+.atelier-check{color:#c6cddd;cursor:pointer;font-size:12px;white-space:nowrap}
+.atelier-check input{appearance:auto;accent-color:#6884f3;cursor:pointer;width:14px;height:14px}
+.atelier-coords{margin:8px 0;gap:12px}
+.atelier-coords label{min-width:0;display:flex;align-items:center;gap:6px;color:#a6b8d3;font-size:12px}
+.atelier-coords input{min-width:0;width:100%;padding:5px 8px;color:#fff}
+.atelier-coords input:disabled{opacity:.5}
+.atelier-hint,.atelier-help{color:#a6b2c5;font-size:12px;line-height:1.65}
+.atelier-hint{margin:7px 0 0}
+.atelier-help{flex:0 1 auto;max-width:calc(100% - 225px)}
+#pen-paths{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+#pen-paths:empty{display:none}
+#pen-paths button{min-width:29px;min-height:26px;padding:3px 5px}
+label[for=pen-feather]{margin-top:15px;font-size:12px}
+#pen-feather{margin-top:4px}
+#advanced{border-color:#425274;color:#d9e4ff;background:#202838}
+#advanced:hover{background:#2f3d56}
+@media(max-height:765px){
+ .atelier-section{padding-top:8px;margin-top:10px}
+ .atelier-actions{margin:6px 0}
+ .atelier-hint{font-size:11px;line-height:1.5}
+ .atelier-inspector{padding:11px 13px}
+ .atelier-tools,.atelier-tools.lower{padding:7px}
+ #modal:has(.atelier) #modal-actions{padding-block:8px}
+}
+@media(max-width:1120px){
+ .atelier-tools,.atelier-tools.lower{gap:4px}
+ .atelier-tools button{padding-inline:7px;gap:4px}
+ #command>#title{max-width:20vw}
+}
+@media(max-width:920px){
+ .atelier{grid-template-columns:minmax(0,1fr) 230px}
+ .atelier-inspector{padding:10px}
+ .atelier-tools button{font-size:11px}
+ .atelier-tools button:not(:is([data-pen^=zoom-],.icon)) svg{display:none}
+ .atelier-help{font-size:11px;max-width:calc(100% - 220px)}
+ #command>#saved{display:none}
+}

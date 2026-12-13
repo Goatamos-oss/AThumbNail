@@ -1,5 +1,5 @@
-// Single-file Windows host. Only the Microsoft WebView2 loader is written to
-// the per-user app folder. The local web origin is served from the EXE itself.
+// Single-file Windows host. The per-user desktop link uses a stable copy.
+// The local web origin serves the editor directly from the running EXE.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -20,8 +20,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.5.3.0")]
-[assembly: AssemblyFileVersion("0.5.3.0")]
+[assembly: AssemblyVersion("0.5.4.0")]
+[assembly: AssemblyFileVersion("0.5.4.0")]
 
 internal static class Program {
     internal const string Title = "AThumbNail · 视频封面（测试版）";
@@ -58,26 +58,34 @@ internal static class Program {
         return dir;
     }
     [STAThread]
-    private static void Main() {
+    private static void Main(string[] args) {
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        bool portable = args.Length > 0 && args[0] == "--portable";
+        int start = portable ? 1 : 0;
+        string project = null;
+        try {
+            if (args.Length > start + 1) throw new InvalidDataException("请一次打开一个 .athumb 工程。");
+            if (args.Length > start) project = ProjectInbox.Resolve(args[start]);
+        } catch (Exception error) { MessageBox.Show(error.Message, Title); return; }
         bool first;
         using (var single = new Mutex(true, @"Local\AThumbNail.Standalone", out first)) {
             if (!first) {
-                MessageBox.Show("视频封面已经打开，请切换到原窗口继续编辑。", Title);
+                if (!ProjectPipe.Forward(project))
+                    MessageBox.Show("另一个版本正在运行或没有响应。请保存工程，退出原窗口后再打开。", Title);
                 return;
             }
-            try { Run(Loader()); }
+            try { Run(Loader(), project, portable); }
             catch (Exception error) { MessageBox.Show("启动失败，请检查本机文件和可用空间。\n" + error.Message, Title); }
         }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Run(string folder) {
+    private static void Run(string folder, string project, bool portable) {
         CoreWebView2Environment.SetLoaderDllFolderPath(folder);
         using (var files = new ZipArchive(Resource("editor.zip"), ZipArchiveMode.Read)) {
             Library.Files = files;
-            using (var root = new Window(Library.Home)) Application.Run(root);
+            using (var root = new Window(project, portable)) Application.Run(root);
         }
     }
 }
@@ -86,6 +94,9 @@ internal static class Library {
     internal const string Origin = "https://editor.athumbnail.invalid";
     internal const string Home = Origin + "/editor/index.html";
     internal static ZipArchive Files;
+    internal static bool IsEditor(string url) {
+        return url == Home || (url != null && url.StartsWith(Home + "#", StringComparison.Ordinal));
+    }
     static readonly Dictionary<string, string> ContentTypes = new Dictionary<string, string> {
         { ".js", "text/javascript; charset=utf-8" }, { ".css", "text/css; charset=utf-8" },
         { ".html", "text/html; charset=utf-8" }, { ".svg", "image/svg+xml" },
@@ -164,7 +175,7 @@ internal static class Library {
         string filename = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
         if (args.Request.Uri == Origin + "/local/hoplite-pack" && args.Request.Method == "GET" &&
             args.Request.Headers.Contains("X-AThumbNail-Local") && args.Request.Headers.GetHeader("X-AThumbNail-Local") == "models" &&
-            ((CoreWebView2)sender).Source.StartsWith(Home, StringComparison.Ordinal)) {
+            IsEditor(((CoreWebView2)sender).Source)) {
             SendHoplite(env, args);
             return;
         }
@@ -190,13 +201,19 @@ internal static class Library {
 internal sealed class Window : Form {
     readonly WebView2 view;
     readonly string initial;
+    readonly DesktopIntegration desktop;
+    readonly ProjectInbox projects = new ProjectInbox();
+    readonly ProjectPipe channel = new ProjectPipe();
+    readonly Queue<string> waiting = new Queue<string>();
+    bool editorReady;
     static CoreWebView2Environment environment;
     static string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
     bool closing, allowClose;
     TaskCompletionSource<bool> flushed;
 
-    internal Window(string initialUrl) {
-        initial = initialUrl;
+    internal Window(string project, bool portable) {
+        desktop = portable ? null : DesktopIntegration.ForUser();
+        initial = Library.Home + (project == null ? "" : "#open-" + projects.Add(project));
         Text = Program.Title;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
@@ -209,9 +226,87 @@ internal sealed class Window : Form {
         Controls.Add(view);
         Shown += Start;
         FormClosing += CloseEditor;
+        FormClosed += delegate { channel.Dispose(); projects.Dispose(); };
+    }
+    bool ActivateProject(string path) {
+        if (closing || IsDisposed || Disposing) return false;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        if (path == null) return true;
+        if (waiting.Count >= 8) return false;
+        try { waiting.Enqueue(projects.Add(path)); Deliver(); return true; }
+        catch (Exception) { return false; }
+    }
+    void Deliver() {
+        if (!editorReady || !Library.IsEditor(view.CoreWebView2.Source)) return;
+        while (waiting.Count != 0) {
+            view.CoreWebView2.PostWebMessageAsString("project:open:" + waiting.Peek());
+            waiting.Dequeue();
+        }
+    }
+    void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
+        const string prefix = Library.Origin + "/local/project/";
+        if (!e.Request.Uri.StartsWith(prefix, StringComparison.Ordinal)) {
+            Library.Serve(sender, e);
+            return;
+        }
+        var core = (CoreWebView2)sender;
+        var request = e.Request;
+        string id = request.Uri.Substring(prefix.Length);
+        int status = 404;
+        if (Library.IsEditor(core.Source) && request.Method == "GET" &&
+            request.Headers.Contains("X-AThumbNail-Local") && request.Headers.GetHeader("X-AThumbNail-Local") == "project" &&
+            Regex.IsMatch(id, "^[0-9a-f]{32}$")) {
+            try {
+                Stream file = projects.Open(id);
+                if (file != null) {
+                    e.Response = core.Environment.CreateWebResourceResponse(file, 200, "OK",
+                        "Content-Type: application/octet-stream\r\nContent-Length: " + file.Length +
+                        "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
+                    return;
+                }
+            } catch (InvalidDataException) { status = 413; }
+            catch (Exception) { status = 404; }
+        }
+        e.Response = core.Environment.CreateWebResourceResponse(null, status,
+            status == 413 ? "Content Too Large" : "Not Found", "Cache-Control: no-store");
+    }
+    void PostDesktopState() {
+        view.CoreWebView2.PostWebMessageAsString("desktop:state:" + (desktop == null ? "portable" : desktop.State));
+    }
+    void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs args) {
+        if (!Library.IsEditor(args.Source) || !Library.IsEditor(view.CoreWebView2.Source)) return;
+        string message;
+        try { message = args.TryGetWebMessageAsString(); } catch (Exception) { return; }
+        if (message == null) return;
+        if (message == "cover:saved" && flushed != null) flushed.TrySetResult(true);
+        if (message == "cover:failed" && flushed != null) flushed.TrySetResult(false);
+        if (closing) return;
+        if (message == "desktop:ready") {
+            editorReady = true;
+            PostDesktopState();
+            Deliver();
+        } else if (Regex.IsMatch(message, "^project:done:[a-f0-9]{32}$")) {
+            projects.Finish(message.Substring("project:done:".Length));
+        } else if (desktop != null) {
+            if (message == "desktop:repair") {
+                desktop.Configure(true);
+                PostDesktopState();
+            } else if (message == "desktop:remove") {
+                if (MessageBox.Show(this, "移除 AThumbNail 创建的桌面快捷方式和 .athumb 打开方式？工程、草稿和本机程序副本会保留。",
+                    Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+                    == DialogResult.Yes) desktop.Remove();
+                PostDesktopState();
+            } else if (message == "desktop:defaults") {
+                OpenLink(Environment.OSVersion.Version.Build >= 22000
+                    ? "ms-settings:defaultapps?registeredAppUser=AThumbNail" : "ms-settings:defaultapps");
+            }
+        }
     }
     async void Start(object sender, EventArgs e) {
         try {
+            Task listening = channel.Listen(ActivateProject);
+            if (listening.IsFaulted) channel.Dispose();
             if (environment == null) environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Home, "Profile"));
             await view.EnsureCoreWebView2Async(environment);
             if (IsDisposed) return;
@@ -224,7 +319,7 @@ internal sealed class Window : Form {
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
             core.AddWebResourceRequestedFilter(Library.Origin + "/*", CoreWebView2WebResourceContext.All);
-            core.WebResourceRequested += Library.Serve;
+            core.WebResourceRequested += Serve;
             core.DocumentTitleChanged += delegate {
                 if (!String.IsNullOrWhiteSpace(core.DocumentTitle)) Text = core.DocumentTitle;
             };
@@ -234,16 +329,13 @@ internal sealed class Window : Form {
                 if (a.IsUserInitiated) Route(a.Uri);
             };
             core.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs a) {
-                if (!a.Uri.StartsWith(Library.Home, StringComparison.Ordinal)) {
+                if (!Library.IsEditor(a.Uri)) {
                     a.Cancel = true;
                     if (a.IsUserInitiated) Route(a.Uri);
                 }
             };
-            core.WebMessageReceived += delegate(object o, CoreWebView2WebMessageReceivedEventArgs a) {
-                if (flushed == null || !a.Source.StartsWith(Library.Home, StringComparison.Ordinal)) return;
-                if (a.WebMessageAsJson == "\"cover:saved\"") flushed.TrySetResult(true);
-                if (a.WebMessageAsJson == "\"cover:failed\"") flushed.TrySetResult(false);
-            };
+            core.WebMessageReceived += Receive;
+            if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
         } catch (WebView2RuntimeNotFoundException) {
             if (MessageBox.Show("此电脑缺少 Microsoft Edge WebView2 运行时。打开微软官方下载页？", Program.Title,

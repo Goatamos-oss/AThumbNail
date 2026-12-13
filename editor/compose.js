@@ -19,7 +19,7 @@ C.armorSet=mat=>Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,mat]));
 C.plateLight=plate=>({...C.lightDefaults,...C.lightPresets[0],bloom:7,...plate?.lighting,...C.coverSetups[plate?.ref]?.light});
 C.prepareActors=state=>{
  const b=state.background;
- const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),state.army.item,state.army.left]);
+ const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon').map(d=>d.resource),state.army.item,state.army.left]);
  const capes=state.actors.filter(a=>a.cape&&!a.elytra&&Object.hasOwn(C.vanilla.capes,a.cape)).map(a=>a.cape);
  const cloth=[...new Set(capes)].map(id=>C.vanilla.loadCape(id).catch(()=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
@@ -496,7 +496,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     const f=level(light)/Math.max(.01,level(prior.light));
     if(Math.abs(f-1)>.02)g.filter='brightness('+C.clamp(f,.1,2.5)+')';
    }
-   C.clipMask(g,state.army.mask);g.drawImage(grid,0,0,1280,720);g.restore();
+   C.paintMasked(g,state.army.mask,ctx=>ctx.drawImage(grid,0,0,1280,720));g.restore();
    if(plate?.occluder?.length)silhouette(g,bg,b,plate.occluder,k);
   }
   if(l.upperFade>0){
@@ -543,32 +543,32 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
   const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
   if(side){g.save();C.clipLane(g,state.duel,side)}
-  if(a.mask){g.save();C.clipMask(g,a.mask)}
-  if(!solo&&!support?.low&&a.y<750&&!C.maskedAt(a.mask,a.x,a.y)){
-   g.save();
-   if(support){
-    g.beginPath();for(const p of support.top)g.lineTo(...p);
-    g.closePath();g.clip();
-   }
-   ground(g,kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a,sprite,l,k,support?null:plate,edge);
-   g.restore();
-  }
   const local=(u,v)=>[a.x+(u-a.x)*c-(v-a.y)*s,a.y+(u-a.x)*s+(v-a.y)*c];
-  g.save();C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
-  if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
-  if(a.depthBlur>0&&!interactive)g.filter='blur('+a.depthBlur*k+'px)';
-  g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
-  if(a.depthBlur>0)g.filter='none';
-  if(sprite.fragments)for(const [dx,dy,sz,color] of sprite.fragments){
-   const u=a.size/32;g.fillStyle=color;g.fillRect(x-a.x+dx*u,y-a.y+dy*u,sz*u,sz*u);
-  }
-  if(sprite.bloom){
-   const {img,pad,step}=sprite.bloom;
-   g.globalCompositeOperation='screen';
-   g.drawImage(img,x-a.x-pad/scale,y-a.y-pad/scale,img.width*step/scale,img.height*step/scale);
-  }
-  g.restore();
-  if(a.mask)g.restore();
+  C.paintMasked(g,a.mask,g=>{
+   if(!solo&&!support?.low&&a.y<750&&!C.maskedAt(a.mask,a.x,a.y)){
+    g.save();
+    if(support){
+     g.beginPath();for(const p of support.top)g.lineTo(...p);
+     g.closePath();g.clip();
+    }
+    ground(g,kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a,sprite,l,k,support?null:plate,edge);
+    g.restore();
+   }
+   g.save();C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
+   if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
+   if(a.depthBlur>0&&!interactive)g.filter='blur('+a.depthBlur*k+'px)';
+   g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
+   if(a.depthBlur>0)g.filter='none';
+   if(sprite.fragments)for(const [dx,dy,sz,color] of sprite.fragments){
+    const u=a.size/32;g.fillStyle=color;g.fillRect(x-a.x+dx*u,y-a.y+dy*u,sz*u,sz*u);
+   }
+   if(sprite.bloom){
+    const {img,pad,step}=sprite.bloom;
+    g.globalCompositeOperation='screen';
+    g.drawImage(img,x-a.x-pad/scale,y-a.y-pad/scale,img.width*step/scale,img.height*step/scale);
+   }
+   g.restore();
+  });
   if(side)g.restore();
   const points=Object.fromEntries(Object.entries(sprite.anchors).map(([key,pt])=>[key,local(x+pt[0]/scale,y+pt[1]/scale)]));
   if(edge||kept)points.feet=[a.x,a.y];

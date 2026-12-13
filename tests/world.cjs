@@ -169,12 +169,87 @@ async function main(){
   await turn(45,7,'left');assert.notEqual((await cam()).yaw,stopped.yaw);
   await p.click('[data-action="shot"][data-val="0"]');
   await p.focus('#worldview');await p.keyboard.press('Space');
+  const lights=()=>p.evaluate(()=>({...testFinder.tune}));
+  const pane=key=>p.click('[data-action="finder-pane"][data-val="'+key+'"]');
+  const cameraState=()=>p.evaluate(()=>structuredClone(testFinder.opt));
+  const fullCam=await cameraState();
+  await pane('light');
+  assert.ok(await p.locator('#light-keys').isVisible());
+  assert.ok(await p.locator('#fly-mode').isHidden());
+  assert.ok(await p.locator('#world-light').isVisible());
+  const startLight=await lights();
+  await turn(80,-20);
+  const altered=await lights();
+  assert.ok(altered.azimuth<startLight.azimuth&&altered.altitude>startLight.altitude);
+  await p.keyboard.down('Shift');await turn(80,-20);await p.keyboard.up('Shift');
+  const fineLight=await lights();
+  assert.ok(Math.abs(fineLight.azimuth-altered.azimuth)<Math.abs(altered.azimuth-startLight.azimuth)/4);
+  assert.ok(fineLight.altitude>altered.altitude&&fineLight.altitude<altered.altitude+1);
+  await step('KeyD');await step('KeyW');
+  const keys=await lights();
+  assert.ok(keys.azimuth<fineLight.azimuth&&keys.altitude>fineLight.altitude);
+  await step('KeyA');await step('KeyS');
+  const reversed=await lights();near([reversed.azimuth,reversed.altitude],[fineLight.azimuth,fineLight.altitude]);
+  await step('KeyD',true);
+  const preciseLight=await lights();
+  assert.ok(Math.abs(preciseLight.azimuth-reversed.azimuth)<.25&&preciseLight.azimuth<reversed.azimuth);
+  await step('Space');await step('ControlLeft');await turn(50,14,'left');
+  await p.mouse.wheel(0,-100);
+  await p.waitForFunction(()=>testFinder.tune.power>100);
+  assert.equal((await lights()).power,103);
+  await p.waitForFunction(()=>Number(document.querySelector('[data-camera="azimuth"]').value)===+testFinder.tune.azimuth.toFixed(1));
+  assert.deepEqual(await cameraState(),fullCam,'light mode moved the frame');
+  const area=await p.locator('#worldview').boundingBox();
+  await p.mouse.move(area.x+20,area.y+20);await p.mouse.down({button:'right'});
+  await p.mouse.move(area.x+1580,area.y-620);await p.mouse.up({button:'right'});
+  assert.equal((await lights()).altitude,88);
+  assert.ok(Math.abs((await lights()).azimuth)<=180);
+  await p.click('[data-action="light-default"]');
+  assert.deepEqual(await lights(),startLight);
+  await p.focus('#worldview');await p.keyboard.down('d');await p.waitForTimeout(100);
+  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  const heldLight=await lights();await p.waitForTimeout(120);await p.keyboard.up('d');
+  assert.deepEqual(await lights(),heldLight);assert.notEqual(heldLight.azimuth,startLight.azimuth);
+  await p.focus('#world-x');await p.keyboard.press('w');assert.deepEqual(await lights(),heldLight);
+  await pane('camera');
+  assert.deepEqual(await cameraState(),fullCam);assert.ok(await p.locator('#world-light').isHidden());
+  await p.click('[data-action="weather"][data-val="sunset"]');await pane('light');
+  await turn(-40,12);await p.check('#match-light');
+  const lightAtSave=await lights();
+  const originalPlacement=await p.evaluate(()=>A.s.actors.map(a=>[a.x,a.y,a.size]));
+  if(process.env.ATH_QA_DIR){
+   await p.waitForFunction(()=>document.getElementById('worldview').width===704);
+   await p.locator('#modal').screenshot({path:path.join(process.env.ATH_QA_DIR,'light-window.png')});
+  }
   const atSave=await coordinates();
   await p.selectOption('#world-output','1280');await p.click('#accept-view');
   await p.waitForFunction(()=>A.s.background.kind==='world'&&document.querySelector('#busy').hidden);
   await p.evaluate(()=>A.viewActions.reframe());await p.waitForSelector(accept);
   near(await coordinates(),atSave);
-  assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'true');
+  assert.deepEqual(await lights(),lightAtSave);
+  assert.equal(await p.isChecked('#match-light'),true);
+  assert.equal(await p.inputValue('#world-output'),'1280');
+  assert.equal(await p.inputValue('#world-radius'),'8');
+  assert.equal(await p.evaluate(()=>testFinder.weather),'sunset');
+  assert.ok(await p.locator('#light-keys').isVisible());
+  assert.equal(await p.evaluate(()=>A.s.light.elevation),lightAtSave.altitude);
+  const savedFrame=await p.evaluate(()=>JSON.stringify(A.s.background));
+  await turn(42,-7);await p.click('#modal [data-action="close"]');
+  assert.equal(await p.evaluate(()=>JSON.stringify(A.s.background)),savedFrame);
+  assert.deepEqual(await p.evaluate(()=>A.s.actors.map(a=>[a.x,a.y,a.size])),originalPlacement);
+  await p.click('#filter [data-action="reframe"]');await p.waitForSelector(accept);
+  assert.deepEqual(await lights(),lightAtSave);near(await coordinates(),atSave);
+  await pane('camera');assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'true');
+  await p.click('#modal [data-action="close"]');
+  await p.evaluate(async()=>{
+   const doc=JSON.parse(JSON.stringify(C.serialise(A.s,true)));
+   A.worldData=null;await A.openSavedScene(doc);
+  });
+  await p.click('#reframe');
+  await p.waitForSelector('#world-load-size');assert.equal(await p.inputValue('#world-load-size'),'8');
+  await p.selectOption('#world-load-size','6');await p.click('[data-action="world-dir"]');await p.waitForSelector(accept);
+  assert.deepEqual(await lights(),lightAtSave);near(await coordinates(),atSave);
+  assert.equal(await p.inputValue('#world-radius'),'6');assert.equal(await p.evaluate(()=>testFinder.weather),'sunset');
   await p.click('#modal [data-action="close"]');
   // Cancel a delayed import, open a different save, then allow the stale
   // request to finish. It must neither close nor overwrite the second view.
@@ -195,7 +270,7 @@ async function main(){
   assert.match(await p.textContent('#dialog-error'),/ZIP/);
   assert.equal(external.length,count,'World import must be local');
   assert.deepEqual(errors,[]);
-  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · flight · reframe · cancellation · offline');
+  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · flight · independent light control · reconnect and reframe · cancellation · offline');
  }finally{await b.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

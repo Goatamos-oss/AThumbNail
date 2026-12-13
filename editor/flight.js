@@ -15,6 +15,16 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  const area=d.data.world;
  const stepScale=fine=>fine ? .16 : 1;
  const slow=()=>held.has('ShiftLeft')||held.has('ShiftRight');
+ const lighting=()=>d.pane==='light';
+ const directions=new Set(['KeyW','KeyA','KeyS','KeyD']);
+ function turnLight(dx,dy){
+  const t=d.tune;
+  // Match the on-screen direction of the disc, including Java's reversed X.
+  const azimuth=dx?wrap(t.azimuth+dx*right):t.azimuth;
+  const altitude=C.clamp(t.altitude+dy,5,88);
+  if(t.azimuth===azimuth&&t.altitude===altitude)return;
+  t.azimuth=azimuth;t.altitude=altitude;motion();
+ }
  const input=el=>el?.closest?.('input,select,textarea,[contenteditable=true]');
  let frame=0,last=0,drag=null;
  const focus=()=>view.focus({preventScroll:true});
@@ -38,8 +48,14 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   d.selected=-1;refresh();
  }
  function advance(dt){
-  if(!d.opt.fly||d.loading)return;
+  if(d.loading)return;
   const h=k=>Number(held.has(k));
+  if(lighting()){
+   const amount=dt*stepScale(slow());
+   turnLight(72*amount*(h('KeyD')-h('KeyA')),45*amount*(h('KeyW')-h('KeyS')));
+   return;
+  }
+  if(!d.opt.fly)return;
   const forward=h('KeyW')-h('KeyS'),across=(h('KeyD')-h('KeyA'))*right;
   const up=h('Space')-Number(held.has('ControlLeft')||held.has('ControlRight'));
   const length=Math.hypot(forward,across,up);if(!length)return;
@@ -70,14 +86,19 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   if(d.loading||e.defaultPrevented||e.altKey||e.metaKey||e.isComposing||input(e.target))return;
   if(precision.has(e.code)){held.add(e.code);return}
   if(!vectors.has(e.code))return;
+  if(lighting()&&(!directions.has(e.code)||e.ctrlKey)){
+   if(e.target===view&&e.code==='Space')e.preventDefault();
+   return;
+  }
   if(e.target!==view&&!drag&&!walking()&&(e.code==='Space'||e.ctrlKey))return;
   if(e.ctrlKey&&!e.code.startsWith('Control')&&!held.has('ControlLeft')&&!held.has('ControlRight'))return;
   e.preventDefault();e.stopPropagation();
   if(e.repeat||held.has(e.code))return;
   if(e.shiftKey&&!slow())held.add('ShiftLeft');
-  focus();flying(true);held.add(e.code);
+  focus();if(!lighting())flying(true);
+  held.add(e.code);
   if(!frame){
-   // Even a quick key tap shorter than one refresh must move the camera.
+   // Respond even to a tap shorter than a single refresh.
    advance(1/60);last=performance.now();frame=requestAnimationFrame(tick);
   }
  },{capture:true});
@@ -93,7 +114,9 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   if(d.loading||drag||!e.isPrimary||![0,2].includes(e.button))return;
   e.preventDefault();focus();
   const look=e.button===2;
-  if(look)flying(true);
+  if(lighting()){
+   if(!look&&e.pointerType!=='touch')return;
+  }else if(look)flying(true);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,look};
   view.setPointerCapture(e.pointerId);view.classList.add('turning');
  });
@@ -102,8 +125,9 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!dx&&!dy)return;
   drag.x=e.clientX;drag.y=e.clientY;
-  if(!drag.look&&d.opt.fly&&!walking())flying(false);
   const gain=stepScale(e.shiftKey||slow());
+  if(lighting()){turnLight(dx*.26*gain,-dy*.22*gain);return}
+  if(!drag.look&&d.opt.fly&&!walking())flying(false);
   const look=drag.look||d.opt.fly;
   d.opt.angle=wrap(d.opt.angle+dx*gain*(look ? .26 : -.32)*right);
   const pitch=d.opt.elevation+dy*gain*(look ? .24 : .2);
@@ -115,7 +139,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   drag=null;view.classList.remove('turning');
  };
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
- listen(mode,'click',()=>{if(!d.loading){release();focus();flying(!d.opt.fly);motion()}});
+ listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
  return {release,close(){release();events.abort()}};
 };

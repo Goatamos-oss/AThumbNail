@@ -5,9 +5,31 @@
 const C=window.CoverStudio, list=[], edge={b:'#050505',w:'#ffffff',y:'#ffe134',s:'#454050',n:'#000000'};
 const M=C.measurements||{samples:[],arrows:[]};
 const sampled=Object.fromEntries(M.samples.map(v=>[v.id,v]));
-const heart='爱心与血量',tag='名牌与文字',guide='箭头与标注',hud='游戏界面',status='状态图标';
+const heart='爱心与血量',tag='像素字体',titles='标题字效',guide='箭头与标注',hud='游戏界面',status='状态图标';
+// Stable IDs from the original 1,275-cover study. Only the reference
+// metadata travels with the library, never the video frame or any user data.
+const study={
+ "rank":"T024","player":"F056","forward":"F056","backward":"F056","level":"J026","ht":"T026",
+ "ht-red":"T027","youtube":"J019","talk":"T015","cannot":"T030","price":"J036","notify":"T003",
+ "mystery-user":"T026","level-number":"J026","prize":"T045","tier-tag":"T058","hidden-talk":"J031","vip-chat":"T061",
+ "vip-board":"T072","creator-board":"T072","pixel-green":"T076","pixel-gold":"T076","hardcore":"F046","single":"F058",
+ "double-life":"F058","hard-life":"T012","last-life":"F068","mystery-life":"J028","mystery":"J028","focus-life":"F046",
+ "five":"F058","hundred":"F068","lifewall":"T012","goldwall":"J010","mythwall":"J012","almost":"SB030",
+ "voice":"J031","split":"F056","focus":"F046","identify":"J013","corner":"J013",
+};
+C.elementSources={
+ "F046":["FlameFrags","E4FCGpXigs0"],"F056":["FlameFrags","zvJ9Dr3Yp_k"],"F058":["FlameFrags","yrmXaT_6SEc"],
+ "F068":["FlameFrags","4Yn4o6xOe-0"],"T003":["Flowtives","4juk0Gy9Sok"],"T012":["Flowtives","uHXeKMLOtF8"],
+ "T015":["Flowtives","6uQM80pJ_wQ"],"T024":["Flowtives","NFbr6KXdY64"],"T026":["Flowtives","p39As2Tyr6U"],
+ "T027":["Flowtives","A2o-Lw9mFCM"],"T030":["Flowtives","p5Io6blJlow"],"T045":["Flowtives","YK9884purWk"],
+ "T058":["Flowtives","iIrhnpA0kS4"],"T061":["Flowtives","3UixUbTsaQk"],"T072":["Flowtives","y05OEFFCdj8"],
+ "T076":["Flowtives","A4QKIaYSrlM"],"J010":["Jaden-MAN","RntfFsMVVgo"],"J012":["Jaden-MAN","WgWowgoNZxo"],
+ "J013":["Jaden-MAN","62Ty4QBFZJc"],"J019":["Jaden-MAN","KF1IosIlfhU"],"J026":["Jaden-MAN","jCLHVP9U2Jk"],
+ "J028":["Jaden-MAN","l1ENOirZuVg"],"J031":["Jaden-MAN","Qg6urD0AePg"],"J036":["Jaden-MAN","ZbNfnzmgLy0"],
+ "SB030":["SB737","aSsvVCyaGtM"],
+};
 function entry(group,type,id,name,ref,options={}){
- list.push({group,type,id,name,ref:'',width:184,opacity:100,color:'#ffffff',angle:0,edge:'#000000',border:0,...options});
+ list.push({group,type,id,name,ref:study[id]||ref||'',width:184,opacity:100,color:'#ffffff',angle:0,edge:'#000000',border:0,...options});
 }
 const hudName={normal:'普通',hardcore:'极限',absorbing:'吸收',frozen:'冰冻',poisoned:'中毒',withered:'凋零',vehicle:'坐骑'};
 const hueName={count:'数字 1',classic:'经典红心',hard:'极限红心',half:'最后半心',flat:'纯红',empty:'空槽',plain:'普通',earth:'大地',diamond:'钻石',shadow:'暗影',slime:'黏液',gold:'金色',royal:'紫晶'};
@@ -53,7 +75,19 @@ for(const [id,name,ref,text,color,bracket,bg,width,slant=0,shadow=false] of [
  ['difficulty','灰色难度牌','','Difficulty: Cursed','#ffffff','',63,548,0,true],
  ['mystery-user','隐藏身份','','?','#ffffff','',0,108,0,true],
  ['level-number','经验等级','','1000','#80ff20','',0,260,0,true]
-])entry(tag,'name',id,name,ref,{text,color,bracket,bg,width,slant,shadow,...(id==='price'?{x:240,y:128,angle:-17}:{} )});
+])entry(tag,'name',id,name,ref,{text,color,bracket,bg,width,slant,shadow,...(id==='price'?{x:240,y:128,angle:-17}:{}),...(['talk','cannot'].includes(id)?{textBorder:true}:{})});
+// The prefix, main copy and score are independent so a different name
+// cannot stretch a rank badge. Draw all three with the current pack font.
+for(const [id,name,text,color,bg,width,props] of [
+ ['prize','荧光价格','1000$','#70ff54',37,338,{shadow:true}],
+ ['tier-tag','发光段位','LT2','#ffffff',55,234,{angle:-4,shine:true}],
+ ['hidden-talk','红字遮挡','%#!$&','#ff2020',93,225,{}],
+ ['vip-chat','私聊消息','wait for me','#ffffff',55,790,{prefix:'VIP',badgeColor:'#d69819',suffix:'',sender:'Player',shadow:true}],
+ ['vip-board','金色排行榜','FLOWTIVES','#ffcb27',54,710,{prefix:'VIP',badgeColor:'#d5a400',suffix:'1046',shadow:true}],
+ ['creator-board','红色排行榜','Player','#ff4b54',54,710,{prefix:'YOUTUBE',badgeColor:'#da2a22',suffix:'1044',shadow:true}],
+ ['pixel-green','绿字立体','BEST','#39ff21',54,468,{shadow:true,pixelBold:true}],
+ ['pixel-gold','金字立体','EUROPE','#ffcc00',54,602,{shadow:true,pixelBold:true}]
+])entry(tag,'name',id,name,'',{text,color,bg,width,slant:0,shadow:false,bracket:'',...props});
 for(const [id,name,ref,text,color,width] of [
  ['power','黑边大字','','INFINITE POWER','#ffffff',622],
  ['dmg','伤害标题','','DAMAGE','#ffffff',511],
@@ -61,7 +95,16 @@ for(const [id,name,ref,text,color,width] of [
  ['immortal','粗描边标题','',"CAN’T DIE",'#ffffff',632],
  ['countdown','天数','','第 100 天','#ffdf30',480],
  ['unknown','疑问','','???','#ffffff',264]
-])entry(tag,'title',id,name,ref,{text,color,width,border:6,edge:'#090608'});
+])entry(titles,'title',id,name,ref,{text,color,width,border:6,edge:'#090608'});
+C.titleStyles={classic:'黑边大字',impact:'冲击斜体',island:'方块立体',ice:'冰蓝切面',metal:'金属高光',print:'预告衬线',mono:'等宽字'};
+for(const [style,text,color,bottom,edge,border,depth] of [
+ ['impact','FINAL ROUND','#fff2bd','#ff5b28','#300c16',7,6],
+ ['island','天空之城','#f0ffbf','#62e3ae','#143732',8,14],
+ ['ice','FROST','#ffffff','#50b4fc','#153177',6,9],
+ ['metal','冠军','#fffdda','#ffae0e','#511910',7,10],
+ ['print','THE END','#fff0ce','#dcbc99','#120b23',3,2],
+ ['mono','00:01','#f4fff9','#6efdda','#092020',4,0]
+])entry(titles,'title','font-'+style,C.titleStyles[style],'',{width:530,text,style,color,bottom,edge,border,depth});
 for(const [id,name,ref,color,form] of [
  ['focus','红圈指示','','#ff0000','circle'],['identify','高亮选区','','#ffec00','box'],
  ['voice','语音声波','','#0d0d13','waves'],['corner','四角定位','','#ffdf00','corner'],
@@ -88,7 +131,29 @@ entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',sl
 for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-frame','空岛边界',650],['red-mushroom','红色蘑菇',86]])entry('场景道具','prop',id,name,'',id==='floating-crystal'?{width,crystalYaw:12,crystalPitch:9,crystalPhase:26,exposure:114}:{width});
 for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});
 C.labels=list;C.byLabel=Object.fromEntries(list.map(v=>[v.id,v]));
+// Raw icons keep the local pack key. No texture is copied into an .athumb.
+C.byLabel['resource-icon']={id:'resource-icon',name:'物品图标',type:'resource',group:'物品与方块',resource:'item/diamond',width:200,angle:0,color:'#ffffff',opacity:100};
+C.resourcePattern=/^(?:item|block)\/[a-z0-9_][a-z0-9_/-]{0,118}$/;
+C.resourceIcon=key=>{
+ if(key==='item/shield'){
+  const t=C.shieldTexture({shield:'vanilla'});if(!t)return null;
+  const k=t.width/64,face=C.canvas(12*k,22*k);
+  face.getContext('2d').drawImage(t.image,k,k,12*k,22*k,0,0,face.width,face.height);
+  return face;
+ }
+ return (C.handBlock(key)?.[0]||C.tex(key))?.image;
+};
+C.elementName=d=>d.id==='resource-icon'?C.resourceName(d.resource):C.byLabel[d.id]?.name;
 C.labelGroups=[...new Set(list.map(d=>d.group))];
+C.addStatusIcons=names=>{
+ for(const key of names){
+  if(!/^mob_effect\/[a-z0-9_]+$/.test(key))continue;
+  const id='icon-'+key.slice(11);if(C.byLabel[id])continue;
+  entry(status,'sprite',id,C.resourceName(key.replace('mob_effect/','effect/')),'',{path:key,width:123});
+  C.byLabel[id]=list.at(-1);
+  if(!C.labelGroups.includes(status))C.labelGroups.push(status);
+ }
+};
 C.labelLayer=(id,props={})=>{
  const {name,group,type,arrow,ref,...copy}=C.byLabel[id];
  return {uid:C.uid(),x:640,y:type==='name'?115:type==='bar'?108:type==='title'?115:360,
@@ -107,20 +172,36 @@ function glyph(ch){
  const info={tile,width:ch===' '?3:width||5};glyphs.set(key,info);return info;
 }
 function word(layer){
- const units=[...String(layer.text||' ').slice(0,48)].map(ch=>({ch,col:layer.color}));
+ const units=[],push=(v,col,badge=false)=>{for(const ch of [...String(v||' ').slice(0,48)])units.push({ch,col,badge})};
+ if(layer.prefix){push(' '+String(layer.prefix).slice(0,12)+' ','#ffffff',true);push(' ',layer.color)}
+ if(layer.sender!=null){push(layer.sender,'#ffcd24');push(' → You: ','#ff80ca')}
+ push(layer.text,layer.color);
+ if(layer.suffix){push(' - ','#9d9d9d');push(layer.suffix,'#fff72a')}
  if(layer.bracket){units.unshift({ch:'[',col:layer.bracket});units.push({ch:']',col:layer.bracket})}
  const edges=layer.bg?1:0;
  let cursor=edges;
  for(const u of units){u.glyph=glyph(u.ch);u.x=cursor;cursor+=(u.glyph?.width||(/^[\x20-\x7e]$/.test(u.ch)?5:8))+1}
- const w=cursor-1+edges+(layer.shadow?1:0),h=(layer.bg?10:8)+(layer.shadow?1:0);
+ const w=cursor-1+edges+(layer.shadow||layer.pixelBold?1:0),h=(layer.bg?10:8)+(layer.shadow?1:0);
  const c=C.canvas(w*6,h*6),g=c.getContext('2d');g.scale(6,6);g.imageSmoothingEnabled=false;
  if(layer.bg){g.fillStyle='rgba(0,0,0,'+layer.bg/100+')';g.fillRect(0,0,w,h)}
+ if(layer.prefix){
+  const end=units.find(u=>!u.badge);
+  g.fillStyle=layer.badgeColor||'#c99010';g.fillRect(edges,.6,(end?.x||w)-edges-.5,h-1.5);
+  g.fillStyle='#ffffff36';g.fillRect(edges,.6,(end?.x||w)-edges-.5,1.1);
+ }
  for(const pass of layer.shadow?[1,0]:[0]){
-  for(const {ch,col,x,glyph:m} of units){
+  for(const {ch,col,x,glyph:m,badge} of units){
+   if(badge&&pass)continue;
    const top=(layer.bg?1:0)+pass,color=pass?C.shade(col,.22):col;
    if(m){
     const t=C.canvas(8),ctx=t.getContext('2d');ctx.drawImage(m.tile,0,0);ctx.globalCompositeOperation='source-in';
-    ctx.fillStyle=color;ctx.fillRect(0,0,8,8);g.drawImage(t,x+pass,top,8,8);
+    ctx.fillStyle=color;ctx.fillRect(0,0,8,8);
+    g.save();
+    if(badge){g.translate(0,1);g.scale(1,.83)}
+    if(layer.shine){g.shadowBlur=9;g.shadowColor='#fff'}
+    g.drawImage(t,x+pass,top,8,8);
+    if(layer.pixelBold)g.drawImage(t,x+pass+.65,top,8,8);
+    g.restore();
    }else{
     g.fillStyle=color;g.font='bold 8px "Microsoft YaHei",sans-serif';g.textBaseline='top';g.fillText(ch,x+pass,top,8);
    }
@@ -192,6 +273,34 @@ function drawBar(d){
  }
  return c;
 }
+function displayTitle(d,sz){
+ const c=C.canvas(1),text=String(d.text||' ').slice(0,48),font=({
+  impact:'italic 950 105px Impact,"Arial Black","Microsoft YaHei",sans-serif',
+  print:'bold 95px Georgia,SimSun,serif',mono:'bold 105px Consolas,"Courier New","Microsoft YaHei",monospace'
+ })[d.style]||'1000 100px "Arial Black","Microsoft YaHei",sans-serif';
+ const g=c.getContext('2d');g.font=font;g.textAlign='center';
+ const m=g.measureText(text),b=d.border||0,z=d.depth||0,pad=b+6;
+ const w=Math.max(14,m.actualBoundingBoxLeft+m.actualBoundingBoxRight)+pad*2;
+ const h=Math.max(20,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+pad*2+z;
+ const scale=Math.min(4096/h,sz/w),y=pad+m.actualBoundingBoxAscent,x=pad+m.actualBoundingBoxLeft;
+ c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);
+ g.scale(scale,scale);g.font=font;g.lineJoin=d.style==='island'?'bevel':'round';g.textAlign='center';g.lineWidth=2*b;
+ const edge=d.edge,base=d.bottom||d.color;
+ if(b){
+  g.strokeStyle=edge;
+  if(z)g.strokeText(text,x,y+z);
+  g.strokeText(text,x,y);
+ }
+ g.fillStyle=C.shade(base,.42);
+ for(let k=z;k>0;k--)g.fillText(text,x,y+k);
+ const ink=g.createLinearGradient(0,pad,0,h-pad-z);
+ ink.addColorStop(0,d.color);
+ if(['metal','ice'].includes(d.style)){
+  ink.addColorStop(.43,d.color);ink.addColorStop(.48,base);
+  ink.addColorStop(.51,C.shade(base,.72));ink.addColorStop(.95,d.color);
+ }
+ ink.addColorStop(1,base);g.fillStyle=ink;g.fillText(text,x,y);return c;
+}
 function asset(d,f,sz){
  const sprite=key=>C.tex(key)?.image;
  if(['inventory','prop'].includes(f.type))return C.overlayAsset(d,word);
@@ -228,6 +337,7 @@ function asset(d,f,sz){
   g.fillStyle=d.color;g.fill();return c;
  }
  if(f.type==='title'){
+  if(d.style&&d.style!=='classic')return displayTitle(d,sz);
   const c=C.canvas(1),text=d.text||' ',font='1000 '+(d.id==='infty'?'187':'100')+'px "Arial Black","Microsoft YaHei","Segoe UI",sans-serif';
   const g=c.getContext('2d');g.font=font;
   const m=g.measureText(text),w=Math.max(16,m.width)+4*d.border+8,h=Math.max(80,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+d.border*4+8;
@@ -267,11 +377,12 @@ function asset(d,f,sz){
 }
 C.labelImage=(d,width=384,light)=>{
  const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
+ if(d.id==='resource-icon')return C.resourceIcon(d.resource);
  if(d.id==='platform')return C.platformImage(d,width);
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
@@ -282,19 +393,21 @@ C.paintLabel=(g,d,scale=1,lamp)=>{
  const t=C.labelImage(d,d.width*scale,light);
  if(!t)return null;
  const w=d.width,h=w*t.height/t.width;
- g.save();C.clipMask(g,d.mask);g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
- if(d.flip)g.scale(-1,1);
- if(d.slant)g.transform(1,d.slant,0,1,0,0);
- g.globalAlpha=d.opacity/100;
- g.imageSmoothingEnabled=d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
- if(C.byLabel[d.id]?.type==='mob'){
-  const soft=(d.depthBlur||0)*scale;
-  if(soft)g.filter='blur('+soft+'px)';
-  if(d.softShadow){
-   g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
+ C.paintMasked(g,d.mask,g=>{
+  g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
+  if(d.flip)g.scale(-1,1);
+  if(d.slant)g.transform(1,d.slant,0,1,0,0);
+  g.globalAlpha=d.opacity/100;
+  g.imageSmoothingEnabled=d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+  if(C.byLabel[d.id]?.type==='mob'){
+   const soft=(d.depthBlur||0)*scale;
+   if(soft)g.filter='blur('+soft+'px)';
+   if(d.softShadow){
+    g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
+   }
   }
- }
- g.drawImage(t,-w/2,-h/2,w,h);g.restore();
+  g.drawImage(t,-w/2,-h/2,w,h);g.restore();
+ });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{

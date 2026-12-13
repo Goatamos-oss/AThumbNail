@@ -181,3 +181,10 @@ button.world-compat{height:auto;min-height:0;line-height:inherit;font-size:inher
 #find-status{margin:8px 0 0;min-height:18px}
 @media(max-height:780px){.flight-keys{margin:6px 0 0}#find-status{margin:4px 0 0}}
 @media(max-width:490px){#view-origin{font-size:10px;padding:3px 5px;left:5px;top:5px;max-width:calc(100% - 93px)}#fly-mode{right:5px;top:5px;height:24px}.flight-keys{justify-content:flex-start}}
+/* The viewfinder's light marker is never painted into the rendered canvas. */
+#worldview.lighting{cursor:crosshair}
+#worldview.lighting.turning{cursor:grabbing}
+#world-light{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:24px;height:24px;color:#ffdf84;border-radius:50%;border:2px solid currentColor;box-shadow:0 0 0 1px #33200f8c,inset 0 0 0 1px #33200f8c,0 0 9px #ffcb5a8f}
+#world-light.outside{background:#142134e0;width:21px;height:21px;border-width:1px;display:grid;place-items:center}
+#world-light.outside:before{content:"";width:0;height:0;border-left:8px solid currentColor;border-block:5px solid transparent;transform:rotate(var(--bearing))}
+@media(max-width:530px){#world-light,#world-light.outside{width:16px;height:16px}#world-light.outside:before{border-left-width:6px;border-block-width:4px}}

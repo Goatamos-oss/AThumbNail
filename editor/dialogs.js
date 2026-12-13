@@ -21,14 +21,17 @@ A.busy=message=>{
  $('busy').textContent=message;$('busy').hidden=!message;
  $('editor').inert=!!message;$('command').inert=!!message;$('host').inert=!!message;
 };
+function disposePanel(){
+ const dispose=A.disposePanel;A.disposePanel=null;dispose?.();
+}
 A.modal=(title,body,buttons='',width=450)=>{
- A.stopFinder();const m=$('modal');
+ disposePanel();A.stopFinder();const m=$('modal');
  m.style.width=width+'px';$('modal-name').textContent=title;$('modal-body').innerHTML=body;$('modal-body').scrollTop=0;
  $('modal-actions').innerHTML=buttons;
  if(!m.open)m.showModal();
  A.previews(m);
 };
-A.close=()=>{A.stopFinder();$('modal').close();$('modal-body').replaceChildren();$('modal-actions').replaceChildren()};
+A.close=()=>{disposePanel();A.stopFinder();$('modal').close();$('modal-body').replaceChildren();$('modal-actions').replaceChildren()};
 $('modal').addEventListener('cancel',e=>{e.preventDefault();A.close()});
 $('modal').addEventListener('click',e=>{if(e.target!==$('modal'))return;const r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)A.close()});
 A.pick=(accept,run,opts={})=>{
@@ -172,9 +175,17 @@ async function exportLabel(){
  const layer=A.selected().obj;
  C.download(await C.toBlob(C.labelPNG(layer,1280,{anchors:A.frame.anchors,light:A.s.light})),C.filename(C.byLabel[layer.id]?.name||'元素')+'.png');
 }
+A.parseProjectFile=async file=>{
+ if(file.size>145*1024*1024)throw Error('单个工程不能超过 145 MB');
+ let data;
+ try{data=JSON.parse(await file.text())}catch{throw Error('无法解析工程，请打开 .athumb 文件')}
+ if(!data?.project||!['athumbnail','cutecube-cover'].includes(data.format)||data.version!==1)throw Error('请选择 AThumbNail 工程文件 .athumb');
+ return data;
+};
+const openFile=async file=>restore(await A.parseProjectFile(file));
 function project(){
- A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+section('本机草稿')+
-  note('调整会自动保存到当前浏览器。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
+ A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'')+section('本机草稿')+
+  note('调整会自动保存在本机。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
 }
@@ -283,6 +294,10 @@ document.addEventListener('drop',e=>{
  e.preventDefault();
  if(!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  const files=Array.from(e.dataTransfer.files),first=files[0];
+ if(files.length===1&&/\.athumb$/i.test(first.name)){
+  if(!$('modal').open)openFile(first).catch(A.warn);
+  return;
+ }
  if((files.length&&files.every(f=>/\.mca$/i.test(f.name)))||(files.length===1&&/\.(zip|litematic|nbt|schem)$/i.test(first.name))){
   A.readWorld(files).catch(A.warn);return;
  }
@@ -332,11 +347,7 @@ A.dialogActions={
   if(blob.size>145*1024*1024)throw Error('工程过大，请精简导入素材或资源包后再试');
   C.download(blob,C.filename(A.s.name).slice(0,55)+'.athumb');A.close();
  },
- 'open-project':()=>A.pick('.athumb,.cccover,.json',async([file])=>{
-  if(file.size>145*1024*1024)throw Error('单个工程不能超过 145 MB');
-  let data;try{data=JSON.parse(await file.text())}catch{throw Error('无法解析工程，请打开 .athumb 文件')}
-  await restore(data);
- }),
+ 'open-project':()=>A.pick('.athumb,.cccover,.json',([file])=>openFile(file)),
  draft:()=>restore(A.previous),
  rename:()=>{
   A.modal('重命名封面',`<input type="text" maxlength="52" id="doc-name" value="${esc(A.s.name)}" aria-label="封面名称">`,saveButtons('rename-ok','保存名称'),360);

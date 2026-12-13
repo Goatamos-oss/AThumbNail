@@ -167,10 +167,12 @@ C.platformImage=(d,width,light=C.defaultLight)=>{
 };
 C.drawPlatform=(g,d,feet,k,light)=>{
  const box=C.platformLayout(d,feet),tile=C.platformImage(d,d.width*k,light);
- g.save();C.clipMask(g,d.mask);g.translate(box.x,box.y);g.rotate(d.angle*rad);
- if(d.flip)g.scale(-1,1);
- g.globalAlpha=d.opacity/100;g.imageSmoothingEnabled=true;
- g.drawImage(tile,-box.w/2,-box.h/2,box.w,box.h);g.restore();
+ C.paintMasked(g,d.mask,g=>{
+  g.save();g.translate(box.x,box.y);g.rotate(d.angle*rad);
+  if(d.flip)g.scale(-1,1);
+  g.globalAlpha=d.opacity/100;g.imageSmoothingEnabled=true;
+  g.drawImage(tile,-box.w/2,-box.h/2,box.w,box.h);g.restore();
+ });
  return {...box,angle:d.angle,flip:d.flip,kind:'label',uid:d.uid,platform:true,mask:d.mask,image:tile};
 };
 C.pointInPolygon=(points,x,y)=>{
