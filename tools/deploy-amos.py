@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Install a checked release in a new Amos hub tree. Linux + nginx, Python 3.10+."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+ROUTES = r'''# AThumbNail begin
+  location = /athumbnail { return 308 /athumbnail/$is_args$args; }
+  location ^~ /athumbnail/ {
+    root __BASE__/current;
+    index index.html;
+    try_files $uri $uri/ =404;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "no-cache" always;
+    add_header Referrer-Policy "no-referrer" always;
+    location ^~ /athumbnail/downloads/ {
+      types { }
+      default_type application/octet-stream;
+      add_header Content-Disposition "attachment";
+      add_header Access-Control-Allow-Origin "*" always;
+      add_header Cache-Control "public, max-age=86400, immutable";
+      add_header X-Content-Type-Options nosniff always;
+    }
+  }
+# AThumbNail end
+'''
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+def patch_portal(original, card, style):
+    html = original
+    for slot, block, anchor in [
+        ('style', style, '</style>'),
+        ('card', card, '<a class="partner" href="/cutecube/">'),
+    ]:
+        start, end = ('/* AThumbNail ', ' */') if slot == 'style' else ('<!-- AThumbNail ', ' -->')
+        opening, closing = start + 'begin' + end, start + 'end' + end
+        snippet = opening + '\n' + block.strip() + '\n' + closing
+        if opening in html:
+            require(html.count(opening) == html.count(closing) == 1, 'Broken portal marker')
+            head, tail = html.split(opening)
+            html = head + snippet + tail.split(closing)[1]
+        else:
+            require(html.count(anchor) == 1 and closing not in html, 'Unexpected portal anchor')
+            if slot == 'card':
+                require('/athumbnail/' not in original, 'Existing link must be reviewed')
+                old_count = 'data-zh="共 03 项">Index · 03'
+                require(html.count(old_count) == 1, 'Unexpected project count')
+                html = html.replace(old_count, 'data-zh="共 04 项">Index · 04')
+            html = html.replace(anchor, snippet + '\n' + anchor)
+    html = html.replace('我做的网页游戏、课堂实验和研究工具。', '我做的网页游戏、创作工具和研究项目。')
+    html = html.replace('My browser games, classroom experiments and research tools.', 'My browser games, creative tools and research projects.')
+    for link in ['/game/', '/elasticity/', '/cutecube/', '/athumbnail/']:
+        require('href="' + link + '"' in html, 'Missing link ' + link)
+    return html
+
+def swap(base, target):
+    temporary = base / ('next-' + uuid.uuid4().hex)
+    temporary.symlink_to(target, target_is_directory=True)
+    os.replace(temporary, base / 'current')
+
+def publish(opts):
+    base = opts.hub.resolve(strict=True)
+    current = base / 'current'
+    prev = current.resolve(strict=True)
+    require(current.is_symlink() and prev.parent == (base / 'releases').resolve(), 'Unexpected hub layout')
+    require(re.fullmatch(r'/[a-zA-Z0-9\-_/]+', str(base)), 'Unsupported nginx path')
+    require(os.geteuid() == 0 and prev.stat().st_uid == 0, 'Expected root-owned release')
+    for name in ('portal/index.html', 'routes.inc', 'portal', 'athumbnail', 'athumbnail/downloads'):
+        require(not (prev / name).is_symlink(), 'Refusing linked path ' + name)
+    routes = (prev / 'routes.inc').read_text()
+    old_home = (prev / 'portal/index.html').read_text()
+    require('href="/cutecube/"' in old_home and '/cutecube/' in routes, 'Unexpected site')
+    fragment = ROUTES.replace('__BASE__', str(base))
+    if '# AThumbNail begin' in routes:
+        require(routes.count('# AThumbNail begin') == routes.count('# AThumbNail end') == 1, 'Check current routes')
+        routes = routes.split('# AThumbNail begin')[0] + fragment + routes.split('# AThumbNail end')[1].lstrip('\n')
+    else:
+        require('/athumbnail' not in routes and not (prev/'athumbnail').exists(), 'Existing destination')
+        routes = routes.rstrip() + '\n\n' + fragment
+    src = opts.bundle.resolve(strict=True)
+    payload = src if opts.downloads_only else src/'athumbnail'
+    manifest = (payload/'release.json').read_bytes()
+    require(digest(manifest) == opts.manifest, 'Unexpected release manifest')
+    meta = json.loads(manifest)
+    v, asset = meta['version'], meta['windows']
+    require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', v) and meta['project']=='AThumbNail', 'Invalid version')
+    file = 'AThumbNail-' + v + '-win-x64.exe'
+    require(asset['file']==file, 'Unexpected filename')
+    exe = (payload/file if opts.downloads_only else payload/'downloads'/file).read_bytes()
+    require(len(exe)==asset['bytes'] and digest(exe)==asset['sha256'] and exe[:2]==b'MZ', 'Unexpected Windows binary')
+    root = prev.parent / (time.strftime('%Y%m%d-%H%M%S') + '-athumbnail-' + v + '-' + uuid.uuid4().hex[:6])
+    shutil.copytree(prev, root, symlinks=True)
+    site = root/'athumbnail'
+    downloads = site/'downloads'
+    downloads.mkdir(parents=True, exist_ok=True)
+    if opts.downloads_only:
+        if not (site/'index.html').exists():
+            (site/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>AThumbNail</title>'
+                '<h1>AThumbNail</h1><a href="downloads/'+file+'">下载 Windows x64 · v'+v+'</a>')
+    else:
+        allowed = re.compile(r'(index\.html|app\.js|gallery\.js|styles\.css|icon\.svg|editor\.png|gallery/[A-Z]{1,2}\d{3}\.webp|layers/[0-7]\.webp)')
+        for name in ('index.html','app.js','gallery.js','styles.css','icon.svg','editor.png'):
+            require((payload/name).is_file(), 'Missing asset ' + name)
+        for folder, n in [('layers',8),('gallery',50)]:
+            require(len(list((payload/folder).glob('*.webp'))) == n, 'Missing previews')
+        for source in payload.rglob('*'):
+            rel = source.relative_to(payload).as_posix()
+            require(not source.is_symlink(), 'Linked bundle content')
+            if source.is_file() and allowed.fullmatch(rel):
+                target = site/rel
+                require(not target.parent.is_symlink() and not target.is_symlink(), 'Linked asset')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+        home = patch_portal(old_home, (src/'home-link.html').read_text(), (src/'home-link.css').read_text())
+        require(file in (site/'index.html').read_text(), 'Wrong version in page')
+        (root/'portal/index.html').write_text(home)
+        for extra in ['index.html.gz','index.html.br']:
+            (root/'portal'/extra).unlink(missing_ok=True)
+    (site/'release.json').write_bytes(manifest)
+    (downloads/file).write_bytes(exe)
+    (downloads/(file+'.sha256')).write_text(asset['sha256']+'  '+file+'\n', encoding='ascii')
+    (root/'routes.inc').write_text(routes)
+    for f in [site,*site.rglob('*')]:
+        require(not f.is_symlink(), 'Unexpected symlink')
+        f.chmod(0o755 if f.is_dir() else 0o644)
+    def probe(url):
+        return subprocess.check_output(['curl','-fsS','--max-time','12','--noproxy','*',
+            '--resolve','amosgame.com:443:127.0.0.1','https://amosgame.com'+url])
+    def check():
+        require(probe('/athumbnail/release.json')==manifest, 'Manifest check failed')
+        require(digest(probe('/athumbnail/downloads/'+file))==asset['sha256'], 'Download check failed')
+        require(probe('/athumbnail/')==(site/'index.html').read_bytes(), 'Landing page check failed')
+        require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
+    print('Prior release:',prev.name,'New release:',root.name,flush=True)
+    require(current.resolve()==prev, 'A concurrent release replaced current')
+    try:
+        swap(base, root)
+        subprocess.run(['nginx','-t'], check=True)
+        subprocess.run(['systemctl','reload','nginx'], check=True)
+        time.sleep(1)
+        check()
+    except BaseException:
+        if current.resolve()==root:
+            swap(base, prev)
+            subprocess.run(['nginx','-t'],check=True)
+            subprocess.run(['systemctl','reload','nginx'],check=True)
+        raise
+    print('VERIFIED',v,asset['sha256'])
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('hub',type=Path)
+    ap.add_argument('bundle',type=Path)
+    ap.add_argument('manifest', help='Expected SHA-256 of release.json')
+    ap.add_argument('--downloads-only',action='store_true')
+    args=ap.parse_args()
+    os.umask(0o022)
+    publish(args)
