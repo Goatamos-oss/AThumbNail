@@ -124,7 +124,9 @@ function updateMap(){
  const d=finder,map=$('map'),g=map.getContext('2d');
  const [x0,z0,w,h]=d.area;
  const scale=Math.max(1,Math.min(8,Math.ceil(320/Math.max(w,h))));
- map.width=w*scale;map.height=h*scale;g.imageSmoothingEnabled=false;
+ if(map.width!==w*scale||map.height!==h*scale){map.width=w*scale;map.height=h*scale}
+ else{g.resetTransform();g.clearRect(0,0,map.width,map.height)}
+ g.imageSmoothingEnabled=false;
  g.scale(scale,scale);g.translate(-x0,-z0);g.drawImage(d.map,0,0);
  const c=camera(d.opt),[x,,z]=d.opt.at,[u,,v]=c.pos,unit=Math.max(w,h)/130;
  const point=(x,z,fill,r=4)=>{
@@ -139,21 +141,30 @@ function updateMap(){
   const len=unit*29,alpha=Math.atan(640/c.f),angle=c.yaw*deg;
   g.beginPath();g.moveTo(u,v);g.arc(u,v,len,Math.PI/2-angle-alpha,Math.PI/2-angle+alpha);g.closePath();
   g.fillStyle='#88bbff85';g.fill();g.strokeStyle='#b2dfff';g.lineWidth=unit;g.stroke();
-  if(!d.opt.eye){
+  if(!d.opt.eye&&!d.opt.fly){
    g.beginPath();g.moveTo(x,z);g.lineTo(u,v);g.strokeStyle='#ffebba';g.lineWidth=unit*1.4;g.stroke();
    point(x,z,'#ff7451');
   }
   point(u,v,'#5587ff');
  }
  const el=$('view-origin'),p=d.data.place;
- if(p){
+ el.hidden=!p&&!d.opt.fly;
+ if(!el.hidden){
   const [ox,oy,oz]=d.data.origin;
-  const coord=[d.opt.at[0]+ox,d.opt.at[1]+oy-(d.opt.eye?p.eye:0),d.opt.at[2]+oz].map(Math.floor);
-  el.textContent=C.dimensionName(p.dim)+' · '+(d.opt.eye?'玩家视角':p.kind==='spawn'?'出生点附近':'取景中心')+'　X '+coord[0]+'　Y '+coord[1]+'　Z '+coord[2];
+  const coord=[d.opt.at[0]+ox,d.opt.at[1]+oy-(d.opt.eye?p?.eye||0:0),d.opt.at[2]+oz].map(n=>d.opt.fly?n.toFixed(1):Math.floor(n));
+  const label=d.opt.fly?'飞行':d.opt.eye?'玩家视角':p?.kind==='spawn'?'出生点附近':'取景中心';
+  el.textContent=(p?C.dimensionName(p.dim)+' · ':'')+label+'　X '+coord[0]+'　Y '+coord[1]+'　Z '+coord[2];
+  if(d.opt.fly&&p){
+   if(document.activeElement!==$('world-x'))$('world-x').value=Math.floor(d.opt.at[0]+ox);
+   if(document.activeElement!==$('world-z'))$('world-z').value=Math.floor(d.opt.at[2]+oz);
+  }
  }
 }
 function showControls(){
  const d=finder,opt=d.opt,light=d.pane==='light',p=d.data.place;
+ const mode=$('fly-mode');
+ mode.setAttribute('aria-pressed',String(!!opt.fly));
+ mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
  const maker=(name,k,min,max,val)=>range(name,k,min,max,Math.round(val),1,'camera');
  $('finder-pane').innerHTML=bar('finder-pane',[['camera','取景','camera'],['light','光影','sun']],d.pane);
  $('map-title').textContent=light?'点击地图设置光源方位':'点击地图选择主体';
@@ -163,11 +174,13 @@ function showControls(){
    maker('曝光 (%)','power',45,175,t.power)+maker('投影强度 (%)','shadows',0,150,t.shadows)+maker('雾浓度 (%)','fog',0,130,t.fog)+
    A.line(btn('light-default','重置场景光影','undo'));
  }else{
-  const eye=opt.eye,y=d.data.origin[1],height=d.data.world.height;
-  $('lens').innerHTML=maker(eye?'玩家朝向 (°)':'环绕 (°)',eye?'yaw':'angle',-180,180,eye?-opt.angle:opt.angle)+
-   maker('俯仰 (°)','elevation',eye?-90:-35,eye?90:81,opt.elevation)+
-   (eye?maker('视野 (°)','fov',30,115,fov(opt))+maker('镜头高度 Y','height',Math.min(y,Math.floor(p.y)-5),Math.max(y+height+40,Math.ceil(p.y)+5),opt.at[1]+y):
-    maker('远近 (格)','distance',3,d.maxDistance,opt.distance)+maker('目标高度 Y','height',y,y+height+70,opt.at[1]+y))+
+  const eye=opt.eye||opt.fly,y=d.data.origin[1],height=d.data.world.height;
+  const yaw=eye&&p,high=opt.at[1]+y;
+  $('lens').innerHTML=maker(opt.fly?'镜头朝向 (°)':eye?'玩家朝向 (°)':'环绕 (°)',yaw?'yaw':'angle',-180,180,yaw?-opt.angle:opt.angle)+
+   maker('俯仰 (°)','elevation',eye?-90:Math.min(-35,Math.floor(opt.elevation)),eye?90:Math.max(81,Math.ceil(opt.elevation)),opt.elevation)+
+   (eye?maker('视野 (°)','fov',Math.min(30,fov(opt)),Math.max(115,fov(opt)),fov(opt))+
+    maker('镜头高度 Y','height',Math.min(y-16,Math.floor(high)-5),Math.max(y+height+96,Math.ceil(high)+5),high):
+    maker('远近 (格)','distance',3,d.maxDistance,opt.distance)+maker('目标高度 Y','height',Math.min(y,Math.floor(high)),Math.max(y+height+70,Math.ceil(high)),high))+
    maker('左右构图','side',-440,440,opt.side);
   if(d.data.bounds)$('lens').innerHTML+=A.line(btn('turn-lens','转 90°','','90'),btn('turn-lens','看背面','','180'))+
    '<label class="ctrl"><span>延伸蓝图地面</span><input id="extend-ground" type="checkbox" '+(d.extend?'checked':'')+'></label>';
@@ -216,10 +229,10 @@ function motion(d){
   d.raf=0;if(d!==finder||d.loading)return;
   // Update existing controls without replacing the slider nodes on every
   // mouse event. This also preserves keyboard focus and slider capture.
-  for(const key of ['angle','yaw','elevation','distance','fov']){
+  for(const key of ['angle','yaw','elevation','distance','fov','height']){
    const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
    if(!el||el.closest('.slide').contains(document.activeElement))continue;
-   el.value=Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):d.opt[key]);
+   el.value=Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
    A.synchronise(el,el.value);
   }
   preview(d.liveWidth,true).catch(A.warn);
@@ -275,9 +288,17 @@ function showFinder(d,restore=null){
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
  A.modal('取景 · '+title,`<div class="finder"><div>
-  <div class="worldpic"><canvas id="worldview" width="800" height="450" aria-label="取景实时画面"></canvas><span id="view-origin" ${p?'':'hidden'}></span></div>
+  <div class="worldpic">
+   <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
+   <span id="view-origin" hidden></span>
+   <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
+  </div>
   <div id="shots">${names.map((n,i)=>`<button data-action="shot" data-val="${i}"><canvas id="shot-${i}" width="304" height="171"></canvas><span>${n}</span></button>`).join('')}</div>
-  <div id="weather"></div><p class="caption" id="find-status" role="status">正在计算机位…</p></div>
+  <div id="weather"></div>
+  <div class="flight-keys" id="flight-keys">
+   <span><kbd>右键</kbd> 转向</span><span><kbd>WASD</kbd> 移动</span><span><kbd>空格</kbd> 上升</span><span><kbd>Ctrl</kbd> 下降</span><span><kbd>Shift</kbd> 微调</span>
+  </div>
+  <p class="caption" id="find-status" role="status">正在计算机位…</p></div>
   <div><div id="finder-pane"></div><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
   ${coordinates}<div id="lens"></div></div></div>`,
   (d.scene?.building||d.source?.building?btn('building-file','保存蓝图','download',d.scene?.building||d.source.building):btn('world','换存档','folder'))+'<span class="fill"></span>'+
@@ -291,22 +312,12 @@ function showFinder(d,restore=null){
   $('world-place').onchange=()=>relocate('place').catch(A.warn);
   $('world-radius').onchange=()=>relocate('radius').catch(A.warn);
  }
- const view=$('worldview');let origin=null;
- view.onpointerdown=e=>{
-  if(d.loading)return;
-  origin=[e.clientX,e.clientY,d.opt.angle,d.opt.elevation];view.setPointerCapture(e.pointerId);
- };
- view.onpointermove=e=>{
-  if(!origin||!view.hasPointerCapture(e.pointerId))return;
-  d.opt.angle=turn(origin[2]+(e.clientX-origin[0])*(p ? .32 : -.32));
-  d.opt.elevation=C.clamp(origin[3]+(e.clientY-origin[1])*.2,d.opt.eye?-90:-35,d.opt.eye?90:81);
-  motion(d);
- };
- view.onpointerup=view.onpointercancel=()=>{if(origin){origin=null;motion(d)}};
+ const view=$('worldview');
+ d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
   e.preventDefault();if(d.loading)return;
-  const delta=Math.sign(e.deltaY)*3;
-  if(d.opt.eye)d.opt.f=focal(C.clamp(fov(d.opt)+delta,30,115));
+  const delta=Math.sign(e.deltaY)*(e.shiftKey?1:3);
+  if(d.opt.eye||d.opt.fly)d.opt.f=focal(C.clamp(fov(d.opt)+delta,30,115));
   else d.opt.distance=C.clamp(d.opt.distance+delta,3,d.maxDistance);
   motion(d);
  };
@@ -332,7 +343,7 @@ async function relocate(mode){
   $('accept-view').disabled=$('save-view').disabled=$('world-place').disabled=$('world-radius').disabled=value;
  };
  try{
-  stopMotion(d);d.seq++;d.photos++;lock(true);report('正在定位…');
+  d.nav.release();stopMotion(d);d.seq++;d.photos++;lock(true);report('正在定位…');
   let place=previous;
   if(mode==='place'){
    const key=$('world-place').value;
@@ -351,6 +362,7 @@ async function relocate(mode){
   if(restoring){
    // Changing the read radius changes the volume origin, not the camera.
    view.opt.at=view.opt.at.map((n,i)=>n+before.origin[i]-data.origin[i]);
+   if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];
   }else{
    delete view.opt;delete view.selected;
    if(place.dim!==previous.dim){delete view.weather;delete view.tune}
@@ -367,7 +379,7 @@ A.stopFinder=()=>{
  if(importTask){importTask.abort();importTask=null}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
+ const f=finder;f.nav?.close();stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
 };
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
@@ -381,7 +393,7 @@ A.camSlider=(el,n)=>{
 };
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
- stopMotion(d);
+ d.nav.release();stopMotion(d);
  const view=viewSettings(d),{source,data,id,scene}=d;
  const syncLight=view.match?actorLight(d):null;
  view.opt.extend=view.cam.extend;

@@ -31,7 +31,7 @@ A.retainSkin=next=>{
  return true;
 };
 const safeName=text=>text.replace(/[<>]/g,'').trim().slice(0,52);
-const render=()=>C.exportCanvas(A.s,A.background,1280,'cover');
+const render=()=>C.exportAsync(structuredClone(A.s),A.background,1280,'cover');
 const thumb=canvas=>{
  const c=C.canvas(320,180),g=c.getContext('2d');
  g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,320,180);
@@ -70,11 +70,12 @@ async function saveVariant(){
  const list=$('variant-list'),save=$('modal-body').querySelector('[data-action="save-variant"]');
  save.disabled=true;save.textContent='正在保存…';
  try{
-  const canvas=render(),project=C.serialise(A.s,true),time=Date.now(),id=C.uid();
-  const preview=canvas.toDataURL('image/webp',.96);
+  const project=C.serialise(A.s,true),time=Date.now(),id=C.uid(),ref=A.s.ref;
   // Clone the document before any async boundary, without renaming the draft.
   const scene=structuredClone(project);scene.project.name=name;
-  await C.putVariant(id,{name,time,ref:A.s.ref,poster:thumb(canvas)},{scene,preview});
+  const canvas=await render();
+  const preview=canvas.toDataURL('image/webp',.96);
+  await C.putVariant(id,{name,time,ref,poster:thumb(canvas)},{scene,preview});
   if(list.isConnected)await variants();
   else A.toast('已保存「'+name+'」');
  }finally{
@@ -92,10 +93,13 @@ async function compareVariant(id){
    <input type="range" min="0" max="100" value="50" id="variant-divider" aria-label="当前画面所占比例">
   </div>`+note('拖动分隔线，比较当前画面和保存时的画面。对比不会修改工程。'),
   btn('variants','返回方案','back')+'<span class="fill"></span>'+btn('close','继续编辑')+btn('open-variant','打开这份方案','folder',id,'primary'),1020);
- $('compare-live').getContext('2d').drawImage(render(),0,0);
+ const live=$('compare-live');
  const slider=$('variant-divider');
  slider.oninput=()=>$('variant-compare').style.setProperty('--split',slider.value+'%');
  slider.focus({preventScroll:true});
+ if(C.multiCast(A.s))live.getContext('2d').drawImage($('photo'),0,0,1280,720);
+ const image=await render();
+ if(live.isConnected)live.getContext('2d').drawImage(image,0,0);
 }
 A.variantActions={
  favorite:id=>{

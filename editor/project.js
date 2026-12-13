@@ -24,7 +24,7 @@ C.download=(blob,name)=>{
  a.href=url;a.download=C.filename(name);a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 };
 C.toBlob=(canvas,type='image/png',quality=.96)=>new Promise((yes,no)=>canvas.toBlob(blob=>blob?yes(blob):no(Error('导出图片失败，请降低输出尺寸重试')),type,quality));
-C.exportCanvas=(state,bg,width,part='cover')=>{
+C.exportCanvas=(state,bg,width,part='cover',paint)=>{
  const canvas=C.canvas(width,Math.round(width*9/16));
  if(part==='background'){
   const s={...state,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
@@ -39,9 +39,9 @@ C.exportCanvas=(state,bg,width,part='cover')=>{
   const g=canvas.getContext('2d');
   for(const a of [...s.actors].filter(a=>a.visible).sort((a,b)=>a.y-b.y)){
    const solo=C.canvas(width,canvas.height);
-   C.drawCover(solo,s,bg,width,a.id);g.drawImage(solo,0,0);
+   C.drawCover(solo,s,bg,width,a.id,false,paint);g.drawImage(solo,0,0);
   }
- }else C.drawCover(canvas,state,bg,width,part==='cover'?'':part);
+ }else C.drawCover(canvas,state,bg,width,part==='cover'?'':part,false,paint);
  return canvas;
 };
 function references(s){

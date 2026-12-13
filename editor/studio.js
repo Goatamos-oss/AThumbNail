@@ -58,6 +58,7 @@ function pickAim(active=false){
 function syncAims(){
  for(const a of A.s.actors)C.syncActorFacing(a);
 }
+let refining=false;
 function paint(){
  raf=0;
  if(!A.s||A.originalPack)return;
@@ -69,7 +70,11 @@ function paint(){
   }else{
    const live=!!(drag&&!drag.pan||fieldEdit?.live);
    const width=live?Math.min(896,Math.max(576,Math.round(surface.clientWidth/16)*16)):1280;
-   A.frame=C.drawCover(photo,A.maskPreview(A.s),A.background,width,'',live);
+   A.frame=C.castPreview(photo,A.maskPreview(A.s),A.background,width,live,A.redraw,A.warn);
+   if(A.frame.pending){
+    refining=true;
+    notice('人物精绘 '+(A.frame.total-A.frame.pending)+' / '+A.frame.total+' · 可继续编辑');
+   }else if(refining){refining=false;title()}
   }
   updateOutline(hover);
  }catch(e){A.warn(e)}

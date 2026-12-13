@@ -1,8 +1,9 @@
 /* Lighting for the still renderer. Light-space depth is shared by self
    shadowing and the cast silhouette. No mask or editor handle is exported. */
-(() => {
+(function installLighting(C){
 'use strict';
-const C=window.CoverStudio,{clamp,rgb}=C,deg=Math.PI/180;
+C.installLighting=installLighting;
+const {clamp,rgb}=C,deg=Math.PI/180;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 C.lightDefaults={
  upperFade:0,lowerFade:0,fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
@@ -389,4 +390,4 @@ C.projectGround=(data,lens,light,sc,selfMap)=>{
  const shape=C.groundMask(map,low,unview);
  return {...shape,x,z,offsetX:px-lens.cx,offsetY:lens.low-py,scale:lens.F?lens.F/(lens.F-pz):1};
 };
-})();
+})(window.CoverStudio);

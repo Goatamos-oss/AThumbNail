@@ -128,23 +128,45 @@ function chooseExport(){
   const c=$('out-check'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
   if(label){
    const img=C.labelPNG(sel.obj,525,{anchors:A.frame.anchors,light:s.light}),scale=Math.min(558/img.width,310/img.height);g.drawImage(img,(640-img.width*scale)/2,(360-img.height*scale)/2,img.width*scale,img.height*scale);
-  }else g.drawImage(C.exportCanvas(s,A.background,640,part),0,0);
+  }else g.drawImage(C.exportCanvas(s,A.background,640,part,C.multiCast(s)?C.castThumbnail:undefined),0,0);
   $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
  }
  $('out-type').onchange=change;$('out-format').onchange=()=>A.syncOutput();change();
 }
 async function saveImage(){
  const type=$('out-type').value,settings=A.readOutput(),w=settings.width,s=A.s;
+ const heavy=C.multiCast(s)&&['cover','people'].includes(type);
+ const task=new AbortController(),{signal}=task;
+ let bar;
+ const cancel=()=>{if(bar&&!bar.isConnected)task.abort()};
+ const report=(done,total)=>{
+  cancel();signal.throwIfAborted();
+  if(!bar)return;
+  bar.value=done;bar.max=total;
+  $('cast-status').textContent=done===total?'正在编码图片…':'绘制人物 · '+done+' / '+total;
+ };
  A.close();A.busy('正在导出图片…');
  try{
   await new Promise(done=>setTimeout(done,25));
   if(type==='label')return exportLabel();
-  const c=C.exportCanvas(s,A.background,w,type);
+  if(heavy){
+   A.modal('正在导出封面','<div class="world-load"><strong id="cast-status" role="status">准备图层…</strong>'+
+    '<progress id="cast-progress" aria-label="人物绘制进度" value="0"></progress></div>',btn('close','停止导出'),390);
+   bar=$('cast-progress');
+   $('modal').addEventListener('close',cancel,{signal});
+  }
+  const c=await C.exportAsync(s,A.background,w,type,report,signal);
   const suffix=({background:'-背景',army:'-人群',cover:''})[type]??'-人物';
   const filename=C.filename(s.name).slice(0,50)+suffix+'-'+w+'.'+settings.ext;
-  const blob=await C.encodeExport(c,settings);
+  const blob=await C.encodeExport(c,settings,()=>signal.aborted);
+  cancel();signal.throwIfAborted();
   C.download(blob,filename);A.toast('已生成 '+filename+' · '+C.outputSize(blob.size));
- }finally{A.busy('')}
+ }catch(e){
+  if(e.name==='AbortError')A.toast('已停止导出');else throw e;
+ }finally{
+  if(bar?.isConnected)A.close();
+  task.abort();A.busy('');
+ }
 }
 async function exportLabel(){
  const layer=A.selected().obj;

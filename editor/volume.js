@@ -84,11 +84,13 @@ function raycast(V,cam,w,h,lighting={}){
  const cap=V.cap,ceiling=V.ceiling||Y;
  // Directional occlusion grid cached until the sun moves.
  const floor=lighting.quick&&V.canopy?Math.max(0,Math.min((oy|0)-24,Math.floor((V.floor||0)-4))):0;
- const shadowKey=dir.join('.')+'|'+floor;
- if(!V.sunMap||V.sunKey!==shadowKey){
+ // Flying can change the quick-pass lower bound every frame. Keep the
+ // computed layers and only fill additional depth when the camera descends.
+ const shadowKey=dir.join('.'),reuse=V.sunMap&&V.sunKey===shadowKey;
+ if(!reuse||floor<V.sunFloor){
   const a=V.sunMap||new Uint8Array(B.length),dx=dir[0]/Math.max(.15,dir[1]),dz=dir[2]/Math.max(.15,dir[1]);
-  if(V.sunMap)a.fill(0);
-  for(let y=ceiling-2;y>=floor;y--){
+  if(V.sunMap&&!reuse)a.fill(0);
+  for(let y=reuse?Math.min(ceiling-2,V.sunFloor-1):ceiling-2;y>=floor;y--){
    const sx=Math.floor((y+1)*dx)-Math.floor(y*dx),sz=Math.floor((y+1)*dz)-Math.floor(y*dz);
    const next=stride+sz*X+sx;
    for(let z=Math.max(-sz,0);z<Math.min(Z,Z-sz);z++){
@@ -96,7 +98,7 @@ function raycast(V,cam,w,h,lighting={}){
     for(let j=begin+Math.max(-sx,0),end=begin+Math.min(X,X-sx);j<end;j++)a[j]=B[j+next]&&!model[B[j+next]]?244:a[j+next]>2?a[j+next]-2:0;
    }
   }
-  V.sunMap=a;V.sunKey=shadowKey;
+  V.sunMap=a;V.sunKey=shadowKey;V.sunFloor=floor;
  }
  const plane=cam.extend===false?null:V.plane;
  const sunMap=V.sunMap,oh=1280/w,ov=720/h,limit=X+Y+Z+6;

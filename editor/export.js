@@ -99,7 +99,7 @@ async function archive(ids,settings,progress,cancelled){
     if(missing.length)throw Error('「'+name+'」缺少 '+missing.map(C.modelName).join('、')+'，请载入资源包或取消勾选这份方案。');
     const bg=await C.loadBackdrop(state);
     check();
-    canvas=C.exportCanvas(state,bg,settings.width,'cover');
+    canvas=await C.exportAsync(state,bg,settings.width,'cover',check);
     const blob=await C.encodeExport(canvas,settings,cancelled);
     check();
     if(bytes+blob.size>256*1024*1024)throw Error('这组图片超过 256 MiB，请减少勾选数量或改用 JPG');

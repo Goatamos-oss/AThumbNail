@@ -25,6 +25,8 @@ async function main(){
   await p.locator('#busy').waitFor({state:'hidden'});
   await p.evaluate(()=>{
    window.C=CoverStudio;window.A=C.app;
+   const attach=C.attachFlight;
+   C.attachFlight=(d,opts)=>{window.testFinder=d;return attach(d,opts)};
    const t=new TextEncoder();
    const str=s=>[0,t.encode(s).length,...t.encode(s)];
    const num=(v,bytes)=>{const a=new Uint8Array(bytes);new DataView(a.buffer)[bytes===8?'setFloat64':'setFloat32'](0,v);return [...a]};
@@ -125,6 +127,54 @@ async function main(){
   await p.selectOption('#world-radius','6');await p.waitForSelector(accept);
   await p.waitForFunction(()=>document.querySelector('#find-status').textContent.includes('144 个区块'));
   assert.equal(await p.inputValue('#world-radius'),'6');
+  // Inspect the camera the app passed to the controls, without exposing a
+  // debug API in release builds. The player uses Java's reversed X axis.
+  const cam=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt));
+  const coordinates=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt).pos.map((n,i)=>n+testFinder.data.origin[i]));
+  const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-6),JSON.stringify([a,b]));
+  const turn=async(dx,dy,button='right')=>{
+   const box=await p.locator('#worldview').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+   await p.mouse.move(x,y);await p.mouse.down({button});await p.mouse.move(x+dx,y+dy,{steps:3});await p.mouse.up({button});
+  };
+  const player=await cam();await turn(80,-20);const rotated=await cam();
+  near(rotated.pos,player.pos);assert.ok(rotated.yaw<player.yaw&&rotated.pitch<player.pitch);
+  assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'true');
+  await p.keyboard.down('Shift');await turn(80,-20);await p.keyboard.up('Shift');
+  const precise=await cam();
+  assert.ok(Math.abs(precise.yaw-rotated.yaw)<Math.abs(rotated.yaw-player.yaw)/4);
+  const step=async(code,fine=false)=>p.evaluate(({code,fine})=>{
+   const el=document.querySelector('#worldview'),at=()=>C.orbitCamera(testFinder.opt).pos;
+   const a=at(),send=(type,k)=>el.dispatchEvent(new KeyboardEvent(type,{code:k,bubbles:true,cancelable:true,shiftKey:fine}));
+   if(fine)send('keydown','ShiftLeft');
+   send('keydown',code);send('keyup',code);
+   if(fine)send('keyup','ShiftLeft');
+   return at().map((n,i)=>n-a[i]);
+  },{code,fine});
+  const [wx,wy,wz]=await step('KeyW'),[dx,dy,dz]=await step('KeyD');
+  const yaw=precise.yaw*Math.PI/180;
+  assert.ok(wx*Math.sin(yaw)+wz*Math.cos(yaw)>0&&-dx*Math.cos(yaw)+dz*Math.sin(yaw)>0);
+  assert.equal(wy,0);assert.equal(dy,0);
+  near(await step('KeyA'),[-dx,0,-dz]);near(await step('KeyS'),[-wx,0,-wz]);
+  const up=await step('Space'),down=await step('ControlLeft',true);
+  assert.ok(up[1]>0&&down[1]<0&&-down[1]<up[1]*.25);
+  await p.keyboard.down('w');await p.waitForTimeout(90);
+  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  const stopped=await cam();await p.waitForTimeout(80);await p.keyboard.up('w');near((await cam()).pos,stopped.pos);
+  await p.focus('#world-x');await p.keyboard.press('d');await p.keyboard.press('Space');near((await cam()).pos,stopped.pos);
+  const before=await coordinates();
+  await p.selectOption('#world-radius','8');await p.waitForSelector(accept);
+  near(await coordinates(),before);
+  await p.click('#fly-mode');near(await coordinates(),before);
+  assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'false');
+  await turn(45,7,'left');assert.notEqual((await cam()).yaw,stopped.yaw);
+  await p.click('[data-action="shot"][data-val="0"]');
+  await p.focus('#worldview');await p.keyboard.press('Space');
+  const atSave=await coordinates();
+  await p.selectOption('#world-output','1280');await p.click('#accept-view');
+  await p.waitForFunction(()=>A.s.background.kind==='world'&&document.querySelector('#busy').hidden);
+  await p.evaluate(()=>A.viewActions.reframe());await p.waitForSelector(accept);
+  near(await coordinates(),atSave);
+  assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'true');
   await p.click('#modal [data-action="close"]');
   // Cancel a delayed import, open a different save, then allow the stale
   // request to finish. It must neither close nor overwrite the second view.
@@ -145,7 +195,7 @@ async function main(){
   assert.match(await p.textContent('#dialog-error'),/ZIP/);
   assert.equal(external.length,count,'World import must be local');
   assert.deepEqual(errors,[]);
-  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · cancellation · offline');
+  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · flight · reframe · cancellation · offline');
  }finally{await b.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -444,10 +444,36 @@ function motionTrail(g,sprite,a,x,y,scale,fast){
 // formation can reuse its last frame until release. Full renders always
 // request the exact current light and size.
 let lastFormation=null;
-C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
+// Resolve the lighting and sampling scale once for each independent actor.
+// Preview and export use identical jobs. Only scheduling differs.
+C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
+ const k=width/1280,l=state.light,light=C.lightFor(l);
+ return state.actors.filter(a=>a.visible&&(!solo||a.id===solo||solo==='*')).sort((a,b)=>a.y-b.y).map(a=>{
+  const actual=a.size*Math.max(.38,k);
+  // Resolve hard diagonal silhouettes at higher sampling density without
+  // blurring the source texture. Keep full-size frames and drag previews
+  // within the per-actor raster budget.
+  const height=interactive?Math.min(a.id==='hero'?348:236,actual):Math.min(3600,Math.max(actual,Math.min(1312,actual*1.7)));
+  const side=!solo&&state.duel?.enabled&&a.lane;
+  const lamp=side?C.laneLight(state.duel,side,l,a):l.source==='point'?C.lightFor(l,a):light;
+  const cast=!solo&&a.shadow&&l.shadow&&l.shadowMode==='cast'&&a.y<750;
+  return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
+ });
+};
+const drawOne=job=>C.actorRender(job.a,job.height,job.light,job.interactive);
+C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)=>{
+ const jobs=C.coverJobs(state,width,solo,interactive);
+ const layers=compose(canvas,state,bg,width,solo,interactive,jobs,true);
+ let current=layers.next();
+ while(!current.done)current=layers.next(paint(current.value));
+ return current.value;
+};
+// The generator pauses at a single compositing boundary per actor. This
+// keeps masks, occlusion, labels and post-processing identical across paths.
+function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=state.light,light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
- const sorted=state.actors.filter(a=>a.visible&&(!solo||a.id===solo)).sort((a,b)=>a.y-b.y);
+ const sorted=jobs.map(job=>job.a);
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
  g.save();g.clearRect(0,0,width,h);g.scale(k,k);
@@ -505,16 +531,8 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
    }
   }
  }
- for(const a of sorted){
-  const actual=a.size*Math.max(.38,k);
-  // Resolve hard diagonal silhouettes at higher sampling density without
-  // blurring the source texture. Keep full-size frames and drag previews
-  // within the per-actor raster budget.
-  const height=interactive?Math.min(a.id==='hero'?348:236,actual):Math.min(3600,Math.max(actual,Math.min(1312,actual*1.7)));
-  const side=!solo&&state.duel?.enabled&&a.lane;
-  const lamp=side?C.laneLight(state.duel,side,l,a):l.source==='point'?C.lightFor(l,a):light;
-  const cast=!solo&&a.shadow&&l.shadow&&l.shadowMode==='cast'&&a.y<750;
-  const sprite=C.actorRender(a,height,cast?lamp:{...lamp,skipProjection:true},interactive);
+ for(const job of jobs){
+  const {a,side}=job,sprite=yield job;
   const kept=b.keptFeet?.[a.id];
   const support=platforms.findLast(p=>standingOn(p,a));
   const edge=!solo&&!support&&kept==null?C.ledgeAt(plate,a,sprite):null;
@@ -557,7 +575,7 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
   anchors.set(a.id,points);
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
-  boxes.push({uid:a.id,kind:'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(track)boxes.push({uid:a.id,kind:'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,mask:a.mask,duel:side?state.duel:null,lane:side});
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
@@ -603,7 +621,8 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
   g.restore();
  }
  return {boxes,anchors};
-};
+}
+C.drawCoverLayers=compose;
 C.pickAt=(boxes,x,y)=>{
  for(let i=boxes.length-1;i>=0;i--){
   const b=boxes[i],a=-(b.angle||0)*Math.PI/180;

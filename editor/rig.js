@@ -287,7 +287,7 @@ C.itemLook=(a,side,volume)=>{
  h.facet=Math.round(((h.facet+turn+270)%180)-90);
 };
 const cache=new Map();let pixelsUsed=0;
-C.resetRigCache=()=>{cache.clear();pixelsUsed=0};
+C.resetRigCache=()=>{cache.clear();pixelsUsed=0;C.dropCastPreview?.()};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
 // through the chest. Filter on a smaller grid and composite in scene space.
 // Picking, feet, occlusion bounds and outline are taken from the solid mesh.
@@ -354,12 +354,92 @@ function scatterPixels(p,w,h,sc,a,emission){
  }
  return cloud;
 }
-C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false)=>{
- // Nominal height is fixed at 32 model units so that pose edits keep the feet planted.
- const size=Math.max(24,Math.min(3600,Math.round(nominal)));
+// The CPU-heavy, deterministic pixel pass is shared by the foreground
+// renderer and isolated workers. The host keeps all canvas and UI objects.
+function raster(C,params,data,lens){
+ const {a,light,size,sc,w,h,l,u,lit}=params;
+ const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
+ const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
+ const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
+ const map=!a.unit&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
+ for(const q of data.faces)if(lens.visible(q))C.drawRigFace(q,buf,zBuf,w,h,proj,light,map,a,lens.F,emission);
+ C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
+ C.lightRim(buf,zBuf,w,h,sc,a,light);
+ return {buf,emission,map,contacts:data.contacts};
+}
+function pixelsOnly(tex){
+ if(!tex)return null;
+ const {width,height,p,trimMask}=tex;return {width,height,p,trimMask};
+}
+function workerInput(params,data){
+ const textures=new Map();
+ const faces=data.faces.map(q=>{
+  if(!textures.has(q.src))textures.set(q.src,pixelsOnly(q.src));
+  return {...q,src:textures.get(q.src)};
+ });
+ // Never post DOM images, functions, file handles or the whole resource pack.
+ const glint={};
+ for(const kind of ['armor','entity','item']){
+  const key='misc/enchanted_glint_'+kind;glint[key]=pixelsOnly(C.tex?.(key));
+ }
+ const {all,soles,axes,anchors,contacts}=data;
+ return {params,data:{all,soles,axes,anchors,contacts,faces},glint};
+}
+function receiveActor({data:{params,data,glint}}){
+ try{
+  C.tex=key=>glint[key];
+  const result=raster(C,params,data,camera(params.a,data));
+  const transfer=[result.buf.buffer];
+  if(result.emission)transfer.push(result.emission.buffer);
+  if(result.map){
+   if(params.light.skipProjection)result.map=null;
+   else{delete result.map.proj;transfer.push(result.map.depth.buffer)}
+  }
+  postMessage(result,transfer);
+ }catch(err){postMessage({error:err.message||'无法绘制人物'})}
+}
+// One in-flight job per lane. Each worker retains only shared renderer code.
+// Blob workers use the bundled scripts without fetch, including under file://.
+C.actorLane=()=>{
+ let worker=null,pending=null,noWorker=false,closed=false;
+ const stop=()=>{worker?.terminate();worker=null};
+ const complete=value=>{
+  const resolve=pending;pending=null;resolve?.(value);
+ };
+ const fail=()=>{stop();noWorker=true;complete(null)};
+ function start(){
+  const code=["'use strict';",'const clamp='+C.clamp+',C={clamp,rgb:'+C.rgb+'};',
+   '('+C.installLighting+')(C);',camera.toString(),raster.toString(),'onmessage='+receiveActor+';'].join('\n');
+  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+  worker.onmessage=e=>{if(e.data.error)fail();else complete(e.data)};
+  worker.onerror=worker.onmessageerror=fail;
+ }
+ return {
+  run(params,data){
+   if(closed)return Promise.resolve(false);
+   if(noWorker)return Promise.resolve(null);
+   if(pending)throw Error('绘制队列重复');
+   return new Promise(resolve=>{
+    pending=resolve;
+    try{if(!worker)start();worker.postMessage(workerInput(params,data))}
+    catch{fail()}
+   });
+  },
+  get fallback(){return noWorker},
+  close(){closed=true;stop();complete(false)}
+ };
+};
+const sizeOf=nominal=>Math.max(24,Math.min(3600,Math.round(nominal)));
+function signatureOf(a,light){
  const {x:ignoreX,y:ignoreY,id:ignoreId,name:ignoreName,size:ignoreSize,visible:ignoreVisible,rotation:ignoreRotation,shadow:ignoreShadow,shadowDrop:ignoreDrop,shadowShift:ignoreShift,outline:ignoreOutline,stroke:ignoreStroke,strokeOpacity:ignoreOpacity,strokeSoft:ignoreSoft,
   trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
- const signature=JSON.stringify([appearance,light]),key=size+'|'+signature;
+ return JSON.stringify([appearance,light]);
+}
+C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
+C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null)=>{
+ // Nominal height is fixed at 32 model units so pose edits keep the feet planted.
+ const size=sizeOf(nominal),signature=signatureOf(a,light),key=size+'|'+signature;
  if(interactive&&!cache.has(key)){
   for(const [id,image] of cache)if(image.sc*32>=size&&id.endsWith(signature))return image;
  }
@@ -370,63 +450,68 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false)=>{
  const l=Math.floor(Math.min(...xs))-3,u=Math.floor(Math.min(...ys))-3;
  const w=Math.ceil(Math.max(...xs))-l+3,h=Math.ceil(Math.max(...ys))-u+3;
  if(w*h>22000000||w>8100||h>8100)throw Error('角色过大，请先减小角色或道具尺寸');
- const c=C.canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true}),frame=ctx.createImageData(w,h),buf=frame.data;
- const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const eyes=a.mob==='mob-phantom'&&a.eyeLight>0;
- const emission=eyes||!a.unit&&Object.values(a.hands).some(d=>d.glint&&d.halo)?new Uint8Array(w*h):null;
- const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
- const map=!a.unit&&size>=55?C.shadowMap(data,light.dir,clamp(sc*.85,3.8,12)):null;
- for(const q of data.faces)if(lens.visible(q))C.drawRigFace(q,buf,zBuf,w,h,proj,light,map,a,lens.F,emission);
- C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
- C.lightRim(buf,zBuf,w,h,sc,a,light);
- if(a.mob)C.mobReaction(a,buf);
- const fragments=a.disperse&&!a.unit?scatterPixels(buf,w,h,sc,a,emission):null;
- ctx.putImageData(frame,0,0);
- const anchors=Object.fromEntries(Object.entries(data.anchors).map(([k,p])=>[k,proj(p).slice(0,2)]));
- // An outer skin layer is frequently transparent at the ankles. Measure
- // actual raster contacts instead of planting the empty outer cuboid.
- const heights=data.soles.map(group=>group.map(p=>data.unview(p)[1]));
- const floor=Math.min(...heights.flat());
- const soles=lens.soles.map((group,i)=>{
-  const edge=data.recumbent?0:data.contacts[i].bottom;
-  const expected=Math.min(...group.map(p=>p[1]));
-  const delta=edge?-(edge+u)/sc-expected:0;
-  return group.map(([x,y,z],j)=>[x-lens.cx,y+delta,z,heights[i][j]-floor]);
+ const lit=!!(eyes||!a.unit&&Object.values(a.hands).some(d=>d.glint&&d.halo));
+ const params={a,light,size,sc,w,h,l,u,lit};
+ if(lane)return lane.run(params,data).then(result=>{
+  if(result===false)return null;
+  // Old engines without workers still use the same shading path.
+  return finish(result||raster(C,params,data,lens));
  });
- const low=Math.min(...soles.flat().map(p=>p[1]));
- anchors.feet=[lens.cx*sc-l,-low*sc-u];
- const sprite={img:c,w,h,anchors,fragments,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx,recumbent:data.recumbent};
- if(eyes){
-  // Derive the glow from the visible eye pixels, never from the bounding
-  // rectangle. Turning away or covering an eye removes that light.
-  const glow=C.canvas(w,h),g=glow.getContext('2d'),frame=g.createImageData(w,h);
-  for(let i=0;i<emission.length;i++)if(emission[i]===3){
-   frame.data[i*4+1]=224;frame.data[i*4+2]=137;frame.data[i*4+3]=255;
+ return finish(raster(C,params,data,lens));
+ function finish({buf,emission,map,contacts}){
+  const c=C.canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
+  const frame=new ImageData(buf,w,h);
+  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
+  if(a.mob)C.mobReaction(a,buf);
+  const fragments=a.disperse&&!a.unit?scatterPixels(buf,w,h,sc,a,emission):null;
+  ctx.putImageData(frame,0,0);
+  const anchors=Object.fromEntries(Object.entries(data.anchors).map(([k,p])=>[k,proj(p).slice(0,2)]));
+  // An outer skin layer is frequently transparent at the ankles. Measure
+  // actual raster contacts instead of planting the empty outer cuboid.
+  const heights=data.soles.map(group=>group.map(p=>data.unview(p)[1]));
+  const floor=Math.min(...heights.flat());
+  const soles=lens.soles.map((group,i)=>{
+   const edge=data.recumbent?0:contacts[i].bottom;
+   const expected=Math.min(...group.map(p=>p[1]));
+   const delta=edge?-(edge+u)/sc-expected:0;
+   return group.map(([x,y,z],j)=>[x-lens.cx,y+delta,z,heights[i][j]-floor]);
+  });
+  const low=Math.min(...soles.flat().map(p=>p[1]));
+  anchors.feet=[lens.cx*sc-l,-low*sc-u];
+  const sprite={img:c,w,h,anchors,fragments,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx,recumbent:data.recumbent};
+  if(eyes){
+   // Derive the glow from the visible eye pixels, never from the bounding
+   // rectangle. Turning away or covering an eye removes that light.
+   const glow=C.canvas(w,h),g=glow.getContext('2d'),frame=g.createImageData(w,h);
+   for(let i=0;i<emission.length;i++)if(emission[i]===3){
+    frame.data[i*4+1]=224;frame.data[i*4+2]=137;frame.data[i*4+3]=255;
+   }
+   g.putImageData(frame,0,0);ctx.save();ctx.globalCompositeOperation='lighter';
+   ctx.globalAlpha=Math.min(1,a.eyeLight*.009);
+   for(const r of [.62,1.31]){ctx.filter='blur('+Math.max(sc*r,.45)+'px)';ctx.drawImage(glow,0,0)}
+   ctx.restore();
+  }else if(emission)handBloom(emission,a,sprite);
+  if(!a.unit){
+   let left=w,right=0,top=h,bottom=0;
+   for(let y=0;y<h;y++)for(let x=0,k=y*w;x<w;x++,k++)if(buf[4*k+3]>63){
+    left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+   }
+   if(left<right)sprite.bounds={left,top,w:right-left,h:bottom-top};
   }
-  g.putImageData(frame,0,0);ctx.save();ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha=Math.min(1,a.eyeLight*.009);
-  for(const r of [.62,1.31]){ctx.filter='blur('+Math.max(sc*r,.45)+'px)';ctx.drawImage(glow,0,0)}
-  ctx.restore();
- }else if(emission)handBloom(emission,a,sprite);
- if(!a.unit){
-  let left=w,right=0,top=h,bottom=0;
-  for(let y=0;y<h;y++)for(let x=0,k=y*w;x<w;x++,k++)if(buf[4*k+3]>63){
-   left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1);
+  if(!a.unit&&!light.skipProjection){
+   sprite.ground=C.projectGround(data,lens,light,sc,map);
+   sprite.ground.offsetY+=low-lens.low;
   }
-  if(left<right)sprite.bounds={left,top,w:right-left,h:bottom-top};
- }
- if(!a.unit&&!light.skipProjection){
-  sprite.ground=C.projectGround(data,lens,light,sc,map);
-  sprite.ground.offsetY+=low-lens.low;
- }
- if(a.unit&&a.castUnit)sprite.unitGround=C.groundMask(C.shadowMap(data,[0,.64,-.7683749085],2.6),data.low);
- if(w*h<5500000){
-  while(cache.size&&(pixelsUsed+w*h>10500000||cache.size>160)){
-   const old=cache.keys().next().value,b=cache.get(old);pixelsUsed-=b.w*b.h;cache.delete(old);
+  if(a.unit&&a.castUnit)sprite.unitGround=C.groundMask(C.shadowMap(data,[0,.64,-.7683749085],2.6),data.low);
+  if(!lane&&w*h<5500000){
+   while(cache.size&&(pixelsUsed+w*h>10500000||cache.size>160)){
+    const old=cache.keys().next().value,b=cache.get(old);pixelsUsed-=b.w*b.h;cache.delete(old);
+   }
+   cache.set(key,sprite);pixelsUsed+=w*h;
   }
-  cache.set(key,sprite);pixelsUsed+=w*h;
+  return sprite;
  }
- return sprite;
 };
 const strokeCache=new WeakMap();
 C.actorOutline=(sprite,units,color='#ffffff',a={})=>{

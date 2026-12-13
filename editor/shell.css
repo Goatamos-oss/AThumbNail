@@ -167,3 +167,17 @@ button:focus-visible,a:focus-visible{outline:2px solid #81ecce;outline-offset:1p
 .world-load progress{width:100%;height:9px;border-radius:4px;accent-color:var(--green,#65ecc2)}
 .world-load .caption{margin:0}
 button.world-compat{height:auto;min-height:0;line-height:inherit;font-size:inherit;color:var(--accent,#91aaff);padding:0 3px;vertical-align:baseline}
+/* The camera guides live outside of the rendered image. */
+#worldview:focus-visible{outline:1px solid #8cb5ff;outline-offset:2px}
+#worldview.turning{cursor:grabbing}
+#fly-mode{position:absolute;right:9px;top:9px;height:27px;padding:0 8px;border-radius:5px;font-size:11px;background:#10141fd9;backdrop-filter:blur(4px);border-color:#d5eaff36;gap:5px}
+#fly-mode svg{width:13px;height:13px}
+#fly-mode:hover{background:#283453;border-color:#9db7fe}
+#fly-mode[aria-pressed="true"]{background:#0b332ee6;color:#95fcdc;border-color:#55e7b390}
+#view-origin{max-width:calc(100% - 115px);overflow-wrap:anywhere}
+.flight-keys{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:var(--muted,#a9b5ce);margin:9px 0 5px}
+.flight-keys span{white-space:nowrap}
+.flight-keys kbd{border-radius:4px;border:1px solid #445068;box-shadow:0 1px 0 #0d1423;background:#273147;color:#edf3ff;padding:1px 5px;font:600 11px/1.5 'Segoe UI','Microsoft YaHei',sans-serif}
+#find-status{margin:8px 0 0;min-height:18px}
+@media(max-height:780px){.flight-keys{margin:6px 0 0}#find-status{margin:4px 0 0}}
+@media(max-width:490px){#view-origin{font-size:10px;padding:3px 5px;left:5px;top:5px;max-width:calc(100% - 93px)}#fly-mode{right:5px;top:5px;height:24px}.flight-keys{justify-content:flex-start}}
