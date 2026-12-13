@@ -6,10 +6,11 @@ const C=window.CoverStudio,A=C.app,{$,btn,icon,esc,option,search}=A;
 const items=C.ideaIndex.map(([ref,author,video,layout,features,newer,hash,colors])=>({ref,author,video,layout,features,newer,hash,colors}));
 const byRef=new Map(items.map(d=>[d.ref,d])),shelf=new Map();
 const files=new Map(),saved='athumbnail.idea.stars';
+C.linkedOriginal=id=>shelf.get(files.get(id))?files.get(id):null;
 let fav=new Set();
 try{fav=new Set(JSON.parse(localStorage.getItem(saved)||'[]').filter(id=>byRef.has(id)))}catch{}
 const normalize=value=>String(value).normalize('NFKC').toLowerCase().replace(/[._\s-]/g,'');
-const templates=new Set(C.templateOptions.map(t=>t.id||t.ref));
+const templates=new Set(Object.keys(C.templateById));
 const priority=['DO017','DO005','MW004','RA002','LW008','SP028','T058','T061','T072','F056','T046','P001'];
 for(const d of items){
  const source=C.refIndex[d.ref];
@@ -31,7 +32,7 @@ function browse(){
    <button id="idea-files">${icon('folder')}本地图库</button>
    <input type="file" id="idea-dir" webkitdirectory multiple hidden>
   </div>
-  <div class="idea-controls" id="idea-modes">${[['all','全部'],['new','本次新增'],['pixel','像素文字'],['editable','可套用'],['stars','已收藏']].map(([key,label])=>`<button data-mode="${key}">${label}</button>`).join('')}<span class="fill"></span><small id="idea-count"></small></div>
+  <div class="idea-controls" id="idea-modes">${[['all','全部'],['new','本次新增'],['pixel','像素文字'],['editable','可套用 '+templates.size],['stars','已收藏']].map(([key,label])=>`<button data-mode="${key}">${label}</button>`).join('')}<span class="fill"></span><small id="idea-count"></small></div>
   <div class="idea-split"><div id="idea-list" class="scroll"></div>
    <aside class="scroll" id="idea-detail"></aside>
   </div>
@@ -57,19 +58,22 @@ function browse(){
    if(!shelf.get(src)){box.textContent='原图校验不符';return}
    url=urls.get(d.ref)||URL.createObjectURL(src);urls.set(d.ref,url);
   }
-  if(!url&&!online){
+  const preview=!url&&!online&&(C.local.cards[d.ref]||C.local.studies?.[d.ref]);
+  box.classList.toggle('idea-render',!!preview);
+  if(!url&&!online&&!preview){
    box.innerHTML='<span>'+esc(d.layout)+'</span><div class="swatches">'+d.colors.map(c=>'<i style="background:'+c+'"></i>').join('')+'</div>';box.classList.add('idea-id');return;
   }
   box.classList.remove('idea-id');
   const img=document.createElement('img');
   img.alt=d.author+' · '+d.ref;img.referrerPolicy='no-referrer';img.decoding='async';
   img.onerror=()=>{box.textContent='暂时无法载入'};
-  img.src=url||'https://i.ytimg.com/vi/'+d.video+'/'+(box.closest('#idea-detail')?'maxresdefault':'mqdefault')+'.jpg';
+  if(preview)img.alt+=' · 可编辑模板预览';
+  img.src=url||preview||'https://i.ytimg.com/vi/'+d.video+'/'+(box.closest('#idea-detail')?'maxresdefault':'mqdefault')+'.jpg';
   box.replaceChildren(img);
  }
  const release=()=>{for(const url of urls.values())URL.revokeObjectURL(url);urls.clear()};
  function info(text){
-  status.textContent=text||(online?'预览直接从 YouTube 读取，作者可能已经更换封面。':files.size?'已关联 '+files.size+' 张本机图片，显示前逐张校验。':'当前显示构图与采样配色。选择本地图库或点「联网预览」查看原图。');
+  status.textContent=text||(online?'预览直接从 YouTube 读取，作者可能已经更换封面。':files.size?'已关联 '+files.size+' 张本机图片，显示前逐张校验。':'离线时显示模板预览或构图配色。关联本地图库或点「联网预览」查看原图。');
   $('idea-online').textContent=online?'关闭联网预览':'联网预览';
  }
  function show(id){
@@ -80,7 +84,7 @@ function browse(){
   detail.innerHTML=`<div class="idea-img" data-picture="${id}"></div>
    <div class="idea-head"><b>${esc(d.author)} · ${id}</b><button id="idea-fav" aria-pressed="${fav.has(id)}">${icon('star')}${fav.has(id)?'已收藏':'收藏'}</button></div>
    <div class="idea-tags">${[d.layout,...d.features.split(' ')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>
-   ${editable?`<button id="idea-use" class="primary wide">套用模板 · ${esc(title||id)}</button>`:A.note('这张图用于构图参考，尚未拆成可编辑模板。')}
+   ${editable?`<button id="idea-use" class="primary wide">${C.splitStudies.some(t=>t.id===id)?'套用分屏构图':'套用模板'} · ${esc(title||id)}</button>`:A.note('这张图用于构图参考，尚未拆成可编辑模板。')}
    ${d.names.length?`<button class="wide" id="idea-type">${icon('type')}查看同款像素字体</button>`:''}
    <a href="https://www.youtube.com/watch?v=${d.video}" rel="noopener noreferrer" class="external" target="_blank">打开 YouTube 原视频 ↗</a>`;
   load(detail.querySelector('[data-picture]')).catch(()=>info('本地图片读取失败'));

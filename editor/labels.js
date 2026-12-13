@@ -132,7 +132,8 @@ for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-f
 for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});
 C.labels=list;C.byLabel=Object.fromEntries(list.map(v=>[v.id,v]));
 // Raw icons keep the local pack key. No texture is copied into an .athumb.
-C.byLabel['resource-icon']={id:'resource-icon',name:'物品图标',type:'resource',group:'物品与方块',resource:'item/diamond',width:200,angle:0,color:'#ffffff',opacity:100};
+C.byLabel['atlas-model']={id:'atlas-model',name:'工坊模型',type:'model',group:'场景道具',width:275,angle:0,color:'#ffffff',opacity:100,modelYaw:328,modelPitch:22,modelRoll:0};
+C.byLabel['resource-icon']={id:'resource-icon',name:'物品图标',type:'resource',group:'物品与方块',resource:'item/diamond',solid:false,modelYaw:328,modelPitch:17,modelRoll:0,width:200,angle:0,color:'#ffffff',opacity:100};
 C.resourcePattern=/^(?:item|block)\/[a-z0-9_][a-z0-9_/-]{0,118}$/;
 C.resourceIcon=key=>{
  if(key==='item/shield'){
@@ -377,7 +378,8 @@ function asset(d,f,sz){
 }
 C.labelImage=(d,width=384,light)=>{
  const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
- if(d.id==='resource-icon')return C.resourceIcon(d.resource);
+ if(d.id==='atlas-model')return C.atlasImage(d,width,light);
+ if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.resourceIcon(d.resource);
  if(d.id==='platform')return C.platformImage(d,width);
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
  if(f.type==='mob')return C.mobImage(d,width,light);
@@ -389,7 +391,7 @@ C.labelImage=(d,width=384,light)=>{
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
 };
 C.paintLabel=(g,d,scale=1,lamp)=>{
- const light=lamp&&(C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
+ const light=lamp&&(d.solid||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
  const t=C.labelImage(d,d.width*scale,light);
  if(!t)return null;
  const w=d.width,h=w*t.height/t.width;

@@ -139,6 +139,17 @@ C.equipHand=(a,side,key)=>{
  a[side]=key;a.hands[side]=C.handSettings({glint});
  C.fitHand(a,side);
 };
+C.emitCrystal=({at,box,fn,phase,style={}})=>{
+ const tile=C.tex('entity/end_crystal/end_crystal'),tilt=fn(60),spin=fn(0,phase);
+ const align=fn(0,45),undo=fn(0,-45);
+ // The inner frames tilt around a diagonal while the central core glows.
+ const diagonal=v=>undo(tilt(align(v)));
+ const transform=(parent,k)=>v=>parent(diagonal(spin(v.map(n=>n*k))));
+ const outer=v=>at(spin(diagonal(v))),inner=transform(outer,.875),core=transform(inner,.875);
+ box(core,[0,0,0],[8,8,8],tile,32,0,{...style,luminous:89});
+ box(inner,[0,0,0],[8,8,8],tile,0,0,style);
+ box(outer,[0,0,0],[8,8,8],tile,0,0,style);
+};
 C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const key=a[side],gear=a.hands?.[side]||C.handSettings({scale:a.itemScale,pitch:a.itemAngle});
  const s=C.clamp(gear.scale/100,.2,2.6);
@@ -149,9 +160,14 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const grip=at([0,0,0]);
  if(!key||key==='none')return grip;
  const glint=gear.glint,style={repeat:true,prop:true,glint,hand:side};
- if(C.isLocalModel?.(key)){
-  const model=C.modelData(key);
+ if(C.isLocalModel?.(key)||gear.cuboids){
+  const model=gear.cuboids?C.atlasModel(gear.cuboids,key):C.modelData(key);
   if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3)});
+  return grip;
+ }
+ if(key==='item/end_crystal'&&gear.crystal3d){
+  const frame=p=>at(p.map(v=>v*s*.8));
+  C.emitCrystal({at:frame,box,fn,phase:gear.crystalPhase??0,style:{prop:true,hand:side,glint}});
   return grip;
  }
  if(key==='item/shield'&&C.shieldTexture?.(a)){

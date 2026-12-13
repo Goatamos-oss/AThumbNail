@@ -1,0 +1,166 @@
+/* The layout switch swaps two real editor workspaces. A change of camera
+   never flattens a character, a 2D text layer or a model into the terrain. */
+(()=>{
+'use strict';
+const C=window.CoverStudio,A=C.app,{$,esc,btn,icon,thumb,section}=A;
+const space=$('space-editor');
+function launch(initial=false){
+ const card=Object.keys(C.local.cards).find(k=>k==='W028')||C.templateOptions[0].id;
+ const picture=C.local.cards[card];
+ A.modal(initial?'开始制作封面':'新建工程',`<div class="start-layout">
+  <button data-action="begin-2d">
+   <span class="layout-art">${picture?`<img src="${picture}" alt="">`:''}<i>2D</i></span>
+   <strong>2D 画布 ${icon('next')}</strong><span>从模板或图片开始。换皮肤、加文字，直接拖动图层。</span>
+  </button>
+  <button data-action="begin-3d">
+   <span class="layout-art">${thumb('scene','orchard',432,243)}<i>3D</i></span>
+   <strong>3D 布景 ${icon('next')}</strong><span>从地形或存档开始。摆角色和生物，转镜头、调天空和光影。</span>
+  </button></div>`,
+  btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+
+  '<span class="fill"></span><span class="start-tip">同一工程可以来回切换</span>',708);
+}
+A.startScreen=()=>launch(true);
+function chooseScene(fresh=false,pane='stage',focus=''){
+ const carry=fresh?null:A.s;
+ const menu=C.scenes.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">${thumb('scene',s.id,308,173)}
+  <span>${esc(s.name)}</span></button>`).join('');
+ A.modal('3D 布景 · 选择世界',
+  `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入 Java 存档 ZIP <small>在本机读取附近区块</small>${icon('next')}</button>
+   ${carry?'<p class="caption">当前背景是平面图片。选一个可转动的世界，已有角色可重新放置。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
+   ${section('可直接使用的场景')}<div class="source-scenes">${menu}</div></div>`,
+  btn('close','取消'),760);
+ $('world-source').intent={fresh,pane,focus};
+}
+A.openSpace=(pane='stage',focus='')=>{
+ if(A.canReframe(A.s.background))return A.viewActions.reframe({pane,focus});
+ chooseScene(false,pane,focus);
+};
+A.layoutActions={
+ 'new-document':()=>launch(),
+ 'begin-empty':async()=>{A.close();await A.replace(C.emptyProject(),true);A.run('step','backgrounds')},
+ 'begin-2d':async()=>{A.close();await A.replace(C.emptyProject(),true);A.run('step','templates')},
+ 'begin-3d':()=>chooseScene(true),
+ space:()=>A.openSpace(),
+ 'stage-object':()=>A.openSpace('stage',A.selection),
+ 'choose-world':id=>{
+  const {fresh,pane,focus}=$('world-source').intent;
+  const intent={fresh,pane,focus,seed:fresh&&id==='orchard'};
+  if(id==='zip')return A.worldIntro(null,intent);
+  return A.viewActions['scene-view'](id,null,intent);
+ },
+ 'space-back':()=>A.requestExitSpace(),
+ 'space-undo':()=>A.space?.history.go(-1),
+ 'space-redo':()=>A.space?.history.go(1)
+};
+A.mountSpace=(d,title,content,footer)=>{
+ A.stopFinder();A.close();
+ document.body.classList.add('in-space');
+ document.body.classList.remove('focus');
+ A.space=d;
+ space.hidden=false;
+ space.innerHTML=`<header class="space-top"><div class="brand"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></div>
+  <nav class="tabs" aria-label="工作区">
+   ${btn('use-view','2D 画布','image','','','应用当前机位并回到 2D 画布')}
+   <button aria-current="page" type="button">${icon('box')}3D 布景</button>
+  </nav>
+  <span class="world-title cut" id="space-name">${esc(title)}</span><span class="fill"></span>
+  <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
+  <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
+  ${btn('space-save','保存工程','save','','','保存 .athumb 工程 Ctrl+S')}
+  ${btn('space-back','取消','close','','flat','放弃本次布景并返回')}
+ </header>
+ <div class="space-body">
+  <aside class="space-library panel"><div class="cap">${icon('plus')}<strong>放入场景</strong></div>
+   <div id="space-categories"></div>
+   <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="搜玩家皮肤、生物、方块" aria-label="搜索 3D 素材"></div>
+   <div id="space-shelf" class="scroll"></div>
+   <div id="space-current"></div>
+  </aside>
+  ${content}
+ </div>
+ <footer id="space-actions">${footer}</footer>`;
+ const viewer=space.querySelector('.finder>div'),panel=viewer.nextElementSibling;
+ viewer.className='space-stage panel';panel.className='space-inspector panel scroll';
+ const viewport=viewer.querySelector('.worldpic');
+ const shell=document.createElement('div');shell.className='world-frame';viewport.replaceWith(shell);shell.append(viewport);
+ viewer.insertAdjacentHTML('afterbegin',`<div class="cap">${icon('camera')}<b>实时画面</b><span class="fill"></span>
+  <span id="space-instruction">左键放置 · 右键转动镜头</span>
+  <button class="icon" id="space-grid" title="三分线" aria-label="三分线" aria-pressed="false">${icon('grid')}</button>
+  <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
+ $('space-grid').onclick=e=>{e.currentTarget.setAttribute('aria-pressed',viewport.classList.toggle('world-grid'))};
+ $('space-focus').onclick=()=>{space.classList.toggle('wide-screen');$('worldview').focus()};
+ space.classList.remove('wide-screen');
+ const bottom=viewer.querySelector('#weather');
+ bottom.after(Object.assign(document.createElement('div'),{id:'space-track'}));
+ // Thumbnails remain real camera presets. They don't contain edit overlays.
+ $('shots').before(Object.assign(document.createElement('div'),{id:'space-shot-info',textContent:'推荐机位'}));
+ const dest=$('map-area');dest.after($('space-shot-info'),$('shots'));
+ const resize=new ResizeObserver(()=>{
+  if(d!==A.space||d.loading)return;
+  clearTimeout(d.resize);
+  d.resize=setTimeout(()=>{if(A.space===d&&d.frame&&d.frame.pic.width!==d.quality.width(false))d.render()},140);
+ });
+ resize.observe(viewport);d.observer=resize;
+};
+A.unmountSpace=d=>{
+ d.observer?.disconnect();clearTimeout(d.resize);d.history?.close();
+ if(A.space!==d)return;
+ A.space=null;space.hidden=true;space.replaceChildren();document.body.classList.remove('in-space');
+ document.title=A.s.name+' · AThumbNail（测试版）';
+};
+A.requestExitSpace=()=>{
+ const d=A.space;if(!d||d.loading)return;
+ d.history.flush();
+ if(!d.history.dirty())return A.close();
+ d.nav.release();
+ const el=document.createElement('dialog');el.className='leave-space';
+ el.innerHTML='<b>退出 3D 布景？</b><p>可以把当前的镜头、角色和光影带回 2D，也可以放弃这次修改。</p>'+
+  '<div><button value="cancel">继续编辑</button><button value="discard">放弃修改</button><button value="apply" class="primary">应用到 2D</button></div>';
+ space.append(el);
+ el.onclick=e=>{
+  const q=e.target.closest('button');if(!q)return;
+  el.close();if(q.value==='apply')A.run('use-view');else if(q.value==='discard')A.close();
+ };
+ el.onclose=()=>el.remove();el.showModal();
+};
+// Snapshots include editable data only. No cloned chunks, bitmaps, or
+// texture buffers, even if a rotation key stays down for several seconds.
+A.spaceHistory=(d,capture,restore)=>{
+ let history=[],current=-1,timeout=0,locked=false,initial='';
+ const render=()=>{
+  space.querySelector('[data-action="space-undo"]').disabled=current<=0;
+  space.querySelector('[data-action="space-redo"]').disabled=current>=history.length-1;
+ };
+ const flush=()=>{
+  clearTimeout(timeout);
+  if(locked||A.space!==d||d.loading)return;
+  const now=JSON.stringify(capture());
+  if(now===history[current])return;
+  history.splice(current+1);history.push(now);
+  if(history.length>50)history.shift();
+  current=history.length-1;render();
+ };
+ const schedule=()=>{if(locked||d.loading)return;clearTimeout(timeout);timeout=setTimeout(flush,250)};
+ const reset=()=>{history=[];current=-1;flush();initial=history[0]};
+ function go(delta){
+  if(d.loading)return;
+  flush();const state=history[current+delta];if(!state)return;
+  current+=delta;locked=true;d.nav.release();
+  try{restore(JSON.parse(state));render()}finally{locked=false}
+ }
+ reset();return {schedule,flush,reset,go,dirty:()=>history[current]!==initial,close:()=>clearTimeout(timeout)};
+};
+document.addEventListener('keydown',e=>{
+ const d=A.space;
+ if(!d||d.loading||document.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing)return;
+ const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+ if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
+ if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}
+ if(e.target.closest?.('input,select,textarea,[contenteditable]'))return;
+ if(cmd&&['z','y'].includes(key)){
+  e.preventDefault();d.history.go(key==='z'&&!e.shiftKey?-1:1);
+ }else if(key==='delete'||key==='backspace'){
+  e.preventDefault();d.staging.remove();
+ }
+});
+})();

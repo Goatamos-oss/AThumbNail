@@ -9,7 +9,7 @@ C.newCrowd=plate=>{
  const [x,y,bottom,top]=plate?.army||[640,184,578,266];
  const g={show:!!plate?.army,shape:'blocks',x,y,bottom,top,shift:0,tilt:0,lean:0,pitch:15,
   rows:42,columns:54,size:74,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',
-  pose:'lineup',angles:{},mirror:false,skin:'steve',skins:['steve','alex','kai','zuri'],
+  pose:'lineup',angles:{},offsets:{},mirror:false,skin:'steve',skins:['steve','alex','kai','zuri'],
   glint:false,glintAmount:67,direction:0,visor:0,lowerShade:0,gap:48,depthCurve:156,farScale:100,blockRows:7,blockCols:6,depthGap:8,
   exposure:100,saturation:100,fade:24,spread:100,perspective:55,sideDepth:0,shieldTurn:10,shieldGlint:false,shieldBrightness:100,cast:18,shield:'#8a57c1',shieldInk:'#ffffff',shieldPattern:'vanilla',shieldText:'MC',
   facing:'fixed',targetX:550,targetY:674,targetId:'hero',variation:0,seed:7531};
@@ -87,7 +87,7 @@ C.setFormation=(v,shape)=>{
    const base=C.newCrowd();
    v.bank=base.bank;v.visor=base.visor;
    if(v.shape==='clash')for(const k of ['lean','glint','item','left','secondArmor','secondTrim','secondTrimColor'])v[k]=base[k];
-   for(const k of ['x','y','bottom','top','shift','tilt','pitch','rows','columns','size','gap','farScale','fade','spread','perspective','direction','variation','cast','lowerShade','pose','angles','facing','targetX','targetY'])v[k]=base[k];
+   for(const k of ['x','y','bottom','top','shift','tilt','pitch','rows','columns','size','gap','farScale','fade','spread','perspective','direction','variation','cast','lowerShade','pose','angles','offsets','facing','targetX','targetY'])v[k]=base[k];
   }
   v.shape=shape;v.show=true;
  }
@@ -195,7 +195,7 @@ C.formation=(v,target=null)=>{
 };
 C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  const a=C.blankActor('unit','队员',skin);
- Object.assign(a,{pose:v.pose,angles:v.angles||{},pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
+ Object.assign(a,{pose:v.pose,angles:v.angles||{},offsets:v.offsets||{},pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
   trim:v.trim||'none',trimColor:v.trimColor||'redstone',glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
   shield:v.shield,shieldText:v.shieldText??'MC',shieldPattern:v.shieldPattern,shieldInk:v.shieldInk,visor:v.visor,lowerShade:v.lowerShade,rim:7});
  if(v.shape==='audience'){
@@ -242,7 +242,7 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
 // Preserve the current 1280px preview's orientations for pointer drags.
 // Nearest-neighbour cache substitution never affects a final frame.
 function viewStyle(v,l){
- return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
+ return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
   v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
 }
 function closest(pool,view){

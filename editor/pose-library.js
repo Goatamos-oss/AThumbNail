@@ -16,6 +16,7 @@ const fields=(src,ranges)=>Object.fromEntries(Object.entries(ranges).map(([key,[
 C.readPose=data=>{
  check(data?.format==='athumbnail-pose'&&data.version===1&&clean(data.name));
  check(typeof data.pose==='string'&&Object.hasOwn(C.poseById,data.pose)&&typeof data.mirror==='boolean');
+ check(C.validOffsets(data.offsets));
  const angles={};
  for(const key of groups.all){
   const v=data.angles?.[key];
@@ -23,10 +24,10 @@ C.readPose=data=>{
   angles[key]=v.slice();
  }
  const hands=Object.fromEntries(sides.map(side=>[side,fields({edgeLight:0,facet:0,...data.hands?.[side]},hand)]));
- return {format:'athumbnail-pose',version:1,name:clean(data.name),pose:data.pose,mirror:data.mirror,angles,hands,view:fields(data.view,view)};
+ return {format:'athumbnail-pose',version:1,name:clean(data.name),pose:data.pose,mirror:data.mirror,angles,offsets:structuredClone(data.offsets||{}),hands,view:fields(data.view,view)};
 };
 C.capturePose=(a,name)=>C.readPose({
- format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),hands:a.hands,view:a
+ format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),offsets:a.offsets,hands:a.hands,view:a
 });
 C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
  const data=C.readPose(pose),keys=groups[part];
@@ -36,7 +37,11 @@ C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
   if(camera&&!army)Object.assign(target,data.view,{facing:'fixed'});
  }
  target.angles={...target.angles};
- for(const joint of keys)target.angles[joint]=data.angles[joint];
+ target.offsets={...target.offsets};
+ for(const joint of keys){
+  target.angles[joint]=data.angles[joint];
+  if(data.offsets[joint])target.offsets[joint]=data.offsets[joint];else delete target.offsets[joint];
+ }
  if(army){target.show=true;return}
  C.syncActorFacing?.(target);
  for(const side of sides){
@@ -47,7 +52,7 @@ C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
   h.twist=src.twist;h.armWidth=src.armWidth;
  }
 };
-const current=()=>A.selection==='army'?C.guardActor(A.s.army):A.actor();
+const current=()=>A.selection==='army'?C.guardActor({...A.s.army,lookUp:0}):A.actor();
 const paint=(canvas,actor)=>{
  const g=canvas.getContext('2d');C.actorThumb(g,actor,canvas.height,C.lightFor(A.s.light));
 };
@@ -108,7 +113,7 @@ function render(){
   const {name,pose}=meta(data.name,data.pose);
   return '<article><button type="button" data-action="use-personal-pose" data-val="'+esc(id)+'" title="套用 '+esc(name)+'">'+
    '<canvas width="212" height="230"></canvas><strong class="cut">'+esc(name)+'</strong><span>'+esc(pose)+(data.mirror?' · 镜像':'')+'</span></button>'+
-   '<div class="row">'+btn('pose-rename','改名','',id,'flat')+A.act('pose-export','download','导出动作 '+name,id)+A.act('pose-delete','trash','删除动作 '+name,id)+'</div></article>';
+   '<div class="row">'+btn('pose-rename','改名','',id,'flat')+A.act('pose-share','export','投稿动作 '+name,id)+A.act('pose-export','download','导出动作 '+name,id)+A.act('pose-delete','trash','删除动作 '+name,id)+'</div></article>';
  }).join('');
  const canvases=grid.querySelectorAll('canvas');
  let i=0;
@@ -144,6 +149,7 @@ A.personalPoseActions={
  'personal-poses':library,
  'stash-pose':()=>{const a=A.actor();if(a)entry(C.capturePose(a,C.poseById[a.pose].name+' · 自定义'))},
  'pose-rename':id=>entry(item(id).data,id),
+ 'pose-share':id=>{const data=C.readPose(item(id).data);A.workshopPublish('pose',data.name,data)},
  'pose-export':id=>{
   const {data}=item(id);
   C.download(new Blob([JSON.stringify(C.readPose(data),null,2)],{type:'application/json'}),C.filename(data.name)+'.pose.json');

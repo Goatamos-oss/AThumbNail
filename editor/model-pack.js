@@ -112,6 +112,9 @@ async function readTexture(pack,key){
   pack.pixels+=pixels;pack.textures.set(key,texture);return texture;
  }finally{bitmap.close()}
 }
+// The mod browser has its own short-lived asset index. These readers
+// consume only bounded JSON and PNG entries, never classes or scripts.
+C.modelIO={resolveModel,readTexture};
 function display(data){
  const {rotation=[0,0,0],translation=[0,0,0],scale=[1,1,1]}=data||{};
  check(vec(rotation,3,360)&&vec(translation,3,80)&&vec(scale,3,4));
@@ -135,6 +138,14 @@ async function compile(pack,id){
   return {id,sprite,handheld:m.base.includes('handheld')};
  }
  check(Array.isArray(m.elements)&&m.elements.length<=384,'此模型包含太多方块');
+ const resolved=new Map();
+ for(const e of m.elements)for(const name of faces){
+  const key=e?.faces&&own(e.faces,name)?.texture;
+  if(key&&!resolved.has(key))resolved.set(key,await lookup(key));
+ }
+ return buildElements(m,id,key=>resolved.get(key));
+}
+function buildElements(m,id,lookup){
  const parts=[];
  for(const e of m.elements){
   check(vec(e.from)&&vec(e.to)&&e.faces);
@@ -161,7 +172,7 @@ async function compile(pack,id){
    const [A,B,D,def]=regions[i],corners=[A,B,B.map((q,j)=>q+D[j]-A[j]),D];
    const uv=face.uv??def,n=(face.rotation??0)/90;
    check(vec(uv,4,256)&&Number.isInteger(n)&&n>=0&&n<4);
-   const src=await lookup(face.texture),s=src.width/16,t=src.height/16;
+   const src=lookup(face.texture),s=src.width/16,t=src.height/16;
    const coords=[uv[0]*s,uv[1]*t,(uv[2]-uv[0])*s,(uv[3]-uv[1])*t];
    sides.push({points:[corners[n],corners[(n+1)%4],corners[(n+3)%4]],normal:norm[i],src,uv:coords});
   }
@@ -172,6 +183,81 @@ async function compile(pack,id){
  return {id,parts,right,left,gui:display(m.display.gui)};
 }
 let active=null,restore=null;
+// The workshop format contains only geometry, UVs and bounded transforms.
+// A single separately supplied atlas replaces every texture reference.
+const atlasCache=new WeakMap(),meshCache=new WeakMap();
+C.atlasPixels=image=>{
+ if(!atlasCache.has(image))atlasCache.set(image,C.readPixels(image));
+ return atlasCache.get(image);
+};
+const flattenDisplay=d=>{
+ const {rotation,translation,scale}=display(d);
+ return [rotation,translation,scale];
+};
+C.javaGeometry=model=>{
+ check(Array.isArray(model?.elements)&&model.elements.length&&model.elements.length<=96,'需要包含 1 到 96 个长方体的 Java 模型 JSON。请先展开父模型。');
+ const used=new Set(),d=model.display||{};
+ const blocks=model.elements.map(e=>{
+  check(vec(e?.from,3,32)&&vec(e.to,3,32)&&e.faces);
+  const r=e.rotation||{},origin=r.origin||[8,8,8],rot=['x','y','z'].map(k=>r[k]??0);
+  if(r.angle!=null){const i=['x','y','z'].indexOf(r.axis);check(i>=0);rot[i]=r.angle}
+  return [e.from,e.to,rot,origin,!!r.rescale,...faces.map(name=>{
+   const f=own(e.faces,name);if(!f||f.texture==null)return null;
+   let key=f.texture;check(typeof key==='string');
+   for(let i=0;i<16&&key.startsWith('#');i++){
+    const next=own(model.textures||{},key.slice(1));if(typeof next!=='string')break;
+    key=next;
+   }
+   used.add(key);
+   check(used.size<=1,'模型使用多张贴图。请先在建模软件中合并到一张图集。');
+   const uv=f.uv;check(uv==null||vec(uv,4,64));
+   return [...(uv||[]),f.rotation??0];
+  })];
+ });
+ const right=flattenDisplay(d.thirdperson_righthand);
+ return C.checkGeometry({blocks,right,left:d.thirdperson_lefthand?flattenDisplay(d.thirdperson_lefthand):right});
+};
+C.checkGeometry=data=>{
+ check(Array.isArray(data?.blocks)&&data.blocks.length>0&&data.blocks.length<=192,'无效的模型体素数量');
+ let count=0;
+ for(const b of data.blocks){
+  check(Array.isArray(b)&&b.length===11&&vec(b[0],3,32)&&vec(b[1],3,32)&&vec(b[2],3,360)&&vec(b[3],3,32)&&typeof b[4]==='boolean');
+  for(const p of [b[0],b[1],b[3]])check(p.every(v=>v>=-16&&v<=32));
+  for(const face of b.slice(5))if(face!==null){
+   check(Array.isArray(face)&&(face.length===1||face.length===5)&&vec(face.slice(0,-1),face.length-1,64)&&[0,90,180,270].includes(face.at(-1)));
+   count++;
+  }
+ }
+ check(count>0,'模型至少要有一个可见面。');
+ for(const t of [data.right,data.left]){
+  check(Array.isArray(t)&&t.length===3&&vec(t[0],3,360)&&vec(t[1],3,16)&&vec(t[2],3,2));
+ }
+ return {blocks:data.blocks,right:data.right,left:data.left};
+};
+C.atlasModel=(geometry,file)=>{
+ const img=C.images.get(file);
+ check(img&&img.width<=512&&img.height<=512,'模型需要 512 像素以内的单张图集。');
+ const hash=JSON.stringify(geometry),cached=meshCache.get(img);
+ if(cached?.hash===hash)return cached.model;
+ const {blocks,right,left}=C.checkGeometry(geometry),src=C.atlasPixels(img);
+ const hand=([rotation,translation,scale])=>({rotation,translation,scale});
+ const m={display:{thirdperson_righthand:hand(right),thirdperson_lefthand:hand(left)},
+  elements:blocks.map(([from,to,[x,y,z],origin,rescale,...uv])=>{
+   const side={};
+   for(const [i,f] of uv.entries())if(f)side[faces[i]]={texture:'#atlas',rotation:f.at(-1),uv:f.length===5?f.slice(0,-1):undefined};
+   return {from,to,rotation:{x,y,z,origin,rescale},faces:side};
+  })};
+ const model=buildElements(m,file,()=>src);
+ meshCache.set(img,{hash,model});return model;
+};
+C.atlasImage=(d,width,light=C.defaultLight)=>{
+ const a=Object.assign(C.blankActor('model','模型'),{modelOnly:true,unit:true,pose:'calm',right:d.file,yaw:d.modelYaw,pitch:d.modelPitch,roll:d.modelRoll});
+ a.hands.right.cuboids=d.cuboids;
+ // Keep the long edge of an unusually large model inside the raster budget.
+ const bound=Math.max(16,...d.cuboids.blocks.flatMap(b=>[...b[0],...b[1]].map(v=>Math.abs(v-8)*2)));
+ const nominal=C.clamp(width*32/bound,100,1250);
+ return C.actorRender(a,nominal,{...light,skipProjection:true}).img;
+};
 C.modelLibrary=()=>active;
 C.modelData=id=>active?.models.get(id);
 C.modelArchiveReady=async()=>{

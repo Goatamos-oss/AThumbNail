@@ -110,10 +110,15 @@ const titleLooks={
 const memo={group:'',sub:'',key:'',query:'',size:get('size',['medium'])[0],matte:get('matte',['grid'])[0]};
 function vault(origin){
  const {entries,byId}=collection();
+ let dimension=origin==='sidebar'?A.elementMode:origin==='solid'?'3d':'all';
+ const solid=d=>d.type==='resource'&&(d.id.startsWith('item/')||C.handBlock(d.id));
+ const matches=d=>dimension==='all'||(dimension==='3d'?C.isSpatial(d)||solid(d):!C.isSpatial(d));
  const groups=[typeGroup,titleGroup,...C.labelGroups.filter(n=>![typeGroup,titleGroup].includes(n)),itemGroup,blockGroup];
  const categories=[['','全部素材','grid'],['star','我的收藏','star'],['recent','最近使用','clock'],...groups.map(k=>[k,k,glyphs[k]||'layers'])];
  let {group,sub,key,query,size,matte}=memo;
+ if(origin==='solid'){group=blockGroup;sub='';query=''}
  if(origin==='sidebar'){
+  group='';sub='';query='';
   if(A.query||A.category){query=A.query;group=groups.includes(A.category)?A.category:'';sub=''}
  }
  if(origin?.startsWith('ref:')){group=typeGroup;sub='';query=origin.slice(4)}
@@ -145,7 +150,7 @@ function vault(origin){
  let results=[],shown=0,busy=false,preview=0,scheduled=0;
  const last=()=>byId.get(key);
  const copyFor=d=>{
-  if(d.type==='resource')return {resource:d.id};
+  if(d.type==='resource')return {resource:d.id,solid:dimension==='3d'};
   const text=sample.value.replace(/[<>]/g,'').trim().slice(0,48);
   return {...titleLooks[d.id],...(fonts(d)&&text?{text}:{})};
  };
@@ -154,7 +159,7 @@ function vault(origin){
   if(d.type==='resource')await C.loadTexture(d.id);
   if(!canvas.isConnected)return;
   const width=canvas.width;
-  const src=d.type==='resource'?C.resourceIcon(d.id):C.labelPNG(layerFor(d),width);
+  const src=d.type==='resource'&&dimension!=='3d'?C.resourceIcon(d.id):C.labelPNG(layerFor(d),width);
   if(!src)throw Error('当前材质包没有这张贴图');
   const g=canvas.getContext('2d'),k=.82*Math.min(width/src.width,canvas.height/src.height);
   g.imageSmoothingEnabled=d.type!=='resource'&&(d.type!=='name'||k<1);
@@ -175,12 +180,15 @@ function vault(origin){
  }
  function tally(){
   const counts=new Map();
-  for(const d of entries)counts.set(d.group,(counts.get(d.group)||0)+1);
-  counts.set('',entries.length);counts.set('recent',recent.filter(k=>byId.has(k)).length);
-  counts.set('star',entries.filter(isStar).length);
-  $('vault-nav').innerHTML=categories.map(([k,title,ic],i)=>
+  const visible=entries.filter(matches);
+  for(const d of visible)counts.set(d.group,(counts.get(d.group)||0)+1);
+  counts.set('',visible.length);counts.set('recent',recent.filter(k=>byId.has(k)&&matches(byId.get(k))).length);
+  counts.set('star',visible.filter(isStar).length);
+  const dims=[['all','全部'],['3d','3D'],['2d','2D']];
+  $('vault-nav').innerHTML='<div class="bar vault-dim">'+dims.map(([key,name])=>`<button data-dimension="${key}" aria-pressed="${key===dimension}">${name}</button>`).join('')+'</div>'+
+  categories.filter(([k],i)=>i<3||counts.get(k)).map(([k,title,ic],i)=>
    (i===3?'<div class="vault-separator">分类</div>':'')+
-   `<button data-group="${esc(k)}" aria-pressed="${group===k}">${icon(ic)}${esc(title)}<small>${counts.get(k)||0}</small></button>`).join('');
+   `<button data-group="${esc(k)}" aria-pressed="${group===k}">${icon(ic)}${esc(dimension==='3d'&&k===itemGroup?'立体物品':dimension==='3d'&&k===blockGroup?'立体方块':title)}<small>${counts.get(k)||0}</small></button>`).join('');
  }
  function settings(){
   root.dataset.size=size;root.dataset.background=matte;
@@ -223,7 +231,7 @@ function vault(origin){
  }
  function refresh(){
   const pool=group==='star'? entries.filter(isStar):group==='recent'?recent.map(id=>byId.get(id)).filter(Boolean):group?entries.filter(d=>d.group===group):entries;
-  const found=C.findElements(pool,query);
+  const found=C.findElements(pool.filter(matches),query);
   const slices=['','玩家名牌','像素对白','数字与段位'];
   if(group!==typeGroup)sub='';
   results=sub?found.filter(d=>fontKind(d)===sub):found;
@@ -281,7 +289,8 @@ function vault(origin){
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const v=b.dataset;
-  if(v.group!=null){group=v.group;sub='';query=q.value='';refresh()}
+  if(v.dimension!=null){dimension=v.dimension;group='';sub='';refresh()}
+  else if(v.group!=null){group=v.group;sub='';query=q.value='';refresh()}
   else if(v.sub!=null){sub=v.sub;refresh()}
   else if(v.assetId)select(v.assetId);
   else if(v.star)toggleStar(v.star);
@@ -289,7 +298,7 @@ function vault(origin){
   else if(v.size){size=v.size;save('size',[size]);settings();nearEnd()}
   else if(v.more!=null)append();
   else if(v.cleartext!=null){sample.value='';tryText();sample.focus()}
-  else if(v.reset!=null){if(!group)query=q.value='';group='';refresh()}
+  else if(v.reset!=null){dimension='all';if(!group)query=q.value='';group='';refresh()}
   else if(b.id==='vault-add'||b.id==='vault-png')use(b.id==='vault-png');
  });
  root.addEventListener('keydown',e=>{

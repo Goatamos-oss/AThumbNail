@@ -6,7 +6,27 @@ window.VanillaIndex={
   "end": 13735016,
   "hash": "b8798d143a0a77a5be919b88975349442e9aa45deff7e29945a8c00e77844544",
   "size": 39193383,
-  "png": 3855
+  "png": 3855,
+  "models": [
+   {
+    "start": 10836207,
+    "count": 387,
+    "end": 10989678,
+    "hash": "3ba6fc01f6a2a64e9999213d3a1cd7c2e9815a94c80a8c21e2cbda70b233337e"
+   },
+   {
+    "start": 34672329,
+    "count": 1196,
+    "end": 34950529,
+    "hash": "54c9a486d23e1046ab25a04c046eb91e06c0a1ac2cc83f59c6680599ec1dd8d3"
+   },
+   {
+    "start": 35229917,
+    "count": 2272,
+    "end": 35680217,
+    "hash": "efbb0ff8e785bc234722b25078ee07412bfa98ea1c17490761f79c7bc4817893"
+   }
+  ]
  },
  "26.3": {
   "object": "e877b6a07acd633fb3bb475002175cec036e7b87",
@@ -14,7 +34,27 @@ window.VanillaIndex={
   "end": 14392402,
   "hash": "703bef0ea798e29239a80f8d7f8f3dc557a58f7fbd0e6b678b5fa602bba1f301",
   "size": 41483720,
-  "png": 3964
+  "png": 3964,
+  "models": [
+   {
+    "start": 11427551,
+    "count": 390,
+    "end": 11584998,
+    "hash": "db7f177a392d74d42d7ef96cd09288bdba871f8a84552e52e4cb358f337f70f6"
+   },
+   {
+    "start": 36583883,
+    "count": 1286,
+    "end": 36891146,
+    "hash": "16bcb368934453941d87ca034e6f33e042aa9a662c67889e3b5ae666ecae7647"
+   },
+   {
+    "start": 37190838,
+    "count": 2495,
+    "end": 37685784,
+    "hash": "0859e7fea9922d24e2be74a53f6b2b98c61b5bd6849d66fb21c0426fd62a83b9"
+   }
+  ]
  },
  "1.21.11": {
   "object": "ba2df812c2d12e0219c489c4cd9a5e1f0760f5bd",
@@ -22,6 +62,26 @@ window.VanillaIndex={
   "end": 10838010,
   "hash": "e748749e5f990f4ebe62afd428a5a4c54793f88bf70638b9ef0c15a3fdc44ba4",
   "size": 31152600,
-  "png": 3517
+  "png": 3517,
+  "models": [
+   {
+    "start": 8197114,
+    "count": 371,
+    "end": 8347986,
+    "hash": "cbfec60cc1297c74753b514c53f280bf77e6b9a7170198575916dfe9a3288f08"
+   },
+   {
+    "start": 27596953,
+    "count": 1166,
+    "end": 27859624,
+    "hash": "11852dba32d41cf0a8ad8b79affe319594b8adefecefc5a1404394efa150c2c9"
+   },
+   {
+    "start": 28095243,
+    "count": 2021,
+    "end": 28489062,
+    "hash": "b7ddcfb6d7ed2725280cb24f0ec045621b756522db4d9b7e25c02b0fb4e9162e"
+   }
+  ]
  }
 };

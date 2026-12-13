@@ -448,15 +448,21 @@ let lastFormation=null;
 // Preview and export use identical jobs. Only scheduling differs.
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=state.light,light=C.lightFor(l);
- return state.actors.filter(a=>a.visible&&(!solo||a.id===solo||solo==='*')).sort((a,b)=>a.y-b.y).map(a=>{
+ return C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
+  .sort((a,b)=>a.sceneLens&&b.sceneLens?(!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward):a.sceneLens?-1:b.sceneLens?1:a.y-b.y).map(a=>{
   const actual=a.size*Math.max(.38,k);
   // Resolve hard diagonal silhouettes at higher sampling density without
   // blurring the source texture. Keep full-size frames and drag previews
   // within the per-actor raster budget.
   const height=interactive?Math.min(a.id==='hero'?348:236,actual):Math.min(3600,Math.max(actual,Math.min(1312,actual*1.7)));
   const side=!solo&&state.duel?.enabled&&a.lane;
-  const lamp=side?C.laneLight(state.duel,side,l,a):l.source==='point'?C.lightFor(l,a):light;
-  const cast=!solo&&a.shadow&&l.shadow&&l.shadowMode==='cast'&&a.y<750;
+  let lamp=side?C.laneLight(state.duel,side,l,a):l.source==='point'?C.lightFor(l,a):light;
+  if(a.sceneLens){
+   const v=state.background.view;
+   lamp=C.stageLamp(lamp,v.cam);
+   lamp=C.localStageLight(lamp,v,a.id);
+  }
+  const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
  });
 };
@@ -474,16 +480,27 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=state.light,light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const sorted=jobs.map(job=>job.a);
+ const labels=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
+ const spatial=jobs.filter(j=>j.a.sceneLens).length;
+ const occupied=spatial>1?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
+ function paintLabel(d){
+  const clip=state.duel?.enabled&&d.lane;
+  if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
+  try{
+   const info=C.paintLabel(g,d,k,l);
+   if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
+  }finally{if(clip)g.restore()}
+ }
  g.save();g.clearRect(0,0,width,h);g.scale(k,k);
  if(!solo){
   drawPhoto(g,bg,b,k);
   if(state.duel?.enabled)C.drawDuel(g,state.duel,k,!!bg);
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
-  for(const d of state.labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
-   const info=C.paintLabel(g,d,k,l);if(info)boxes.push(info);
+  for(const d of labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
+   paintLabel(d);
   }
   if(state.army.show){
    const tag=JSON.stringify([C.pack?.key,plate?.ref,state.army,C.targetFor(state.army,state.actors)]);
@@ -505,7 +522,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
   effects(g,state.fx,true,k);
-  for(const d of state.labels)if(d.visible){
+  for(const d of labels)if(d.visible){
    if(d.id==='platform'){
     const owner=d.bind&&state.actors.find(a=>a.id===d.bind&&a.visible);
     if((d.bind&&!owner)||!d.opacity)continue;
@@ -527,25 +544,31 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     const box=C.drawPlatform(g,d,origin,k,lighting);
     boxes.push(box);platforms.push(box);
    }else if(d.behind&&!d.behindCrowd&&!d.bind){
-    const info=C.paintLabel(g,d,k,l);if(info)boxes.push(info);
+    paintLabel(d);
    }
   }
  }
  for(const job of jobs){
-  const {a,side}=job,sprite=yield job;
+  const {a,side}=job;let sprite=yield job;
   const kept=b.keptFeet?.[a.id];
   const support=platforms.findLast(p=>standingOn(p,a));
   const edge=!solo&&!support&&kept==null?C.ledgeAt(plate,a,sprite):null;
   const drop=kept??edge?.drop??0;
   const scale=sprite.sc*32/a.size;
   const x=a.x-sprite.anchors.feet[0]/scale,y=a.y+drop-sprite.anchors.feet[1]/scale;
+  if(sprite.scene&&!solo){
+   C.stageShadow(g,sprite,a,b,l,k,occupied);
+   if(occupied){occupied.index++;if(a.stageBlock)occupied.lastBlock=occupied.index}
+   sprite=C.stageSurface(sprite,b,a,x,y,scale,occupied);
+   if(sprite.hidden)continue;
+  }
   const outline=Math.ceil(a.outline*scale);
   const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
   const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
   if(side){g.save();C.clipLane(g,state.duel,side)}
   const local=(u,v)=>[a.x+(u-a.x)*c-(v-a.y)*s,a.y+(u-a.x)*s+(v-a.y)*c];
   C.paintMasked(g,a.mask,g=>{
-   if(!solo&&!support?.low&&a.y<750&&!C.maskedAt(a.mask,a.x,a.y)){
+   if(!solo&&!sprite.scene&&!support?.low&&a.y<750&&!C.maskedAt(a.mask,a.x,a.y)){
     g.save();
     if(support){
      g.beginPath();for(const p of support.top)g.lineTo(...p);
@@ -554,7 +577,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     ground(g,kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a,sprite,l,k,support?null:plate,edge);
     g.restore();
    }
-   g.save();C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
+   g.save();if(a.stageLabel)g.globalAlpha*=a.stageAlpha*.01;C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
    if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
    if(a.depthBlur>0&&!interactive)g.filter='blur('+a.depthBlur*k+'px)';
    g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
@@ -575,7 +598,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   anchors.set(a.id,points);
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
-  if(track)boxes.push({uid:a.id,kind:'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,mask:a.mask,duel:side?state.duel:null,lane:side});
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
@@ -614,9 +637,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    }
   }else if(l.saturation!==100||l.contrast!==100||l.bloom)C.gradeCover(g,width,h,l);
   g.save();g.scale(k,k);
-  for(const d of state.labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
+  for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
    const layer=C.resolvedLabel(d,anchors);if(!layer)continue;
-   const info=C.paintLabel(g,layer,k,l);if(info)boxes.push(info);
+   paintLabel(layer);
   }
   g.restore();
  }

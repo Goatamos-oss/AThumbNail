@@ -61,9 +61,9 @@ const details=(name,content,open=true,ic='tune')=>`<details class="block" ${open
 const blank=txt=>`<div class="empty">${esc(txt)}</div>`;
 const thumb=(type,id,w,h,label='')=>`<canvas data-preview="${type}" data-key="${esc(id)}" width="${w}" height="${h}" aria-label="${esc(label)}"></canvas>`;
 const card=(action,key,media,name,selected=false,cap='')=>`<button class="tile" data-action="${action}" data-val="${esc(key)}" title="${esc(name+(cap?' · '+cap:''))}" aria-pressed="${selected}">${media}<span class="cut">${esc(name)}</span>${cap?`<small>${esc(cap)}</small>`:''}</button>`;
-const steps=[['templates','选模板','templates'],['backgrounds','换背景','mountain'],['actors','人物','user'],['elements','加元素','sticker']];
+const steps=[['templates','选模板','templates'],['backgrounds','换背景','mountain'],['actors','角色','user'],['elements','加元素','sticker']];
 const A=C.app={$,esc,icon,btn,act,bar,option,choose,note,line,section,search,details,blank,thumb,card,steps,
- step:'templates',right:'object',selection:'hero',currentActor:'hero',query:'',category:'',tab:'skin',hand:'right',trimPart:'all',armyTab:'shape',bgGroup:'plates',joint:'head',fx:'',effectType:'glow',sceneThumbs:new Map(),page:48};
+ elementMode:'2d',step:'templates',right:'object',selection:'hero',currentActor:'hero',query:'',category:'',tab:'skin',hand:'right',trimPart:'all',armyTab:'shape',bgGroup:'plates',joint:'head',fx:'',effectType:'glow',sceneThumbs:new Map(),page:48};
 A.actor=()=>A.s.actors.find(a=>a.id===A.currentActor)||A.s.actors[0];
 A.selected=()=>{
  const s=A.s;
@@ -178,12 +178,19 @@ A.library=()=>{
   const a=A.actor();
   const names=Object.fromEntries(s.actors.map(q=>[q.id,q.name]));
   html=line(choose('选择人物',{...names,army:'人群队列'},A.selection==='army'?'army':a?.id,'actor'),act('add-actor','plus','添加人物'));
-  if(A.selection!=='army')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['gear','装备'],['trim','纹饰']],A.tab);
+  if(A.selection!=='army')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['gear','装备'],['trim','纹饰'],['mob','生物']],A.tab);
+  else if(A.tab==='mob')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['mob','生物']],A.tab);
   else html+=bar('army-tab',[['shape','队形'],['skin','队员皮肤'],['pose','动作']],A.armyTab);
+  if(A.tab==='mob')html+=search('搜索动物、怪物或英文 ID',A.query);
   if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
  }
- if(st==='elements')html=btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search('搜站脚平台、爱心、箭头、名牌…',A.query)+
-  line(choose('元素分类',{...groupList(C.labels,'常用元素'),'*':'全部元素'},A.category,'category'),btn('image-label','导入','plus'));
+ if(st==='elements'){
+  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three);
+  html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker']],A.elementMode)+
+   btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search(three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query)+
+   line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus'))+
+   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):'');
+ }
  $('filter').innerHTML=html;A.choices();
 };
 A.choices=()=>{
@@ -212,7 +219,12 @@ A.choices=()=>{
  }
  if(st==='actors'){
   const a=A.actor();
-  if(A.selection==='army'){
+  if(A.tab==='mob'){
+   const mobs=C.findElements(C.labels.filter(d=>d.type==='mob'),q);
+   html=btn('space','在 3D 世界里摆放','box','','wide')+section('生物 · '+mobs.length)+
+    groupTiles(mobs.map(d=>card('add-mob',d.id,thumb('label',d.id,164,144),d.name,A.selected().obj.id===d.id)),true);
+   if(!mobs.length)html+=blank('没有找到匹配的生物');
+  }else if(A.selection==='army'){
    const v=s.army;
    if(A.armyTab==='skin'){
     const marked=[...new Set(v.skins?.length?v.skins:[v.skin])];
@@ -223,7 +235,7 @@ A.choices=()=>{
      section(marked.length+' 种队员皮肤')+note('点选多张混用，再点一次取消。队员分配会随工程保存。')+
      groupTiles(skins.map(d=>card('army-pick',d.id,thumb('pick-skin',d.id,134,150),d.name,marked.includes(d.id))),true);
    }else if(A.armyTab==='pose'){
-    html=line(btn('army-pose','套用主角动作','user'),mirrorButton(v,'army-mirror'))+
+    html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+line(btn('army-pose','套用主角动作','user'),mirrorButton(v,'army-mirror'))+
      btn('personal-poses','我的动作','folder','','wide')+section('全队动作')+groupTiles(C.poses.map(d=>card('army-action',d.id,thumb('pose-army',d.id,130,144),d.name,v.pose===d.id)),true);
    }else{
     html=section('常用构图')+'<div class="audience-pick">'+card('shape','audience',thumb('shape','audience',384,120),'前景围观 · 背对镜头',v.shape==='audience')+'</div>'+
@@ -232,16 +244,16 @@ A.choices=()=>{
      section('队员')+line(btn('army-tab','混搭皮肤','users','skin'),btn('army-tab','更换动作','move','pose'))+
      line(btn('army-skin','套用主角皮肤'),btn('army-pose','套用主角动作'));
    }
-  }else if(!a)html=blank('还没有人物')+btn('add-actor','添加主角','plus','','wide primary');
+  }else if(!a)html=blank('还没有人物')+btn('add-actor','添加主角','plus','','wide primary')+btn('closet','我的角色','user','','wide');
   else if(A.tab==='pose'){
    const arr=filtered(C.poses);
-   html=line(mirrorButton(a),btn('plant','站稳','focus'))+
+   html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+line(mirrorButton(a),btn('plant','站稳','focus'))+
     line(btn('personal-poses','我的动作','folder'),btn('stash-pose','保存动作','plus'))+
     toggle('换动作保留视角','a.keepView')+section(arr.length+' 个可调动作')+groupTiles(arr.map(d=>card('pose',d.id,thumb('pose',d.id,133,157),d.name,a.pose===d.id)),true);
   }else if(A.tab==='trim'){
    html=trimLibrary(a);
   }else if(A.tab==='gear'){
-   html=section('手持物品',btn('import-item','导入 PNG','plus','','flat'));
+   html=line(btn('closet','我的角色','user'),btn('save-character','保存角色','save'))+section('手持物品',btn('import-item','导入 PNG','plus','','flat'));
    html+=A.modelButton(a);
    html+=A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'));
    html+=line(btn('actor-tab','调整盔甲纹饰','box','trim'));
@@ -258,7 +270,7 @@ A.choices=()=>{
    html+=section('独立部位')+Object.entries(C.gearSlots).map(([k,name])=>select(name,'a.armor.'+k,{...armors,...(a.armor[k].startsWith('file-')?{[a.armor[k]]:'导入贴图'}:{})})).join('');
    html+=btn('import-armor','导入装备贴图','download','','wide');
   }else{
-   html=section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
+   html=line(btn('closet','我的角色','user'),btn('save-character','保存角色','save'))+section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
     `<div class="nameinput"><input type="text" id="player" aria-label="Java 版玩家名" aria-describedby="player-status" placeholder="Java 版玩家名" maxlength="64" autocomplete="off" spellcheck="false" value="${esc(a.player||'')}">${btn('player','获取')}</div>`+
     '<div class="caption" id="player-status" role="status" aria-live="polite"></div>'+
     '<p class="skin-privacy">用 PlayerDB 查玩家名，失败时试 Visage。上传的 PNG 只在本机处理。</p>';
@@ -278,19 +290,20 @@ A.choices=()=>{
   }
  }
  if(st==='elements'){
-  const hot=['platform','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
-  const all=!!q||!!A.category;
-  const arr=all?C.findElements(C.labels,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
-  html=section(all?arr.length+' 个元素':'常用 · '+C.labels.length+' 个元素',all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
+  const hot=['hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
+  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three),all=three||!!q||!!A.category;
+  const arr=all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
+  html=section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
   html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
-  if(!arr.length)html+=blank('找不到这个元素，试试编号或分类');
+  if(three&&!q&&!A.category)html+=btn('vault','更多立体物品与方块','box','solid','wide');
+  if(!arr.length)html+=blank('没找到符合条件的素材，可切换 2D / 3D 分类。');
   if(A.page<arr.length)html+=section('',btn('more','显示更多','down','','wide'));
  }
  target.innerHTML=html;target.scrollTop=0;A.previews(target);
 };
 A.handButtons=a=>[['right','右手'],['left','左手']].map(([k,title])=>{
- const key=a[k],name=key.startsWith('file-')?'导入图片':C.propNames[key]||C.resourceName(key);
- return `<button class="slot" data-action="hand" data-val="${k}">${thumb('item',key,68,68)}<small>${title}</small><span class="cut">${esc(name)}</span>${icon('next')}</button>`;
+ const key=a[k],custom=!!a.hands[k].cuboids,name=custom?'立体模型':key.startsWith('file-')?'导入图片':C.propNames[key]||C.resourceName(key);
+ return `<button class="slot" data-action="hand" data-val="${k}">${custom?thumb('hand-model',k,68,68):thumb('item',key,68,68)}<small>${title}</small><span class="cut">${esc(name)}</span>${icon('next')}</button>`;
 }).join('');
 const transform=(p,w)=>slide('水平位置',p+'.x',-800,2080)+slide('垂直位置',p+'.y',-900,1700)+slide('大小',p+'.'+w,30,1700);
 const shieldPatterns={vanilla:'Vanilla 原版木盾',plain:'纯色',text:'像素字母',crescent:'弦月',bars:'断纹',squares:'棋格',gem:'方形晶核',circle:'圆形',stripe_center:'竖条',stripe_middle:'横条',rhombus:'菱形',creeper:'苦力怕',cross:'斜十字',skull:'头颅',flower:'花朵',mojang:'徽记',gradient:'渐变',globe:'地球',flow:'涡流',
@@ -318,16 +331,17 @@ function armorControls(a,more=false){
 function handControls(a,side){
  const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
  const inHand=a.hands[side];
- const active=d!=='none',name=active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
+ const active=d!=='none',name=inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
  return details(tag+' · '+name,
   line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
   (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
     slide('物品亮度 (%)',key+'.brightness',30,190)+
-    slide('大小 (%)',key+'.scale',20,240)+(C.extrudedItem(d)?
+    slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!inHand.crystal3d&&C.extrudedItem(d)?
      line(btn('item-vanilla',C.isLocalModel(d)?'默认厚度':'原版厚度','',side),btn('item-volume','显出侧面','box',side))+
      slide('模型厚度 (%)',key+'.depth',30,300)+
      (C.itemAxis(d)?slide('侧面转角 (°)',key+'.facet',-90,90):'')+
      slide('边缘反光 (%)',key+'.edgeLight',0,100):'')+
+    (d==='item/end_crystal'?toggle('立体末地水晶',key+'.crystal3d')+(inHand.crystal3d?slide('水晶旋转 (°)',key+'.crystalPhase',0,360):''):'')+
     (d==='item/trident'?slide('顶部比例 (%)',key+'.crest',70,240)+(inHand.glint?slide('顶部高光 (%)',key+'.tip',0,200):''):'')+
     (!C.isLocalModel(d)&&/_(sword|spear)$/.test(d)?slide(d.endsWith('_spear')?'长矛宽度 (%)':'剑身宽度 (%)',key+'.profileWidth',40,150)+(inHand.glint?slide(d.endsWith('_spear')?'矛尖高光 (%)':'剑尖高光 (%)',key+'.tip',0,200):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
@@ -340,8 +354,11 @@ function outlinePanel(a){
   slide('人物亮度 (%)','a.exposure',35,180)+slide('面部亮度 (%)','a.faceExposure',15,200)+slide('人物对比度 (%)','a.contrast',40,190)+slide('人物饱和度 (%)','a.saturation',0,190)+slide('脚下阴影 (%)','a.shadow',0,135)+
   slide('投影下移 (像素)','a.shadowDrop',0,720)+slide('投影水平偏移','a.shadowShift',-640,640)+
   note('跳跃或飞行时，把投影下移到地面。站立时设回 0，恢复脚底接触影。')+
+  section('眼部发光')+toggle('点亮双眼','a.eyeLit')+(a.eyeLit?color('眼部光色','a.eyeInk')+
+   slide('眼睛所在行','a.eyeRow',1,8)+slide('眼部光晕 (%)','a.eyeGlow',0,200)+note('从头顶向下数第几行。只点亮皮肤正面，头盔或物品挡住时光晕会跟着消失。'):'')+
   section('轮廓光')+select('照亮哪一侧','a.rimSide',{light:'跟随主光',left:'左侧',right:'右侧',all:'全部边缘'})+
   slide('边缘亮度 (%)','a.rim',0,150)+slide('亮边宽度','a.rimWidth',0,28)+slide('羽化 (%)','a.rimSoft',0,100)+slide('柔光过渡 (%)','a.rimWrap',0,100)+
+  slide('内部接缝亮度 (%)','a.rimInner',0,100)+note('头盔开口和衣领默认不加亮。调高可突出重叠的部件，100% 恢复旧版亮度。')+
   toggle('单独设颜色','a.rimTint')+(a.rimTint?color('亮边颜色','a.rimColor'):'')+
   section('描边')+slide('描边宽度','a.outline',0,24)+color('描边颜色','a.stroke')+slide('不透明度 (%)','a.strokeOpacity',0,100)+
   slide('柔化','a.strokeSoft',0,26)+slide('人物虚化','a.depthBlur',0,22)+section('运动拖影')+
@@ -380,6 +397,11 @@ A.objectPanel=()=>{
  if(['label','actor'].includes(kind))html+=act('duplicate','copy','复制')+act('toggle',d.visible?'eye':'hide','显示或隐藏',A.selection)+act('remove','trash','删除');
  html+='</div>';
  if(locked)html+=note('已锁定画布操作。仍可在右侧调整参数，按 L 解锁。');
+ if(kind==='actor'||kind==='label'&&C.spatialLabel(d)){
+  const anchored=C.placedStand(s.background,d);
+  html+=line(btn('stage-object',anchored?'调整 3D 站位':'放进 3D 场景','box'),anchored?btn('release-object','移回 2D','layers'):'');
+  if(anchored)html+=note('已跟随世界镜头。拖动或缩放会切换为自由图层。');
+ }
  if(s.duel&&['actor','bg'].includes(kind)){
   const u=s.duel,actors=s.actors.filter(v=>v.lane).sort((a,b)=>a.lane.localeCompare(b.lane));
   html+=details('PVP 分屏',
@@ -395,7 +417,7 @@ A.objectPanel=()=>{
  }
  if(kind==='actor'){
   const person=A.step==='actors',gear=person&&A.tab==='gear',trim=person&&A.tab==='trim',posing=person&&A.tab==='pose';
-  html+=line(btn('skin','换皮肤','user'),btn('action','换动作','move'),btn('gear','装备','box'));
+  html+=line(btn('skin','换皮肤','user'),btn('pose-studio','动作编排','move'),btn('gear','装备','box'));
   const aiming=a.facing==='point';
   html+='<div class="actor-quick">'+line(mirrorButton(a),
    `<button type="button" data-action="actor-facing" aria-pressed="${aiming}" title="切换固定朝向和面向目标">${icon('focus')}面向目标</button>`,
@@ -481,8 +503,8 @@ A.objectPanel=()=>{
     btn('platform-place',A.actor()?'人物站上去':'添加人物','user'))+
    note('拖动青色脚印调整站位，按住 Shift 吸附到方块中心。'),true,'feet');
   html+=A.maskPanel(d);
-  html+=details('平台材质',select('方块纹理','o.block',options)+
-   '<div class="platform-picks">'+blocks.slice(0,12).map(k=>card('platform-block',k,thumb('platform-block',k,116,65),options[k],d.block===k)).join('')+'</div>'+
+  html+=details('平台材质',(d.file?note('当前使用工坊方块，点下方方块可换回内置纹理。'):select('方块纹理','o.block',options))+
+   '<div class="platform-picks">'+blocks.slice(0,12).map(k=>card('platform-block',k,thumb('platform-block',k,116,65),options[k],!d.file&&d.block===k)).join('')+'</div>'+
    line(btn('pack','切换材质包','paint'),btn('platform-more','全部方块','box')),true,'box');
   html+=details('角度与透视',slide('左右转向 (°)','o.azimuth',0,89)+slide('俯仰角 (°)','o.tilt',-65,75)+
    slide('近大远小','o.convergence',0,70)+
@@ -496,6 +518,7 @@ A.objectPanel=()=>{
   const f=C.byLabel[d.id],editable=f?.type;
   let prop='';
   if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
+  if(editable==='name'||editable==='title')prop+=btn('publish-letter','投稿文字样式','export','','wide');
   if(d.prefix!=null)prop+=textField('头衔','o.prefix',12)+color('头衔底色','o.badgeColor');
   if(d.sender!=null)prop+=textField('发送者','o.sender',24);
   else if(d.suffix!=null)prop+=textField('分数','o.suffix',12);
@@ -505,6 +528,12 @@ A.objectPanel=()=>{
    if(d.style&&d.style!=='classic')prop+=color('渐变底色','o.bottom',d.color)+slide('立体厚度','o.depth',0,24);
   }
   if(d.bracket)prop+=color('方括号','o.bracket');
+  if(s.duel?.enabled)prop+=select('分屏显示','o.lane',{'':'整幅',left:'只在左侧',right:'只在右侧'},'');
+  if(d.id==='resource-icon')prop+=toggle('立体模型','o.solid');
+  if(d.solid&&C.isStageBlock(d))prop+=select('方块形状','o.blockCut',C.blockCuts,'full');
+  if(d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
+   prop+=slide('模型朝向 (°)','o.modelYaw',0,360)+slide('模型俯仰 (°)','o.modelPitch',-90,90)+slide('模型侧倾 (°)','o.modelRoll',-180,180);
+  }
   if(d.id==='floating-crystal'){
    prop+=slide('旋转进度 (°)','o.crystalPhase',0,360)+slide('朝向 (°)','o.crystalYaw',0,360)+
     slide('俯仰 (°)','o.crystalPitch',-90,90)+slide('水晶亮度 (%)','o.exposure',20,200);
@@ -617,6 +646,10 @@ A.preview=async canvas=>{
  if(!g||!canvas.isConnected)return;
  const w=canvas.width,h=canvas.height;
  g.clearRect(0,0,w,h);
+ if(type==='hand-model'&&a?.hands[key]?.cuboids){
+  const d=C.labelLayer('atlas-model',{file:a[key],cuboids:a.hands[key].cuboids});
+  scalePic(g,C.atlasImage(d,w));return;
+ }
  if(type==='scene'){
   const tag=C.pack.key+'-'+key,existing=A.sceneThumbs.get(tag);
   if(existing){scalePic(g,existing,true);return}

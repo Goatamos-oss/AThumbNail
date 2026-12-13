@@ -1,0 +1,93 @@
+'use strict';
+require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
+ await open('F001');
+ const issues=await p.evaluate(()=>{
+  const W=C.workshop,bad=[],working=[];
+  for(const o of C.templateOptions){
+   const s=C.template(o.id);
+   if(s.actors[0])s.actors[0].player='LOCAL-LOOKUP';
+   s.background.view={folder:'LOCAL-PATH'};
+   if(s.actors[0])s.actors[0].name='PRIVATE-ACTOR';
+   const q=W.create('template',s.name,'',s);
+   const clone=W.decode(W.encode(q)),json=JSON.stringify(clone);
+   if(clone.data.actors.length!==s.actors.length||/PRIVATE-ACTOR|LOCAL-LOOKUP|LOCAL-PATH/.test(json))bad.push(o.id);
+   working.push(o.id);
+  }
+  if(working.length<50||bad.length)throw Error('Recipe mismatch '+bad);
+  for(const d of C.labels.filter(d=>['title','name'].includes(d.type))){
+   const q=W.create('text','Example','',C.labelLayer(d.id));
+   if(W.decode(W.encode(q)).data.id!==d.id)throw Error('Missing text style '+d.id);
+  }
+  const issue=(q,i=1)=>{
+   const {title,body}=W.share(q);
+   return {number:i,user:{type:'User',login:'fixture-'+i},state:'open',title,body,reactions:{'+1':i*3}};
+  };
+  const scene=C.template('T005');scene.actors[0].x=501;
+  const actor=C.template('F001').actors[0];
+  const pose=C.capturePose(actor,'Sample');pose.angles.ra[0]=118;
+  const entries=[issue(W.create('pose','Pose test','just a test',pose)),issue(W.create('template','Editable duo','checked template',scene),2),
+   issue(W.create('character','Test outfit','',C.captureCharacter(actor,'Test')),3),issue(W.create('text','My type','',C.labelLayer('player',{text:'DAY 42'})),4)];
+  const none=x=>{if(W.readIssue(x))throw Error('Unexpected entry')};
+  const first=entries[0];
+  none({...first,state:'closed'});none({...first,pull_request:{}});none({...first,user:{type:'Bot',login:'fake'}});
+  none({...first,body:first.body.replace('ATW1:','ATW1:9999999')});none({...first,body:first.body+first.body});
+  none({...first,body:first.body.replace(/(ATW1:\d+:).{8}/,'$100001234')});
+  const invalid=fn=>{let fail=false;try{fn()}catch{fail=true}if(!fail)throw Error('Invalid sharing input not rejected')};
+  invalid(()=>W.create('template','Bad','',{...scene,background:{kind:'world',file:'file-123'}}));
+  const v=structuredClone(scene);v.actors[0].skin='file-me';invalid(()=>W.create('template','Private','',v));
+  invalid(()=>W.decode('ATW1:2147483647:11111111:aa'));
+  invalid(()=>W.create('pose','Unknown','',{...pose,angles:{...pose.angles,la:[0,900,0]}}));
+  if(!W.readIssue({...first,body:first.body.replaceAll('\n','\r\n')}))throw Error('Windows newlines');
+  return [...entries,{...first,number:5,body:'Invalid'}, {...first,number:6,title:'other'}];
+ });
+ const calls=[];let offline=false,limited=false;
+ await p.route('https://api.github.com/**',route=>{
+  const r=route.request();calls.push([r.method(),r.url(),r.headers().authorization,r.headers().cookie]);
+  if(offline)return route.abort();
+  if(limited)return route.fulfill({status:403,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'x-ratelimit-remaining,x-ratelimit-reset','x-ratelimit-remaining':'0','x-ratelimit-reset':String(Date.now()/1000+200)}});
+  return route.fulfill({json:issues,headers:{'Access-Control-Allow-Origin':'*'}});
+ });
+ const online=async()=>{await click('workshop');await p.waitForSelector('[data-entry="issue-1"]');await p.waitForSelector('#work-apply:enabled')};
+ const choose=async n=>{await p.click('[data-entry="issue-'+n+'"]');await p.waitForSelector('#work-apply:enabled')};
+ const applied=async()=>{await p.locator('#modal').waitFor({state:'hidden'});await p.locator('#busy').waitFor({state:'hidden'})};
+ const cancel=async()=>{await p.keyboard.press('Escape');await p.locator('#modal').waitFor({state:'hidden'})};
+ await online();assert.equal(await p.locator('#work-cards [data-entry^=issue-]').count(),4);
+ await p.selectOption('#work-sort','likes');assert.equal(await p.locator('#work-cards button').first().getAttribute('data-entry'),'issue-4');
+ await p.fill('#work-query','fixture-1');assert.equal(await p.locator('#work-cards [data-entry]').count(),1);
+ await p.fill('#work-query','');await choose(1);
+ assert.equal(await p.locator('#work-like').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/issues/1');
+ await p.click('#work-save');await p.waitForSelector('#work-save[aria-pressed=true]');
+ await p.click('#work-keep');await p.waitForFunction(async()=>(await C.personalPoses()).length===1);
+ await shot(p,'work-qa-only');
+ await p.click('#work-apply');await applied();assert.equal(await p.evaluate(()=>A.actor().angles.ra[0]),118);
+ await online();await choose(3);await p.click('#work-keep');await p.waitForFunction(async()=>(await C.myCharacters.list()).length===1);
+ await p.click('#work-report');await p.waitForSelector('#work-flag');
+ const flag=new URL(await p.locator('#work-flag').getAttribute('href'));
+ assert.ok(flag.searchParams.get('body').includes('/issues/3'));assert.equal(flag.host,'github.com');
+ await p.click('#work-hide');await p.waitForSelector('[data-entry="issue-1"]');assert.equal(await p.locator('[data-entry="issue-3"]').count(),0);
+ await p.selectOption('#work-source','muted');await p.click('#work-unhide');await p.selectOption('#work-source','online');
+ await choose(3);await choose(2);await p.click('#work-apply');await applied();
+ assert.equal(await p.evaluate(()=>A.s.ref),'T005');assert.equal(await p.evaluate(()=>A.s.actors[0].x),501);
+ await click('undo');await p.waitForFunction(()=>A.s.ref==='F001');assert.equal(await p.evaluate(()=>A.actor().angles.ra[0]),118);
+ await online();await p.click('#work-publish');
+ await p.waitForSelector('#publish-check:enabled');assert.equal(await p.locator('#publish-github').count(),0);
+ await p.check('#publish-check');assert.equal((new URL(await p.locator('#publish-github').getAttribute('href'))).searchParams.get('body'),null);
+ assert.ok((await p.locator('#publish-body').inputValue()).includes('ATW1:'));
+ await shot(p,'work-reviewed');
+ await p.fill('#publish-name','Edited title');assert.equal(await p.locator('#publish-github').count(),0);
+ await p.selectOption('#publish-type','pose');await p.waitForSelector('#publish-check:enabled');await p.check('#publish-check');
+ const link=new URL(await p.locator('#publish-github').getAttribute('href'));
+ assert.equal(link.pathname,'/Goatamos-oss/AThumbNail/issues/new');assert.ok(link.searchParams.get('body').includes('ATW1:'));
+ await cancel();
+ await online();await choose(4);await p.click('#work-apply');await applied();
+ assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
+ offline=true;await open('F001');await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');await p.selectOption('#work-source','saved');
+ assert.equal(await p.locator('#work-cards [data-entry]').count(),1);
+ await p.click('#work-paste-open');await p.fill('#work-raw',issues[3].body);await p.click('#work-read');await p.waitForSelector('#paste-use:enabled');
+ await p.click('#paste-use');await applied();assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
+ offline=false;limited=true;await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');
+ assert.ok(await p.evaluate(()=>C.workshop.cooldown>Date.now()));const count=calls.length;await p.click('#work-refresh');assert.equal(calls.length,count);
+ assert.equal(calls.length,3);
+ for(const [method,url,auth,cookie] of calls){assert.equal(method,'GET');assert.match(url,/^https:\/\/api\.github\.com\/repos\/Goatamos-oss\/AThumbNail\/issues\?/);assert.equal(auth,undefined);assert.equal(cookie,undefined)}
+ console.log('PASS Workshop 50 recipes, text styles, privacy, preview + undo, GitHub links, cache, report, paste and throttling. No writes.');
+});

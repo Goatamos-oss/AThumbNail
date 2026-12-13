@@ -45,19 +45,29 @@ A.useScene=async id=>{
  }finally{A.busy('')}
 };
 A.canReframe=b=>b?.kind==='scene'||b?.kind==='world'&&!!b.view?.opt;
-A.worldIntro=(resume=null)=>{
+A.worldIntro=(resume=null,intent={})=>{
  const retry=resume&&typeof resume==='object'?resume:null;
- A.modal(retry?'重新取景 · 连接原存档':'从存档取景',note(retry?
-  '请重新选择原来的「'+(A.s.background.name||'存档')+'」。工程保留了机位、光源和取景范围，存档本身仍在本机。':
-  '选择 Java 版世界，自动定位玩家上次保存的位置和朝向。选好光影就能做背景。')+
-  section('完整存档')+A.line(btn('world-dir','打开存档文件夹','folder','','primary'),btn('world-file','选择 ZIP 或 .mca','folder'))+
-  '<p class="caption">优先选择包含 level.dat 的世界目录，仅读取附近地形。'+(typeof window.showDirectoryPicker==='function'?' <button type="button" class="flat world-compat" data-action="world-legacy">兼容选择</button>':'')+'</p>'+
-  '<label class="ctrl"><span>初始取景范围</span><select id="world-load-size">'+A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||6)+'</select></label>'+
-  section('单独的建筑')+btn('world-model','打开 .litematic / .schem / .nbt','box','','wide')+
-  '<div class="note" style="margin:14px 0 0">也可以直接拖入存档文件夹、ZIP 或 .mca。只在本机读取。建议先保存并退出世界。</div>'+
-  note('支持主世界、下界和末地。实体、半砖、楼梯及特殊模型可能与游戏内不同。超大 ZIP 请先解压。'),
-  btn('close','取消')+(retry?'':btn('scene-view','预览自然地形','camera','orchard')),486);
- $('world-load-size').resumeView=retry;
+ A.modal(retry?'重新取景 · 连接原存档':'从存档取景',
+  (retry?note('请重新选择「'+(A.s.background.name||'原存档')+'」的 ZIP。机位、光源和天空会一起恢复。'):'')+
+  `<div class="world-zip">
+   <button type="button" class="zip-target" data-action="world-file">
+    ${icon('folder')}<b>选择存档 ZIP</b><span>也可以把一个 Java 版存档 ZIP 拖到这里</span>
+   </button>
+   <div class="zip-guide">
+    <div><b>怎么打包存档？</b>
+     <ol><li>保存并退出世界。在单人游戏中选中世界，点「编辑」→「打开世界文件夹」。</li>
+     <li>返回上一级，右键这个世界的文件夹，选择「压缩为 ZIP 文件」。</li>
+     <li>选中这个 ZIP，从上次保存的位置开始取景。</li></ol>
+    </div>
+    <div class="zip-sample"><b>我的世界.zip</b><code>└─ 我的世界/
+   ├─ level.dat
+   └─ region/
+      └─ r.0.0.mca</code></div>
+   </div>
+   <label class="ctrl"><span>初始取景范围</span><select id="world-load-size">${A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||6)}</select></label>
+   <p class="caption">已有 ZIP 可以直接选。只在本机读取附近区块，不上传、不修改存档。</p>
+  </div>`,btn('close','取消'),564);
+ $('world-load-size').resumeView=retry;$('world-load-size').intent=intent;
 };
 let finder=null;
 const deg=Math.PI/180,turn=n=>((n%360)+540)%360-180;
@@ -83,19 +93,19 @@ function preset(d){
 function sceneLight(d){
  const {azimuth,altitude,fog,power,shadows}=d.tune;
  const x=azimuth*deg,h=altitude*deg,cos=Math.cos(h);
- return {...d.lights[d.weather],sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
-  shadow:shadows/100,exposure:power/100,worldSun:true,soft:true};
+ return C.terrainFinish(d,{...d.lights[d.weather],sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
+  shadow:shadows/100,exposure:power/100,worldSun:true,soft:true});
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
 // by the character renderer. Only apply it when the user enables sync.
-function actorLight(d){
- const cam=camera(d.opt,d),light=sceneLight(d),a=(d.tune.azimuth-cam.yaw)*deg;
+function actorLight(d,cam=camera(d.opt,d),light=sceneLight(d)){
+ const a=(d.tune.azimuth-cam.yaw)*deg;
  const angle=Math.atan2(Math.sin(a)*(cam.java?-1:1),-Math.cos(a))/deg;
  const hex=rgb=>'#'+rgb.map(n=>Math.round(C.clamp(n,0,255)).toString(16).padStart(2,'0')).join('');
  const color=light.light||[1,.96,.9],scale=255/Math.max(1,...color);
- return {id:'custom',source:'sun',angle:Math.round(angle),elevation:d.tune.altitude,
+ return C.finishLamp(d,{id:'custom',source:'sun',angle:Math.round(angle),elevation:d.tune.altitude,
   tint:hex(color.map(n=>n*scale)),fill:hex(light.air),ambient:Math.round(C.clamp(light.base*d.tune.power+12,15,145)),
-  key:Math.round(d.tune.power*(light.night ? .52 : .87)),shadow:Math.round(d.tune.shadows*.64)};
+  key:Math.round(d.tune.power*(light.night ? .52 : .87)),shadow:Math.round(d.tune.shadows*.64)},light);
 }
 function sceneInfo(scene){
  const cam=scene.cam,dist=cam.distance||48,angle=cam.yaw*Math.PI/180,v=cam.pitch*Math.PI/180;
@@ -195,22 +205,28 @@ function updateMap(){
 }
 function showControls(){
  const d=finder,opt=d.opt,light=d.pane==='light',p=d.data.place;
- const mode=$('fly-mode');
+ const mode=$('fly-mode'),staging=d.pane==='stage';
+ $('space-instruction').textContent=light?'右键转光 · 滚轮调曝光':staging?'左键放置 · 右键转动镜头':'左键环绕 · 右键转动镜头';
+ $('shots').hidden=$('space-shot-info').hidden=d.pane!=='camera';
+ d.history?.schedule();
+ $('stand-markers').style.display=staging?'block':'none';
+ $('worldview').classList.toggle('placing',staging);
+ $('map-area').hidden=staging||d.pane==='sky';
+ $('accept-view').querySelector('span').textContent='回到 2D 画布';
+ d.staging.paint();
  mode.hidden=light;
  $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
  $('camera-keys').hidden=light;$('light-keys').hidden=!light;
  $('worldview').classList.toggle('lighting',light);
  mode.setAttribute('aria-pressed',String(!!opt.fly));
  mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
- const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(1),step,'camera');
- $('finder-pane').innerHTML=bar('finder-pane',[['camera','取景','camera'],['light','光影','sun']],d.pane);
+ const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(step<.1?2:1),step,'camera');
+ $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','取景'],['light','光影'],['sky','天空']],d.pane);
  $('map-title').textContent=light?'点击定光 · 蓝虚线为镜头朝向':'点击地图选择主体';
- if(light){
-  const t=d.tune;
-  $('lens').innerHTML=maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
-   maker('曝光 (%)','power',45,175,t.power)+maker('投影强度 (%)','shadows',0,150,t.shadows)+maker('雾浓度 (%)','fog',0,130,t.fog)+
-   A.line(btn('light-default','重置场景光影','undo'));
- }else{
+ if(staging)d.staging.show(maker);
+ else if(light)$('lens').innerHTML=C.lightPanel(d,maker);
+ else if(d.pane==='sky')C.skyPanel(d,maker,()=>{showControls();d.render();lightRefresh(d)});
+ else{
   const eye=opt.eye||opt.fly,y=d.data.origin[1],height=d.data.world.height;
   const yaw=eye&&p,high=opt.at[1]+y;
   $('lens').innerHTML=maker(opt.fly?'镜头朝向 (°)':eye?'玩家朝向 (°)':'环绕 (°)',yaw?'yaw':'angle',-180,180,yaw?-opt.angle:opt.angle)+
@@ -228,6 +244,8 @@ function showControls(){
  updateMap();
 }
 function describe(d){
+ if(d.data.world.missingRules)return '原版模型尚未缓存，部分方块采用简化外形。联网后重启可重试。';
+ if(d.pane==='stage')return d.stands.length?'已定位 '+d.stands.length+' 个对象 · 拖动可以换位':'先选角色或素材，再左键点地面放置';
  const p=d.data.place;
  if(!p)return d.scene?'拖动画面转向，滚轮调整远近':'建筑蓝图 · 点击地图改变取景中心';
  const from=p.notice?p.notice:p.kind==='player'?(p.facing?'已读取玩家位置与朝向':'缺少朝向，默认向南'):p.kind==='spawn'?'已定位世界出生点':p.kind==='manual'?'手动定位':'已定位到已生成的区块';
@@ -238,30 +256,39 @@ function stopMotion(d){
 }
 // Only pending inputs are coalesced. Present a finished frame even if the
 // pointer has moved again, or a continuous drag would show no frames at all.
-async function preview(width=704,live=false){
+async function preview(width,live=false){
  const d=finder;if(!d||d.loading)return;
  if(!live)stopMotion(d);
+ width??=d.quality.width(live);
  const request=++d.seq;
  updateMap();
  const status=$('find-status');
  if(!live||request===1)status.textContent='更新预览…';
  const t=performance.now();
- const pic=await d.renderer.render(d.data.world,camera(d.opt),width,{...sceneLight(d),quick:live},live);
+ const cam=camera(d.opt),light=sceneLight(d),lamp=actorLight(d,cam,light);
+ const pic=await d.renderer.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},live);
  if(!pic||finder!==d||d.loading||request<=d.presented||!live&&request!==d.seq)return;
- d.presented=request;
+ d.presented=request;d.frame={pic,cam,light,lamp};
  const el=$('worldview');
  if(el.width!==pic.width||el.height!==pic.height){el.width=pic.width;el.height=pic.height}
- el.getContext('2d').drawImage(pic,0,0);
+ renderPeople(d,live);
  if(live){
-  // Keep a short input-to-display time on both slow and fast machines.
-  const latency=performance.now()-t;
-  if(request>1)d.liveWidth=C.clamp(width+(latency>56?-32:latency<23?32:0),272,528);
-  status.textContent='更新预览 · 停止调整后自动精绘';
+  d.quality.record(performance.now()-t);
+  status.textContent=width<d.quality.width(false)?'移动预览 · 停下后自动精绘':'移动预览 · 完整分辨率';
  }else status.textContent=describe(d);
  $('accept-view').disabled=$('save-view').disabled=false;
 }
+function renderPeople(d,live=false){
+ if(finder!==d||!d.frame)return;
+ const {pic,cam,light,lamp}=d.frame;
+ const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live);
+ $('worldview').getContext('2d').drawImage(joined,0,0);
+ $('accept-view').querySelector('span').textContent='回到 2D 画布';
+ d.staging.paint();
+}
 function motion(d){
  if(d!==finder||d.loading)return;
+ d.history?.schedule();
  if(!d.raf)d.raf=requestAnimationFrame(()=>{
   d.raf=0;if(d!==finder||d.loading)return;
   // Update existing controls without replacing the slider nodes on every
@@ -273,7 +300,7 @@ function motion(d){
    el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
    A.synchronise(el,el.value);
   }
-  preview(d.liveWidth,true).catch(A.warn);
+  preview(undefined,true).catch(A.warn);
  });
  if(d.pane==='light')lightRefresh(d);
  clearTimeout(d.settle);
@@ -308,15 +335,21 @@ function pickInMap(e){
  showControls();preview().catch(A.warn);photos().catch(A.warn);
 }
 function showFinder(d,restore=null){
+ if(restore&&!C.validStage(restore))throw Error('布景机位无法读取，请重新选择场景');
  const p=d.data.place;
- d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.liveWidth=368;d.area=mapArea(d.data);
+ const intent=d.intent||{};
+ d.draft=intent.draft||structuredClone(intent.fresh?C.emptyProject(false):A.s);
+ d.newIDs=intent.newIDs||[];
+ if(intent.fresh)d.draft.name=d.scene?C.sceneById[d.id].name:d.data.title.slice(0,100);
+ d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.area=mapArea(d.data);
  d.suggestions=d.scene?sceneInfo(d.scene):frameInfo(d.data,d.data.focus);
  d.maxDistance=Math.max(180,Math.ceil(Math.max(...d.suggestions.map(o=>o.distance))*2));d.extend=restore?.cam?.extend!==false;
  d.selected=restore?.selected??0;d.opt=structuredClone(restore?.opt||d.suggestions[0]);
  d.lights={...environment(d),...skyStyles};
  d.weather=Object.hasOwn(d.lights,restore?.weather)?restore.weather:Object.keys(d.lights)[0];
- d.baseAngle=d.suggestions[0].angle;d.pane=restore?.pane==='light'?'light':'camera';
+ d.baseAngle=d.suggestions[0].angle;d.pane=intent.pane||(['light','stage','sky'].includes(restore?.pane)?restore.pane:'camera');
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
+ C.initFinish(d,restore);d.sky=C.newSky(d,restore?.sky);
  d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker();
  const title=d.scene?C.sceneById[d.id].name:d.data.title;
  const locations=p?Object.fromEntries(d.source.locations.map(loc=>[loc.key,loc.name])):{};
@@ -326,28 +359,27 @@ function showFinder(d,restore=null){
   <select id="world-radius" aria-label="读取区块范围">${A.option({4:'8 × 8 区块',6:'12 × 12 区块',8:'16 × 16 区块'},d.data.radius)}</select></div>
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
- A.modal((d.reframe?'重新取景 · ':'取景 · ')+title,`<div class="finder"><div>
+ A.mountSpace(d,title,`<div class="finder"><div>
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
+   <svg id="stand-markers" viewBox="0 0 1280 720" aria-hidden="true"></svg>
    <span id="world-light" hidden aria-hidden="true"></span>
    <span id="view-origin" hidden></span>
    <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
   </div>
   <div id="shots">${names.map((n,i)=>`<button data-action="shot" data-val="${i}"><canvas id="shot-${i}" width="304" height="171"></canvas><span>${n}</span></button>`).join('')}</div>
   <div id="weather"></div>
-  <div id="flight-keys"><div class="flight-keys" id="camera-keys">
-   <span><kbd>右键</kbd> 转向</span><span><kbd>WASD</kbd> 移动</span><span><kbd>空格</kbd> 上升</span><span><kbd>Ctrl</kbd> 下降</span><span><kbd>Shift</kbd> 微调</span>
-  </div><div class="flight-keys" id="light-keys" hidden>
-   <span><kbd>右键拖动</kbd> 转光</span><span><kbd>A</kbd> <kbd>D</kbd> 左右</span><span><kbd>W</kbd> <kbd>S</kbd> 高度</span><span><kbd>滚轮</kbd> 曝光</span><span><kbd>Shift</kbd> 微调</span>
-  </div></div>
-  <p class="caption" id="find-status" role="status">正在计算机位…</p></div>
-  <div><div id="finder-pane"></div><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
-  ${coordinates}<div id="lens"></div></div></div>`,
-  (d.scene?.building||d.source?.building?btn('building-file','保存蓝图','download',d.scene?.building||d.source.building):btn('world','换存档','folder'))+'<span class="fill"></span>'+
-  `<label class="match-light"><input type="checkbox" id="match-light" ${restore?.match?'checked':''}>同步人物受光</label>
+  <div id="flight-keys"><div class="flight-keys" id="camera-keys"></div><div class="flight-keys" id="light-keys" hidden></div>
+   <button id="flight-config" aria-haspopup="dialog" type="button">键位设置</button></div>
+  <div class="finder-foot"><p class="caption" id="find-status" role="status">正在计算机位…</p>
+   <label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div>
+  <div><div id="finder-pane"></div><div id="map-area"><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
+  ${coordinates}</div><div id="lens"></div></div></div>`,
+  (d.scene?.building||d.source?.building?btn('building-file','保存蓝图','download',d.scene?.building||d.source.building):btn('space-world','换存档','folder'))+'<span class="fill"></span>'+
+  `<label class="match-light"><input type="checkbox" id="match-light" ${restore?.match||!restore&&intent.pane==='stage'?'checked':''}>同步角色受光</label>
   <select id="world-output" aria-label="背景分辨率">${A.option({1280:'720p',1920:'1080p',3840:'4K'},restore?.width||1920)}</select>
   <button id="save-view" data-action="save-view" disabled>${icon('download')}保存 PNG</button>
-  ${btn('close','取消')}<button id="accept-view" data-action="use-view" class="primary" disabled>${icon('camera')}设为背景</button>`,1056);
+  <button id="accept-view" data-action="use-view" class="primary" disabled>${icon('camera')}<span>回到 2D 画布</span></button>`);
  finder=d;
  $('map').onclick=pickInMap;
  if(p){
@@ -355,10 +387,14 @@ function showFinder(d,restore=null){
   $('world-radius').onchange=()=>relocate('radius').catch(A.warn);
  }
  const view=$('worldview');
+ d.render=()=>preview().catch(A.warn);
+ d.quality=C.previewQuality(view,$('preview-quality'),$('preview-tier'));
+ d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>renderPeople(d,true),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
+ $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
   e.preventDefault();if(d.loading)return;
-  const delta=Math.sign(e.deltaY)*(e.shiftKey?1:3);
+  const delta=Math.sign(e.deltaY)*(d.nav.slow(e)?1:3);
   if(d.pane==='light'){
    d.tune.power=C.clamp(d.tune.power-delta,45,175);motion(d);return;
   }
@@ -367,17 +403,29 @@ function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+  d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
+  const t=s.view;
+  d.style=t.style;d.profile=t.profile;d.finish=t.finish;
+  d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
+  d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
+  d.staging.select(t.focusActor);showControls();d.render();lightRefresh(d);
+ });
  // Let the first camera take priority over the other angle thumbnails.
- preview(d.liveWidth,true).then(()=>{
+ preview(undefined,true).then(()=>{
   if(finder!==d||d.loading)return;
-  if(d.seq===1)preview().catch(A.warn);
+  if(intent.seed&&d.frame){d.staging.seed();d.history.reset()}
+  else if(d.seq===1)preview().catch(A.warn);
   photos().catch(A.warn);
  }).catch(A.warn);
 }
 function viewSettings(d){
  // Keep the volume's world origin, never a save path or directory handle.
  const region=d.data.place?{dim:d.data.place.dim,origin:d.data.origin.join(','),radius:d.data.radius}:undefined;
- return {region,opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,cam:camera(d.opt),tune:{...d.tune},light:sceneLight(d),
+ const cam=camera(d.opt),light=sceneLight(d);
+ return {region,opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
+  style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
+  ...C.sceneDraft(d,cam,light),focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
 }
 async function relocate(mode){
@@ -414,7 +462,7 @@ async function relocate(mode){
    delete view.opt;delete view.selected;
    if(place.dim!==previous.dim){delete view.weather;delete view.tune}
   }
-  showFinder({source:d.source,data,reframe:d.reframe},view);
+  showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
  }catch(e){
   if(d===finder){
    lock(false);$('world-place').value=previous.key;$('world-radius').value=before.radius;
@@ -422,41 +470,68 @@ async function relocate(mode){
   }
  }
 }
-A.stopFinder=()=>{
+A.stopFinder=(keepSpace=false)=>{
  if(importTask){importTask.abort();importTask=null}
+ // ZIP selection and progress are overlays. Keep the current 3D draft,
+ // its undo stack and workers alive until a replacement actually opens.
+ if(keepSpace){finder?.nav?.release();return}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;f.nav?.close();stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
+ const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();clearTimeout(f.peopleTimer);stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
 };
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
  const k=el.dataset.camera;A.synchronise(el,n);
- if(k==='height')d.opt.at[1]=n-d.data.origin[1];
+ if(k.startsWith('stand-')){d.history.schedule();d.staging.set(k,n);renderPeople(d,true);clearTimeout(d.peopleTimer);
+  d.peopleTimer=setTimeout(()=>renderPeople(d),130);return}
+ if(k.startsWith('sky-')){d.sky[k.slice(4)]=n;lightRefresh(d)}
+ else if(k.startsWith('finish-')){d.finish[k.slice(7)]=n;d.profile=d.profile==='match'?'':d.profile;lightRefresh(d)}
+ else if(k==='height')d.opt.at[1]=n-d.data.origin[1];
  else if(k==='yaw')d.opt.angle=-n;
  else if(k==='fov')d.opt.f=focal(n);
  else if(Object.hasOwn(d.tune,k))d.tune[k]=n;
  else d.opt[k]=n;
  motion(d);
 };
+function finalDraft(d){
+ const s=structuredClone(d.draft);
+ const keep=a=>!d.newIDs.includes(C.subjectId(a))||d.stands.some(p=>p.id===C.subjectId(a));
+ s.actors=s.actors.filter(keep);s.labels=s.labels.filter(keep);
+ return s;
+}
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
  d.nav.release();stopMotion(d);
  const view=viewSettings(d),{source,data,id,scene}=d;
- const syncLight=view.match?actorLight(d):null;
+ const syncLight=view.match?actorLight(d):C.finishGrade(d);
+ const draft=finalDraft(d);
  view.opt.extend=view.cam.extend;
  const name=scene?C.sceneById[id].name:data.title;
  if(downloadOnly){
   d.loading=true;$('save-view').disabled=$('accept-view').disabled=true;
-  $('find-status').textContent='正在生成高清 PNG…';
+  $('find-status').textContent=downloadOnly==='project'?'正在保存工程…':'正在生成高清 PNG…';
  }else{A.close();A.busy('生成 '+view.width+' × '+Math.round(view.width*9/16)+' 背景…')}
  const renderer=C.makeRayWorker();
  try{
-  const pic=await renderer.render(data.world,view.cam,view.width,view.light);
-  if(downloadOnly){
-   if(finder===d)C.download(await C.toBlob(pic),name+'-'+view.width+'.png');
+  const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:!!view.stage.length});
+  if(downloadOnly===true){
+   if(finder===d)C.download(await C.toBlob(C.renderStands(d,C.finalizeDepth(pic),view.cam,view.light,syncLight)),name+'-'+view.width+'.png');
    return;
   }
-  const b=await A.setBackground(pic,{...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view},false,null,syncLight);
+  const depthFile=pic.depth&&view.stage.length?await C.saveDepth(pic):undefined;
+  const info={...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view,depthFile};
+  if(downloadOnly==='project'){
+   if(finder!==d)return;
+   view.workspace='3d';
+   draft.background={...C.backdropDefaults(),...info,file:await C.registerImage(pic.toDataURL())};
+   C.applyStands(draft);if(syncLight)Object.assign(draft.light,syncLight);
+   C.validateScene(draft);
+   const blob=new Blob([JSON.stringify(C.serialise(draft,true))],{type:'application/json'});
+   if(blob.size>145*1024*1024)throw Error('工程过大，请减小导出分辨率后重试');
+   if(finder===d)C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
+   return;
+  }
+  const b=await A.setBackground(pic,info,false,null,syncLight,[],draft);
   if(!scene){
    const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
@@ -473,22 +548,10 @@ async function finishView(downloadOnly){
 // Opening a world is cancellable, including while the picker is enumerating
 // entries, decoding a ZIP or preparing the first set of textures.
 let importTask=null;
-async function chooseFolder(){
- if(typeof window.showDirectoryPicker==='function'){
-  let folder;
-  try{folder=await window.showDirectoryPicker({mode:'read',id:'ath-world'})}
-  catch(e){
-   if(e.name==='AbortError')return;
-   if(!['SecurityError','TypeError','NotSupportedError'].includes(e.name))throw e;
-  }
-  if(folder){if($('world-load-size'))return A.readWorld(folder);return}
- }
- return pickLegacy();
-}
-function pickLegacy(){A.pick('',files=>A.readWorld(files),{directory:true})}
-A.readWorld=async(files,source=null,at=null)=>{
+A.readWorld=async files=>{
+ if(files?.length!==1||!/\.zip$/i.test(files[0]?.name||''))throw Error('请一次选择一个 Java 版存档 ZIP。');
  const radius=Number($('world-load-size')?.value)||6;
- const resume=$('world-load-size')?.resumeView;
+ const resume=$('world-load-size')?.resumeView,intent=$('world-load-size')?.intent||{};
  const view=resume&&structuredClone(resume);
  A.modal('正在打开存档',
   '<div class="world-load"><strong role="status" id="world-step">读取存档目录…</strong>'+
@@ -503,7 +566,7 @@ A.readWorld=async(files,source=null,at=null)=>{
   if(Number.isFinite(ratio))meter.value=ratio;else meter.removeAttribute('value');
  };
  try{
-  const r=source||await C.openWorld(files,report,signal);
+  const r=await C.openWorld(files,report,signal);
   signal.throwIfAborted();
   const old=view?.region;
   let place,origin;
@@ -517,7 +580,7 @@ A.readWorld=async(files,source=null,at=null)=>{
   }else if(view&&Object.hasOwn(view,'region')&&!!old!==!!r.start){
    throw Error('选中的文件类型和原取景不同，请选择原来的存档或蓝图。');
   }
-  const data=await r.sample(place?.x??at?.[0]??r.x,place?.z??at?.[1]??r.z,report,{radius,place});
+  const data=await r.sample(place?.x??r.x,place?.z??r.z,report,{radius,place});
   if(origin){
    view.opt.at=view.opt.at.map((n,i)=>n+origin[i]-data.origin[i]);
    if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];
@@ -527,12 +590,12 @@ A.readWorld=async(files,source=null,at=null)=>{
   await C.prepareVolume(data.world);
   signal.throwIfAborted();
   importTask=null;
-  showFinder({source:r,data,reframe:view?A.s.background:null},view);
+  showFinder({source:r,data,reframe:view?A.s.background:null,intent},view);
  }catch(e){
   if(signal.aborted)return;
   if(importTask===task)importTask=null;
-  A.worldIntro(resume);
-  if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('没有读取权限。请先退出世界，再选择含 level.dat 的存档目录，或直接选择 ZIP / .mca。');
+  A.worldIntro(resume,intent);
+  if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('无法读取文件。请先退出世界，再选择可以读取的存档 ZIP。');
   throw e;
  }
 };
@@ -547,22 +610,20 @@ A.viewActions={
   C.download(await C.toBlob(canvas),C.plateByRef[id].name+'.png');
  },
  world:A.worldIntro,
- 'world-file':()=>A.pick('.zip,.mca',files=>A.readWorld(files),{multiple:true}),
- 'world-dir':chooseFolder,
- 'world-legacy':pickLegacy,
- 'world-model':()=>A.pick('.schem,.nbt,.litematic',files=>A.readWorld(files)),
- 'scene-view':async(id,view)=>{
+ 'world-file':()=>A.pick('.zip',files=>A.readWorld(files)),
+ 'scene-view':async(id,view,intent={})=>{
   A.close();A.busy('加载方块场景…');
   try{
-   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);showFinder({id,scene,data:mapForScene(scene),reframe:view?A.s.background:null},view);
+   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);showFinder({id,scene,data:mapForScene(scene),reframe:view?A.s.background:null,intent},view);
   }finally{A.busy('')}
  },
- reframe:async()=>{
+ reframe:async(options={})=>{
+  const intent=typeof options==='object'?options:{};
   const b=A.s.background;
-  if(b.kind==='scene')return A.viewActions['scene-view'](b.scene,b.view);
-  if(!A.worldData?.frames?.has(b.file))return A.worldIntro(b.view);
+  if(b.kind==='scene')return A.viewActions['scene-view'](b.scene,b.view,intent);
+  if(!A.worldData?.frames?.has(b.file))return A.worldIntro(b.view,intent);
   const {source,data}=A.worldData;await C.prepareVolume(data.world);
-  showFinder({source,data,reframe:b},b.view);
+  showFinder({source,data,reframe:b,intent},b.view);
  },
  'turn-lens':degrees=>{
   if(!finder)return;
@@ -575,9 +636,25 @@ A.viewActions={
   finder.nav.release();finder.pane=key;showControls();
   $('worldview').focus({preventScroll:true});
  },
+ 'sky-reset':()=>{
+  const d=finder;if(!d||d.loading)return;
+  d.sky=C.newSky(d);showControls();d.render();lightRefresh(d);
+ },
+ 'sky-frame':()=>{
+  const d=finder;if(!d||d.loading)return;
+  C.frameSun(d);showControls();d.render();lightRefresh(d);
+ },
+ 'light-style':style=>{
+  const d=finder;if(!d||d.loading)return;
+  C.applyLightStyle(d,style);showControls();d.render();lightRefresh(d);
+ },
+ 'light-preset-3d':id=>{
+  const d=finder;if(!d||d.loading)return;
+  C.applyLightStyle(d,'studio',id);showControls();d.render();lightRefresh(d);
+ },
  'light-default':()=>{
   const d=finder;if(!d)return;
-  d.tune=preset(d);showControls();preview().catch(A.warn);photos().catch(A.warn);
+  d.tune=preset(d);C.applyLightStyle(d,d.style==='legacy'?'studio':d.style);showControls();preview().catch(A.warn);photos().catch(A.warn);
  },
  weather:key=>{
   const d=finder;if(!d?.lights[key])return;
@@ -591,6 +668,11 @@ A.viewActions={
    $('world-z').value=Math.floor(d.opt.at[2]+d.data.origin[2]);
   }
   showControls();return preview();
+ },
+ 'space-save':()=>finishView('project'),
+ 'space-world':()=>{
+  const d=finder;if(!d||d.loading)return;
+  A.worldIntro(null,{draft:finalDraft(d),pane:d.pane});
  },
  'save-view':()=>finishView(true),
  'use-view':()=>finishView(false)

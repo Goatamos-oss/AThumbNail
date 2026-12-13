@@ -8,7 +8,7 @@ const playerFile=/(?:^|\/)(?:playerdata|players\/data)\/([a-f\d-]{32,36})\.dat$/
 const sleep=()=>new Promise(done=>setTimeout(done,0));
 const view=arr=>new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
 const bytes=async(file,start,end)=>new Uint8Array(await file.slice(start,end).arrayBuffer());
-function check(condition,msg='存档数据不完整，试试解压后选择 region 文件夹'){
+function check(condition,msg='存档数据不完整，请重新压缩含 level.dat 和 region 的世界为 ZIP'){
  if(!condition)throw Error(msg);
 }
 function inflate(arr,type,limit){
@@ -126,8 +126,8 @@ async function directory(file,allow,signal,report=()=>{}){
  // directory and selected ranges only (PKWARE APPNOTE 4.3.14–16, 4.5.3).
  const len=file.size,tail=await bytes(file,Math.max(0,len-65577),len),end=view(tail);let p=tail.length-22;
  while(p>=0&&(end.getUint32(p,true)!==0x06054b50||p+22+end.getUint16(p+20,true)!==tail.length))p--;
- check(p>=0,'读不到 ZIP 目录。请先解压再选择世界文件夹。');
- const split='暂不支持分卷 ZIP，请先解压再选择文件夹';
+ check(p>=0,'读不到 ZIP 目录。请检查下载是否完整，或重新打包 ZIP。');
+ const split='暂不支持分卷 ZIP，请重新打包为单个 ZIP';
  check(end.getUint32(p+4,true)===0&&end.getUint16(p+8,true)===end.getUint16(p+10,true),split);
  const big=(data,i)=>{
   const n=Number(data.getBigUint64(i,true));
@@ -143,7 +143,7 @@ async function directory(file,allow,signal,report=()=>{}){
   check(big(rec,16)===0&&big(rec,24)===big(rec,32),split);
   count=big(rec,32);size=big(rec,40);start=big(rec,48);
  }
- check(count<=(allow?65535:350000)&&size<48*MiB&&start+size<=len,'此 ZIP 目录过大或不完整，请先解压再选择文件夹');
+ check(count<=(allow?65535:350000)&&size<48*MiB&&start+size<=len,'此 ZIP 目录过大或不完整，请只打包一个世界后重试');
  const central=await bytes(file,start,start+size),d=view(central),files=[];
  let tick=performance.now();
  for(let j=0,k=0;j<count;j++){
@@ -174,7 +174,7 @@ async function directory(file,allow,signal,report=()=>{}){
   const offset=async()=>{
    signal?.throwIfAborted();
    if(dataOffset!=null)return dataOffset;
-   check(!(flags&1)&&[0,8].includes(type),'不支持加密或特殊压缩的 ZIP，请先自行解压');
+   check(!(flags&1)&&[0,8].includes(type),'不支持加密或特殊压缩，请重新生成普通 ZIP');
    check(compressed<=(allow?5:96)*MiB&&unpacked<=(allow?4:96)*MiB,'单个区域文件超过 96 MiB，请换一个区域');
    const head=view(await bytes(file,local,local+30));
    check(head.byteLength===30&&head.getUint32(0,true)===0x04034b50);
@@ -225,7 +225,7 @@ function nbt(buf){
     const obj=keep?Object.create(null):null;
     while(true){
      const k=u8();if(!k)break;
-     const name=str(),retain=keep&&!['entities','Entities','block_entities','TileEntities','structures','Structures','Heightmaps','block_ticks','fluid_ticks','biomes','SkyLight','CarvingMasks','PostProcessing'].includes(name);
+     const name=str(),retain=keep&&!['entities','Entities','block_entities','TileEntities','structures','Structures','Heightmaps','block_ticks','fluid_ticks','biomes','CarvingMasks','PostProcessing'].includes(name);
      const a=read(k,depth+1,retain);if(retain)obj[name]=a;
     }
     return obj;
@@ -276,12 +276,17 @@ const materials=[
 // A compact descriptor travels with the palette. Do not embed state strings
 // from a world directly in material keys or in CSS.
 function detailShape(name,src,token){
- if(!/(_slab|_stairs|_fence|_fence_gate|_wall|_pane|_door|_trapdoor|_carpet|_torch|^torch|^lantern|^soul_lantern|^ladder|^iron_bars|^chain)$/.test(name))return '';
+ if(!/(_slab|_stairs|_fence|_fence_gate|_wall|_pane|_door|_trapdoor|_carpet|_torch|^torch|^lantern|^soul_lantern|^ladder|^iron_bars|^chain|^snow|^dirt_path|^farmland)$/.test(name))return '';
  const props=src?.Properties||src?.properties||{};
  const get=k=>String(props[k]??token.split(k+'=')[1]?.split(/[,\]]/)[0]??'');
  const face=['north','east','south','west'].indexOf(get('facing'));
  const d=Math.max(0,face);
- if(name.endsWith('_stairs'))return 'stair'+(d+(get('half')==='top'?4:0));
+ if(name==='snow')return 'snow'+C.clamp(parseInt(get('layers'))||1,1,8);
+ if(name==='dirt_path'||name==='farmland')return 'path';
+ if(name.endsWith('_stairs')){
+  const corner=get('shape');
+  return 'stair'+(d+(get('half')==='top'?4:0))+(/^(inner|outer)_(left|right)$/.test(corner)?corner:'');
+ }
  if(name.endsWith('_slab'))return get('type')==='double'?'':get('type')==='top'?'upper':'lower';
  if(/_trapdoor$/.test(name)){
   if(get('open')==='true')return 'door'+d;
@@ -290,7 +295,7 @@ function detailShape(name,src,token){
  if(name.endsWith('_door')||name==='ladder')return 'door'+((d+(get('open')==='true'?get('hinge')==='right'?3:1:0))%4);
  if(name.endsWith('torch'))return 'torch'+(face<0?4:d);
  if(name.endsWith('lantern'))return get('hanging')==='true'?'hanging':'lamp';
- if(name.endsWith('_carpet'))return 'mat';
+ if(name.endsWith('_carpet'))return 'carpet';
  if(name==='chain')return 'chain';
  const cat=name.endsWith('_wall')?'wall':/_pane$|^iron_bars$/.test(name)?'pane':'fence';
  const mask=name.endsWith('_gate')?(d%2?5:10):['north','east','south','west'].reduce((m,k,i)=>m|(['true','low','tall'].includes(get(k))?1<<i:0),0);
@@ -300,13 +305,18 @@ function materialFor(src){
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'air').replace(/^minecraft:/,'');
  const raw=token.split('[')[0];
  const shape=detailShape(raw,src,token);
+ if(raw==='farmland'&&String(src?.Properties?.moisture??src?.properties?.moisture??token.match(/moisture=(\d)/)?.[1])==='7')return 'mc:farmland_moist@path';
  if(shape){
+  if(raw.endsWith('_carpet'))return (C.blockName(raw.slice(0,-7)+'_wool')||'mc:white_wool')+'@carpet';
   const wood=raw.replace(/_(?:trap)?door$/,'_planks');
   let k=/lantern|torch/.test(raw)?'lamp':raw==='ladder'?'plank':/iron_bars|^chain$/.test(raw)?'iron':baseMaterial(wood);
   if(k!=='air')return k+'@'+shape;
  }
  return baseMaterial(src);
 }
+C.worldMaterial=materialFor;
+const paletteMaterial=src=>C.modelMaterial(src,materialFor(src));
+C.paletteMaterial=paletteMaterial;
 function baseMaterial(src){
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'air').replace(/^minecraft:/,'');
  let name=token.split('[')[0];
@@ -352,11 +362,12 @@ function parseChunk(bytes,desc,block){
   const state=section.block_states||section,palette=state.palette||state.Palette;
   if(!palette?.length){if(section.Blocks)throw Error('暂不支持旧数字方块 ID 的存档，请使用较新的 Java 版世界');continue}
   const table=palette.map(block);
-  // Copy only the 2 KiB light plane. A cached subarray would otherwise
+  // Copy only the two 2 KiB light planes. A cached subarray would otherwise
   // retain the complete, uncompressed NBT tree.
   const light=section.BlockLight?.length===2048?section.BlockLight.slice():null;
-  if(!light&&table.every(m=>m==='air'))continue;
-  out.push({base:section.Y*16,table,light,data:unpack(state.data||state.BlockStates,table.length)});
+  const sky=section.SkyLight?.length===2048?section.SkyLight.slice():null;
+  if(!light&&table.every(m=>m==='air')&&(!sky||sky.every(x=>x===255)))continue;
+  out.push({base:section.Y*16,table,light,sky,data:unpack(state.data||state.BlockStates,table.length)});
  }
  return out;
 }
@@ -444,7 +455,7 @@ function litematic(regions){
  const v=C.makeVolume(W,D,H);
  for(const {r,size:[w,h,d],start,count,palette} of plans){
   const states=unpack(r.BlockStates,palette.length,count,2,true);
-  const ids=palette.map(n=>v.material(materialFor(n))),[ox,oy,oz]=start.map((p,i)=>p-bounds[i]);
+  const ids=palette.map(n=>v.material(paletteMaterial(n))),[ox,oy,oz]=start.map((p,i)=>p-bounds[i]);
   let i=0;
   for(let y=0;y<h;y++)for(let z=0;z<d;z++){
    let j=v.offset(ox,oy+y,oz+z);
@@ -467,7 +478,7 @@ C.structureVolume=raw=>{
   const b=a.Blocks?.Palette?a.Blocks:a,items=Object.entries(b.Palette),data=b.Data||b.BlockData;
   check(items.length<=65536&&data instanceof Uint8Array,'蓝图调色板不完整');
   const table=Object.create(null);
-  for(const [key,i] of items)table[i]=v.material(materialFor(key));
+  for(const [key,i] of items)table[i]=v.material(paletteMaterial(key));
   for(let k=0,p=0;k<B.length;k++){
    let val=0,bits=0,byte;
    do{
@@ -477,7 +488,7 @@ C.structureVolume=raw=>{
    check(table[val]!==undefined,'蓝图存在无效的方块编号');B[k]=table[val];
   }
  }else if(Array.isArray(a.blocks)&&Array.isArray(a.palette)){
-  const table=a.palette.map(n=>v.material(materialFor(n)));
+  const table=a.palette.map(n=>v.material(paletteMaterial(n)));
   for(const b of a.blocks)if(b.pos?.length===3&&table[b.state])v.put(...b.pos,table[b.state]);
  }else throw Error('不支持这个蓝图版本，请选择 Sponge .schem 或 Java 结构 NBT');
  return v;
@@ -585,7 +596,7 @@ async function worldLocations(files,prefix,available,signal){
 C.openWorld=async(files,report=()=>{},signal)=>{
  const folder=files?.kind==='directory'?files:null;
  const chosen=folder?[folder]:Array.from(files||[]);
- check(chosen.length>0,'请选择 Java 版存档 ZIP、存档文件夹或 .mca 文件');
+ check(chosen.length>0,'请选择一个 Java 版存档 ZIP');
  signal?.throwIfAborted();
  report('正在读取存档目录');
  let entries=[];
@@ -608,7 +619,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  if(!regions.length){
   const blueprint=valid.find(e=>/\.(schem|nbt|litematic)$/i.test(e.name));
   if(blueprint)return readSchematic(await blueprint.read(),blueprint.name.split('/').pop());
-  throw Error('没有找到 region/r.x.z.mca。请选择 Java 版世界目录、ZIP 或 .schem / .nbt / .litematic 蓝图。');
+  throw Error('ZIP 中没有找到地形区块。请检查压缩包内有 level.dat 和 region/r.x.z.mca，并确认选择的是 Java 版世界。');
  }
  const roots=new Map();
  for(const r of regions)roots.set(r.prefix,(roots.get(r.prefix)||0)+1);
@@ -647,7 +658,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   return headers.get(r);
  }
  function remember(key,sections){
-  const bytes=sections.reduce((n,p)=>n+(p.data?.byteLength||0)+(p.light?.byteLength||0)+p.table.length*48+192,128);
+  const bytes=sections.reduce((n,p)=>n+(p.data?.byteLength||0)+(p.light?.byteLength||0)+(p.sky?.byteLength||0)+p.table.length*48+192,128);
   if(bytes>40*MiB)return;
   while(parsed.size&&(cacheBytes+bytes>40*MiB||parsed.size>=400)){
    const first=parsed.keys().next().value;cacheBytes-=parsed.get(first).bytes;parsed.delete(first);
@@ -709,9 +720,9 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   const common=new Map();
   const block=src=>{
    const name=src?.Name||src?.id||src?.name;
-   if(!name||src.Properties||src.properties)return materialFor(src);
+   if(!name||src.Properties||src.properties)return paletteMaterial(src);
    let key=common.get(name);
-   if(key==null){key=materialFor(src);if(common.size<4096)common.set(name,key)}
+   if(key==null){key=paletteMaterial(src);if(common.size<4096)common.set(name,key)}
    return key;
   };
   const append=(item,s)=>{
@@ -766,6 +777,9 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   const v=C.makeVolume(span,span,Math.min(limit,max-low)),B=v.data.cells;
   const emitted=sections.some(s=>s.light)?new Uint8Array(B.length):null;
   if(emitted)v.data.blockLight=emitted;
+  // Keep skylight packed. Two adjacent X coordinates share one byte.
+  const sky=sections.some(s=>s.sky)?new Uint8Array(B.length/2):null;
+  if(sky){v.data.skyLight=sky;sky.fill(255)}
   for(const s of sections){
    if(performance.now()-tick>13){await sleep();signal?.throwIfAborted();tick=performance.now()}
    if(s.base<low||s.base>=low+v.data.height)continue;
@@ -774,6 +788,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
     const at=s.x+span*(s.z+(j&15)+span*(s.base-low+(j>>>4)));
     if(s.data){for(let i=0;i<16;i++)B[at+i]=map[s.data[(j<<4)+i]]||0}
     else if(map[0])B.fill(map[0],at,at+16);
+    if(s.sky)for(let i=0;i<8;i++)sky[(at>>1)+i]=s.sky[j*8+i];
     if(s.light)for(let i=0;i<8;i++){
      const value=s.light[j*8+i];emitted[at+2*i]=value&15;emitted[at+2*i+1]=value>>4;
     }

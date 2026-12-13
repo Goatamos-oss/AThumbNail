@@ -5,18 +5,16 @@
 const C=window.CoverStudio;
 const rad=Math.PI/180;
 const wrap=n=>((n%360)+540)%360-180;
-const vectors=new Set(['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft','ControlRight']);
-const precision=new Set(['ShiftLeft','ShiftRight']);
 C.attachFlight=(d,{view,mode,motion,refresh})=>{
  const events=new AbortController(),{signal}=events;
  const listen=(target,type,handler,opts={})=>target.addEventListener(type,handler,{...opts,signal});
- const held=new Set();
+ const held=new Map();
  const right=d.data.place?-1:1; // Java +Z faces west on screen right.
  const area=d.data.world;
  const stepScale=fine=>fine ? .16 : 1;
- const slow=()=>held.has('ShiftLeft')||held.has('ShiftRight');
+ const pressed=k=>{for(const action of held.values())if(action===k)return true;return false};
+ const slow=e=>pressed('fine')||!!(e&&keys.isFine(e));
  const lighting=()=>d.pane==='light';
- const directions=new Set(['KeyW','KeyA','KeyS','KeyD']);
  function turnLight(dx,dy){
   const t=d.tune;
   // Match the on-screen direction of the disc, including Java's reversed X.
@@ -26,8 +24,22 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   t.azimuth=azimuth;t.altitude=altitude;motion();
  }
  const input=el=>el?.closest?.('input,select,textarea,[contenteditable=true]');
- let frame=0,last=0,drag=null;
+ let frame=0,last=0,drag=null,pending=null;
+ function discardPending(){
+  if(!pending)return;
+  clearTimeout(pending.timer);pending=null;
+ }
+ function start(code,action){
+  discardPending();
+  if(signal.aborted||d.loading)return;
+  focus();if(!lighting())flying(true);
+  held.set(code,action);
+  if(!frame){
+   advance(1/60);last=performance.now();frame=requestAnimationFrame(tick);
+  }
+ }
  const focus=()=>view.focus({preventScroll:true});
+ const keys=C.flightBindings(d,{release,focus,signal});
  function flying(on){
   const opt=d.opt;
   if(on===!!opt.fly)return;
@@ -49,15 +61,15 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  }
  function advance(dt){
   if(d.loading)return;
-  const h=k=>Number(held.has(k));
+  const h=k=>Number(pressed(k));
   if(lighting()){
    const amount=dt*stepScale(slow());
-   turnLight(72*amount*(h('KeyD')-h('KeyA')),45*amount*(h('KeyW')-h('KeyS')));
+   turnLight(72*amount*(h('right')-h('left')),45*amount*(h('forward')-h('back')));
    return;
   }
   if(!d.opt.fly)return;
-  const forward=h('KeyW')-h('KeyS'),across=(h('KeyD')-h('KeyA'))*right;
-  const up=h('Space')-Number(held.has('ControlLeft')||held.has('ControlRight'));
+  const forward=h('forward')-h('back'),across=(h('right')-h('left'))*right;
+  const up=h('up')-h('down');
   const length=Math.hypot(forward,across,up);if(!length)return;
   const n=dt*14*stepScale(slow())/length;
   const a=d.opt.angle*rad,ca=Math.cos(a),sa=Math.sin(a);
@@ -70,7 +82,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   }
   if(moved)motion();
  }
- const walking=()=>[...held].some(k=>vectors.has(k));
+ const walking=()=>{for(const k of held.values())if(k!=='fine')return true;return false};
  function tick(now){
   frame=0;
   if(d.loading||!walking()||signal.aborted)return;
@@ -78,31 +90,38 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   frame=requestAnimationFrame(tick);
  }
  function release(){
-  held.clear();cancelAnimationFrame(frame);frame=0;
+  discardPending();held.clear();cancelAnimationFrame(frame);frame=0;
   if(drag&&view.hasPointerCapture(drag.id))view.releasePointerCapture(drag.id);
   drag=null;view.classList.remove('turning');
  }
  listen(window,'keydown',e=>{
-  if(d.loading||e.defaultPrevented||e.altKey||e.metaKey||e.isComposing||input(e.target))return;
-  if(precision.has(e.code)){held.add(e.code);return}
-  if(!vectors.has(e.code))return;
-  if(lighting()&&(!directions.has(e.code)||e.ctrlKey)){
+  if(d.loading||keys.open||document.querySelector('dialog[open]')||e.defaultPrevented||e.altKey||e.metaKey||e.isComposing||input(e.target))return;
+  // Ctrl doubles as vertical movement. Let a command chord reach
+  // the workspace without moving the camera or clearing redo first.
+  if(e.ctrlKey&&['KeyS','KeyZ','KeyY'].includes(e.code)){
+   discardPending();return;
+  }
+  const action=keys.action(e.code);
+  if(!action){
    if(e.target===view&&e.code==='Space')e.preventDefault();
    return;
   }
-  if(e.target!==view&&!drag&&!walking()&&(e.code==='Space'||e.ctrlKey))return;
-  if(e.ctrlKey&&!e.code.startsWith('Control')&&!held.has('ControlLeft')&&!held.has('ControlRight'))return;
+  const modifier=/^(Shift|Control)/.test(e.code);
+  if(e.target!==view&&!drag&&!walking()&&(modifier||e.code==='Space'||e.code.startsWith('Arrow')||e.ctrlKey))return;
+  if(e.ctrlKey&&!modifier&&!held.has('ControlLeft')&&!held.has('ControlRight'))return;
   e.preventDefault();e.stopPropagation();
   if(e.repeat||held.has(e.code))return;
-  if(e.shiftKey&&!slow())held.add('ShiftLeft');
-  focus();if(!lighting())flying(true);
-  held.add(e.code);
-  if(!frame){
-   // Respond even to a tap shorter than a single refresh.
-   advance(1/60);last=performance.now();frame=requestAnimationFrame(tick);
+  if(action==='fine'){held.set(e.code,action);return}
+  if(e.code.startsWith('Control')&&!walking()){
+   discardPending();
+   pending={code:e.code,action,timer:setTimeout(()=>start(e.code,action),150)};
+   return;
   }
+  if(pending)start(pending.code,pending.action);
+  start(e.code,action);
  },{capture:true});
  listen(window,'keyup',e=>{
+  if(pending?.code===e.code)start(e.code,pending.action);
   held.delete(e.code);
   if(!walking()&&frame){cancelAnimationFrame(frame);frame=0}
  },{capture:true});
@@ -125,7 +144,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!dx&&!dy)return;
   drag.x=e.clientX;drag.y=e.clientY;
-  const gain=stepScale(e.shiftKey||slow());
+  const gain=stepScale(slow(e));
   if(lighting()){turnLight(dx*.26*gain,-dy*.22*gain);return}
   if(!drag.look&&d.opt.fly&&!walking())flying(false);
   const look=drag.look||d.opt.fly;
@@ -141,6 +160,6 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
- return {release,close(){release();events.abort()}};
+ return {release,slow,close(){release();events.abort()}};
 };
 })();

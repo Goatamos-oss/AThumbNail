@@ -22,7 +22,7 @@ async function take(files){
   if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==C.originalHashes[id])continue;
   verified[id]=new Blob([bytes],{type:'image/jpeg'});
  }
- if(!Object.keys(verified).length)throw Error('没有找到与这 50 个编号匹配的原封面。可以选择配套 ZIP，或选择按编号命名的原图 JPG。');
+ if(!Object.keys(verified).length)throw Error('没有找到编号和校验值都匹配的原封面。可以选择配套 ZIP，或选择按编号命名的原图 JPG。');
  const merged={...await getLocal(),...verified};
  await C.offlineOriginals(merged);local=merged;
  A.close();A.toast('已核对并保存 '+Object.keys(verified).length+' 张原图，可离线对照');
@@ -39,7 +39,7 @@ function showSource(){
   btn('forget-refs','清除本机原图','','','flat')+'<span class="fill"></span>'+btn('import-refs','导入原图','folder')+btn('close','完成','','','primary'),503);
  getLocal().then(data=>{
   const field=$('ref-count');
-  if(field)field.textContent='已保存 '+Object.keys(data).length+' / 50 张'+(data[ref.id]?'，当前模板可离线对照。':'，本机暂时没有这张原图。');
+  if(field)field.textContent='已保存 '+Object.keys(data).length+' / '+Object.keys(C.originalHashes).length+' 张'+(data[ref.id]?'，当前模板可离线对照。':'，本机暂时没有这张原图。');
  });
 }
 A.referenceActions={
@@ -57,7 +57,7 @@ A.showOriginal=async()=>{
  A.cancelComparison();
  const ref=C.referenceFor(A.s),ticket=epoch;if(!ref)return false;
  const data=await getLocal();if(ticket!==epoch||A.s.ref!==ref.id)return false;
- const localSource=data[ref.id];
+ const localSource=C.linkedOriginal?.(ref.id)||data[ref.id];
  let timeout;
  try{
   const img=new Image();img.referrerPolicy='no-referrer';

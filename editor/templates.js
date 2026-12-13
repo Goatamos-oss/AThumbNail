@@ -39,6 +39,55 @@ const split=(id,plate,left,right,[l,r,line,width,angle,center=50,tint=82,sparks=
   ...props
  });
 };
+// Additional split-screen studies live in the reference browser. Their
+// editable layers are independent of the 50 primary template cards.
+C.splitStudies=[
+ ['DO017','冷焰与水晶','aVerKM-ZFy4',"I Fought ClownPierce's Minecraft Trainer (Rasplin)",'dda3aef3280e5a6f6821eaf4be0c1504b5cf4a03d51528679bbd8aa77cc201d2'],
+ ['DO005','红蓝换边','osUmHcBZMqQ','I Challenged Rasplin in 1.19 PvP..','504ec3ebb8c6dee1b12014c4bb04e9a7d3f91b201c5110133ff3e2a7d67411bd']
+].map(([id,name,videoId,title,hash])=>{
+ const entry={id,name,creator:'Doly',videoId,title,group:'PVP 对决',plate:'P001',
+  reason:'对齐斜分线、双侧像素名牌和人物近景。末地水晶、体积光与色调可分开调整。',
+  url:'https://www.youtube.com/watch?v='+videoId,photo:'https://i.ytimg.com/vi/'+videoId+'/maxresdefault.jpg'};
+ C.originalHashes[id]=hash;C.refIndex[id]=entry;return entry;
+});
+const shards=(cx,cy,dx,dy,angles)=>angles.map((ang,i)=>{
+ const r=ang*Math.PI/180;
+ return mark('floating-crystal',cx+dx*Math.cos(r),cy+dy*Math.sin(r),[134,154,133,148,137,143,136][i%7],
+  {angle:ang+18>180?ang-342:ang+18,crystalYaw:25+i*32,crystalPitch:8-i*3,crystalPhase:13+i*18,exposure:192,opacity:71,behind:true});
+});
+const prism=(x,y,width=267)=>fx('glow-01',51,{x,y,width,color:'#ffaceb',behind:false});
+const doly={...far,rim:53,rimTint:true,rimColor:'#85ddff',pitch:0,faceExposure:133,contrast:103,eyeLit:true,eyeRow:6,eyeGlow:157,eyeInk:'#77efff'};
+const rasplin={...far,rim:67,rimTint:true,rimColor:'#fba4ff',pitch:0,exposure:107,contrast:100,faceExposure:111};
+const splitLight={angle:-36,elevation:24,ambient:85,key:51,bloom:40,contrast:110,saturation:117,vignette:28};
+const jewels=shards(986,345,309,323,[39,144,184,217,320,358]);
+split('DO017','P001',
+ actor('doly','guard',332,1036,827,31,'diamond_sword',{...doly,roll:3,exposure:91,
+  angles:{ra:[-57,7,6],la:[-9,0,-2],body:[1,2,0],head:[0,-31,-2],rl:[0,9,-14],ll:[-4,-4,15]},
+  main:tool(132,[-30,75,39],'#83dfff',142,{brightness:113,halo:126,tip:98,edgeLight:64,twist:14,profileWidth:55,z:1.2})}),
+ actor('rasplin','guard',951,1027,827,346,'end_crystal',{...rasplin,uniform:true,uniformColor:'#222334',
+  angles:{ra:[-79,3,-13],la:[-12,-4,18],head:[0,-3,3],body:[1,8,0],rl:[-33,-15,-7],ll:[8,1,6]},
+  main:tool(76,[-7,25,-32],null,95,{crystal3d:true,crystalPhase:45,brightness:75,z:1.2})}),
+ ['#a41107','#6d4c95','#060512',25,15,50,95,9],{
+  labels:[tag('Doly',308,79,235,{slant:.057,bg:43}),tag('Rasplin',975,79,347,{slant:-.058,bg:44}),...jewels.map(d=>({...d,lane:'right'}))],
+  lighting:splitLight,background:{blur:15,brightness:48,saturation:88},
+  fx:[fx('glow-01',28,{x:307,y:307,width:363,color:'#7addff',behind:false}),glow(451,342,316,'#abf3ff',55),prism(813,432),
+   ...jewels.map(p=>prism(p.x,p.y,305)),fx('air-02',46,{x:1113,y:607,width:964,color:'#eab9ff',behind:false}),
+   fx('mc-soul_fire_flame',51,{x:477,y:254,width:510,angle:-58,distribution:'trail',amount:26,particleSize:128,seed:31}),
+   fx('mc-spark_0',73,{x:445,y:318,width:357,angle:-55,amount:55,seed:9})]
+ });
+const rubies=shards(311,333,329,368,[47,141,175,211,326,354]);
+split('DO005','P001',
+ actor('rasplin','guard',335,1048,876,25,'end_crystal',{...rasplin,mirror:true,rimColor:'#ff696a',rim:83,exposure:103,saturation:95,
+  angles:{head:[0,12,4],body:[-2,9,1],ra:[-61,10,6],la:[-33,13,21],rl:[-33,-15,-7],ll:[8,1,6]},
+  main:tool(77,[-4,-26,31],null,95,{crystal3d:true,crystalPhase:41,brightness:69,z:1.2})}),
+ actor('doly','guard',926,1107,906,339,'diamond_axe',{...doly,left:'shield',roll:-3,shield:'#399bad',shieldInk:'#c7faf2',shieldPattern:'rhombus',
+  angles:{ra:[-79,12,6],la:[-44,-7,13],head:[4,16,0],body:[2,8,1],rl:[0,9,-14],ll:[-4,-4,15]},
+  main:tool(75,[-15,70,79],'#53ddff',75,{halo:47,brightness:121,z:1}),off:{scale:94,view:[-5,52,-42],brightness:97,z:1.1}}),
+ ['#9b0018','#0799c5','#090814',20,9,50,97,32],{
+  labels:[tag('Rasplin',296,69,311,{slant:.094,bg:46}),tag('Doly',956,76,258,{slant:-.079,bg:48}),...rubies.map(d=>({...d,lane:'left'}))],
+  lighting:{...splitLight,saturation:108,bloom:35},background:{blur:10,brightness:52,saturation:105},
+  fx:[prism(422,455),...rubies.map(p=>prism(p.x,p.y)),glow(948,297,432,'#77e9ff',64),fx('dust-04',75,{x:1000,y:392,width:1090,color:'#beffff',behind:false})]
+ });
 // The two portraits in this category have independent hands and light.
 split('F056','P001',
  actor(red,'guard',155,1015,837,46,'golden_sword',{...far,rim:44,roll:-7,pitch:-3,rimColor:'#ffbe45',rimTint:true,exposure:138,contrast:98,
@@ -366,12 +415,12 @@ shot('F003',[
   fx('air-02',38,{x:684,y:669,width:1428,color:'#b75048',behind:false,angle:0})]
 });
 shot('W028',[
- actor(violet,'horizon',168,700,504,152,'mace',{pitch:-2,rim:31,perspective:54,shadow:70,exposure:74,
-  angles:{ra:[-30,2,-5],head:[-14,-6,1],body:[3,0,1],la:[3,-1,0]},
-  main:tool(89,[-15,42,-11],'#7242fe',139,{brightness:198})})
+ actor(violet,'horizon',166,703,507,137,'mace',{pitch:-11,rim:31,perspective:49,shadow:70,exposure:74,contrast:104,
+  angles:{ra:[-16,-1,-6],head:[-9,25,0],body:[2,-4,0],la:[-6,3,1]},
+  main:tool(98,[-12,136,-2],'#7242fe',171,{brightness:163,depth:147,facet:6,y:.54})})
 ],{
  background:{saturation:82,brightness:102},
- lighting:{angle:25,elevation:38,ambient:90,key:82,contrast:102,saturation:104,bloom:8,vignette:5,shadowMode:'contact',shadow:52},
+ lighting:{angle:50,elevation:29,ambient:91,key:97,self:29,occlusion:35,contrast:102,saturation:104,bloom:8,vignette:5,shadowMode:'contact',shadow:52},
  fx:[fx('air-02',76,{x:546,y:391,width:820,color:'#e9faff',behind:true,angle:0}),
   fx('air-02',68,{x:787,y:551,width:1279,color:'#f7ffff',behind:true,angle:0}),
   fx('glow-01',44,{x:511,y:309,width:542,color:'#ffffff',behind:true,angle:0}),
@@ -726,8 +775,13 @@ C.templateOptions=C.references.map(t=>{
  const keywords=[t.title,t.videoId,t.reason,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
  return {...t,plate,keywords};
 });
-C.templateById=Object.fromEntries(C.templateOptions.map(r=>[r.id,r]));
+C.templateById=Object.fromEntries([...C.templateOptions,...C.splitStudies].map(r=>[r.id,r]));
 C.referenceFor=state=>Object.hasOwn(C.templateById,state.ref)?C.templateById[state.ref]:null;
+C.emptyProject=(actor=true)=>({
+ version:1,renderVersion:4,ref:'',name:'新建封面',
+ background:{kind:'empty',...C.backdropDefaults()},actors:actor?[C.blankActor()]:[],
+ army:C.newCrowd(),labels:[],fx:[],light:{...C.plateLight(),shadowMode:'cast',shadow:64}
+});
 C.template=request=>{
  const id=Object.hasOwn(C.templateById,request)?request:C.templateOptions[0].id;
  if(id==='J004')return C.redValley();
@@ -738,9 +792,9 @@ C.template=request=>{
   C.setFormation(army,def.army.shape||'blocks');Object.assign(army,def.army,{show:true});
  }
  const labels=(def.labels||[]).map(l=>C.labelLayer(l.id,l));
- if(['F056','SH006','SH030'].includes(id))labels.filter(l=>l.id==='player').forEach((d,i)=>{
+ if(['F056','SH006','SH030','DO017','DO005'].includes(id))labels.filter(l=>l.id==='player').forEach((d,i)=>{
   const a=actors[i];if(!a)return;
-  d.bind=a.id;d.playerName=true;const [x,y]=({F056:[[267,145],[1020,145]],SH006:[[304,114],[963,104]],SH030:[[245,124],[969,130]]})[def.id][i];
+  d.bind=a.id;d.playerName=true;const [x,y]=({DO017:[[298,164],[983,162]],DO005:[[302,135],[962,151]],F056:[[267,145],[1020,145]],SH006:[[304,114],[963,104]],SH030:[[245,124],[969,130]]})[def.id][i];
   d.x-=x;d.y-=y;
  });
  return {version:1,renderVersion:4,ref:id,name:C.refIndex[id].name,

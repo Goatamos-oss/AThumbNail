@@ -121,14 +121,32 @@ async function main(){
   });
   assert.deepEqual(directory.value,expected);assert.deepEqual(directory.opened,['level.dat','r.0.0.mca']);
   const accept='#accept-view:enabled';
-  await p.evaluate(()=>{window.showDirectoryPicker=async()=>window.testFolder;A.worldIntro()});
-  await p.selectOption('#world-load-size','4');await p.click('[data-action="world-dir"]');
+  const bytes=Buffer.from(await p.evaluate(async()=>Array.from(new Uint8Array(await fixture.zip(1).arrayBuffer()))));
+  const selectZip=async()=>{
+   const picker=p.waitForEvent('filechooser');
+   await p.click('[data-action="world-file"]');
+   const dialog=await picker;
+   assert.ok(!dialog.isMultiple());
+   assert.equal(await dialog.element().getAttribute('accept'),'.zip');
+   await dialog.setFiles({name:'World.zip',mimeType:'application/zip',buffer:bytes});
+  };
+  await p.evaluate(()=>A.worldIntro());
+  assert.equal(await p.locator('[data-action="world-dir"],[data-action="world-model"],[data-action="world-legacy"]').count(),0);
+  assert.match(await p.textContent('.zip-sample'),/level\.dat[\s\S]*region/);
+  if(process.env.ATH_QA_DIR)await p.locator('#modal').screenshot({path:path.join(process.env.ATH_QA_DIR,'world-import.png')});
+  await p.evaluate(()=>{
+   const dt=new DataTransfer();dt.items.add(fixture.region);
+   document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,cancelable:true}));
+  });
+  assert.match(await p.textContent('#dialog-error'),/ZIP/);
+  await p.selectOption('#world-load-size','4');await selectZip();
   await p.waitForSelector(accept);assert.equal(await p.inputValue('#world-radius'),'4');
   await p.selectOption('#world-radius','6');await p.waitForSelector(accept);
   await p.waitForFunction(()=>document.querySelector('#find-status').textContent.includes('144 个区块'));
   assert.equal(await p.inputValue('#world-radius'),'6');
   // Inspect the camera the app passed to the controls, without exposing a
   // debug API in release builds. The player uses Java's reversed X axis.
+  const dismiss=async()=>{await p.click('#space-editor [data-action="space-back"]');const discard=p.locator('.leave-space [value=discard]');if(await discard.isVisible())await discard.click();await p.waitForSelector('#space-editor',{state:'hidden'})};
   const cam=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt));
   const coordinates=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt).pos.map((n,i)=>n+testFinder.data.origin[i]));
   const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-6),JSON.stringify([a,b]));
@@ -218,8 +236,8 @@ async function main(){
   const lightAtSave=await lights();
   const originalPlacement=await p.evaluate(()=>A.s.actors.map(a=>[a.x,a.y,a.size]));
   if(process.env.ATH_QA_DIR){
-   await p.waitForFunction(()=>document.getElementById('worldview').width===704);
-   await p.locator('#modal').screenshot({path:path.join(process.env.ATH_QA_DIR,'light-window.png')});
+   await p.waitForFunction(()=>document.getElementById('worldview').width===testFinder.quality.width(false));
+   await p.locator('#space-editor').screenshot({path:path.join(process.env.ATH_QA_DIR,'light-window.png')});
   }
   const atSave=await coordinates();
   await p.selectOption('#world-output','1280');await p.click('#accept-view');
@@ -234,28 +252,30 @@ async function main(){
   assert.ok(await p.locator('#light-keys').isVisible());
   assert.equal(await p.evaluate(()=>A.s.light.elevation),lightAtSave.altitude);
   const savedFrame=await p.evaluate(()=>JSON.stringify(A.s.background));
-  await turn(42,-7);await p.click('#modal [data-action="close"]');
+  await turn(42,-7);await dismiss();
   assert.equal(await p.evaluate(()=>JSON.stringify(A.s.background)),savedFrame);
   assert.deepEqual(await p.evaluate(()=>A.s.actors.map(a=>[a.x,a.y,a.size])),originalPlacement);
   await p.click('#filter [data-action="reframe"]');await p.waitForSelector(accept);
   assert.deepEqual(await lights(),lightAtSave);near(await coordinates(),atSave);
   await pane('camera');assert.equal(await p.getAttribute('#fly-mode','aria-pressed'),'true');
-  await p.click('#modal [data-action="close"]');
+  await dismiss();
   await p.evaluate(async()=>{
    const doc=JSON.parse(JSON.stringify(C.serialise(A.s,true)));
    A.worldData=null;await A.openSavedScene(doc);
   });
   await p.click('#reframe');
   await p.waitForSelector('#world-load-size');assert.equal(await p.inputValue('#world-load-size'),'8');
-  await p.selectOption('#world-load-size','6');await p.click('[data-action="world-dir"]');await p.waitForSelector(accept);
+  await p.selectOption('#world-load-size','6');await selectZip();await p.waitForSelector(accept);
   assert.deepEqual(await lights(),lightAtSave);near(await coordinates(),atSave);
   assert.equal(await p.inputValue('#world-radius'),'6');assert.equal(await p.evaluate(()=>testFinder.weather),'sunset');
-  await p.click('#modal [data-action="close"]');
+  await dismiss();
   // Cancel a delayed import, open a different save, then allow the stale
   // request to finish. It must neither close nor overwrite the second view.
   await p.evaluate(()=>{
    const wait=new Promise(ok=>{window.releaseSlow=ok});
-   window.stale=A.readWorld({kind:'directory',name:'slow',getFileHandle:()=>wait});
+   const slow=fixture.zip(1),part=slow.slice.bind(slow);
+   slow.slice=(...args)=>({arrayBuffer:async()=>{await wait;return part(...args).arrayBuffer()}});
+   window.stale=A.readWorld([slow]);
   });
   await p.waitForSelector('#world-progress');await p.click('#modal-actions [data-action="close"]');
   await p.evaluate(()=>{
@@ -264,13 +284,13 @@ async function main(){
   });
   await p.waitForSelector(accept);
   await p.evaluate(async()=>{releaseSlow(null);await stale});
-  assert.match(await p.textContent('#modal-name'),/World/);
-  await p.click('#modal [data-action="close"]');
+  assert.match(await p.textContent('#space-name'),/World/);
+  await dismiss();
   await p.evaluate(async()=>{try{await A.readWorld([new File(['bad'],'bad.zip')])}catch(e){A.warn(e)}});
   assert.match(await p.textContent('#dialog-error'),/ZIP/);
   assert.equal(external.length,count,'World import must be local');
   assert.deepEqual(errors,[]);
-  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · flight · independent light control · reconnect and reframe · cancellation · offline');
+  console.log('World OK · ZIP-only picker + drag/drop · internal reader opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · flight · independent light control · reconnect and reframe · cancellation · offline');
  }finally{await b.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -583,7 +583,7 @@ async function main(){
   await click('mirror');assert.equal(await get(()=>A.actor().mirror),true);
   assert.equal(await get(()=>A.actor().yaw),360-before);
   await click('undo');assert.equal(await get(()=>A.actor().mirror),false);
-  await click('step','elements');await click('label','platform');
+  await click('step','elements');await click('element-mode','3d');await click('label','platform');
   await click('platform-size','5x3');
   await click('platform-size','swap');
   assert.deepEqual(await get(()=>[A.selected().obj.span,A.selected().obj.depth]),[3,5]);

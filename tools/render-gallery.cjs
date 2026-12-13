@@ -1,6 +1,7 @@
 'use strict';
 // Re-render baked previews with the same engine used for PNG export.
 // npm run shots -- --only=F056,SH030        update individual templates
+// npm run shots -- --studies                refresh the bonus studies
 // npm run shots -- --photos                 refresh the background cache
 // npm run shots -- --proof                  write visual checks to dist/proof
 const {chromium}=require('playwright-core');
@@ -30,15 +31,15 @@ const main=async()=>{
    if(src==='gizmos.js'||opt('photos')&&src==='references.js')break;
    if(['player-skins.js','dialogs.js','viewfinder.js'].includes(src))continue;
    const file=path.join(root,src);
-   if(src.startsWith('assets/')&&!fs.existsSync(file)&&/photos|cards|plates-/.test(src))continue;
+   if(src.startsWith('assets/')&&!fs.existsSync(file)&&/photos|cards|studies|plates-/.test(src))continue;
    await page.addScriptTag({path:file});
   }
   if(failures.length)throw failures[0];
   await page.evaluate(async()=>{window.C=window.CoverStudio;await C.selectPack()});
   const missing=await page.evaluate(()=>C.vanilla.missing().map(p=>p.name));
   if(missing.length)throw Error('No preview will be made with a placeholder. Missing '+missing.join(', '));
-  const kind=opt('photos')?'photos':'cards';
-  const ids=await page.evaluate(kind=>kind==='photos'?C.local.plates.map(d=>d.ref):C.templateOptions.map(d=>d.id),kind);
+  const kind=opt('photos')?'photos':opt('studies')?'studies':'cards';
+  const ids=await page.evaluate(kind=>kind==='photos'?C.local.plates.map(d=>d.ref):(kind==='studies'?C.splitStudies:C.templateOptions).map(d=>d.id),kind);
   let targets=ids.filter(id=>use(kind,id));
   if(models){
    const input=await page.evaluateHandle(()=>{const el=document.createElement('input');el.type='file';document.body.append(el);return el});
@@ -53,7 +54,7 @@ const main=async()=>{
   if(!targets.length)throw Error('No matching scenes');
   for(const id of targets){
    const bytes=await page.evaluate(async({kind,id,width,proof,read})=>{
-    const target=C.local[kind];
+    const target=C.local[kind]??={};
     let src=target[id];
     if(!read&&kind==='photos'){
      const {world,cam,light}=C.sceneBuilder(id);await C.prepareVolume(world);
@@ -77,7 +78,7 @@ const main=async()=>{
     return src.length;
    },{kind,id,width,proof:opt('proof'),read:opt('read')});
    console.log(id,Math.round(bytes/1024)+' kB');
-   if(opt('proof')&&!opt('read')&&kind==='cards')write(id+'.png',await page.evaluate(()=>latest.toDataURL()));
+   if(opt('proof')&&!opt('read')&&kind!=='photos')write(id+'.png',await page.evaluate(()=>latest.toDataURL()));
   }
   if(failures.length)throw failures[0];
   if(!models&&!opt('read')&&!opt('dry-run')){

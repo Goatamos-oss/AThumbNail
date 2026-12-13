@@ -126,6 +126,7 @@ let initialPlayers=null,generation=0;
 C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  const attempt=++generation;
  initialPlayers??=C.vanilla.loadPlayers();
+ C.vanilla.prepareModels(version);
  await Promise.all([C.vanilla.load(version),initialPlayers]);
  if(attempt!==generation)return false;
  refreshStyles();
@@ -274,7 +275,7 @@ C.fileString=blob=>new Promise((done,fail)=>{
  const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>fail(Error('无法读取所选文件'));reader.readAsDataURL(blob);
 });
 C.packFromZip=async file=>{
- const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|entity\/(?:creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
+ const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
  const contents=await C.zipEntries(file,name=>match.test(name));
  const assets=Object.create(null);
  let total=0;
@@ -298,6 +299,19 @@ const names={
  lamp:'glowstone',fire:'shroomlight',lava:'lava_still',sun:'ochre_froglight_side',light:'sea_lantern',gate:'white_concrete',aqua:'sea_lantern',magic:'nether_portal',rose:'redstone_block',moss:'moss_block',cherry:'cherry_leaves',iron:'iron_block'
 };
 const variants={grass_block:['grass_block_side','grass_block_top','dirt'],snow_block:['snow'],water:['water_still'],lava:['lava_still'],bubble_column:['water_still'],dirt_path:['dirt_path_side','dirt_path_top','dirt'],sandstone:['sandstone','sandstone_top','sandstone_bottom'],podzol:['podzol_side','podzol_top','dirt'],glass_pane:['glass'],bricks:['bricks'],crafting_table:['crafting_table_front','crafting_table_top','oak_planks'],bookshelf:['bookshelf','oak_planks'],mycelium:['mycelium_side','mycelium_top','dirt'],tnt:['tnt_side','tnt_top','tnt_bottom'],furnace:['furnace_front','furnace_top'],barrel:['barrel_side','barrel_top','barrel_bottom']};
+// Families whose block state cannot be resolved by trimming a suffix.
+// The top and end of a slab can differ from the texture on its side.
+Object.assign(variants,{
+ smooth_stone_slab:['smooth_stone_slab_side','smooth_stone','smooth_stone'],
+ quartz_slab:['quartz_block_side','quartz_block_top','quartz_block_top'],
+ quartz_stairs:['quartz_block_side','quartz_block_top','quartz_block_top'],
+ smooth_quartz:['quartz_block_bottom'],purpur:['purpur_block'],petrified_oak:['oak_planks'],
+ snow:['snow'],farmland:['dirt','farmland','dirt'],farmland_moist:['dirt','farmland_moist','dirt']
+});
+for(const base of ['sandstone','red_sandstone']){
+ variants['smooth_'+base]=[base+'_top'];
+ variants['cut_'+base]=['cut_'+base,base+'_top',base+'_top'];
+}
 // Crossed quads and ground decals are transparent shapes. Applying a
 // texture to the six faces of a cube produces floating duplicate petals.
 C.plantModel=key=>{
@@ -313,8 +327,10 @@ function faces(id){
  const side=has(name+'_side')?name+'_side':name,top=has(name+'_top')?name+'_top':side;
  return [side,top,has(name+'_bottom')?name+'_bottom':top];
 }
+C.blockFaces=faces;
 C.blockName=name=>{
  if(!/^[a-z0-9_]+$/.test(name))return null;
+ if(name.startsWith('waxed_')&&name.includes('copper'))name=name.slice(6);
  const candidates=[name];
  if(/_(slab|stairs|wall|fence|fence_gate|button|pressure_plate)$/.test(name)){
   const base=name.replace(/_(?:slab|stairs|wall|fence|fence_gate|button|pressure_plate)$/,'');
@@ -325,14 +341,14 @@ C.blockName=name=>{
  for(const key of candidates)if(Object.hasOwn(variants,key)||has(key)||has(key+'_side'))return 'mc:'+key;
  return null;
 };
-async function tile(name){
+async function tile(name,volume=false){
  const src=await C.loadTexture('block/'+name);
  if(!src)return null;
  const {width:w,height:h}=src;
  const px=new Uint8ClampedArray(src.p),col=tints[name]&&C.rgb(tints[name]);
  for(let i=0;i<px.length;i+=4){
   if(col)for(let a=0;a<3;a++)px[i+a]*=col[a]/255;
-  if(name.includes('glass')||name.includes('ice')||name.startsWith('water_')){
+  if(!volume&&(name.includes('glass')||name.includes('ice')||name.startsWith('water_'))){
    if(px[i+3]<40){px[i]=154;px[i+1]=202;px[i+2]=229}
    px[i+3]=255;
   }
@@ -363,9 +379,22 @@ function blockBoxes(code){
  if(code==='lower')slab(0,8);
  else if(code==='upper')slab(8,16);
  else if(code==='lid')slab(13,16);
- else if(code==='mat')slab(0,2);
+ else if(code==='mat')slab(0,3);
+ else if(code==='carpet')slab(0,1);
+ else if(code==='path')slab(0,15);
+ else if(code.startsWith('snow'))slab(0,2*i);
  else if(code.startsWith('stair')){
-  slab(i<4?0:8,i<4?8:16);slabEdge(i%4,0,8,i<4?8:0,i<4?16:8);
+  const d=i%4,lo=i<4?8:0,hi=lo+8;
+  slab(i<4?0:8,i<4?8:16);
+  if(!code.includes('outer'))slabEdge(d,0,8,lo,hi);
+  // A straight stair has a second half on the high side. An inner
+  // corner adds the adjacent quarter, an outer corner only keeps it.
+  if(/(inner|outer)/.test(code)){
+   const t=(d+(code.endsWith('left')?3:1))%4;
+   const back=code.includes('inner')?(d+2)%4:d;
+   const x=t===1||back===1?8:0,z=t===2||back===2?8:0;
+   box(x,lo,z,x+8,hi,z+8);
+  }
  }else if(code.startsWith('door'))slabEdge((i+2)%4,0,3,0,16);
  else if(code.startsWith('torch'))slabEdge((i+2)%4,i===4?7:12,i===4?9:14,i===4?0:3,i===4?10:13,2);
  else if(code==='lamp')box(5,0,5,11,9,11);
@@ -381,24 +410,76 @@ function blockBoxes(code){
  }
  return a;
 }
+C.blockBoxes=blockBoxes;
 C.prepareVolume=async V=>{
- const selected=active.key;if(V.packKey===selected)return V;
+ const selected=active.key,version=active.version;
+ if(V.packKey===selected&&(!V.missingRules||!C.vanilla.models(version)))return V;
+ const hasDetails=Object.keys(V.ids).some(k=>k.indexOf('@')!==k.lastIndexOf('@'));
+ const rules=hasDetails?await C.vanilla.readyModels(version):null;
+ V.missingRules=hasDetails&&!rules;
  if(!V.canopy){
   const stride=V.width*V.depth,heights=new Uint16Array(stride);
   for(let i=0;i<stride;i++)for(let j=V.height-1;j>=0;j--)if(V.cells[i+j*stride]){heights[i]=j+1;break}
   V.canopy=heights;
  }
- const models=new Uint8Array(V.palette.length),geometry=[];
- const tiles=new Map(),get=name=>{if(!tiles.has(name))tiles.set(name,tile(name));return tiles.get(name)};
- const tex=[];
+ const models=new Uint8Array(V.palette.length),geometry=[],regions=[],transforms=[];
+ let details=0;
+ // Mip levels only live in the local render cache. Average in premultiplied
+ // alpha to keep distant leaves and grass from turning into black speckles.
+ const mipmaps=t=>{
+  if(!t)return null;
+  const levels=[];let {w,h,p}=t;
+  while(w>=4&&h>=4&&levels.length<5){
+   const W=w>>1,H=h>>1,out=new Uint8ClampedArray(W*H*4);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    let red=0,green=0,blue=0,sum=0;
+    for(let v=0;v<2;v++)for(let u=0;u<2;u++){
+     const i=((2*y+v)*w+2*x+u)*4,a=p[i+3];
+     red+=p[i]*a;green+=p[i+1]*a;blue+=p[i+2]*a;sum+=a;
+    }
+    const i=(y*W+x)*4;
+    if(sum>0){out[i]=red/sum;out[i+1]=green/sum;out[i+2]=blue/sum;out[i+3]=sum/4}
+   }
+   levels.push({p:out,w:W,h:H});p=out;w=W;h=H;
+  }
+  return {...t,levels};
+ };
+ const tiles=new Map(),get=name=>{if(!tiles.has(name))tiles.set(name,tile(name,true).then(mipmaps));return tiles.get(name)};
+ const tex=[],transparent=new Uint8Array(V.palette.length);
  await Promise.all(Object.entries(V.ids).map(async([key,i])=>{
-  const [base,shape]=key.split('@');
+  const [base,shape,state]=key.split('@');
+  const kind=state?.split(',')[0]||base.replace(/^mc:/,'');
+  if(/(?:^|_)glass(?:_pane)?$/.test(kind))transparent[i]=kind==='glass'||kind==='glass_pane'?1:2;
+  if(kind==='ice')transparent[i]=3;
+  if(kind==='water'||kind==='bubble_column')transparent[i]=4;
+  if(rules&&state&&details++<2048){
+   const baked=await C.texturedBlock(rules,state,get);
+   if(baked){
+    geometry[i]=baked.geometry;regions[i]=baked.regions;
+    if(baked.transforms.some(Boolean))transforms[i]=baked.transforms;
+    models[i]=baked.solid?5:4;
+    return;
+   }
+  }
   const [a,b=a,c=b]=faces(base),three=await Promise.all([a,b,c].map(get));
   if(three[0])tex[i]=three.map(t=>t||three[0]);
   if(shape){models[i]=3;geometry[i]=blockBoxes(shape)}else if(three[0])models[i]=C.plantModel(base);
  }));
  if(active.key!==selected)return C.prepareVolume(V);
- V.tex=tex;V.models=models;V.geometry=geometry;V.packKey=selected;
+ const environment=await C.environmentTiles();
+ if(active.key!==selected)return C.prepareVolume(V);
+ V.tex=tex;V.models=models;V.geometry=geometry;V.regions=regions;V.transforms=transforms;
+ V.transparent=transparent;V.sunKey='';
+ // Keep the geometric ceiling for ray traversal. A pane or a flower
+ // above a surface does not cast a full skylight shadow on that column.
+ const stride=V.width*V.depth,shade=new Uint16Array(stride);
+ for(let k=0;k<stride;k++){
+  for(let j=V.canopy[k]-1;j>=0;j--){
+   const id=V.cells[j*stride+k];if(!id||transparent[id]||models[id]===1||models[id]===2||models[id]===4)continue;
+   shade[k]=j+1;break;
+  }
+ }
+ V.shadeCanopy=shade;V.environment=environment;V.packKey=selected;
  return V;
 };
 })();

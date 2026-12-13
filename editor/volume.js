@@ -42,8 +42,9 @@ C.makeVolume=(width=224,depth=240,height=112)=>{
  const data={width,height,depth,cells,palette,ids};
  return {data,material,offset,get,put,box};
 };
+const makeSky=C.createSky;
 // Self contained so the same function can run in a worker on slower desktops.
-function raycast(V,cam,w,h,lighting={}){
+function raycast(V,cam,w,h,lighting={},surface=null){
  const {width:X,depth:Z,height:Y,cells:B,palette:P,ids,tex=[]}=V;
  const stride=X*Z,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const [ox,oy,oz]=cam.pos,yaw=cam.yaw*Math.PI/180,pitch=cam.pitch*Math.PI/180;
@@ -64,9 +65,13 @@ function raycast(V,cam,w,h,lighting={}){
   let u=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,1732050807);
   u=Math.imul(u^(u>>>13),1274126177);return ((u^(u>>>16))>>>0)/4294967296;
  };
+ const environment=lighting.atmosphere?makeSky(V,cam,lighting,hash):null;
+ const vanilla=lighting.style==='vanilla';
  const inBounds=(x,y,z)=>x>=0&&x<X&&y>=0&&y<Y&&z>=0&&z<Z;
  const model=V.models||new Uint8Array(P.length);
- const hit=(x,y,z)=>inBounds(x,y,z)&&!model[B[x+z*X+y*stride]]?B[x+z*X+y*stride]:0;
+ const transparent=V.transparent||new Uint8Array(P.length);
+ const solid=id=>(model[id]===0||model[id]===5)&&!transparent[id];
+ const hit=(x,y,z)=>inBounds(x,y,z)&&solid(B[x+z*X+y*stride])?B[x+z*X+y*stride]:0;
  // A conservative height bound for each 8x8 stack lets a sky ray skip
  // empty space. Entries are upper bounds, so caves and overhangs still use
  // exact per-block DDA once the ray approaches any solid surface.
@@ -87,7 +92,7 @@ function raycast(V,cam,w,h,lighting={}){
  // Flying can change the quick-pass lower bound every frame. Keep the
  // computed layers and only fill additional depth when the camera descends.
  const shadowKey=dir.join('.'),reuse=V.sunMap&&V.sunKey===shadowKey;
- if(!reuse||floor<V.sunFloor){
+ if(!vanilla&&(!reuse||floor<V.sunFloor)){
   const a=V.sunMap||new Uint8Array(B.length),dx=dir[0]/Math.max(.15,dir[1]),dz=dir[2]/Math.max(.15,dir[1]);
   if(V.sunMap&&!reuse)a.fill(0);
   for(let y=reuse?Math.min(ceiling-2,V.sunFloor-1):ceiling-2;y>=floor;y--){
@@ -95,7 +100,7 @@ function raycast(V,cam,w,h,lighting={}){
    const next=stride+sz*X+sx;
    for(let z=Math.max(-sz,0);z<Math.min(Z,Z-sz);z++){
     const begin=y*stride+z*X;
-    for(let j=begin+Math.max(-sx,0),end=begin+Math.min(X,X-sx);j<end;j++)a[j]=B[j+next]&&!model[B[j+next]]?244:a[j+next]>2?a[j+next]-2:0;
+    for(let j=begin+Math.max(-sx,0),end=begin+Math.min(X,X-sx);j<end;j++)a[j]=B[j+next]&&solid(B[j+next])?244:a[j+next]>2?a[j+next]-2:0;
    }
   }
   V.sunMap=a;V.sunKey=shadowKey;V.sunFloor=floor;
@@ -116,6 +121,7 @@ function raycast(V,cam,w,h,lighting={}){
    let nx=(x+(sx===1?1:0)-ox)/dx,ny=(y+(sy===1?1:0)-oy)/dy,nz=(z+(sz===1?1:0)-oz)/dz;
    let id=0,axis=ux>=uy&&ux>=uz?0:uy>=uz?1:2,ptr=x+z*X+y*stride;
    let albedo=null,sample=0,leaf=0;
+   let transmission=1,glassR=0,glassG=0,glassB=0,prev=0;
    for(let steps=0;steps<limit&&x>=0&&y>=0&&z>=0&&x<X&&y<ceiling&&z<Z;steps++){
     if(cap){
      const roof=cap[(z>>3)*wide+(x>>3)];
@@ -133,26 +139,55 @@ function raycast(V,cam,w,h,lighting={}){
     }
     id=B[ptr];
     if(id){
-     const sides=tex[id],shape=model[id];
+     const sides=tex[id],shape=model[id],medium=transparent[id];
      let visible=true;
-     if(shape===3){
+     if(shape>=3){
       // Intersect sub-boxes within this DDA cell. Choose the nearest
       // front face, leaving gaps for the ray to continue into the next cell.
       const list=V.geometry[id],end=Math.min(nx,ny,nz)+1e-6;
       let near=end,normal=0;
       const px=x-ox,py=y-oy,pz=z-oz;
+      const regions=shape>=4?V.regions[id]:null;
       for(let b=0;b<list.length;b++){
-       const box=list[b],xa=(px+box[sx>0?0:3])/dx,xb=(px+box[sx>0?3:0])/dx;
-       const ya=(py+box[sy>0?1:4])/dy,yb=(py+box[sy>0?4:1])/dy;
-       const za=(pz+box[sz>0?2:5])/dz,zb=(pz+box[sz>0?5:2])/dz;
+       const m=regions&&V.transforms[id]?.[b];
+       let a=px,c=py,e=pz,lx=dx,ly=dy,lz=dz;
+       if(m){
+        a=m[0]*px+m[1]*py+m[2]*pz-m[3];
+        c=m[4]*px+m[5]*py+m[6]*pz-m[7];
+        e=m[8]*px+m[9]*py+m[10]*pz-m[11];
+        lx=m[0]*dx+m[1]*dy+m[2]*dz||1e-12;
+        ly=m[4]*dx+m[5]*dy+m[6]*dz||1e-12;
+        lz=m[8]*dx+m[9]*dy+m[10]*dz||1e-12;
+       }
+       const box=list[b],xa=(a+box[lx>0?0:3])/lx,xb=(a+box[lx>0?3:0])/lx;
+       const ya=(c+box[ly>0?1:4])/ly,yb=(c+box[ly>0?4:1])/ly;
+       const za=(e+box[lz>0?2:5])/lz,zb=(e+box[lz>0?5:2])/lz;
        const enter=Math.max(xa,ya,za);
        if(enter>=near||enter<t-2e-5||enter>Math.min(xb,yb,zb))continue;
-       near=enter;normal=enter===xa?0:enter===ya?1:2;
+       const n=enter===xa?0:enter===ya?1:2;
+       if(regions){
+        // Each cuboid face has its own rotated UV map. A texel in a
+        // trapdoor window must leave the next cuboid or cell visible.
+        const side=n===0?lx:n===1?ly:lz;
+        const face=regions[b][n*2+(side>0?0:1)];if(!face)continue;
+        const xx=lx*enter-a,yy=ly*enter-c,zz=lz*enter-e;
+        const u=(face.ui===0?xx:face.ui===1?yy:zz)*face.us+face.uo;
+        const v=(face.vi===0?xx:face.vi===1?yy:zz)*face.vs+face.vo;
+        let img=face.image;
+        if(enter>4&&img.levels?.length){
+         const ratio=img.w*oh*enter/f/Math.max(.32,Math.sqrt(Math.abs(n===0?dx:n===1?dy:dz)));
+         if(ratio>1.75)img=img.levels[Math.min(img.levels.length-1,ratio>28?4:ratio>14?3:ratio>7?2:ratio>3.5?1:0)];
+        }
+        const p=(clamp(v*img.h|0,0,img.h-1)*img.w+clamp(u*img.w|0,0,img.w-1))*4;
+        if(!medium&&img.p[p+3]<68)continue;
+        sample=p;albedo=img.p;
+       }
+       near=enter;normal=n;
       }
       visible=near<end;
       if(visible){t=near;axis=normal}
      }
-     if(visible&&!sides)break;
+     if(visible&&!sides&&!medium)break;
      if(shape===1||shape===2){
       // Test each two-sided sheet inside THIS cell and choose the first
       // opaque texel. A transparent texel can still reveal the other sheet
@@ -170,16 +205,39 @@ function raycast(V,cam,w,h,lighting={}){
        nearest=d;sample=p;albedo=pic.p;
       }
       if(nearest<end){leaf=shape;t=nearest;axis=1;break}
-     }else if(visible){
-     const img=sides[axis===1?(sy<0?1:2):0];
-     let u=axis===0?oz+dz*t-z:ox+dx*t-x;
-     const v=axis===1?1-(oz+dz*t-z):1-(oy+dy*t-y);
-     if((axis===0&&sx>0)||(axis===2&&sz<0))u=1-u;
-     const p=(Math.min(img.h-1,Math.max(0,(v*img.h)|0))*img.w+Math.min(img.w-1,Math.max(0,(u*img.w)|0)))*4;
-     if(img.p[p+3]>=68){albedo=img.p;sample=p;break}
+     }else if(visible&&sides){
+     let img=sides[axis===1?(sy<0?1:2):0];
+     if(img.levels?.length&&t>4){
+      const dxn=Math.abs(axis===0?dx:axis===1?dy:dz);
+      const ratio=img.w*oh*t/f/Math.max(.32,Math.sqrt(dxn));
+      if(ratio>1.75){
+       const index=ratio>28?4:ratio>14?3:ratio>7?2:ratio>3.5?1:0;
+       img=img.levels[Math.min(img.levels.length-1,index)];
+      }
      }
+     let u=axis===0?oz+dz*t-z:ox+dx*t-x;
+     const v=axis===1?(sy<0?oz+dz*t-z:1-(oz+dz*t-z)):1-(oy+dy*t-y);
+     // On the north face of a Java block, screen right is -X.
+     if(axis===0&&sx<0||axis===2&&sz>0)u=1-u;
+     const p=(Math.min(img.h-1,Math.max(0,(v*img.h)|0))*img.w+Math.min(img.w-1,Math.max(0,(u*img.w)|0)))*4;
+     if(medium||img.p[p+3]>=68){albedo=img.p;sample=p;if(!medium)break}
+     }
+     if(visible&&medium&&albedo){
+      // Accumulate glass and water front-to-back. The inner interface of
+      // matching neighbours does not turn a window into an opaque wall.
+      const a=albedo[sample+3]/255;
+      if(prev!==id||medium===4){
+       if(medium<=2&&a>.96)break;
+       const strength=medium===4?(prev===id?.17:.55):medium===3?.56:medium===2?clamp(a,.27,.89):a;
+       const gain=(axis===1?1:axis===2?.9:.8)*(night?.48:1)*transmission*strength;
+       glassR+=gain*albedo[sample];glassG+=gain*albedo[sample+1];glassB+=gain*albedo[sample+2];
+       transmission*=1-strength;
+       if(transmission<.018)break;
+      }
+      prev=id;albedo=null;sample=0;
+     }else prev=0;
      id=0;
-    }
+    }else prev=0;
     if(nx<ny&&nx<nz){axis=0;t=nx;nx+=vx;x+=sx;ptr+=sx}
     else if(ny<nz){axis=1;t=ny;ny+=vy;y+=sy;ptr+=sy*stride}
     else{axis=2;t=nz;nz+=vz;z+=sz;ptr+=sz*X}
@@ -197,7 +255,10 @@ function raycast(V,cam,w,h,lighting={}){
      }
     }
    }
-   if(!id&&lighting.transparentSky)continue;
+   // t is forward camera depth, not distance along a unit ray. Preserve
+   // it only for a view that needs picking or character occlusion.
+   if(surface)surface[k>>2]=id?t:0;
+   if(!id&&lighting.transparentSky&&transmission===1)continue;
    let r,g,b,shine=0;
    if(id){
     const c=P[id],emit=c[3],xx=ox+dx*t-x,yy=oy+dy*t-y,zz=oz+dz*t-z;
@@ -205,21 +266,48 @@ function raycast(V,cam,w,h,lighting={}){
     const ax=axis===0?-sx:0,ay=leaf?0:axis===1?-sy:0,az=axis===2?-sz:0,increment=ax+ay*stride+az*X;
     const direct=leaf?clamp(dir[1]*.8+.16):clamp(ax*dir[0]+ay*dir[1]+az*dir[2]);
     const outside=ptr+increment,inside=inBounds(x+ax,y+ay,z+az);
-    let sm=inside?sunMap[outside]/255:0;
+    let sm=!vanilla&&inside?sunMap[outside]/255:0;
     const un=u<.5?-1:1,vn=v<.5?-1:1;
     const ao1=axis===0?hit(x+ax,y,z+un):hit(x+un,y+ay,z+az);
     const ao2=axis===1?hit(x,y+ay,z+vn):hit(x+ax,y+vn,z+az);
     const du=Math.abs(u-.5),dv=Math.abs(v-.5);
-    const ao=leaf?1:1-(ao1?du*.48:0)-(ao2?dv*.48:0);
-    if(inside&&lighting.soft&&!lighting.quick&&x>0&&x<X-1&&y>0&&y<Y-1&&z>0&&z<Z-1){
+    const ao=leaf?1:clamp(1-((ao1?du*.48:0)+(ao2?dv*.48:0))*(lighting.smooth??1),.24,1);
+    if(!vanilla&&inside&&lighting.soft&&!lighting.quick&&x>0&&x<X-1&&y>0&&y<Y-1&&z>0&&z<Z-1){
      const a=outside+un*(axis===0?X:1),b=outside+vn*(axis===1?X:stride);
      sm+=(sunMap[a]/255-sm)*du*.82+(sunMap[b]/255-sm)*dv*.82;
     }
     sm=clamp(sm*shadow);
     let falloff=albedo?1:1+(hash(x,y,z)-.5)*.115;
     if(id===ids.water||id===ids.ice||id===ids.glass)falloff+=.19+Math.sin((x+z)*.66)*.12;
-    let m=emit?1.16:falloff*ao*(ambient+(axis===1?.14:axis===0?-.025:.018)+direct*.69*(1-sm)-sm*(lighting.soft?.19:.09));
+    let m=emit?1.16:falloff*ao*(ambient+(axis===1?.14:axis===0?-.025:.018)+direct*(lighting.diffuse??.69)*(1-sm)-sm*(lighting.style==='studio'?.083:lighting.soft?.19:.09));
     if(emit===2)m=1.75;
+    let lamp=false;
+    if(vanilla){
+     // A top surface stays bright while N/S and E/W faces have their
+     // familiar distinct values. No directional cast shadows in this mode.
+     const shade=leaf?1:axis===1?(sy<0?1:.5):axis===0?.6:.8;
+     const partial=model[id]===3||model[id]===4;
+     const lookup=partial&&((axis===1&&yy>.001&&yy<.999)||(axis===0&&xx>.001&&xx<.999)||(axis===2&&zz>.001&&zz<.999))?ptr:outside;
+     let v=15;
+     if(inside&&V.skyLight){
+      const level=V.skyLight[lookup>>1];
+      v=lookup&1?level>>4:level&15;
+      if(partial&&lookup!==outside){
+       const next=V.skyLight[outside>>1];
+       v=Math.max(v,outside&1?next>>4:next&15);
+      }
+     }else if(inside&&V.canopy){
+      const y0=(V.shadeCanopy||V.canopy)[x+ax+X*(z+az)]-y-ay;
+      if(y0>0)v=Math.max(5,15-Math.min(9,y0*1.5));
+     }
+     const intensity=night?.39:lighting.light?.[2]<.8?.84:1;
+     const q=v/15;
+     const daylight=(.065+.935*q/(4-3*q))*intensity;
+     const nearLight=inside&&V.blockLight?Math.max(V.blockLight[outside],V.blockLight[lookup])/15:0;
+     const warm=nearLight*nearLight*.95;
+     lamp=warm>daylight&&!emit;
+     m=shade*(.38+.62*ao)*(emit?1:Math.max(daylight,warm));
+    }
     const lit=emit?0:1;
     const groundHaze=plane?Math.max(0,t-Math.max(X,Z,cam.distance||0)*1.6)*.019:0;
     let fog=clamp((1-Math.exp(-Math.max(0,t-7)*haze*.0085-groundHaze))*(emit?.34:1),0,plane?1:.87);
@@ -228,12 +316,12 @@ function raycast(V,cam,w,h,lighting={}){
      fog+=(1-fog)*(1-ease)*clamp((t-12)/17)*clamp(haze*4);
     }
     const base=albedo||c;
-    r=base[sample]*m*(lit?light[0]:1)*(1-fog)+air[0]*fog;
-    g=base[sample+1]*m*(lit?light[1]:1)*(1-fog)+air[1]*fog;
-    b=base[sample+2]*m*(lit?light[2]:1)*(1-fog)+air[2]*fog;
+    r=base[sample]*m*(lit&&!lamp?light[0]:1)*(1-fog)+air[0]*fog;
+    g=base[sample+1]*m*(lamp?.94:lit?light[1]:1)*(1-fog)+air[1]*fog;
+    b=base[sample+2]*m*(lamp?.84:lit?light[2]:1)*(1-fog)+air[2]*fog;
     // Java stores block light in the air adjacent to each lit face. It
     // remains visible under a roof and with the sun below the horizon.
-    if(inside&&V.blockLight&&!emit){
+    if(inside&&V.blockLight&&!emit&&!vanilla){
      const strength=V.blockLight[outside]/15;
      const warm=strength*strength*.98*ao*(1-fog)*(1-.45*direct*(1-sm));
      r+=base[sample]*warm;g+=base[sample+1]*warm*.72;b+=base[sample+2]*warm*.44;
@@ -241,6 +329,8 @@ function raycast(V,cam,w,h,lighting={}){
    }else{
     const high=clamp(dy*2.91+.14),a=(1-high)**1.7;
     r=sky[0]*(1-a)+air[0]*a;g=sky[1]*(1-a)+air[1]*a;b=sky[2]*(1-a)+air[2]*a;
+    if(environment){const p=environment.sky(dx,dy,dz,r,g,b);r=p[0];g=p[1];b=p[2]}
+    else{
     if(night&&hash(Math.floor(px/2.4),Math.floor(py/2.4),3)>.9974)shine=163;
     if(cloud&&dy>0){
      const uu=Math.floor(dx/dy*12),vv=Math.floor(dz/dy*12);
@@ -257,8 +347,19 @@ function raycast(V,cam,w,h,lighting={}){
      const sun=Math.hypot(px-sunX,py-sunY);
      shine+=(sun<45?212:0)+Math.exp(-(sun*sun)/37555)*119;
     }
+    }
    }
-   if(lighting.glow){
+   if(transmission<1){
+    r=glassR+r*transmission;g=glassG+g*transmission;b=glassB+b*transmission;shine*=transmission;
+   }
+   if(environment?.weather){
+    const amt=environment.weather(dx,dy,dz,id?t:0);
+    if(amt){
+     const col=environment.snow?255:168,q=amt*(night?.65:1);
+     r+=(col-r)*q;g+=((environment.snow?255:203)-g)*q;b+=(255-b)*q;
+    }
+   }
+   if(lighting.glow&&!vanilla){
     const [c0,c1,c2,spread]=lighting.glow;
     const p=Math.exp(-(((px-atX)/spread)**2+((py-atY)/spread)**2));
     r+=p*c0;g+=p*c1;b+=p*c2;
@@ -271,14 +372,15 @@ function raycast(V,cam,w,h,lighting={}){
 C.raycast=raycast;
 C.rayImage=(V,cam,w=1280,lighting={})=>{
  const h=Math.round(w*9/16),el=C.canvas(w,h),g=el.getContext('2d');
- const p=raycast(V,cam,w,h,lighting);g.putImageData(new ImageData(p,w,h),0,0);return el;
+ const depth=lighting.captureDepth?new Float32Array(w*h):null;
+ const p=raycast(V,cam,w,h,lighting,depth);if(depth)el.depth=depth;g.putImageData(new ImageData(p,w,h),0,0);return el;
 };
 
 // Serialized worker has no imports, network or filesystem access, including under file://.
 C.makeRayWorker=()=>{
  let worker,seq=0,current=null,queued=null,active=false;
  const start=()=>{
-  const js='const ray='+raycast.toString()+'; let world; onmessage=({data:m})=>{try{if(m.world)world=m.world;let p=ray(world,m.cam,m.w,m.h,m.lighting); postMessage({id:m.id,w:m.w,h:m.h,p},[p.buffer])}catch(e){postMessage({id:m.id,error:e.message})}}';
+  const js='const makeSky='+makeSky.toString()+';const ray='+raycast.toString()+'; let world; onmessage=({data:m})=>{try{if(m.world)world=m.world;const depth=m.lighting.captureDepth?new Float32Array(m.w*m.h):null;let p=ray(world,m.cam,m.w,m.h,m.lighting,depth); postMessage({id:m.id,w:m.w,h:m.h,p,depth},depth?[p.buffer,depth.buffer]:[p.buffer])}catch(e){postMessage({id:m.id,error:e.message})}}';
   const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
   worker=new Worker(url);URL.revokeObjectURL(url);
   worker.onmessage=({data:d})=>{
@@ -286,7 +388,7 @@ C.makeRayWorker=()=>{
    if(!req)return;
    if(d.error)req.reject(Error(d.error));
    else if(queued&&!req.stream)req.resolve(null);
-   else{const a=C.canvas(d.w,d.h);a.getContext('2d').putImageData(new ImageData(d.p,d.w,d.h),0,0);req.resolve(a)}
+   else{const a=C.canvas(d.w,d.h);if(d.depth)a.depth=d.depth;a.getContext('2d').putImageData(new ImageData(d.p,d.w,d.h),0,0);req.resolve(a)}
    if(queued){const next=queued;queued=null;run(next)}
   };
   worker.onerror=()=>{const prev=current;worker.terminate();worker=null;active=false;current=null;if(prev)fallback(prev);if(queued){fallback(queued);queued=null}};

@@ -63,7 +63,7 @@ C.flightDefaults={
  'mob-phantom':{eyeLight:90,mobPose:'stride',phase:53,mobPitch:7,mobYaw:8}
 };
 C.mobDefaults={mobLook:'classic',mobState:'idle',mobTint:58,mobYaw:26,mobPitch:9,headTurn:0,headNod:0,mobPose:'idle',phase:18,exposure:101,depthBlur:0,softShadow:0};
-C.mobImage=(d,width,light=C.defaultLight)=>{
+C.mobActor=d=>{
  const entry=C.mobs[d.id];
  if(!entry||!C.tex('entity/'+entry[1]))return null;
  const v={...C.mobDefaults,...C.flightDefaults[d.id],...d};
@@ -72,6 +72,10 @@ C.mobImage=(d,width,light=C.defaultLight)=>{
   ...Object.fromEntries(Object.keys(C.flightDefaults[d.id]||{}).map(k=>[k,v[k]])),
   yaw:v.mobYaw,pitch:v.mobPitch,exposure:v.exposure,rim:12,rimWidth:2,perspective:0
  });
+ return actor;
+};
+C.mobImage=(d,width,light=C.defaultLight)=>{
+ const actor=C.mobActor(d);if(!actor)return null;
  // Tall mobs need fewer samples per model unit. Tiny figures still get
  // enough resolution for the head, feet and one-texel accessories.
  const factor={'mob-phantom':1.14,'mob-happy-ghast':2.54,'mob-warden':1.2,'mob-iron-golem':1.28,'mob-spider':1,'mob-bee':2.2,'mob-magma':4,'mob-villager':2.3,'mob-enderman':2.5,'mob-wither':1.08,'mob-slime':4,hen:3.3,'mob-pig':1.9}[d.id]||2;

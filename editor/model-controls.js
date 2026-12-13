@@ -24,9 +24,19 @@ A.modelButton=(_actor,template=false)=>{
  const matches=C.modelMatches(A.s),applied=matches.filter(m=>m.actor.right===m.key&&C.modelData(m.key)).length;
  const missing=C.missingModels(A.s);
  const title=missing.length? '补齐本地模型 · '+missing.length:matches.length?
-  (applied===matches.length?'Hoplite · 已套用':applied?'Hoplite · '+applied+'/'+matches.length:'匹配 Hoplite 道具'):'本地模型 · 资源包';
+  (applied?'Hoplite · '+applied+' / '+matches.length+' 已载入':'匹配 Hoplite 道具'):'本地模型 · 资源包';
  const hand=template&&matches.length?'right':A.hand||'right';
- return btn('local-models',title,'box',hand,'wide model-link',title+(matches.length?' · '+copy(matches):''));
+ const menu=btn('local-models',title,'box',hand,'wide model-link',title+(matches.length?' · '+copy(matches):''));
+ if(!template||!matches.length)return menu;
+ const lib=C.modelLibrary(),canRead=desktop&&!lib;
+ if(!missing.length&&applied===matches.length)return menu+
+  (matches.some(m=>m.approx)?note('已使用本机模型。右侧道具按参考图近似匹配。'):'');
+ const cached=matches.some(m=>m.actor.right!==m.key&&lib?.index.has(m.key));
+ const prompt=canRead?'从本机读取并套用':cached?'套用已载入模型':'选择本地资源包';
+ const current=!applied&&!missing.length&&matches.every(m=>!C.isLocalModel(m.actor.right))?'当前未套用':'已载入 '+applied+' / '+matches.length;
+ return '<div class="hoplite-fit"><b>Hoplite · '+current+'</b>'+
+  btn(canRead?'model-cache-fit':cached?'model-apply-local':'local-models',prompt,'box',hand,'wide primary')+
+  ((canRead||cached)?btn('local-models','其他启动器或 ZIP','folder',hand,'wide flat'):'')+'</div>';
 };
 function results(){
  const grid=$('local-model-grid'),lib=C.modelLibrary();
@@ -61,7 +71,7 @@ function render(){
   (lib.hoplite?bar('model-folder',[['tools','Hoplite 道具'],['all','全部']],folder):'')+'</div><div id="local-model-grid"></div>':'';
  const auto=lib?.hoplite?'<label class="model-auto"><input id="model-auto" type="checkbox" '+(lib.auto?'checked':'')+'> 切换到匹配的模板时，自动套用本地模型</label>':'';
  A.modal('本地模型 · '+(side==='right'?'右手':'左手'),needs+info+
-  section(text,lib?imported():'')+tip+guide+auto+options,
+  section(text,lib?imported():'')+tip+guide+btn('mod-library','导入模组模型 · JAR','box','','wide mod-open')+auto+options,
   nativeButton()+fromFile()+'<span class="fill"></span>'+btn('hand','原版物品','box',side)+btn('close','完成'),lib?754:558);
  if(lib){
   results();
@@ -82,7 +92,15 @@ async function run(task){
  try{await task(()=>request===generation&&dialog.open)}
  finally{dialog.removeEventListener('close',cancel);if(request===generation)working=false}
 }
-async function load(source){
+async function fitCurrent(valid){
+ const original=A.s,matches=await C.resolveMatches(original);
+ if(!valid()||A.s!==original)return;
+ if(!matches.length){render();A.warn('本机包里没有当前模板所需的模型。请选择其他资源包。');return}
+ const total=C.modelMatches(original).length;
+ A.close();A.change(()=>C.applyMatches(matches));
+ A.toast('Hoplite · 已载入 '+matches.length+' / '+total+' 件道具，可撤销。');
+}
+async function load(source,apply=false){
  await run(async valid=>{
   A.modal('正在读取本地模型',note('正在索引包内的模型和贴图…'),btn('close','取消'));
   try{
@@ -106,6 +124,7 @@ async function load(source){
    folder=lib.hoplite?'tools':'all';page=0;phrase='';
    await C.prepareActors(A.s);
    A.refresh(true);
+   if(apply&&valid())return await fitCurrent(valid);
    if(valid())render();
   }catch(e){if(valid()){render();A.warn(e)}}
  });
@@ -123,6 +142,11 @@ A.modelActions={
   const lib=await C.modelArchiveReady();folder=lib?.hoplite?'tools':'all';render();
  },
  'model-cache':()=>load(fromCache),
+ 'model-cache-fit':()=>{side='right';return load(fromCache,true)},
+ 'model-apply-local':()=>run(valid=>{
+  A.modal('匹配本地模型',note('正在载入模型和贴图…'),btn('close','取消'));
+  return fitCurrent(valid);
+ }),
  'model-directory':()=>A.pick('',files=>load(valid=>C.findHopliteFile(files,valid)),{directory:true}),
  'model-file':()=>A.pick('',([file])=>load(()=>file)),
  'model-remove':()=>A.modal('移除本地资源包',note('仅清除 AThumbNail 的模型缓存。原文件会保留，已经使用的本地模型会暂时隐藏，重新载入即可恢复。'),
@@ -134,14 +158,7 @@ A.modelActions={
   A.close();A.change(()=>C.restoreVanillaHands(A.s));
   A.toast('已还原模板的原版道具，其他改动已保留');
  },
- 'model-apply':()=>run(async valid=>{
-  const matches=await C.resolveMatches(A.s);
-  if(!valid())return;
-  if(!matches.length)throw Error('这个资源包没有可匹配的模型');
-  const total=C.modelMatches(A.s).length;
-  A.close();A.change(()=>C.applyMatches(matches));
-  A.toast('已替换 '+matches.length+' / '+total+' 件道具 · 可撤销');
- }),
+ 'model-apply':()=>run(fitCurrent),
  'choose-model':id=>run(async valid=>{
   await C.loadModel(id);
   if(!valid())return;

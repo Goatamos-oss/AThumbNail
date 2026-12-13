@@ -134,10 +134,11 @@ C.platformImage=(d,width,light=C.defaultLight)=>{
  const shape=project(d),{ratio,faces,x0,x1,y0,y1}=shape;
  const W=Math.max(16,Math.min(4096,Math.round(width),Math.floor(4096/ratio),Math.floor(Math.sqrt(5600000/ratio))));
  const H=Math.ceil(W*ratio);
- const id=JSON.stringify([C.pack?.key,W,d.block,d.span,d.depth,d.rise,d.azimuth,d.tilt,d.convergence,d.brightness,light.dir,light.tint,light.fill,light.ambient,light.intensity]);
+ const id=JSON.stringify([C.pack?.key,W,d.block,d.file,d.span,d.depth,d.rise,d.azimuth,d.tilt,d.convergence,d.brightness,light.dir,light.tint,light.fill,light.ambient,light.intensity]);
  if(cache.has(id))return cache.get(id);
  const img=C.canvas(W,H),g=img.getContext('2d'),pixels=g.createImageData(W,H),out=pixels.data;
- const tile=C.handBlock('block/'+d.block)||C.handBlock('block/stone');
+ const custom=C.images.get(d.file);
+ const tile=custom?Array(6).fill(C.atlasPixels(custom)):C.handBlock('block/'+d.block)||C.handBlock('block/stone');
  if(!tile)return img;
  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
  for(const [O,A,B,cols,rows,side,n] of faces){

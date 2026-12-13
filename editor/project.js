@@ -8,6 +8,7 @@ C.registerImage=async(uri,role='background')=>{
  check(uri.length<44500000,'单张图片请选 32 MB 以内');
  const im=await C.loadImage(uri);
  check(im.width*im.height<=33554432&&im.width<16385&&im.height<16385,'图片尺寸过大，请换一张较小的图');
+ if(role==='depth')check(uri.startsWith('data:image/png;')&&im.width<=3840&&im.height===Math.round(im.width*9/16),'场景深度图尺寸无效');
  if(role==='skin')check(uri.startsWith('data:image/png;')&&im.width%64===0&&(im.width===im.height||im.width===im.height*2)&&im.width<=1024,'请输入 64×64 或 64×32 的 Java 版 PNG 皮肤，也支持等比高清图');
  if(role==='cape')check(uri.startsWith('data:image/png;')&&im.width%64===0&&im.width===im.height*2&&im.width<=1024,'披风需要 64×32 或等比高清的 Java 版 PNG 贴图');
  if(role==='armor')check(im.width%64===0&&im.width===im.height*2&&im.width<=1024,'盔甲需要 64×32 或等比例的 Java 版装备贴图');
@@ -47,7 +48,7 @@ C.exportCanvas=(state,bg,width,part='cover',paint)=>{
 function references(s){
  const roles=new Map();
  const file=(id,type)=>{if(typeof id==='string'&&id.startsWith('file-'))roles.set(id,type)};
- file(s.background.file,'background');
+ file(s.background.file,'background');file(s.background.depthFile,'depth');
  for(const a of s.actors){
   file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');
   Object.values(a.armor).forEach(k=>file(k,'armor'));
@@ -89,12 +90,14 @@ function validate(s){
  if(s.ref)check(typeof s.ref==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(s.ref));
  const keys=new Set(['army','bg']);
  const id=k=>{check(safeID(k)&&!keys.has(k));keys.add(k)};
+ const view=s.background?.view;
+ const worldCoords=new Set([view?.origin,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
  function guard(obj,depth=0){
   check(depth<=9);
   for(const [k,v] of Object.entries(obj)){
    check(!['__proto__','prototype','constructor'].includes(k));
    if(typeof v==='string')check(v.length<=260&&!v.includes('<')&&!v.includes('>'),'字段过长或包含不支持的符号');
-   else if(typeof v==='number')check(range(v,-100000,100000));
+   else if(typeof v==='number')check(worldCoords.has(obj)?range(v,-6e7,6e7):range(v,-100000,100000));
    else if(v&&typeof v==='object')guard(v,depth+1);
    else check(v==null||typeof v==='boolean');
   }
@@ -121,22 +124,29 @@ function validate(s){
   }
  }
  for(const a of s.actors){
-  id(a.id);check(a.mob==null&&a.modelOnly==null&&a.crystalOnly==null);
+  id(a.id);check(a.sceneLens==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null);
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
-  if(a.lane)check(['left','right'].includes(a.lane));check(rect(a)&&range(a.size,30,1800)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
+  if(a.lane)check(['left','right'].includes(a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
   check(a.armor&&Object.keys(C.gearSlots).every(k=>typeof a.armor[k]==='string'));
   if(a.disperseSide!=null)check(['left','right'].includes(a.disperseSide));
+  if(a.eyeLit!=null)check(typeof a.eyeLit==='boolean');
+  if(a.eyeInk!=null)check(color(a.eyeInk));
+  if(a.eyeRow!=null)check(Number.isInteger(a.eyeRow)&&range(a.eyeRow,1,8));
+  if(a.eyeGlow!=null)check(range(a.eyeGlow,0,200));
   if(a.elytra!=null)check(typeof a.elytra==='boolean');
   if(a.uniform!=null)check(typeof a.uniform==='boolean');
   if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
   if(a.capeText!=null)check(typeof a.capeText==='string'&&a.capeText.length<=2);
   for(const col of [a.capeColor,a.capeInk,a.hatColor,a.uniformColor])if(col!=null)check(color(col));
   limits(a,{headScale:[60,180],brim:[0,2.5],brimHeight:[0,9],capeLift:[0,110],capeSwing:[-70,70],wingSpread:[0,100],depthBlur:[0,22],trail:[0,100],trailLength:[0,120],trailAngle:[0,360],disperse:[0,100],disperseReach:[0,150],pitch:[-180,180],yaw:[-720,720],roll:[-360,360],rotation:[-360,360],perspective:[0,100],lensShift:[-40,40],
-   rimWidth:[0,40],rimSoft:[0,100],rimWrap:[0,100],shadow:[0,180],shadowDrop:[0,720],shadowShift:[-640,640],strokeSoft:[0,64],strokeOpacity:[0,100],exposure:[0,300],faceExposure:[15,200],contrast:[40,190],saturation:[0,300],glintAmount:[0,250],glintDetail:[0,100],glintWash:[0,100],trimLight:[0,100]});
+   rimWidth:[0,40],rimSoft:[0,100],rimWrap:[0,100],rimInner:[0,100],shadow:[0,180],shadowDrop:[0,720],shadowShift:[-640,640],strokeSoft:[0,64],strokeOpacity:[0,100],exposure:[0,300],faceExposure:[15,200],contrast:[40,190],saturation:[0,300],glintAmount:[0,250],glintDetail:[0,100],glintWash:[0,100],trimLight:[0,100]});
   if(a.hands)for(const side of ['right','left']){
    const h=a.hands[side];check(h&&range(h.scale,20,300)&&['x','y','z'].every(k=>range(h[k],-16,16)));
    check(['pitch','yaw','roll'].every(k=>range(h[k],-360,360))&&(h.shine==null||range(h.shine,0,250)));
+   if(h.crystal3d!=null)check(typeof h.crystal3d==='boolean');
+   if(h.crystalPhase!=null)check(range(h.crystalPhase,0,360));
+   if(h.cuboids!=null){check(a[side].startsWith('file-'));C.checkGeometry(h.cuboids)}
    if(h.tint!=null)check(color(h.tint));
    if(h.auto!=null)check(typeof h.auto==='boolean');
    limits(h,{brightness:[0,260],halo:[0,160],depth:[30,300],edgeLight:[0,100],facet:[-90,90],profileWidth:[40,150],shieldHeight:[45,140],crest:[70,240],twist:[-90,90],armWidth:[70,160],tip:[0,200]});
@@ -153,6 +163,7 @@ function validate(s){
    check((data.trimColor==='inherit'||material(data.trimColor))&&(!data.glint||['inherit','on','off'].includes(data.glint)));
   }
   for(const k of ['shield','shieldInk','glintColor','stroke','rimColor'])if(a[k])check(color(a[k]));
+  check(C.validOffsets(a.offsets));
   for(const [key,v] of Object.entries(a.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  }
  for(const l of [...s.labels,...s.fx]){
@@ -176,9 +187,21 @@ function validate(s){
     if(l.style!=null)check(Object.hasOwn(C.titleStyles,l.style)&&typeof l.style==='string');
     if(l.bottom!=null)check(color(l.bottom));limits(l,{depth:[0,24]});
    }
+   if(l.id==='atlas-model'){
+    check(typeof l.file==='string'&&l.file.startsWith('file-'));
+    C.checkGeometry(l.cuboids);
+    check(range(l.modelYaw,0,360)&&range(l.modelPitch,-90,90)&&range(l.modelRoll,-180,180));
+   }
+   if(l.lane!=null)check(['','left','right'].includes(l.lane));
+   if(l.id==='resource-icon'&&l.solid!=null){
+    check(typeof l.solid==='boolean');
+    if(l.blockCut!=null)check(C.isStageBlock(l)&&Object.hasOwn(C.blockCuts,l.blockCut));
+    limits(l,{modelYaw:[0,360],modelPitch:[-90,90],modelRoll:[-180,180]});
+   }
    if(l.id==='resource-icon')check(typeof l.resource==='string'&&C.resourcePattern.test(l.resource),'无效的物品图标');
    if(l.id==='platform'){
     check(C.platformBlocks.includes(l.block)&&typeof l.bind==='string');
+    if(l.file!=null)check(typeof l.file==='string'&&l.file.startsWith('file-'));
     for(const [k,n] of Object.entries(C.platformLimits))check(Number.isInteger(l[k])&&range(l[k],1,n));
     limits(l,{standU:[0,1],standV:[0,1],blockScale:[.001,5000]});
     check(range(l.azimuth,0,89)&&range(l.tilt,-65,75)&&range(l.convergence,0,70)&&range(l.brightness,20,190));
@@ -210,6 +233,8 @@ function validate(s){
   }
  }
  const b=s.background,c=s.army;
+ check(b.liveDepth==null&&C.validStage(b.view),'存档布景的机位或人物位置无效');
+ if(b.depthFile!=null)check(typeof b.depthFile==='string'&&b.depthFile.startsWith('file-')&&['scene','world'].includes(b.kind));
  check(['plate','scene','world','image','empty'].includes(b.kind)&&range(b.zoom,100,300)&&range(b.blur,0,40));
  limits(b,{detail:[0,100],night:[0,100],skyX:[-1280,2560],snow:[0,100]});
  if(b.skyColor!=null)check(color(b.skyColor));
@@ -221,6 +246,7 @@ function validate(s){
  else if(b.kind!=='empty')check(typeof b.file==='string'&&b.file.startsWith('file-'));
  check(c&&rect(c)&&Number.isInteger(c.rows)&&Number.isInteger(c.columns)&&range(c.rows,1,120)&&range(c.columns,1,180)&&range(c.size,8,C.maxCrowdSize)&&Object.hasOwn(C.poseById,c.pose));
  for(const pool of [c.skins,c.customSkins])if(pool)check(Array.isArray(pool)&&pool.length<=24&&pool.every(id=>typeof id==='string'));
+ check(C.validOffsets(c.offsets));
  if(c.angles)for(const [key,v] of Object.entries(c.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  for(const key of ['blockRows','blockCols'])if(c[key]!=null)check(Number.isInteger(c[key])&&range(c[key],1,180));
  if(c.shieldText!=null)check(typeof c.shieldText==='string'&&c.shieldText.length<=3);
@@ -304,7 +330,7 @@ C.restore=async data=>{
   const resolve=(obj,field)=>{if(remap.has(obj[field]))obj[field]=remap.get(obj[field])};
   for(const a of s.actors){for(const k of ['skin','cape','right','left'])resolve(a,k);for(const k in a.armor)resolve(a.armor,k)}
   for(const l of s.labels)resolve(l,'file');
-  resolve(s.background,'file');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');
+  resolve(s.background,'file');resolve(s.background,'depthFile');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');
   for(const key of ['skins','customSkins'])if(s.army[key])s.army[key]=s.army[key].map(id=>remap.get(id)||id);
   const version=Object.hasOwn(C.local.packs,data.pack)?data.pack:C.local.defaultVersion;
   if(data.custom){
@@ -382,5 +408,40 @@ C.writePersonalPose=async(id,data)=>{
   tx.onerror=tx.onabort=()=>reject(Error('无法更新动作库，请检查本机存储'));
  });
 };
+// Keep thumbnails and metadata separate from private PNGs. The two writes
+// share a transaction so a storage/quota failure cannot create a broken card.
+C.personalCatalog=kind=>{
+ check(['character','workshop'].includes(kind));
+ const key=(part,id='')=>{
+  check(typeof id==='string'&&/^[\w-]{0,52}$/.test(id));
+  return 'shelf-'+kind+'-'+part+'-v1:'+id;
+ };
+ return {
+  get:id=>stored(key('content',id)),
+  async list(){
+   const prefix=key('card'),db=await database();
+   return new Promise((resolve,reject)=>{
+    const tx=db.transaction('work'),cards=tx.objectStore('work').getAll(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+    tx.oncomplete=()=>resolve(cards.result.sort((a,b)=>b.time-a.time));
+    tx.onerror=tx.onabort=()=>reject(Error('未能读取本机收藏'));
+   });
+  },
+  async set(id,card,content){
+   check(id);const head=key('card',id),body=key('content',id),db=await database();
+   return new Promise((resolve,reject)=>{
+    const tx=db.transaction('work','readwrite'),s=tx.objectStore('work');
+    tx.oncomplete=()=>resolve();
+    tx.onerror=tx.onabort=()=>reject(Error('本机保存失败，请检查可用空间'));
+    try{
+     if(card){s.put({...card,id,time:Date.now()},head);s.put(content,body)}
+     else{s.delete(head);s.delete(body)}
+    }catch(e){tx.abort();reject(e)}
+   });
+  }
+ };
+};
+C.workshopFeed=value=>stored('workshop-public-feed-v1',value);
+C.validateScene=validate;
+C.imageReferences=references;
 C.skinHistory=value=>stored('player-skins',value);
 })();

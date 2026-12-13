@@ -61,6 +61,14 @@ C.shadowMap=(data,dir,scale)=>{
 };
 function lightSurface(q,light,actor){
  const {dir,tint,fill}=light,n=q.n,ld=dot(n,dir);
+ if(light.vanilla&&actor.stageBlock){
+  const scale=light.level*({top:1,bottom:.5,left:.6,right:.6}[q.name]||.8);
+  return {ambient:(light.blockTint||[1,1,1]).map(c=>scale*c),direct:[0,0,0],highlight:[0,0,0],ld:0};
+ }
+ if(q.interior){
+  const ambient=fill.map(t=>.55*light.ambient*(1-(1-t/255)*light.cool));
+  return {ambient,direct:[0,0,0],highlight:[0,0,0],ld:0};
+ }
  // A downward-facing skin surface sees little sky. Keep direct light
  // unchanged so an upward light can still illuminate the underside.
  const groundFacing=q.base||(!q.metal&&!q.prop&&q.name==='bottom')?clamp(-n[1]):0;
@@ -127,6 +135,8 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const tint=rgb(q.hand&&a.hands[q.hand].ownTint?a.hands[q.hand].tint:a.glintColor||'#8651ff'),power=q.glint?faceGain*(a.glintAmount??60)*.01*(q.hand?(a.hands[q.hand].shine??100)*.01:1):0,phase=(a.glintPhase||0)*.01;
  const lut=power&&glossMap(C.tex?.('misc/enchanted_glint_'+(q.prop?'item':'armor'))||C.tex?.('misc/enchanted_glint_entity'));
  const faceLight=q.head&&!q.metal&&q.name==='front'?(a.faceExposure??100)*.01:1;
+ // Selected skin texels participate in the same depth pass as the face.
+ const eye=emission&&a.eyeLit&&q.base&&q.head&&q.name==='front'&&!q.metal?rgb(a.eyeInk):null;
  const strength=faceLight*(q.side?.76:1)*(a.exposure??100)/100*(q.hand?(a.hands[q.hand].brightness??100)*.01:1);
  const sat=(a.saturation??100)/100,contrast=(a.contrast??100)/100;
  const enamel=q.metal&&!q.prop&&power?(a.glintWash||0)*power*.009*
@@ -262,7 +272,11 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     buf[target+ch]=buf[target+ch]*(1-opacity)+opacity*val;
    }
    buf[target+3]=Math.max(buf[target+3],alpha);zBuf[k]=z;
-   if(emission)emission[k]=q.luminous?3:tip&&along<.14?0:owner;
+   if(emission){
+    const lit=eye&&Math.floor(t*8)===a.eyeRow-1&&((s>=.125&&s<.375)||(s>=.625&&s<.875));
+    emission[k]=lit?4:q.luminous?3:tip&&along<.14?0:owner;
+    if(lit)for(let ch=0;ch<3;ch++)buf[target+ch]=Math.max(buf[target+ch],eye[ch]*Math.min(1,a.eyeGlow*.012));
+   }
    if(q.contact&&alpha>=64&&j>=q.contact.bottom)q.contact.bottom=j+1;
   }
  }
@@ -286,10 +300,32 @@ C.ambientOcclusion=(buf,z,w,h,sc,power)=>{
  }
 };
 
+// A narrow slit can still let the background through both cutouts in
+// a helmet. Keep those pixels transparent. Suppress only their light
+// contribution, bounded by the projected helmet and scaled in model units.
+function visorGaps(buf,w,sc,[l,t,r,b]){
+ if(r<=l||b<=t)return null;
+ const span=r-l,mask=new Uint8Array(span*(b-t)),width=Math.max(1,Math.ceil(sc*1.28));
+ const scan=(x,y,n,step,inc)=>{
+  let start=-1;
+  for(let i=0,k=y*w+x,j=(y-t)*span+x-l;i<n;i++,k+=step,j+=inc){
+   if(buf[4*k+3]<64)continue;
+   if(start>=0&&i-start<=width+1)for(let d=1;d<i-start;d++)mask[j-inc*d]=1;
+   start=i;
+  }
+ };
+ for(let y=t;y<b;y++)scan(l,y,span,1,1);
+ for(let x=l;x<r;x++)scan(x,t,b-t,w,span);
+ return k=>{
+  const x=k%w,y=(k/w)|0;
+  return x>=l&&x<r&&y>=t&&y<b&&mask[(y-t)*span+x-l];
+ };
+}
 // Scatter edge light into the subject along the direction of the lamp.
 // The previous scan line is sufficient. No full-size blur, alpha expansion
-// or extra raster per actor. Depth steps start a weaker internal highlight.
-function wrapLight(buf,z,w,h,sc,dx,dy,tint,power){
+// or extra raster per actor. A depth step inside the silhouette (helmet
+// opening, chin, collar) is an occlusion boundary, not a light source.
+function wrapLight(buf,z,w,h,sc,dx,dy,tint,power,inner,gap){
  const row=Math.abs(dy)>=Math.abs(dx),count=row?h:w,span=row?w:h;
  const main=row?dy:dx,minor=row?dx:dy,sign=main<0?-1:1;
  const slope=minor/Math.max(.001,Math.abs(main)),step=slope<0?-1:1,mix=Math.min(1,Math.abs(slope));
@@ -303,8 +339,8 @@ function wrapLight(buf,z,w,h,sc,dx,dy,tint,power){
    const adjacent=j+step,prev=k+offset;
    const a=line===0?Infinity:z[k]-z[prev];
    const b=line===0||adjacent<0||adjacent>=span?Infinity:z[k]-z[prev+step*walk];
-   const u=a===Infinity?1:a>2.4?.39:a< -2.4?0:before[j]*decay;
-   const v=b===Infinity?1:b>2.4?.39:b< -2.4?0:before[adjacent]*decay;
+   const u=a===Infinity?(line&&gap?.(prev)?0:1):a>2.4?inner*.39:a< -2.4?0:before[j]*decay;
+   const v=b===Infinity?(line&&adjacent>=0&&adjacent<span&&gap?.(prev+step*walk)?0:1):b>2.4?inner*.39:b< -2.4?0:before[adjacent]*decay;
    const wrap=next[j]=u+(v-u)*mix;
    if(wrap<.002)continue;
    for(let ch=0;ch<3;ch++){
@@ -315,17 +351,19 @@ function wrapLight(buf,z,w,h,sc,dx,dy,tint,power){
   const tmp=before;before=next;next=tmp;
  }
 }
-C.lightRim=(buf,z,w,h,sc,a,light)=>{
+C.lightRim=(buf,z,w,h,sc,a,light,bounds)=>{
  const power=a.rim*.01,r=(a.rimWidth??4)*sc/17;
  if((!power||r<=0)&&!a.rimWrap)return;
+ const gap=bounds?visorGaps(buf,w,sc,bounds):null;
+ const inner=clamp((a.rimInner??0)*.01);
  const tint=a.rimTint?rgb(a.rimColor):light.tint;
  const [lx,ly]=light.dir,dir=a.rimSide;
  let u=dir==='left'?-1:dir==='right'?1:lx,v=dir==='left'||dir==='right'?.28:ly;
  const length=Math.hypot(u,v)||1;u/=length;v/=length;
  if(a.rimWrap>0){
   if(dir==='all'){
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])wrapLight(buf,z,w,h,sc,dx,dy,tint,a.rimWrap*.006);
-  }else wrapLight(buf,z,w,h,sc,u,v?-v:u?0:-1,tint,a.rimWrap*.01);
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])wrapLight(buf,z,w,h,sc,dx,dy,tint,a.rimWrap*.006,inner,gap);
+  }else wrapLight(buf,z,w,h,sc,u,v?-v:u?0:-1,tint,a.rimWrap*.01,inner,gap);
  }
  if(!power||r<=0)return;
  const softness=(a.rimSoft??55)/100;
@@ -342,9 +380,9 @@ C.lightRim=(buf,z,w,h,sc,a,light)=>{
   let strong=0;
   for(let n=0;n<offsets.length;n++){
    const V=offsets[n],x=i+V[0],y=j+V[1],idx=y*w+x;
-   const edge=x<0||x>=w||y<0||y>=h||buf[idx*4+3]<64;
-   if(edge||z[k]-z[idx]>2.9){
-    strong=Math.max(strong,V[2]*(edge?1:.44));
+   const edge=x<0||x>=w||y<0||y>=h||(buf[idx*4+3]<64&&!gap?.(idx));
+   if(edge||(inner>0&&buf[idx*4+3]>=64&&z[k]-z[idx]>2.9)){
+    strong=Math.max(strong,V[2]*(edge?1:.44*inner));
     if(strong>=.7)break;
    }
   }

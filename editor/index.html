@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -26,7 +26,10 @@
 <script defer src="assets/plates-4.js"></script>
 <script defer src="assets/plates-5.js"></script>
 <script defer src="assets/cards.js"></script>
+<script defer src="assets/studies.js"></script>
+<script defer src="voxel-models.js"></script>
 <script defer src="packs.js"></script>
+<script defer src="sky.js"></script>
 <script defer src="volume.js"></script>
 <script defer src="scenery.js"></script>
 <script defer src="world-import.js"></script>
@@ -43,6 +46,7 @@
 <script defer src="staging.js"></script>
 <script defer src="night.js"></script>
 <script defer src="duel.js"></script>
+<script defer src="scene-stage.js"></script>
 <script defer src="compose.js"></script>
 <script defer src="cast.js"></script>
 <script defer src="templates.js"></script>
@@ -50,7 +54,11 @@
 <script defer src="player-skins.js"></script>
 <script defer src="panels.js"></script>
 <script defer src="capes.js"></script>
+<script defer src="flight-keys.js"></script>
 <script defer src="flight.js"></script>
+<script defer src="finder-stage.js"></script>
+<script defer src="scene-light.js"></script>
+<script defer src="workspace.js"></script>
 <script defer src="viewfinder.js"></script>
 <script defer src="dialogs.js"></script>
 <script defer src="masks.js"></script>
@@ -63,27 +71,37 @@
 <script defer src="variants.js"></script>
 <script defer src="pose-library.js"></script>
 <script defer src="model-controls.js"></script>
+<script defer src="mod-import.js"></script>
+<script defer src="mod-library.js"></script>
 <script defer src="library.js"></script>
 <script defer src="assets/ideas.js"></script>
 <script defer src="ideas.js"></script>
 <script defer src="pen.js"></script>
 <script defer src="advanced.js"></script>
+<script defer src="pose-viewport.js"></script>
+<script defer src="pose-studio.js"></script>
+<script defer src="characters.js"></script>
+<script defer src="workshop-data.js"></script>
+<script defer src="workshop-use.js"></script>
+<script defer src="workshop-ui.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
  <div class="brand"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></div>
  <nav class="tabs" aria-label="工作区">
-  <button data-action="templates" aria-current="page" title="免费测试版"><i data-icon="image"></i>视频封面<span class="beta">测试版</span></button>
-  <button data-action="skin"><i data-icon="user"></i>皮肤</button>
+  <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布<span class="beta">测试版</span></button>
+  <button data-action="space" title="在 3D 画布放置角色，调整镜头和光影"><i data-icon="box"></i>3D 布景</button>
+  <button data-action="pose-studio" title="单独打开角色编排窗口"><i data-icon="user"></i>动作编排</button>
   <button data-action="pack"><i data-icon="paint"></i>材质包</button>
   <button data-action="vault"><i data-icon="box"></i>素材库</button>
+  <button data-action="workshop"><i data-icon="users"></i>创意工坊</button>
  </nav>
  <div class="fill"></div>
  <span class="localflag">免费开源</span><button data-action="update" class="flat update-check"><i data-icon="redo"></i>检查更新</button>
  <button class="icon" title="使用说明" data-action="help" aria-label="使用说明"><i data-icon="info"></i></button>
 </header>
 <div id="command">
- <button class="flat" data-action="templates"><i data-icon="folder"></i> <span>视频封面</span></button>
+ <button class="flat" data-action="new-document" title="新建工程或选择布局"><i data-icon="plus"></i> <span>新建工程</span></button>
  <i data-icon="next"></i>
  <button id="title" class="flat" data-action="rename" title="重命名封面">新建封面</button>
  <span id="saved" aria-live="polite">正在打开</span>
@@ -154,6 +172,7 @@
  </aside>
 </main>
 <div id="mobile"><button data-action="library">素材选择</button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button></div>
+<main id="space-editor" hidden aria-label="3D 布景编辑器"></main>
 <dialog id="modal" aria-labelledby="modal-name"><div class="cap"><strong id="modal-name"></strong><span class="fill"></span><button data-action="close" class="icon" aria-label="关闭"><i data-icon="close"></i></button></div>
 <div class="scroll" id="modal-body"></div><div id="modal-actions"></div></dialog>
 <div id="toast" role="status" hidden></div>

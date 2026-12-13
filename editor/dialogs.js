@@ -11,6 +11,9 @@ A.toast=(message,warn=false)=>{
 };
 A.warn=issue=>{
  const msg=typeof issue==='string'?issue:issue.message||'操作没有完成，请重试';
+ if(A.space&&$('find-status')){
+  $('find-status').textContent=msg;A.toast(msg,true);return;
+ }
  if($('modal').open){
   let note=$('dialog-error');
   if(!note){note=document.createElement('p');note.id='dialog-error';note.className='error';note.role='alert';$('modal-body').append(note)}
@@ -25,13 +28,13 @@ function disposePanel(){
  const dispose=A.disposePanel;A.disposePanel=null;dispose?.();
 }
 A.modal=(title,body,buttons='',width=450)=>{
- disposePanel();A.stopFinder();const m=$('modal');
+ disposePanel();A.stopFinder(!!A.space);const m=$('modal');
  m.style.width=width+'px';$('modal-name').textContent=title;$('modal-body').innerHTML=body;$('modal-body').scrollTop=0;
  $('modal-actions').innerHTML=buttons;
  if(!m.open)m.showModal();
  A.previews(m);
 };
-A.close=()=>{disposePanel();A.stopFinder();$('modal').close();$('modal-body').replaceChildren();$('modal-actions').replaceChildren()};
+A.close=()=>{disposePanel();A.stopFinder($('modal').open&&!!A.space);$('modal').close();$('modal-body').replaceChildren();$('modal-actions').replaceChildren()};
 $('modal').addEventListener('cancel',e=>{e.preventDefault();A.close()});
 $('modal').addEventListener('click',e=>{if(e.target!==$('modal'))return;const r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)A.close()});
 A.pick=(accept,run,opts={})=>{
@@ -184,7 +187,7 @@ A.parseProjectFile=async file=>{
 };
 const openFile=async file=>restore(await A.parseProjectFile(file));
 function project(){
- A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'')+section('本机草稿')+
+ A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
   note('调整会自动保存在本机。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
@@ -292,26 +295,21 @@ document.addEventListener('drop',e=>{
  dropZone.classList.remove('drop-target');
  if(!e.dataTransfer.types.includes('Files'))return;
  e.preventDefault();
- if(!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
+ if(A.space||!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  const files=Array.from(e.dataTransfer.files),first=files[0];
  if(files.length===1&&/\.athumb$/i.test(first.name)){
   if(!$('modal').open)openFile(first).catch(A.warn);
   return;
  }
- if((files.length&&files.every(f=>/\.mca$/i.test(f.name)))||(files.length===1&&/\.(zip|litematic|nbt|schem)$/i.test(first.name))){
+ if(!$('modal').open&&files.length===1&&/\.jar$/i.test(first.name)){
+  A.openMod(first).catch(A.warn);return;
+ }
+ if(files.length===1&&/\.zip$/i.test(first.name)){
   A.readWorld(files).catch(A.warn);return;
  }
- const item=e.dataTransfer.items?.[0];
- if(item?.getAsFileSystemHandle&&(!first||!pictures.split(',').includes(first.type))){
-  // A dropped directory is already a user grant. Capture it synchronously
-  // during drop, before the browser clears the data transfer.
-  const from=$('world-load-size');
-  item.getAsFileSystemHandle().then(handle=>{
-   if($('world-load-size')!==from||!$('busy').hidden||$('modal').open&&!from)return;
-   if(handle?.kind==='directory')return A.readWorld(handle);
-   throw Error('请拖入 Java 版世界文件夹、ZIP、.mca、建筑蓝图或图片。');
-  }).catch(A.warn);
-  return;
+ if($('world-load-size')||!first||!pictures.split(',').includes(first.type)){
+  if(!$('world-load-size'))A.worldIntro();
+  A.warn('请拖入一个存档 ZIP。文件夹需要先压缩成 ZIP 再导入。');return;
  }
  offerPicture(first).catch(A.warn);
 });

@@ -52,6 +52,8 @@ async function getBytes(url,max,segment){
   const r=await fetch(url,{headers,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
   check((r.status===200||r.status===206)&&r.body,'下载服务暂不可用');
   const whole=segment&&r.status===200;
+  // Never fetch several whole archives on a server ignoring Range.
+  if(whole&&segment.optional){await r.body.cancel();throw Error('无法分段读取资源')}
   const limit=whole?segment.size:max;
   check(Number(r.headers.get('content-length'))<=limit,'文件过大');
   const reader=r.body.getReader(),out=new Uint8Array(limit);
@@ -98,7 +100,7 @@ vanilla.textureKey=key=>{
 function keyFor(name){
  if(!name.startsWith(prefix)||!name.endsWith('.png'))return null;
  const key=vanilla.textureKey(name.slice(prefix.length,-4));
- if(C.mobTiles?.has(key))return key;
+ if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|celestial\/(?:sun|moon\/[a-z_]+))$/.test(key))return key;
  if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
  return /^(?:block|item|gui\/sprites\/hud(?:\/heart)?|entity\/(?:equipment\/humanoid(?:_leggings)?|player\/(?:wide|slim)|shield)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?)|mob_effect|particle)\/[a-z0-9_]+$/.test(key)?key:null;
 }
@@ -139,13 +141,68 @@ vanilla.load=async version=>{
  const job=verified(meta.hash,()=>getBytes(url,meta.end-meta.start,meta)).then(b=>unpack(b,version)).finally(()=>jobs.delete(version));
  jobs.set(version,job);return job;
 };
+// Model metadata has a separate cache. A missing or outdated entry must not
+// invalidate previously cached textures or stall a 2D-only editing session.
+const blockJobs=new Map(),blockRules=new Map();
+function readModels(ranges,meta){
+ const rules={states:new Map(),models:new Map()};
+ const decode=new TextDecoder();
+ for(const [i,bytes] of ranges.entries()){
+  let count=0,failure;
+  const u=new fflate.Unzip(file=>{
+   const id=/^assets\/minecraft\/(blockstates|models\/block)\/([a-z0-9_]+)\.json$/.exec(file.name);
+   if(!id)return;
+   const table=id[1]==='blockstates'?rules.states:rules.models;
+   const parts=[];
+   file.ondata=(err,chunk,final)=>{
+    if(err){failure=err;return}
+    parts.push(chunk);
+    if(!final)return;
+    const data=new Uint8Array(parts.reduce((t,b)=>t+b.length,0));
+    let off=0;for(const b of parts){data.set(b,off);off+=b.length}
+    table.set(id[2],decode.decode(data));count++;
+   };
+   file.start();
+  });
+  u.register(fflate.UnzipInflate);
+  for(let k=0;k<bytes.length;k+=32768)u.push(bytes.subarray(k,k+32768),k+32768>=bytes.length);
+  if(failure)throw failure;
+  check(count===meta.models[i].count,'原版方块信息不完整');
+ }
+ return rules;
+}
+vanilla.models=version=>blockRules.get(version);
+vanilla.prepareModels=(version,file)=>{
+ if(blockRules.has(version))return Promise.resolve(blockRules.get(version));
+ if(blockJobs.has(version)&&!file)return blockJobs.get(version);
+ const meta=index[version];if(!meta?.models)return Promise.resolve(null);
+ const url='https://piston-data.mojang.com/v1/objects/'+meta.object+'/client.jar';
+ const run=Promise.all(meta.models.map(async p=>{
+  if(file){
+   const bytes=new Uint8Array(await file.slice(p.start,p.end).arrayBuffer());
+   check(await hashOK(bytes,p.hash),'无法校验客户端方块信息');
+   await store(p.hash,bytes);return bytes;
+  }
+  return verified(p.hash,()=>getBytes(url,p.end-p.start,{...p,optional:true}));
+ })).then(ranges=>{
+  const rules=readModels(ranges,meta);blockRules.set(version,rules);return rules;
+ }).catch(()=>null);
+ blockJobs.set(version,run);return run;
+};
+// Reuse only downloads started with the pack, never derive a request
+// URL, a filename or download timing from an imported save's contents.
+vanilla.readyModels=async version=>{
+ if(blockRules.has(version))return blockRules.get(version);
+ if(!blockJobs.has(version))return null;
+ return Promise.race([blockJobs.get(version),new Promise(r=>setTimeout(()=>r(null),650))]);
+};
 vanilla.importClient=async file=>{
  for(const ver of versions){
   const meta=index[ver];
   if(file.size!==meta.size)continue;
   const bytes=new Uint8Array(await file.slice(meta.start,meta.end).arrayBuffer());
   if(!await hashOK(bytes,meta.hash))continue;
-  unpack(bytes,ver);await store(meta.hash,bytes);return ver;
+  unpack(bytes,ver);await Promise.all([store(meta.hash,bytes),vanilla.prepareModels(ver,file)]);return ver;
  }
  throw Error('请选择原版 Java 客户端 26.2、26.3 或 1.21.11 的 JAR 文件。');
 };

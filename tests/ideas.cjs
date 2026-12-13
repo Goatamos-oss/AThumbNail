@@ -10,12 +10,13 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('F001');await click('ideas');
  const matches=text=>p.waitForFunction(n=>document.getElementById('idea-count').textContent===n+' 张',text);
  await matches(1814);assert.equal(downloads.length,0);
+ await p.waitForFunction(()=>document.querySelector('#idea-detail .idea-render img')?.naturalWidth===640);
  assert.ok(await p.locator('#idea-detail a').getAttribute('href').then(s=>s.endsWith('aVerKM-ZFy4')));
- assert.equal(await p.locator('#idea-use').count(),0);
+ assert.equal(await p.locator('#idea-use').count(),1);
  await p.click('#idea-fav');await p.click('#idea-modes [data-mode="stars"]');await matches(1);
  await p.click('#idea-modes [data-mode="new"]');await matches(539);
  await shot(p,'idea-palettes');
- await p.click('#idea-modes [data-mode="editable"]');await matches(50);
+ await p.click('#idea-modes [data-mode="editable"]');await matches(52);
  await p.click('#idea-modes [data-mode="all"]');
  if(available.length===7){
   await p.evaluate(async rows=>{
@@ -26,6 +27,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   await p.waitForFunction(()=>document.querySelector('#idea-detail img')?.naturalWidth===1280);
   await p.waitForFunction(()=>document.querySelector('[data-picture="RA002"]')?.innerText.includes('校验不符'));
   assert.equal(downloads.length,0);
+  assert.ok(await p.evaluate(()=>C.linkedOriginal('DO017')?.size>1000&&!C.linkedOriginal('RA002')));
  }
  await p.fill('#idea-q','F056');await matches(1);await p.click('#idea-type');
  assert.ok(await p.locator('#vault-grid [data-asset-id="forward"]').count());

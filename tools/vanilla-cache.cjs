@@ -15,8 +15,10 @@ for(const [,,id,hash=id] of window.JavaCapes)
  files.set('https://textures.minecraft.net/texture/'+id,{hash,local:path.join('official-capes',id+'.png')});
 const matches=(bytes,hash)=>createHash('sha256').update(bytes).digest('hex')===hash.padStart(64,'0');
 async function resources(route){
- const req=route.request(),file=files.get(req.url());
+ const req=route.request();let file=files.get(req.url());
  if(!file)return route.abort();
+ const segment=file.models?.find(p=>req.headers().range==='bytes='+p.start+'-'+(p.end-1));
+ if(segment)file={...file,...segment};
  const {start,end,size,hash,local}=file,partial=start!=null;
  if(req.method()!=='GET'||(partial&&req.headers().range!=='bytes='+start+'-'+(end-1)))return route.abort();
  const dest=path.join(cache,hash),src=process.env.ATHUMBNAIL_RESOURCES&&path.join(process.env.ATHUMBNAIL_RESOURCES,local);

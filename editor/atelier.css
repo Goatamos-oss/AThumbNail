@@ -57,3 +57,44 @@ label[for=pen-feather]{margin-top:15px;font-size:12px}
  .atelier-help{font-size:11px;max-width:calc(100% - 220px)}
  #command>#saved{display:none}
 }
+.rig-open{margin-bottom:7px;color:#d4f9f1;background:#1c3d43;border-color:#377979}
+.rig-editor{grid-template-columns:minmax(0,1fr) clamp(269px,23vw,314px)}
+#rig-stage{background:radial-gradient(ellipse at 50% 42%,#2c4056,#1c2838 49%,#101721 92%)}
+.rig-readout{display:grid;gap:3px;pointer-events:none;position:absolute;left:15px;top:15px;background:#0b142097;border:1px solid #afbfff21;border-radius:8px;padding:8px 12px;color:#b0bdcf;font-size:11px;font-variant-numeric:tabular-nums}
+.rig-readout b{font-weight:600;color:white;font-size:13px}
+.rig-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.rig-parts button.rig-shifted::after{content:"";border-radius:50%;width:5px;height:5px;background:#ffdb92}
+.rig-mode{margin:5px 0 7px}
+#rig-mode-hint{min-height:34px}
+.rig-parts button{padding:4px;font-size:12px;min-height:29px}
+.rig-axis{--axis:#ff8c99;display:flex;align-items:center;gap:7px;padding:5px 0;border-radius:5px}
+.rig-axis[data-axis="1"]{--axis:#70e2bc}
+.rig-axis[data-axis="2"]{--axis:#83b2ff}
+.rig-axis label{display:flex;align-items:center;font-size:12px;gap:6px;white-space:nowrap}
+.rig-axis b{display:inline-block;font:700 11px/20px "Segoe UI";width:20px;text-align:center;border-radius:4px;color:var(--axis);background:#141820}
+.rig-axis.is-axis b{background:var(--axis);color:#11192b}
+.rig-axis input[type=number]{width:58px;min-width:58px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;padding:5px 6px}
+.rig-axis input[type=range]{min-width:48px;margin:0}
+.rig-axis input::-webkit-slider-thumb{border-color:var(--axis)}
+.rig-axis input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--axis) var(--pct,50%),#485467 var(--pct,50%))}
+.rig-editor .atelier-check{margin:5px 0}
+.rig-editor #rig-name{padding:7px 9px}
+#rig-result.saved{color:var(--green)}
+#rig-presets{max-width:100%;text-overflow:ellipsis}
+@media(max-width:1010px){.rig-editor{grid-template-columns:minmax(0,1fr) 254px}.rig-readout{top:8px;left:8px}}
+@media(max-height:760px){.rig-editor .atelier-actions{margin:4px 0}.rig-parts{margin:6px 0}.rig-axis{padding:2px 0}.rig-editor .atelier-section{margin-top:8px;padding-top:6px}}
+.closet,.closet-save{display:grid;gap:14px}
+.closet-head,.closet-info{display:flex;align-items:center;gap:9px}
+.closet-head input{width:min(330px,56%)}
+.closet-info select{width:auto}
+.closet-info strong{max-width:24%}
+.closet-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));align-content:start;min-height:min(42vh,320px);max-height:52vh;overflow:auto}
+.closet-card{height:auto;display:grid;gap:5px;text-align:left;grid-template-columns:minmax(0,1fr);padding:8px;border-radius:10px;white-space:normal}
+.closet-card[aria-pressed=true]{border-color:#8baeff;background:#273752;box-shadow:inset 0 0 0 1px #8baeff}
+.closet-card small,.closet-info{color:#b2bfd5}
+.closet-image{display:block;width:100%;border-radius:6px;background:radial-gradient(ellipse at 50% 80%,#435575,#141927)}
+.closet-empty{grid-column:1/-1;align-self:center;text-align:center;padding:12vh 10px;color:#aabbd1}
+.closet-empty b{display:block;font-size:16px;color:white;margin-bottom:10px}
+.closet-save{grid-template-columns:37% 1fr;align-items:center;gap:18px}
+.closet-save p{line-height:1.65}
+.closet-save label{margin-bottom:12px}

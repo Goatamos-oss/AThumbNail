@@ -45,6 +45,18 @@ const pts = [
  ['salute','展示','庆祝胜利',[-3,7,1],[-7,-11,-1],[-27,0,-154],[7,0,16],[],[],-14]
 ];
 C.joints={body:'躯干',head:'头部',ra:'右臂',la:'左臂',rl:'右腿',ll:'左腿'};
+// Offsets are relative to the parent bone, in skin pixels. Sparse maps
+// keep existing actor documents and shared poses valid without migration.
+C.moveLimit=24;
+C.validOffsets=values=>values===undefined||!!values&&typeof values==='object'&&!Array.isArray(values)&&
+ Object.entries(values).every(([id,v])=>Object.hasOwn(C.joints,id)&&Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=C.moveLimit));
+C.jointOffset=(a,key)=>a.offsets?.[key]||[0,0,0];
+C.setJointOffset=(a,key,v)=>{
+ if(!Object.hasOwn(C.joints,key))return;
+ const values=v.map(n=>Math.round(C.clamp(n,-C.moveLimit,C.moveLimit)*100)/100);
+ if(values.some(n=>n!==0))(a.offsets??={})[key]=values;
+ else if(a.offsets)delete a.offsets[key];
+};
 C.poses=pts.map(([id,group,name,...rest])=>{
  const yaw=(rest.pop()+360)%360;
  const angles=Object.fromEntries(Object.keys(C.joints).map((key,i)=>[key,rest[i].length?rest[i]:[0,0,0]]));
@@ -75,7 +87,7 @@ C.ensureActor=a=>{
  const hand={scale:a.itemScale??100,pitch:a.itemAngle||0};
  a.hands={right:C.handSettings({...hand,...a.hands?.right}),left:C.handSettings({...hand,...a.hands?.left})};
  a.trims=Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,{trim:'inherit',trimColor:'inherit',glint:'inherit',...a.trims?.[k]}]));
- const defaults={headScale:100,uniform:false,uniformColor:'#f1f0f7',brim:0,brimHeight:4.6,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
+ const defaults={headScale:100,eyeLit:false,eyeRow:5,eyeGlow:94,eyeInk:'#7ddfff',uniform:false,uniformColor:'#f1f0f7',brim:0,brimHeight:4.6,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimInner:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
   shieldText:'MC',glintFaces:'all',glintDetail:100,stroke:'#ffffff',strokeOpacity:100,strokeSoft:0,glintColor:'#8651ff',glintAmount:60,glintPhase:20,glintWash:0,trimLight:0,
   exposure:100,faceExposure:100,contrast:100,saturation:100,shadow:100,shadowDrop:0,shadowShift:0,shieldPattern:a.shield?'plain':'vanilla',shieldInk:'#f2eeff'};
  for(const [k,v] of Object.entries(defaults))a[k]??=v;
@@ -96,12 +108,13 @@ C.mirrorActor=a=>{
 };
 C.plantFeet=a=>{
  if(C.poseById[a.pose]?.recumbent)C.changePose(a,'calm',true);
+ if(a.offsets){delete a.offsets.rl;delete a.offsets.ll}
  a.angles.rl=[0,0,0];a.angles.ll=[0,0,0];
  a.angles.body=[0,C.actorAngles(a).body[1],0];a.roll=0;
 };
 C.changePose=(actor,id,angle=false)=>{
  const p=C.poseById[id];if(!p)return;
- actor.pose=p.id;actor.angles={};
+ actor.pose=p.id;actor.angles={};actor.offsets=structuredClone(p.offsets||{});
  if(angle&&!actor.keepView){
   const sign=actor.mirror?-1:1;
   actor.yaw=C.turn(sign*p.yaw);actor.roll=sign*(p.shot?.roll||0);
