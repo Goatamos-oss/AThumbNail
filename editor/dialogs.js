@@ -45,18 +45,22 @@ A.pick=(accept,run,opts={})=>{
  };
  input.click();
 };
+const activePlayer=()=>A.space?A.space.draft.actors.find(a=>a.id===A.space.staging.id()):A.actor();
 function itemPicker(key){
+ if(!activePlayer())return A.toast('先选中玩家。');
  pickerRole=key;
  A.modal(key==='right'?'右手持有':'左手持有',search('搜中文名或物品 ID，例如 钻石','', 'item-q')+
-  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+btn('local-models','本地模型','box',key)+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
+  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+(A.space?btn('mod-library','导入模组模型','box'):btn('import-item','导入 PNG','export',key)+btn('local-models','本地模型','box',key))+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
 }
 function updateItems(){
  const query=$('item-q').value.toLowerCase().trim(),fav=C.defaultItems.map(k=>'item/'+k);
  const items=[...new Set([...fav.filter(k=>C.texSrc(k)||k==='item/shield'),...C.paletteItems])].filter(k=>(k+' '+C.resourceName(k)).toLowerCase().includes(query));
- const current=A.actor()?.[pickerRole],wrapper=$('item-choice');
+ const actor=activePlayer(),gem='紫晶重锤',wrapper=$('item-choice');
+ const current=actor?.[pickerRole]==='item/mace'&&actor.hands[pickerRole].amethyst3d?'amethyst':actor?.[pickerRole];
+ if((gem+' amethyst mace 立体模型').includes(query))items.splice(query?0:2,0,'amethyst');
  wrapper.innerHTML=section(query?'找到 '+items.length+' 件':'常用物品优先 · '+items.length+' 件')+
-  `<div class="tilegrid items">${items.slice(0,itemMax).map(k=>card('choose-item',k,thumb('item',k,64,64),C.resourceName(k),current===k)).join('')}</div>`+
+  `<div class="tilegrid items">${items.slice(0,itemMax).map(k=>card('choose-item',k,thumb('item',k,64,64),k==='amethyst'?gem:C.resourceName(k),current===k)).join('')}</div>`+
   (items.length>itemMax?btn('more-items','显示更多','down','','wide'):'');
  A.previews(wrapper);
 }
@@ -99,14 +103,16 @@ async function switchPack(version,custom=null){
   const b=A.s.background;
   if(b.kind==='scene'){
    const newImg=await A.rasterScene(b.scene,b.view);
-   await A.setBackground(newImg,{...b,kind:'scene'},true,before);
+   const depthFile=newImg.depth?await C.saveDepth(newImg):b.depthFile;
+   await A.setBackground(newImg,{...b,depthFile,kind:'scene'},true,before);
   }else if(b.kind==='world'&&A.worldData&&A.worldData.file===b.file){
    const {data}=A.worldData;
    await C.prepareVolume(data.world);
    const worker=C.makeRayWorker();
    try{
-    const image=await worker.render(data.world,b.view.cam,b.view.width||1920,b.view.light);
-    const next=await A.setBackground(image,{...b},true,before);A.worldData.file=next.file;A.worldData.frames.add(next.file);
+    const image=await worker.render(data.world,b.view.cam,b.view.width||1920,{...b.view.light,captureDepth:!!b.view.stage?.length});
+    const depthFile=image.depth?await C.saveDepth(image):b.depthFile;
+    const next=await A.setBackground(image,{...b,depthFile},true,before);A.worldData.file=next.file;A.worldData.frames.add(next.file);
    }finally{worker.stop()}
   }else A.commitPack(before);
   A.toast('材质已切换 · '+(custom?.name||version));
@@ -354,9 +360,18 @@ A.dialogActions={
  'rename-ok':()=>{const name=cleanText($('doc-name').value);if(!name)throw Error('请输入名称');A.close();A.change(()=>A.s.name=name)},
  hand:key=>{itemMax=64;itemPicker(key)},
  'choose-item':async key=>{
-  const a=A.actor(),side=pickerRole;
-  await C.prepareItems([key]);A.hand=side;
-  A.close();A.change(()=>{if(a[side]!==key)C.equipHand(a,side,key)},false);
+  const scene=A.space,a=activePlayer(),side=pickerRole,gem=key==='amethyst',panel=$('item-choice');
+  if(!a||!panel)return;
+  if(gem)key='item/mace';
+  await C.prepareItems([key]);
+  if(!panel.isConnected||scene!==A.space||a!==activePlayer())return;
+  const apply=()=>{
+   if(a[side]!==key)C.equipHand(a,side,key);
+   if(key==='item/mace')a.hands[side].amethyst3d=gem;
+  };
+  A.close();
+  if(scene){scene.history.flush();apply();scene.staging.update();scene.history.flush()}
+  else{A.hand=side;A.change(apply,false)}
  },
  'more-items':()=>{itemMax+=88;updateItems()},
  'import-item':key=>{
@@ -411,8 +426,9 @@ A.dialogActions={
   A.modal('选择脚底位置',note(p.hint)+`<div style="position:relative;margin-top:14px"><img src="${A.photoPath(p)}" style="width:100%;display:block;border-radius:7px" alt="${p.name}">${p.stands.map(([x,y],i)=>`<button class="primary" data-action="put" data-val="${i}" style="position:absolute;left:${x/12.8}%;top:${y/7.2}%;transform:translate(-50%,-84%);border-radius:50%;width:32px;height:32px">${i+1}</button>`).join('')}</div>`,btn('close','取消'),648);
  },
  help:()=>A.modal('AThumbNail · 免费测试版',
-  section('选模板')+note('在左侧点分类，选一张封面。从底部选择要改的图层。点「初始模板」能对照修改前后的画面。')+
-  section('换背景')+note('选择内置建筑重新取景，或导入存档、蓝图和自己的图片。替换背景会保留已有的图层位置。')+
+  section('找功能 · Ctrl+K')+note('两个工作区都能搜索。试着输入「分离手臂」「半砖」或「换天」，按 ↑ ↓ 选择，回车打开。')+
+  section('选模板')+note('在左侧按分类选封面，在底部点选要改的图层。点「原封面」可以对比参考图。')+
+  section('换背景')+note('可导入图片，或在 3D 布景中打开内置场景、Java 存档 ZIP。先点方块放人物，再取景、调光和天空。回到 2D 后可以从「重新取景」继续改。')+
   section('人物和装备')+note('上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。')+
   section('调光与导出')+note('选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。')+
   note('AThumbNail 是独立开源项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),

@@ -176,7 +176,42 @@
  $('preview').addEventListener('keydown',ev=>{
   if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();preview(current+(ev.key==='ArrowRight'?1:-1))}
  });
- $('zoom').onclick=()=>$('full').showModal();
+ const guides={
+  editor:['在底部选图层，角色和人群可以分开调整。','Select layers to edit characters and crowds independently.'],
+  scene:['左键放角色，右键转镜头。打开「天空」调整方块云。','Place a character, orbit the camera and tune the block clouds.'],
+  pose:['拖动彩色旋转环摆姿势，按 G 可以自由移动肢体。','Drag the rotation rings to pose. Press G to move a limb freely.'],
+  vault:['输入一段文字，就能一起预览 24 种像素字样式。','Type once to compare 24 pixel text styles.']
+ };
+ const guideButtons=all('.shot-tabs button'),frame=$('zoom').querySelector('img');
+ let guide='editor';
+ function showGuide(key){
+  if(!Object.hasOwn(guides,key))return;
+  const src=key==='editor'?'editor.png':'guide/'+key+'.png';
+  if(guide!==key)frame.src=src;
+  const active=guideButtons.find(b=>b.dataset.shot===key);
+  for(const b of guideButtons)b.setAttribute('aria-pressed',String(b===active));
+  frame.alt='AThumbNail · '+active.textContent;
+  $('guideHint').textContent=tr(...guides[key]);
+  guide=key;
+ }
+ document.querySelector('.shot-tabs').hidden=false;
+ for(const b of guideButtons){
+  b.onclick=()=>showGuide(b.dataset.shot);
+  b.onkeydown=e=>{
+   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+   e.preventDefault();
+   const pos=guideButtons.indexOf(b)+(e.key==='ArrowLeft'?-1:1);
+   const node=guideButtons[(pos+guideButtons.length)%guideButtons.length];
+   node.focus();node.click();
+  };
+ }
+ showGuide(guide);
+ document.addEventListener('ath-language',()=>showGuide(guide));
+ $('zoom').onclick=()=>{
+  const target=$('full').querySelector('img');
+  target.src=frame.src;target.alt=frame.alt;
+  $('full').showModal();
+ };
  for(const dialog of all('dialog')){
   dialog.querySelector('.close').onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{

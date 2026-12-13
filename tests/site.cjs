@@ -101,10 +101,22 @@ async function preview(page){
   assert.equal(await count(),10);
   assert.ok(await page.locator('#more').isHidden());
  }
+ for(const key of ['scene','pose','vault','editor']){
+  await click('[data-shot="'+key+'"]');
+  assert.equal(await page.locator('.shot-tabs [aria-pressed=true]').getAttribute('data-shot'),key);
+  const shot=page.locator('#zoom img');
+  assert.equal(await shot.getAttribute('src'),key==='editor'?'editor.png':'guide/'+key+'.png');
+  await shot.evaluate(async img=>{await img.decode()});
+  assert.ok(await shot.evaluate(img=>img.naturalWidth===1512&&img.naturalHeight===932));
+ }
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.locator('.shot-tabs [aria-pressed=true]').getAttribute('data-shot'),'scene');
  await click('#zoom');await page.locator('#full[open]').waitFor();
+ assert.ok((await page.locator('#full img').getAttribute('src')).endsWith('/guide/scene.png'));
  assert.ok(await page.locator('#full img').evaluate(async img=>{await img.decode();return img.naturalWidth===1512&&img.naturalHeight===932}));
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
+ assert.match(await page.locator('#guideHint').innerText(),/camera/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);

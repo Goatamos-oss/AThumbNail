@@ -94,7 +94,12 @@ C.fitHand=(a,side)=>{
  const fitted=recipe&&kind('item/'+recipe[0])===group;
  if(group==='shield'&&!a.unit&&!fitted)old.brace=true;
  else delete old.brace;
- if(fitted){
+ if(a.pose==='together'&&group==='mace'){
+  // Preserve the artist's pose as the camera orbits a placed figure.
+  const front={...a,yaw:327,pitch:-8,roll:0,mirror:false};
+  [h.pitch,h.yaw,h.roll]=C.wristRotation(front,side,[-5,-25,13]);
+  h.scale=102;
+ }else if(fitted){
   Object.assign(h,recipe[1]);
  }else if(group!=='empty'){
   const left=side==='left',sign=left?1:-1,joints=C.actorAngles(a);
@@ -150,6 +155,50 @@ C.emitCrystal=({at,box,fn,phase,style={}})=>{
  box(inner,[0,0,0],[8,8,8],tile,0,0,style);
  box(outer,[0,0,0],[8,8,8],tile,0,0,style);
 };
+// A decorative, original cover prop. Kept separate from vanilla textures
+// and from resource-pack items. Draw the actual mesh for its browser icon.
+let amethystTiles;
+function gemTiles(){
+ const palette=['#2c184b','#4b296b','#673993','#8449b2','#9d61ca','#b881de','#d5a3f3','#f3d8ff'];
+ const pixels=rows=>{
+  const tile=C.canvas(rows[0].length,rows.length),ctx=tile.getContext('2d');
+  rows.forEach((row,y)=>[...row].forEach((i,x)=>{ctx.fillStyle=palette[+i];ctx.fillRect(x,y,1,1)}));
+  return C.readPixels(tile);
+ };
+ return {
+  prism:pixels(['76665555','53433324','64554424','53544323','53443323','53443323','53322213','54433333']),
+  crown:pixels(['7776665556','5333422224','4655554444','2322221112']),
+  shadow:pixels(['21222211','11111110']),
+  inset:pixels(['54443343','43332233','32111123','32100122','32100122','32111122','32222212','33222222']),
+  jewel:pixels(['6554','5332','4332','4112']),
+  rod:pixels(['01221331','02232442','13332332','01121221']),
+  rim:pixels(['76666655','55554544'])
+ };
+}
+C.emitAmethyst=({at,box,fn,s,style})=>{
+ const t=amethystTiles??=gemTiles(),tilt=fn(10);
+ const frame=p=>at(tilt(p.map(n=>n*s)));
+ const block=(p,size,src,extra={})=>box(frame,p,size,src,0,0,{...style,repeat:true,metal:true,...extra});
+ block([0,0,2.1],[1.7,1.7,13.6],t.rod,{metal:false});
+ block([0,0,-4.5],[2.35,2.35,1.2],t.jewel);
+ block([0,0,6.8],[2.6,2.6,1.4],t.jewel);
+ const z=11.55;
+ block([0,0,z],[8.2,8.2,8.2],t.inset);
+ for(const side of [-1,1]){
+  block([0,0,z+4.08*side],[8.2,8.2,.36],t.prism);
+  block([0,0,z+4.68*side],[2.05,2.05,1.24],t.jewel);
+  block([0,0,z+5.27*side],[1.94,1.94,.18],t.jewel);
+  block([0,4.53*side,z],[7.48,1.06,7.58],t.shadow);
+  block([0,6.01*side,z],[9.24,2.14,9.24],t.crown);
+  block([0,6.98*side,z],[9.32,.28,9.32],t.rim);
+  block([0,7.15*side,z],[8.56,.32,8.56],t.prism);
+ }
+};
+C.amethystIcon=()=>{
+ const a=Object.assign(C.blankActor(),{pose:'calm',modelOnly:true,unit:true,yaw:0,pitch:0,roll:0,right:'item/mace'});
+ a.hands.right=C.handSettings({amethyst3d:true,pitch:-37,yaw:53,roll:-16});
+ return C.actorRender(a,210,{...C.defaultLight,skipProjection:true}).img;
+};
 C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const key=a[side],gear=a.hands?.[side]||C.handSettings({scale:a.itemScale,pitch:a.itemAngle});
  const s=C.clamp(gear.scale/100,.2,2.6);
@@ -163,6 +212,10 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  if(C.isLocalModel?.(key)||gear.cuboids){
   const model=gear.cuboids?C.atlasModel(gear.cuboids,key):C.modelData(key);
   if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3)});
+  return grip;
+ }
+ if(key==='item/mace'&&gear.amethyst3d){
+  C.emitAmethyst({at,box,fn,s,style});
   return grip;
  }
  if(key==='item/end_crystal'&&gear.crystal3d){

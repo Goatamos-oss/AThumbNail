@@ -20,7 +20,7 @@ if (!$updater.Contains("C.version='$appVersion';") -or
 }
 $index = Get-Content -LiteralPath (Join-Path $editor 'index.html') -Raw -Encoding UTF8
 $resources = @([regex]::Matches($index, '(?:src|href)="([a-zA-Z0-9_\-./]+\.(?:js|css|svg))"') | ForEach-Object { $_.Groups[1].Value })
-foreach ($critical in 'updater.js','desktop.js','flight.js','cast.js','comparison.js','overlays.js','assets/cards.js','assets/structures.js','assets/photos.js','vanilla-index.js','profiles.js','labels-mc.js','vanilla.js','catalog.js','references.js','studio.js') {
+foreach ($critical in 'updater.js','desktop.js','flight.js','cast.js','comparison.js','overlays.js','assets/cards.js','assets/structures.js','assets/photos.js','vanilla-index.js','profiles.js','labels-mc.js','vanilla.js','catalog.js','references.js','voxel-models.js','scene-stage.js','finder-stage.js','scene-light.js','workspace.js','find-tool.js','workshop-data.js','workshop-ui.js','workshop-use.js','mod-import.js','pose-viewport.js','pose-studio.js','assets/ideas.js','assets/studies.js','studio.js') {
     if ($critical -notin $resources) { throw "Missing entry point for $critical" }
 }
 foreach ($part in 1..5) {

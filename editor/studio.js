@@ -287,7 +287,7 @@ A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additi
  s.background={...C.backdropDefaults(),...info,file:id,keptFeet:draft&&s.ref!==before.state.ref?{}:C.keepFeet(s,A.frame)};
  A.background=C.images.get(id);
  if(additions.length)s.actors.push(...additions);
- C.applyStands(s);
+ C.applyStands(s,preserve);
  if(syncLight)Object.assign(s.light,syncLight);
  if(!preserve){
   setStep('backgrounds');select('bg',false);
@@ -383,6 +383,7 @@ function deleteObject(){
     const point=C.resolvedLabel(label,A.frame.anchors);
     Object.assign(label,{x:point?.x||640,y:point?.y||120,bind:''});
    }
+   for(const f of s.fx)if(f.bind===obj.id||f.pair===obj.id)C.releaseFx(f,A.frame?.anchors);
    delete s.background.keptFeet?.[obj.id];
    s.actors=s.actors.filter(a=>a!==obj);A.currentActor=s.actors[0]?.id||'';
   }else if(kind==='label')s.labels=s.labels.filter(d=>d!==obj);
@@ -416,7 +417,7 @@ const changeOrder=dir=>A.change(()=>{
  if(index>=0&&to>=0&&to<items.length)[items[index],items[to]]=[items[to],items[index]];
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
-const actions={...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+const actions={...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
  templates:()=>goto('templates'),elements:()=>goto('elements'),skin:()=>goto('actors','skin'),gear:()=>goto('actors','gear'),action:()=>goto('actors','pose'),step:goto,next,look,reset,
  library:()=>fold('library'),properties:()=>{A.right='object';fold('properties');A.inspector()},
  'fold-left':()=>page.classList.toggle('no-left'),'fold-right':()=>page.classList.toggle('no-right'),
@@ -670,6 +671,16 @@ function field(el,finishing=false){
  if(el.type==='text')v=v.replace(/[<>]/g,'');
  if(obj?.playerName&&k==='text')obj.width=C.clamp(v.length*43,177,452);
  if(key==='a.yaw'){pickAim();A.actor().facing='fixed'}
+ if(key==='f.bind'&&obj.bind!==v){
+  if(v){
+   obj.anchor='center';obj.x=0;obj.y=0;
+   delete obj.pair;delete obj.pairAnchor;delete obj.align;
+  }else C.releaseFx(obj,A.frame?.anchors);
+ }
+ if(key==='f.pair'&&obj.pair!==v){
+  obj.pairAnchor=v===obj.bind?(obj.anchor==='rightTip'?'right':'rightTip'):obj.anchor;obj.x=0;obj.y=0;
+  if(!v){delete obj.align;delete obj.pairAnchor}
+ }
  if(key==='o.bind'&&obj.bind!==v&&obj.id==='platform'){
   C.linkPlatform(obj,A.s,v);A.showGuides=true;
  }else if(key==='o.bind'&&obj.bind!==v){
@@ -688,6 +699,7 @@ function field(el,finishing=false){
  }else if((k==='trim'||k==='trimColor')&&key.startsWith('a.')){
   C.setTrim(A.actor(),obj===A.actor()?'all':key.split('.')[2],k,v);
  }else obj[k]=v;
+ if(['b.zoom','b.dx','b.dy','b.blur'].includes(key))C.applyStands(A.s,true);
  if(obj.id==='platform'&&['width','azimuth','convergence','tilt','rise'].includes(k))delete obj.blockScale;
  if(key.startsWith('a.hands.')){
   const side=key.split('.')[2];
@@ -757,7 +769,8 @@ surface.onpointerdown=event=>{
    event.preventDefault();return;
   }
  }
- const fx=A.right==='look'&&A.fxActive&&A.s.fx.find(f=>f.uid===A.fx&&f.visible);
+ const effect=A.right==='look'&&A.fxActive&&A.s.fx.find(f=>f.uid===A.fx&&f.visible);
+ const fx=effect&&C.resolvedFx(effect,A.frame?.anchors);
  if(operation){
   drag=A.startControl(operation,x,y,snap(),event.target.closest('[data-drag]').hasAttribute('data-proxy'));if(!drag)return;
   hover=null;surface.style.cursor='grabbing';

@@ -84,7 +84,7 @@
      <a class="btn primary" href="downloads/{{FILE}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
      <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
     </div>
-    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Portable">免安装</span><b>·</b><span data-en="No sign-in">无需登录</span></p>
+    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span data-en="No login to edit">编辑免登录</span></p>
    </div>
    <div class="showcase" id="play">
     <div class="glints" aria-hidden="true"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg></div>
@@ -154,26 +154,37 @@
  </section>
  <section class="wrap workflow" id="workflow" aria-labelledby="work-title">
   <div class="walkthrough">
-   <h2 id="work-title"><svg aria-hidden="true" class="px"><use href="#p-diamond"/></svg><span data-en="Make it your own">从模板到成片</span></h2>
+   <h2 id="work-title"><svg aria-hidden="true" class="px"><use href="#p-diamond"/></svg><span data-en="From scene to thumbnail">从布景到封面</span></h2>
    <ol>
-    <li><h3 data-en="Pick a composition">先挑一个构图</h3><p data-en="Find a layout by channel or ID. Compare it with the reference and select any layer to edit.">按作者或编号找到喜欢的模板。打开原封面对照，点选想改的图层。</p></li>
-    <li><h3 data-en="Move the camera and pose">给自己的世界取景</h3><p data-en="Import a Java save or use one of 16 blueprints. Set a viewpoint, change skins and pose the crowd.">导入 Java 版存档，或从 16 份建筑蓝图里选一个。摆好机位，换皮肤，调整人物动作和人群朝向。</p></li>
-    <li><h3 data-en="Set the light and export">打光，检查小图，再导出</h3><p data-en="Move the light, adjust shadows and check the thumbnail at a small size. Export PNG, JPG, WebP or a ZIP with multiple versions.">挪动光源，微调脚下的阴影。切到缩略图看看主体是否清楚，可导出 PNG、JPG、WebP，或把多份方案打包成 ZIP。</p></li>
+    <li><h3 data-en="Choose a starting point">从模板或世界开始</h3><p data-en="Open a template on the 2D canvas, or stage a 3D scene from a Java world ZIP, 16 builds or 9 landscapes.">想快速出图，就从 2D 模板开始。想自己定机位，就在 3D 布景里打开 Java 存档 ZIP，或从 16 座建筑和 9 种地形里选一个。</p></li>
+    <li><h3 data-en="Place a character on a block">点一下方块，放好角色</h3><p data-en="Drag the joints to pose your character. Move the camera and tune shadows, weather and block clouds. Reframe without rebuilding the scene.">拖动关节摆好姿势。右键转镜头，在光影和天空里调阴影、天气和方块云。需要换机位时，点「重新取景」。</p></li>
+    <li><h3 data-en="Finish on the 2D canvas">回到画布，补上细节</h3><p data-en="Press Ctrl + K to find pixel type, masks or effects. Check the small preview, then export a PNG, JPG or WebP up to 4K.">按 Ctrl + K 找像素字、蒙版或特效。切到缩略图看看小屏上是否清楚，再导出 PNG、JPG 或 WebP，最高支持 4K。</p></li>
    </ol>
   </div>
+  <div class="screens">
+   <div class="shot-tabs" role="group" aria-label="工作区截图" data-label="Workspace screenshots" hidden>
+    <button type="button" data-shot="editor" data-en="Canvas" aria-pressed="true">2D 画布</button>
+    <button type="button" data-shot="scene" data-en="3D stage" aria-pressed="false">3D 布景</button>
+    <button type="button" data-shot="pose" data-en="Poses" aria-pressed="false">动作编排</button>
+    <button type="button" data-shot="vault" data-en="Library" aria-pressed="false">素材库</button>
+   </div>
   <button class="appshot" type="button" id="zoom" aria-label="放大编辑器截图" data-label="Enlarge editor screenshot">
    <img src="editor.png" loading="lazy" width="1512" height="932" alt="AThumbNail 桌面编辑器，正在编辑 PVP 对决" data-alt="AThumbNail desktop editor showing a PVP template">
    <span><svg><use href="#i-full"/></svg></span>
   </button>
+  <p class="guide-caption" id="guideHint" aria-live="polite"></p>
+  </div>
  </section>
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Common questions">常见问题</span></h2>
   <div>
    <details><summary data-en="Is there a paid tier?">测试版收费吗？</summary><p data-en="The Windows beta is free. All editing and export features are available without an account or activation key. The source code is MIT licensed.">当前 Windows 测试版免费，所有编辑与导出功能都可直接使用，无需注册或激活。项目代码以 MIT 许可开源。</p></details>
-   <details><summary data-en="Are my worlds uploaded?">我的存档会上传吗？</summary><p data-en="Your saves, screenshots and project files stay on this computer. The first launch downloads and caches Vanilla textures and player skins. Name lookups, YouTube previews and updates use the network.">存档、截图和工程都在本机处理。首次打开会联网获取并缓存原版纹理和玩家皮肤。按玩家名查询、在线查看 YouTube 原封面和检查更新也需要网络。</p></details>
-   <details><summary data-en="Can I use a local resource pack?">能用本地材质吗？</summary><p data-en="Use a matching Java client JAR for Vanilla 26.2, 26.3 or 1.21.11. You can also load a resource pack ZIP or supply your own skin PNG.">可以从本机的 Java 客户端 JAR 读取 Vanilla 26.2、26.3 或 1.21.11，也可以导入材质包 ZIP 和皮肤 PNG。</p></details>
+   <details><summary data-en="Are my worlds uploaded?">我的存档会上传吗？</summary><p data-en="Your saves, screenshots and project files stay on this computer. First launch caches Vanilla textures and skins. Player lookups, reference images, public workshop posts and updates use the network.">存档、截图和工程都在本机处理。首次打开会联网获取并缓存原版纹理和玩家皮肤。按玩家名查询、查看在线原封面、同步公开投稿和检查更新也需要网络。</p></details>
+   <details><summary data-en="Can I use a local resource pack?">能用本地材质吗？</summary><p data-en="Use a matching Java client JAR for Vanilla 26.2, 26.3 or 1.21.11. You can also load resource pack ZIPs and skin PNGs, or read compatible static Java and GeckoLib models from a mod JAR.">可以从本机的 Java 客户端 JAR 读取 Vanilla 26.2、26.3 或 1.21.11，也可以导入材质包 ZIP 和皮肤 PNG。在「导入模组模型」里还能读取兼容的 Java 与 GeckoLib 静态模型。</p></details>
    <details><summary data-en="How do I use Hoplite models?">怎么换成 Hoplite 道具？</summary><p data-en="Search for Hoplite and pick T046, T085 or T094. Open the model picker and load your local pack or select your launcher's downloads folder. Apply the matching items, or keep Vanilla. Server packs stay on your device and are not bundled with the app or project files.">搜索 Hoplite，选择 T046、T085 或 T094，点击「匹配 Hoplite 道具」。读取本机缓存，或选择启动器的 downloads 文件夹，再点「套用到模板」。也可以保留原版造型。服务器资源包只在本机读取，程序和工程文件均不附带。</p></details>
-   <details><summary data-en="What worlds can I use?">支持哪些版本的存档？</summary><p data-en="The viewfinder is designed for recent Java Edition saves. It uses simplified block models. Bedrock saves, LZ4 chunks and some modded blocks are not supported. You can also import a screenshot.">取景器适合近期 Java 版世界，使用简化的方块模型。暂不支持基岩版存档、LZ4 压缩区块和部分模组方块，也可以直接导入游戏截图。</p></details>
+   <details><summary data-en="How do I bring in a world?">怎么导入存档？</summary><p data-en="Close the world. Zip the Java Edition world folder containing level.dat and region, then select the ZIP in 3D stage. After a restart, select that ZIP again to move the camera. Some modded blocks, LZ4 chunks and Bedrock worlds are unsupported.">先退出世界，把包含 level.dat 和 region 的 Java 版存档文件夹压成 ZIP，在「3D 布景」选这个 ZIP。重启后继续移动机位，需要重新选择同一份 ZIP。暂不支持部分模组方块、LZ4 区块和基岩版。</p></details>
+   <details><summary data-en="Do I need GitHub?">创意工坊需要登录吗？</summary><p data-en="Browse and use designs without an account. Publishing, liking and reporting use GitHub. Check the public data in the preview before you submit.">浏览和套用免登录。投稿、点赞和公开举报在 GitHub 完成。提交前请核对将要公开的文字、模型或图片。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
+   <details><summary data-en="What changes on first launch?">首次运行会更改哪些设置？</summary><p data-en="AThumbNail sets up a shortcut and registers .athumb for this Windows user. It respects an existing default. Manage the shortcut from the Project menu, or use --portable to skip setup.">首次运行会为当前用户创建桌面快捷方式，登记 .athumb 的打开方式。已有默认应用时保留原选择。可在「工程 → 桌面与打开方式」管理，或用 --portable 参数跳过。</p></details>
    <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 included building blueprints are from sources marked CC0. Player skins may have changed since the video. Some backgrounds include generated fills. Verify rights to each image before commercial use or replace it with your own.">16 份建筑蓝图的来源标注为 CC0。玩家皮肤可能与视频拍摄时不同，部分背景经生成式补画。原封面和频道素材没有随代码取得商业授权。商用前请逐项核实，或换成自己的素材。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
    <details><summary data-en="How do updates work?">下次怎么更新？</summary><p data-en="Click Check for updates in the top right of the app. New builds are checked against the published SHA-256 before saving. Save the project, close the old version and open the new file.">点击软件右上角的「检查更新」。软件会在保存前核对新版文件的大小和 SHA-256。先保存好工程，退出旧版，再打开下载的新文件。</p></details>
   </div>
@@ -191,7 +202,7 @@
    </div>
   </div>
   <div class="verify">
-   <p><span data-en="Portable, unsigned build. Requires ">免安装，测试版尚未签名。运行需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=". The desktop editor is currently in Chinese."> 运行时。</span></p>
+   <p><span data-en="Creates a desktop shortcut on first launch. Unsigned beta. Requires ">首次启动会创建桌面快捷方式。测试版尚未签名，运行需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=". The desktop editor is currently in Chinese."> 运行时。</span></p>
    <details>
     <summary>SHA-256</summary>
     <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>

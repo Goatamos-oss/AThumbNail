@@ -160,25 +160,28 @@
  function paint(){
   if(raf){cancelAnimationFrame(raf);raf=0}
   if(!draft||draft.index!==index)return;
-  const s=scene(),{moves}=current(),{plate,people,veil,mask}=draft;
+  const s=scene(),{moves}=current(),{plate,people,veil,backlight,mask}=draft;
   ctx.drawImage(plate,0,0,W,H);
   ctx.imageSmoothingQuality='high';
+  const overlay=img=>{
+   if(!img)return;
+   ctx.save();ctx.globalCompositeOperation='screen';
+   if(s.tips){
+    const [[a,b],[c,d]]=s.tips;
+    const [[u,v],[x,y]]=s.actors.map((actor,i)=>transform(actor,moves[i],...s.tips[i]));
+    ctx.globalAlpha=clamp(1-Math.max(0,Math.hypot(u-x,v-y)-Math.hypot(a-c,b-d))/154,0,1);
+    ctx.translate((u+x-a-c)/2,(v+y-b-d)/2);
+   }
+   ctx.drawImage(img,0,0);ctx.restore();
+  };
+  overlay(backlight);
   for(const [i,img] of people.entries()){
    const a=s.actors[i],d=moves[i],p=a.poses[+(!!(mask&4))];
    const [x,y]=transform(a,d,p.x,p.y);
    ctx.drawImage(img,Math.round(x),Math.round(y),Math.round(img.width*d.scale),Math.round(img.height*d.scale));
    if(players.children[i])position(players.children[i],i);
   }
-  if(veil){
-   ctx.save();ctx.globalCompositeOperation='screen';
-   if(s.id==='P001'){
-    // The contact flare follows the two tips and fades as they separate.
-    const [[u,v],[x,y]]=s.actors.map((a,i)=>transform(a,moves[i],640,141));
-    ctx.globalAlpha=.78*clamp(1-Math.hypot(u-x,v-y)/154,0,1);
-    ctx.translate((u+x)/2-640,(v+y)/2-141);
-   }
-   ctx.drawImage(veil,0,0);ctx.restore();
-  }
+  overlay(veil);
   const still=s.id==='P001'&&(!people.length||moves.every(d=>!d.x&&!d.y&&d.scale===1));
   canvas.hidden=still;poster.hidden=!still;
  }
@@ -232,14 +235,15 @@
   const light=!!(mask&4),figure=!!(mask&1),file='layers/'+mask+'.webp';
   const visible=figure?s.actors:[];
   try{
-   const [plate,people,veil]=await Promise.all([
+   const [plate,people,veil,backlight]=await Promise.all([
     load(s.layers[mask>>1]),
     Promise.all(visible.map(a=>load(a.poses[+light].src))),
     s.veil&&light&&(s.id!=='P001'||figure)?load(s.veil):null,
+    s.backlight&&light&&figure?load(s.backlight):null,
     ix===0?load(file):null
    ]);
    if(job!==serial)return;
-   draft={plate,people,veil,mask,index:ix};
+   draft={plate,people,veil,backlight,mask,index:ix};
    if(ix===0)poster.src=file;
    poster.dataset.mask=String(mask);
    frame.dataset.scene=s.id;frame.dataset.layers=String(mask);

@@ -25,7 +25,14 @@
 .source-zip small{color:#c1dbec;margin-left:auto}
 .source-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
 .source-scenes button{flex-direction:column;min-width:0;padding:5px}
-.source-scenes canvas{border-radius:4px;width:100%;background:#101316}
+.source-scenes :is(canvas,img){border-radius:4px;width:100%;aspect-ratio:16/9;object-fit:cover;background:#101316}
+.source-scenes span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.source-switch{margin:15px 0 10px}
+@media(min-width:730px){
+ .source-scenes[data-world-group=nature]{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .source-scenes[data-world-group=buildings]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.source-switch .bar button{flex:1}
 body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
 #space-editor{display:flex;flex:1;flex-direction:column;min-height:0;--mint:#73efdb;--sky:#97abff;background:#0f131d}
 .space-top{display:flex;align-items:center;gap:12px;min-height:60px;padding:5px 15px;background:#161b25;border-bottom:1px solid #313846}
@@ -73,6 +80,8 @@ body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
 #space-shelf canvas{width:100%;object-fit:contain;aspect-ratio:1;height:auto}
 #space-shelf .shelf-grid button{background:#1a202c}
 #space-shelf .shelf-grid button:hover,#space-shelf .shelf-grid button[aria-pressed=true]{background:#243852;border-color:#798ffc}
+.space-mod{margin:5px 10px 9px;justify-content:center;padding-block:6px}
+.space-mod small{margin-left:3px;color:#9bb9e4}
 #space-current{font-size:12px;color:#a9b8d1;line-height:1.55;padding:10px 13px;border-top:1px solid #313d52}
 #space-current b{color:var(--mint)}
 #space-actions{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:6px 12px 11px}
@@ -133,3 +142,30 @@ body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
  .start-layout strong{font-size:14px}
  .start-tip{display:none}
 }
+
+/* Keyboard-accessible tool search, shared by the canvas and world view. */
+button.find-tool{display:inline-flex;align-items:center;gap:8px;min-height:30px;color:#dfebff;font-weight:500;border-color:#394457;background:#222c3b}
+button.find-tool:hover{background:#2d3e57;border-color:#687da0}
+.find-tool kbd,.tool-input kbd{font:11px/16px system-ui;color:#bdc9dd;background:#151c28;border:1px solid #414c61;border-bottom-width:2px;border-radius:4px;padding:0 5px}
+#tool-search{display:flex;flex-direction:column;gap:10px;min-height:0}
+.tool-input{display:flex;align-items:center;gap:10px;background:#111722;color:#9db5e6;border:1px solid #435069;border-radius:9px;padding:0 13px;min-height:43px}
+.tool-input:focus-within{outline:2px solid #7193ff;outline-offset:-1px}
+#tool-query{flex:1;min-width:0;font-size:14px;padding:0;color:#fff;box-shadow:none;border:0;background:none;outline:none}
+#tool-groups{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+#tool-groups button{min-height:26px;padding:4px 13px;font-size:12px}
+#tool-groups [aria-pressed=true]{background:#243a5f;border-color:#7294f0;color:#fff}
+.tool-summary,.tool-foot{font-size:12px;color:#a7b7ce}
+#tool-list{height:clamp(118px,calc(100vh - 314px),374px);overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+#tool-list [role=option]{display:flex;align-items:center;padding:7px 11px;gap:11px;min-height:52px;border:1px solid transparent;border-radius:8px;color:#c2cee1;cursor:pointer}
+#tool-list [role=option]:hover{background:#283343}
+#tool-list [aria-selected=true]{border-color:#5c82d5;background:#263859;color:#dfedff}
+#tool-list [role=option]>span{flex:1;min-width:0}
+#tool-list [role=option]:first-child{margin-top:0}
+#tool-list [role=option]>.svg:first-child{width:19px;height:19px;color:#9db8ff}
+#tool-list b,#tool-list small{display:block;line-height:18px}
+#tool-list b{font-size:13px;font-weight:600;color:#f1f5ff}
+#tool-list small{font-size:11px;color:#adbed5}
+#command>#title{min-width:0;flex:0 1 auto}
+@media(max-width:1140px){.find-tool kbd{display:none}}
+@media(max-width:860px){.space-top button.find-tool span,#command button.find-tool span{display:none}button.find-tool{width:32px;padding:0;justify-content:center}}
+@media(max-width:530px){#tool-groups button{font-size:11px;padding:3px 8px}#tool-list small:not(.cut){display:none}.tool-foot{font-size:10px}#tool-list [role=option]{padding-inline:6px;gap:7px}}

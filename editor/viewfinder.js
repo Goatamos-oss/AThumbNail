@@ -33,7 +33,8 @@ A.rasterScene=async(id,customView)=>{
  const scene=C.sceneBuilder(id),renderer=C.makeRayWorker();
  try{
   await C.prepareVolume(scene.world);
-  const cam=customView?.cam||scene.cam,light=customView?.light||scene.light;
+  const cam=customView?.cam||scene.cam;
+  const light={...(customView?.light||scene.light),captureDepth:!!customView?.stage?.length};
   return await renderer.render(scene.world,cam,[1280,1920,3840].includes(customView?.width)?customView.width:1920,light);
  }finally{renderer.stop()}
 };
@@ -416,6 +417,7 @@ function showFinder(d,restore=null){
   if(finder!==d||d.loading)return;
   if(intent.seed&&d.frame){d.staging.seed();d.history.reset()}
   else if(d.seq===1)preview().catch(A.warn);
+  if(intent.tool&&!document.querySelector('dialog[open]'))A.focusSpaceTool?.(intent.tool);
   photos().catch(A.warn);
  }).catch(A.warn);
 }
@@ -501,24 +503,34 @@ function finalDraft(d){
 }
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
- d.nav.release();stopMotion(d);
+ d.nav.release();stopMotion(d);d.history.flush();
  const view=viewSettings(d),{source,data,id,scene}=d;
  const syncLight=view.match?actorLight(d):C.finishGrade(d);
  const draft=finalDraft(d);
  view.opt.extend=view.cam.extend;
  const name=scene?C.sceneById[id].name:data.title;
- if(downloadOnly){
-  d.loading=true;$('save-view').disabled=$('accept-view').disabled=true;
-  $('find-status').textContent=downloadOnly==='project'?'正在保存工程…':'正在生成高清 PNG…';
- }else{A.close();A.busy('生成 '+view.width+' × '+Math.round(view.width*9/16)+' 背景…')}
- const renderer=C.makeRayWorker();
+ // Keep the original viewport, undo stack and selection alive until the
+ // export has succeeded. A cancelled 4K pass must not lose the draft.
+ const renderer=C.makeRayWorker(),progress=document.createElement('dialog');
+ let cancelled=false;
+ const working=downloadOnly==='project'?'正在保存工程':downloadOnly?'正在生成高清 PNG':'正在渲染 2D 背景';
+ progress.className='leave-space space-render';
+ progress.innerHTML='<b role="status">'+working+' · '+view.width+' × '+Math.round(view.width*9/16)+'</b>'+
+  '<p>取消后可以留在这里继续修改。</p><div><button type="button">取消渲染</button></div>';
+ const cancel=e=>{e.preventDefault();cancelled=true;renderer.stop()};
+ progress.oncancel=progress.querySelector('button').onclick=cancel;
+ $('space-editor').append(progress);progress.showModal();
+ d.loading=true;$('save-view').disabled=$('accept-view').disabled=true;
  try{
   const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:!!view.stage.length});
+  if(cancelled||finder!==d)return;
+  if(!pic)throw Error('未能完成渲染，请减小分辨率后重试');
   if(downloadOnly===true){
    if(finder===d)C.download(await C.toBlob(C.renderStands(d,C.finalizeDepth(pic),view.cam,view.light,syncLight)),name+'-'+view.width+'.png');
    return;
   }
   const depthFile=pic.depth&&view.stage.length?await C.saveDepth(pic):undefined;
+  if(cancelled||finder!==d)return;
   const info={...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view,depthFile};
   if(downloadOnly==='project'){
    if(finder!==d)return;
@@ -528,19 +540,21 @@ async function finishView(downloadOnly){
    C.validateScene(draft);
    const blob=new Blob([JSON.stringify(C.serialise(draft,true))],{type:'application/json'});
    if(blob.size>145*1024*1024)throw Error('工程过大，请减小导出分辨率后重试');
-   if(finder===d)C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
+   if(!cancelled&&finder===d)C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
    return;
   }
-  const b=await A.setBackground(pic,info,false,null,syncLight,[],draft);
+  const file=await C.registerImage(pic.toDataURL('image/png'));
+  if(cancelled||finder!==d)return;
+  progress.close();A.close();
+  const b=await A.setBackground(file,info,false,null,syncLight,[],draft);
   if(!scene){
    const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
   }
   A.inspector();
  }finally{
-  renderer.stop();
-  if(!downloadOnly)A.busy('');
-  else if(finder===d){
+  renderer.stop();progress.close();progress.remove();
+  if(finder===d){
    d.loading=false;$('save-view').disabled=$('accept-view').disabled=false;$('find-status').textContent=describe(d);
   }
  }

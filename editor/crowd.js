@@ -8,7 +8,7 @@ C.maxCrowdSize=360;
 C.newCrowd=plate=>{
  const [x,y,bottom,top]=plate?.army||[640,184,578,266];
  const g={show:!!plate?.army,shape:'blocks',x,y,bottom,top,shift:0,tilt:0,lean:0,pitch:15,
-  rows:42,columns:54,size:74,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',
+  rows:42,columns:54,size:74,scatter:0,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',
   pose:'lineup',angles:{},offsets:{},mirror:false,skin:'steve',skins:['steve','alex','kai','zuri'],
   glint:false,glintAmount:67,direction:0,visor:0,lowerShade:0,gap:48,depthCurve:156,farScale:100,blockRows:7,blockCols:6,depthGap:8,
   exposure:100,saturation:100,fade:24,spread:100,perspective:55,sideDepth:0,shieldTurn:10,shieldGlint:false,shieldBrightness:100,cast:18,shield:'#8a57c1',shieldInk:'#ffffff',shieldPattern:'vanilla',shieldText:'MC',
@@ -74,7 +74,7 @@ C.setFormation=(v,shape)=>{
  }else if(shape==='terrace'){
   // Keep the first row on the stage. Only rows behind it rise on the wings.
   Object.assign(v,{shape,show:true,x:640,y:246,top:538,bottom:668,shift:0,tilt:0,bank:169,
-   size:146,columns:42,rows:6,spread:97,gap:90,farScale:100,fade:15,variation:4,
+   size:146,columns:48,rows:7,spread:97,gap:90,farScale:78,fade:15,variation:4,scatter:28,
    facing:'fixed',direction:0,pitch:-9,perspective:32,lean:0,cast:8,visor:36,lowerShade:37});
  }else if(shape==='audience'){
   Object.assign(v,{shape,show:true,x:640,y:322,shift:0,tilt:0,sideDepth:0,top:535,bottom:842,
@@ -169,14 +169,17 @@ C.formation=(v,target=null)=>{
     lateral+=group*gap+(index-group*v.blockCols)*Math.min(0,ratio-1);
    }
    else if(v.shape==='ranks'||v.shape==='terrace')lateral+=side*v.gap*.016;
-   const scatter=v.shape==='crowd'?.72:v.shape==='arc'?.11:0;
+   const terrace=v.shape==='terrace',lift=terrace?(1-k)/(1-min):1;
+   const scatter=terrace?(v.scatter||0)*.01*(.21+.79*lift):v.shape==='crowd'?.72:v.shape==='arc'?.11:0;
+   // Match centre-to-centre spacing to the smaller distant characters.
+   // The nearest feet stay on a common line while upper tiers stagger.
+   if(terrace)lateral=lateral*ratio+Math.sign(index)*(row%2?.5:0)*Math.min(1,scatter*4);
    const arc=v.shape==='arc'?1-(index/Math.max(1,columns/2))**2*.44:1;
    const depthX=blocks?C.columnScale(v,lateral*space*k):1;
    const x=v.x+(v.shift+(lateral+(random()-.5)*scatter)*space*depthX)*k;
-   const lift=v.shape==='terrace'?(1-k)/(1-min):1;
-   const y=v.y+(near*arc+(random()-.5)*v.size*scatter*.54)*k+v.tilt*.01*lateral*space*k*k*depthX
+   const y=v.y+(near*arc+(random()-.5)*v.size*scatter*(terrace?.57*lift:.54))*k+v.tilt*.01*lateral*space*k*k*depthX
     -(v.bank||0)*lift*Math.min(1.2,Math.abs(x-v.x)/640);
-   const size=v.size*k*ratio*arc*(1+(random()-.5)*scatter*.2)*depthX;
+   const size=v.size*k*ratio*arc*(1+(random()-.5)*scatter*(terrace?.35:.2))*depthX;
    const skin=mixed[Math.floor(random()*mixed.length)];
    const direction=C.facingAt(v,x,y,target)+(random()-.5)*v.variation*2;
    if(x+size*.84<0||x-size*.84>1280||y-size*1.42>720||y+size*.15<0)continue;

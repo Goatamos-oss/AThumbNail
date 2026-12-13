@@ -279,8 +279,13 @@ C.setupStaging=(d,restore,opts)=>{
  function styling(a){
   if(!a)return '';
   if(!a.uid)return choice('皮肤','skin',{[a.skin]:a.player||'当前皮肤',...skins()},a.skin)+
-   choice('动作','pose',asOptions(C.poses),a.pose)+choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
-   choice('右手','right',{[a.right]:'当前物品',none:'空手',...Object.fromEntries(C.paletteItems.map(k=>[k,C.resourceName(k)]))},a.right);
+   choice('动作','pose',asOptions(C.poses),a.pose)+
+   '<button type="button" data-action="pose-studio" class="wide" id="stand-pose">'+A.icon('move')+' 动作编排 · 自由摆姿势</button>'+choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
+   '<div class="line">'+['right','left'].map(side=>{
+    const id=a[side],gem=id==='item/mace'&&a.hands[side].amethyst3d;
+    const title=id==='none'?'空手':gem?'紫晶重锤':id.startsWith('file-')?'本地模型':C.resourceName(id);
+    return `<button class="cut" data-action="hand" data-val="${side}">${side==='right'?'右手':'左手'} · ${esc(title)}</button>`;
+   }).join('')+'</div>';
   if(C.isStageBlock(a)){
    return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('可以把玩家或生物放到方块顶面，拖动方块时会一起移动。');
   }
@@ -297,18 +302,15 @@ C.setupStaging=(d,restore,opts)=>{
   if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
   else if(k==='suit'){if(v)a.armor=C.armorSet(v)}
-  else if(k==='right'){
-   C.prepareItems([v]).then(()=>{
-    if(canEdit()&&subject()===a){C.equipHand(a,k,v);controls();draw()}
-   }).catch(A.warn);
-   return;
-  }else a[k]=v;
+  else a[k]=v;
   stack();controls();draw();
  }
  on($('lens'),'change',change);
  browse();showTrack();
  return {
   paint,seed,remove,close(){controller.abort()},id:()=>id,
+  addLayer:layer=>create(layer),
+  update(){controls();draw();showTrack();d.history.schedule();view.focus()},
   select(v){id=v;hover=null;showTrack()},
   show(maker){
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;

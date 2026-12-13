@@ -156,58 +156,72 @@ split('SH030','P001',
   fx('glow-01',22,{x:1053,y:546,width:328,color:'#ffbd4f',behind:false,angle:0})]
 });
 split('T016','P001',
- actor(white,'guard',240,1022,877,21,'netherite_sword',{...far,pitch:2,exposure:112,left:'golden_apple',
-  angles:{head:[3,-12,0],ra:[-43,-16,-12],body:[4,2,0],la:[-4,-16,8]},
-  main:tool(130,[-28,74,1],'#c119ff',127,{halo:95,brightness:108,profileWidth:69,tip:46,armWidth:113,z:1}),off:{view:[-6,-33,0],scale:92,brightness:110,glint:false}}),
- actor('swight','ready',1007,975,841,341,'bow',{...far,pitch:2,exposure:93,left:'golden_sword',
-  angles:{head:[3,3,3],la:[-66,15,9],ra:[-26,-5,-6]},
-  main:{scale:78,view:[-60,87,-11]},off:tool(83,[-17,-73,-1],'#ff8811',54,{halo:94,brightness:81,profileWidth:59,tip:49})}),
+ actor(white,'guard',284,1027,877,15,'netherite_sword',{...far,pitch:-2,rim:33,exposure:114,contrast:105,left:'golden_apple',
+  brim:.51,brimHeight:4.61,capHeight:4.1,
+  angles:{body:[0,4,-1],head:[2,-15,0],ra:[-33,-7,-9],la:[-13,1,9]},
+  main:tool(140,[-26,74,2],'#3a0094',66,{gradient:70,endTint:'#c637eb',halo:39,brightness:146,profileWidth:65,tip:103,edgeLight:67,facet:10,depth:81,armWidth:113,z:1.4}),
+  off:{view:[-16,10,2],scale:91,brightness:135,glint:false,y:-1.1}}),
+ actor('swight','ready',1013,962,841,341,'crossbow',{...far,pitch:2,exposure:101,left:'golden_sword',
+  angles:{head:[1,7,6],la:[-66,13,12],ra:[-15,-10,-2]},
+  main:{scale:77,view:[-53,81,-21]},off:tool(81,[-18,-74,-1],'#ff8321',57,{halo:9,brightness:53,profileWidth:65,tip:18,facet:17})}),
  ['#ae5906','#63258b','#080410',24,-14,49,53,22],{
- lighting:{angle:-47,elevation:27,ambient:84,key:73,bloom:11,contrast:108,saturation:107,vignette:29},
- fx:[fx('glow-01',59,{x:478,y:390,width:464,color:'#bf25ff',behind:false,angle:0}),
-  fx('glow-01',63,{x:840,y:403,width:310,color:'#ffb376',behind:false,angle:0}),
-  fx('air-02',55,{x:961,y:175,width:909,color:'#e5cfff',behind:true,angle:0}),
-  fx('glow-01',49,{x:235,y:530,width:678,color:'#ff682f',behind:true,angle:0})]
+ lighting:{angle:-47,elevation:27,ambient:88,key:79,bloom:13,fill:'#d2a2fe',cool:47,contrast:108,saturation:107,vignette:29},
+ fx:[fx('glow-01',43,{x:478,y:390,width:464,color:'#bf25ff',behind:false}),
+  fx('glow-01',42,{x:840,y:403,width:310,color:'#ffb376',behind:false}),
+  fx('air-02',55,{x:961,y:175,width:909,color:'#e5cfff',behind:true}),
+  fx('glow-01',49,{x:235,y:530,width:678,color:'#ff682f',behind:true}),
+  fx('glow-26',90,{x:-11,y:-15,width:364,color:'#ff7c12',bind:'actor2',anchor:'leftTip',pair:'actor2',pairAnchor:'left',align:true}),
+  fx('glow-25',37,{x:-18,y:6,width:271,color:'#ff9524',bind:'actor2',anchor:'leftTip',pair:'actor2',pairAnchor:'left',align:true}),
+  fx('glow-26',64,{x:0,y:17,width:210,bind:'hero',anchor:'left'}),
+  fx('glow-25',87,{x:76,y:-29,width:671,color:'#a008ff',bind:'hero',anchor:'right',pair:'hero',pairAnchor:'rightTip',align:true}),
+  fx('glow-25',32,{x:95,y:-36,width:518,color:'#b740ff',bind:'hero',anchor:'right',pair:'hero',pairAnchor:'rightTip',align:true})]
+});
+// Both the backlight and the foreground bloom follow the point midway
+// between the two projected item tips. Adjusting a pose never bakes an FX.
+const meeting=(opacity,width,color,behind,x=0,y=0)=>fx('glow-01',opacity,{
+ bind:'hero',anchor:'rightTip',pair:'actor2',pairAnchor:'rightTip',x,y,width,color,behind
 });
 shot('P001',[
- actor(green,'guard',226,1253,1132,71,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-18,roll:0,trim:'silence',trimColor:'diamond',glint:true,glintColor:'#8711fe',glintAmount:48,glintDetail:67,glintWash:17,exposure:91,contrast:112,saturation:113,armor:'netherite',
-  angles:{body:[-1,-5,1],head:[4,-10,-4],ra:[-58,2,-6],la:[28,1,1],rl:[9,0,-2],ll:[-21,0,2]},
-  main:tool(86,[-53,74,4],'#9209d7',98,{halo:0,brightness:131,profileWidth:102,tip:81,facet:-10,depth:125,edgeLight:50,armWidth:102,twist:-9,y:0,z:1.03})}),
- actor('clownpierce','guard',1060,1238,1112,282,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-18,roll:0,trim:'silence',trimColor:'redstone',glint:true,glintColor:'#7915fa',glintAmount:51,glintDetail:67,glintWash:43,exposure:87,contrast:112,saturation:114,mirror:true,armor:'netherite',
-  angles:{body:[-1,-5,1],head:[4,-12,0],ra:[-60,-2,-6],la:[-8,0,2],rl:[9,0,-2],ll:[-21,0,2]},
-  main:tool(85,[-55,75,-1],'#980dc8',89,{halo:0,brightness:130,profileWidth:103,tip:48,facet:-10,depth:125,edgeLight:50,armWidth:112,twist:-3,y:0,z:0.85})})
+ actor(green,'guard',212,1209,1115,72,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-15,roll:0,trim:'silence',trimColor:'diamond',glint:true,glintColor:'#8711fe',glintAmount:56,glintDetail:98,glintWash:29,trimLight:50,exposure:91,contrast:112,saturation:114,armor:'netherite',
+  angles:{body:[-1,-5,1],head:[5,-7,-3],ra:[-57.6,2.1,-5.9],la:[28,1,1],rl:[9,0,-2],ll:[-21,0,2]},
+  main:tool(84,[-51,76,4],'#602282',54,{gradient:46,endTint:'#ff5744',halo:0,profileWidth:110,tip:92,facet:-6,depth:95,armWidth:102,twist:-9.3,x:.16,y:-.15,z:.7})}),
+ actor('clownpierce','guard',1075,1201,1091,282,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-16.4,roll:0,trim:'silence',trimColor:'redstone',glint:true,glintColor:'#7915fa',glintAmount:56,glintDetail:67,glintWash:29,trimLight:74,exposure:82,contrast:112,saturation:114,mirror:true,armor:'netherite',
+  angles:{body:[-1,-5,1],head:[4,-10,-1],ra:[-55.1,-3.8,-6.4],la:[-8,0,2],rl:[9,0,-2],ll:[-21,0,2]},
+  main:tool(78,[-55,76,3],'#602282',54,{gradient:46,endTint:'#ff5744',halo:0,profileWidth:110,tip:61,facet:-6,depth:95,armWidth:112,twist:-3.4,x:.22,y:-.82,z:.94})})
 ],{
- background:{zoom:110,dy:21,saturation:93,brightness:99},
- army:{show:true,shape:'clash',x:640,y:567,top:571,bottom:671,shift:0,tilt:0,bank:126,lean:0,size:197,columns:14,rows:54,spread:88,gap:75,farScale:100,fade:8,variation:3,direction:0,facing:'fixed',pitch:5,perspective:12,pose:'run',mirror:false,angles:{body:[14,1,1],head:[-15,-5,-2],ra:[-64,4,1],la:[35,0,5],ll:[-47,0,2],rl:[47,0,-1]},armor:'diamond',secondArmor:'netherite',glint:true,glintAmount:87,cast:9,visor:73,lowerShade:35,item:'item/netherite_sword',left:'none',skins:['steve']},
- lighting:{angle:113,elevation:40,ambient:60,key:103,contrast:107,saturation:110,bloom:0,vignette:24,source:'point',lightX:640,lightY:154,lightZ:22,falloff:2,fill:'#dccdff',skyReflection:0,self:25,cool:28,bounce:18,tint:'#f6c7ec'},
- fx:[fx('glow-01',94,{x:646,y:139,width:325,color:'#ff6a2b',behind:true}),
-  fx('glow-01',100,{x:641,y:139,width:253,color:'#fff7ae',behind:true}),
-  fx('glow-01',56,{x:636,y:139,width:239,color:'#ff3a08',behind:false}),
-  fx('glow-01',48,{x:631,y:124,width:145,color:'#ffedc9',behind:false}),
-  fx('glow-01',58,{x:1257,y:683,width:430,color:'#e93d11',behind:false}),
-  fx('glow-01',46,{x:634,y:123,width:161,color:'#f7db88',behind:false,angle:0})]
+ background:{zoom:110,dy:21,saturation:78,brightness:96},
+ army:{show:true,shape:'clash',x:640,y:567,top:571,bottom:671,shift:0,tilt:0,bank:126,lean:0,size:197,columns:14,rows:54,spread:88,gap:75,farScale:100,fade:8,variation:3,direction:0,facing:'fixed',pitch:5,perspective:12,pose:'run',mirror:false,angles:{body:[14,1,1],head:[-15,-5,-2],ra:[-64,4,1],la:[35,0,5],ll:[-47,0,2],rl:[47,0,-1]},armor:'diamond',secondArmor:'netherite',glint:true,glintAmount:83,cast:2,exposure:86,saturation:116,visor:73,lowerShade:35,item:'item/netherite_sword',left:'none',skins:['steve']},
+ lighting:{angle:113,elevation:40,ambient:64,key:103,contrast:108,saturation:101,bloom:0,vignette:24,source:'point',lightX:640,lightY:154,lightZ:22,falloff:2,fill:'#dccdff',skyReflection:0,self:25,cool:43,bounce:18,tint:'#f6c7ec'},
+ fx:[meeting(94,227,'#ff6a2b',true,0,-3),meeting(100,187,'#fff7ae',true),
+  meeting(54,157,'#ff3a08',false,2,4),meeting(42,102,'#ffedc9',false,1,1),
+  fx('glow-01',65,{x:1257,y:683,width:430,color:'#e93d11',behind:false}),
+  meeting(41,161,'#f7db88',false,0,-10)]
 });
 shot('T005',[
- actor(white,'run',1157,1159,1132,226,'',{pitch:10,roll:-1,perspective:94,exposure:98,contrast:104,rim:55,lensShift:1,saturation:116,lowerShade:9,brim:0.47,brimHeight:4.55,headScale:99,uniform:false,uniformColor:'#fcfcff',left:'diamond_sword',
-  angles:{body:[22,-1,-6],head:[-14,-1,5],la:[8,-4,65],ra:[17,11,-4],rl:[-35,0,5],ll:[58,0,2]},
-  main:{armWidth:118},off:tool(82,[-35,-65,7],'#671dff',139,{halo:65,brightness:134,profileWidth:106,twist:-30,armWidth:136,tip:116,y:0.57,x:0.36,z:-0.42,depth:139,edgeLight:83,facet:16})}),
- actor('theobaldthebird','guard',457,641,579,31,'diamond_sword',{pitch:8,roll:7,perspective:82,shieldPattern:'vanilla',exposure:107,contrast:103,shadow:25,left:'shield',
-  angles:{body:[6,-10,1],head:[-9,-7,1],ra:[-12,-22,-64],la:[-31,-26,8],rl:[30,0,-5],ll:[-33,0,1]},
-  main:tool(94,[-79,-68,6],'#a108ff',139,{halo:85,brightness:115,profileWidth:95,tip:116,twist:30,x:0.4,y:0,z:1.29,depth:129,edgeLight:63,facet:15}),off:{scale:128,view:[-3,-9,10],x:0.89,y:-0.69,brightness:112}})
+ actor(white,'run',1127,1046,1015,220,'',{pitch:9,roll:-1.6,perspective:91,exposure:102,contrast:102,rim:43,lensShift:2.2,saturation:116,lowerShade:9,brim:.57,brimHeight:4.64,capHeight:4.2,hatColor:'#ffffff',headScale:99,uniform:false,uniformColor:'#fcfcff',left:'diamond_sword',
+  angles:{body:[23,5,-5.7],head:[-21,10,-.7],la:[-17,-4,72],ra:[43,-9,2],rl:[-35,0,5],ll:[58,0,2]},
+  offsets:{la:[2.6,-2.65,-3.7],ra:[0,1,1]},
+  main:{armWidth:86},off:tool(76,[-41,-64,6],'#1437ff',142,{gradient:31,endTint:'#a501ff',halo:38,brightness:166,profileWidth:111,twist:-23,armWidth:148,tip:120,y:-1,x:1.21,z:1.37,depth:120,edgeLight:95,facet:18})}),
+ actor('theobaldthebird','guard',465,624,552,31,'diamond_sword',{pitch:3.4,roll:6,perspective:78,shieldPattern:'vanilla',exposure:106,contrast:103,shadow:25,left:'shield',
+  angles:{body:[6,-10,1],head:[-5,-7,1],ra:[-18,-28,-55],la:[-30,-22,16],rl:[30,0,-5],ll:[-33,0,1]},
+  main:tool(95,[-76,-70,5],'#3911f7',143,{gradient:19,endTint:'#d831ff',halo:36,brightness:148,profileWidth:93,tip:102,twist:15,x:.38,y:-.06,z:.75,depth:121,edgeLight:33,facet:12}),off:{scale:130,view:[-2.3,-6.3,11.4],x:.95,y:-.62,brightness:118}})
 ],{
- lighting:{ambient:79,key:79,saturation:105,contrast:107,bloom:4,angle:-37,elevation:53,fill:'#ece9ff',self:30},
+ lighting:{ambient:74,key:83,saturation:110,contrast:102,bloom:4,angle:-40,elevation:53,fill:'#ece9ff',self:30,shadow:76},
  fx:[fx('glow-01',57,{x:65,y:117,width:302,color:'#dc94ff',behind:true}),
-  fx('glow-01',58,{x:215,y:341,width:263,color:'#8700ff',behind:false}),
-  fx('glow-01',46,{x:418,y:440,width:418,color:'#d801fb',behind:true}),
-  fx('glow-01',60,{x:500,y:526,width:290,color:'#ff27bd',behind:false}),
-  fx('glow-01',53,{x:247,y:461,width:363,color:'#b3d1ff',behind:false}),
+  fx('glow-01',44,{x:-12,y:-3,bind:'actor2',anchor:'right',width:263,color:'#8700ff',behind:false}),
+  fx('glow-01',25,{x:418,y:440,width:418,color:'#d801fb',behind:true,angle:0}),
+  fx('glow-01',46,{x:-55,y:-40,bind:'hero',anchor:'left',width:290,color:'#ff27bd',behind:false}),
+  fx('glow-01',27,{x:247,y:461,width:363,color:'#b3d1ff',behind:false,angle:0}),
   fx('air-20',15,{x:210,y:520,width:680,color:'#c320ff',behind:true,angle:14}),
   fx('air-20',25,{x:173,y:471,width:490,color:'#df16ff',behind:true,angle:-16}),
   fx('air-04',25,{x:171,y:444,width:419,color:'#ff6bd5',behind:true,angle:-6}),
-  fx('glow-01',30,{x:215,y:379,width:290,color:'#f772fc',behind:false,angle:0}),
+  fx('glow-01',36,{x:0,y:0,bind:'actor2',anchor:'rightTip',width:153,color:'#ea69ff',behind:false}),
   fx('air-20',27,{x:120,y:466,width:460,color:'#d032ff',behind:true,angle:31}),
-  fx('glow-01',45,{x:415,y:460,width:300,color:'#fe498e',behind:false,angle:0}),
-  fx('glow-01',58,{x:188,y:420,width:259,color:'#a5eeff',behind:false,angle:0})]
+  fx('glow-01',35,{x:-42,y:-29,bind:'hero',anchor:'left',width:300,color:'#fe498e',behind:false}),
+  fx('glow-01',25,{x:21,y:7,bind:'hero',anchor:'leftTip',width:235,color:'#e43bff',behind:false}),
+  fx('glow-27',94,{bind:'hero',anchor:'left',pair:'hero',pairAnchor:'leftTip',align:true,width:630,x:-14,y:6,color:'#54eeff'}),
+  fx('glow-25',30,{bind:'hero',anchor:'left',pair:'hero',pairAnchor:'leftTip',align:true,width:569,x:-60,y:5,color:'#b213fe'}),
+  fx('glow-27',74,{bind:'actor2',anchor:'right',pair:'actor2',pairAnchor:'rightTip',align:true,width:375,x:0,y:0,color:'#b888ff'})]
 });
 shot('T028',[
  actor(white,'run',266,713,633,124,'diamond_sword',{pitch:-3,perspective:53,exposure:95,contrast:104,cape:'number',capeLift:29,capeSwing:-1,saturation:89,shadow:33,left:'golden_apple',armor:'diamond',
@@ -267,7 +281,7 @@ shot('MP011',[
 
 // Arrays of people. A bank lifts the two outer flanks on a sloped stand.
 const valley=(bottom,bank,extra={})=>({
- shape:'terrace',x:640,y:246,top:539,bottom,bank,columns:44,rows:6,size:143,spread:105,pitch:5,gap:95,cast:7,
+ shape:'terrace',x:640,y:246,top:539,bottom,bank,columns:58,rows:7,size:143,spread:105,pitch:5,gap:95,cast:7,scatter:39,farScale:73,
  lowerShade:14,skins:['steve','alex'],fade:10,perspective:23,variation:4,visor:19,pose:'run',item:'item/diamond_sword',
  angles:{body:[5,-1,0],head:[-1,2,0],ra:[-48,11,-7],la:[33,2,3],rl:[24,0,-4],ll:[-28,1,3]},
  facing:'point',targetX:640,targetY:836,...extra
@@ -278,10 +292,10 @@ shot('F014',[
   angles:{head:[6,4,0],body:[0,-8,0],ra:[-7,2,-6],la:[-4,0,5]}}),
  actor('manepear','ready',426,669,489,327,'netherite_sword',{glint:true,glintAmount:69,glintWash:46,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,pitch:-8,trim:'rib',trimColor:'gold',exposure:100,perspective:46,armor:'netherite',
   angles:{head:[2,-4,0],ra:[-40,16,-9]},
-  main:tool(78,[-16,52,-9],'#7707c5',80,{brightness:132})}),
+  main:tool(79,[-38,61,-8],'#7707c5',98,{brightness:138,facet:17,depth:117,tip:47})}),
  actor('clownpierce','ready',846,674,489,39,'',{glint:true,glintAmount:62,glintWash:46,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,pitch:-7,exposure:104,perspective:47,left:'netherite_sword',armor:'netherite',
   angles:{head:[-2,-2,-2],la:[-31,2,1]},
-  off:tool(85,[-18,76,-6],'#b14bff',96,{brightness:115})})
+  off:tool(85,[-34,76,6],'#b14bff',109,{brightness:138,facet:18,depth:119,tip:37})})
 ],{
  army:valley(675,169),
  lighting:{angle:32,elevation:37,ambient:71,key:74,shadowMode:'round',shadow:84,shadowLength:28,bloom:6,contrast:107,saturation:111,vignette:20,tint:'#ffe5e1',fill:'#e1c6f0',cool:52},
@@ -289,13 +303,14 @@ shot('F014',[
   fx('glow-01',21,{x:491,y:166,width:336,color:'#ffba55',behind:false,angle:0})]
 });
 shot('F017',[
- actor(red,'frost',631,675,546,357,'netherite_sword',{glint:true,glintAmount:104,glintWash:37,glintDetail:39,glintColor:'#6111d4',contrast:116,saturation:112,trim:'rib',trimColor:'redstone',pitch:-12,shield:'#330750',shieldInk:'#ff9149',shieldPattern:'crescent',roll:0,rim:31,perspective:76,exposure:104,left:'shield',armor:'netherite',
-  angles:{head:[1,-6,0],ra:[-13,-5,-3],la:[-37,4,7],body:[0,0,0],rl:[0,0,-1],ll:[1,2,2]},
-  main:tool(72,[-34,-55,14],'#ba1eff',124,{brightness:98,z:1.5}),off:tool(119,[-34,38,-23],'#f23583',29,{x:0.45,y:0.86,brightness:89,z:-0.25,shieldHeight:84})})
+ actor(red,'frost',627,680,538,353,'netherite_sword',{glint:true,glintAmount:85,glintWash:53,glintDetail:58,glintColor:'#6111d4',contrast:116,saturation:123,trimLight:33,lowerShade:18,trim:'rib',trimColor:'redstone',pitch:-7.8,shield:'#330750',shieldInk:'#ff9149',shieldPattern:'crescent',roll:-.35,rim:31,perspective:76,exposure:96,left:'shield',armor:'netherite',
+  angles:{head:[2,-7,-2],ra:[-9,-7,-4.7],la:[-31,0,4.9],body:[0,0,0],rl:[0,0,-1],ll:[1,2,2]},
+  main:tool(71,[-36.6,-54,9],'#7e0bcb',131,{brightness:121,z:1.5,tip:35,gradient:29,endTint:'#ad2ddd',facet:11,halo:25}),
+  off:tool(124,[-50,23,-31],'#f23583',17,{x:-.5,y:.17,brightness:92,z:-.95,shieldHeight:75})})
 ],{
  light:'ice',
- army:valley(674,150,{pitch:12,perspective:31,top:575,columns:42,size:145,exposure:85,visor:23,spread:114}),
- lighting:{angle:-32,elevation:37,ambient:82,key:77,shadowMode:'round',shadow:84,shadowLength:28,bloom:6,contrast:105,saturation:101,vignette:20,tint:'#c2e7ff',fill:'#e1cef6',cool:52},
+ army:valley(674,169,{pitch:3,perspective:31,top:551,columns:64,rows:7,size:157,exposure:87,visor:29,spread:101,variation:7,farScale:63,scatter:55,cast:6,lowerShade:28,fade:17,gap:87}),
+ lighting:{angle:-34,elevation:37,ambient:72,key:94,shadowMode:'round',shadow:60,shadowLength:17,skyReflection:24,self:52,bloom:9,contrast:107,saturation:117,vignette:20,tint:'#c2e7ff',fill:'#e1cef6',cool:52},
  fx:[fx('air-02',39,{x:641,y:657,width:1497,color:'#b4ebff',behind:false,angle:0}),
   fx('dust-12',79,{}),
   fx('glow-01',39,{x:375,y:129,width:678,color:'#bdeeff',behind:true,angle:0}),
@@ -427,13 +442,14 @@ shot('W028',[
   fx('air-03',48,{x:644,y:382,width:1139,color:'#e4f3ff',behind:true,angle:0})]
 });
 shot('P010',[
- actor(green,'horizon',240,674,491,128,'lantern',{pitch:-1,rim:36,perspective:54,roll:-10,rimTint:true,rimColor:'#a1d7ff',exposure:110,
-  angles:{body:[0,0,-1],head:[-6,-6,4],ra:[-69,2,-5]},
-  main:{scale:107,view:[-8,5,-2],brightness:93}})
+ actor(green,'horizon',240,674,491,122,'lantern',{pitch:-3,rim:36,perspective:54,roll:-10,rimTint:true,rimColor:'#a1d7ff',exposure:110,
+  angles:{body:[0,0,-1],head:[-5,-5,-14],ra:[-70,8,-12]},
+  main:{scale:103,view:[-4,8,4],brightness:155}})
 ],{
- lighting:{angle:41,elevation:62,ambient:71,key:74,contrast:102,saturation:87,bloom:9,vignette:20,fill:'#8dc8f0',shadowLength:65,shadowMode:'contact',shadow:59},
- fx:[fx('glow-01',74,{x:445,y:475,width:287,color:'#ff880e',behind:false,angle:0}),
-  fx('glow-01',73,{x:443,y:479,width:110,color:'#fff8c8',behind:false,angle:0}),
+ lighting:{angle:41,elevation:62,ambient:71,key:74,contrast:108,saturation:97,bloom:10,vignette:20,fill:'#8dc8f0',shadowLength:65,shadowMode:'contact',shadow:59},
+ fx:[fx('glow-01',52,{x:1,y:96,width:267,color:'#ff880e',behind:false,bind:'hero',anchor:'right'}),
+  fx('glow-01',96,{x:11,y:98,width:60,color:'#fff8c8',behind:false,bind:'hero',anchor:'right'}),
+  fx('glow-02',85,{x:16,y:94,width:144,color:'#ffb516',behind:false,bind:'hero',anchor:'right'}),
   fx('air-02',43,{x:871,y:617,width:1357,color:'#c0d7ff',behind:true,angle:0}),
   fx('glow-01',38,{x:501,y:410,width:944,color:'#ffcf9d',behind:true,angle:0})]
 });

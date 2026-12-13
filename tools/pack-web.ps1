@@ -1,0 +1,59 @@
+# Stage only this version's public site. The build tree may contain earlier
+# downloads, templates made with personal packs and private comparison sheets.
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$web = Join-Path $root 'dist/amosgame'
+$site = Join-Path $web 'athumbnail'
+$release = Get-Content -LiteralPath (Join-Path $site 'release.json') -Raw -Encoding utf8 | ConvertFrom-Json
+$v = $release.version
+$exe = "AThumbNail-$v-win-x64.exe"
+if ($v -notmatch '^\d+\.\d+\.\d+$' -or $release.windows.file -cne $exe -or
+    $v -ne (Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version) {
+    throw 'Site version does not match package'
+}
+$path = Join-Path $site "downloads/$exe"
+if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $release.windows.sha256 -or
+    (Get-Content -LiteralPath "$path.sha256" -Raw).Trim() -cne "$($release.windows.sha256)  $exe" -or
+    (Get-FileHash -LiteralPath (Join-Path $root 'dist/release.json')).Hash -ne
+    (Get-FileHash -LiteralPath (Join-Path $site 'release.json')).Hash) { throw 'Unexpected desktop download or manifest' }
+$parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.png','release.json',
+    'guide/scene.png','guide/pose.png','guide/vault.png','art/valley.webp','art/wordmark.svg','scenes.js',
+    'playground.js',"downloads/$exe","downloads/$exe.sha256")
+foreach ($i in 0..7) { $parts += "layers/$i.webp" }
+$gallery = (Get-Content -LiteralPath (Join-Path $site 'gallery.js') -Raw -Encoding utf8) -replace '^window\.athGallery=','' -replace ';\s*$','' | ConvertFrom-Json
+if ($gallery.Count -ne 50) { throw 'Expected 50 published templates' }
+foreach ($row in $gallery) {
+    if ($row.id -cnotmatch '^[A-Z]{1,2}\d{3}$') { throw 'Invalid template ID' }
+    $parts += "gallery/$($row.id).webp"
+}
+$scenes = (Get-Content -LiteralPath (Join-Path $site 'scenes.js') -Raw -Encoding utf8) -replace '^window\.athScenes=','' -replace ';\s*$','' | ConvertFrom-Json
+foreach ($scene in $scenes) {
+    if ($scene.id -cnotin @('P001','F017','T046','S001')) { throw 'Invalid preview ID' }
+    $images = @($scene.layers) + @($scene.actors.poses.src) + @($scene.veil,$scene.backlight)
+    foreach ($file in $images) {
+        if (!$file -or $file -cmatch '^layers/[0246]\.webp$') { continue }
+        if ($file -cnotmatch '^studio/[A-Z]\d{3}/(hero|hero-lit|actor[23](-lit)?|veil|backlight|[0246])\.webp$') { throw "Not a preview layer: $file" }
+        $parts += $file
+    }
+}
+$entries = @($parts | ForEach-Object { "athumbnail/$_" })
+if ($entries.Count -ne ($entries | Sort-Object -Unique).Count) { throw 'Duplicate website assets' }
+foreach ($name in $entries) {
+    $item = Get-Item -LiteralPath (Join-Path $web $name)
+    if (!$item.Length -or $item.LinkType) { throw "Unexpected asset $name" }
+}
+$archive = Join-Path $root "dist/AThumbNail-$v-amosgame.tar.gz"
+$source = Join-Path $root 'site'
+& tar.exe -czf $archive -C $web @entries -C $source home-link.html home-link.css -C $PSScriptRoot deploy-amos.py
+if ($LASTEXITCODE) { throw 'Failed to pack site' }
+$actual = @(& tar.exe -tzf $archive)
+$wanted = $entries + @('home-link.html','home-link.css','deploy-amos.py')
+if ($LASTEXITCODE -or ($actual.Count -ne $wanted.Count) -or (Compare-Object $wanted $actual -CaseSensitive)) {
+    throw 'Archive membership differs from intended file set'
+}
+Write-Output "Verified $($actual.Count) public entries in $archive"
+foreach($file in $archive,(Join-Path $site 'release.json'),(Join-Path $PSScriptRoot 'deploy-amos.py')) {
+    Write-Output ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($file))
+}

@@ -49,7 +49,8 @@ async function build(){
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
  out('icon.svg',read('editor/icon.svg'));
- out('editor.png',fs.readFileSync(path.join(repo,'docs','editor.png')));
+ for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png'])
+  out(name,fs.readFileSync(path.join(repo,'docs',name)));
  const data={PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
@@ -61,7 +62,7 @@ async function build(){
   const check={};vm.runInNewContext(fs.readFileSync(path.join(publicDir,'scenes.js'),'utf8'),{window:check});
   for(let mask=0;mask<8;mask++)fs.accessSync(path.join(publicDir,'layers',mask+'.webp'));
   for(const scene of check.athScenes){
-   for(const f of [...scene.layers,...scene.actors.flatMap(a=>a.poses.map(v=>v.src)),scene.veil].filter(Boolean))
+   for(const f of [...scene.layers,...scene.actors.flatMap(a=>a.poses.map(v=>v.src)),scene.veil,scene.backlight].filter(Boolean))
     fs.accessSync(path.join(publicDir,f));
   }
  }else await renderDemo();

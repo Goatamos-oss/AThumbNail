@@ -213,7 +213,9 @@ function geometry(a){
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
  if(a.brim>0&&a.armor.helmet==='none'){
   const w=9+2*a.brim;
-  box(head,[0,a.brimHeight,0],[w,.52,w],C.swatch(a.hatColor),0,0,{repeat:true});
+  const hat=C.swatch(a.hatColor);
+  if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
+  box(head,[0,a.brimHeight,0],[w,.52,w],hat,0,0,{repeat:true});
  }
  skinBox(rightArm,[0,-4,0],[arm,12,4],[40,16],[40,32]);
  skinBox(leftArm,[0,-4,0],[arm,12,4],legacy?[40,16]:[32,48],[48,48],legacy);
@@ -276,7 +278,21 @@ function geometry(a){
  const low=Math.min(...soles.flat().map(v=>v[1]));
  const hands={},axes={};
  for(const [side,arm,sign] of [['right',ra,-1],['left',la,1]]){
-  hands[side]=C.heldModel({a,side,arm,sign,box,addFace,fn,add});
+  const start=faces.length;
+  const grip=hands[side]=C.heldModel({a,side,arm,sign,box,addFace,fn,add});
+  if(!a.unit&&faces.length>start){
+   // Only the solid edge strips of a pixel model count. Transparent
+   // corners of its broad quad must never displace a lighting anchor.
+   let radius=0,tip=grip;
+   for(let i=start;i<faces.length;i++){
+    const q=faces[i];if(q.broad)continue;
+    for(const pt of [q.p,q.p1,q.p2,q.p3]){
+     const d=(pt[0]-grip[0])**2+(pt[1]-grip[1])**2+(pt[2]-grip[2])**2;
+     if(d>radius+1e-5){radius=d;tip=pt}
+    }
+   }
+   hands[side+'Tip']=tip.map((n,i)=>n*.96+grip[i]*.04);
+  }
   const pivot=arm([0,0,0]);
   axes[side]=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>{
    const p=arm(axis);return [p[0]-pivot[0],pivot[1]-p[1]];
@@ -355,7 +371,7 @@ C.itemLook=(a,side,volume)=>{
  h.facet=Math.round(((h.facet+turn+270)%180)-90);
 };
 const cache=new Map();let pixelsUsed=0;
-C.resetRigCache=()=>{cache.clear();pixelsUsed=0;C.dropCastPreview?.()};
+C.resetRigCache=()=>{cache.clear();plans.clear();pixelsUsed=0;C.dropCastPreview?.()};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
 // through the chest. Filter on a smaller grid and composite in scene space.
 // Picking, feet, occlusion bounds and outline are taken from the solid mesh.
@@ -521,6 +537,27 @@ function signatureOf(a,light){
   trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
  return JSON.stringify([appearance,light]);
 }
+// Behind-the-subject effects are composited before any actor pixels are
+// requested from the render queue. Project the relevant bones only once.
+const plans=new Map();
+C.planMarks=(a,drop=0)=>{
+ const key=signatureOf(a,null)+'|'+(C.pack?.key||'');
+ let local=plans.get(key);
+ if(!local){
+  const data=geometry(a),lens=camera(a,data);
+  local=Object.entries(data.anchors).map(([id,p])=>{
+   const [x,y]=lens.project(p);
+   return [id,id==='feet'?0:x-lens.cx,id==='feet'?0:lens.low-y];
+  });
+  if(plans.size>=48)plans.delete(plans.keys().next().value);
+  plans.set(key,local);
+ }
+ const angle=(a.rotation||0)*DEG,co=Math.cos(angle),si=Math.sin(angle),sc=a.size/32;
+ return Object.fromEntries(local.map(([id,x,y])=>{
+  const u=x*sc,v=y*sc+drop;
+  return [id,[a.x+u*co-v*si,a.y+u*si+v*co]];
+ }));
+};
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
 C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null)=>{
  // Nominal height is fixed at 32 model units so pose edits keep the feet planted.

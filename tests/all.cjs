@@ -1,0 +1,25 @@
+'use strict';
+// Run in separate Chromium processes. A failure in one suite should not
+// prevent the other offline fixture checks from reporting a result.
+const {spawnSync}=require('node:child_process');
+const path=require('node:path');
+const groups={
+ editor:['studio','cast','desktop','advanced','library','ideas','characters','pose-studio','limbs','props','follow','find-tool'],
+ world:['world','blocks','details','flight-keys','lighting','sky','stand','scene-stage','scene-recovery','mods'],
+ workshop:['workshop','workshop-assets','recipes']
+};
+const requested=process.argv.slice(2),suites=requested.length?requested:Object.keys(groups);
+const failed=[],start=Date.now();
+let total=0;
+for(const suite of suites){
+ if(!Object.hasOwn(groups,suite))throw new Error('Unknown suite '+suite);
+ for(const name of groups[suite]){
+  total++;
+  console.log('\n▶ '+suite+' / '+name);
+  const {status,error}=spawnSync(process.execPath,[path.join(__dirname,name+'.cjs')],{stdio:'inherit',windowsHide:true});
+  if(error)console.error(error);
+  if(status!==0)failed.push(name);
+ }
+}
+console.log(`\n${total-failed.length}/${total} passed in ${Math.round((Date.now()-start)/1000)}s`);
+if(failed.length){console.error('Failed: '+failed.join(', '));process.exitCode=1}

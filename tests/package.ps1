@@ -1,0 +1,42 @@
+# Inspect the release artifact without launching its interactive desktop host.
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$meta = Get-Content -LiteralPath (Join-Path $root 'dist/release.json') -Encoding utf8 -Raw | ConvertFrom-Json
+$version = (Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding utf8 -Raw | ConvertFrom-Json).version
+$file = "AThumbNail-$version-win-x64.exe"
+if ($meta.version -ne $version -or $meta.windows.file -cne $file) { throw 'Unexpected release manifest' }
+$target = Join-Path $root "dist/$file"
+if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $meta.windows.sha256 -or
+    (Get-Item -LiteralPath $target).Length -ne $meta.windows.bytes) { throw 'EXE does not match manifest' }
+$assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($target))
+if ($assembly.GetName().Version.ToString() -ne "$version.0") { throw 'Unexpected assembly version' }
+$names = $assembly.GetManifestResourceNames()
+foreach ($item in 'editor.zip','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2-LICENSE.txt') {
+    if ($names -cnotcontains $item) { throw "Missing resource $item" }
+}
+$zip = [IO.Compression.ZipArchive]::new($assembly.GetManifestResourceStream('editor.zip'),[IO.Compression.ZipArchiveMode]::Read)
+$expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($item in (Get-ChildItem -LiteralPath (Join-Path $root 'editor') -Recurse -File)) {
+    $name = $item.FullName.Substring($root.Length + 1).Replace('\','/')
+    if ($name -match '^editor/(assets/|buildings/|vendor/)?[a-zA-Z0-9._-]+\.(js|css|html|svg|txt|json|webp|png|litematic|nbt|md)$') {
+        $null = $expected.Add($name)
+    }
+}
+$null = $expected.Add('LICENSE')
+$null = $expected.Add('THIRD_PARTY.md')
+try {
+    foreach ($entry in $zip.Entries) {
+        $name = $entry.FullName
+        if (!$expected.Remove($name)) { throw "Duplicate or unexpected entry $name" }
+        $stream = $entry.Open()
+        try {
+            $digest = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+        } finally { $stream.Dispose() }
+        $original = (Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash
+        if ($original -cne $digest) { throw "Packaged editor differs from source at $name" }
+    }
+    if ($expected.Count) { throw "Missing files in executable: $($expected -join ', ')" }
+    Write-Output "$file verified with $($zip.Entries.Count) byte-identical editor and license entries"
+} finally { $zip.Dispose() }

@@ -207,7 +207,7 @@ function create(canvas,ui,source,onChange,onError){
  function pump(){
   refresh=0;if(waiting||closed||!next)return;
   const {a,live,id}=next;next=null;waiting=true;
-  const light={...C.lightFor(C.app.s.light,a),skipProjection:true};
+  const light={...(ui.lighting||C.lightFor(C.app.s.light,a)),skipProjection:true};
   const nominal=live?216:Math.min(880,Math.max(380,Math.round(h*ui.zoom*.94)));
   let result;
   try{result=C.actorRender(a,nominal,light,live,lane)}

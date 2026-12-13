@@ -259,7 +259,7 @@ A.choices=()=>{
    html+=line(btn('actor-tab','调整盔甲纹饰','box','trim'));
    html+=toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
    html+=section('帽檐')+(a.armor.helmet==='none'?slide('伸出宽度','a.brim',0,2.5,.05)+
-    (a.brim?slide('上下位置','a.brimHeight',0,9,.1)+color('帽檐颜色','a.hatColor'):''):note('移除头盔后可以为皮肤加帽檐。'));
+    (a.brim?slide('上下位置','a.brimHeight',0,9,.1)+slide('帽冠高度','a.capHeight',0,9,.1)+color('帽子颜色','a.hatColor'):''):note('移除头盔后可以为皮肤加帽檐。'));
    html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
    if(a.cape!=='none'&&!a.elytra){
     if(a.cape==='number')html+=textField('数字或字母','a.capeText',2)+color('披风底色','a.capeColor')+color('号码颜色','a.capeInk');
@@ -302,7 +302,8 @@ A.choices=()=>{
  target.innerHTML=html;target.scrollTop=0;A.previews(target);
 };
 A.handButtons=a=>[['right','右手'],['left','左手']].map(([k,title])=>{
- const key=a[k],custom=!!a.hands[k].cuboids,name=custom?'立体模型':key.startsWith('file-')?'导入图片':C.propNames[key]||C.resourceName(key);
+ const gem=a[k]==='item/mace'&&a.hands[k].amethyst3d;
+ const key=gem?'amethyst':a[k],custom=!!a.hands[k].cuboids,name=gem?'紫晶重锤':custom?'立体模型':key.startsWith('file-')?'导入图片':C.propNames[key]||C.resourceName(key);
  return `<button class="slot" data-action="hand" data-val="${k}">${custom?thumb('hand-model',k,68,68):thumb('item',key,68,68)}<small>${title}</small><span class="cut">${esc(name)}</span>${icon('next')}</button>`;
 }).join('');
 const transform=(p,w)=>slide('水平位置',p+'.x',-800,2080)+slide('垂直位置',p+'.y',-900,1700)+slide('大小',p+'.'+w,30,1700);
@@ -331,19 +332,22 @@ function armorControls(a,more=false){
 function handControls(a,side){
  const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
  const inHand=a.hands[side];
- const active=d!=='none',name=inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
+ const active=d!=='none',name=d==='item/mace'&&inHand.amethyst3d?'紫晶重锤':inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
  return details(tag+' · '+name,
   line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
   (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
     slide('物品亮度 (%)',key+'.brightness',30,190)+
-    slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!inHand.crystal3d&&C.extrudedItem(d)?
+    slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!(d==='item/end_crystal'&&inHand.crystal3d)&&!(d==='item/mace'&&inHand.amethyst3d)&&C.extrudedItem(d)?
      line(btn('item-vanilla',C.isLocalModel(d)?'默认厚度':'原版厚度','',side),btn('item-volume','显出侧面','box',side))+
      slide('模型厚度 (%)',key+'.depth',30,300)+
      (C.itemAxis(d)?slide('侧面转角 (°)',key+'.facet',-90,90):'')+
      slide('边缘反光 (%)',key+'.edgeLight',0,100):'')+
+    (d==='item/mace'?toggle('紫晶重锤 · 立体造型',key+'.amethyst3d')+
+     (inHand.amethyst3d&&side==='right'?btn('pose','套用双手合握动作','move','together','wide'):''):'')+
     (d==='item/end_crystal'?toggle('立体末地水晶',key+'.crystal3d')+(inHand.crystal3d?slide('水晶旋转 (°)',key+'.crystalPhase',0,360):''):'')+
     (d==='item/trident'?slide('顶部比例 (%)',key+'.crest',70,240)+(inHand.glint?slide('顶部高光 (%)',key+'.tip',0,200):''):'')+
-    (!C.isLocalModel(d)&&/_(sword|spear)$/.test(d)?slide(d.endsWith('_spear')?'长矛宽度 (%)':'剑身宽度 (%)',key+'.profileWidth',40,150)+(inHand.glint?slide(d.endsWith('_spear')?'矛尖高光 (%)':'剑尖高光 (%)',key+'.tip',0,200):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
+    (!C.isLocalModel(d)&&/_(sword|spear)$/.test(d)?slide(d.endsWith('_spear')?'长矛宽度 (%)':'剑身宽度 (%)',key+'.profileWidth',40,150)+(inHand.glint?slide(d.endsWith('_spear')?'矛尖高光 (%)':'剑尖高光 (%)',key+'.tip',0,200)+
+      slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
     slide('左右偏移',key+'.x',-12,12,.1)+slide('上下偏移',key+'.y',-12,12,.1)+slide('前后偏移',key+'.z',-12,12,.1)+
     (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(a.shieldPattern==='plain'?'':color('图案颜色','a.shieldInk'))):''):''),
@@ -466,7 +470,7 @@ A.objectPanel=()=>{
   html+=details('人群队列',toggle('显示人群','g.show')+
    select('队形','g.shape',{clash:'两军对冲',terrace:'阶梯看台',audience:'前景围观',blocks:'分组方阵',ranks:'整排队列',arc:'弧形包围',crowd:'自由散布'})+
    (d.shape==='audience'?note('近排脚底可放到画外。拖橙色靶心改变视线，远排会自动补齐两侧。')+slide('抬头 (°)','g.lookUp',-25,45)+slide('自然错位 (%)','g.scatter',0,95):'')+
-   (d.shape==='terrace'?note('前排保持平齐。用「两翼抬高」控制后排两侧的坡度。'):d.shape==='clash'?note('两军默认相向冲锋。调节中间留道、两翼高度，或选一个共同目标。'):'')+
+   (d.shape==='terrace'?note('前排保持平齐。用「两翼抬高」控制后排两侧的坡度。')+slide('后排错位 (%)','g.scatter',0,95):d.shape==='clash'?note('两军默认相向冲锋。调节中间留道、两翼高度，或选一个共同目标。'):'')+
    slide(d.shape==='audience'?'近排人数':'每排人数','g.columns',1,140)+slide('排数','g.rows',1,110)+slide('人物大小','g.size',8,C.maxCrowdSize)+
    slide('队员侧倾 (°)','g.lean',-45,45)+slide('队形宽度 (%)','g.spread',30,210)+slide(['audience','clash','terrace'].includes(d.shape)?'中间留道':'横向间距','g.gap',0,99)+
    (d.shape==='blocks'?slide('每组列数','g.blockCols',1,36)+slide('每组排数','g.blockRows',1,36)+slide('前后留空 (排)','g.depthGap',0,40)+slide('远排疏密 (%)','g.depthCurve',65,250)+slide('侧向透视 (%)','g.sideDepth',-40,40):''),
@@ -583,6 +587,11 @@ A.objectPanel=()=>{
 
 A.lookPanel=()=>{
  const s=A.s,layer=s.fx.find(v=>v.uid===A.fx);
+ const actorList=(none,except)=>Object.fromEntries([['',none],...s.actors.filter(a=>a.id!==except).map(a=>[a.id,a.name])]);
+ const fxFollow=!layer||!s.actors.length?'':select('跟随人物','f.bind',actorList('自由放置'))+
+  (layer.bind?select('跟随部位','f.anchor',C.fxPoints,'center')+
+   select('第二个跟随点','f.pair',actorList('只跟随一个部位'))+
+   (layer.pair?select('另一部位','f.pairAnchor',C.fxPoints,layer.anchor)+toggle('沿两点连线旋转','f.align')+note('效果跟随两个部位的中点，可在画布拖动微调。'):''):'');
  const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
  let html=details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
  const l=s.light;
@@ -605,7 +614,7 @@ A.lookPanel=()=>{
      select('粒子分布','f.distribution',{cloud:'散布',ring:'环形',trail:'轨迹'})+slide('粒子数量','f.amount',1,850)+
      slide('单颗大小 (%)','f.particleSize',10,400)+slide('随机种子','f.seed',0,999):
      layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
-    slide('水平位置','f.x',-500,1750)+slide('垂直位置','f.y',-400,1250)+slide('旋转 (°)','f.angle',-180,180)+toggle('放在人物身后','f.behind'):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
+    fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+toggle('放在人物身后','f.behind'):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
    bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','天气'],['air','氛围'],['motion','动感']],A.effectType)+
    groupTiles(C.fx.filter(f=>f.family===A.effectType).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
  return html;
@@ -669,6 +678,7 @@ A.preview=async canvas=>{
   scalePic(g,C.platformImage({...C.platformDefaults,block:key},w),false);return;
  }
  if(type==='item'){
+  if(key==='amethyst'){scalePic(g,C.amethystIcon(),false,false);return}
   if(!key||key==='none')return;
   if(C.isLocalModel(key)){
    try{

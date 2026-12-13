@@ -67,16 +67,21 @@ function rank({title,labels,all},q){
  }
  return 0;
 }
-C.findElements=(list,query)=>{
+C.findEntries=(list,query,describe)=>{
  const parts=String(query||'').trim().slice(0,75).split(/\s+/).map(clean).filter(Boolean);
  if(!parts.length)return list;
  const hits=[];
  for(const d of list){
-  const t=terms(d);let sum=0;
+  const t=describe(d);let sum=0;
   for(const part of parts){const score=rank(t,part);if(!score){sum=0;break}sum+=score}
   if(sum)hits.push({d,sum});
  }
  return hits.sort((a,b)=>b.sum-a.sum).map(v=>v.d);
+};
+C.findElements=(list,query)=>C.findEntries(list,query,terms);
+C.searchTerms=(name,labels)=>{
+ const title=clean(name),words=labels.split(/\s+/).map(clean).filter(Boolean);
+ return {title,labels:words,all:title+words.join('')};
 };
 const pref='athumbnail.vault.';
 function get(key,fallback){
@@ -122,6 +127,7 @@ function vault(origin){
   if(A.query||A.category){query=A.query;group=groups.includes(A.category)?A.category:'';sub=''}
  }
  if(origin?.startsWith('ref:')){group=typeGroup;sub='';query=origin.slice(4)}
+ if(origin?.startsWith('query:')){group=sub='';query=origin.slice(6,81)}
  if(origin==='fonts'){group=typeGroup;sub='';query=''}
  if(!['small','medium','large'].includes(size))size='medium';
  if(!['grid','dark','light'].includes(matte))matte='grid';

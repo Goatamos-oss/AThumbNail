@@ -93,6 +93,7 @@ function crop(b){
  const x=640*(1-b.zoom*.01),y=360*(1-b.zoom*.01);
  return {scale,sy,x:x+clamp(b.dx,x,-x)-b.blur*2,y:y+clamp(b.dy,y,-y)-b.blur*2};
 }
+C.stageHeading=(cam,yaw)=>C.turn(180+cam.yaw-(cam.java?-1:1)*yaw);
 C.stageProjection=(b,p)=>{
  const view=b.view,{cam,origin}=view;
  const pos=minus(p.at,origin);
@@ -153,26 +154,32 @@ C.syncStands=s=>{
   const yaw=a.uid?a[orient(a)[0]]:a.yaw;
   if(Number.isFinite(yaw)&&!C.stageProjection(b,p).hidden){
    const cam=b.view.cam;
-   p.heading=C.turn(180+cam.yaw-(cam.java?-1:1)*yaw);
+   p.heading=C.stageHeading(cam,yaw);
   }
   return true;
  });
  C.restack(b.view.stage,Array.from(lookup.values()));
 };
-C.applyStands=s=>{
+// Keep 2D controls and the saved anchor in sync when the user crops a
+// world image. A crop must never reset a pose or re-bind a released layer.
+C.applyStands=(s,cropping=false)=>{
  const b=s.background;
  if(!b.view?.stage?.length)return;
  C.restack(b.view.stage,C.stageSubjects(s));
  for(const a of C.stageSubjects(s)){
   const p=b.view.stage.find(p=>p.id===C.subjectId(a));
-  if(!p)continue;
+  if(!p||cropping&&!C.placedStand(b,a))continue;
   const {x,y,yaw,pitch,size,hidden}=C.stageProjection(b,p);
   if(!hidden){
    if(a.uid){
     const [h,v]=orient(a),ratio=(C.byLabel[a.id]?.width||200)/435;
     if(a.id==='resource-icon'){a.solid=true;a.modelRoll??=0}
-    Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600),angle:0,bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
-   }else Object.assign(a,{x,y,yaw,pitch,size,roll:0,rotation:0,facing:'fixed',keepView:true});
+    Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600)});
+    if(!cropping)Object.assign(a,{angle:0,bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
+   }else{
+    Object.assign(a,{x,y,size});
+    if(!cropping)Object.assign(a,{yaw,pitch,roll:0,rotation:0,facing:'fixed',keepView:true});
+   }
   }
   p.pin=pin(a);if(b.keptFeet)delete b.keptFeet[p.id];
  }

@@ -81,7 +81,11 @@ async function resolveModel(pack,id,chain=[]){
  return data;
 }
 async function readTexture(pack,key){
- if(pack.textures.has(key))return pack.textures.get(key);
+ if(pack.textures.has(key)){
+  const item=pack.textures.get(key);
+  if(pack.evict){pack.textures.delete(key);pack.textures.set(key,item)}
+  return item;
+ }
  const entry=pack.index.get('tex/'+key);
  check(entry&&entry.size<=4*MiB,'图包内缺少贴图 '+key);
  const bytes=await entry.read(),dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -107,6 +111,12 @@ async function readTexture(pack,key){
   g.imageSmoothingEnabled=false;g.drawImage(bitmap,ox,oy,width,height,0,0,thumb.width,thumb.height);
   if(pack.textures.has(key))return pack.textures.get(key);
   const pixels=thumb.width*thumb.height;
+  // The mod picker flattens an imported asset before closing, so a
+  // previously previewed tile can be re-read if it is ever needed again.
+  if(pack.evict)while(pack.pixels+pixels>12*MiB&&pack.textures.size){
+   const [name,old]=pack.textures.entries().next().value;
+   pack.textures.delete(name);pack.pixels-=old.width*old.height;
+  }
   check(pack.pixels+pixels<=12*MiB,'本地模型已经占用较多内存，请重新打开资源包再试');
   const texture=C.readPixels(thumb);
   pack.pixels+=pixels;pack.textures.set(key,texture);return texture;

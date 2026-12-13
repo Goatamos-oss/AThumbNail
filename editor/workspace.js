@@ -2,7 +2,7 @@
    never flattens a character, a 2D text layer or a model into the terrain. */
 (()=>{
 'use strict';
-const C=window.CoverStudio,A=C.app,{$,esc,btn,icon,thumb,section}=A;
+const C=window.CoverStudio,A=C.app,{$,esc,btn,icon,thumb}=A;
 const space=$('space-editor');
 function launch(initial=false){
  const card=Object.keys(C.local.cards).find(k=>k==='W028')||C.templateOptions[0].id;
@@ -20,20 +20,24 @@ function launch(initial=false){
   '<span class="fill"></span><span class="start-tip">同一工程可以来回切换</span>',708);
 }
 A.startScreen=()=>launch(true);
-function chooseScene(fresh=false,pane='stage',focus=''){
+function chooseScene(fresh=false,pane='stage',focus='',tool=''){
  const carry=fresh?null:A.s;
- const menu=C.scenes.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">${thumb('scene',s.id,308,173)}
-  <span>${esc(s.name)}</span></button>`).join('');
+ const initial=tool==='buildings'?'buildings':'nature';
+ const menu=(rows,group)=>`<div class="source-scenes" data-world-group="${group}" ${group===initial?'':'hidden'}>
+  ${rows.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">${s.building&&C.local.photos[s.id]?
+    `<img loading="lazy" src="${C.local.photos[s.id]}" alt="">`:thumb('scene',s.id,308,173)}
+   <span>${esc(s.name)}</span></button>`).join('')}</div>`;
  A.modal('3D 布景 · 选择世界',
   `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入 Java 存档 ZIP <small>在本机读取附近区块</small>${icon('next')}</button>
    ${carry?'<p class="caption">当前背景是平面图片。选一个可转动的世界，已有角色可重新放置。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
-   ${section('可直接使用的场景')}<div class="source-scenes">${menu}</div></div>`,
+   <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box']],initial)}</div>
+   ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}</div>`,
   btn('close','取消'),760);
- $('world-source').intent={fresh,pane,focus};
+ $('world-source').intent={fresh,pane,focus,tool};
 }
-A.openSpace=(pane='stage',focus='')=>{
- if(A.canReframe(A.s.background))return A.viewActions.reframe({pane,focus});
- chooseScene(false,pane,focus);
+A.openSpace=(pane='stage',focus='',tool='')=>{
+ if(A.canReframe(A.s.background))return A.viewActions.reframe({pane,focus,tool});
+ chooseScene(false,pane,focus,tool);
 };
 A.layoutActions={
  'new-document':()=>launch(),
@@ -41,10 +45,16 @@ A.layoutActions={
  'begin-2d':async()=>{A.close();await A.replace(C.emptyProject(),true);A.run('step','templates')},
  'begin-3d':()=>chooseScene(true),
  space:()=>A.openSpace(),
+ 'buildings-3d':()=>chooseScene(false,'stage','','buildings'),
  'stage-object':()=>A.openSpace('stage',A.selection),
+ 'world-group':key=>{
+  const root=$('world-source');if(!root)return;
+  for(const el of root.querySelectorAll('[data-world-group]'))el.hidden=el.dataset.worldGroup!==key;
+  for(const b of root.querySelectorAll('[data-action="world-group"]'))b.setAttribute('aria-pressed',String(b.dataset.val===key));
+ },
  'choose-world':id=>{
-  const {fresh,pane,focus}=$('world-source').intent;
-  const intent={fresh,pane,focus,seed:fresh&&id==='orchard'};
+  const {fresh,pane,focus,tool}=$('world-source').intent;
+  const intent={fresh,pane,focus,tool,seed:fresh&&id==='orchard'};
   if(id==='zip')return A.worldIntro(null,intent);
   return A.viewActions['scene-view'](id,null,intent);
  },
@@ -64,6 +74,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>
   </nav>
   <span class="world-title cut" id="space-name">${esc(title)}</span><span class="fill"></span>
+  <button class="find-tool" title="找功能 (Ctrl+K)" aria-label="找功能" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>找功能</span><kbd>Ctrl K</kbd></button>
   <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
   <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
   ${btn('space-save','保存工程','save','','','保存 .athumb 工程 Ctrl+S')}
@@ -74,6 +85,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <div id="space-categories"></div>
    <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="搜玩家皮肤、生物、方块" aria-label="搜索 3D 素材"></div>
    <div id="space-shelf" class="scroll"></div>
+   <button data-action="mod-library" class="space-mod">${icon('box')} 导入模组模型 <small>JAR</small></button>
    <div id="space-current"></div>
   </aside>
   ${content}

@@ -326,8 +326,32 @@ function drawPhoto(g,bg,b,k){
 function silhouette(g,bg,b,area,k){
  g.save();g.beginPath();area.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.clip();drawPhoto(g,bg,b,k);g.restore();
 }
-function effects(g,layers,behind,k){
- for(const layer of layers)if(layer.visible&&layer.behind===behind)C.renderLayer(g,layer,layer.x,layer.y,k);
+C.fxPoints={head:'头顶',face:'脸部',center:'身体',feet:'脚下',right:'右手',left:'左手',rightTip:'右手物品末端',leftTip:'左手物品末端'};
+C.resolvedFx=(f,anchors)=>{
+ if(!f.bind)return f;
+ const point=(id,key)=>{
+  const points=anchors?.get(id);
+  if(!points)return null;
+  if(!Object.hasOwn(C.fxPoints,key))key='center';
+  return points[key]||points[key.replace(/Tip$/,'')]||null;
+ };
+ const a=point(f.bind,f.anchor),b=f.pair?point(f.pair,f.pairAnchor):a;
+ if(!a||!b)return null;
+ const angle=f.angle+(f.pair&&f.align?Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI:0);
+ return {...f,x:f.x+(a[0]+b[0])*.5,y:f.y+(a[1]+b[1])*.5,angle};
+};
+C.releaseFx=(f,points)=>{
+ const pos=C.resolvedFx(f,points);
+ Object.assign(f,{anchor:'free',bind:'',x:clampFx(pos?.x??640),y:clampFx(pos?.y??360)});
+ if(pos)f.angle=Math.round(((pos.angle+540)%360)-180);
+ delete f.pair;delete f.pairAnchor;delete f.align;
+};
+const clampFx=n=>C.clamp(Math.round(n),-4096,4096);
+function effects(g,layers,behind,k,anchors){
+ for(const layer of layers)if(layer.visible&&layer.behind===behind){
+  const pos=C.resolvedFx(layer,anchors);
+  if(pos)C.renderLayer(g,pos,pos.x,pos.y,k);
+ }
 }
 C.resolvedLabel=(layer,actors)=>{
  if(!layer.bind)return layer;
@@ -521,7 +545,15 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    fade.addColorStop(0,'#01030a');fade.addColorStop(.55,'#01030a44');fade.addColorStop(1,'#01030a00');
    g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
-  effects(g,state.fx,true,k);
+  const behindMarks=new Map();
+  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind){
+   for(const id of [fx.bind,fx.pair]){
+    if(!id||behindMarks.has(id))continue;
+    const a=sorted.find(v=>v.id===id&&!v.stageLabel);
+    if(a)behindMarks.set(id,C.planMarks(a,b.keptFeet?.[id]));
+   }
+  }
+  effects(g,state.fx,true,k,behindMarks);
   for(const d of labels)if(d.visible){
    if(d.id==='platform'){
     const owner=d.bind&&state.actors.find(a=>a.id===d.bind&&a.visible);
@@ -602,7 +634,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
-  effects(g,state.fx,false,k);
+  effects(g,state.fx,false,k,anchors);
   if(state.duel?.enabled)C.duelSeam(g,state.duel,k);
   for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){
    g.save();

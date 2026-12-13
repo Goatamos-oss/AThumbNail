@@ -114,6 +114,10 @@ function gloss(t,u,v,phase){
 C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const inverted=q.hand&&a[q.hand]?.endsWith('_spear');
  const tip=q.hand&&q.glint&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].tip||0)*.01:0;
+ // Optional two-colour treatment uses the item's actual UVs. Its bright
+ // end stays locked to the mesh, including the extruded contour strips.
+ const gradient=q.glint&&q.hand&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].gradient||0)*.01:0;
+ const endTint=gradient?rgb(a.hands[q.hand].endTint||'#ff54af'):null;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
@@ -196,7 +200,9 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    let gleam=0;
    // Follow the item sprite's diagonal, including the exposed side faces.
    const tipU=inverted?1-U/src.width:U/src.width;
-   const along=tip?clamp((tipU+1-V/src.height-.58)*.82):0;
+   const along=tip||gradient?clamp((tipU+1-V/src.height-.58)*.82):0;
+   const fade=gradient?clamp((along-.64)*2.8):0;
+   const band=fade*fade*(3-2*fade);
    // A falloff across the blade keeps the native bevel and pixel inlays
     // visible around the highlight. The side facets catch a thinner rim.
     const across=tip?clamp(1-Math.abs((tipU+V/src.height-1)*5)):0;
@@ -258,6 +264,16 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     if(trimLight){
      const trimColor=albedo*(ambient[ch]*fill+direct[ch]*key)*strength+highlight[ch]*key;
      val+=trimLight*(Math.max(trimColor,albedo*.86)*(1.07+.25*clamp(ld))+.18*lum-val);
+    }
+    if(gradient){
+     const hue=tint[ch]*(1-band)+endTint[ch]*band;
+     // Modulate a coloured reflection by native luminance and direct
+     // light so the flat face, bevel and dark border remain distinct.
+     const env=clamp((.86+.46*key+.22*clamp(ld))*strength,.46,1.65);
+     const body=(.14*albedo+(.045+lum*.0084)*hue)*env;
+     const lightness=hot*(.38*lum+.6*hue+.12*across*lum);
+     const art=body*(q.side?.72:1)+lightness+gleam*.21*hue;
+     val+=gradient*(art-val);
     }
     if(glintRim)val+=glintRim*(light.tint[ch]*.8+54);
     if(q.crest&&power&&a.hands[q.hand].tip){

@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,shelf=C.personalCatalog('character');
 const groups={
- skin:'skin slim outer eyeLit eyeRow eyeGlow eyeInk uniform uniformColor brim brimHeight hatColor cape capeLift capeSwing capeText capeColor capeInk elytra wingSpread',
+ skin:'skin slim outer eyeLit eyeRow eyeGlow eyeInk uniform uniformColor brim brimHeight capHeight hatColor cape capeLift capeSwing capeText capeColor capeInk elytra wingSpread',
  armor:'armor trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
  held:'right left hands shield shieldText shieldPattern shieldInk'
 };
@@ -16,7 +16,7 @@ function appearance(actor,part='all'){
  const q=known(actor,keys(part));
  if(q.armor)q.armor=known(q.armor,slots);
  if(q.trims)q.trims=Object.fromEntries(slots.map(k=>[k,known(q.trims[k],['trim','trimColor','glint'])]));
- if(q.hands)q.hands=Object.fromEntries(sides.map(k=>[k,known(q.hands[k],[...Object.keys(C.handSettings()),'brace','cuboids','crystal3d','crystalPhase'])]));
+ if(q.hands)q.hands=Object.fromEntries(sides.map(k=>[k,known(q.hands[k],[...Object.keys(C.handSettings()),'brace','cuboids','amethyst3d','crystal3d','crystalPhase'])]));
  return q;
 }
 const state=a=>({background:{},army:{},actors:[a],labels:[]});

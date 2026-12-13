@@ -27,6 +27,18 @@ async function render(id){
   }
  };
  const order=[...original.actors].sort((a,b)=>a.y-b.y);
+ // Keep the flare at the actual projected contact point. The template's
+ // effect coordinates can be relative to two separately editable actors.
+ const pair=original.fx.find(f=>f.visible&&f.bind&&f.pair);
+ let anchors=null;
+ if(pair){
+  anchors=C.drawCover(stage,original,photo,width).anchors;
+  result.tips=order.map(a=>{
+   const p=anchors.get(a.id)?.[a.id===pair.bind?pair.anchor:pair.pairAnchor];
+   if(!p)throw Error('Missing effect target '+a.id);
+   return p.slice(0,2);
+  });
+ }
  const assigned=f=>order.reduce((p,q)=>Math.abs(p.x-f.x)<Math.abs(q.x-f.x)?p:q).id;
  for(const mask of [0,2,4,6]){
   const s=C.template(id);
@@ -34,7 +46,7 @@ async function render(id){
   s.army.show=!!(mask&2);
   if(!s.army.show)s.labels=s.labels.filter(l=>!l.id.startsWith('mob-'));
   // Item glows in the three-person shot must travel with the actors.
-  s.fx=s.fx.filter(f=>id!=='T046'&&f.behind);
+  s.fx=s.fx.filter(f=>id!=='T046'&&f.behind&&!f.bind);
   illumination(s,mask&4);
   C.drawCover(stage,s,photo,width);
   const key=id==='P001'?'layers/'+mask+'.webp':path(String(mask));
@@ -47,7 +59,7 @@ async function render(id){
    const scene=C.template(id);
    for(const actor of scene.actors)actor.visible=actor.id===a.id;
    scene.army.show=false;scene.labels=[];
-   scene.fx=id==='T046'?scene.fx.filter(f=>assigned(f)===a.id):[];
+   scene.fx=scene.fx.filter(f=>!f.bind&&(id==='T046'||(pair&&!f.behind))&&assigned(f)===a.id);
    illumination(scene,lit);
    const grade={...scene.light};
    // The neutral background is transparent. Keep actor lighting, ledge
@@ -77,9 +89,17 @@ async function render(id){
   result.actors.push(art);
  }
  if(id!=='T046'&&front.length){
-  const veil=C.canvas(width,height),ctx=veil.getContext('2d');
-  for(const f of front)if(f.visible)C.renderLayer(ctx,f,f.x,f.y,1);
-  result.veil=store(path('veil'),veil,.922);
+  function overlay(name,behind){
+   const veil=C.canvas(width,height),ctx=veil.getContext('2d');
+   for(const f of original.fx)if(f.visible&&!!f.behind===behind&&(!pair||f.bind)){
+    const fx=C.resolvedFx(f,anchors);
+    if(!fx)throw Error('Missing preview effect anchor '+f.id);
+    C.renderLayer(ctx,fx,fx.x,fx.y,1);
+   }
+   return store(path(name),veil,.946);
+  }
+  if(pair)result.backlight=overlay('backlight',true);
+  result.veil=overlay('veil',false);
  }
  // Keep the first paint and the accessible non-canvas preview independent
  // from JavaScript. The full stills also provide a fallback on a weak link.

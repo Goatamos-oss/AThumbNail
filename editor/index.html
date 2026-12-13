@@ -84,6 +84,7 @@
 <script defer src="workshop-data.js"></script>
 <script defer src="workshop-use.js"></script>
 <script defer src="workshop-ui.js"></script>
+<script defer src="find-tool.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
@@ -106,6 +107,7 @@
  <button id="title" class="flat" data-action="rename" title="重命名封面">新建封面</button>
  <span id="saved" aria-live="polite">正在打开</span>
  <div class="fill"></div>
+ <button class="find-tool" title="找功能 (Ctrl+K)" aria-label="找功能" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog"><i data-icon="search"></i><span>找功能</span><kbd>Ctrl K</kbd></button>
  <button class="icon" id="undo" data-action="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled><i data-icon="undo"></i></button>
  <button class="icon" id="redo" data-action="redo" title="重做 Ctrl+Y" aria-label="重做" disabled><i data-icon="redo"></i></button>
  <button data-action="advanced" id="advanced" title="钢笔蒙版、曲线与边缘羽化"><i data-icon="pen"></i>进阶设置</button>

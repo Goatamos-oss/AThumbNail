@@ -17,16 +17,25 @@ A.openMod=async file=>{
  try{
   const pack=await C.scanMod(file,task.signal,s=>{if(!task.signal.aborted)$('mod-progress').textContent=s});
   if(task.signal.aborted)return;
+  // The entries retain this signal for their later lazy reads. Replacing
+  // the progress sheet must not cancel a successfully indexed archive.
+  A.disposePanel=null;
   browse(pack,pack.rows[0],'label');
  }catch(e){if(!task.signal.aborted){intro();A.warn(e)}}
 };
+function spriteMesh(image){
+ const scale=8/Math.max(image.width,image.height),w=image.width*scale,h=image.height*scale;
+ const hand=[[0,0,0],[0,0,0],[1,1,1]];
+ return C.checkGeometry({blocks:[[[8-w,8-h,8],[8+w,8+h,8],[0,0,0],[8,8,8],false,
+  [16,0,0,16,0],[0,0,16,16,0],null,null,null,null]],right:hand,left:hand});
+}
 function browse(pack,start,where){
- const actor=A.actor();
+ const scene=A.space,actor=scene?scene.draft.actors.find(a=>a.id===scene.staging.id()):A.actor();
  const choices={label:'作为独立元素',...(actor?{right:'放到右手',left:'放到左手'}:{})};
  const catalog=last={pack,row:start,side:Object.hasOwn(choices,where)?where:'label'};
  const controls=btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
   '<span class="fill"></span><select id="mod-use" aria-label="添加方式">'+A.option(choices,catalog.side)+'</select>'+
-  '<button id="mod-add" class="primary" disabled>添加到封面</button>';
+  '<button id="mod-add" class="primary" disabled>'+(scene?'添加到布景':'添加到封面')+'</button>';
  A.modal('模组模型 · '+pack.title,`<div id="mod-library">
   <div class="mod-browser">
    <input type="search" id="mod-search" aria-label="搜索模组模型" placeholder="搜索中文名、模型 ID 或路径">
@@ -112,11 +121,23 @@ function browse(pack,start,where){
    file=await C.registerImage(image.toDataURL(),'item');
    if(generation!==current||!root.isConnected){C.discardImage(file);return}
    const target=actor&&['left','right'].includes(side);
-   const layer=target?null:cuboids?C.labelLayer('atlas-model',{file,cuboids,modelYaw:yaw,modelPitch:pitch}):
+   // A generated item without cuboids remains a two-sided flat sprite.
+   // Use the same saved atlas schema to place it in a 3D workspace.
+   const mesh=cuboids||scene&&!target&&spriteMesh(image);
+   const layer=target?null:mesh?C.labelLayer('atlas-model',{file,cuboids:mesh,modelYaw:yaw,modelPitch:pitch}):
     {uid:C.uid(),id:'file',file,x:640,y:360,width:215,angle:0,color:'#ffffff',opacity:100,bind:'',visible:true,flip:false,behind:false};
    if(layer)layer.name=cleanName(row.name);
    A.close();
-   if(layer)A.addLabel(layer);
+   if(scene){
+    if(scene!==A.space){C.discardImage(file);return}
+    scene.history.flush();
+    if(layer){if(!scene.staging.addLayer(layer))C.discardImage(file)}
+    else{
+     C.equipHand(actor,side,file);
+     if(cuboids)actor.hands[side]=C.handSettings({cuboids,auto:false});
+    }
+    scene.staging.update();
+   }else if(layer)A.addLabel(layer);
    else A.change(()=>{
     C.equipHand(actor,side,file);
     if(cuboids)actor.hands[side]=C.handSettings({cuboids,auto:false});

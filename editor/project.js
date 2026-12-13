@@ -139,17 +139,19 @@ function validate(s){
   if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
   if(a.capeText!=null)check(typeof a.capeText==='string'&&a.capeText.length<=2);
   for(const col of [a.capeColor,a.capeInk,a.hatColor,a.uniformColor])if(col!=null)check(color(col));
-  limits(a,{headScale:[60,180],brim:[0,2.5],brimHeight:[0,9],capeLift:[0,110],capeSwing:[-70,70],wingSpread:[0,100],depthBlur:[0,22],trail:[0,100],trailLength:[0,120],trailAngle:[0,360],disperse:[0,100],disperseReach:[0,150],pitch:[-180,180],yaw:[-720,720],roll:[-360,360],rotation:[-360,360],perspective:[0,100],lensShift:[-40,40],
+  limits(a,{headScale:[60,180],brim:[0,2.5],brimHeight:[0,9],capHeight:[0,9],capeLift:[0,110],capeSwing:[-70,70],wingSpread:[0,100],depthBlur:[0,22],trail:[0,100],trailLength:[0,120],trailAngle:[0,360],disperse:[0,100],disperseReach:[0,150],pitch:[-180,180],yaw:[-720,720],roll:[-360,360],rotation:[-360,360],perspective:[0,100],lensShift:[-40,40],
    rimWidth:[0,40],rimSoft:[0,100],rimWrap:[0,100],rimInner:[0,100],shadow:[0,180],shadowDrop:[0,720],shadowShift:[-640,640],strokeSoft:[0,64],strokeOpacity:[0,100],exposure:[0,300],faceExposure:[15,200],contrast:[40,190],saturation:[0,300],glintAmount:[0,250],glintDetail:[0,100],glintWash:[0,100],trimLight:[0,100]});
   if(a.hands)for(const side of ['right','left']){
    const h=a.hands[side];check(h&&range(h.scale,20,300)&&['x','y','z'].every(k=>range(h[k],-16,16)));
    check(['pitch','yaw','roll'].every(k=>range(h[k],-360,360))&&(h.shine==null||range(h.shine,0,250)));
+   if(h.amethyst3d!=null)check(typeof h.amethyst3d==='boolean');
    if(h.crystal3d!=null)check(typeof h.crystal3d==='boolean');
    if(h.crystalPhase!=null)check(range(h.crystalPhase,0,360));
    if(h.cuboids!=null){check(a[side].startsWith('file-'));C.checkGeometry(h.cuboids)}
    if(h.tint!=null)check(color(h.tint));
+   if(h.endTint!=null)check(color(h.endTint));
    if(h.auto!=null)check(typeof h.auto==='boolean');
-   limits(h,{brightness:[0,260],halo:[0,160],depth:[30,300],edgeLight:[0,100],facet:[-90,90],profileWidth:[40,150],shieldHeight:[45,140],crest:[70,240],twist:[-90,90],armWidth:[70,160],tip:[0,200]});
+   limits(h,{brightness:[0,260],halo:[0,160],gradient:[0,100],depth:[30,300],edgeLight:[0,100],facet:[-90,90],profileWidth:[40,150],shieldHeight:[45,140],crest:[70,240],twist:[-90,90],armWidth:[70,160],tip:[0,200]});
   }
   const material=id=>typeof id==='string'&&(Object.hasOwn(C.trimColors,id)||color(id));
   if(a.trim!=null)check(Object.hasOwn(C.trimStyles,a.trim));
@@ -171,6 +173,9 @@ function validate(s){
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
    check(Object.hasOwn(C.fxById,l.id));
+   if(l.bind)check(safeID(l.bind)&&Object.hasOwn(C.fxPoints,l.anchor));
+   if(l.pair)check(l.bind&&safeID(l.pair)&&Object.hasOwn(C.fxPoints,l.pairAnchor));
+   if(l.align!=null)check(typeof l.align==='boolean');
    if(C.fxById[l.id].tiles){
     check(['cloud','ring','trail'].includes(l.distribution));
     limits(l,{amount:[1,850],particleSize:[10,400],seed:[0,999]});

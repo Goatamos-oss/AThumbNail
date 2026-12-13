@@ -5,13 +5,32 @@ const tool=(k,t,i='')=>`<button data-rig="${k}">${icon(i)}${t}</button>`;
 const tick=(k,label,on=true)=>`<label class="atelier-check"><input id="rig-${k}" type="checkbox" ${on?'checked':''}>${label}</label>`;
 const camera=a=>({yaw:C.turn(a.yaw),pitch:a.pitch,roll:a.roll,perspective:a.perspective,lensShift:a.lensShift});
 function studio(){
- const army=A.selection==='army',target=army?A.s.army:A.actor();
+ const scene=A.space,id=scene?.staging.id(),point=scene?.stands.find(p=>p.id===id);
+ const army=!scene&&A.selection==='army',target=scene?scene.draft.actors.find(a=>a.id===id):army?A.s.army:A.actor();
  if(!target){A.toast('先添加一个人物。');return}
  const initial=structuredClone(army?C.guardActor({...target,lookUp:0}):target);
  C.ensureActor(initial);
+ let lighting;
+ if(scene){
+  if(scene.loading||!scene.frame)return;
+  scene.history.flush();scene.nav.release();
+  if(point){
+   const {cam,light,lamp}=scene.frame,view=C.sceneDraft(scene,cam,light);
+   const {yaw,pitch,x,y,size,hidden}=C.stageProjection({...C.backdropDefaults(),view},point);
+   const grade={...C.lightDefaults,...scene.draft.light,...C.finishGrade(scene),...view.match?lamp:null};
+   const src=C.lightFor(grade,hidden?initial:{x,y,size});
+   lighting=C.localStageLight(C.stageLamp(src,cam),view,id);
+   Object.assign(initial,{yaw,pitch,facing:'fixed',roll:0,rotation:0,lensShift:0});
+  }
+ }
  let draft=structuredClone(initial),pending=null,saved=[],applying=false;
  const beforeCamera=camera(draft);
  const ui={joint:Object.hasOwn(C.joints,A.joint)?A.joint:'ra',axis:0,move:false,zoom:1,pan:[0,0],view:camera(draft),gear:true,guides:true,floor:true,skeleton:true};
+ if(!scene&&!army&&C.placedStand(A.s.background,target)){
+  const view=A.s.background.view;
+  lighting=C.localStageLight(C.stageLamp(C.lightFor(A.s.light,target),view.cam),view,target.id);
+ }
+ ui.lighting=lighting;
  const groups=[...new Set(C.poses.map(p=>p.group))];
  const options=groups.map(k=>' <optgroup label="'+esc(k)+'">'+C.poses.filter(p=>p.group===k).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')+'</optgroup>').join('');
  const jointNames=Object.entries(C.joints);
@@ -45,7 +64,7 @@ function studio(){
    <div class="atelier-section">
     <div class="atelier-actions">${tool('mirror','左右镜像','mirror')}${tool('plant','站稳','feet')}</div>
     <div class="atelier-actions">${tool('reset','还原初始动作','undo')}</div>
-    ${army?A.note('套用到整队，保留每位队员的朝向。'):tick('adopt','同时应用当前视角',false)}
+    ${army?A.note('套用到整队，保留每位队员的朝向。'):tick('adopt',point?'同时调整人物朝向，保持机位':'同时应用当前视角',false)}
    </div>
    <div class="atelier-section">
     <label class="atelier-label">保存到我的动作<input type="text" id="rig-name" maxlength="30" value="${esc((C.poseById[draft.pose]?.name||'动作')+' · 自定义')}"></label>
@@ -155,6 +174,13 @@ function studio(){
   if(surface.active())return;
   try{
    const adopt=!!$('rig-adopt')?.checked,payload=C.capturePose(adopt?source():draft,'动作');
+   if(scene){
+    if(scene!==A.space||scene.loading||!scene.draft.actors.includes(target))return;
+    C.applyPose(target,payload,{camera:adopt&&!point});
+    if(point&&adopt)point.heading=C.stageHeading(scene.frame.cam,payload.view.yaw);
+    A.close();scene.staging.update();scene.history.flush();
+    return;
+   }
    A.change(()=>{
     C.applyPose(target,payload,{camera:adopt,army});
     if(!army){A.selectObject(target.id);A.tab='pose';A.joint=ui.joint}

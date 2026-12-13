@@ -35,7 +35,8 @@ A.modeLight=mode=>{
 function selection(){
  if(A.right==='look'){
   const f=A.fxActive&&A.s.fx.find(f=>f.visible&&f.uid===A.fx);
-  if(f)return {target:f,box:{x:f.x,y:f.y,w:f.width,h:f.width/C.fxById[f.id].ratio,angle:f.angle,kind:'fx',uid:f.uid}};
+  const pos=f&&C.resolvedFx(f,A.frame?.anchors);
+  if(pos)return {target:f,box:{x:pos.x,y:pos.y,w:f.width,h:f.width/C.fxById[f.id].ratio,angle:pos.angle,kind:'fx',uid:f.uid}};
   return null;
  }
  const box=A.frame.boxes.find(b=>b.uid===A.selection);
@@ -268,8 +269,8 @@ A.moveControl=(d,x,y,e)=>{
  }else if(op==='slide'){
   t.x=Math.round(clamp(d.x+dx,-1300,2600));t.y=Math.round(clamp(d.y+dy,-1100,1850));
  }else if(op==='rotate'){
-  const angle=d.angle+Math.atan2(y-d.box.y,x-d.box.x)/rad-d.startAngle;
-  t[d.rotation]=signed(e.shiftKey?Math.round(angle/15)*15:angle);
+  const angle=(d.box.kind==='fx'?d.box.angle:d.angle)+Math.atan2(y-d.box.y,x-d.box.x)/rad-d.startAngle;
+  t[d.rotation]=signed((e.shiftKey?Math.round(angle/15)*15:angle)+(d.box.kind==='fx'?d.angle-d.box.angle:0));
   if(d.box.kind==='actor'){
    const [ox,oy]=turnPoint(d.x-d.box.x,d.y-d.box.y,(t[d.rotation]-d.angle)*rad);
    t.x=e.altKey?d.x:Math.round(d.box.x+ox);t.y=e.altKey?d.y:Math.round(d.box.y+oy);

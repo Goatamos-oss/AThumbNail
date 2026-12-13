@@ -18,7 +18,7 @@ C.scanMod=async(file,signal,progress=()=>{})=>{
  check(file instanceof Blob&&file.size>0&&file.size<=512*MB&&/\.jar$/i.test(file.name),'请选择 512 MB 以内的模组 JAR 文件。');
  const entries=await C.zipEntries(file,n=>n.length<300&&accepted.test(n),signal,progress);
  const rows=[],index=new Map(),tex=[],translations=[];
- const pack={index,rows,tex,parents:new Map(),textures:new Map(),pixels:0,title:clean(file.name)};
+ const pack={index,rows,tex,parents:new Map(),textures:new Map(),evict:true,pixels:0,title:clean(file.name)};
  for(const e of entries){
   const name=e.name.slice(7);if(!safe(name))continue;
   const [,ns,dir,path]=/^([^/]+)\/(models|geo|geckolib\/models|textures|lang)\/(.+)$/.exec(name)||[];

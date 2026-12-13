@@ -144,7 +144,8 @@ C.resourceIcon=key=>{
  }
  return (C.handBlock(key)?.[0]||C.tex(key))?.image;
 };
-C.elementName=d=>d.id==='resource-icon'?C.resourceName(d.resource):C.byLabel[d.id]?.name;
+C.elementName=d=>d.id==='resource-icon'?C.resourceName(d.resource):
+ d.id==='atlas-model'&&typeof d.name==='string'&&d.name?d.name.slice(0,64):C.byLabel[d.id]?.name;
 C.labelGroups=[...new Set(list.map(d=>d.group))];
 C.addStatusIcons=names=>{
  for(const key of names){
