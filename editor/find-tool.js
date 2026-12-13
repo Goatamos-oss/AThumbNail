@@ -6,6 +6,7 @@ const C=window.CoverStudio,A=C.app,{$,esc,icon,btn}=A;
 A.focusSpaceTool=key=>{
  if(!A.space)return;
  if(key==='keys')$('flight-config').click();
+ else if(key==='focus')$('focus-pick')?.focus();
  else if(key==='quality')$('preview-quality').focus();
  else if(key==='block'){
   document.querySelector('#space-categories [data-shelf="block"]')?.click();
@@ -43,6 +44,10 @@ function shortcuts(d){
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
  else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
  add('布景',d?'镜头与取景':'重新取景','camera',d?'取景 · 角度和视野':A.canReframe(A.s.background)?'保留上次的机位、光照和站位':'选择可转动的 3D 世界','摄影机 相机 自由飞行 镜头 透视 机位 视角 视野 FOV camera qujing',pane('camera'));
+ add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
+  if(d){A.run('finder-pane','camera');A.focusSpaceTool('focus')}else A.openSpace('camera','','focus');
+ });
+ add('后期','导入光影包与 LUT','sun',d?'光影 → 导入光影':'光影效果 → 导入光影','光影包 光影 导入光影 调色 预设 参数 zip Iris OptiFine shader shaderpacks bsl complementary photon .cube lut guangying','import-look');
  add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
  add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));

@@ -97,8 +97,14 @@ A.mountSpace=(d,title,content,footer)=>{
  const shell=document.createElement('div');shell.className='world-frame';viewport.replaceWith(shell);shell.append(viewport);
  viewer.insertAdjacentHTML('afterbegin',`<div class="cap">${icon('camera')}<b>实时画面</b><span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
+  <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
   <button class="icon" id="space-grid" title="三分线" aria-label="三分线" aria-pressed="false">${icon('grid')}</button>
   <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
+ $('space-dof').onclick=()=>{
+  if(d.loading)return;
+  if(d.pane!=='camera')A.run('finder-pane','camera');
+  $('focus-pick')?.click();A.revealFocus();
+ };
  $('space-grid').onclick=e=>{e.currentTarget.setAttribute('aria-pressed',viewport.classList.toggle('world-grid'))};
  $('space-focus').onclick=()=>{space.classList.toggle('wide-screen');$('worldview').focus()};
  space.classList.remove('wide-screen');
@@ -166,6 +172,7 @@ document.addEventListener('keydown',e=>{
  const d=A.space;
  if(!d||d.loading||document.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing)return;
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+ if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
  if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}
  if(e.target.closest?.('input,select,textarea,[contenteditable]'))return;

@@ -364,8 +364,10 @@ C.resolvedLabel=(layer,actors)=>{
    it back at the original pixel centres. The filter covers a fixed fraction
    of a thumbnail at every export size. All final colour arithmetic runs on
    the same sRGB pixels, including after restoring a saved project. */
-function bloomField(data,width,height){
- const step=Math.max(1,Math.round(width/320)),w=Math.ceil(width/step),h=Math.ceil(height/step);
+function bloomField(data,width,height,live){
+ // A small separable bright pass keeps the same spread while navigating.
+ // The still preview and all downloads always use the full filter.
+ const step=Math.max(1,live?Math.ceil(width/132):Math.round(width/320)),w=Math.ceil(width/step),h=Math.ceil(height/step);
  const sigma=14*width/(1280*step),radius=Math.ceil(3*sigma),table=new Float32Array(256);
  const values=new Float32Array(3*w*h),temp=new Float32Array(values.length);
  const kernel=new Float32Array(2*radius+1);
@@ -400,10 +402,10 @@ function bloomField(data,width,height){
  }
  return {step,w,h,values};
 }
-C.gradeCover=(g,width,height,l)=>{
+C.gradeCover=(g,width,height,l,live=false)=>{
  const pixels=g.getImageData(0,0,width,height),p=pixels.data;
  const contrast=l.contrast/100,saturation=l.saturation/100,strength=l.bloom/135;
- const field=strength>0?bloomField(p,width,height):null;
+ const field=strength>0?bloomField(p,width,height,live):null;
  const values=field?.values,row=(field?.w||1)*3;
  for(let y=0;y<height;y++){
   let offset=0,fy=0,below=0;
@@ -428,6 +430,7 @@ C.gradeCover=(g,width,height,l)=>{
    p[i]=R;p[i+1]=G;p[i+2]=B;
   }
  }
+ if(l.lookGrade)C.extraGrade(p,l.lookGrade);
  g.putImageData(pixels,0,0);
 };
 // Integrate the actual lit cutout along a shutter path. The sharp original
@@ -471,10 +474,10 @@ let lastFormation=null;
 // Resolve the lighting and sampling scale once for each independent actor.
 // Preview and export use identical jobs. Only scheduling differs.
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
- const k=width/1280,l=state.light,light=C.lightFor(l);
+ const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  return C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
   .sort((a,b)=>a.sceneLens&&b.sceneLens?(!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward):a.sceneLens?-1:b.sceneLens?1:a.y-b.y).map(a=>{
-  const actual=a.size*Math.max(.38,k);
+  const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
   // blurring the source texture. Keep full-size frames and drag previews
   // within the per-actor raster budget.
@@ -501,14 +504,19 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)
 // The generator pauses at a single compositing boundary per actor. This
 // keeps masks, occlusion, labels and post-processing identical across paths.
 function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
- const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=state.light,light=C.lightFor(l),b=state.background;
+ const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=C.lookLight(state),light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const sorted=jobs.map(job=>job.a);
  const labels=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
- const occupied=spatial>1?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
+ let focus=!solo&&C.focusPlan(b.view,state.look);
+ const occupied=spatial>1||spatial&&focus?.amount?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
+ function finishDepth(){
+  if(focus?.amount)C.focusPass(g,width,h,b,focus,occupied,interactive);
+  focus=null;
+ }
  function paintLabel(d){
   const clip=state.duel?.enabled&&d.lane;
   if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
@@ -581,7 +589,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   }
  }
  for(const job of jobs){
-  const {a,side}=job;let sprite=yield job;
+  const {a,side}=job;if(focus&&!a.sceneLens)finishDepth();
+  let sprite=yield job;
   const kept=b.keptFeet?.[a.id];
   const support=platforms.findLast(p=>standingOn(p,a));
   const edge=!solo&&!support&&kept==null?C.ledgeAt(plate,a,sprite):null;
@@ -590,7 +599,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   const x=a.x-sprite.anchors.feet[0]/scale,y=a.y+drop-sprite.anchors.feet[1]/scale;
   if(sprite.scene&&!solo){
    C.stageShadow(g,sprite,a,b,l,k,occupied);
-   if(occupied){occupied.index++;if(a.stageBlock)occupied.lastBlock=occupied.index}
+   if(occupied){occupied.index++;if(a.id===focus?.id)occupied.focus=occupied.index;if(a.stageBlock)occupied.lastBlock=occupied.index}
    sprite=C.stageSurface(sprite,b,a,x,y,scale,occupied);
    if(sprite.hidden)continue;
   }
@@ -634,6 +643,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
+  finishDepth();
   effects(g,state.fx,false,k,anchors);
   if(state.duel?.enabled)C.duelSeam(g,state.duel,k);
   for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){
@@ -652,7 +662,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  if(!solo){
   // Use the browser's low-latency approximation while a handle moves.
   // The still preview and every export share the same precise pass.
-  if(interactive){
+  if(interactive&&!l.lookGrade){
    const finish=l.saturation!==100||l.contrast!==100;
    if(finish||l.bloom){
     const copy=C.canvas(width,h),ctx=copy.getContext('2d',{willReadFrequently:true});
@@ -667,7 +677,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     }
     g.restore();
    }
-  }else if(l.saturation!==100||l.contrast!==100||l.bloom)C.gradeCover(g,width,h,l);
+   }else if(l.saturation!==100||l.contrast!==100||l.bloom||l.lookGrade)C.gradeCover(g,width,h,l,interactive);
+  if(state.look?.kind==='cube'&&state.look.amount)C.lookupCube(g,width,h,state.look);
   g.save();g.scale(k,k);
   for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
    const layer=C.resolvedLabel(d,anchors);if(!layer)continue;

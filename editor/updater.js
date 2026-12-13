@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.5.4';
+C.version='0.5.5';
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';
@@ -49,31 +49,79 @@ async function read(url,signal,limit,onBytes,redirect='error'){
  return new Blob(parts);
 }
 async function lookup(signal){
- for(const [from,url] of [['website',channel+'release.json'],['github',api]]){
+ // During a rollout the mirror may be exactly the installed version while
+ // GitHub already has a newer build. Query both and compare only valid data.
+ async function check(from,url){
+  signal.throwIfAborted();
   const ctrl=new AbortController(),stop=()=>ctrl.abort();
-  if(signal.aborted)throw Error('已取消');
   signal.addEventListener('abort',stop,{once:true});
   const timeout=setTimeout(stop,7500);
   try{
    const data=await read(url,ctrl.signal,1024*1024);
-   const info=manifest(JSON.parse(await data.text()),from);
-   // A mirror can be behind the installed version during a rollout.
-   if(from==='github'||compare(info.version,C.version)>=0)return info;
+   return manifest(JSON.parse(await data.text()),from);
   }catch(error){
    if(signal.aborted)throw error;
+   return null;
   }finally{clearTimeout(timeout);signal.removeEventListener('abort',stop)}
  }
- throw Error('无法读取更新清单。检查网络连接后重试，也可以打开 GitHub 发布页。');
+ const [site,gh]=await Promise.all([check('website',channel+'release.json'),check('github',api)]);
+ signal.throwIfAborted();
+ if(site&&gh){
+  const diff=compare(gh.version,site.version);
+  if(diff)return diff>0?gh:site;
+  if(gh.bytes!==site.bytes||gh.sha256!==site.sha256)throw Error('官网和 GitHub 的同版校验值不一致。请稍后重试。');
+  return {...site,backup:true};
+ }
+ const info=site||gh;
+ if(info&&compare(info.version,C.version)>=0)return {...info,single:true};
+ throw Error('无法取得可信的新版本信息。检查网络连接后重试，也可以打开 GitHub 发布页。');
+}
+async function githubBinary(info,signal,onBytes){
+ const bridge=location.origin==='https://editor.athumbnail.invalid'&&window.chrome?.webview;
+ if(!bridge?.postMessage||!bridge?.addEventListener){
+  return read(repo+'/releases/download/v'+info.version+'/'+info.file,signal,info.bytes,onBytes,'follow');
+ }
+ const id=crypto.randomUUID().replaceAll('-',''),prefix='update:bytes:'+id+':';
+ const onProgress=e=>{
+  if(typeof e.data!=='string'||!e.data.startsWith(prefix)||signal.aborted)return;
+  const n=Number(e.data.slice(prefix.length));
+  if(Number.isSafeInteger(n)&&n>=0&&n<=info.bytes)onBytes?.(n);
+ };
+ const cancel=()=>bridge.postMessage('update:cancel:'+id);
+ signal.throwIfAborted();
+ bridge.addEventListener('message',onProgress);
+ signal.addEventListener('abort',cancel,{once:true});
+ try{
+  const res=await fetch('/local/update/'+id+'/'+info.version+'/'+info.bytes,{
+   method:'GET',headers:{'X-AThumbNail-Local':'update'},signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'
+  });
+  if(!res.ok||Number(res.headers.get('content-length'))!==info.bytes)throw Error('GitHub 下载未完成。');
+  return await res.blob();
+ }finally{
+  signal.removeEventListener('abort',cancel);
+  bridge.removeEventListener?.('message',onProgress);
+ }
 }
 async function binary(info,signal,onBytes){
- if(!info?.newer||compare(info.version,C.version)<=0||info.file!==fileName(info.version))throw Error('请重新检查版本');
- const gh=info.from==='github';
- const prefix=gh?repo+'/releases/download/v'+info.version+'/':channel+'downloads/';
- const blob=await read(prefix+info.file,signal,info.bytes,onBytes,gh?'follow':'error');
+ if(!info?.newer||compare(info.version,C.version)<=0||info.file!==fileName(info.version)||
+    !Number.isSafeInteger(info.bytes)||info.bytes<1||info.bytes>maxSize||!/^[a-f0-9]{64}$/.test(info.sha256))throw Error('请重新检查版本');
+ signal.throwIfAborted();
+ let blob;
+ if(info.from==='github')blob=await githubBinary(info,signal,onBytes);
+ else{
+  try{blob=await read(channel+'downloads/'+info.file,signal,info.bytes,onBytes)}
+  catch(e){
+   if(!info.backup||signal.aborted)throw e;
+   onBytes?.(0);
+   blob=await githubBinary(info,signal,onBytes);
+  }
+ }
+ signal.throwIfAborted();
  if(blob.size!==info.bytes)throw Error('下载不完整，已停止保存。');
  const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
  const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
  if(hash!==info.sha256)throw Error('SHA-256 校验失败，文件没有保存。请稍后重试。');
+ signal.throwIfAborted();
  return blob.slice(0,blob.size,'application/octet-stream');
 }
 const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
@@ -91,11 +139,11 @@ async function update(){
  try{
   const info=await lookup(ctrl.signal);if(ctrl.signal.aborted)return;
   if(!info.newer){
-   A.modal('已是最新版本',head()+note('当前没有需要下载的新版本。'),foot(),491);return;
+   A.modal('已是最新版本',head()+note(info.single?'已连接'+(info.from==='github'?' GitHub':'官网')+'，未发现新版本。另一个更新源暂时不可用。':'当前没有需要下载的新版本。'),foot(),491);return;
   }
   available=info;
   A.modal('发现 v'+info.version,head()+section('更新内容')+'<p class="release-notes">'+esc(info.notes||'版本说明见 GitHub 发布页。')+'</p>'+
-   note('下载后会校验 SHA-256，再由你选择保存位置。保存好工程，关闭当前版本并打开新文件即可。'),
+   note('下载来源为'+(info.from==='github'?' GitHub':'官网')+'。校验 SHA-256 后由你选择保存位置。保存工程，关闭当前版本并打开新文件即可。'),
    foot()+btn('download-update','下载新版 · '+MiB(info.bytes),'download','','primary'),522);
  }catch(e){
   if(!ctrl.signal.aborted)A.modal('未能检查更新',head()+note(e.message),foot()+btn('update','重试','redo','','primary'),491);
@@ -109,7 +157,7 @@ async function download(){
  try{
   const result=await binary(info,ctrl.signal,n=>{
    if(ctrl.signal.aborted)return;
-   $('update-progress').value=100*n/info.bytes;$('update-status').textContent=n===info.bytes?'正在校验 SHA-256…':MiB(n)+' / '+MiB(info.bytes);
+   $('update-progress').value=100*n/info.bytes;$('update-status').textContent=n===0?'正在切换到 GitHub…':n===info.bytes?'正在校验 SHA-256…':MiB(n)+' / '+MiB(info.bytes);
   });
   if(ctrl.signal.aborted)return;
   C.download(result,info.file);

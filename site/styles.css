@@ -102,7 +102,8 @@ h1 span{display:block;font-size:clamp(22px,2.04vw,32px);margin-top:20px;line-hei
 .studio{position:relative;background:#191f2e;border:1px solid #647795;border-radius:13px;box-shadow:0 0 0 4px #090e2080,0 7px 0 #060d2091,0 22px 52px #01031284,inset 0 1px 0 #ffffff1a;overflow:hidden;user-select:none;container-type:inline-size}
 .tools,.dock{min-width:0;justify-content:space-between;font-size:14px}
 .tools{height:49px;padding:0 13px 0 17px;gap:8px;background:linear-gradient(180deg,#262f43,#1c2333);border-bottom:1px solid #050b18}
-.tools button{color:#cfdbef}
+.tools button{color:#cfdbef;touch-action:manipulation}
+.tools button svg{pointer-events:none}
 .live{gap:8px;color:#edf6ff;white-space:nowrap;font-size:13px;font-weight:650}
 .live i{border-radius:50%}
 .scene-picker{gap:2px;min-width:0}

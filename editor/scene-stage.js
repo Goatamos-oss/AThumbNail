@@ -9,7 +9,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
- if(view&&(!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
+ if(view&&(!C.validFocus(view.focus)||!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
  if(view?.tune){
   for(const k of ['azimuth','altitude','power','shadows','fog']){
    if(view.tune[k]!=null&&!ranges(view.tune[k],-720,720))return false;
@@ -25,6 +25,7 @@ C.validStage=view=>{
  }
  if(view?.stage===undefined)return true;
  const l=view.light;
+ if(l?.atmosphere?.origin!=null&&!array(l.atmosphere.origin))return false;
  if(l!=null&&(l.air!=null&&!array(l.air,3,255)||l.light!=null&&!array(l.light,3,10)||
     l.haze!=null&&!ranges(l.haze,0,3)||l.exposure!=null&&!ranges(l.exposure,0,4)))return false;
  const {cam,stage,origin}=view;
@@ -35,6 +36,7 @@ C.validStage=view=>{
    (p.raise==null||ranges(p.raise,-8,48))&&
    (p.on==null||typeof p.on==='string'&&p.on!==p.id&&p.on.length<=100)&&
    (p.cut==null||Object.hasOwn(C.blockCuts,p.cut))&&
+   (p.daylight==null||ranges(p.daylight,0,1))&&
    (p.brightness==null||array(p.brightness,2,15)&&p.brightness.every(x=>x>=0))&&
    (!p.pin||array(p.pin,3,4096)));
 };
@@ -52,7 +54,7 @@ C.unprojectPoint=(cam,x,y,z)=>{
  return cam.pos.map((a,i)=>a+z*(forward[i]+right[i]*u+up[i]*v));
 };
 C.sceneDimension=data=>data.place?.dim||'local';
-C.sceneSupport=(pic,cam,data,x,y)=>{
+C.sceneSupport=(pic,cam,data,x,y,clearance=1.84)=>{
  if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return null;
  const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=pic.depth[row*pic.width+col];
  if(!(z>.04&&z<4096))return null;
@@ -67,8 +69,9 @@ C.sceneSupport=(pic,cam,data,x,y)=>{
  if(!id)return null;
  // Ignore a flower or blades of grass. For partial blocks, use the top
  // of the actual support under the block centre (slabs, stairs, paths).
- if([1,2].includes(models?.[id]))id=block(--bottom);
- if(!id||[1,2].includes(models?.[id]))return null;
+ const decoration=id=>models?.[id]===1||models?.[id]===2||v.decals?.[id];
+ while(id&&decoration(id)&&bottom>0)id=block(--bottom);
+ if(!id||decoration(id))return null;
  let height=1,ux=.5,uz=.5;
  if(models?.[id]===3||models?.[id]===4){
   const boxes=geometry[id]||[];
@@ -81,9 +84,17 @@ C.sceneSupport=(pic,cam,data,x,y)=>{
   if(!supports.length)return null;
   height=Math.max(...supports.map(b=>b[4]));
  }
- for(const offset of [1,2]){
+ // A lower slab beneath an upper slab two cells up leaves two full
+ // blocks of headroom. Use the solid bounds, including the underside.
+ const top=height+clamp(clearance,.01,16)-1e-5;
+ for(let offset=1;offset<top;offset++){
   const above=block(bottom+offset);
-  if(above&&![1,2].includes(models?.[above]))return null;
+  if(!above||decoration(above))continue;
+  if(models?.[above]===3||models?.[above]===4&&!v.transforms?.[above]){
+   const overlaps=b=>b[1]+offset<top&&b[0]<ux+.28&&b[2]<uz+.28&&b[3]>ux-.28&&b[5]>uz-.28;
+   if(!geometry[above]?.some(overlaps))continue;
+  }
+  return null;
  }
  return {at:plus([i+ux,bottom+height,k+uz],data.origin),dim:C.sceneDimension(data)};
 };
@@ -256,11 +267,14 @@ function depthOf(b){
  }
  return cache.get(img);
 }
+C.stageDepth=depthOf;
+C.stageCrop=crop;
 // Read the two Java light channels at each subject, not at the camera.
  // Air immediately above a bottom slab may still be in the slab's own
  // cell. Sample around the torso and eye to avoid the filled lower half.
 C.standLight=(data,p)=>{
- const {width:w,height:h,depth:d,skyLight,blockLight}=data.world;
+ const {width:w,height:h,depth:d,blockLight}=data.world;
+ const skyLight=data.world.skyLight||data.world.estimatedSky;
  const canopy=data.world.shadeCanopy||data.world.canopy;
  const [x,y,z]=minus(p.at,data.origin),i=Math.floor(x),k=Math.floor(z);
  if(i<0||i>=w||k<0||k>=d)return p.brightness||[15,0];
@@ -271,12 +285,28 @@ C.standLight=(data,p)=>{
   if(j>=h||j<0){sky+=15;continue}
   const idx=j*w*d+col;
   if(skyLight){
-   const pair=skyLight[idx>>1];
+   const pair=skyLight[idx>>1]??255;
    sky+=idx&1?pair>>4:pair&15;
   }else sky+=canopy?15-clamp((canopy[col]-j)*1.5,0,9):15;
   if(blockLight)block+=blockLight[idx];
  }
  return [sky*.5,block*.5];
+};
+// Query the actual shape and leaf texels at the subject, not just the
+// elevation of the sun. A small cross of samples keeps a single leaf from
+// turning a whole person black. Casts and character light share this value.
+C.standSun=(data,p,l)=>{
+ if(l?.style!=='studio'||!l.sun||!l.shadow||!data.world.cells)return;
+ const [x,y,z]=minus(p.at,data.origin),[dx,dy,dz]=l.sun;
+ const cam={shift:[640,360],f:780,yaw:Math.atan2(dx,dz)/deg,pitch:-Math.asin(clamp(dy,-1,1))/deg};
+ const depth=new Float32Array(1),opt={style:'vanilla',transparentSky:true};
+ let reached=0;
+ for(const [u,v] of [[0,.89],[0,.64],[0,.29],[-.18,.71],[.18,.71]]){
+  cam.pos=[x+u*p.height*dz,y+(p.raise||0)+p.height*v,z-u*p.height*dx];
+  C.raycast(data.world,cam,1,1,opt,depth);
+  if(!depth[0])reached++;
+ }
+ return 1-(1-reached/5)*Math.min(1,l.shadow);
 };
 C.stageLamp=(lamp,cam)=>{
  if(lamp.point)return lamp;
@@ -285,7 +315,8 @@ C.stageLamp=(lamp,cam)=>{
 };
 C.localStageLight=(lamp,v,id)=>{
  const light=v.light;if(!light||v.match===false)return lamp;
- const [sky,block]=v.stage.find(p=>p.id===id)?.brightness||[15,0];
+ const stand=v.stage.find(p=>p.id===id),sun=stand?.daylight??1;
+ const [sky,block]=stand?.brightness||[15,0];
  const q=sky/15,warm=(block/15)**2*.95;
  const daylight=light.night?.39:light.light?.[2]<.8?.84:1;
  if(light.style==='vanilla'){
@@ -297,7 +328,13 @@ C.localStageLight=(lamp,v,id)=>{
    tint:lit?[255,244,219]:lamp.tint,fill:lit?[255,223,184]:lamp.fill,
    cool:lit?.55:lamp.cool,ambient:lamp.ambient*gain,intensity:lamp.intensity*gain};
  }
- if(light.style!=='studio'||sky===15&&!block)return lamp;
+ if(light.style!=='studio')return lamp;
+ const backlit=clamp(-lamp.dir[2]);
+ if(!lamp.point){
+  const glow=(light.packShadow!=null?.52:.23)*backlit*(.22+sun*.78)*(light.night?.42:1);
+  lamp={...lamp,intensity:lamp.intensity*(.12+.88*sun),bounce:lamp.bounce+.155*backlit*(.5+.5*sun),edgeGlow:glow};
+ }
+ if(sky===15&&!block)return lamp;
  const occlusion=1-.52*(1-q),bounce=warm*(1-q*.65);
  return {...lamp,ambient:lamp.ambient*occlusion+bounce*.52,
   intensity:lamp.intensity*(.26+q*.74),
@@ -356,7 +393,9 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const strength=clamp(l.shadow*a.shadow/10000,0,1.4),contact=(l.contact??70)/100;
  const {depth,w:W,h:H,I,J,dir}=m||{};
  const size=vanilla?(a.mob?8.2:7.8):5;
- const elevation=b.view.stage.find(p=>p.id===a.id)?.raise||0;
+ const anchor=b.view.stage.find(p=>p.id===a.id);
+ const elevation=anchor?.raise||0;
+ const daylight=l.shadowMode==='contact'?0:l.source==='point'||b.view.match===false?1:anchor?.daylight??1;
  for(let j=0;j<h;j++){
   const v=(ty+(j+.5)/sc-c.y)/c.sy,my=Math.floor(v*map.height/720);if(my<0||my>=map.height)continue;
   const vy=(shift[1]-v)/f;
@@ -388,11 +427,11 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
     out[k]=7;out[k+1]=8;out[k+2]=14;out[k+3]=opacity*158;continue;
    }
    const q=(x*I[0]+y*I[1]+z*I[2]-m.l)*m.f-.5,r=(x*J[0]+y*J[1]+z*J[2]-m.t)*m.f-.5;
-   if(q>=0&&q<W-1&&r>=0&&r<H-1){
+   if(daylight&&q>=0&&q<W-1&&r>=0&&r<H-1){
     const X=Math.floor(q),Y=Math.floor(r),idx=Y*W+X,U=q-X,V=r-Y;
     const d=x*dir[0]+y*dir[1]+z*dir[2]+.06;
     const shade=((depth[idx]>d)*(1-U)+(depth[idx+1]>d)*U)*(1-V)+((depth[idx+W]>d)*(1-U)+(depth[idx+W+1]>d)*U)*V;
-    factor+=shade*(1-factor)*.84;
+    factor+=shade*(1-factor)*.84*daylight;
    }
    if(factor>0){
     out[k]=red;out[k+1]=green;out[k+2]=blue;out[k+3]=Math.min(204,factor*strength*238);

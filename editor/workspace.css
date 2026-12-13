@@ -1,4 +1,13 @@
 .vault-nav .vault-dim{display:flex;margin:1px 0 9px;gap:3px;flex:none}
+.lens-focus{border-top:1px solid #394254;margin:14px 0 8px;padding-top:12px}
+.lens-focus header{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+#focus-depth{font-size:11px;color:#a9dfd4;font-variant-numeric:tabular-nums}
+#focus-pick{margin:8px 0 2px;font-size:12px}
+#focus-pick[aria-pressed="true"]{background:#24596a;border-color:#60cfc7}
+#worldview.picking{cursor:crosshair}
+#space-dof{min-width:max-content;font-size:12px;gap:5px;height:28px;padding:0 8px;background:#242c3b;color:#c6d6ef;border-color:#39465d}
+#space-dof:hover,#space-dof[aria-pressed=true]{background:#204548;color:#aaffe5;border-color:#4e9d9e}
+#focus-point{position:absolute;pointer-events:none;z-index:2;transform:translate(-50%,-50%);width:26px;height:26px;filter:drop-shadow(0 1px 2px #000b);--line:linear-gradient(#aaffd7,#aaffd7);background:var(--line) left top,var(--line) left bottom,var(--line) right top,var(--line) right bottom,var(--line) left top,var(--line) left bottom,var(--line) right top,var(--line) right bottom;background-size:2px 7px,2px 7px,2px 7px,2px 7px,7px 2px,7px 2px,7px 2px,7px 2px;background-repeat:no-repeat}
 #vault-nav .vault-dim button{min-width:0;flex:1;justify-content:center;padding:5px;font-size:12px}
 #vault-nav .vault-dim button[aria-pressed=true]{color:#aaffe5;background:#204548}
 .sky-group,.scene-more{border:1px solid #354055;background:#171e2b;padding:10px;border-radius:8px;margin-top:8px}
@@ -61,6 +70,7 @@ body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
 .space-stage .flight-keys{margin:0;gap:9px}
 .space-stage .finder-foot{margin:3px 0 7px;min-height:28px}
 .space-stage #preview-quality{width:72px;min-width:64px;padding-block:4px}
+.space-stage #retry-blocks{flex:none;height:24px;font-size:11px;color:#a5dcff}
 .space-stage #find-status{line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #space-track{display:flex;align-items:center;overflow:auto;gap:7px;padding:9px 12px;min-height:56px;background:#181e29}
 #space-track button{height:33px;max-width:168px;display:flex;flex:none;align-items:center;font-size:12px;gap:5px;padding:4px 9px;border-radius:6px}

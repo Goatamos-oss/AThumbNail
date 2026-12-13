@@ -50,6 +50,7 @@ function layer(src,fx=false){
  return d;
 }
 function recipe(scene,name){
+ check(!scene.look,'当前光影来自本机。投稿前请移除外部光影，原包与调色表不会上传。');
  const b=scene.background,army=scene.army;
  check(b&&['plate','empty'].includes(b.kind)&&(!b.ref||safe(C.plateByRef,b.ref)),'投稿模板请先选择内置背景或纯色背景。存档、截图和本地路径不会公开。');
  const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color','keptFeet');

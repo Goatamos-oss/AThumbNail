@@ -122,26 +122,42 @@ function compile(el,variant,texture){
 // connections, the axis, the front face, or partial geometry matter.
 // Large fields of earth and grass keep their original fast palette IDs.
 const detail=/(?:_(?:log|wood|stem|hyphae|pillar|block_of_bamboo|door|trapdoor|gate|fence|wall|pane|carpet|bars|chain|torch|lantern|button|pressure_plate|candle|cake|shelf|cauldron|copper_grate))$|^(?:ladder|barrel|furnace|blast_furnace|smoker|loom|crafter|carved_pumpkin|pumpkin|jack_o_lantern|crafting_table|stonecutter|smithing_table|cartography_table|fletching_table|beehive|bee_nest|composter|chiseled_bookshelf|brewing_stand|hopper|cauldron|cake|candle|anvil|chipped_anvil|damaged_anvil|lectern|end_portal_frame|chain|torch|lantern|cactus|bone_block|bamboo_block|stripped_bamboo_block|hay_block|basalt|polished_basalt|observer|piston|sticky_piston|dispenser|dropper|redstone_lamp|target|bookshelf|end_rod|lodestone|grindstone|lightning_rod|daylight_detector|tripwire_hook|vault|heavy_core)$/;
-const prop=/^(?:axis|age|facing|half|hinge|open|north|east|south|west|up|down|powered|power|in_wall|hanging|face|lit|extended|level|bites|eye|candles|inverted|honey_level|attached|ominous|vault_state|crafting|triggered|bottom|vertical_direction|orientation|slot_[0-5]_occupied)$/;
+const extra=/(?:_(?:rail|bed|sign|campfire|lightning_rod|amethyst_bud))$|^(?:chest|trapped_chest|ender_chest|rail|campfire|enchanting_table|beacon|scaffolding|flower_pot|lever|comparator|repeater|lightning_rod|spawner|trial_spawner|sculk_sensor|calibrated_sculk_sensor|sculk_shrieker|sea_pickle|turtle_egg|sniffer_egg|dragon_egg|cocoa|sugar_cane|bamboo_sapling|cobweb|pointed_dripstone|amethyst_cluster|nether_wart|nether_sprouts|torchflower_crop|cave_vines|cave_vines_plant|vine|crimson_fungus|warped_fungus|crimson_roots|warped_roots|glow_lichen|spore_blossom|azalea|flowering_azalea)$/;
+// Plants, crops and thin decorations with non-cube models. Their state
+// matters even if the simple colour palette would normally omit them.
+const ornaments=/^potted_|_coral(?:_wall)?(?:_fan)?$|^(?:bamboo|hanging_roots|mangrove_propagule|pale_hanging_moss|big_dripleaf|big_dripleaf_stem|small_dripleaf|twisting_vines|twisting_vines_plant|weeping_vines|weeping_vines_plant|kelp|kelp_plant|tall_seagrass|seagrass|wheat|carrots|potatoes|beetroots|sweet_berry_bush|pitcher_crop|pink_petals|wildflowers|leaf_litter|frogspawn|resin_clump|sulfur_spike|sculk_vein|redstone_wire|tripwire|fire|soul_fire|nether_portal|dried_ghast|piston_head|chorus_plant|chorus_flower)$/;
+C.thinDetail=name=>ornaments.test(name)&&!name.startsWith('potted_')&&!/^(?:dried_ghast|piston_head|chorus_flower|chorus_plant)$/.test(name)||
+ /(?:^|_)rail$|^(?:crimson_roots|warped_roots|crimson_fungus|warped_fungus|nether_wart|nether_sprouts|sugar_cane|pointed_dripstone|bamboo_sapling|cave_vines|cave_vines_plant|vine|glow_lichen|torchflower_crop|lever|comparator|repeater|cobweb)$/.test(name);
+const prop=/^(?:leaves|tip|short|tilt|hydration|flower_amount|segment_amount|rotation|part|type|shape|delay|mode|locked|stage|thickness|berries|bloom|charges|eggs|hatch|pickles|sculk_sensor_phase|can_summon|trial_spawner_state|axis|age|facing|half|hinge|open|north|east|south|west|up|down|powered|power|in_wall|hanging|face|lit|extended|level|bites|eye|candles|inverted|honey_level|attached|ominous|vault_state|crafting|triggered|bottom|vertical_direction|orientation|slot_[0-5]_occupied)$/;
 C.modelMaterial=(src,base)=>{
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'').replace(/^minecraft:/,'');
  const split=token.indexOf('['),name=split<0?token:token.slice(0,split);
- if(name.length>72||!detail.test(name)||!/^[a-z0-9_]+$/.test(name))return base;
+ if(name.length>72||!detail.test(name)&&!extra.test(name)&&!ornaments.test(name)||!/^[a-z0-9_]+$/.test(name))return base;
  let props=src?.Properties||src?.properties;
  if(!props&&split>=0)props=Object.fromEntries(token.slice(split+1,-1).split(',').slice(0,36).map(v=>v.split('=')));
- const list=Object.entries(props||{}).filter(([k,v])=>prop.test(k)&&/^[a-z0-9_]{1,25}$/.test(v))
+ // These three upper variants contain particle data but no geometry.
+ if(name==='pitcher_crop'&&props?.half==='upper'&&Number(props.age)<3)return 'air';
+ const list=Object.entries(props||{}).filter(([k,v])=>(prop.test(k)||k==='waterlogged'&&name==='sea_pickle')&&/^[a-z0-9_]{1,32}$/.test(v))
   .map(([k,v])=>k+'='+v).sort();
+ if(/(?:^|_)rail$/.test(name))base='mc:'+name+'@carpet';
+ if(name.endsWith('_sign'))base='plank@door0';
+ if(name.endsWith('_bed'))base='mc:'+name.slice(0,-4)+'_wool@bed';
+ if(/(?:^|_)chest$/.test(name))base='plank@chest';
+ if(name==='enchanting_table')base='mc:enchanting_table@table';
  if(base==='air'){
-  if(!/button$|pressure_plate$|candle$/.test(name))return base;
-  base='stone@carpet';
+  if(name.startsWith('potted_'))base='mc:flower_pot@bed';
+  else if(ornaments.test(name)||extra.test(name))base='mc:'+name+'@carpet';
+  else if(/button$|pressure_plate$|candle$/.test(name))base='stone@carpet';
+  else return base;
  }
  return base+(base.includes('@')?'@':'@@')+[name,...list].join(',');
 };
 C.compileBlock=(rules,key)=>{
  if(!rules||!key)return null;
- const [name,...pairs]=key.split(','),state=rule(rules.states,name);
+ const [name,...pairs]=key.split('~')[0].split(','),state=rule(rules.states,name);
  if(!state)return null;
  const props=Object.fromEntries(pairs.map(pair=>pair.split('=')));
+ const entity=C.entityPieces(rules,name,props,compile);if(entity)return entity;
  const parts=variants(state,props),pieces=[];
  for(const v of parts){
   const item=Array.isArray(v)?v[0]:v,body=definition(rules.models,item.model);

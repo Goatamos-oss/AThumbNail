@@ -8,7 +8,7 @@ const skyStyles={
 };
 const pause=()=>new Promise(done=>setTimeout(done,1));
 let jobs=[],processing=false;
-const thumbWorker=C.makeRayWorker();
+const thumbWorker=C.makeRayWorker(1);
 A.queueScene=(canvas,key,tag)=>{
  jobs.push({canvas,key,tag});
  if(!processing)consume().catch(err=>A.warn(err));
@@ -34,7 +34,7 @@ A.rasterScene=async(id,customView)=>{
  try{
   await C.prepareVolume(scene.world);
   const cam=customView?.cam||scene.cam;
-  const light={...(customView?.light||scene.light),captureDepth:!!customView?.stage?.length};
+  const light={...(customView?.light||scene.light),captureDepth:C.captureZ(customView,A.s.look)};
   return await renderer.render(scene.world,cam,[1280,1920,3840].includes(customView?.width)?customView.width:1920,light);
  }finally{renderer.stop()}
 };
@@ -207,7 +207,12 @@ function updateMap(){
 function showControls(){
  const d=finder,opt=d.opt,light=d.pane==='light',p=d.data.place;
  const mode=$('fly-mode'),staging=d.pane==='stage';
- $('space-instruction').textContent=light?'右键转光 · 滚轮调曝光':staging?'左键放置 · 右键转动镜头':'左键环绕 · 右键转动镜头';
+ if(d.pane!=='camera')d.picking=false;
+ $('worldview').classList.toggle('picking',!!d.picking);
+ $('focus-point').hidden=true;
+ $('space-dof').setAttribute('aria-pressed',String(!!d.picking));
+ $('space-dof').querySelector('span').textContent=d.picking?'取消对焦':'对焦';
+ $('space-instruction').textContent=d.picking?'左键点选对焦 · Esc 取消':light?'右键转光 · 滚轮调曝光':staging?'左键放置 · 右键转动镜头':'左键环绕 · 右键转动镜头';
  $('shots').hidden=$('space-shot-info').hidden=d.pane!=='camera';
  d.history?.schedule();
  $('stand-markers').style.display=staging?'block':'none';
@@ -238,14 +243,50 @@ function showControls(){
    maker('左右构图','side',-440,440,opt.side);
   if(d.data.bounds)$('lens').innerHTML+=A.line(btn('turn-lens','转 90°','','90'),btn('turn-lens','看背面','','180'))+
    '<label class="ctrl"><span>延伸蓝图地面</span><input id="extend-ground" type="checkbox" '+(d.extend?'checked':'')+'></label>';
+  C.focusPanel(d,maker,showControls,()=>renderPeople(d));
   if($('extend-ground'))$('extend-ground').onchange=e=>{d.extend=e.target.checked;preview().catch(A.warn);photos().catch(A.warn)};
  }
  $('weather').innerHTML=bar('weather',Object.entries(d.lights).map(([key,v])=>[key,v.name]),d.weather);
  for(const el of $('shots').querySelectorAll('button'))el.setAttribute('aria-pressed',String(+el.dataset.val===d.selected));
  updateMap();
 }
+// The fast first frame can precede the pinned vanilla model data.
+// Refresh just the palette and workers. Preserve camera, lights, terrain,
+// object selection and history even when the user has already moved.
+function applyModelDetail(d){
+ if(finder!==d||d.loading||!d.detailedWorld)return;
+ const next=d.detailedWorld;d.detailedWorld=null;
+ d.data.world=next;
+ if(d.scene)d.scene.world=next;
+ d.presented=d.seq;
+ $('retry-blocks').hidden=true;
+ d.render();photos().catch(A.warn);
+}
+async function updateModelDetail(d,retry=false){
+ if(finder!==d||d.loading||d.fetchingModels||!d.data.world.missingRules)return;
+ if(d.detailedWorld)return applyModelDetail(d);
+ const version=C.pack.version,world=d.data.world,button=$('retry-blocks');
+ d.fetchingModels=true;button.hidden=true;
+ $('find-status').textContent=describe(d);
+ try{
+  const rules=await (retry?C.vanilla.prepareModels(version):C.vanilla.pendingModels(version));
+  if(!rules||finder!==d||C.pack.version!==version)return;
+  // Leave the previous palette intact until a complete replacement is
+  // available. Swapping the world also invalidates worker-side caches.
+  const next={...world,packKey:null};
+  await C.prepareVolume(next);
+  if(finder!==d||next.missingRules||world!==d.data.world||C.pack.version!==version)return;
+  d.detailedWorld=next;applyModelDetail(d);
+ }finally{
+  d.fetchingModels=false;
+  if(finder===d&&d.data.world.missingRules&&!d.detailedWorld){
+   button.hidden=false;
+   if(!d.loading)$('find-status').textContent=describe(d);
+  }
+ }
+}
 function describe(d){
- if(d.data.world.missingRules)return '原版模型尚未缓存，部分方块采用简化外形。联网后重启可重试。';
+ if(d.data.world.missingRules)return d.fetchingModels?'正在加载原版方块细节，完成后会自动刷新':'部分方块已简化，可联网重试或导入原版客户端 JAR';
  if(d.pane==='stage')return d.stands.length?'已定位 '+d.stands.length+' 个对象 · 拖动可以换位':'先选角色或素材，再左键点地面放置';
  const p=d.data.place;
  if(!p)return d.scene?'拖动画面转向，滚轮调整远近':'建筑蓝图 · 点击地图改变取景中心';
@@ -285,7 +326,7 @@ function renderPeople(d,live=false){
  const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live);
  $('worldview').getContext('2d').drawImage(joined,0,0);
  $('accept-view').querySelector('span').textContent='回到 2D 画布';
- d.staging.paint();
+ d.staging.paint();C.focusIndicator(d);
 }
 function motion(d){
  if(d!==finder||d.loading)return;
@@ -316,6 +357,24 @@ async function photos(){
   if(pic)$('shot-'+i).getContext('2d').drawImage(pic,0,0,304,171);
  }
 }
+// Preview a candidate on a copy. Use the thumbnail worker to avoid a
+// third full copy of the world, leaving the live camera untouched.
+A.previewSceneLook=async(d,look,width)=>{
+ if(!d||finder!==d||d.loading)return null;
+ d.photos++;clearTimeout(refreshTimer);
+ const temp={...d,draft:{...d.draft,look},frame:null};
+ const cam=camera(d.opt,d),light=sceneLight(temp),lamp=actorLight(temp,cam,light);
+ const pic=await d.tiles.render(d.data.world,cam,width,{...light,captureDepth:true});
+ if(!pic||d!==finder)return null;
+ return C.renderStands(temp,pic,cam,light,$('match-light').checked?lamp:null);
+};
+A.useSceneLook=(d,look)=>{
+ if(d!==finder||d.loading)return;
+ d.history.flush();
+ if(look)d.draft.look=look;else delete d.draft.look;
+ d.history.flush();showControls();d.render();lightRefresh(d);
+};
+A.finishLookPreview=d=>{if(d&&d===finder)lightRefresh(d)};
 let refreshTimer;
 function lightRefresh(d){
  clearTimeout(refreshTimer);
@@ -350,8 +409,8 @@ function showFinder(d,restore=null){
  d.weather=Object.hasOwn(d.lights,restore?.weather)?restore.weather:Object.keys(d.lights)[0];
  d.baseAngle=d.suggestions[0].angle;d.pane=intent.pane||(['light','stage','sky'].includes(restore?.pane)?restore.pane:'camera');
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
- C.initFinish(d,restore);d.sky=C.newSky(d,restore?.sky);
- d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker();
+ C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
+ d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
  const title=d.scene?C.sceneById[d.id].name:d.data.title;
  const locations=p?Object.fromEntries(d.source.locations.map(loc=>[loc.key,loc.name])):{};
  if(p?.kind==='manual')locations.manual='手动定位';
@@ -364,6 +423,7 @@ function showFinder(d,restore=null){
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
    <svg id="stand-markers" viewBox="0 0 1280 720" aria-hidden="true"></svg>
+   <span id="focus-point" hidden aria-hidden="true"></span>
    <span id="world-light" hidden aria-hidden="true"></span>
    <span id="view-origin" hidden></span>
    <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
@@ -372,7 +432,7 @@ function showFinder(d,restore=null){
   <div id="weather"></div>
   <div id="flight-keys"><div class="flight-keys" id="camera-keys"></div><div class="flight-keys" id="light-keys" hidden></div>
    <button id="flight-config" aria-haspopup="dialog" type="button">键位设置</button></div>
-  <div class="finder-foot"><p class="caption" id="find-status" role="status">正在计算机位…</p>
+  <div class="finder-foot"><button type="button" id="retry-blocks" hidden title="重新下载当前版本的原版方块模型，无需重开存档">重试方块模型</button><p class="caption" id="find-status" role="status">正在计算机位…</p>
    <label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div>
   <div><div id="finder-pane"></div><div id="map-area"><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
   ${coordinates}</div><div id="lens"></div></div></div>`,
@@ -383,6 +443,7 @@ function showFinder(d,restore=null){
   <button id="accept-view" data-action="use-view" class="primary" disabled>${icon('camera')}<span>回到 2D 画布</span></button>`);
  finder=d;
  $('map').onclick=pickInMap;
+ $('retry-blocks').onclick=()=>updateModelDetail(d,true).catch(A.warn);
  if(p){
   $('world-place').onchange=()=>relocate('place').catch(A.warn);
   $('world-radius').onchange=()=>relocate('radius').catch(A.warn);
@@ -404,10 +465,10 @@ function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
-  d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+  d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
-  d.style=t.style;d.profile=t.profile;d.finish=t.finish;
+  d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.picking=false;d.focus=C.newFocus(t.focus);
   d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
   d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
   d.staging.select(t.focusActor);showControls();d.render();lightRefresh(d);
@@ -417,6 +478,7 @@ function showFinder(d,restore=null){
   if(finder!==d||d.loading)return;
   if(intent.seed&&d.frame){d.staging.seed();d.history.reset()}
   else if(d.seq===1)preview().catch(A.warn);
+  updateModelDetail(d).catch(A.warn);
   if(intent.tool&&!document.querySelector('dialog[open]'))A.focusSpaceTool?.(intent.tool);
   photos().catch(A.warn);
  }).catch(A.warn);
@@ -468,7 +530,7 @@ async function relocate(mode){
  }catch(e){
   if(d===finder){
    lock(false);$('world-place').value=previous.key;$('world-radius').value=before.radius;
-   report(describe(d));throw e;
+   report(describe(d));updateModelDetail(d).catch(A.warn);throw e;
   }
  }
 }
@@ -484,7 +546,10 @@ A.stopFinder=(keepSpace=false)=>{
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
  const k=el.dataset.camera;A.synchronise(el,n);
- if(k.startsWith('stand-')){d.history.schedule();d.staging.set(k,n);renderPeople(d,true);clearTimeout(d.peopleTimer);
+ if(k.startsWith('stand-')||k==='focus-distance'||k==='focus-amount'){
+  d.history.schedule();
+  if(k.startsWith('focus-'))d.focus[k.slice(6)]=n;else d.staging.set(k,n);
+  renderPeople(d,true);clearTimeout(d.peopleTimer);
   d.peopleTimer=setTimeout(()=>renderPeople(d),130);return}
  if(k.startsWith('sky-')){d.sky[k.slice(4)]=n;lightRefresh(d)}
  else if(k.startsWith('finish-')){d.finish[k.slice(7)]=n;d.profile=d.profile==='match'?'':d.profile;lightRefresh(d)}
@@ -522,14 +587,14 @@ async function finishView(downloadOnly){
  $('space-editor').append(progress);progress.showModal();
  d.loading=true;$('save-view').disabled=$('accept-view').disabled=true;
  try{
-  const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:!!view.stage.length});
+  const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:C.captureZ(view,draft.look)});
   if(cancelled||finder!==d)return;
   if(!pic)throw Error('未能完成渲染，请减小分辨率后重试');
   if(downloadOnly===true){
    if(finder===d)C.download(await C.toBlob(C.renderStands(d,C.finalizeDepth(pic),view.cam,view.light,syncLight)),name+'-'+view.width+'.png');
    return;
   }
-  const depthFile=pic.depth&&view.stage.length?await C.saveDepth(pic):undefined;
+  const depthFile=pic.depth?await C.saveDepth(pic):undefined;
   if(cancelled||finder!==d)return;
   const info={...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view,depthFile};
   if(downloadOnly==='project'){
@@ -556,6 +621,7 @@ async function finishView(downloadOnly){
   renderer.stop();progress.close();progress.remove();
   if(finder===d){
    d.loading=false;$('save-view').disabled=$('accept-view').disabled=false;$('find-status').textContent=describe(d);
+   updateModelDetail(d).catch(A.warn);
   }
  }
 }

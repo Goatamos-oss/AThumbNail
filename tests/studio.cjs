@@ -419,8 +419,11 @@ async function main(){
   assert.ok(await action('batch-render').isDisabled());
   await click('batch-all');
   await page.locator('#out-format').selectOption('jpeg');
-  await page.locator('#out-cap').selectOption('500000');await click('batch-render');
+  await page.locator('#out-cap').selectOption('500000');
+  const started=Date.now();
+  await click('batch-render');
   await page.waitForFunction(()=>!!window.batchFile&&!A.originalPack);
+  console.log('Two 1080p JPEGs and ZIP ready in '+(Date.now()-started)+'ms');
   const zipResult=await get(async()=>{
    C.download=window.savedDownload;
    const {blob,name}=window.batchFile;
@@ -435,6 +438,30 @@ async function main(){
    return entries.some(([f])=>f.includes('原作'))&&entries.some(([f])=>f.includes('比较'));
   });
   assert.ok(zipResult,'two separate 1080p JPG entries within size cap');
+  assert.equal(await get(()=>JSON.stringify([A.s,C.pack.version,A.selection])),preserved);
+  // Cancel while a large portrait is in flight. The editor must unlock,
+  // release the worker and never save a partial ZIP, even on the last item.
+  await click('variants');await click('batch-settings');
+  await page.locator('#out-width').selectOption('3840');
+  await get(()=>{
+   window.batchFile=null;
+   C.download=(blob,name)=>{window.batchFile={blob,name}};
+   const make=C.actorLane;
+   window.restoreLane=()=>{C.actorLane=make};
+   C.actorLane=()=>{
+    const lane=make(),run=lane.run;
+    lane.run=(...args)=>{window.batchStarted=true;return run(...args)};
+    return lane;
+   };
+  });
+  await action('batch-render').click();
+  await page.waitForFunction(()=>window.batchStarted);
+  await page.locator('#modal-actions [data-action="close"]').click();
+  await idle();
+  assert.equal(await get(()=>{
+   restoreLane();C.download=window.savedDownload;
+   return !window.batchFile&&!A.originalPack&&!document.getElementById('editor').inert;
+  }),true);
   assert.equal(await get(()=>JSON.stringify([A.s,C.pack.version,A.selection])),preserved);
   await click('variants');await click('delete-variant',other);await click('delete-variant-ok',other);
   await action('compare-variant',localId).waitFor();await click('close');

@@ -284,7 +284,27 @@
  for(const btn of toggles)btn.onclick=()=>{
   stopDrag();menu(false);current().mask^=Number(btn.dataset.mask);render();
  };
- $('compare').onclick=compare;
+ // Immediately after resizing a figure, mobile Chromium can dispatch a
+ // complete tap without synthesizing a click. Consume a short, single-
+ // finger tap once, retaining native click for mouse and keyboard users.
+ const compareButton=$('compare');
+ let tapStart=null,tapTime=0;
+ compareButton.addEventListener('touchstart',e=>{
+  tapStart=e.touches.length===1?e.touches[0]:null;tapTime=e.timeStamp;
+ },{passive:true});
+ compareButton.addEventListener('touchmove',e=>{
+  const pt=e.touches[0];
+  if(tapStart&&(!pt||Math.hypot(pt.clientX-tapStart.clientX,pt.clientY-tapStart.clientY)>9))tapStart=null;
+ },{passive:true});
+ compareButton.addEventListener('touchcancel',()=>{tapStart=null});
+ compareButton.addEventListener('touchend',e=>{
+  const start=tapStart,end=e.changedTouches[0];tapStart=null;
+  if(!start||!end||e.touches.length||start.identifier!==end.identifier||!e.cancelable||e.timeStamp-tapTime>600)return;
+  if(Math.hypot(end.clientX-start.clientX,end.clientY-start.clientY)>9)return;
+  if(!compareButton.contains(document.elementFromPoint(end.clientX,end.clientY)))return;
+  e.preventDefault();compareButton.click();
+ },{passive:false});
+ compareButton.onclick=compare;
  $('wipe').oninput=e=>$('split').style.setProperty('--x',e.target.value+'%');
  choose.onclick=()=>menu(options.hidden);
  $('backdropNext').onclick=()=>changeScene(index+1);

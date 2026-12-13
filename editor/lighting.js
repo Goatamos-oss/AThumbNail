@@ -368,18 +368,21 @@ function wrapLight(buf,z,w,h,sc,dx,dy,tint,power,inner,gap){
  }
 }
 C.lightRim=(buf,z,w,h,sc,a,light,bounds)=>{
- const power=a.rim*.01,r=(a.rimWidth??4)*sc/17;
- if((!power||r<=0)&&!a.rimWrap)return;
+ const softEdge=light.edgeGlow&&!a.stageBlock&&!a.modelOnly?light.edgeGlow:0;
+ const power=Math.max((a.rim||0)*.01,softEdge);
+ const r=(softEdge&&!a.rim?6:a.rimWidth??4)*sc/17;
+ const wrap=Math.max(a.rimWrap||0,softEdge*60);
+ if((!power||r<=0)&&!wrap)return;
  const gap=bounds?visorGaps(buf,w,sc,bounds):null;
  const inner=clamp((a.rimInner??0)*.01);
  const tint=a.rimTint?rgb(a.rimColor):light.tint;
  const [lx,ly]=light.dir,dir=a.rimSide;
  let u=dir==='left'?-1:dir==='right'?1:lx,v=dir==='left'||dir==='right'?.28:ly;
  const length=Math.hypot(u,v)||1;u/=length;v/=length;
- if(a.rimWrap>0){
+ if(wrap>0){
   if(dir==='all'){
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])wrapLight(buf,z,w,h,sc,dx,dy,tint,a.rimWrap*.006,inner,gap);
-  }else wrapLight(buf,z,w,h,sc,u,v?-v:u?0:-1,tint,a.rimWrap*.01,inner,gap);
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])wrapLight(buf,z,w,h,sc,dx,dy,tint,wrap*.006,inner,gap);
+  }else wrapLight(buf,z,w,h,sc,u,v?-v:u?0:-1,tint,wrap*.01,inner,gap);
  }
  if(!power||r<=0)return;
  const softness=(a.rimSoft??55)/100;

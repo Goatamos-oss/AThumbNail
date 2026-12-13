@@ -59,7 +59,7 @@ C.terrainFinish=(d,l)=>{
   l.diffuse=d.finish.key*.0106;
   l.smooth=d.finish.occlusion/50;
  }
- return C.cloudClimate(d,l);
+ return C.lookTerrain(d,C.cloudClimate(d,l));
 };
 C.finishLamp=(d,base,l)=>{
  if(d.style==='legacy')return base;
@@ -80,7 +80,7 @@ C.lightPanel=(d,maker)=>{
  const trim=(name,k)=>maker(name,'finish-'+k,...settings[k],d.finish[k]);
  const choices=[['vanilla','原版'],['studio','增强']];
  const palettes=[['match','沿用 2D'],...C.lightPresets.map(p=>[p.id,p.name])];
- return bar('light-style',choices,full?'studio':'vanilla')+
+ return A.lookButton(d.draft.look)+bar('light-style',choices,full?'studio':'vanilla')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
    note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+

@@ -5,7 +5,7 @@
 const C=window.CoverStudio;
 const moons={full_moon:'满月',waning_gibbous:'亏凸月',third_quarter:'下弦月',waning_crescent:'残月',new_moon:'新月',waxing_crescent:'娥眉月',first_quarter:'上弦月',waxing_gibbous:'盈凸月'};
 const weather={clear:'晴朗',overcast:'阴天',rain:'下雨',storm:'雷雨',snow:'下雪'};
-const clouds={volume:'方块云',flat:'平面云',off:'关闭'};
+const clouds={volume:'方块云',soft:'柔云',flat:'平面云',off:'关闭'};
 const bodies={auto:'跟随时段',sun:'太阳',moon:'月亮',off:'隐藏'};
 const bounds={height:[-128,512],thickness:[1,24],cell:[4,48],coverage:[0,100],opacity:[0,100],east:[-2048,2048],south:[-2048,2048],
  disc:[15,350],stars:[0,100],amount:[0,100]};
@@ -15,11 +15,12 @@ C.newSky=(d,prior={})=>{
   east:0,south:0,body:normal?'auto':'off',moon:'full_moon',disc:100,stars:70,amount:68};
  for(const [key,[lo,hi]] of Object.entries(bounds))if(Number.isFinite(prior?.[key]))sky[key]=C.clamp(prior[key],lo,hi);
  for(const [k,items] of Object.entries({weather,cloud:clouds,body:bodies,moon:moons}))if(Object.hasOwn(items,prior?.[k]))sky[k]=prior[k];
+ if(prior?.lookClouds===false)sky.lookClouds=false;
  return sky;
 };
 C.validSky=s=>{
  if(s===undefined)return true;
- if(!s||typeof s!=='object'||Array.isArray(s))return false;
+ if(!s||typeof s!=='object'||Array.isArray(s)||s.lookClouds!=null&&typeof s.lookClouds!=='boolean')return false;
  return Object.entries(bounds).every(([k,[lo,hi]])=>Number.isFinite(s[k])&&s[k]>=lo&&s[k]<=hi)&&
   Object.entries({weather,cloud:clouds,body:bodies,moon:moons}).every(([k,v])=>typeof s[k]==='string'&&Object.hasOwn(v,s[k]));
 };
@@ -42,14 +43,15 @@ C.environmentTiles=async()=>{
 };
 C.skyPanel=(d,maker,commit)=>{
  const {esc,option,$,btn,line}=C.app,s=d.sky;
- const sel=(key,text,values)=>`<label class="stand-pair"><span>${esc(text)}</span><select data-sky="${key}" aria-label="${esc(text)}">${option(values,s[key])}</select></label>`;
+ const packClouds=d.draft.look?.kind==='iris'&&d.draft.look.amount;
+ const sel=(key,text,values,choice=s[key])=>`<label class="stand-pair"><span>${esc(text)}</span><select data-sky="${key}" aria-label="${esc(text)}">${option(values,choice)}</select></label>`;
  const slide=(key,name)=>maker(name,'sky-'+key,...bounds[key],s[key]);
  const panel=(name,body)=>`<section class="sky-group"><b>${name}</b>${body}</section>`;
  const visible=s.body==='moon'||s.body==='auto'&&d.lights[d.weather].night;
  $('lens').innerHTML=panel('天气',sel('weather','天气',weather)+
     (['rain','snow','storm'].includes(s.weather)?slide('amount','强度 (%)'):''))+
-  panel('云层',sel('cloud','云样式',clouds)+(s.cloud!=='off'?
-   slide('height','云底高度 Y')+(s.cloud==='volume'?slide('thickness','厚度 (格)'):'')+slide('coverage','云量 (%)')+
+  panel('云层',sel('cloud','云样式',packClouds?{pack:'跟随光影包',...clouds}:clouds,packClouds&&s.lookClouds!==false&&s.cloud!=='off'?'pack':s.cloud)+(s.cloud!=='off'?
+   slide('height','云底高度 Y')+(s.cloud!=='flat'?slide('thickness','厚度 (格)'):'')+slide('coverage','云量 (%)')+
    slide('opacity','不透明度 (%)')+slide('cell','云格大小')+
    `<details class="cloud-move" ${d.cloudMove?'open':''}><summary>移动云层</summary>${slide('east','东西偏移')+slide('south','南北偏移')}</details>`:''))+
   panel('日月与星空',sel('body','天体',bodies)+(visible?sel('moon','月相',moons):'')+
@@ -58,7 +60,13 @@ C.skyPanel=(d,maker,commit)=>{
     line(btn('sky-frame','移入画面','focus'),btn('finder-pane','调光影','sun','light')))+
    (d.lights[d.weather].night?slide('stars','星光 (%)'):''))+
   line(btn('sky-reset','重置天空','undo'));
- for(const el of $('lens').querySelectorAll('[data-sky]'))el.onchange=()=>{s[el.dataset.sky]=el.value;commit()};
+ for(const el of $('lens').querySelectorAll('[data-sky]'))el.onchange=()=>{
+  if(el.dataset.sky==='cloud'&&packClouds){
+   if(el.value==='pack'){s.cloud='volume';delete s.lookClouds;commit();return}
+   s.lookClouds=false;
+  }
+  s[el.dataset.sky]=el.value;commit();
+ };
  const more=$('lens').querySelector('.cloud-move');if(more)more.ontoggle=()=>{if(more.isConnected)d.cloudMove=more.open};
 };
 C.frameSun=d=>{
@@ -124,6 +132,19 @@ C.createSky=(V,cam,l,hash)=>{
   if(density<.5)return raw&&detail<density*2;
   return raw||detail<(density-.5)*2;
  };
+ // An optional, world-locked cloud bank for settings that request soft
+ // clouds. Coarse shapes and their finer edges use the same seed in stills
+ // and moving frames, independent of camera resolution.
+ const smooth=t=>t*t*(3-2*t);
+ function noise(x,y,seed){
+  const i=Math.floor(x),j=Math.floor(y),a=smooth(x-i),b=smooth(y-j);
+  return (hash(i,j,seed)*(1-a)+hash(i+1,j,seed)*a)*(1-b)+
+    (hash(i,j+1,seed)*(1-a)+hash(i+1,j+1,seed)*a)*b;
+ }
+ function field(x,y){
+  return .57*noise(x,y,782)+.25*noise(x*2.21,y*2.21,787)+
+    .12*noise(x*5.67,y*5.67,792)+.06*noise(x*12.38,y*12.38,813);
+ }
  const result=[0,0,0];
  function sky(dx,dy,dz,r,g,b){
   const dist=Math.hypot(dx,dy,dz),elevation=dy/dist;
@@ -156,7 +177,21 @@ C.createSky=(V,cam,l,hash)=>{
   if(s.cloud!=='off'&&opacity&&density&&Math.abs(dy)>.00001){
    const start=Math.max(0,(dy>0?base-oy:top-oy)/dy);
    const end=Math.min(radius/dist,(dy>0?top-oy:base-oy)/dy);
-   if(end>start){
+   if(end>start&&s.cloud==='soft'){
+    const t=start+(end-start)*.36;
+    const x=(ox+dx*t)/(cell*5),z=(oz+dz*t)/(cell*5);
+    const n=field(x,z),q=clamp((n-.79+density*.65)*6.1);
+    if(q>0){
+     const m=opacity*smooth(q)*clamp((radius-dist*t)/(radius*.41));
+     const scale=.09+s.thickness*.018;
+     const slope=n-field(x+sun[0]*scale,z+sun[2]*scale);
+     const cross=Math.max(0,(dx*sun[0]+dy*sun[1]+dz*sun[2])/dist);
+     const light=(.82+clamp(.4+slope*3)*.24-.15*q+.31*cross**7)*(1-rain*.48);
+     const rim=(1-q)*cross**12*62;
+     const R=light*(152+l.air[0]*.49)+rim,G=light*(162+l.air[1]*.39)+rim*.7,B=light*(185+l.air[2]*.25)+rim*.47;
+     r+=(R*(night?.28:1)-r)*m;g+=(G*(night?.35:1)-g)*m;b+=(B*(night?.5:1)-b)*m;
+    }
+   }else if(end>start){
     let t=start,x=Math.floor((ox+dx*t)/cell),z=Math.floor((oz+dz*t)/cell),face=dy>0?.86:1;
     const sx=dx>0?1:-1,sz=dz>0?1:-1;
     let tx=((x+(sx>0?1:0))*cell-ox)/dx,tz=((z+(sz>0?1:0))*cell-oz)/dz;

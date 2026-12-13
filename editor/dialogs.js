@@ -110,7 +110,7 @@ async function switchPack(version,custom=null){
    await C.prepareVolume(data.world);
    const worker=C.makeRayWorker();
    try{
-    const image=await worker.render(data.world,b.view.cam,b.view.width||1920,{...b.view.light,captureDepth:!!b.view.stage?.length});
+    const image=await worker.render(data.world,b.view.cam,b.view.width||1920,{...b.view.light,captureDepth:C.captureZ(b.view,A.s.look)});
     const depthFile=image.depth?await C.saveDepth(image):b.depthFile;
     const next=await A.setBackground(image,{...b,depthFile},true,before);A.worldData.file=next.file;A.worldData.frames.add(next.file);
    }finally{worker.stop()}
@@ -147,7 +147,7 @@ function chooseExport(){
 }
 async function saveImage(){
  const type=$('out-type').value,settings=A.readOutput(),w=settings.width,s=A.s;
- const heavy=C.multiCast(s)&&['cover','people'].includes(type);
+ const heavy=C.workerExport(s,w,type);
  const task=new AbortController(),{signal}=task;
  let bar;
  const cancel=()=>{if(bar&&!bar.isConnected)task.abort()};

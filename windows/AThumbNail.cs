@@ -20,8 +20,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.5.4.0")]
-[assembly: AssemblyFileVersion("0.5.4.0")]
+[assembly: AssemblyVersion("0.5.5.0")]
+[assembly: AssemblyFileVersion("0.5.5.0")]
 
 internal static class Program {
     internal const string Title = "AThumbNail · 视频封面（测试版）";
@@ -210,6 +210,8 @@ internal sealed class Window : Form {
     static string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
     bool closing, allowClose;
     TaskCompletionSource<bool> flushed;
+    CancellationTokenSource update;
+    string updateTicket;
 
     internal Window(string project, bool portable) {
         desktop = portable ? null : DesktopIntegration.ForUser();
@@ -226,7 +228,7 @@ internal sealed class Window : Form {
         Controls.Add(view);
         Shown += Start;
         FormClosing += CloseEditor;
-        FormClosed += delegate { channel.Dispose(); projects.Dispose(); };
+        FormClosed += delegate { if (update != null) update.Cancel(); channel.Dispose(); projects.Dispose(); };
     }
     bool ActivateProject(string path) {
         if (closing || IsDisposed || Disposing) return false;
@@ -244,7 +246,50 @@ internal sealed class Window : Form {
             waiting.Dequeue();
         }
     }
+    async void SendUpdate(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, ReleaseFile file) {
+        using (var deferral = e.GetDeferral())
+        using (var task = new CancellationTokenSource(TimeSpan.FromMinutes(4))) {
+            update = task;
+            updateTicket = file.Ticket;
+            var progress = new Progress<int>(n => {
+                if (update != task || task.IsCancellationRequested || IsDisposed || closing) return;
+                try {
+                    if (Library.IsEditor(core.Source)) core.PostWebMessageAsString("update:bytes:" + file.Ticket + ":" + n);
+                } catch (Exception) { task.Cancel(); }
+            });
+            try {
+                var data = await Task.Run(() => file.Fetch(task.Token, progress));
+                if (task.IsCancellationRequested || IsDisposed || closing || !Library.IsEditor(core.Source)) {
+                    data.Dispose();
+                    throw new OperationCanceledException();
+                }
+                // The renderer verifies the SHA-256 in the release record
+                // before it offers this in-memory stream as a download.
+                e.Response = core.Environment.CreateWebResourceResponse(data, 200, "OK",
+                    "Content-Type: application/octet-stream\r\nContent-Length: " + data.Length +
+                    "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
+            } catch (Exception) {
+                if (!IsDisposed && !closing) {
+                    try { e.Response = core.Environment.CreateWebResourceResponse(null, 502, "Download failed", "Cache-Control: no-store"); }
+                    catch (Exception) { /* WebView is shutting down. */ }
+                }
+            } finally {
+                update = null;
+                updateTicket = null;
+            }
+        }
+    }
     void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
+        const string updatePrefix = Library.Origin + "/local/update/";
+        if (e.Request.Uri.StartsWith(updatePrefix, StringComparison.Ordinal)) {
+            var source = (CoreWebView2)sender;
+            var file = ReleaseFile.Parse(e.Request.Uri.Substring(updatePrefix.Length));
+            if (file != null && Library.IsEditor(source.Source) && e.Request.Method == "GET" && update == null &&
+                e.Request.Headers.Contains("X-AThumbNail-Local") && e.Request.Headers.GetHeader("X-AThumbNail-Local") == "update")
+                SendUpdate(source, e, file);
+            else e.Response = source.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
+            return;
+        }
         const string prefix = Library.Origin + "/local/project/";
         if (!e.Request.Uri.StartsWith(prefix, StringComparison.Ordinal)) {
             Library.Serve(sender, e);
@@ -282,6 +327,10 @@ internal sealed class Window : Form {
         if (message == "cover:saved" && flushed != null) flushed.TrySetResult(true);
         if (message == "cover:failed" && flushed != null) flushed.TrySetResult(false);
         if (closing) return;
+        if (update != null && message == "update:cancel:" + updateTicket) {
+            update.Cancel();
+            return;
+        }
         if (message == "desktop:ready") {
             editorReady = true;
             PostDesktopState();

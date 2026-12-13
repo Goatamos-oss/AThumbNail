@@ -18,7 +18,20 @@ C.imageFile=async(file,role)=>{
  check(file?.size&&file.size<32*1024*1024,'文件为空或超过 32 MB');
  return C.registerImage(await C.fileString(file),role);
 };
-C.discardImage=id=>{originals.delete(id);C.removeImage(id)};
+C.discardImage=id=>{originals.delete(id);C.dropTable(id);C.removeImage(id)};
+function registerTable(size,table){
+ const id='file-'+C.uid();C.storeTable(id,size,table);originals.set(id,table);return id;
+}
+C.installLook=pack=>{
+ const look=structuredClone(pack.look);
+ if(look?.kind==='cube')look.file=registerTable(look.size,pack.table);
+ if(!look||!C.validLook(look)){
+  if(look?.kind==='cube')C.discardImage(look.file);
+  throw Error('光影数据不完整，请重新导入');
+ }
+ return look;
+};
+C.copyLook=look=>({look:structuredClone(look),table:look.kind==='cube'?originals.get(look.file):undefined});
 C.filename=str=>String(str||'AThumbNail').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim().slice(0,70)||'AThumbNail';
 C.download=(blob,name)=>{
  const a=document.createElement('a'),url=URL.createObjectURL(blob);
@@ -28,7 +41,7 @@ C.toBlob=(canvas,type='image/png',quality=.96)=>new Promise((yes,no)=>canvas.toB
 C.exportCanvas=(state,bg,width,part='cover',paint)=>{
  const canvas=C.canvas(width,Math.round(width*9/16));
  if(part==='background'){
-  const s={...state,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
+  const s={...state,look:null,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
   C.drawCover(canvas,s,bg,width);
  }else if(part==='army'){
   if(!state.army.show)throw Error('请先显示人群');
@@ -48,6 +61,7 @@ C.exportCanvas=(state,bg,width,part='cover',paint)=>{
 function references(s){
  const roles=new Map();
  const file=(id,type)=>{if(typeof id==='string'&&id.startsWith('file-'))roles.set(id,type)};
+ if(s.look?.kind==='cube')file(s.look.file,'cube');
  file(s.background.file,'background');file(s.background.depthFile,'depth');
  for(const a of s.actors){
   file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');
@@ -86,12 +100,13 @@ function validate(s){
  const limits=(obj,checks)=>{
   for(const [k,[lo,hi]] of Object.entries(checks))if(obj[k]!=null)check(range(obj[k],lo,hi));
  };
+ check(C.validLook(s.look),'光影参数不完整或超出支持范围');
  if(s.duel)C.checkDuel(s.duel,check,range,color);
  if(s.ref)check(typeof s.ref==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(s.ref));
  const keys=new Set(['army','bg']);
  const id=k=>{check(safeID(k)&&!keys.has(k));keys.add(k)};
  const view=s.background?.view;
- const worldCoords=new Set([view?.origin,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
+ const worldCoords=new Set([view?.origin,view?.light?.atmosphere?.origin,view?.focus?.at,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
  function guard(obj,depth=0){
   check(depth<=9);
   for(const [k,v] of Object.entries(obj)){
@@ -330,11 +345,12 @@ C.restore=async data=>{
  try{
   for(const [old,role] of references(s)){
    check(Object.hasOwn(data.files,old),'工程缺少图片');
-   remap.set(old,await C.registerImage(data.files[old],role));
+   remap.set(old,role==='cube'?registerTable(s.look.size,data.files[old]):await C.registerImage(data.files[old],role));
   }
   const resolve=(obj,field)=>{if(remap.has(obj[field]))obj[field]=remap.get(obj[field])};
   for(const a of s.actors){for(const k of ['skin','cape','right','left'])resolve(a,k);for(const k in a.armor)resolve(a.armor,k)}
   for(const l of s.labels)resolve(l,'file');
+  if(s.look?.kind==='cube')resolve(s.look,'file');
   resolve(s.background,'file');resolve(s.background,'depthFile');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');
   for(const key of ['skins','customSkins'])if(s.army[key])s.army[key]=s.army[key].map(id=>remap.get(id)||id);
   const version=Object.hasOwn(C.local.packs,data.pack)?data.pack:C.local.defaultVersion;
@@ -344,7 +360,7 @@ C.restore=async data=>{
   }
   if(version!==C.pack.version||data.custom||C.pack.custom)await C.selectPack(version,data.custom||null);
   await C.prepareActors(s);return s;
- }catch(e){for(const id of remap.values()){originals.delete(id);C.removeImage(id)}throw e}
+ }catch(e){for(const id of remap.values())C.discardImage(id);throw e}
 };
 let db;
 const database=()=>db||(db=new Promise((resolve,reject)=>{
@@ -416,7 +432,7 @@ C.writePersonalPose=async(id,data)=>{
 // Keep thumbnails and metadata separate from private PNGs. The two writes
 // share a transaction so a storage/quota failure cannot create a broken card.
 C.personalCatalog=kind=>{
- check(['character','workshop'].includes(kind));
+ check(['character','workshop','look'].includes(kind));
  const key=(part,id='')=>{
   check(typeof id==='string'&&/^[\w-]{0,52}$/.test(id));
   return 'shelf-'+kind+'-'+part+'-v1:'+id;

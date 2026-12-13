@@ -107,7 +107,35 @@ public static class WindowsChecks {
             return 0;
         } catch (Exception e) { Console.Error.WriteLine(e); return 1; }
     }
+    static void Releases() {
+        string ticket = new string('a',32);
+        var file = ReleaseFile.Parse(ticket + "/0.6.2/3");
+        Check(file != null && file.Ticket == ticket && file.Size == 3, "update file");
+        Check(file.Url.AbsoluteUri == "https://github.com/Goatamos-oss/AThumbNail/releases/download/v0.6.2/AThumbNail-0.6.2-win-x64.exe", "fixed route");
+        foreach (var text in new [] { "0.5.4/0", "0.5.4/251658241", "00.2.0/4", "0.2.1/03", "0.2.0/2/x", "0.5.4/1?file=other", "0.3/9" })
+            Check(ReleaseFile.Parse(ticket + "/" + text) == null, "update request " + text);
+        foreach (var text in new [] { "file:///test", "https://example.org/file", "http://release-assets.githubusercontent.com/x", "https://objects.githubusercontent.com:3333/test" }) {
+            try { ReleaseFile.Asset(text); throw new Exception("unrecognised update link"); }
+            catch (InvalidDataException) { }
+        }
+        Check(ReleaseFile.Asset("https://release-assets.githubusercontent.com/github-production-release-asset/a?test=1") != null,"valid redirect");
+        using (var src = new MemoryStream(new byte[] {1,2,3}))
+        using (var result = file.Read(src,CancellationToken.None,null))
+            Check(result.Position == 0 && result.Length == 3 && result.ReadByte() == 1,"release data");
+        foreach (var count in new [] { 2, 4 }) {
+            using (var src = new MemoryStream(new byte[count])) {
+                try { file.Read(src,CancellationToken.None,null); throw new Exception("wrong size"); }
+                catch (InvalidDataException) { }
+            }
+        }
+        using (var src = new MemoryStream(new byte[] {1,2,3})) {
+            try { file.Read(src,new CancellationToken(true),null); throw new Exception("cancelled update"); }
+            catch (OperationCanceledException) { }
+        }
+        Console.WriteLine("PASS fixed release path, asset hosts, cancellation and exact-length in-memory response");
+    }
     static void Run(string temp, string key) {
+        Releases();
         using (var user = Registry.CurrentUser.CreateSubKey(key))
         using (var merged = user.CreateSubKey("TestMergedClasses"))
             Desktop(temp, user, merged);

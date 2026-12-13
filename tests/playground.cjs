@@ -97,10 +97,21 @@ async function touch(browser,url,errors){
   const grip=await el('.player[aria-pressed=true] .grip').boundingBox();
   await drag(grip.x+grip.width/2,grip.y+grip.height/2,-30,-28);
   assert.ok((await player.boundingBox()).width<moved.width-5);
+  // A resize can suppress the following native click on mobile. A
+  // deliberate single tap must still switch the comparison on once.
+  await el('#compare').evaluate(btn=>{
+   window.compareClicks=0;btn.addEventListener('click',()=>window.compareClicks++);
+  });
   await tap('#compare');await el('#wipe').waitFor();
   await drag(r.x+.5*r.width,r.y+.5*r.height,-63,0);
   assert.ok(Number(await el('#wipe').inputValue())<45);
-  await tap('#compare');await tap('#chooseScene');
+  await tap('#compare');await el('#wipe').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.compareClicks),2);
+  const compare=await el('#compare').boundingBox();
+  await drag(compare.x+compare.width/2,compare.y+compare.height/2,-36,0);
+  assert.equal(await el('#compare').getAttribute('aria-pressed'),'false');
+  assert.equal(await page.evaluate(()=>window.compareClicks),2);
+  await tap('#chooseScene');
   await page.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('#sceneOptions img'),img=>img.decode())));
   await tap('#sceneOptions button:nth-child(4)');await scene(page,'T046');
   await tap('#expand');await el('#theatre[open]').waitFor();

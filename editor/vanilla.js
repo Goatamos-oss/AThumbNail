@@ -100,6 +100,7 @@ vanilla.textureKey=key=>{
 function keyFor(name){
  if(!name.startsWith(prefix)||!name.endsWith('.png'))return null;
  const key=vanilla.textureKey(name.slice(prefix.length,-4));
+ if(/^entity\/(?:chest|bed|signs(?:\/hanging)?)\/[a-z0-9_]+$/.test(key))return key;
  if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|celestial\/(?:sun|moon\/[a-z_]+))$/.test(key))return key;
  if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
  return /^(?:block|item|gui\/sprites\/hud(?:\/heart)?|entity\/(?:equipment\/humanoid(?:_leggings)?|player\/(?:wide|slim)|shield)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?)|mob_effect|particle)\/[a-z0-9_]+$/.test(key)?key:null;
@@ -186,11 +187,14 @@ vanilla.prepareModels=(version,file)=>{
   return verified(p.hash,()=>getBytes(url,p.end-p.start,{...p,optional:true}));
  })).then(ranges=>{
   const rules=readModels(ranges,meta);blockRules.set(version,rules);return rules;
- }).catch(()=>null);
+ }).catch(()=>null).finally(()=>{
+  if(blockJobs.get(version)===run)blockJobs.delete(version);
+ });
  blockJobs.set(version,run);return run;
 };
 // Reuse only downloads started with the pack, never derive a request
 // URL, a filename or download timing from an imported save's contents.
+vanilla.pendingModels=version=>blockRules.get(version)||blockJobs.get(version)||null;
 vanilla.readyModels=async version=>{
  if(blockRules.has(version))return blockRules.get(version);
  if(!blockJobs.has(version))return null;

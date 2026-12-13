@@ -94,24 +94,32 @@ C.castThumbnail=job=>{
  const nominal=Math.min(3600,Math.max(h,Math.min(1312,h*1.7)));
  return scene?.sprites.get(C.actorKey(job.a,nominal,job.light))||quick(job);
 };
+// A single close-up can rasterise millions of pixels. Keep 1080p and
+// larger covers responsive without moving small previews to a cold worker.
+C.workerExport=(state,width,part='cover')=>
+ (part==='cover'||part==='people')&&C.multiCast(state)||
+ part==='cover'&&width>=1920&&state.actors.some(a=>a.visible&&a.size*width>=520*1280);
 // Full-res export uses an ordered window of at most four jobs. Work can
 // complete out of order, but a foreground actor never swaps with a rear one.
 C.exportAsync=async(state,bg,width,part='cover',report=()=>{},signal)=>{
- if(!C.multiCast(state)||!['cover','people'].includes(part))return C.exportCanvas(state,bg,width,part);
+ signal?.throwIfAborted();
+ if(!C.workerExport(state,width,part))return C.exportCanvas(state,bg,width,part);
  const canvas=C.canvas(width,Math.round(width*9/16)),people=part==='people';
  const jobs=C.coverJobs(state,width,people?'*':'');
- const count=Math.min(lanes(),width>1920?2:4),pool=Array.from({length:count},()=>C.actorLane());
+ const remember=jobs.length<6;
+ const limit=width>1920?(navigator.deviceMemory<=4?1:2):remember?2:4;
+ const count=Math.min(lanes(),limit,Math.max(1,jobs.length)),pool=Array.from({length:count},()=>C.actorLane());
  const queued=new Map();
  const image=people?null:C.drawCoverLayers(canvas,state,bg,width,'',false,jobs,false);
  const g=people?canvas.getContext('2d'):null;
  const solo=people?C.canvas(canvas.width,canvas.height):null;
  const stop=()=>{for(const lane of pool)lane.close()};
- signal?.throwIfAborted();signal?.addEventListener('abort',stop,{once:true});
+ signal?.addEventListener('abort',stop,{once:true});
  function prepare(i){
   if(i>=jobs.length)return;
   const job=jobs[i],cached=scene?.sprites.get(keyOf(job)),lane=pool[i%count];
   // Observe failures immediately even when an earlier layer is still busy.
-  queued.set(i,Promise.resolve().then(()=>cached||C.actorRender(job.a,job.height,job.light,false,lane))
+  queued.set(i,Promise.resolve().then(()=>cached||C.actorRender(job.a,job.height,job.light,false,lane,remember))
    .then(sprite=>({sprite}),error=>({error})));
  }
  try{

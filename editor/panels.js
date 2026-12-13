@@ -593,7 +593,7 @@ A.lookPanel=()=>{
    select('第二个跟随点','f.pair',actorList('只跟随一个部位'))+
    (layer.pair?select('另一部位','f.pairAnchor',C.fxPoints,layer.anchor)+toggle('沿两点连线旋转','f.align')+note('效果跟随两个部位的中点，可在画布拖动微调。'):''):'');
  const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
- let html=details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
+ let html=A.lookButton(s.look)+details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
  const l=s.light;
  html+=details('主光位置',note('拖动画布上的太阳移动光源。前后距离决定迎光或逆光。')+
   bar('source-mode',[['sun','平行光'],['point','定点光']],l.source)+

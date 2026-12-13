@@ -275,7 +275,7 @@ C.fileString=blob=>new Promise((done,fail)=>{
  const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>fail(Error('无法读取所选文件'));reader.readAsDataURL(blob);
 });
 C.packFromZip=async file=>{
- const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
+ const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:bed|chest|signs(?:\/hanging)?|creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
  const contents=await C.zipEntries(file,name=>match.test(name));
  const assets=Object.create(null);
  let total=0;
@@ -319,7 +319,7 @@ C.plantModel=key=>{
  if(/^(?:pink_petals|wildflowers|leaf_litter|lily_pad)$/.test(name))return 2;
  return /^(?:poppy|dandelion|golden_dandelion|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower|cactus_flower|\w+_eyeblossom|bush|dead_bush|firefly_bush|short_grass|(?:short|tall)_dry_grass|fern|(?:brown|red)_mushroom|\w+_sapling|(?:sunflower|tall_grass|rose_bush|peony|lilac|large_fern|pitcher_plant)_(?:top|bottom)|(?:wheat|beetroots|carrots|potatoes|sweet_berry_bush)_stage\d)$/.test(name)?1:0;
 };
-const tints={short_grass:'#91bd59',tall_grass_top:'#91bd59',tall_grass_bottom:'#91bd59',fern:'#83b956',large_fern_top:'#83b956',large_fern_bottom:'#83b956',lily_pad:'#57913d',grass_block_top:'#91bd59',grass_block_side_overlay:'#91bd59',oak_leaves:'#80b448',spruce_leaves:'#66966b',birch_leaves:'#96bb68',dark_oak_leaves:'#73a33f',jungle_leaves:'#5fb240',mangrove_leaves:'#92b745',vine:'#7aa941',water_still:'#508ceb',water_flow:'#508ceb'};
+const tints={pink_petals_stem:'#91bd59',wildflowers_stem:'#91bd59',short_grass:'#91bd59',tall_grass_top:'#91bd59',tall_grass_bottom:'#91bd59',fern:'#83b956',large_fern_top:'#83b956',large_fern_bottom:'#83b956',lily_pad:'#57913d',grass_block_top:'#91bd59',grass_block_side_overlay:'#91bd59',oak_leaves:'#80b448',spruce_leaves:'#66966b',birch_leaves:'#96bb68',dark_oak_leaves:'#73a33f',jungle_leaves:'#5fb240',mangrove_leaves:'#92b745',vine:'#7aa941',water_still:'#508ceb',water_flow:'#508ceb'};
 const has=name=>!!C.texSrc('block/'+name);
 function faces(id){
  const name=id.startsWith('mc:')?id.slice(3):names[id]||id;
@@ -341,11 +341,18 @@ C.blockName=name=>{
  for(const key of candidates)if(Object.hasOwn(variants,key)||has(key)||has(key+'_side'))return 'mc:'+key;
  return null;
 };
-async function tile(name,volume=false){
- const src=await C.loadTexture('block/'+name);
+async function tile(name,volume=false,strength=null){
+ const src=await C.loadTexture(C.blockTileKey(name));
  if(!src)return null;
  const {width:w,height:h}=src;
- const px=new Uint8ClampedArray(src.p),col=tints[name]&&C.rgb(tints[name]);
+ const px=new Uint8ClampedArray(src.p);
+ let col=tints[name]&&C.rgb(tints[name]);
+ if(strength!==null&&/^redstone_dust_(?:dot|line)/.test(name)){
+  // Redstone dust uses a greyscale mask. Tint a fresh copy so that
+  // several signal strengths can share one source image in the pack.
+  const f=C.clamp(strength/15,0,1);
+  col=[f?(.4+.6*f)*255:76,Math.max(0,.7*f*f-.5)*255,0];
+ }
  for(let i=0;i<px.length;i+=4){
   if(col)for(let a=0;a<3;a++)px[i+a]*=col[a]/255;
   if(!volume&&(name.includes('glass')||name.includes('ice')||name.startsWith('water_'))){
@@ -380,6 +387,9 @@ function blockBoxes(code){
  else if(code==='upper')slab(8,16);
  else if(code==='lid')slab(13,16);
  else if(code==='mat')slab(0,3);
+ else if(code==='bed'){slab(3,9);for(const x of [0,13])for(const z of [0,13])box(x,0,z,x+3,3,z+3)}
+ else if(code==='table')slab(0,12);
+ else if(code==='chest')box(1,0,1,15,14,15);
  else if(code==='carpet')slab(0,1);
  else if(code==='path')slab(0,15);
  else if(code.startsWith('snow'))slab(0,2*i);
@@ -422,7 +432,7 @@ C.prepareVolume=async V=>{
   for(let i=0;i<stride;i++)for(let j=V.height-1;j>=0;j--)if(V.cells[i+j*stride]){heights[i]=j+1;break}
   V.canopy=heights;
  }
- const models=new Uint8Array(V.palette.length),geometry=[],regions=[],transforms=[];
+ const models=new Uint8Array(V.palette.length),decals=new Uint8Array(V.palette.length),geometry=[],regions=[],transforms=[];
  let details=0;
  // Mip levels only live in the local render cache. Average in premultiplied
  // alpha to keep distant leaves and grass from turning into black speckles.
@@ -444,16 +454,24 @@ C.prepareVolume=async V=>{
   }
   return {...t,levels};
  };
- const tiles=new Map(),get=name=>{if(!tiles.has(name))tiles.set(name,tile(name,true).then(mipmaps));return tiles.get(name)};
- const tex=[],transparent=new Uint8Array(V.palette.length);
+ const tiles=new Map(),lookup=(name,power=null)=>{
+  const key=power===null?name:name+'#'+power;
+  if(!tiles.has(key))tiles.set(key,tile(name,true,power).then(mipmaps));
+  return tiles.get(key);
+ };
+ const get=name=>lookup(name);
+ const tex=[],transparent=new Uint8Array(V.palette.length),fluids=new Uint8Array(V.palette.length);
  await Promise.all(Object.entries(V.ids).map(async([key,i])=>{
-  const [base,shape,state]=key.split('@');
+  const [entry,water]=key.split('~'),[base,shape,state]=entry.split('@');
   const kind=state?.split(',')[0]||base.replace(/^mc:/,'');
+  if(C.thinDetail(kind))decals[i]=1;
   if(/(?:^|_)glass(?:_pane)?$/.test(kind))transparent[i]=kind==='glass'||kind==='glass_pane'?1:2;
   if(kind==='ice')transparent[i]=3;
   if(kind==='water'||kind==='bubble_column')transparent[i]=4;
+  if(water||transparent[i]===4||base==='mc:water')fluids[i]=water?Number(water):8;
   if(rules&&state&&details++<2048){
-   const baked=await C.texturedBlock(rules,state,get);
+   const dust=kind==='redstone_wire'?Number(state.match(/,power=(\d+)/)?.[1]||0):null;
+   const baked=await C.texturedBlock(rules,state,dust===null?get:name=>lookup(name,dust));
    if(baked){
     geometry[i]=baked.geometry;regions[i]=baked.regions;
     if(baked.transforms.some(Boolean))transforms[i]=baked.transforms;
@@ -461,15 +479,17 @@ C.prepareVolume=async V=>{
     return;
    }
   }
+  if(base==='mc:water')transparent[i]=4;
   const [a,b=a,c=b]=faces(base),three=await Promise.all([a,b,c].map(get));
   if(three[0])tex[i]=three.map(t=>t||three[0]);
   if(shape){models[i]=3;geometry[i]=blockBoxes(shape)}else if(three[0])models[i]=C.plantModel(base);
  }));
  if(active.key!==selected)return C.prepareVolume(V);
- const environment=await C.environmentTiles();
+ const environment=await C.environmentTiles(),liquid=fluids.some(Boolean)?await get('water_still'):null;
  if(active.key!==selected)return C.prepareVolume(V);
- V.tex=tex;V.models=models;V.geometry=geometry;V.regions=regions;V.transforms=transforms;
+ V.tex=tex;V.models=models;V.decals=decals;V.geometry=geometry;V.regions=regions;V.transforms=transforms;
  V.transparent=transparent;V.sunKey='';
+ V.water=liquid?{tile:liquid,levels:fluids,flow:fluids.some(n=>n>0&&n<8)}:null;
  // Keep the geometric ceiling for ray traversal. A pane or a flower
  // above a surface does not cast a full skylight shadow on that column.
  const stride=V.width*V.depth,shade=new Uint16Array(stride);
@@ -479,6 +499,8 @@ C.prepareVolume=async V=>{
    shade[k]=j+1;break;
   }
  }
+ V.estimatedSky=await C.estimateSky(V);
+ if(active.key!==selected)return C.prepareVolume(V);
  V.shadeCanopy=shade;V.environment=environment;V.packKey=selected;
  return V;
 };

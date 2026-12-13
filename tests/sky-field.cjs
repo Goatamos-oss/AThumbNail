@@ -1,0 +1,45 @@
+'use strict';
+require('./editor-page.cjs')(async({p,open,assert})=>{
+ await open('F001');
+ const result=await p.evaluate(async()=>{
+  const g=C.makeVolume(33,22,12),V=g.data;
+  g.box(0,0,0,33,1,22,'mc:grass_block');
+  g.box(3,6,2,7,3,7,'mc:oak_leaves');
+  g.box(13,6,2,7,1,7,'mc:stone');
+  g.box(23,6,2,7,1,7,'mc:glass');
+  g.box(10,1,12,6,6,6,'mc:stone');
+  g.box(11,1,13,4,5,4,'air');
+  g.put(31,3,4,'mc:stone@upper');
+  await C.prepareVolume(V);
+  const sky=V.estimatedSky;
+  const sample=(x,y,z)=>{
+   const i=g.offset(x,y,z);
+   return ((sky[i>>1]??255)>>((i&1)*4))&15;
+  };
+  const canopy=Array.from({length:9},(_,i)=>sample(2+i,2,5));
+  const roof=Array.from({length:9},(_,i)=>sample(12+i,2,5));
+  const clear=[sample(26,2,5),sample(0,10,0),sample(31,2,4)];
+  const inside=sample(12,2,13);
+  const actor=C.standLight({world:V,origin:[0,0,0]},{at:[6.5,1,5.5],height:1.84});
+  const opt={style:'vanilla',haze:0,captureDepth:true,light:[1,1,1]};
+  const cam={pos:[16.5,4,-4],pitch:14,yaw:0,f:674,shift:[640,360]};
+  const frame=C.rayImage(V,cam,736,opt),lane=C.makeRayWorker(3);
+  const copy=await lane.render(V,cam,736,opt);lane.stop();
+  await C.prepareVolume(V);
+  const cached=V.estimatedSky===sky,same=copy.toDataURL()===frame.toDataURL()&&copy.depth.every((v,i)=>v===frame.depth[i]);
+  const known=C.makeVolume(12,12,10);
+  known.box(3,7,3,6,1,6,'mc:stone');
+  known.data.skyLight=new Uint8Array(720).fill(0x91);known.data.blockLight=new Uint8Array(1440).fill(5);
+  await C.prepareVolume(known.data);
+  const preserved=known.data.skyLight.every(v=>v===0x91)&&!known.data.estimatedSky;
+  const value=C.standLight({world:known.data,origin:[0,0,0]},{at:[4.5,1,4.5],height:1.84});
+  return {canopy,roof,clear,inside,actor,cached,same,preserved,value};
+ });
+ assert.deepEqual(result.canopy,[15,14,13,12,11,12,13,14,15]);
+ assert.deepEqual(result.roof,result.canopy);
+ assert.deepEqual(result.clear,[15,15,14]);
+ assert.equal(result.inside,0);
+ assert.deepEqual(result.actor,[11,0]);
+ assert.deepEqual(result.value,[1,5]);assert.ok(result.cached&&result.same&&result.preserved);
+ console.log('PASS fallback daylight, leaf shade, eaves, skylight through glass, closed room, actors and saved nibble priority');
+});

@@ -13,7 +13,7 @@ if ((Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath "HKCU:\$key")) 
 $null = New-Item -ItemType Directory -Path $folder
 try {
     $checks = Join-Path $folder 'WindowsChecks.exe'
-    $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
+    $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','windows/ReleaseFile.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
     & $compiler '/nologo' '/target:exe' '/platform:x64' '/codepage:65001' "/out:$checks" @inputs
     if ($LASTEXITCODE) { throw 'Could not compile Windows integration checks' }
     & $checks $folder $key

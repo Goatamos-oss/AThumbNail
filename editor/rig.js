@@ -370,8 +370,8 @@ C.itemLook=(a,side,volume)=>{
  const turn=closest>=0?closest-37:closest+37;
  h.facet=Math.round(((h.facet+turn+270)%180)-90);
 };
-const cache=new Map();let pixelsUsed=0;
-C.resetRigCache=()=>{cache.clear();plans.clear();pixelsUsed=0;C.dropCastPreview?.()};
+const cache=new Map();let pixelsUsed=0,cacheGeneration=0;
+C.resetRigCache=()=>{cacheGeneration++;cache.clear();plans.clear();pixelsUsed=0;C.dropCastPreview?.()};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
 // through the chest. Filter on a smaller grid and composite in scene space.
 // Picking, feet, occlusion bounds and outline are taken from the solid mesh.
@@ -559,7 +559,7 @@ C.planMarks=(a,drop=0)=>{
  }));
 };
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
-C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null)=>{
+C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,remember=!lane)=>{
  // Nominal height is fixed at 32 model units so pose edits keep the feet planted.
  const size=sizeOf(nominal),signature=signatureOf(a,light),key=size+'|'+signature;
  if(interactive&&!cache.has(key)){
@@ -578,7 +578,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null)=>
  if(w*h>22000000||w>8100||h>8100)throw Error('角色过大，请先减小角色或道具尺寸');
  const eyes=a.mob==='mob-phantom'&&a.eyeLight>0;
  const lit=!!(eyes||!a.unit&&(a.eyeLit&&a.eyeGlow||Object.values(a.hands).some(d=>d.glint&&d.halo)));
- const params={a,light,size,sc,w,h,l,u,lit};
+ const params={a,light,size,sc,w,h,l,u,lit},generation=cacheGeneration;
  if(lane)return lane.run(params,data).then(result=>{
   if(result===false)return null;
   // Old engines without workers still use the same shading path.
@@ -632,7 +632,9 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null)=>
    sprite.ground.offsetY+=low-lens.low;
   }
   if(a.unit&&a.castUnit)sprite.unitGround=C.groundMask(C.shadowMap(data,[0,.64,-.7683749085],2.6),data.low);
-  if(!lane&&w*h<5500000){
+  // A worker may finish after a pack switch, or two identical actors may
+  // finish together. Never restore an obsolete entry or double-count area.
+  if(remember&&generation===cacheGeneration&&w*h<5500000&&!cache.has(key)){
    while(cache.size&&(pixelsUsed+w*h>10500000||cache.size>160)){
     const old=cache.keys().next().value,b=cache.get(old);pixelsUsed-=b.w*b.h;cache.delete(old);
    }

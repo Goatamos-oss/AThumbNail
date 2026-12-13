@@ -75,7 +75,7 @@ function selectAll(on){
 }
 // PNG, JPEG and WebP streams are already compressed. ZipPassThrough keeps
 // only the encoded chunks after each canvas is released.
-async function archive(ids,settings,progress,cancelled){
+async function archive(ids,settings,progress,cancelled,signal){
  const chunks=[];let failed,done=false,bytes=0;
  const zip=new fflate.Zip((err,data,last)=>{
   if(err){failed=err;return}
@@ -99,7 +99,7 @@ async function archive(ids,settings,progress,cancelled){
     if(missing.length)throw Error('「'+name+'」缺少 '+missing.map(C.modelName).join('、')+'，请载入资源包或取消勾选这份方案。');
     const bg=await C.loadBackdrop(state);
     check();
-    canvas=await C.exportAsync(state,bg,settings.width,'cover',check);
+    canvas=await C.exportAsync(state,bg,settings.width,'cover',check,signal);
     const blob=await C.encodeExport(canvas,settings,cancelled);
     check();
     if(bytes+blob.size>256*1024*1024)throw Error('这组图片超过 256 MiB，请减少勾选数量或改用 JPG');
@@ -122,12 +122,13 @@ async function renderBatch(){
  if(!ids.length)return;
  const pack=A.originalPack=C.pack;
  A.modal('正在逐张渲染','<p class="cut" id="batch-status" role="status">准备素材…</p><progress id="batch-progress" max="'+ids.length+'" value="0"></progress>',btn('close','停止导出'));
- const bar=$('batch-progress'),cancelled=()=>!bar.isConnected;
+ const bar=$('batch-progress'),task=new AbortController(),cancelled=()=>!bar.isConnected;
+ $('modal').addEventListener('close',()=>{if(cancelled())task.abort()},{signal:task.signal});
  A.busy('正在导出方案…');
  try{
   const blob=await archive(ids,out,(i,name)=>{
    if(!cancelled()){bar.value=i;$('batch-status').textContent=(i+1)+' / '+ids.length+'　'+name}
-  },cancelled);
+  },cancelled,task.signal);
   if(cancelled())return;
   bar.value=ids.length;
   C.download(blob,'AThumbNail-'+ids.length+'张封面-'+out.width+'.zip');
@@ -135,6 +136,7 @@ async function renderBatch(){
  }catch(e){
   if(e.name==='AbortError')A.toast('已停止，未保存未完成的压缩包');else throw e;
  }finally{
+  task.abort();
   try{
    // Rendered variants can select another Java version or a custom atlas.
    // Restore it before allowing edits, even on cancellation and I/O errors.

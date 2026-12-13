@@ -13,15 +13,25 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
     if(k.indexOf('@')===k.lastIndexOf('@'))continue;
     const data=typeof raw==='string'?JSON.parse(raw):raw;
     const inputs=Object.keys(data.variants||{});
+    const special={
+     bamboo:['age=0,leaves=none','age=1,leaves=small','age=1,leaves=large'],
+     leaf_litter:[1,2,3,4].map(n=>'segment_amount='+n+',facing=south'),
+     redstone_wire:['east=none,north=up,south=side,west=none','east=none,north=none,south=none,west=none']
+    };
+    if(!inputs.length&&special[name])inputs.push(...special[name]);
     if(!inputs.length)inputs.push('north=true,east=false,south=true,west=false,up=true,facing=north,powered=false,bottom=true,in_wall=false,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=true,slot_3_occupied=false,slot_4_occupied=true,slot_5_occupied=false');
     for(const state of inputs){
      const m=C.paletteMaterial('minecraft:'+name+'['+state+']');
+     if(name==='pitcher_crop'&&/^age=[012],half=upper$/.test(state)){
+      if(m!=='air')errors.push(name+' '+state+' expected empty');
+      count++;continue;
+     }
      const pieces=C.compileBlock(rules,m.split('@')[2]);
      if(!pieces){errors.push(name+' '+state+' shape');continue}
      for(const el of pieces){
       if(!el.box.every(Number.isFinite)||el.matrix&&!el.matrix.every(Number.isFinite))errors.push(name+' dimensions');
       for(const f of el.sides.filter(Boolean)){
-       if(!C.texSrc('block/'+f.name))errors.push(name+' texture '+f.name);
+       if(!C.texSrc(C.blockTileKey(f.name)))errors.push(name+' texture '+f.name);
        if(![f.us,f.vs,f.uo,f.vo].every(Number.isFinite))errors.push(name+' UV');
       }
      }

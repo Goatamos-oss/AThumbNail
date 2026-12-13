@@ -71,7 +71,34 @@ async function main(){
   assert.equal(await p.evaluate(()=>A.frame.pending),undefined);
   await open('F047');await ready();
   assert.equal(await p.evaluate(()=>pixelHash(document.getElementById('photo'))),frame,'Stale actors from the previous scene');
+  await open('P001');
+  const duel=await p.evaluate(async()=>{
+   const hash=c=>pixelHash(c),s=A.s,bg=A.background;
+   const check=async()=>hash(await C.exportAsync(s,bg,1920));
+   const before=stats.runs;
+   C.resetRigCache();
+   const first=await check(),fresh=stats.runs-before;
+   const second=await check(),repeat=stats.runs-before-fresh;
+   C.resetRigCache();
+   const reference=await hash(C.exportCanvas(s,bg,1920));
+   const cancelled=new AbortController();
+   cancelled.abort();
+   let stopped=false;
+   try{await C.exportAsync(s,bg,1920,'cover',()=>{},cancelled.signal)}
+   catch(e){stopped=e.name==='AbortError'}
+   return {fresh,repeat,same:first===second&&second===reference,stopped,
+    parts:['people','army','cover'].map(part=>C.workerExport(s,1920,part)),
+    small:C.workerExport(s,640)};
+  });
+  assert.deepEqual(duel,{fresh:2,repeat:0,same:true,stopped:true,parts:[false,false,true],small:false});
+  await p.evaluate(()=>{window.downloads=0;C.download=()=>downloads++});
+  await p.click('[data-action="export"]');await p.selectOption('#out-width','3840');
+  await p.click('[data-action="save-image"]');await p.waitForSelector('#cast-progress');
+  await p.click('#modal-actions [data-action="close"]');await p.waitForSelector('#busy',{state:'hidden'});
+  assert.match(await p.innerText('#toast'),/停止/);
+  assert.equal(await p.evaluate(()=>downloads),0);
   assert.equal(await p.evaluate(()=>stats.fallback),0);
+  console.log('P001 · two cold jobs, fully reused on repeat, pixel-identical to 1080p serial render and cancellable 4K');
   assert.deepEqual(errors,[]);
   console.log('F047 · 25 editable actors · drag cached · one-pose invalidation · exact cover and alpha · cancelled 4K · switching scenes OK');
  }finally{await b.close()}

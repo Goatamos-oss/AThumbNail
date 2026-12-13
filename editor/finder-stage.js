@@ -46,17 +46,17 @@ const getID=C.subjectId;
 const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name)}</span>
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
 C.sceneDraft=(d,cam,light)=>({
- cam,light,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,cut:p.cut,brightness:C.standLight(d.data,p)})),
+ cam,light,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,cut:p.cut,brightness:C.standLight(d.data,p),daylight:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
 C.renderStands=(d,pic,cam,light,personLight,live=false)=>{
- if(!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];return pic}
+ if(!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];return pic}
  const view=C.sceneDraft(d,cam,light);
  const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live};
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
  const shown=new Set(d.stands.map(p=>p.id));
  const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...a}));
- const s={background:b,actors:placed(d.draft.actors),army:{show:false},light:l,fx:[],labels:placed(d.draft.labels)};
+ const s={background:b,look:d.draft.look,actors:placed(d.draft.actors),army:{show:false},light:l,fx:[],labels:placed(d.draft.labels)};
  C.applyStands(s);
  const canvas=C.canvas(pic.width,pic.height);
  const result=C.drawCover(canvas,s,pic,pic.width,'',live);
@@ -133,7 +133,10 @@ C.setupStaging=(d,restore,opts)=>{
    const found=C.pickAt(blocks,...xy),p=found&&stand(found.uid);
    if(p)return C.blockTop(p,d.draft.labels.find(a=>a.uid===p.id));
   }
-  return C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy);
+  const a=subject(),p=stand();
+  let height=p?.height??(a?.uid?C.stageScale(a):1.84);
+  if(C.isStageBlock(a))height*=a.blockCut==='lower'?.25:.5;
+  return C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height);
  };
  function changeSelection(key){
   d.nav?.release();id=key;hover=null;d.pane='stage';controls();showTrack();
@@ -259,6 +262,12 @@ C.setupStaging=(d,restore,opts)=>{
  });
  on(view,'pointerleave',()=>{hover=null;paint()});
  on(view,'pointerdown',e=>{
+  if(d.picking&&d.pane==='camera'&&e.button===0&&e.isPrimary&&!d.loading){
+   e.preventDefault();e.stopImmediatePropagation();view.focus({preventScroll:true});d.history?.flush();
+   if(!C.pickFocus(d,...coords(e))){status('这里是天空，请点选角色或方块');return}
+   controls();draw();d.history?.flush();A.revealFocus();
+   status(d.focus.mode==='subject'?'已跟随目标 · 移动镜头会自动对焦':'已锁定这个位置 · 移动镜头会自动对焦');return;
+  }
   if(d.pane!=='stage'||e.button!==0||!e.isPrimary||d.loading)return;
   e.preventDefault();e.stopImmediatePropagation();view.focus({preventScroll:true});
   d.history?.flush();

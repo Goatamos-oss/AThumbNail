@@ -16,6 +16,20 @@ npm run test:windows
 
 编辑器测试按组运行，也可以用 `npm run test:editor`、`npm run test:world` 和 `npm run test:workshop` 分别执行。工坊的发帖与点赞流程采用本地模拟，不会向真实账户提交内容。Windows 测试只操作隔离的注册表子键与临时目录。要额外核对半砖和楼梯的全部模型状态，请在 `ATHUMBNAIL_RESOURCES` 中提供 `vanilla-1.21.11.jar`、`vanilla-26.2.jar` 和 `vanilla-26.3.jar`。缺少客户端时，合成存档与几何回归仍会执行。
 
+### 复现方块与落脚测试
+
+运行 `node tools/block-study.cjs` 生成 `dist/AThumbNail-block-study.zip`。这是 64 个合成区块，只供本编辑器测试取景。用「3D 布景」打开 ZIP，在「玩家视角」检查以下位置。
+
+- 玩家 X 为 64，恰好在区块边界。应保留原始视角，向南俯视 18 度。面前的下半砖、上半砖和双半砖依次落在 Y 65.5、66、66。
+- 向前检查石英楼梯的直梯与内外角。到 X 64、Z 38 附近检查差半格净高的两组顶板。普通角色应能站入两格高的第一组。
+- 到 X 40、Z 62 附近比较含水和干燥台阶。到 X 64、Z 92 检查床头、箱盖、双箱两个外侧和铁轨。X 87、Z 64 一带有花盆、作物和不同信号强度的红石线。
+- `tests/slab-scene.cjs` 用 ZIP 文件选择器载入样例，通过鼠标在三种半砖上分别放一个角色。测试会校验 3D 导出、2D、重开工程和重新连接存档后的画面，以及转动镜头后的落脚坐标。
+- `tests/model-refresh.cjs` 模拟模型延迟和掉线后的重试。`tests/sky-field.cjs` 检查缺少天空光的情况。`tests/furniture.cjs` 对三版原版材质执行射线与像素检查。`tests/ray-pool.cjs` 比对并行与单线程颜色和深度。`tests/looks.cjs` 与 `tests/focus.cjs` 对照预览、工程重开及导出。
+
+### 复现导出测试
+
+运行 `node tests/cast.cjs` 检查 P001 双人特写。首次导出应绘制两个人物，第二次应直接复用两张缓存。1920 × 1080 成片须与串行绘制逐像素一致。F047 的 25 人须保持可单独编辑。两张模板的 4K 导出都能中止。运行 `node tests/studio.cjs` 检查两张 1080p JPEG 的大小上限、ZIP 解压与中途停止。取消后检查原工程、选择和材质包未改变。
+
 ## 检查画面
 
 修改背景时先运行 `npm run shots -- --photos`。更改模板或渲染器后运行以下命令，核对 `dist/proof` 内的 50 张校样，检查手持位置、脚底、遮挡、角色朝向和远景。默认预览应当能在没有第三方资源包的情况下生成。

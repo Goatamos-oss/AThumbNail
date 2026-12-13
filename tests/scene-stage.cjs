@@ -10,7 +10,9 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const ready=async()=>{
   await p.waitForFunction(()=>{
    window.f=A.space;
-   return !f?.loading&&f?.presented===f?.seq&&f?.frame?.pic.width===f?.quality.width(false);
+   // During re-entry a null workspace used to satisfy both comparisons
+   // because both sides were undefined. Require an actual full-size frame.
+   return !!f?.frame?.pic&&!f.loading&&f.presented===f.seq&&f.frame.pic.width===f.quality.width(false);
   });
  };
  await open('');
@@ -90,6 +92,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.deepEqual(parity,[[0,0,4],[0,0,4]],'3D PNG equals 2D and reopened project');
  await shot(p,'scene-2d');
  await press('space');await ready();
+ assert.equal(await p.evaluate(()=>f===A.space&&f.frame.pic.width>0),true);
  assert.equal(await p.inputValue('#preview-quality'),'full');
  assert.deepEqual(await p.evaluate(()=>f.stands.map(s=>s.at)),view.stage.map(s=>s.at));
  const oldAngle=await p.evaluate(()=>f.frame.cam.yaw);

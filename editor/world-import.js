@@ -315,7 +315,19 @@ function materialFor(src){
  return baseMaterial(src);
 }
 C.worldMaterial=materialFor;
-const paletteMaterial=src=>C.modelMaterial(src,materialFor(src));
+function paletteMaterial(src){
+ const base=C.modelMaterial(src,materialFor(src));
+ // Keep fluid apart from the solid sub-boxes. Upper and lower slabs can
+ // have identical textures and very different visible water surfaces.
+ const props=src?.Properties||src?.properties;
+ const token=typeof src==='string'?src:src?.Name||src?.id||src?.name||'';
+ if(base==='mc:water'||base==='water'){
+  const level=Number(props?.level??token.match(/(?:\[|,)level=(\d{1,2})[,\]]/)?.[1]);
+  return level>=1&&level<8&&Number.isInteger(level)?base+'~'+(8-level):base;
+ }
+ const wet=props?.waterlogged??/(?:\[|,)waterlogged=true[,\]]/.test(token);
+ return (wet===true||wet==='true')&&base.includes('@')?base+'~8':base;
+}
 C.paletteMaterial=paletteMaterial;
 function baseMaterial(src){
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'air').replace(/^minecraft:/,'');
@@ -381,8 +393,9 @@ const nearest=(list,pos,size)=>list.reduce((a,b)=>!a||d2(center(a,size),pos)>d2(
 function terrain(v,origin,prefer,metrics){
  const {data:V}=v,{width:X,height:Y,depth:Z,cells:B,ids}=V,stride=X*Z;
  const top=new Uint16Array(stride),heights=new Uint16Array(stride),canopy=new Uint16Array(stride);
- const natural=new Set(Object.entries(ids).filter(([key])=>C.plantModel(key)||/leaves|grass|flower|poppy|dandelion|fern|vine|bush|petals|sapling|orchid|lily|tulip|daisy/.test(key)&&!key.includes('grass_block')&&key!=='grass').map(([,id])=>id));
- const plantIds=new Set(Object.entries(ids).filter(([key])=>C.plantModel(key)).map(([,id])=>id));
+ const isPlant=key=>C.plantModel(key)||C.thinDetail(key.split('@')[2]?.split(/[~,]/)[0]||'');
+ const natural=new Set(Object.entries(ids).filter(([key])=>isPlant(key)||/leaves|grass|flower|poppy|dandelion|fern|vine|bush|petals|sapling|orchid|lily|tulip|daisy/.test(key)&&!key.includes('grass_block')&&key!=='grass').map(([,id])=>id));
+ const plantIds=new Set(Object.entries(ids).filter(([key])=>isPlant(key)).map(([,id])=>id));
  const built=new Set(Object.entries(ids).filter(([key])=>/brick|plank|quartz|bookshelf|terracotta|glass|concrete|redstone|wool|lantern|copper|crafting|smooth_stone|polished|stained|furnace|lamp|prismarine/.test(key)).map(([,id])=>id));
  let count=0,highest=0,lowest=Y,cx=prefer[0],cz=prefer[1],score=-Infinity,spot=null;
  for(let k=0;k<stride;k++){
@@ -675,9 +688,13 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   for(const r of closest.slice(0,8)){
    const chunks=await indexOfRegion(r);if(!chunks.length)continue;
    const pos=point.x!=null?proposed:[0,1].map(i=>chunks.reduce((s,c)=>s+center(c,16)[i],0)/chunks.length);
-   const target=nearest(chunks,pos,16);
-   if(point.x!=null&&target.x===Math.floor(pos[0]/16)&&target.z===Math.floor(pos[1]/16))return point;
-   const [x,z]=center(target,16);
+   // On a chunk boundary, both centres can be equally near. Check the
+   // containing chunk first, even at zero and at negative multiples of 16.
+   if(point.x!=null){
+    const cx=Math.floor(pos[0]/16),cz=Math.floor(pos[1]/16);
+    if(chunks.some(chunk=>chunk.x===cx&&chunk.z===cz))return point;
+   }
+   const [x,z]=center(nearest(chunks,pos,16),16);
    return {...point,x,z,kind:'region',notice:point.x!=null?'目标区块未保存，改用附近已生成区域':point.notice};
   }
   throw Error('没有可读的区块，请选择包含建筑的有效区域文件');

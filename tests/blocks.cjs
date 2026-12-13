@@ -68,6 +68,21 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   assert.deepEqual(report.errors,[],JSON.stringify(report.faults));
  }
  await p.evaluate(()=>C.selectPack('26.2'));
+ // The first study seat is exactly on the x=64 boundary. Selecting
+ // the closest centre instead used to discard the stored player pose.
+ const study=await p.evaluate(async encoded=>{
+  const f=new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],'Block-Study.zip');
+  const file=await C.openWorld([f]),d=await file.sample();
+  await C.prepareVolume(d.world);
+  const seat=C.playerView(d),cam={...C.orbitCamera(seat),java:true};
+  const view=C.rayImage(d.world,cam,640,{style:'vanilla',captureDepth:true});
+  const heights=[[69.5,65.5,62.5],[64.5,66,62.5],[59.5,66,62.5]].map(pos=>{
+   const pt=C.projectPoint(cam,pos.map((n,i)=>n-d.origin[i]));
+   return C.sceneSupport(view,cam,d,pt.x,pt.y)?.at[1];
+  });
+  return [d.place.kind,d.chunks,d.failed,cam.yaw,cam.pitch,heights];
+ },Buffer.from(require('../tools/block-study.cjs')()).toString('base64'));
+ assert.deepEqual(study,['player',64,0,0,18,[65.5,66,66]]);
  const out=await p.evaluate(async()=>{
   // A real ZIP containing a region with both nibble orders. Light and
   // block state must survive the reader's cached radius changes.
