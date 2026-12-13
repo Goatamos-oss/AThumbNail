@@ -1,0 +1,76 @@
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="p-grass" viewBox="0 0 24 24">
+  <path fill="#0a1321" d="m12 0 12 6v12l-12 6L0 18V6z"/>
+  <path fill="#8c4c35" d="m1 7 11 5v10.8L1 17.3z"/>
+  <path fill="#623447" d="m23 7-11 5v10.8l11-5.5z"/>
+  <path fill="#d5804e" d="m2 11 3 1.5v2L2 13zm6 4 2 1v3l-2-1zm-7 0 2 1v2l-2-1z"/>
+  <path fill="#432339" d="m13 19 2-1v2l-2 1zm5-5 3-1.5V15l-3 1.5z"/>
+  <path fill="#97544d" d="m16 16 2-1v2.5l-2 1zm5-1 2-1v2l-2 1z"/>
+  <path fill="#704331" d="m5 15 2 1v3l-2-1zm5 0 2 1v2l-2-1z"/>
+  <path fill="#2c9954" d="m1 6 11 5.5V16l-2-1v1l-3-1.5V12l-2-1v2l-2-1v-1L1 10z"/>
+  <path fill="#146859" d="M12 11.5 23 6v5l-2 1v1l-2 1v-2l-3 1.5v2l-2 1V15l-2 1z"/>
+  <path fill="#58cf55" d="m1 6.5 11 5.6v2l-4-2V11l-2-1v1.5L1 9z"/>
+  <path fill="#38a35c" d="m12 12 11-5.5v2.1L20 10v1l-2 1v-1l-4 2v1l-2 1z"/>
+  <path fill="#8ce95e" d="m1 6.5 11-5.4 11 5.4L12 12z"/>
+  <path fill="#cafb76" d="m2 6 4-2 3 1.5-2 1L5 5.6 3 6.5zm10-5 5 2.5-2 1L12 3l-2 1-2-1z"/>
+  <path fill="#5dce50" d="m9 7 4-2 3 1.5-2 1.1-1-.5-2 1zm6 1 4-2 2 1-4 2zm-9 0 3 1.5 2-1 3 1.5-2 1L6 8.5z"/>
+ </symbol>
+ <symbol id="p-heart" viewBox="0 0 16 16">
+  <path fill="#2e172f" d="M2 1h5v1h2V1h5v2h2v6h-2v2h-2v2h-2v2H6v-2H4v-2H2V9H0V3h2z"/>
+  <path fill="#a92a56" d="M2 3h1V2h3v1h1v1h2V3h1V2h3v1h1v1h1v4h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V4h1z"/>
+  <path fill="#ff4e6a" d="M2 3h1V2h3v1h1v1h2V3h1V2h3v1h1v4h-2v2h-2v2H7v-1H5V9H3V8H2V7H1V4h1z"/>
+  <path fill="#ff8b8a" d="M2 3h1V2h3v1H4v1H3v2H2zm8 0h3v1h-3z"/><path fill="#fff" d="M3 4h2v2H3z"/>
+ </symbol>
+ <symbol id="p-diamond" viewBox="0 0 16 16">
+  <path fill="#103449" d="M6 0h4v1h2v2h1v2h2v7h-2v2h-2v1H5v-1H3v-2H1V5h2V3h1V1h2z"/>
+  <path fill="#19aece" d="M6 1h4v1h1v2h2v2h1v5h-2v2h-2v1H6v-1H4v-2H2V6h1V4h2V2h1z"/>
+  <path fill="#52f9ea" d="M6 1h4v1h1v2h1v6h-2v2H6v-1H4V9H2V6h1V4h2V2h1z"/>
+  <path fill="#0387aa" d="M12 8h2v3h-2v2h-2v1H6v-2h4v-2h2zM4 9h2v2H4z"/>
+  <path fill="#c1fcff" d="M6 2h3v1H7v2H5v3H3V5h1V4h2zm3 4h2v3H9z"/>
+  <path fill="#fff" d="M6 2h2v1H7v1H6zM4 5h2v2H4z"/>
+ </symbol>
+ <symbol id="p-hero" viewBox="0 0 16 16">
+  <path fill="#24152b" d="M1 1h14v14H1z"/><path fill="#9b5142" d="M2 2h12v12H2z"/>
+  <path fill="#e69e70" d="M2 5h12v7H2zm4 6h4v3H6z"/>
+  <path fill="#783e32" d="M2 2h12v5h-2V5H4v2H2z"/><path fill="#a26140" d="M4 3h3v2H4zm5-1h3v2H9z"/>
+  <path fill="#3e2633" d="M5 11h2v1h2v-1h2v3H5zM2 2h2v3H2zm5 1h2v2H7z"/>
+  <path fill="#fff8f6" d="M3 8h4v2H3zm6 0h4v2H9z"/><path fill="#5750bc" d="M5 8h2v2H5zm4 0h2v2H9z"/>
+  <path fill="#ae5e4c" d="M7 10h2v2H7z"/>
+ </symbol>
+ <symbol id="p-helm" viewBox="0 0 16 16">
+  <path fill="#102130" d="M3 1h10v1h2v2h1v10h-1v1h-4v-4H5v4H1v-1H0V4h1V2h2z"/>
+  <path fill="#149199" d="M3 2h10v1h2v11h-3V9H4v5H1V3h2z"/>
+  <path fill="#4bdfd4" d="M3 2h10v1h1v5H3v5H1V4h2zm9 8h2v2h-2z"/>
+  <path fill="#91fffc" d="M3 2h9v1H4v1H2v2H1V4h2zm2 3h2v2H4V6h1zm5 0h3v2h-3z"/>
+  <path fill="#fff" d="M3 3h2v1H3z"/><path fill="#2dbab5" d="M7 4h2v3H7zm5 4h2v2h-2z"/>
+ </symbol>
+ <symbol id="p-sun" viewBox="0 0 16 16">
+  <path fill="#ffc742" d="M7 0h2v3H7zm0 13h2v3H7zM0 7h3v2H0zm13 0h3v2h-3zM2 2h2v2H2zm10 0h2v2h-2zM2 12h2v2H2zm10 0h2v2h-2z"/>
+  <path fill="#f19b31" d="M5 4h6v1h1v6h-1v1H5v-1H4V5h1z"/><path fill="#ffdb49" d="M5 4h6v6h-1v1H5z"/>
+  <path fill="#ffffbe" d="M5 5h4v1H6v2H5z"/>
+ </symbol>
+ <symbol id="p-duel" viewBox="0 0 16 16">
+  <path fill="#985136" d="M2 12h3v2H2zm-1 2h2v2H1zm10-2h3v2h-3zm2 2h2v2h-2z"/>
+  <path fill="#7865bf" d="M1 1h3v2h2v2h2v2h2v2h2v1h-1v2H9v-2H7V8H5V6H3V4H1z"/>
+  <path fill="#dedcff" d="M1 1h3v2h2v2h2v2h2v2H8V7H6V5H4V3H1z"/>
+  <path fill="#1188a1" d="M15 1h-3v2h-2v2H8v2H6v2H4v1h1v2h2v-2h2V8h2V6h2V4h2z"/>
+  <path fill="#6df7e7" d="M15 1h-3v2h-2v2H8v2H6v2H5v2h1V9h2V7h2V5h2V3h3z"/>
+  <path fill="#ffc549" d="M1 9h3v2h2v2h1v2H5v-2H3v-2H1zm14 0h-3v2h-2v2H9v2h2v-2h2v-2h2z"/>
+ </symbol>
+ <symbol id="p-book" viewBox="0 0 16 16">
+  <path fill="#512a6b" d="M2 1h5v1h2V1h5v1h2v12H9v1H7v-1H0V2h2z"/>
+  <path fill="#9969d9" d="M0 3h7v1h2V3h7v10H9v1H7v-1H0z"/>
+  <path fill="#dfc2f9" d="M1 2h5v1h2v9H6v-1H1zm8 1h2V2h4v9h-4v1H9z"/>
+  <path fill="#fff7f1" d="M1 2h5v1h1v7H6V9H1zm9 1h1V2h4v8h-4v1h-1z"/>
+  <path fill="#ac78bf" d="M2 4h3v1H2zm0 3h4v1H2zm9-3h3v1h-3zm0 2h3v1h-3z"/>
+ </symbol>
+ <symbol id="p-grid" viewBox="0 0 16 16">
+  <path fill="#74dfca" d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/>
+  <path fill="#378b91" d="M1 6h6v1H1zm8 0h6v1H9zM1 14h6v1H1zm8 0h6v1H9z"/>
+  <path fill="#c9fff2" d="M1 1h6v1H1zm8 0h6v1H9zM1 9h6v1H1zm8 0h6v1H9z"/>
+ </symbol>
+ <symbol id="p-glint" viewBox="0 0 16 16">
+  <path fill="currentColor" d="M7 0h2v5h2v2h5v2h-5v2H9v5H7v-5H5V9H0V7h5V5h2z"/>
+  <path fill="#fff" d="M7 5h2v2h2v2H9v2H7V9H5V7h2z"/>
+ </symbol>
+</svg>

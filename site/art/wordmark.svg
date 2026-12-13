@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-1 -1 102 16" role="img" aria-label="AThumbNail" fill-rule="evenodd">
+ <defs>
+  <g id="stone">
+   <path transform="translate(0)" d="M0 12V3H1.5V1.5H3V0H8V1.5H9.5V3H11V12H7.5V9H3.5V12ZM3.5 6H7.5V4.5H6.5V3H4.5V4.5H3.5Z"/>
+   <path transform="translate(68.98)" d="M0 0H3.5V1.5H5V3.25H6.5V5H7.75V0H11V12H7.7V10.5H6.2V8.75H4.7V7H3.25V12H0Z"/>
+   <path transform="translate(81)" d="M0 3.5H7.5V5H9V12H1.5V10.5H0V7H1.5V6.55H5.8V5.8H0ZM3 8.4V9.65H5.8V8.4Z"/>
+   <path transform="translate(91.02)" d="M0 0H3.4V2.6H0ZM0 3.6H3.4V12H0Z"/>
+   <path transform="translate(95.44)" d="M0 0H3.25V9.25H4.5V12H0Z"/>
+  </g>
+  <g id="gem">
+   <path transform="translate(12.45)" d="M0 0H11V3.5H7.5V12H3.5V3.5H0Z"/>
+   <path transform="translate(24.47)" d="M0 0H3.25V3.5H7.5V5H9V12H5.75V6.5H3.25V12H0Z"/>
+   <path transform="translate(34.49)" d="M0 3.5H3.25V9.25H5.75V3.5H9V12H1.5V10.5H0Z"/>
+   <path transform="translate(44.51)" d="M0 3.5H11.5V5H13V12H10V6.5H8V12H5V6.5H3V12H0Z"/>
+   <path transform="translate(58.53)" d="M0 0H3.25V3.5H7.5V5H9V10.5H7.5V12H0ZM3.25 6.35V9.25H5.8V6.35Z"/>
+  </g>
+  <g id="letters"><use xlink:href="#stone"/><use xlink:href="#gem"/></g>
+  <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#f5faff"/><stop offset=".56" stop-color="#edf5ff"/><stop offset="1" stop-color="#cbdeff"/></linearGradient>
+  <linearGradient id="mint" x2="0" y2="1"><stop stop-color="#abffed"/><stop offset=".54" stop-color="#71ffce"/><stop offset=".55" stop-color="#58f6c1"/><stop offset="1" stop-color="#26dbaf"/></linearGradient>
+  <clipPath id="faces" clip-rule="evenodd">
+   <path clip-rule="evenodd" transform="translate(0)" d="M0 12V3H1.5V1.5H3V0H8V1.5H9.5V3H11V12H7.5V9H3.5V12ZM3.5 6H7.5V4.5H6.5V3H4.5V4.5H3.5Z"/>
+   <path clip-rule="evenodd" transform="translate(68.98)" d="M0 0H3.5V1.5H5V3.25H6.5V5H7.75V0H11V12H7.7V10.5H6.2V8.75H4.7V7H3.25V12H0Z"/>
+   <path clip-rule="evenodd" transform="translate(81)" d="M0 3.5H7.5V5H9V12H1.5V10.5H0V7H1.5V6.55H5.8V5.8H0ZM3 8.4V9.65H5.8V8.4Z"/>
+   <path clip-rule="evenodd" transform="translate(91.02)" d="M0 0H3.4V2.6H0ZM0 3.6H3.4V12H0Z"/>
+   <path clip-rule="evenodd" transform="translate(95.44)" d="M0 0H3.25V9.25H4.5V12H0Z"/>
+   <path clip-rule="evenodd" transform="translate(12.45)" d="M0 0H11V3.5H7.5V12H3.5V3.5H0Z"/>
+   <path clip-rule="evenodd" transform="translate(24.47)" d="M0 0H3.25V3.5H7.5V5H9V12H5.75V6.5H3.25V12H0Z"/>
+   <path clip-rule="evenodd" transform="translate(34.49)" d="M0 3.5H3.25V9.25H5.75V3.5H9V12H1.5V10.5H0Z"/>
+   <path clip-rule="evenodd" transform="translate(44.51)" d="M0 3.5H11.5V5H13V12H10V6.5H8V12H5V6.5H3V12H0Z"/>
+   <path clip-rule="evenodd" transform="translate(58.53)" d="M0 0H3.25V3.5H7.5V5H9V10.5H7.5V12H0ZM3.25 6.35V9.25H5.8V6.35Z"/>
+  </clipPath>
+ </defs>
+ <g fill="#071426" stroke="#071426" stroke-width="1.05">
+  <use xlink:href="#letters" y="2.14"/>
+  <use xlink:href="#letters" y="1.08"/>
+  <use xlink:href="#letters"/>
+ </g>
+ <use xlink:href="#stone" y="1.8" fill="#4c659a"/>
+ <use xlink:href="#gem" y="1.8" fill="#0b6974"/>
+ <use xlink:href="#stone" y="1.08" fill="#738dbc"/>
+ <use xlink:href="#gem" y="1.08" fill="#138981"/>
+ <use xlink:href="#stone" y=".47" fill="#a0b1d2"/>
+ <use xlink:href="#gem" y=".47" fill="#2eb999"/>
+ <use xlink:href="#stone" fill="#fff"/>
+ <use xlink:href="#gem" fill="#c8fff1"/>
+ <g clip-path="url(#faces)">
+  <use xlink:href="#stone" y=".38" fill="url(#silver)"/>
+  <use xlink:href="#gem" y=".38" fill="url(#mint)"/>
+  <path fill="#fff" opacity=".21" d="M0 3h2v1H0zm7.5-.5H10V4H7.5zM20 5h2v1h-2zm6.5-1h1.4v1h-1.4zM36 7h1.5v1H36zm7 2h2v1.4h-2zM58 2h1v1h-1zm10 6h1v1h-1zm14-4h1V5h-1z"/>
+  <path fill="#374a82" opacity=".10" d="M1 9h2v2H1zm8 2h1v1H9zm6.5-9h2V3h-2zM25 8h1v1h-1zm9 2h1v2h-1zm13-4h2v1h-2zm16 3h1v2h-1zm6-7h1v2h-1zm12 8h1v1h-1zm7-3h1v1h-1z"/>
+ </g>
+</svg>

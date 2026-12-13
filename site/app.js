@@ -9,7 +9,7 @@
  'Sky City','Twin Peaks','Prison in Red','Temple in the Mist','Hollow Castle','The Other Palace','Diamond Pyramid','Into the Abyss','Missing Friends','Floating City',
  'At the Gate','Forest Standoff','Tidal Wave','Cherry Squad','On the Ledge','Top of the Valley','The Five Rivals','Inside the Circle','The Last Stand','First Place',
  'Twenty Hearts','Game 4 to Game 39','Two Rounds','Immortal','A Full Inventory','One Heart Left','Trident of Gold','Lucky Hearts','Full Health','Island Survival'];
- const featured=['F056','J007','W034','T024','W025','S034','F001','W028'];
+ const featured=['F056','F001','W034','T024','J007','W025','P001','T046'];
  const lookup=new Map(catalogue.map((item,i)=>[item.id,{...item,en:titles[i]}]));
  const order=[...featured,...catalogue.map(x=>x.id).filter(id=>!featured.includes(id))].map(id=>lookup.get(id));
  const translations=[];
@@ -22,28 +22,62 @@
    });
   }
  }
- let en=false,filter='all',expanded=false,current=0,results=order,mask=7;
+ let en=false,filter='all',expanded=false,current=0,results=order,favorites=false;
  const tr=(zh,eng)=>en?eng:zh;
  const title=t=>tr(t.name,t.en);
  const tag=(name,text)=>{const el=document.createElement(name);if(text!=null)el.textContent=text;return el};
+ const glyph=id=>{
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+  svg.setAttribute('aria-hidden','true');use.setAttribute('href','#i-'+id);svg.append(use);return svg;
+ };
+ const storage='athumbnail.site.favorites',liked=new Set();
+ try{for(const id of JSON.parse(localStorage.getItem(storage)||'[]'))if(lookup.has(id))liked.add(id)}catch{}
+ const demos=new Set(window.athScenes.map(s=>s.id));
+ const simplify=s=>s.toLowerCase().replace(/[\s._-]/g,'');
+ function favoriteState(btn,item){
+  const enabled=liked.has(item.id);
+  btn.setAttribute('aria-pressed',String(enabled));
+  const hint=enabled?tr('取消收藏','Remove from saved'):tr('收藏到此浏览器','Save in this browser');
+  btn.title=hint;btn.setAttribute('aria-label',hint+' · '+title(item));
+ }
  function gallery(){
-  results=filter==='all'?order:order.filter(item=>String(item.category)===filter);
-  const showing=filter==='all'&&!expanded?results.slice(0,8):results;
+  const query=simplify($('query').value);
+  results=order.filter(item=>{
+   if(filter!=='all'&&String(item.category)!==filter||favorites&&!liked.has(item.id))return false;
+   const extra=['T046','T085','T094'].includes(item.id)?'Hoplite':'';
+   return !query||[item.name,item.en,item.id,item.creator,item.title,extra].some(key=>simplify(key).includes(query));
+  });
+  const compact=filter==='all'&&!query&&!favorites;
+  const showing=compact&&!expanded?results.slice(0,8):results;
   const fragment=document.createDocumentFragment();
   for(const [index,item] of showing.entries()){
-   const card=tag('button'),frame=tag('span'),image=tag('img'),row=tag('span');
+   const shell=tag('article'),card=tag('button'),frame=tag('span'),image=tag('img'),row=tag('span'),star=tag('button');
    image.src='gallery/'+item.id+'.webp';image.width=640;image.height=360;
-   image.loading=index<4?'eager':'lazy';image.alt='';
+   image.loading='lazy';image.alt='';
    frame.className='thumb';frame.append(image);
+   const zoom=tag('span');zoom.className='zoom-tile';zoom.append(glyph('full'));frame.append(zoom);
    row.className='card-row';row.append(tag('strong',title(item)),tag('span',item.creator));
+   const num=tag('span',item.id);num.className='ref mono';row.append(num);
    card.type='button';card.className='tile';card.dataset.id=item.id;
    card.setAttribute('aria-haspopup','dialog');
-   card.append(frame,row);fragment.append(card);
+   card.append(frame,row);
+   star.type='button';star.className='star';star.dataset.save=item.id;star.append(glyph('fav'));
+   favoriteState(star,item);
+   shell.append(card,star);fragment.append(shell);
   }
   $('gallery').replaceChildren(fragment);
-  $('more').hidden=filter!=='all';
-  $('more').textContent=expanded?tr('收起模板','Show fewer'):tr('展开全部 50 套','Show all 50 templates');
-  for(const b of all('[data-filter]'))b.setAttribute('aria-pressed',b.dataset.filter===filter);
+  $('more').hidden=!compact;
+  $('more').querySelector('span').textContent=expanded?tr('收起模板','Show fewer'):tr('展开全部 50 套','Show all 50 templates');
+  $('more').setAttribute('aria-expanded',String(expanded));
+  $('more').setAttribute('aria-controls','gallery');
+  $('favorites').setAttribute('aria-pressed',String(favorites));
+  $('favorites').title=tr('只看在此浏览器收藏的模板','Show templates saved in this browser');
+  $('query').placeholder=$('query').getAttribute('aria-label');
+  $('noResults').hidden=results.length!==0;
+  $('noMatches').textContent=favorites&&!liked.size?tr('点封面右上角的星标，把喜欢的模板存到此浏览器。','Star a thumbnail to save it in this browser.'):tr('没找到匹配的模板，试试作者名或编号。','No matches. Try a creator name or template ID.');
+  $('matchInfo').hidden=(!favorites&&!query)||!results.length;
+  $('matchInfo').textContent=tr('找到 '+results.length+' 套模板',results.length+' matching template'+(results.length===1?'':'s'));
+  for(const b of all('[data-filter]'))b.setAttribute('aria-pressed',String(b.dataset.filter===filter));
  }
  function preview(index){
   current=(index+results.length)%results.length;
@@ -53,16 +87,19 @@
   $('source').textContent=item.creator+'  /  '+item.id+'  ·  '+(current+1)+' / '+results.length;
   $('detail').textContent=en?item.title:item.reason;
   $('video').href=item.url;
+  $('tryIt').hidden=!demos.has(item.id);
+  $('preview').scrollTop=0;
   if(!$('preview').open)$('preview').showModal();
  }
  function language(enable){
   en=enable;document.documentElement.lang=en?'en':'zh-CN';
   document.title=tr('AThumbNail · Minecraft 视频封面制作工具','AThumbNail · Minecraft thumbnail editor');
   for(const change of translations)change(en);
-  $('lang').textContent=tr('EN','中文');
+  $('lang').querySelector('span').textContent=tr('EN','中文');
   $('lang').setAttribute('aria-label',tr('Switch to English','切换到中文'));
   $('copy-status').textContent='';$('layerStatus').textContent='';
   gallery();
+  document.dispatchEvent(new Event('ath-language'));
  }
  $('lang').addEventListener('click',()=>{
   language(!en);
@@ -70,31 +107,51 @@
  });
  let saved;try{saved=localStorage.getItem(key)}catch{}
  language(saved==='en');
- const layers=all('[data-mask]');
- function applyLayer(next){
-  mask=next;
-  for(const btn of layers){
-   const on=!!(mask & +btn.dataset.mask);
-   btn.setAttribute('aria-pressed',String(on));
-   btn.querySelector('use').setAttribute('href',on?'#i-view':'#i-hide');
-  }
- }
- let version=0;
- for(const button of layers)button.addEventListener('click',async()=>{
-  const job=++version;
-  applyLayer(mask ^ +button.dataset.mask);
-  const img=new Image();img.src='layers/'+mask+'.webp';
-  $('layerStatus').textContent='';$('scene').setAttribute('aria-busy','true');
-  try{
-   await img.decode();if(job!==version)return;
-   $('scene').src=img.src;
-   $('scene').dataset.mask=mask;
-  }catch{
-   if(job!==version)return;
-   applyLayer(Number($('scene').dataset.mask||7));
-   $('layerStatus').textContent=tr('未能加载，请重试。','Could not load this preview. Try again.');
-  }finally{if(job===version)$('scene').removeAttribute('aria-busy')}
+ window.athSite={titleFor:id=>title(lookup.get(id)),tr,glyph};
+ $('query').addEventListener('input',()=>{expanded=false;gallery()});
+ $('favorites').addEventListener('click',()=>{favorites=!favorites;expanded=false;gallery()});
+ $('clear').addEventListener('click',()=>{favorites=false;filter='all';expanded=false;$('query').value='';gallery();$('query').focus()});
+ $('tryIt').addEventListener('click',()=>{
+  const id=results[current].id;
+  $('preview').close();
+  document.dispatchEvent(new CustomEvent('ath-try',{detail:id}));
  });
+ const menu=open=>{
+  $('links').classList.toggle('open',open);
+  $('menu').setAttribute('aria-expanded',String(open));
+  $('menu').querySelector('use').setAttribute('href',open?'#i-close':'#i-menu');
+ };
+ $('menu').addEventListener('click',()=>menu(!$('links').classList.contains('open')));
+ document.addEventListener('click',e=>{
+  if($('links').classList.contains('open')&&!e.target.closest('#menu'))menu(false);
+ });
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('links').classList.contains('open')){menu(false);$('menu').focus();return}
+  if(e.key==='/'&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!e.target.matches('input,textarea')&&!document.querySelector('dialog[open],.theatre')){
+   e.preventDefault();$('query').focus({preventScroll:true});$('templates').scrollIntoView({block:'start'});
+  }
+ });
+ const night=$('stars');
+ for(let n=1;n<=32;n++){
+  const s=tag('i');
+  s.style.cssText='left:'+(n*53.1%100)+'%;top:'+(n*17.13%92)+'%;animation-delay:-'+(n*1.57%7)+'s;animation-duration:'+(3+n%5)+'s';
+  night.append(s);
+ }
+ const sky=document.querySelector('.cover');
+ const motion=matchMedia('(prefers-reduced-motion: no-preference) and (hover:hover)');
+ let pending=0;
+ function light(x,y){
+  if(pending)cancelAnimationFrame(pending);
+  pending=requestAnimationFrame(()=>{
+   sky.style.setProperty('--px',x+'px');sky.style.setProperty('--py',y+'px');pending=0;
+  });
+ }
+ sky.addEventListener('pointermove',e=>{
+  if(!motion.matches||e.buttons)return;
+  const r=sky.getBoundingClientRect();
+  light(((e.clientX-r.x)/r.width-.5)*22,((e.clientY-r.y)/r.height-.5)*15);
+ });
+ sky.addEventListener('pointerleave',()=>light(0,0));
  for(const el of all('[data-filter]'))el.addEventListener('click',()=>{
   filter=el.dataset.filter;expanded=false;gallery();
  });
@@ -103,6 +160,15 @@
   if(!expanded)$('templates').scrollIntoView({block:'start'});
  });
  $('gallery').addEventListener('click',event=>{
+  const star=event.target.closest('[data-save]');
+  if(star){
+   const id=star.dataset.save;
+   if(liked.has(id))liked.delete(id);else liked.add(id);
+   try{localStorage.setItem(storage,JSON.stringify([...liked]))}catch{}
+   if(favorites){gallery();$('favorites').focus({preventScroll:true})}
+   else favoriteState(star,lookup.get(id));
+   return;
+  }
   const id=event.target.closest('[data-id]')?.dataset.id;
   if(id)preview(results.findIndex(t=>t.id===id));
  });

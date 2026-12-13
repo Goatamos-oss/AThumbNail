@@ -80,6 +80,8 @@ def publish(opts):
     require(os.geteuid() == 0 and prev.stat().st_uid == 0, 'Expected root-owned release')
     for name in ('portal/index.html', 'routes.inc', 'portal', 'athumbnail', 'athumbnail/downloads'):
         require(not (prev / name).is_symlink(), 'Refusing linked path ' + name)
+    if (prev/'athumbnail').exists():
+        require(not any(p.is_symlink() for p in (prev/'athumbnail').rglob('*')), 'Unexpected site symlink')
     routes = (prev / 'routes.inc').read_text()
     old_home = (prev / 'portal/index.html').read_text()
     require('href="/cutecube/"' in old_home and '/cutecube/' in routes, 'Unexpected site')
@@ -111,19 +113,32 @@ def publish(opts):
             (site/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>AThumbNail</title>'
                 '<h1>AThumbNail</h1><a href="downloads/'+file+'">下载 Windows x64 · v'+v+'</a>')
     else:
-        allowed = re.compile(r'(index\.html|app\.js|gallery\.js|styles\.css|icon\.svg|editor\.png|gallery/[A-Z]{1,2}\d{3}\.webp|layers/[0-7]\.webp)')
-        for name in ('index.html','app.js','gallery.js','styles.css','icon.svg','editor.png'):
-            require((payload/name).is_file(), 'Missing asset ' + name)
-        for folder, n in [('layers',8),('gallery',50)]:
-            require(len(list((payload/folder).glob('*.webp'))) == n, 'Missing previews')
+        assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
+                  'scenes.js','playground.js','art/valley.webp','art/wordmark.svg'}
+        assets.update('layers/%s.webp' % i for i in range(8))
+        for scene, count in [('P001',2), ('F017',1), ('S001',1), ('T046',3)]:
+            parts = ['hero','hero-lit']
+            for i in range(2, count+1):
+                parts.extend(['actor%d' % i, 'actor%d-lit' % i])
+            if scene != 'P001':
+                parts.extend('0246')
+            if scene in ('F017','P001'):
+                parts.append('veil')
+            assets.update('studio/%s/%s.webp' % (scene, name) for name in parts)
+        gallery = {p.name for p in (payload/'gallery').glob('*.webp')}
+        require(len(gallery) == 50 and all(re.fullmatch(r'[A-Z]{1,2}\d{3}\.webp', p) for p in gallery),
+                'Invalid gallery')
+        assets.update('gallery/' + name for name in gallery)
         for source in payload.rglob('*'):
-            rel = source.relative_to(payload).as_posix()
             require(not source.is_symlink(), 'Linked bundle content')
-            if source.is_file() and allowed.fullmatch(rel):
-                target = site/rel
-                require(not target.parent.is_symlink() and not target.is_symlink(), 'Linked asset')
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(source.read_bytes())
+        for rel in sorted(assets):
+            source = payload/rel
+            require(source.is_file() and source.stat().st_size > 0, 'Missing asset ' + rel)
+            target = site/rel
+            require(not target.is_symlink() and all(not parent.is_symlink()
+                    for parent in target.parents if site in parent.parents), 'Linked asset')
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
         home = patch_portal(old_home, (src/'home-link.html').read_text(), (src/'home-link.css').read_text())
         require(file in (site/'index.html').read_text(), 'Wrong version in page')
         (root/'portal/index.html').write_text(home)
@@ -144,6 +159,9 @@ def publish(opts):
         require(digest(probe('/athumbnail/downloads/'+file))==asset['sha256'], 'Download check failed')
         require(probe('/athumbnail/')==(site/'index.html').read_bytes(), 'Landing page check failed')
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
+        if not opts.downloads_only:
+            for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp'):
+                require(probe('/athumbnail/'+name)==(site/name).read_bytes(), 'Asset check failed ' + name)
     print('Prior release:',prev.name,'New release:',root.name,flush=True)
     require(current.resolve()==prev, 'A concurrent release replaced current')
     try:

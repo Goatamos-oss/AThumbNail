@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>AThumbNail · Minecraft 视频封面制作工具</title>
  <meta name="description" content="在 Windows 上制作 Minecraft 视频封面。挑选 50 个可编辑的构图，换皮肤、摆动作、导入自己的存档取景。免费开源，在本机导出图片。">
- <meta name="theme-color" content="#0d1015">
+ <meta name="theme-color" content="#101622">
  <meta property="og:title" content="AThumbNail · Minecraft 视频封面制作工具">
  <meta property="og:description" content="50 个可编辑构图，支持 Java 版存档取景、人物与军团、光影和分层导出。">
  <meta property="og:type" content="website">
@@ -14,9 +14,12 @@
  <link rel="canonical" href="https://amosgame.com/athumbnail/">
  <link rel="icon" type="image/svg+xml" href="icon.svg">
  <link rel="preload" href="layers/7.webp" as="image">
+ <link rel="preload" href="art/valley.webp" as="image">
  <link rel="stylesheet" href="styles.css">
  <script src="gallery.js" defer></script>
+ <script src="scenes.js" defer></script>
  <script src="app.js" defer></script>
+ <script src="playground.js" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -32,67 +35,126 @@
  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
  <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></symbol>
  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H5Q3 3 3 5v10h2"/></symbol>
+
+ <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1"/></symbol>
+ <symbol id="i-compare" viewBox="0 0 24 24"><path d="M8 4H4v16h4m8 0h4V4h-4m-4-2v20"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v6h6m-6 0a8.4 8.4 0 1 1 2 7"/></symbol>
+ <symbol id="i-move" viewBox="0 0 24 24"><path d="M2 12h20m-3-3 3 3-3 3M5 9l-3 3 3 3m7-13v20m-3-3 3 3 3-3M9 5l3-3 3 3"/></symbol>
+ <symbol id="i-screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+ <symbol id="i-resize" viewBox="0 0 24 24"><path d="M4 9V4h5m11 11v5h-5m-1-6 6 6M4 4l6 6"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="i-fav" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.1.9-5.3 5 1.4 7-6.3-3.5-6.3 3.5 1.4-7-5.3-5 7.1-.9z"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 13 5 5L21 6"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 </svg>
-<header>
+{{PIXELS}}
+<header id="top">
  <div class="wrap bar">
-  <a class="brand" href="./"><img src="icon.svg" width="37" height="37" alt="">AThumbNail</a>
-  <nav><a href="#templates" data-en="Templates">模板库</a><a href="#workflow" data-en="How it works">制作流程</a><a href="#faq" data-en="FAQ">常见问题</a></nav>
+  <a class="brand" href="#top" aria-label="AThumbNail"><img src="icon.svg" width="37" height="37" alt=""><b>A<span>Thumb</span>Nail</b></a>
+  <nav id="links" aria-label="主导航" data-label="Main menu">
+   <a href="#play" data-en="Playground">在线体验</a>
+   <a href="#templates" data-en="Templates">模板库</a>
+   <a href="#workflow" data-en="Workflow">制作流程</a>
+   <a href="#faq" data-en="FAQ">常见问题</a>
+  </nav>
   <div class="bar-actions">
-   <button type="button" id="lang" aria-label="Switch to English">EN</button>
-   <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg><use href="#i-git"/></svg><span>GitHub</span></a>
-   <a class="btn small" href="#download"><svg><use href="#i-down"/></svg><span data-en="Download">下载</span></a>
+   <button type="button" id="lang" aria-label="Switch to English"><svg aria-hidden="true"><use href="#i-world"/></svg><span>EN</span></button>
+   <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg aria-hidden="true"><use href="#i-git"/></svg><span>GitHub</span></a>
+   <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download">下载</span></a>
+   <button type="button" class="icon-button" id="menu" aria-label="菜单" data-label="Menu" aria-controls="links" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
  </div>
 </header>
 <main>
  <div class="cover">
+  <div class="sky" aria-hidden="true"><div id="stars"></div></div>
   <section class="hero wrap" aria-labelledby="headline">
    <div class="hero-copy">
-    <a class="release mono" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><i></i> V{{VERSION}} <span data-en="FREE BETA">免费测试版</span><svg><use href="#i-external"/></svg></a>
-    <h1 id="headline"><span data-en="Your world.">你的世界，</span><br><em data-en="Your cover.">你的封面。</em></h1>
-    <p data-en="Make Minecraft thumbnails on your PC. Start with a layout, dress your character and frame a shot inside your own world.">为 Minecraft 视频做封面。选好构图，换上自己的皮肤，再到自己的存档里取个景。</p>
+    <a class="release" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><i></i><b class="mono">v{{VERSION}}</b><span data-en="Free &amp; open source">免费开源</span><span class="beta" data-en="Beta">测试版</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    <h1 id="headline">
+     <img alt="AThumbNail" class="wordmark" src="art/wordmark.svg" width="526" height="88">
+     <span data-en="Minecraft thumbnail editor">Minecraft 视频封面制作工具</span>
+    </h1>
+    <p class="lead" data-en="Pick one of 50 templates, pose your skin and frame a shot inside your own Minecraft world.">从 50 套模板中选个构图，换上自己的皮肤，摆好动作，再从游戏存档里取景。</p>
     <div class="hero-actions">
-     <a class="btn primary" href="downloads/{{FILE}}" download><svg><use href="#i-win"/></svg><span data-en="Get for Windows">免费下载 Windows 版</span></a>
-     <a class="text-link" href="#templates"><span data-en="Browse templates">浏览模板</span><svg class="turn"><use href="#i-next"/></svg></a>
+     <a class="btn primary" href="downloads/{{FILE}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
+     <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
     </div>
-    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No sign-in">无需登录</span></p>
+    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Portable">免安装</span><b>·</b><span data-en="No sign-in">无需登录</span></p>
    </div>
-   <div class="showcase">
-    <div class="visor">
-     <div class="stage-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-en="Inferno Fortress">炽焰要塞</span><span class="mono">S001</span><span class="size mono">1280 × 720</span></div>
-     <div class="shot"><img fetchpriority="high" src="layers/7.webp" alt="炽焰要塞 · 军团阵列" data-alt="Inferno Fortress · army formation" width="1280" height="720" id="scene"></div>
-     <div class="switches" role="group" aria-label="试着开关图层" data-label="Toggle layers">
-      <span class="layer-label"><svg><use href="#i-layers"/></svg><span data-en="Try the layers">试试开关图层</span></span>
-      <button type="button" data-mask="1" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Hero">主角</span></button>
-      <button type="button" data-mask="2" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Army">军团</span></button>
-      <button type="button" data-mask="4" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Light">光影</span></button>
+   <div class="showcase" id="play">
+    <div class="glints" aria-hidden="true"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg></div>
+    <div class="studio" id="bench" aria-label="在线体验封面编辑" data-label="Interactive cover demo" role="region">
+     <div class="tools">
+      <b class="live"><i></i><span data-en="Live preview">实时预览</span></b>
+      <div class="scene-picker">
+       <button type="button" class="icon-button" id="backdropPrev" aria-label="上个场景" data-label="Previous scene"><svg aria-hidden="true" class="flip"><use href="#i-next"/></svg></button>
+       <button type="button" id="chooseScene" aria-controls="sceneOptions" aria-expanded="false"><span id="sceneName">两界交锋</span><svg aria-hidden="true" class="turn"><use href="#i-next"/></svg></button>
+       <button type="button" class="icon-button" id="backdropNext" aria-label="下个场景" data-label="Next scene" ><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="actions">
+       <button type="button" class="icon-button" id="resetScene" aria-label="重置当前场景" data-label="Reset this scene" ><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+       <button type="button" class="icon-button" id="compare" aria-pressed="false" aria-label="对比底图和成片" data-label="Compare scenery and cover"><svg aria-hidden="true"><use href="#i-compare"/></svg><span data-en="Compare">对比</span></button>
+       <button type="button" class="icon-button" id="expand" aria-label="放大编辑" data-label="Expand playground" aria-expanded="false"><svg aria-hidden="true"><use href="#i-full"/></svg></button>
+      </div>
+     </div>
+     <div class="frame" id="frame">
+      <img fetchpriority="high" src="layers/7.webp" alt="两界交锋" data-alt="War of Worlds" width="1280" height="720" id="scene">
+      <canvas width="1280" height="720" id="artwork" hidden></canvas>
+      <div class="stage-objects" id="people" role="group" aria-label="拖动人物，方向键微调，加减键缩放" data-label="Drag players, use arrows to move and plus or minus to resize"></div>
+      <div class="split" id="split" hidden>
+       <img id="bare" alt="" width="1280" height="720">
+       <span class="compare-tag first" data-en="Scenery">底图</span><span class="compare-tag last" data-en="Cover">成片</span>
+       <input id="wipe" type="range" value="50" min="0" max="100" aria-label="底图显示比例" data-label="Reveal scenery">
+       <i><svg aria-hidden="true" class="flip"><use href="#i-next"/></svg><svg aria-hidden="true"><use href="#i-next"/></svg></i>
+      </div>
+      <span id="dragHint" aria-hidden="true"><svg aria-hidden="true"><use href="#i-move"/></svg><span data-en="Drag a player">拖动人物</span></span>
+      <div id="sceneOptions" hidden role="group" aria-label="选择场景" data-label="Select scene"></div>
+      <span id="layerStatus" class="notice" role="status"></span>
+     </div>
+     <div class="dock">
+      <div class="switches" role="group" aria-label="开关图层" data-label="Toggle layers">
+       <span class="layer-label"><svg aria-hidden="true"><use href="#i-layers"/></svg><span data-en="Layers">图层</span></span>
+       <button type="button" data-mask="1" aria-pressed="true"><svg aria-hidden="true" class="px"><use href="#p-hero"/></svg><span data-en="Players">人物</span><svg aria-hidden="true" class="eye"><use href="#i-view"/></svg></button>
+        <button type="button" data-mask="2" aria-pressed="true"><svg aria-hidden="true" class="px"><use href="#p-helm"/></svg><span data-en="Army">军团</span><svg aria-hidden="true" class="eye"><use href="#i-view"/></svg></button>
+        <button type="button" data-mask="4" aria-pressed="true"><svg aria-hidden="true" class="px"><use href="#p-sun"/></svg><span data-en="Light">光影</span><svg aria-hidden="true" class="eye"><use href="#i-view"/></svg></button>
+      </div>
+      <button id="saveArt" class="btn mini" type="button" aria-label="保存当前封面为 PNG" data-label="Save cover as PNG"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Save PNG">保存 PNG</span></button>
      </div>
     </div>
-    <span class="notice" role="status" id="layerStatus"></span>
    </div>
   </section>
  </div>
  <section class="wrap library" id="templates" aria-labelledby="library-title">
   <div class="section-title">
-   <div><h2 id="library-title"><span data-en="Template library">封面模板库</span> <small class="mono">50</small></h2>
-    <p data-en="50 editable layouts selected from 1,275 thumbnails. Open a preview to see its source.">从 1,275 张视频封面里挑出的 50 个构图。点开预览，查看原视频和拆解思路。</p>
+   <h2 id="library-title"><svg aria-hidden="true" class="px"><use href="#p-grass"/></svg><span data-en="Template library">封面模板库</span><small class="mono">50</small></h2>
+   <div class="find">
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="query" type="search" maxlength="64" placeholder="搜索模板、作者或编号" aria-label="搜索模板、作者或编号" data-label="Search title, creator or ID" autocomplete="off"><kbd>/</kbd></label>
+    <button id="favorites" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-fav"/></svg><span data-en="Saved">收藏</span></button>
    </div>
   </div>
   <div class="filters" role="group" aria-label="模板分类" data-label="Template categories">
-   <button type="button" data-filter="all" aria-pressed="true" data-en="All">全部</button>
-   <button type="button" data-filter="0" aria-pressed="false" data-en="PVP duels">PVP 对决</button>
-   <button type="button" data-filter="1" aria-pressed="false" data-en="Armies">军团阵列</button>
-   <button type="button" data-filter="2" aria-pressed="false" data-en="Builds">建筑探索</button>
-   <button type="button" data-filter="3" aria-pressed="false" data-en="Stories">人物剧情</button>
-   <button type="button" data-filter="4" aria-pressed="false" data-en="Challenges">挑战对比</button>
+    <button type="button" data-filter="all" aria-pressed="true"><svg aria-hidden="true" class="px"><use href="#p-grid"/></svg><span data-en="All">全部</span></button>
+    <button type="button" data-filter="0" aria-pressed="false"><svg aria-hidden="true" class="px"><use href="#p-duel"/></svg><span data-en="PVP duels">PVP 对决</span></button>
+    <button type="button" data-filter="1" aria-pressed="false"><svg aria-hidden="true" class="px"><use href="#p-helm"/></svg><span data-en="Armies">军团阵列</span></button>
+    <button type="button" data-filter="2" aria-pressed="false"><svg aria-hidden="true" class="px"><use href="#p-grass"/></svg><span data-en="Builds">建筑探索</span></button>
+    <button type="button" data-filter="3" aria-pressed="false"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Stories">人物剧情</span></button>
+    <button type="button" data-filter="4" aria-pressed="false"><svg aria-hidden="true" class="px"><use href="#p-heart"/></svg><span data-en="Challenges">挑战对比</span></button>
   </div>
+  <div class="matches" hidden id="matchInfo" role="status"></div>
   <div id="gallery" class="gallery"></div>
+  <div class="noresults" id="noResults" hidden><p id="noMatches"></p><button type="button" class="text-link" id="clear" data-en="Show all templates">查看全部模板</button></div>
   <noscript><a class="text-link" href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md">查看完整来源 / View sources</a></noscript>
-  <div class="more-wrap"><button class="btn border" type="button" id="more" hidden>展开全部 50 套</button></div>
+  <div class="more-wrap"><button class="btn border" type="button" id="more" hidden><span>展开全部 50 套</span><svg aria-hidden="true" class="turn"><use href="#i-next"/></svg></button></div>
+  <p class="sources-note" data-en="50 editable layouts selected from 1,275 video thumbnails. Open a template to see the original video.">从 1,275 张视频封面中精选 50 套可编辑构图。点开模板可查看原视频。</p>
  </section>
  <section class="wrap workflow" id="workflow" aria-labelledby="work-title">
   <div class="walkthrough">
-   <h2 id="work-title" data-en="From a layout to your own cover">把模板改成你的作品</h2>
+   <h2 id="work-title"><svg aria-hidden="true" class="px"><use href="#p-diamond"/></svg><span data-en="Make it your own">从模板到成片</span></h2>
    <ol>
     <li><h3 data-en="Pick a composition">先挑一个构图</h3><p data-en="Find a layout by channel or ID. Compare it with the reference and select any layer to edit.">按作者或编号找到喜欢的模板。打开原封面对照，点选想改的图层。</p></li>
     <li><h3 data-en="Move the camera and pose">给自己的世界取景</h3><p data-en="Import a Java save or use one of 16 blueprints. Set a viewpoint, change skins and pose the crowd.">导入 Java 版存档，或从 16 份建筑蓝图里选一个。摆好机位，换皮肤，调整人物动作和人群朝向。</p></li>
@@ -105,7 +167,7 @@
   </button>
  </section>
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
-  <h2 id="faq-title" data-en="Common questions">常见问题</h2>
+  <h2 id="faq-title"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Common questions">常见问题</span></h2>
   <div>
    <details><summary data-en="Is there a paid tier?">测试版收费吗？</summary><p data-en="The Windows beta is free. All editing and export features are available without an account or activation key. The source code is MIT licensed.">当前 Windows 测试版免费，所有编辑与导出功能都可直接使用，无需注册或激活。项目代码以 MIT 许可开源。</p></details>
    <details><summary data-en="Are my worlds uploaded?">我的存档会上传吗？</summary><p data-en="Your saves, screenshots and project files stay on this computer. The first launch downloads and caches Vanilla textures and player skins. Name lookups, YouTube previews and updates use the network.">存档、截图和工程都在本机处理。首次打开会联网获取并缓存原版纹理和玩家皮肤。按玩家名查询、在线查看 YouTube 原封面和检查更新也需要网络。</p></details>
@@ -151,7 +213,7 @@
  <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>
  <div class="modal-info">
   <p class="mono" id="source"></p><p id="detail"></p>
-  <div class="modal-actions"><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
+  <div class="modal-actions"><button type="button" id="tryIt" hidden class="btn mini" data-en="Try this scene">试试这个场景</button><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
   <button type="button" id="prev" aria-label="上一个模板" data-label="Previous"><svg class="flip"><use href="#i-next"/></svg></button>
   <button type="button" id="next" aria-label="下一个模板" data-label="Next"><svg><use href="#i-next"/></svg></button></div>
  </div>

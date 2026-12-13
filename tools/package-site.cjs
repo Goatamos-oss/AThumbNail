@@ -24,24 +24,10 @@ async function renderDemo(){
   const page=await browser.newPage({viewport:{width:1512,height:932}});
   const errors=[];page.on('pageerror',e=>errors.push(e));
   await page.route(/^https?:/,require('./vanilla-cache.cjs').resources);
-  await page.goto(pathToFileURL(path.join(repo,'editor','index.html')).href+'#S001');
+  await page.goto(pathToFileURL(path.join(repo,'editor','index.html')).href+'#P001');
   await page.locator('#steps button').first().waitFor();
   await page.locator('#busy').waitFor({state:'hidden'});
-  for(let mask=0;mask<8;mask++){
-   const data=await page.evaluate(async mask=>{
-    const C=window.CoverStudio,scene=C.template('S001');
-    if(!(mask&1))scene.actors.forEach(a=>{a.visible=false});
-    if(!(mask&2))scene.army.show=false;
-    if(!(mask&4)){
-     scene.fx=[];
-     Object.assign(scene.light,{contrast:100,saturation:100,bloom:0,vignette:0,tint:'#ffffff',fill:'#ffffff',specular:0,shadow:0,bounce:0});
-    }
-    const [photo]=await Promise.all([C.loadBackdrop(scene),C.prepareActors(scene)]);
-    const canvas=C.canvas(1280,720);C.drawCover(canvas,scene,photo,1280);
-    return canvas.toDataURL('image/webp',.935);
-   },mask);
-   writeWebP('layers/'+mask+'.webp',data);
-  }
+  await require('./website-scenes.cjs')(page,writeWebP,out);
   if(errors.length)throw errors[0];
  }finally{await browser.close()}
 }
@@ -57,10 +43,14 @@ async function build(){
   return {id,creator,title,url,name,reason,category:templateGroups.indexOf(group)};
  });
  out('gallery.js','window.athGallery='+JSON.stringify(templates)+';\n');
- for(const f of ['app.js','styles.css'])out(f,read('site/'+f));
+ for(const f of ['app.js','styles.css','playground.js'])out(f,read('site/'+f));
+ for(const file of fs.readdirSync(path.join(repo,'site','art'))){
+  if(file==='pixels.svg'||!/^[a-z][a-z0-9-]*\.(svg|webp)$/.test(file))continue;
+  out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
+ }
  out('icon.svg',read('editor/icon.svg'));
  out('editor.png',fs.readFileSync(path.join(repo,'docs','editor.png')));
- const data={VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const data={PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });
@@ -68,7 +58,12 @@ async function build(){
  out('release.json',read('dist/release.json'));
  for(const name of [file,file+'.sha256'])out('downloads/'+name,fs.readFileSync(path.join(dist,name)));
  if(process.argv.includes('--reuse-demo')){
+  const check={};vm.runInNewContext(fs.readFileSync(path.join(publicDir,'scenes.js'),'utf8'),{window:check});
   for(let mask=0;mask<8;mask++)fs.accessSync(path.join(publicDir,'layers',mask+'.webp'));
+  for(const scene of check.athScenes){
+   for(const f of [...scene.layers,...scene.actors.flatMap(a=>a.poses.map(v=>v.src)),scene.veil].filter(Boolean))
+    fs.accessSync(path.join(publicDir,f));
+  }
  }else await renderDemo();
  console.log('Prepared',publicDir,version,templates.length+' previews',bytes+' bytes');
 }
