@@ -1,0 +1,76 @@
+# Windows PowerShell 5.1+ or PowerShell 7. Build the self-contained AThumbNail UI.
+[CmdletBinding()]
+param(
+    [string]$OutputPath,
+    [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'AThumbNail\Build')
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$root = Split-Path -Parent $PSScriptRoot
+$editor = Join-Path $root 'editor'
+$versionInfo = Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$appVersion = $versionInfo.version
+if ($appVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {throw 'Expected a semantic app version'}
+$updater = Get-Content -LiteralPath (Join-Path $editor 'updater.js') -Raw -Encoding UTF8
+$hostSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AThumbNail.cs') -Raw -Encoding UTF8
+if (!$updater.Contains("C.version='$appVersion';") -or
+    !$hostSource.Contains(('AssemblyVersion("{0}.0")' -f $appVersion)) -or
+    !$hostSource.Contains(('AssemblyFileVersion("{0}.0")' -f $appVersion))) {
+    throw 'Product version differs between package.json, updater.js and the desktop host.'
+}
+$index = Get-Content -LiteralPath (Join-Path $editor 'index.html') -Raw -Encoding UTF8
+$resources = @([regex]::Matches($index, '(?:src|href)="([a-zA-Z0-9_\-./]+\.(?:js|css|svg))"') | ForEach-Object { $_.Groups[1].Value })
+foreach ($critical in 'updater.js','comparison.js','overlays.js','assets/cards.js','assets/structures.js','assets/photos.js','assets/blocks.js','catalog.js','references.js','studio.js') {
+    if ($critical -notin $resources) { throw "Missing entry point for $critical" }
+}
+foreach ($part in 1..5) {
+    if ("assets/plates-$part.js" -notin $resources) { throw "Missing background volume $part" }
+}
+if (!$OutputPath) {
+    $name = "AThumbNail-$appVersion-win-x64.exe"
+    $OutputPath = Join-Path $root "dist\$name"
+}
+$OutputPath = [IO.Path]::GetFullPath($OutputPath)
+$null = New-Item -ItemType Directory -Force -Path $CacheDir,([IO.Path]::GetDirectoryName($OutputPath))
+$version = '1.0.4370.26'
+$sdk = Join-Path $CacheDir "WebView2-$version"
+$pkg = "$sdk.zip"
+if (!(Test-Path -LiteralPath $pkg)) {
+    Invoke-WebRequest -UseBasicParsing -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/microsoft.web.webview2.$version.nupkg" -OutFile $pkg -TimeoutSec 160
+}
+if ((Get-FileHash -LiteralPath $pkg -Algorithm SHA256).Hash -ne '1C0DACAC84B70109B3FD42F90C53A0BA942ABC3A87590D7A4E0CCD86E4A06CF4') {
+    throw "The Microsoft.Web.WebView2 $version package did not match the pinned SHA-256."
+}
+Expand-Archive -LiteralPath $pkg -DestinationPath $sdk -Force
+$wvc = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll'
+$wvf = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll'
+$loader = Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll'
+$license = Join-Path $sdk 'LICENSE.txt'
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$pack = Join-Path $CacheDir ('content-' + [guid]::NewGuid().ToString('N') + '.zip')
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::Open($pack, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($required in ($resources + @('index.html','vendor/fflate-LICENSE.txt','buildings/sources.json'))) {
+        if (!(Test-Path -LiteralPath (Join-Path $editor $required))) { throw "Missing AThumbNail resource: $required" }
+    }
+    $allowed = @('.js','.css','.html','.svg','.txt','.json','.webp','.png','.litematic','.nbt','.md')
+    foreach ($file in Get-ChildItem -LiteralPath $editor -Recurse -File | Sort-Object FullName) {
+        $name = $file.FullName.Substring($root.Length + 1).Replace('\','/')
+        if ($file.Extension -notin $allowed -or $name -notmatch '^editor/(assets/|buildings/|vendor/)?[a-zA-Z0-9._-]+$') { continue }
+        $level = if ($file.Extension -in '.png','.webp','.litematic','.nbt') { 'NoCompression' } else { 'Optimal' }
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, [IO.Compression.CompressionLevel]$level)
+    }
+    foreach ($file in 'LICENSE','THIRD_PARTY.md') {
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root $file), $file)
+    }
+} finally { $zip.Dispose() }
+try {
+    & $compiler '/nologo' '/target:winexe' '/optimize+' '/platform:x64' '/codepage:65001' "/out:$OutputPath" "/win32manifest:$PSScriptRoot\AThumbNail.manifest" "/win32icon:$PSScriptRoot\AThumbNail.ico" "/reference:$wvc" "/reference:$wvf" '/reference:System.IO.Compression.dll' "/resource:$wvc,Microsoft.Web.WebView2.Core.dll" "/resource:$wvf,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$license,WebView2-LICENSE.txt" "/resource:$pack,editor.zip" "$PSScriptRoot\AThumbNail.cs"
+    if ($LASTEXITCODE -ne 0) { throw "Windows build exited with code $LASTEXITCODE" }
+} finally { Remove-Item -LiteralPath $pack -Force }
+$hash = (Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$OutputPath.sha256","$hash  $([IO.Path]::GetFileName($OutputPath))" + [Environment]::NewLine,[Text.Encoding]::ASCII)
+Get-Item -LiteralPath $OutputPath | Select-Object FullName,Length
+$hash

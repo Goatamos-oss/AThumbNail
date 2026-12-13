@@ -1,0 +1,138 @@
+/* Manual updates. Consume only a fixed release channel and an expected
+   filename. The editor never executes a download or replaces a running EXE. */
+(()=>{
+'use strict';
+const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
+C.version='0.5.0';
+const channel='https://amosgame.com/athumbnail/';
+const repo='https://github.com/Goatamos-oss/AThumbNail';
+const releases=repo+'/releases/latest';
+const api='https://api.github.com/repos/Goatamos-oss/AThumbNail/releases/latest';
+const version=/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
+const fileName=v=>'AThumbNail-'+v+'-win-x64.exe';
+const MiB=n=>(n/1048576).toFixed(1)+' MB';
+const maxSize=240*1024*1024;
+function compare(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||!version.test(a)||!version.test(b))throw Error('版本信息不完整');
+ const x=a.split('.'),y=b.split('.');
+ for(let i=0;i<3;i++)if(+x[i]!==+y[i])return Math.sign(+x[i]-y[i]);
+ return 0;
+}
+function manifest(info,from='website'){
+ const gh=from==='github';
+ if(gh?info?.draft||info?.prerelease||!String(info?.tag_name||'').startsWith('v'):info?.project!=='AThumbNail')throw Error('发布清单不属于此项目');
+ const v=gh?info.tag_name.slice(1):info.version;
+ const newer=compare(v,C.version)>0;
+ const file=fileName(v),asset=gh?info.assets?.find(a=>a.name===file):info.windows;
+ const bytes=gh?asset?.size:asset?.bytes;
+ const sha256=(gh?String(asset?.digest||'').replace(/^sha256:/,''):String(asset?.sha256||'')).toLowerCase();
+ if((!gh&&asset?.file!==file)||!Number.isSafeInteger(bytes)||bytes<1||bytes>maxSize||!/^[a-f0-9]{64}$/.test(sha256))throw Error('缺少有效的 Windows 版本或校验值');
+ return {file,bytes,sha256,version:v,newer,from,notes:String(gh?info.body||'':info.notes||'').slice(0,700)};
+}
+async function read(url,signal,limit,onBytes,redirect='error'){
+ const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect});
+ if(!response.ok||!response.body)throw Error('下载服务暂时不可用');
+ if(response.redirected){
+  const end=new URL(response.url);
+  if(end.protocol!=='https:'||!['release-assets.githubusercontent.com','objects.githubusercontent.com'].includes(end.hostname))throw Error('下载地址异常');
+ }
+ if(Number(response.headers.get('content-length'))>limit){await response.body.cancel();throw Error('文件长度超出发布记录')}
+ const reader=response.body.getReader(),parts=[];let total=0;
+ try{
+  for(;;){
+   const {value,done}=await reader.read();if(done)break;
+   total+=value.length;
+   if(total>limit){await reader.cancel();throw Error('文件长度超出发布记录')}
+   parts.push(value);onBytes?.(total);
+  }
+ }finally{reader.releaseLock()}
+ return new Blob(parts);
+}
+async function lookup(signal){
+ for(const [from,url] of [['website',channel+'release.json'],['github',api]]){
+  const ctrl=new AbortController(),stop=()=>ctrl.abort();
+  if(signal.aborted)throw Error('已取消');
+  signal.addEventListener('abort',stop,{once:true});
+  const timeout=setTimeout(stop,7500);
+  try{
+   const data=await read(url,ctrl.signal,1024*1024);
+   const info=manifest(JSON.parse(await data.text()),from);
+   // A mirror can be behind the installed version during a rollout.
+   if(from==='github'||compare(info.version,C.version)>=0)return info;
+  }catch(error){
+   if(signal.aborted)throw error;
+  }finally{clearTimeout(timeout);signal.removeEventListener('abort',stop)}
+ }
+ throw Error('无法读取更新清单。检查网络连接后重试，也可以打开 GitHub 发布页。');
+}
+async function binary(info,signal,onBytes){
+ if(!info?.newer||compare(info.version,C.version)<=0||info.file!==fileName(info.version))throw Error('请重新检查版本');
+ const gh=info.from==='github';
+ const prefix=gh?repo+'/releases/download/v'+info.version+'/':channel+'downloads/';
+ const blob=await read(prefix+info.file,signal,info.bytes,onBytes,gh?'follow':'error');
+ if(blob.size!==info.bytes)throw Error('下载不完整，已停止保存。');
+ const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ const hash=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==info.sha256)throw Error('SHA-256 校验失败，文件没有保存。请稍后重试。');
+ return blob.slice(0,blob.size,'application/octet-stream');
+}
+const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
+const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+btn('close','关闭');
+const head=()=>'<div class="update-lead"><img alt="" src="icon.svg"><div><b>AThumbNail</b><p>当前版本 v'+C.version+'　·　Windows x64　·　免费测试版</p></div></div>';
+let active=null,available=null;
+function start(){
+ active?.abort();const ctrl=new AbortController();active=ctrl;
+ $('modal').addEventListener('close',()=>ctrl.abort(),{once:true});
+ return ctrl;
+}
+async function update(){
+ const ctrl=start();available=null;
+ A.modal('检查更新',head()+note('正在获取 AThumbNail 的版本信息…'),btn('close','取消'),491);
+ try{
+  const info=await lookup(ctrl.signal);if(ctrl.signal.aborted)return;
+  if(!info.newer){
+   A.modal('已是最新版本',head()+note('当前没有需要下载的新版本。'),foot(),491);return;
+  }
+  available=info;
+  A.modal('发现 v'+info.version,head()+section('更新内容')+'<p class="release-notes">'+esc(info.notes||'版本说明见 GitHub 发布页。')+'</p>'+
+   note('下载后会校验 SHA-256，再由你选择保存位置。保存好工程，关闭当前版本并打开新文件即可。'),
+   foot()+btn('download-update','下载新版 · '+MiB(info.bytes),'download','','primary'),522);
+ }catch(e){
+  if(!ctrl.signal.aborted)A.modal('未能检查更新',head()+note(e.message),foot()+btn('update','重试','redo','','primary'),491);
+ }
+}
+async function download(){
+ if(!available)return;
+ const info=available,ctrl=start();
+ A.modal('下载 v'+info.version,head()+'<progress id="update-progress" max="100" value="0"></progress><p class="caption" id="update-status">正在连接下载服务…</p>',btn('close','取消下载'),491);
+ const timeout=setTimeout(()=>ctrl.abort('timeout'),240000);
+ try{
+  const result=await binary(info,ctrl.signal,n=>{
+   if(ctrl.signal.aborted)return;
+   $('update-progress').value=100*n/info.bytes;$('update-status').textContent=n===info.bytes?'正在校验 SHA-256…':MiB(n)+' / '+MiB(info.bytes);
+  });
+  if(ctrl.signal.aborted)return;
+  C.download(result,info.file);
+  A.modal('校验通过',head()+note('已请求保存 '+info.file+'。保存完成后请先保存工程，再关闭旧版本并打开新文件。')+
+   '<code class="digest">'+esc(info.sha256)+'</code>',btn('close','完成','','','primary'),491);
+ }catch(e){
+  if(ctrl.signal.aborted&&ctrl.signal.reason!=='timeout')return;
+  const msg=ctrl.signal.reason==='timeout'?'下载超时。':e instanceof TypeError?'网络连接失败。':e.message;
+  A.modal('未能下载更新',head()+note(msg+' 你可以在 GitHub 发布页手动下载。'),foot()+btn('download-update','重新下载','redo','','primary'),491);
+ }finally{clearTimeout(timeout)}
+}
+function credits(){
+ const data=C.referenceFor(A.s);
+ const attribution=data?section('当前模板 · '+data.id)+'<p>'+link(data.url,data.creator+' · '+data.title)+'</p>'+note(data.reason):'';
+ const buildings=C.buildings.map(v=>'<li>'+link(v.url,v.name)+'　'+esc(v.author||v.source)+'</li>').join('');
+ A.modal('关于与素材来源',head()+attribution+
+  section('软件与图像')+note('编辑器代码使用 MIT 许可。人物为内置像素示意皮肤，可通过玩家名或 PNG 替换。50 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。')+
+  '<p>'+link(repo,'项目源码')+'　'+link(repo+'/blob/main/docs/REFERENCES.md','50 张原封面索引')+'</p>'+
+  section('建筑蓝图 · CC0')+'<ul class="credit-grid">'+buildings+'</ul>'+
+  section('基础材质、组件与隐私')+note('基础方块取自 OpenGameArt 的两个 CC0 合集。内置 fflate 用于解压，桌面版使用 Microsoft WebView2。导入的存档和皮肤文件在本机处理。按玩家名查找、看原封面和检查更新需要联网。')+
+  '<p>'+link(repo+'/blob/main/THIRD_PARTY.md','材质与组件许可')+'</p>'+note('非官方 Minecraft 项目，与 Mojang 或 Microsoft 无关联。'),
+  link(channel,'Amosgame')+'<span class="fill"></span>'+btn('update','检查更新','redo')+btn('close','完成','','','primary'),595);
+}
+C.updates={compare,manifest,lookup,binary};
+A.updateActions={update,credits,'download-update':download};
+})();

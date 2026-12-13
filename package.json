@@ -1,0 +1,17 @@
+{
+  "name": "athumbnail",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Open source, local-first Minecraft thumbnail editor for Windows",
+  "license": "MIT",
+  "scripts": {
+    "build:windows": "powershell -NoProfile -File windows/build.ps1",
+    "assets": "node tools/pack-buildings.cjs",
+    "start": "node tools/preview.cjs",
+    "test": "node tests/studio.cjs",
+    "shots": "node tools/render-gallery.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.55.0"
+  }
+}

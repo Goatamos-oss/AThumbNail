@@ -1,0 +1,335 @@
+/* Lighting for the still renderer. Light-space depth is shared by self
+   shadowing and the cast silhouette. No mask or editor handle is exported. */
+(() => {
+'use strict';
+const C=window.CoverStudio,{clamp,rgb}=C,deg=Math.PI/180;
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+C.lightDefaults={
+ fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
+ shadowColor:'#100e21',shadow:67,shadowSoft:5,shadowDepth:28,shadowLength:100,contact:76,
+ source:'sun',lightX:934,lightY:88,lightZ:390,falloff:14
+};
+C.lightFor=(l,a)=>{
+ const u=l.angle*deg,v=l.elevation*deg;
+ let dir=[Math.sin(u)*Math.cos(v),Math.sin(v),Math.cos(u)*Math.cos(v)],power=1,castDir=null;
+ if(l.source==='point'){
+  const x=l.lightX-(a?.x??640),y=(a?a.y-a.size*.57:360)-l.lightY,z=l.lightZ;
+  const dist=Math.max(1,Math.hypot(x,y,z));
+  dir=[x/dist,y/dist,z/dist];
+  // A lamp below the chin can still be well above the floor.
+  if(a)castDir=[x,Math.max(0,a.y-l.lightY),z];
+  power=1+(clamp(670/dist,.48,1.85)-1)*l.falloff/100;
+ }
+ return {dir,castDir,point:l.source==='point',shadowLength:l.shadowLength??100,tint:rgb(l.tint),intensity:l.key/100*power,ambient:l.ambient/100,fill:rgb(l.fill||'#afcfff'),
+  cool:(l.cool??38)/100,bounce:(l.bounce??0)/100,occlusion:(l.occlusion??50)/100,self:(l.self??72)/100,specular:(l.specular??42)/100,skyReflection:(l.skyReflection||0)*.01};
+};
+C.defaultLight=C.lightFor({...C.lightDefaults,angle:-37,elevation:48,tint:'#fff5e6',key:65,ambient:76});
+function depthFace(q,proj,zbuf,w,h){
+ const [x,y,z]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
+ const dx=x1-x,dy=y1-y,ex=x2-x,ey=y2-y,det=dx*ey-dy*ex;
+ if(Math.abs(det)<1e-6)return;
+ const loX=Math.max(0,Math.floor(Math.min(x,x1,x2,x1+ex))),hiX=Math.min(w,Math.ceil(Math.max(x,x1,x2,x1+ex)));
+ const loY=Math.max(0,Math.floor(Math.min(y,y1,y2,y1+ey))),hiY=Math.min(h,Math.ceil(Math.max(y,y1,y2,y1+ey)));
+ const [u,v,a,b]=q.uv,t=q.src,m=q.repeat?1:t.width/(q.atlas||64);
+ const ds=ey/det,dt=-dy/det;
+ for(let j=loY;j<hiY;j++){
+  const py=j+.5-y,px=loX+.5-x;
+  let s=px*ds-py*ex/det,r=px*dt+py*dx/det;
+  for(let i=loX,k=j*w+i;i<hiX;i++,k++,s+=ds,r+=dt){
+   if(s<0||s>=1||r<0||r>=1)continue;
+   const depth=z+s*(z1-z)+r*(z2-z);
+   if(depth<=zbuf[k])continue;
+   if(!q.base&&t.p[(Math.floor((v+r*b)*m)*t.width+Math.floor((u+s*a)*m))*4+3]<104)continue;
+   zbuf[k]=depth;
+  }
+ }
+}
+C.shadowMap=(data,dir,scale)=>{
+ const [x,y,z]=dir,d=Math.hypot(x,z);
+ const I=d>.0001?[z/d,0,-x/d]:[1,0,0],J=d>.0001?[-x*y/d,d,-z*y/d]:[0,0,-1];
+ let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+ for(const v of data.all){
+  const i=dot(v,I),j=dot(v,J);l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,j);b=Math.max(b,j);
+ }
+ const f=Math.min(scale,800/Math.max(1,r-l,b-t));
+ l-=3/f;t-=3/f;
+ const w=Math.ceil((r-l)*f)+3,h=Math.ceil((b-t)*f)+3,depth=new Float32Array(w*h);depth.fill(-Infinity);
+ const proj=v=>[(dot(v,I)-l)*f,(dot(v,J)-t)*f,dot(v,dir)];
+ for(const q of data.faces)if(dot(q.n,dir)>.00001)depthFace(q,proj,depth,w,h);
+ return {proj,w,h,depth,I,J,l,t,f,dir};
+};
+function lightSurface(q,light,actor){
+ const {dir,tint,fill}=light,n=q.n,ld=dot(n,dir);
+ // A downward-facing skin surface sees little sky. Keep direct light
+ // unchanged so an upward light can still illuminate the underside.
+ const groundFacing=q.base||(!q.metal&&!q.prop&&q.name==='bottom')?clamp(-n[1]):0;
+ const sky=(.935+n[1]*.13)*(1-.45*groundFacing*groundFacing),base=light.ambient*sky*(1-Math.max(0,-ld)*.16);
+ // A broad reflector on the camera side can lift the visible arm in
+ // a backlit shot without washing out the far side or rotating the cast.
+ const reflected=(light.bounce||0)*clamp(1.04*dir[0]*n[0]-.13*n[1]+.58*n[2]);
+ const ambient=fill.map((t,i)=>base*(1-(1-t/255)*light.cool)+reflected*(.72+.28*tint[i]/255));
+ // A sky card on upward-facing armor reflects the sky even when the
+ // sun is below the horizon or behind the figure. Skip held props.
+ if(q.slot&&light.skyReflection){
+  const skyGain=light.skyReflection*clamp(n[1]*1.45-.13);
+  for(let i=0;i<3;i++)ambient[i]+=skyGain*(.5+.5*fill[i]/255);
+ }
+ const matte=q.metal?.94:1;
+ const direct=tint.map(t=>matte*light.intensity*(t/255)*Math.max(0,ld));
+ const halfway=Math.max(.01,Math.hypot(dir[0],dir[1],dir[2]+1));
+ const spec=Math.pow(clamp((ld+n[2])/halfway),9);
+ const fresnel=Math.pow(1-n[2],3);
+ const bright=light.intensity*light.specular*(q.metal?92:q.prop?22:9)*spec;
+ const highlight=tint.map((t,i)=>t/255*bright+(q.metal?fill[i]*fresnel*light.specular*.18:0));
+ return {ambient,direct,highlight,ld};
+}
+const glintMaps=new WeakMap();
+function glossMap(tex){
+ if(!tex)return null;
+ if(glintMaps.has(tex))return glintMaps.get(tex);
+ const values=new Float32Array(tex.width*tex.height);
+ for(let i=0;i<values.length;i++)values[i]=Math.max(tex.p[i*4],tex.p[i*4+1],tex.p[i*4+2])*tex.p[i*4+3]/65025;
+ const out={v:values,w:tex.width,h:tex.height};
+ glintMaps.set(tex,out);return out;
+}
+const wrap=(x,size)=>Math.floor((x-Math.floor(x))*size);
+function gloss(t,u,v,phase){
+ // Two oblique samples in the material's coordinates. Each face keeps
+ // its own foreshortening, even if a hand turns completely sideways.
+ if(!t)return .24;
+ const a=wrap(u*.94-v*.34+phase,t.w),b=wrap(v*.94+u*.34+phase*.4,t.h);
+ const c=wrap(u*.71+v*.71-phase*.75,t.w),d=wrap(v*.71-u*.71+phase*.22,t.h);
+ return t.v[a+b*t.w]*.64+t.v[c+d*t.w]*.36;
+}
+
+C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
+ const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
+ const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
+ const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
+ const du=F?(F-z0)/(F-z1):1,dv=F?(F-z0)/(F-z2):1;
+ const det=ax*by-ay*bx;
+ if(Math.abs(det)<.0001)return;
+ const x0i=Math.max(0,Math.floor(Math.min(x0,x1,x2,x3))),x1i=Math.min(w,Math.ceil(Math.max(x0,x1,x2,x3)));
+ const y0i=Math.max(0,Math.floor(Math.min(y0,y1,y2,y3))),y1i=Math.min(h,Math.ceil(Math.max(y0,y1,y2,y3)));
+ const {ambient,direct,highlight,ld}=lightSurface(q,light,a);
+ const [tu,tv,tw,th]=q.uv,src=q.src,tex=src.p;
+ const m=q.repeat?1:src.width/(q.atlas||64);
+ const ds=by/det,dt=-ay/det,axz=z1-z0,bxz=z2-z0;
+ const receives=ld>.02&&shadow&&light.self>0;
+ const P=receives?shadow.proj(q.p):null,S=receives?shadow.proj(q.p1).map((x,i)=>x-P[i]):null,T=receives?shadow.proj(q.p2).map((x,i)=>x-P[i]):null;
+ const bias=receives?(.047+1.22*(1-ld)/Math.max(.08,ld)/shadow.f):0;
+ const edgeMode=a.glintFaces==='edges',
+  edgeChest=edgeMode&&q.slot==='chest'&&q.name==='back';
+ const faceGain=q.slot&&(edgeMode||a.glintFaces==='back')&&q.name!=='back'?.035:1;
+ const tint=rgb(q.hand&&a.hands[q.hand].ownTint?a.hands[q.hand].tint:a.glintColor||'#8651ff'),power=q.glint?faceGain*(a.glintAmount??60)*.01*(q.hand?(a.hands[q.hand].shine??100)*.01:1):0,phase=(a.glintPhase||0)*.01;
+ const lut=power&&glossMap(C.tex?.('misc/enchanted_glint_'+(q.prop?'item':'armor'))||C.tex?.('misc/enchanted_glint_entity'));
+ const strength=(q.side?.76:1)*(a.exposure??100)/100*(q.hand?(a.hands[q.hand].brightness??100)*.01:1);
+ const sat=(a.saturation??100)/100,contrast=(a.contrast??100)/100;
+ const enamel=q.metal&&!q.prop&&power?(a.glintWash||0)*power*.009*
+  (1-.87*clamp(q.n[1]*1.24))*(1-.28*clamp(ld)):0;
+ const underHelmet=q.head&&!q.metal&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
+ for(let j=y0i;j<y1i;j++){
+  const py=j+.5-y0,px=x0i+.5-x0;
+  let ss=(px*by-py*bx)/det,tt=(py*ax-px*ay)/det;
+  for(let i=x0i,k=j*w+x0i;i<x1i;i++,k++,ss+=ds,tt+=dt){
+   if(ss<-.00002||tt<-.00002)continue;
+   // Perspective-correct interpolation of UV, depth and light coordinates.
+   const inv=1/(1+ss*(du-1)+tt*(dv-1));
+   const s=ss*du*inv,t=tt*dv*inv;
+   if(s<-.00001||s>1.00001||t<-.00001||t>1.00001)continue;
+   const z=z0+s*axz+t*bxz;
+   if(z<=zBuf[k])continue;
+   const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(t,.000001,.999999);
+   const u=Math.floor(U*m),v=Math.floor(V*m);
+   if(u<0||u>=src.width||v<0||v>=src.height)continue;
+   const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];
+   if(alpha<12)continue;
+   let key=1;
+   if(receives){
+    const X=P[0]+s*S[0]+t*T[0]-.5,Y=P[1]+s*S[1]+t*T[1]-.5,Z=P[2]+s*S[2]+t*T[2]+bias;
+    const i0=Math.floor(X),j0=Math.floor(Y),L=shadow.w,d=shadow.depth,offset=j0*L+i0;
+    const fx=X-i0,fy=Y-j0;
+    const shade=((d[offset]>Z)*(1-fx)+(d[offset+1]>Z)*fx)*(1-fy)+((d[offset+L]>Z)*(1-fx)+(d[offset+L+1]>Z)*fx)*fy;
+    key=1-light.self*shade;
+   }
+   const target=k*4,opacity=alpha<255&&buf[target+3]===255?alpha/255:1;
+   let gleam=0;
+   if(power){
+    const unit=q.repeat?1/src.width:1/21;
+    let value=gloss(lut,U*unit,V*unit,phase);
+    if(!q.prop&&a.glintDetail<100){
+     // Blend the fine atlas with a broad reflection on the same face.
+     // Preserve side values, the underlying armor and inlaid pattern.
+     const band=.2+.16*clamp(1-Math.abs(((U*.54+V*.31+phase*11)%16)-8)*.17);
+     value=band+(value-band)*a.glintDetail*.01;
+    }
+    gleam=power*(q.prop?.20+.52*value*value:.044+.52*value+.46*value*value)*(.86+.14*key);
+   }
+   // Keep the center of the backplate legible. Use local texture
+   // coordinates so the sheen stays attached when the actor turns.
+   // One strong pixel column and a second, dimmer one on either edge.
+   // Back faces on the upper arms are only four texels wide.
+   const border=Math.floor(Math.min(s,1-s)*Math.abs(tw));
+   const edgeGain=edgeChest?(Math.abs(tw)<8?.015:border===0?1.24:border===1?.32:.015):1;
+   gleam*=edgeGain;
+   const fill=1-(1-key)*.115;
+   const lum=tex[idx]*.24+tex[idx+1]*.65+tex[idx+2]*.11;
+   const height=q.p[1]+(q.p1[1]-q.p[1])*s+(q.p2[1]-q.p[1])*t;
+   // A separate low-frequency colour layer is strongest at the crown
+   // and boots. It does not increase specular light or cover the pixels
+   // of a bare skin or an unenchanted piece.
+   const wash=enamel?clamp(enamel*edgeGain*(edgeChest?.9:.19+.83*clamp(Math.abs(height-5)/16))):0;
+   const footShade=a.lowerShade?1-(a.lowerShade*.01)*clamp((14-height)/24):1;
+   for(let ch=0;ch<3;ch++){
+    const albedo=lum+(tex[idx+ch]-lum)*sat;
+    let val=(albedo*(ambient[ch]*fill+direct[ch]*key)+highlight[ch]*key)*strength;
+    if(a.unitDye&&q.metal&&!q.prop){
+     const top=clamp(.43+q.n[1]*.06+(height-6)*.048,.285,1.04);
+     const hue=ch===0?2.18:ch===1?.78:4.45;
+     val=val*(1-power)+hue*top*(val*.75+lum*.54)*power;
+    }
+    if(gleam&&q.prop){
+     // Preserve the highlights of the underlying pixels. The same gleam
+     // can tint a dark edge deep blue without turning cyan facets grey.
+     const weight=clamp(gleam*(1.1-.5*lum/255),0,1.4);
+     const coverage=weight*(1-clamp(val/280));
+     val+=tint[ch]*coverage-val*weight*(1-tint[ch]/255)*.26;
+    }else if(gleam)val+=gleam*(tint[ch]-val*.32)*(a.unitDye?.28:1);
+    if(!a.unit&&q.metal&&!q.prop)val*=.975+clamp(height/21,-.45,1)*.081;
+    if(wash)val+=wash*(tint[ch]*(.24+.83*clamp(val/255))-.78*val);
+    if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
+    // Per-character contrast keeps the plate and other actors intact.
+    if(contrast!==1)val=96+(val-96)*contrast;
+    val*=footShade;
+    buf[target+ch]=buf[target+ch]*(1-opacity)+opacity*val;
+   }
+   buf[target+3]=Math.max(buf[target+3],alpha);zBuf[k]=z;
+   if(emission)emission[k]=owner;
+   if(q.contact&&alpha>=64&&j>=q.contact.bottom)q.contact.bottom=j+1;
+  }
+ }
+};
+// Small-scale contact occlusion at the joins of cuboids. Ignore a nearly
+// coplanar pixel even at grazing view angles to avoid seams in one surface.
+C.ambientOcclusion=(buf,z,w,h,sc,power)=>{
+ if(!power||sc<2)return;
+ const r=Math.max(1,Math.round(sc*.44));
+ const near=[r,-r,r*w,-r*w,(r+r*w),(-r+r*w),(-r-r*w),(r-r*w)];
+ for(let y=r;y<h-r;y++)for(let i=y*w+r,end=(y+1)*w-r;i<end;i++){
+  if(!buf[4*i+3])continue;
+  let block=0;
+  for(let k=0;k<8;k++){
+   const d=z[i+near[k]]-z[i];
+   if(d>.55&&d<7)block+=Math.min(1,(d-.55)*1.8)*(1-d/8);
+  }
+  if(!block)continue;
+  const f=1-power*block*.084;
+  buf[4*i]*=f;buf[4*i+1]*=f;buf[4*i+2]*=f;
+ }
+};
+
+// Scatter edge light into the subject along the direction of the lamp.
+// The previous scan line is sufficient. No full-size blur, alpha expansion
+// or extra raster per actor. Depth steps start a weaker internal highlight.
+function wrapLight(buf,z,w,h,sc,dx,dy,tint,power){
+ const row=Math.abs(dy)>=Math.abs(dx),count=row?h:w,span=row?w:h;
+ const main=row?dy:dx,minor=row?dx:dy,sign=main<0?-1:1;
+ const slope=minor/Math.max(.001,Math.abs(main)),step=slope<0?-1:1,mix=Math.min(1,Math.abs(slope));
+ const stride=row?w:1,walk=row?1:w,offset=sign*stride;
+ const decay=Math.exp(-Math.hypot(1,slope)/Math.max(.8,sc*1.35));
+ let before=new Float32Array(span),next=new Float32Array(span);
+ for(let line=0;line<count;line++){
+  const start=(sign>0?count-line-1:line)*stride;
+  for(let j=0,k=start;j<span;j++,k+=walk){
+   if(buf[k*4+3]<64){next[j]=0;continue}
+   const adjacent=j+step,prev=k+offset;
+   const a=line===0?Infinity:z[k]-z[prev];
+   const b=line===0||adjacent<0||adjacent>=span?Infinity:z[k]-z[prev+step*walk];
+   const u=a===Infinity?1:a>2.4?.39:a< -2.4?0:before[j]*decay;
+   const v=b===Infinity?1:b>2.4?.39:b< -2.4?0:before[adjacent]*decay;
+   const wrap=next[j]=u+(v-u)*mix;
+   if(wrap<.002)continue;
+   for(let ch=0;ch<3;ch++){
+    const i=k*4+ch;
+    buf[i]+=wrap*power*(tint[ch]/255)*(236-.55*buf[i]);
+   }
+  }
+  const tmp=before;before=next;next=tmp;
+ }
+}
+C.lightRim=(buf,z,w,h,sc,a,light)=>{
+ const power=a.rim*.01,r=(a.rimWidth??4)*sc/17;
+ if((!power||r<=0)&&!a.rimWrap)return;
+ const tint=a.rimTint?rgb(a.rimColor):light.tint;
+ const [lx,ly]=light.dir,dir=a.rimSide;
+ let u=dir==='left'?-1:dir==='right'?1:lx,v=dir==='left'||dir==='right'?.28:ly;
+ const length=Math.hypot(u,v)||1;u/=length;v/=length;
+ if(a.rimWrap>0){
+  if(dir==='all'){
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])wrapLight(buf,z,w,h,sc,dx,dy,tint,a.rimWrap*.006);
+  }else wrapLight(buf,z,w,h,sc,u,v?-v:u?0:-1,tint,a.rimWrap*.01);
+ }
+ if(!power||r<=0)return;
+ const softness=(a.rimSoft??55)/100;
+ const dirs=dir==='all'?[[1,0],[-1,0],[0,1],[0,-1],[.71,.71],[-.71,.71],[.71,-.71],[-.71,-.71]]:
+  [[u*.82+v*.57,v*.82-u*.57],[u,v],[u*.82-v*.57,v*.82+u*.57]];
+ const offsets=[],unique=new Set(),steps=clamp(Math.ceil(r),1,12);
+ for(let s=1;s<=steps;s++)for(let pass=0;pass<dirs.length;pass++){
+  const [nx,ny]=dirs[pass],x=Math.round(nx*s*r/steps),y=-Math.round(ny*s*r/steps);
+  if(!x&&!y||unique.has(y*w+x))continue;unique.add(y*w+x);
+  offsets.push([x,y,(1-softness*(s-1)/steps)*(dir==='all'||pass===1?1:.68)]);
+ }
+ for(let j=0;j<h;j++)for(let i=0,k=w*j;i<w;i++,k++){
+  if(!buf[k*4+3])continue;
+  let strong=0;
+  for(let n=0;n<offsets.length;n++){
+   const V=offsets[n],x=i+V[0],y=j+V[1],idx=y*w+x;
+   const edge=x<0||x>=w||y<0||y>=h||buf[idx*4+3]<64;
+   if(edge||z[k]-z[idx]>2.9){
+    strong=Math.max(strong,V[2]*(edge?1:.44));
+    if(strong>=.7)break;
+   }
+  }
+  if(!strong)continue;
+  for(let ch=0;ch<3;ch++){
+   const m=k*4+ch;
+   buf[m]+=power*strong*(.68*tint[ch]+.22*(255-buf[m]));
+  }
+ }
+};
+// Flatten the orthographic light-space silhouette onto the ground. Its origin
+// is shared with the model-space sole vertices, including a raised foot.
+C.groundMask=(map,low,unview=v=>v)=>{
+ const {depth,dir,I,J,f,w,h,l,t}=map;
+ const mask=C.canvas(w,h),ctx=mask.getContext('2d',{willReadFrequently:true}),px=ctx.createImageData(w,h);
+ for(let i=0;i<depth.length;i++)if(Number.isFinite(depth[i]))px.data[i*4+3]=255;
+ ctx.putImageData(px,0,0);
+ const D=unview(dir),tangent=Math.max(.001,D[1]);
+ const basis=v=>[v[0]-v[1]*D[0]/tangent,v[2]-v[1]*D[2]/tangent];
+ const A=basis(unview(I)),B=basis(unview(J));
+ const p=[A[0]*l+B[0]*t+low*D[0]/tangent,A[1]*l+B[1]*t+low*D[2]/tangent];
+ return {mask,transform:[A[0]/f,A[1]/f,B[0]/f,B[1]/f,...p]};
+};
+// The lowest point on screen is not the height of the floor in world space.
+// Undo camera pitch first. Length changes the projection ray, never the
+// width of the contact patch. Anchor the result at the supporting foot.
+C.projectGround=(data,lens,light,sc,selfMap)=>{
+ const {view,unview}=data;
+ const feet=data.soles.map(group=>group.map(unview));
+ const base=group=>Math.min(...group.map(p=>p[1]));
+ const low=Math.min(...feet.map(base));
+ const support=feet.filter(g=>base(g)-low<1.2).flat();
+ const x=support.reduce((sum,v)=>sum+v[0],0)/support.length;
+ const z=support.reduce((sum,v)=>sum+v[2],0)/support.length;
+ const [px,py,pz]=lens.project(view([x,low,z]));
+ const [dx,dy,dz]=light.castDir||unview(light.dir);
+ const planar=Math.hypot(dx,dz);
+ const len=clamp((light.shadowLength??100)/100,.1,2.5);
+ const ray=[dx*len,Math.max(.0001,dy,planar*.235),dz*len];
+ const mag=Math.hypot(...ray),direction=view(ray.map(x=>x/mag));
+ const useSelf=selfMap&&dot(direction,light.dir)>.999999;
+ const map=useSelf?selfMap:C.shadowMap(data,direction,clamp(sc*.65,2.3,10));
+ const shape=C.groundMask(map,low,unview);
+ return {...shape,x,z,offsetX:px-lens.cx,offsetY:lens.low-py,scale:lens.F?lens.F/(lens.F-pz):1};
+};
+})();

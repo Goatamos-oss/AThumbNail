@@ -1,0 +1,367 @@
+/* Skin, equipment, sprite and world textures all use the same chosen resource pack.
+   A data-URI cache keeps canvas export origin-clean in a double-clicked file:// build. */
+(() => {
+'use strict';
+const C=window.CoverStudio, L=window.CoverLocal||{packs:{},pool:[],plates:[],names:{},defaultVersion:''};
+C.local=L;
+const defaults=[['steve','Steve 史蒂夫'],['alex','Alex 艾利克斯'],['ari','Ari'],['efe','Efe'],['kai','Kai'],['makena','Makena'],['noor','Noor'],['sunny','Sunny'],['zuri','Zuri']].map(([id,name])=>({id,name,slim:['alex','ari','kai','noor','zuri'].includes(id),base:true}));
+const named=(L.players||[]).map(d=>({...d,base:false}));
+const baseKeys=defaults.filter(d=>Object.values(L.packs).some(p=>Object.hasOwn(p,'entity/player/wide/'+d.id)));
+if(named.length||baseKeys.length)C.skinStyles=[...baseKeys.slice(0,2),...named,...baseKeys.slice(2)].filter(s=>!s.legacy);
+C.skinInfo=key=>C.skinStyles.find(d=>d.id===key)||named.find(d=>d.id===key);
+C.skinSlim=key=>C.images.has(key)?C.detectSlim(C.images.get(key)):!!C.skinInfo(key)?.slim;
+C.presetSkin=(key,slim)=>{
+ const info=C.skinInfo(key);
+ if(!info)return null;
+ return C.tex?.(info.base?'entity/player/'+(slim?'slim/':'wide/')+key:'player/'+key);
+};
+C.loadImage=src=>new Promise((resolve,reject)=>{
+ const im=new Image();
+ im.onload=()=>resolve(im);im.onerror=()=>reject(Error('图片无法打开，请换一张再试'));im.src=src;
+});
+const sources=new Map();
+C.loadPlate=async ref=>{
+ if(!Object.hasOwn(L.photos,ref))throw Error('没有找到背景 '+ref);
+ if(!sources.has(ref)){
+  if(sources.size>6)sources.delete(sources.keys().next().value);
+  sources.set(ref,C.loadImage(L.photos[ref]));
+ }
+ return sources.get(ref);
+};
+const equip='entity/equipment/',hud='gui/sprites/hud/',trims='trims/entity/';
+C.hud=hud;
+C.hudHeart=hud+'heart/';
+C.armors={diamond:'钻石',netherite:'下界合金',iron:'铁',gold:'金',copper:'铜',chainmail:'锁链',leather:'皮革'};
+C.trimStyles={none:'无纹饰',sentry:'哨兵',dune:'沙丘',coast:'海岸',wild:'荒野',ward:'监守',eye:'眼眸',vex:'恼鬼',tide:'海洋',snout:'猪鼻',rib:'肋骨',spire:'尖塔',wayfinder:'向导',shaper:'塑造',silence:'幽静',raiser:'牧民',host:'雇主',flow:'涡流',bolt:'镶铆'};
+C.trimColors={redstone:'红石',amethyst:'紫水晶',gold:'金',diamond:'钻石',iron:'铁',netherite:'下界合金',copper:'铜',emerald:'绿宝石',lapis:'青金石',quartz:'石英',resin:'树脂'};
+C.trimItems={redstone:'redstone',amethyst:'amethyst_shard',gold:'gold_ingot',diamond:'diamond',iron:'iron_ingot',netherite:'netherite_ingot',copper:'copper_ingot',emerald:'emerald',lapis:'lapis_lazuli',quartz:'quartz',resin:'resin_brick'};
+// Pattern and inlay are independent. A gold helmet can follow every change
+// to the suit's pattern without losing its own inlay.
+C.trimFor=(a,slot)=>{
+ const part=a.trims?.[slot];
+ const get=k=>part?.[k]&&part[k]!=='inherit'?part[k]:a[k];
+ return {trim:get('trim')||'none',trimColor:get('trimColor')||'redstone'};
+};
+C.setTrim=(a,slot,key,value)=>{
+ const all=slot==='all',parts=Object.keys(C.gearSlots);
+ if(all){
+  a[key]=value;
+  for(const p of Object.values(a.trims))p[key]='inherit';
+ }else a.trims[slot][key]=value;
+ if(value==='inherit'||value==='none')return;
+ // Preview a material immediately, even on a new character. Never replace
+ // a user's existing armor, or equip unrelated pieces in single-piece mode.
+ if(all&&parts.every(k=>a.armor[k]==='none'))a.armor=C.armorSet('diamond');
+ if(!all&&a.armor[slot]==='none')a.armor[slot]='diamond';
+ if(key==='trimColor'){
+  const worn=all?parts.filter(k=>a.armor[k]!=='none'):[slot];
+  if(worn.every(k=>C.trimFor(a,k).trim==='none')){
+   if(all){
+    if(a.trim==='none')a.trim='sentry';
+    for(const k of worn)a.trims[k].trim='inherit';
+   }else a.trims[slot].trim=a.trim==='none'?'sentry':'inherit';
+  }
+ }
+};
+C.trimPalette=(key,armor)=>{
+ const base='trims/color_palettes/'+key;
+ return (key===armor&&C.tex(base+'_darker'))||C.tex(base);
+};
+C.equipKey=(slot,mat)=>equip+(slot==='legs'?'humanoid_leggings/':'humanoid/')+mat;
+C.handBlocks=['grass_block','tnt','diamond_block','gold_block','redstone_block','emerald_block','lapis_block','obsidian','ice','oak_log','oak_planks','stone','dirt','amethyst_block','netherrack','glowstone','bookshelf','crafting_table','furnace','sea_lantern','cherry_leaves'];
+const handTiles=new Map();
+C.handBlock=k=>handTiles.get(k==='cube'?'block/grass_block':C.packPath(k));
+C.defaultItems=['diamond_sword','netherite_sword','diamond_pickaxe','mace','golden_apple','ender_pearl','totem_of_undying','diamond','lantern','enchanted_book','trident','shield','nether_star','amethyst_shard','emerald','end_crystal','firework_rocket','spyglass','map','iron_axe','torch','dragon_breath','bow','golden_sword','gold_ingot','iron_sword','ender_eye','netherite_axe','diamond_axe','netherite_shovel'];
+const aliases={'item/crossbow':'item/crossbow_standby',gem:'item/diamond',apple:'item/golden_apple',compass:'item/compass_16',book:'item/enchanted_book',map:'item/map',lantern:'item/lantern',torch:'block/torch',orb:'item/ender_pearl',ice:'block/blue_ice',crystal:'block/amethyst_block',cube:'block/grass_block_side'};
+C.resourceName=k=>k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||k.split('/').pop().replaceAll('_',' ');
+let active,serial=0;
+const decodes=new Map(),overlaid=new Map();
+function selectPack(version,custom){
+ const from={...L.packs[version]},over=custom?.assets||{},key=++serial;
+ for(const player of named)from['player/'+player.id]=player.texture;
+ const names=[...new Set([...Object.keys(from),...Object.keys(over)])];
+ const src=path=>Object.hasOwn(over,path)?over[path]:L.pool[from[path]];
+ const cache=new Map();
+ const load=path=>{
+  if(!src(path))return Promise.resolve(null);
+  if(cache.has(path))return Promise.resolve(cache.get(path));
+  const uri=src(path);
+  if(!decodes.has(uri)){
+   const decode=C.loadImage(uri).then(im=>{
+    if(im.width>4096||im.height>16384||im.width*im.height>4194304)throw Error('贴图尺寸过大');
+    const strip=/^(?:block|item|particle)\//.test(path)&&im.height>im.width&&im.height%im.width===0;
+    let w=im.width,h=strip?im.width:im.height;
+    const factor=Math.min(1,256/w,256/h),out=C.canvas(w*factor,h*factor),g=out.getContext('2d');
+    g.imageSmoothingEnabled=false;
+    g.drawImage(im,0,0,w,h,0,0,out.width,out.height);
+    const px=C.readPixels(out);
+    return px;
+   });
+   decodes.set(uri,decode);
+  }
+  return decodes.get(uri).then(px=>{cache.set(path,px);return px});
+ };
+ return {version,custom,key,names,src,load,cache};
+}
+C.packPath=k=>aliases[k]||k;
+C.loadTexture=k=>active.load(C.packPath(k));
+C.tex=k=>active?.cache.get(C.packPath(k));
+C.texSrc=k=>active?.src(C.packPath(k));
+C.prepareItems=async keys=>{
+ await Promise.all([...new Set(keys)].filter(Boolean).map(async k=>{
+  await C.loadTexture(k);
+  if(k.endsWith('_spear'))await C.loadTexture(k+'_in_hand');
+  if(k==='item/spyglass')await C.loadTexture('item/spyglass_model');
+  if(k.startsWith('item/')&&k.endsWith('lantern'))await C.loadTexture(k.replace('item/','block/'));
+ }));
+};
+C.selectPack=async(version=L.defaultVersion,custom=null)=>{
+ const candidate=selectPack(version,custom);
+ const always=candidate.names.filter(n=>n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/'));
+ await Promise.all([...always,'block/grass_block_top','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ if(candidate.key!==serial)return false;
+ active=C.pack=candidate;
+ C.paletteItems=candidate.names.filter(n=>n.startsWith('item/')&&(!/_(\d\d|in_hand|pulling_\d|cast)$/.test(n)||/^(item\/(clock|compass|recovery_compass)_16)$/.test(n))&&!n.endsWith('_model')&&!n.endsWith('_overlay'));
+ if(candidate.src('entity/shield/shield_base_nopattern'))C.paletteItems.unshift('item/shield');
+ overlaid.clear();handTiles.clear();C.resetRigCache();C.resetCrowdCache?.();
+ const entries=await Promise.all([...new Set([...C.handBlocks,...C.platformBlocks])].map(async name=>{
+  const [side,up=side,down=up]=faces('mc:'+name);
+  const pieces=await Promise.all([side,up,down].map(k=>tile(k)));
+  if(!pieces[0])return;
+  const out=pieces.map(t=>{
+   const {p,w,h}=t||pieces[0],image=C.canvas(w,h);
+   image.getContext('2d').putImageData(new ImageData(p,w,h),0,0);
+   return {p,width:w,height:h,image};
+  });
+  return ['block/'+name,out];
+ }));
+ if(candidate.key!==serial)return false;
+ for(const entry of entries)if(entry)handTiles.set(...entry);
+ C.paletteItems.push(...[...handTiles.keys()].filter(k=>C.handBlocks.includes(k.slice(6))),...candidate.names.filter(n=>/^block\/(?:copper_|redstone_|soul_)?torch$/.test(n)));return true;
+};
+// Motifs are drawn in the rectangular front face's UV coordinates.
+// The gray rim, back and grip continue to come from the resource pack.
+function shieldArt(ctx,style,color){
+ ctx.fillStyle=color;
+ const rect=(x,y,w,h,alpha=1)=>{ctx.globalAlpha=alpha;ctx.fillRect(x+1,y+1,w,h)};
+ if(style==='crescent'){
+  for(const [x,y,w,h,t] of [[3,3,1,2,.72],[5,2,2,1,.43],[7,3,2,2,.76],[9,4,1,3,1],[10,6,1,10,.89],
+    [9,12,1,5,.65],[7,16,2,2,.76],[4,17,3,1,.42],[3,15,1,2,.76],[5,13,1,2,.24],[8,8,1,2,.43],[8,1,3,2,.33]])rect(x,y,w,h,t);
+ }else if(style==='bars'){
+  rect(3,2,1,9);rect(3,13,1,6);rect(5,2,1,5);rect(5,9,1,11);rect(7,2,1,16);rect(9,5,1,6);rect(9,13,1,7);
+ }else if(style==='squares'){
+  for(let j=0;j<7;j++)for(let i=0;i<6;i++)if((i+j)%2===1&&Math.hypot(i-2.5,j-3)<3.6)rect(i+3,j+7,1,1,.86);
+ }
+}
+C.shieldTexture=a=>{
+ const path='entity/shield/',basic=C.tex(path+'shield_base_nopattern');
+ if(!basic||(!a.shield&&(!a.shieldPattern||a.shieldPattern==='plain')))return basic;
+ const key=['shield',a.shield,a.shieldInk,a.shieldPattern,a.shieldText].join('/');
+ if(overlaid.has(key))return overlaid.get(key);
+ const motif=['crescent','bars','squares'].includes(a.shieldPattern);
+ const letters=a.shieldPattern==='text',size=letters?Math.max(256,basic.width):basic.width;
+ const canvas=C.canvas(size),g=canvas.getContext('2d');
+ const base=C.tex(path+'shield_base')||basic;
+ g.imageSmoothingEnabled=false;g.drawImage(base.image,0,0,size,size);
+ const layers=[['base',a.shield||'#9255ed']];
+ if(!letters&&!motif&&a.shieldPattern&&a.shieldPattern!=='plain')layers.push([a.shieldPattern,a.shieldInk||'#efefff']);
+ for(const [part,col] of layers){
+  const src=C.tex(path+part);if(!src)continue;
+  const tile=C.canvas(size),t=tile.getContext('2d');t.imageSmoothingEnabled=false;
+  t.drawImage(src.image,0,0,tile.width,tile.height);
+  t.globalCompositeOperation='multiply';t.fillStyle=col;t.fillRect(0,0,tile.width,tile.height);
+  t.globalCompositeOperation='destination-in';t.drawImage(src.image,0,0,tile.width,tile.height);
+  g.drawImage(tile,0,0);
+ }
+ if(motif){
+  g.save();g.scale(size/64,size/64);shieldArt(g,a.shieldPattern,a.shieldInk||'#f5efff');g.restore();
+ }
+ if(letters){
+  const text=String(a.shieldText??'MC').trim().toUpperCase().slice(0,3),font=C.tex('font/ascii');
+  const scale=size/64;
+  g.save();g.scale(scale,scale);g.translate(7,12);g.rotate(Math.PI/2);
+  g.fillStyle=a.shieldInk||'#ffffff';
+  const cell=Math.min(7,18/Math.max(1,text.length));
+  for(let j=0;j<text.length;j++){
+   const code=text.charCodeAt(j),x=(j-text.length*.5)*cell;
+   if(!font||code<32||code>126)continue;
+   const d=font.width/16;
+   for(let v=0;v<8;v++)for(let u=0;u<7;u++){
+    const px=Math.floor((code%16+(u+.5)/8)*d),py=Math.floor(((code>>4)+(v+.5)/8)*d);
+    if(font.p[(px+py*font.width)*4+3]>128)g.fillRect(x+(u+.45)*cell/7,v-3.5,cell*.18,1.08);
+   }
+  }
+  g.restore();
+ }
+ const out=C.readPixels(canvas);
+ if(overlaid.size>=96)overlaid.clear();overlaid.set(key,out);return out;
+};
+C.armorAtlas=(slot,mat,a,base)=>{
+ const src=base||C.tex(C.equipKey(slot,mat));if(!src)return null;
+ const layer=slot==='legs'?'humanoid_leggings':'humanoid';
+ const {trim,trimColor}=C.trimFor(a,slot);
+ const cacheKey=[layer,mat,trim,trimColor,mat==='leather'?a.metal:null,base?slot:null,base?a.metal:null].join('|');
+ if(overlaid.has(cacheKey))return overlaid.get(cacheKey);
+ const tint=C.tex(trims+layer+'/'+trim),palette=C.tex('trims/color_palettes/trim_palette');
+ const custom=/^#[0-9a-f]{6}$/i.test(trimColor);
+ const chosen=custom?null:C.trimPalette(trimColor,mat);
+ if(!tint&&mat!=='leather')return src;
+ const {width:w,height:h}=src,canvas=C.canvas(w,h),g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
+ g.drawImage(src.image,0,0);
+ if(mat==='leather'){
+  const t=g.getImageData(0,0,w,h),col=C.rgb(a.metal||'#985d37');
+  for(let i=0;i<t.data.length;i+=4)for(let j=0;j<3;j++)t.data[i+j]=t.data[i+j]*col[j]/187;
+  g.putImageData(t,0,0);
+  const top=C.tex(C.equipKey(slot,mat+'_overlay'));if(top)g.drawImage(top.image,0,0,w,h);
+ }
+ if(tint&&palette&&(chosen||custom)){
+  const t=C.readPixels(tint.image,w,h),pixels=t.p;
+  const map=new Map(),color=(a,i)=>(a[i]<<16)|(a[i+1]<<8)|a[i+2];
+  for(let i=0;i<palette.p.length;i+=4){
+   const tone=palette.p[i]/255;
+   if(custom){
+    const shade=tone>.63?C.mix(trimColor,'#ffffff',(tone-.63)*1.75):C.shade(trimColor,.24+tone*1.2);
+    map.set(color(palette.p,i),C.rgb(shade));
+   }else if(i<chosen.p.length)map.set(color(palette.p,i),chosen.p.slice(i,i+3));
+  }
+  for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){
+   const v=map.get(color(pixels,i));if(v)pixels.set(v,i);
+  }
+  t.image.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0);g.drawImage(t.image,0,0);
+ }
+ const entry=C.readPixels(canvas);if(overlaid.size>=96)overlaid.clear();
+ if(w<=256)overlaid.set(cacheKey,entry);
+ return entry;
+};
+C.fileString=blob=>new Promise((done,fail)=>{
+ const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>fail(Error('无法读取所选文件'));reader.readAsDataURL(blob);
+});
+C.packFromZip=async file=>{
+ const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/humanoid(?:_leggings)?|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii)\.png$/i;
+ const contents=await C.zipEntries(file,name=>match.test(name));
+ const assets=Object.create(null);
+ let total=0;
+ if(!contents.length)throw Error('资源包中找不到 assets/minecraft/textures 下的 Java 版贴图');
+ if(contents.length>5800)throw Error('贴图超过 5,800 项，请精简材质包');
+ for(const {name,read} of contents){
+  const key=name.match(match)[1].toLowerCase(),arr=await read();total+=arr.length;
+  if(arr.length>4194304||total>96*1024*1024)throw Error('材质包过大，请使用较小的贴图');
+  const d=new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
+  if(arr.length<24||d.getUint32(0)!==0x89504e47||d.getUint32(4)!==0x0d0a1a0a||d.getUint32(16)*d.getUint32(20)>4194304)throw Error('存在无效或过大的贴图 '+key);
+  assets[key]=await C.fileString(new Blob([arr],{type:'image/png'}));
+ }
+ return {name:file.name,assets};
+};
+
+const names={
+ marble:'quartz_block_side',slate:'deepslate_tiles',brick:'bricks',void:'obsidian',slab:'smooth_stone',
+ grass:'grass_block',pine:'spruce_leaves',leaves:'oak_leaves',willow:'jungle_leaves',oak:'oak_log',plank:'oak_planks',wood:'spruce_log',vine:'vine',redstone:'redstone_block',
+ water:'water_still',snow:'snow',blue:'blue_concrete',roof:'dark_prismarine',black:'black_concrete',lavender:'purpur_block',magenta:'magenta_concrete',red:'red_concrete',coral:'orange_terracotta',pink:'pink_wool',white:'white_concrete',yellow:'yellow_concrete',blueice:'blue_ice',
+ copper:'cut_copper',gold:'gold_block',amethyst:'amethyst_block',purple:'purple_concrete',nether:'netherrack',emerald:'emerald_block',teal:'warped_planks',lime:'lime_concrete',cyan:'cyan_concrete',quartz:'quartz_block',hay:'hay_block',
+ lamp:'glowstone',fire:'shroomlight',lava:'lava_still',sun:'ochre_froglight_side',light:'sea_lantern',gate:'white_concrete',aqua:'sea_lantern',magic:'nether_portal',rose:'redstone_block',moss:'moss_block',cherry:'cherry_leaves',iron:'iron_block'
+};
+const variants={grass_block:['grass_block_side','grass_block_top','dirt'],snow_block:['snow'],water:['water_still'],lava:['lava_still'],bubble_column:['water_still'],dirt_path:['dirt_path_side','dirt_path_top','dirt'],sandstone:['sandstone','sandstone_top','sandstone_bottom'],podzol:['podzol_side','podzol_top','dirt'],glass_pane:['glass'],bricks:['bricks'],crafting_table:['crafting_table_front','crafting_table_top','oak_planks'],bookshelf:['bookshelf','oak_planks'],mycelium:['mycelium_side','mycelium_top','dirt'],tnt:['tnt_side','tnt_top','tnt_bottom'],furnace:['furnace_front','furnace_top'],barrel:['barrel_side','barrel_top','barrel_bottom']};
+// Crossed quads and ground decals are transparent shapes. Applying a
+// texture to the six faces of a cube produces floating duplicate petals.
+C.plantModel=key=>{
+ const name=key?.startsWith('mc:')?key.slice(3):'';
+ if(/^(?:pink_petals|wildflowers|leaf_litter|lily_pad)$/.test(name))return 2;
+ return /^(?:poppy|dandelion|golden_dandelion|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower|cactus_flower|\w+_eyeblossom|bush|dead_bush|firefly_bush|short_grass|(?:short|tall)_dry_grass|fern|(?:brown|red)_mushroom|\w+_sapling|(?:sunflower|tall_grass|rose_bush|peony|lilac|large_fern|pitcher_plant)_(?:top|bottom)|(?:wheat|beetroots|carrots|potatoes|sweet_berry_bush)_stage\d)$/.test(name)?1:0;
+};
+const tints={short_grass:'#91bd59',tall_grass_top:'#91bd59',tall_grass_bottom:'#91bd59',fern:'#83b956',large_fern_top:'#83b956',large_fern_bottom:'#83b956',lily_pad:'#57913d',grass_block_top:'#91bd59',grass_block_side_overlay:'#91bd59',oak_leaves:'#80b448',spruce_leaves:'#66966b',birch_leaves:'#96bb68',dark_oak_leaves:'#73a33f',jungle_leaves:'#5fb240',mangrove_leaves:'#92b745',vine:'#7aa941',water_still:'#508ceb',water_flow:'#508ceb'};
+const has=name=>!!C.texSrc('block/'+name);
+function faces(id){
+ const name=id.startsWith('mc:')?id.slice(3):names[id]||id;
+ if(Object.hasOwn(variants,name))return variants[name];
+ const side=has(name+'_side')?name+'_side':name,top=has(name+'_top')?name+'_top':side;
+ return [side,top,has(name+'_bottom')?name+'_bottom':top];
+}
+C.blockName=name=>{
+ if(!/^[a-z0-9_]+$/.test(name))return null;
+ const candidates=[name];
+ if(/_(slab|stairs|wall|fence|fence_gate|button|pressure_plate)$/.test(name)){
+  const base=name.replace(/_(?:slab|stairs|wall|fence|fence_gate|button|pressure_plate)$/,'');
+  candidates.push(base,base+'s',base+'_planks');
+ }
+ if(name.endsWith('_wood'))candidates.push(name.replace(/_wood$/,'_log'));
+ if(name.endsWith('_stained_glass_pane'))candidates.push(name.slice(0,-5));
+ for(const key of candidates)if(Object.hasOwn(variants,key)||has(key)||has(key+'_side'))return 'mc:'+key;
+ return null;
+};
+async function tile(name){
+ const src=await C.loadTexture('block/'+name);
+ if(!src)return null;
+ const {width:w,height:h}=src;
+ const px=new Uint8ClampedArray(src.p),col=active.custom?.assets?.['block/'+name]&&tints[name]&&C.rgb(tints[name]);
+ for(let i=0;i<px.length;i+=4){
+  if(col)for(let a=0;a<3;a++)px[i+a]*=col[a]/255;
+  if(name.includes('glass')||name.includes('ice')||name.startsWith('water_')){
+   if(px[i+3]<40){px[i]=154;px[i+1]=202;px[i+2]=229}
+   px[i+3]=255;
+  }
+ }
+ if(name==='grass_block_side'){
+  const over=await tile('grass_block_side_overlay');
+  if(over)for(let i=0;i<w*h;i++){
+   const o=(Math.floor(Math.floor(i/w)*over.h/h)*over.w+Math.floor((i%w)*over.w/w))*4;
+   const a=over.p[o+3]/255;
+   for(let ch=0;ch<3;ch++)px[i*4+ch]=px[i*4+ch]*(1-a)+over.p[o+ch]*a;
+  }
+ }
+ return {p:px,w,h};
+}
+// A small set of sub-block boxes handles common Java building shapes.
+// Geometry uses the same axes as the voxel grid. Pairs are min/max corners.
+function blockBoxes(code){
+ const a=[],box=(...args)=>a.push(args.map(v=>v/16));
+ const slab=(ya,yb)=>box(0,ya,0,16,yb,16);
+ const slabEdge=(d,start,end,ya,yb,w=16)=>{
+  const lo=8-w/2,hi=8+w/2;
+  if(d===0)box(lo,ya,start,hi,yb,end);
+  else if(d===1)box(16-end,ya,lo,16-start,yb,hi);
+  else if(d===2)box(lo,ya,16-end,hi,yb,16-start);
+  else box(start,ya,lo,end,yb,hi);
+ };
+ const i=parseInt(code.match(/[0-9]+/)?.[0]||0);
+ if(code==='lower')slab(0,8);
+ else if(code==='upper')slab(8,16);
+ else if(code==='lid')slab(13,16);
+ else if(code==='mat')slab(0,2);
+ else if(code.startsWith('stair')){
+  slab(i<4?0:8,i<4?8:16);slabEdge(i%4,0,8,i<4?8:0,i<4?16:8);
+ }else if(code.startsWith('door'))slabEdge((i+2)%4,0,3,0,16);
+ else if(code.startsWith('torch'))slabEdge((i+2)%4,i===4?7:12,i===4?9:14,i===4?0:3,i===4?10:13,2);
+ else if(code==='lamp')box(5,0,5,11,9,11);
+ else if(code==='hanging')box(5,6,5,11,15,11);
+ else if(code==='chain')box(7,0,7,9,16,9);
+ else{
+  const thin=code.startsWith('pane'),wall=code.startsWith('wall'),r=thin?1:wall?4:2;
+  box(8-r,0,8-r,8+r,16,8+r);
+  for(let d=0;d<4;d++)if(i&(1<<d)){
+   if(thin||wall)slabEdge(d,0,8,0,thin?16:14,thin?2:6);
+   else {slabEdge(d,0,8,6,9,2);slabEdge(d,0,8,12,15,2)}
+  }
+ }
+ return a;
+}
+C.prepareVolume=async V=>{
+ const selected=active.key;if(V.packKey===selected)return V;
+ if(!V.canopy){
+  const stride=V.width*V.depth,heights=new Uint16Array(stride);
+  for(let i=0;i<stride;i++)for(let j=V.height-1;j>=0;j--)if(V.cells[i+j*stride]){heights[i]=j+1;break}
+  V.canopy=heights;
+ }
+ const models=new Uint8Array(V.palette.length),geometry=[];
+ const tiles=new Map(),get=name=>{if(!tiles.has(name))tiles.set(name,tile(name));return tiles.get(name)};
+ const tex=[];
+ await Promise.all(Object.entries(V.ids).map(async([key,i])=>{
+  const [base,shape]=key.split('@');
+  const [a,b=a,c=b]=faces(base),three=await Promise.all([a,b,c].map(get));
+  if(three[0])tex[i]=three.map(t=>t||three[0]);
+  if(shape){models[i]=3;geometry[i]=blockBoxes(shape)}else if(three[0])models[i]=C.plantModel(base);
+ }));
+ if(active.key!==selected)return C.prepareVolume(V);
+ V.tex=tex;V.models=models;V.geometry=geometry;V.packKey=selected;
+ return V;
+};
+})();

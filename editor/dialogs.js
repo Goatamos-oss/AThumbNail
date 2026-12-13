@@ -1,0 +1,345 @@
+(() => {
+'use strict';
+const C=window.CoverStudio,A=C.app,{$,icon,esc,btn,option,search,thumb,note,line,section,card}=A;
+let timer,pickerRole='',itemMax=64;
+const cleanText=(value,limit=52)=>value.replace(/[<>]/g,'').trim().slice(0,limit);
+A.toast=(message,warn=false)=>{
+ clearTimeout(timer);
+ const t=$('toast');
+ t.textContent=message;t.hidden=false;t.className=warn?'warn':'';
+ timer=setTimeout(()=>{t.hidden=true},warn?6200:2800);
+};
+A.warn=issue=>{
+ const msg=typeof issue==='string'?issue:issue.message||'操作没有完成，请重试';
+ if($('modal').open){
+  let note=$('dialog-error');
+  if(!note){note=document.createElement('p');note.id='dialog-error';note.className='error';note.role='alert';$('modal-body').append(note)}
+  note.textContent=msg;note.scrollIntoView({block:'nearest'});
+ }else A.toast(msg,true);
+};
+A.busy=message=>{
+ $('busy').textContent=message;$('busy').hidden=!message;
+ $('editor').inert=!!message;$('command').inert=!!message;$('host').inert=!!message;
+};
+A.modal=(title,body,buttons='',width=450)=>{
+ A.stopFinder();const m=$('modal');
+ m.style.width=width+'px';$('modal-name').textContent=title;$('modal-body').innerHTML=body;$('modal-body').scrollTop=0;
+ $('modal-actions').innerHTML=buttons;
+ if(!m.open)m.showModal();
+ A.previews(m);
+};
+A.close=()=>{A.stopFinder();$('modal').close();$('modal-body').replaceChildren();$('modal-actions').replaceChildren()};
+$('modal').addEventListener('cancel',e=>{e.preventDefault();A.close()});
+$('modal').addEventListener('click',e=>{if(e.target!==$('modal'))return;const r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)A.close()});
+A.pick=(accept,run,opts={})=>{
+ const input=$('file');input.value='';input.accept=accept;input.multiple=!!opts.multiple;input.webkitdirectory=!!opts.directory;
+ input.onchange=()=>{
+  const files=Array.from(input.files||[]);input.value='';
+  if(files.length)Promise.resolve().then(()=>run(files)).catch(A.warn);
+ };
+ input.click();
+};
+function itemPicker(key){
+ pickerRole=key;
+ A.modal(key==='right'?'右手持有':'左手持有',search('搜中文名或物品 ID，例如 钻石','', 'item-q')+
+  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
+ updateItems();$('item-q').focus();
+}
+function updateItems(){
+ const query=$('item-q').value.toLowerCase().trim(),fav=C.defaultItems.map(k=>'item/'+k);
+ const items=[...new Set([...fav.filter(k=>C.texSrc(k)||k==='item/shield'),...C.paletteItems])].filter(k=>(k+' '+C.resourceName(k)).toLowerCase().includes(query));
+ const current=A.actor()?.[pickerRole],wrapper=$('item-choice');
+ wrapper.innerHTML=section(query?'找到 '+items.length+' 件':'常用物品优先 · '+items.length+' 件')+
+  `<div class="tilegrid items">${items.slice(0,itemMax).map(k=>card('choose-item',k,thumb('item',k,64,64),C.resourceName(k),current===k)).join('')}</div>`+
+  (items.length>itemMax?btn('more-items','显示更多','down','','wide'):'');
+ A.previews(wrapper);
+}
+A.updateItemFilter=()=>{itemMax=64;updateItems()};
+function packDialog(){
+ const vers=Object.fromEntries(Object.keys(C.local.packs).map(k=>[k,k]));
+ const current=C.pack.version,extra=C.pack.custom;
+ A.modal('材质包',
+  section('内置材质')+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
+  `<div id="pack-info"></div>`+section('我的资源包')+
+  (extra?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
+  btn('import-pack','导入资源包 ZIP 或客户端 JAR','folder','','wide')+
+  `<div style="margin-top:12px">${note('会应用到方块取景、装备、物品和界面图标。自定义包缺少的贴图会沿用基础包。已生成的 PNG 不会随之变换材质。')}</div>`,
+  btn('close','取消')+btn('apply-pack',extra?'只用基础包':'应用材质包','check','','primary'),464);
+ const info=$('pack-info');
+ const refresh=()=>{
+  const pack=C.local.packs[$('version').value]||{},paths=Object.keys(pack);
+  info.innerHTML=section(paths.filter(n=>n.startsWith('block/')).length+' 张方块 · '+paths.filter(n=>n.startsWith('item/')).length+' 张物品')+
+   `<div class="swatches">${['grass_block_side','oak_log','stone_bricks','cherry_leaves','diamond_block','obsidian'].map(k=>`<img style="width:100%;image-rendering:pixelated;border-radius:4px" alt="${k}" src="${C.local.pool[pack['block/'+k]]||''}">`).join('')}</div>`;
+ };
+ $('version').onchange=refresh;refresh();
+}
+async function switchPack(version,custom=null){
+ A.close();A.busy('正在更新材质…');
+ const prev=C.pack,before=A.snapshot();
+ try{
+  await C.selectPack(version,custom);await C.prepareActors(A.s);
+  A.sceneThumbs.clear();
+  const b=A.s.background;
+  if(b.kind==='scene'){
+   const newImg=await A.rasterScene(b.scene,b.view);
+   await A.setBackground(newImg,{...b,kind:'scene'},true,before);
+  }else if(b.kind==='world'&&A.worldData&&A.worldData.file===b.file){
+   const {data}=A.worldData;
+   await C.prepareVolume(data.world);
+   const worker=C.makeRayWorker();
+   try{
+    const image=await worker.render(data.world,b.view.cam,b.view.width||1920,b.view.light);
+    const next=await A.setBackground(image,{...b},true,before);A.worldData.file=next.file;A.worldData.frames.add(next.file);
+   }finally{worker.stop()}
+  }else A.commitPack(before);
+  A.toast('材质已切换 · '+(custom?.name||version));
+ }catch(e){
+  await C.selectPack(prev.version,prev.custom);await C.prepareActors(A.s);throw e;
+ }finally{A.busy('')}
+}
+const saveButtons=(action,title='确认')=>btn('close','取消')+btn(action,title,'check','','primary');
+function chooseExport(){
+ const s=A.s,sel=A.selected(),formats={cover:'完整封面',background:'仅背景',people:'全部人物 · 透明 PNG'};
+ if(sel.kind==='actor')formats[sel.obj.id]='当前人物 · 透明 PNG';
+ if(sel.kind==='label')formats.label='当前元素 · 透明 PNG';
+ A.modal('导出封面',`<canvas class="export-check" id="out-check" width="640" height="360"></canvas>
+ <div class="ctrl"><span>导出内容</span><select id="out-type" aria-label="导出内容">${option(formats,'cover')}</select></div>
+ <div class="ctrl"><span>分辨率</span><select id="out-width" aria-label="分辨率">
+ <option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option><option value="3840">3840 × 2160</option></select></div>
+ <div class="ctrl"><span>文件格式</span><select id="out-format" aria-label="图片格式"><option value="png">PNG · 无损</option><option value="jpeg">JPG · 较小</option></select></div>
+ <p class="caption" id="out-caption"></p>`,btn('close','取消')+btn('save-image','保存图片','download','','primary'),500);
+ function change(){
+  const part=$('out-type').value,label=part==='label',allow=['cover','background'].includes(part);
+  $('out-format').disabled=!allow;if(!allow)$('out-format').value='png';
+  $('out-width').parentElement.hidden=label;
+  const c=$('out-check'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+  if(label){
+   const img=C.labelPNG(sel.obj,525,{anchors:A.frame.anchors,light:s.light}),scale=Math.min(558/img.width,310/img.height);g.drawImage(img,(640-img.width*scale)/2,(360-img.height*scale)/2,img.width*scale,img.height*scale);
+  }else g.drawImage(C.exportCanvas(s,A.background,640,part),0,0);
+  $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
+ }
+ $('out-type').onchange=change;change();
+}
+async function saveImage(){
+ const type=$('out-type').value,w=+$('out-width').value,mime=$('out-format').value,s=A.s;
+ A.close();A.busy('正在导出图片…');
+ try{
+  await new Promise(done=>setTimeout(done,25));
+  if(type==='label')return exportLabel();
+  const c=C.exportCanvas(s,A.background,w,type);
+  const filename=C.filename(s.name).slice(0,50)+(type==='background'?'-背景':type==='cover'?'':'-人物')+'-'+w+(mime==='jpeg'?'.jpg':'.png');
+  const blob=await C.toBlob(c,'image/'+mime,.96);C.download(blob,filename);A.toast('已生成 '+filename);
+ }finally{A.busy('')}
+}
+async function exportLabel(){
+ const layer=A.selected().obj;
+ C.download(await C.toBlob(C.labelPNG(layer,1280,{anchors:A.frame.anchors,light:A.s.light})),C.filename(C.byLabel[layer.id]?.name||'元素')+'.png');
+}
+function project(){
+ A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机草稿')+
+  note('调整会自动保存到当前浏览器。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
+  (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
+  btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
+}
+
+async function restore(data){
+ const before=A.snapshot();
+ A.close();A.busy('读取工程…');
+ try{
+  const project=await C.restore(data);
+  await A.replace(project,true,before);
+  if(data.customName&&!data.custom)A.toast('草稿使用了自定义材质，请重新导入 '+data.customName);
+  else A.toast('工程已打开，可继续编辑');
+ }catch(e){
+  if(C.pack.version!==before.pack.version||C.pack.custom!==before.pack.custom){
+   await C.selectPack(before.pack.version,before.pack.custom);await C.prepareActors(before.state);A.refresh();
+  }
+  throw e;
+ }finally{A.busy('')}
+}
+function skinFor(actor,key,player='',slim=C.detectSlim(C.images.get(key)),source=''){
+ if(!A.s.actors.includes(actor)){C.discardImage(key);return}
+ A.change(()=>{
+  Object.assign(actor,{skin:key,player,slim,outer:true});
+  const badge=A.s.labels.find(v=>v.bind===actor.id&&v.playerName);
+  if(player&&badge){badge.text=player;badge.width=C.clamp(player.length*43,177,452)}
+ });
+ const message='已将'+(player?' '+player+' ':'')+'皮肤套用到「'+actor.name+'」';
+ A.toast(source?message+' · '+source:message);
+ if(source&&$('player-status'))$('player-status').textContent=source+' · 已套用 '+player;
+}
+let lookup=null;
+A.cancelPlayer=()=>{
+ if(!lookup)return;
+ lookup.abort();lookup=null;
+ const query=$('player');
+ if(query){query.readOnly=false;query.nextElementSibling.textContent='获取';$('player-status').textContent='已取消查询'}
+};
+async function getPlayer(recent){
+ if(lookup){A.cancelPlayer();return}
+ const input=$('player'),actor=A.actor(),status=$('player-status');
+ if(!input||!actor)return;
+ const ctl=lookup=new AbortController();
+ input.readOnly=true;input.nextElementSibling.textContent='取消';
+ input.removeAttribute('aria-invalid');status.classList.remove('error');
+ const report=msg=>status.textContent=msg;
+ try{
+  const info=recent||await C.lookupPlayerSkin(input.value,ctl.signal,report);
+  if(ctl.signal.aborted)return;
+  const id=await C.registerImage(info.uri,'skin');
+  if(ctl.signal.aborted||A.actor()!==actor||!input.isConnected){C.discardImage(id);return}
+  const slim=info.slim??C.detectSlim(C.images.get(id));
+  lookup=null;
+  if(!recent&&!info.source.startsWith('本机'))C.rememberSkin(info,slim);
+  skinFor(actor,id,info.name,slim,info.source||'本机记录');
+ }catch(e){
+  if(ctl.signal.aborted)return;
+  status.classList.add('error');report(e.message);
+  input.setAttribute('aria-invalid','true');
+ }finally{
+  if(lookup===ctl)lookup=null;
+  if(input.isConnected){input.readOnly=false;input.nextElementSibling.textContent='获取'}
+ }
+}
+// Only consume user-initiated image paste/drop events. Text paste stays with the focused input.
+const pictures='image/png,image/jpeg,image/webp';
+async function usePicture(file,kind){
+ const actor=A.actor(),role=kind==='skin'&&!actor?'background':kind;
+ const id=await C.imageFile(file,role);
+ if(role==='skin')return skinFor(actor,id);
+ if(role==='label'){
+  A.addLabel({id:'file',file:id,x:640,y:356,width:404,angle:0,uid:C.uid(),visible:true,opacity:100,bind:'',color:'#ffffff',flip:false,behind:false});
+  return;
+ }
+ await A.setBackground(id,{kind:'image',name:cleanText(file.name||'粘贴的图片',100)});
+}
+let dropped=null;
+function clearDropped(){if(dropped){URL.revokeObjectURL(dropped.url);dropped=null}}
+$('modal').addEventListener('close',clearDropped);
+async function offerPicture(file){
+ if(!A.s||$('modal').open||!$('busy').hidden)return;
+ if(!file||!pictures.split(',').includes(file.type))throw Error('拖入 PNG、JPG 或 WebP。存档可从「换背景」里的「存档取景」打开。');
+ if(!file.size||file.size>=32*1024*1024)throw Error('文件为空或超过 32 MB');
+ const url=URL.createObjectURL(file);
+ let pic;
+ try{pic=await C.loadImage(url)}catch(e){URL.revokeObjectURL(url);throw e}
+ if($('modal').open||!$('busy').hidden){URL.revokeObjectURL(url);return}
+ const skin=A.actor()&&file.type==='image/png'&&pic.width<=1024&&pic.width%64===0&&(pic.width===pic.height||pic.width===pic.height*2);
+ const options=[['background','换背景','mountain'],['label','加为元素','sticker']];
+ if(skin)options.push(['skin','套到人物','user']);
+ const preferred=skin&&A.step==='actors'?'skin':A.step==='elements'?'label':'background';
+ dropped={url,file};
+ A.modal('要把这张图用在哪里？',`<img src="${url}" class="export-check" alt="导入的图片">`+section(pic.width+' × '+pic.height)+
+  line(...options.map(([k,n,i])=>btn('apply-drop',n,i,k,k===preferred?'primary':''))),'',476);
+}
+const dropZone=$('stage');
+document.addEventListener('dragover',e=>{
+ if(!e.dataTransfer.types.includes('Files'))return;
+ e.preventDefault();e.dataTransfer.dropEffect='copy';
+ if(!$('modal').open)dropZone.classList.add('drop-target');
+});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dropZone.classList.remove('drop-target')});
+document.addEventListener('drop',e=>{
+ dropZone.classList.remove('drop-target');
+ if(!e.dataTransfer.types.includes('Files'))return;
+ e.preventDefault();offerPicture(e.dataTransfer.files[0]).catch(A.warn);
+});
+document.addEventListener('paste',e=>{
+ if(e.target.closest('input,textarea,[contenteditable]')||$('modal').open)return;
+ const file=Array.from(e.clipboardData?.files||[]).find(f=>pictures.split(',').includes(f.type));
+ if(file){e.preventDefault();offerPicture(file).catch(A.warn)}
+});
+A.dialogActions={
+ close:A.close,project,export:chooseExport,'save-image':saveImage,
+ 'export-label':exportLabel,pack:packDialog,
+ 'apply-pack':()=>switchPack($('version').value),
+ 'import-pack':()=>{
+  const version=$('version').value||C.local.defaultVersion;
+  A.pick('.zip,.jar',async([file])=>{
+   A.close();A.busy('正在读取资源包…');
+   try{const incoming=await C.packFromZip(file);await switchPack(version,incoming)}finally{A.busy('')}
+  });
+ },
+ 'save-project':()=>{
+  const data=C.serialise(A.s,true),blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  if(blob.size>145*1024*1024)throw Error('工程过大，请精简导入素材或资源包后再试');
+  C.download(blob,C.filename(A.s.name).slice(0,55)+'.athumb');A.close();
+ },
+ 'open-project':()=>A.pick('.athumb,.cccover,.json',async([file])=>{
+  if(file.size>145*1024*1024)throw Error('单个工程不能超过 145 MB');
+  let data;try{data=JSON.parse(await file.text())}catch{throw Error('无法解析工程，请打开 .athumb 文件')}
+  await restore(data);
+ }),
+ draft:()=>restore(A.previous),
+ rename:()=>{
+  A.modal('重命名封面',`<input type="text" maxlength="52" id="doc-name" value="${esc(A.s.name)}" aria-label="封面名称">`,saveButtons('rename-ok','保存名称'),360);
+  $('doc-name').select();
+ },
+ 'rename-ok':()=>{const name=cleanText($('doc-name').value);if(!name)throw Error('请输入名称');A.close();A.change(()=>A.s.name=name)},
+ hand:key=>{itemMax=64;itemPicker(key)},
+ 'choose-item':async key=>{
+  const a=A.actor(),side=pickerRole;
+  await C.prepareItems([key]);A.hand=side;
+  A.close();A.change(()=>{if(a[side]!==key)C.equipHand(a,side,key)},false);
+ },
+ 'more-items':()=>{itemMax+=88;updateItems()},
+ 'import-item':key=>{
+  const side=key||A.hand||'right',a=A.actor();
+  A.pick('image/png',async([file])=>{const item=await C.imageFile(file,'item');A.hand=side;A.close();A.change(()=>{C.equipHand(a,side,item)},false)});
+ },
+ 'import-armor':()=>A.modal('导入盔甲材质',note('使用 Java 版 64×32 或等比 PNG。护腿使用第二层图。')+
+  section('应用部位')+`<select id="armor-slot" aria-label="应用部位">${option(C.gearSlots,'chest')}</select>`,saveButtons('armor-file','选择贴图')),
+ 'armor-file':()=>{
+  const slot=$('armor-slot').value,a=A.actor();
+  A.pick('image/png',async([file])=>{const id=await C.imageFile(file,'armor');A.close();A.change(()=>a.armor[slot]=id)});
+ },
+ 'army-upload':()=>A.pick('image/png',async files=>{
+  if(files.length>24)throw Error('一次最多导入 24 张队员皮肤');
+  const skins=[];
+  try{
+   for(const file of files)skins.push(await C.imageFile(file,'skin'));
+  }catch(e){for(const id of skins)C.removeImage(id);throw e}
+  if(!skins.length)return;
+  A.change(()=>{
+   const g=A.s.army;
+   g.customSkins=[...skins,...g.customSkins||[]].slice(0,24);
+   g.skins=skins;g.skin=skins[0];g.show=true;
+  });
+ },{multiple:true}),
+ 'upload-skin':()=>{
+  const actor=A.actor();if(!actor)return;
+  A.pick('image/png',async([file])=>skinFor(actor,await C.imageFile(file,'skin')));
+ },
+ player:()=>getPlayer(),
+ 'recent-skin':index=>{A.cancelPlayer();const skin=C.recentSkins[index];if(skin)return getPlayer(skin)},
+ 'clear-skins':async()=>{
+  A.cancelPlayer();const saved=C.rememberSkin(null);A.choices();
+  A.toast(await saved?'已清空本机查询记录，画面中的皮肤保留':'仅清空了本次使用记录，本机存储不可用');
+ },
+ 'preview-skin':()=>{
+  const a=A.actor();
+  const raw={...C.blankActor(),skin:a.skin,slim:a.slim,outer:a.outer,pose:'calm',yaw:338};
+  A.modal((a.player||a.name)+' · 皮肤预览','<div class="skin-pair"><canvas id="see-skin" width="270" height="430" aria-label="正面"></canvas><canvas id="skin-back" width="270" height="430" aria-label="背面"></canvas></div>'+note('预览暂时隐藏装备。关闭后，封面里的盔甲、手持物和动作都会保留。'),btn('close','完成'));
+  C.actorThumb($('see-skin').getContext('2d'),raw,428);
+  C.actorThumb($('skin-back').getContext('2d'),{...raw,yaw:158},428);
+ },
+ image:()=>A.pick(pictures,([file])=>usePicture(file,'background')),
+ 'image-label':()=>A.pick(pictures,([file])=>usePicture(file,'label')),
+ 'apply-drop':async role=>{
+  if(!dropped)return;
+  const file=dropped.file;A.close();A.busy('正在导入图片…');
+  try{await usePicture(file,role)}finally{A.busy('')}
+ },
+ place:()=>{
+  const p=C.plateByRef[A.s.background.ref];if(!p)return;
+  A.modal('选择脚底位置',note(p.hint)+`<div style="position:relative;margin-top:14px"><img src="${A.photoPath(p)}" style="width:100%;display:block;border-radius:7px" alt="${p.name}">${p.stands.map(([x,y],i)=>`<button class="primary" data-action="put" data-val="${i}" style="position:absolute;left:${x/12.8}%;top:${y/7.2}%;transform:translate(-50%,-84%);border-radius:50%;width:32px;height:32px">${i+1}</button>`).join('')}</div>`,btn('close','取消'),648);
+ },
+ help:()=>A.modal('AThumbNail · 免费测试版',
+  section('选模板')+note('在左侧点分类，选一张封面。从底部选择要改的图层。点「初始模板」能对照修改前后的画面。')+
+  section('换背景')+note('选择内置建筑重新取景，或导入存档、蓝图和自己的图片。替换背景会保留已有的图层位置。')+
+  section('人物和装备')+note('上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。')+
+  section('调光与导出')+note('选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。')+
+  note('AThumbNail 是独立开源项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),
+  btn('credits','素材与许可','info')+btn('close','继续制作','','','primary'),480)
+};
+})();

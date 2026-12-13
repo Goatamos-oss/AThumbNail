@@ -1,0 +1,253 @@
+// Single-file Windows host. Only the Microsoft WebView2 loader is written to
+// the per-user app folder. The local web origin is served from the EXE itself.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+[assembly: AssemblyTitle("AThumbNail · 视频封面（测试版）")]
+[assembly: AssemblyProduct("AThumbNail")]
+[assembly: AssemblyCompany("AThumbNail")]
+[assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
+
+internal static class Program {
+    internal const string Title = "AThumbNail · 视频封面（测试版）";
+    internal static readonly string Home = Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData), "AThumbNail");
+    internal static Stream Resource(string name) {
+        return typeof(Program).Assembly.GetManifestResourceStream(name);
+    }
+    private static byte[] Bytes(string name) {
+        using (Stream src = Resource(name))
+        using (var dest = new MemoryStream()) {
+            src.CopyTo(dest);
+            return dest.ToArray();
+        }
+    }
+    private static Assembly Resolve(object sender, ResolveEventArgs args) {
+        var name = new AssemblyName(args.Name).Name;
+        if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.WinForms") return null;
+        return Assembly.Load(Bytes(name + ".dll"));
+    }
+    private static string Hash(byte[] bytes) {
+        using (var hash = SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "");
+    }
+    private static string Loader() {
+        byte[] loader = Bytes("WebView2Loader.dll");
+        var hash = Hash(loader);
+        string dir = Path.Combine(Home, "Runtime", hash.Substring(0, 16));
+        Directory.CreateDirectory(dir);
+        string file = Path.Combine(dir, "WebView2Loader.dll");
+        if (!File.Exists(file) || Hash(File.ReadAllBytes(file)) != hash) File.WriteAllBytes(file, loader);
+        if (Hash(File.ReadAllBytes(file)) != hash) throw new InvalidDataException("WebView2 组件校验失败");
+        string license = Path.Combine(dir, "WebView2-LICENSE.txt");
+        if (!File.Exists(license)) File.WriteAllBytes(license, Bytes("WebView2-LICENSE.txt"));
+        return dir;
+    }
+    [STAThread]
+    private static void Main() {
+        AppDomain.CurrentDomain.AssemblyResolve += Resolve;
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        bool first;
+        using (var single = new Mutex(true, @"Local\AThumbNail.Standalone", out first)) {
+            if (!first) {
+                MessageBox.Show("视频封面已经打开，请切换到原窗口继续编辑。", Title);
+                return;
+            }
+            try { Run(Loader()); }
+            catch (Exception error) { MessageBox.Show("启动失败，请检查本机文件和可用空间。\n" + error.Message, Title); }
+        }
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Run(string folder) {
+        CoreWebView2Environment.SetLoaderDllFolderPath(folder);
+        using (var files = new ZipArchive(Resource("editor.zip"), ZipArchiveMode.Read)) {
+            Library.Files = files;
+            using (var root = new Window(Library.Home)) Application.Run(root);
+        }
+    }
+}
+
+internal static class Library {
+    internal const string Origin = "https://editor.athumbnail.invalid";
+    internal const string Home = Origin + "/editor/index.html";
+    internal static ZipArchive Files;
+    static readonly Dictionary<string, string> ContentTypes = new Dictionary<string, string> {
+        { ".js", "text/javascript; charset=utf-8" }, { ".css", "text/css; charset=utf-8" },
+        { ".html", "text/html; charset=utf-8" }, { ".svg", "image/svg+xml" },
+        { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".webp", "image/webp" },
+        { ".json", "application/json; charset=utf-8" }, { ".csv", "text/csv; charset=utf-8" },
+        { ".txt", "text/plain; charset=utf-8" }, { ".md", "text/plain; charset=utf-8" },
+        { ".zip", "application/zip" }, { ".nbt", "application/octet-stream" }, { ".litematic", "application/octet-stream" }
+    };
+    internal static void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs args) {
+        var env = ((CoreWebView2)sender).Environment;
+        var uri = new Uri(args.Request.Uri);
+        string filename = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+        var file = Files.GetEntry(filename);
+        if (file == null && filename == "favicon.ico") file = Files.GetEntry("editor/icon.svg");
+        if (file == null || args.Request.Method != "GET") {
+            args.Response = env.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        string type;
+        if (!ContentTypes.TryGetValue(Path.GetExtension(file.Name).ToLowerInvariant(), out type)) type = "application/octet-stream";
+        // WebView reads the response after this handler returns. Give every
+        // request its own seekable stream independent of the zip cursor.
+        var stream = new MemoryStream((int)file.Length);
+        using (Stream entry = file.Open()) entry.CopyTo(stream);
+        stream.Position = 0;
+        args.Response = env.CreateWebResourceResponse(stream, 200, "OK",
+            "Content-Type: " + type + "\r\nContent-Length: " + stream.Length +
+            "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+    }
+}
+
+internal sealed class Window : Form {
+    readonly WebView2 view;
+    readonly string initial;
+    static CoreWebView2Environment environment;
+    static string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+    bool closing, allowClose;
+    TaskCompletionSource<bool> flushed;
+
+    internal Window(string initialUrl) {
+        initial = initialUrl;
+        Text = Program.Title;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(16, 17, 20);
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        MinimumSize = new Size(720, 520);
+        Size = new Size(Math.Min(1600, area.Width), Math.Min(1000, area.Height));
+        if (area.Width <= 1680) WindowState = FormWindowState.Maximized;
+        view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
+        Controls.Add(view);
+        Shown += Start;
+        FormClosing += CloseEditor;
+    }
+    async void Start(object sender, EventArgs e) {
+        try {
+            if (environment == null) environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Home, "Profile"));
+            await view.EnsureCoreWebView2Async(environment);
+            if (IsDisposed) return;
+            CoreWebView2 core = view.CoreWebView2;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.IsSwipeNavigationEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
+            core.AddWebResourceRequestedFilter(Library.Origin + "/*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += Library.Serve;
+            core.DocumentTitleChanged += delegate {
+                if (!String.IsNullOrWhiteSpace(core.DocumentTitle)) Text = core.DocumentTitle;
+            };
+            core.DownloadStarting += Save;
+            core.NewWindowRequested += delegate(object o, CoreWebView2NewWindowRequestedEventArgs a) {
+                a.Handled = true;
+                if (a.IsUserInitiated) Route(a.Uri);
+            };
+            core.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs a) {
+                if (!a.Uri.StartsWith(Library.Home, StringComparison.Ordinal)) {
+                    a.Cancel = true;
+                    if (a.IsUserInitiated) Route(a.Uri);
+                }
+            };
+            core.WebMessageReceived += delegate(object o, CoreWebView2WebMessageReceivedEventArgs a) {
+                if (flushed == null || !a.Source.StartsWith(Library.Home, StringComparison.Ordinal)) return;
+                if (a.WebMessageAsJson == "\"cover:saved\"") flushed.TrySetResult(true);
+                if (a.WebMessageAsJson == "\"cover:failed\"") flushed.TrySetResult(false);
+            };
+            core.Navigate(initial);
+        } catch (WebView2RuntimeNotFoundException) {
+            if (MessageBox.Show("此电脑缺少 Microsoft Edge WebView2 运行时。打开微软官方下载页？", Program.Title,
+                    MessageBoxButtons.YesNo) == DialogResult.Yes)
+                OpenLink("https://developer.microsoft.com/microsoft-edge/webview2/");
+            allowClose = true; Close();
+        } catch (Exception error) {
+            MessageBox.Show("编辑器未能启动。\n" + error.Message, Program.Title);
+            allowClose = true; Close();
+        }
+    }
+    void OpenLink(string url) {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception error) { MessageBox.Show(error.Message, Program.Title); }
+    }
+    void Route(string url) {
+        Uri uri;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+        if (!url.StartsWith(Library.Origin + "/", StringComparison.Ordinal) && String.IsNullOrEmpty(uri.UserInfo))
+            BeginInvoke(new Action(delegate { OpenLink(uri.AbsoluteUri); }));
+    }
+    void Save(object sender, CoreWebView2DownloadStartingEventArgs args) {
+        var deferral = args.GetDeferral();
+        args.Handled = true;
+        BeginInvoke(new Action(delegate {
+            try {
+                using (var dialog = new SaveFileDialog()) {
+                    string filename = Path.GetFileName(args.ResultFilePath);
+                    string extension = Path.GetExtension(filename).ToLowerInvariant();
+                    if (extension == ".exe" && !Regex.IsMatch(filename, @"^AThumbNail-[0-9]+\.[0-9]+\.[0-9]+-win-x64\.exe$")) { args.Cancel = true; return; }
+                    if (!Regex.IsMatch(extension, @"^\.(athumb|cccover|jpg|jpeg|png|webp|zip|json|csv|litematic|nbt|exe)$")) {
+                        args.Cancel = true;
+                        MessageBox.Show("请在视频封面中选择支持的导出格式。", Program.Title);
+                        return;
+                    }
+                    dialog.Title = extension == ".athumb" ? "保存封面工程" : "保存到电脑";
+                    dialog.FileName = filename;
+                    dialog.InitialDirectory = lastFolder;
+                    dialog.Filter = extension.Substring(1).ToUpperInvariant() + " (*" + extension + ")|*" + extension;
+                    dialog.DefaultExt = extension.TrimStart('.');
+                    dialog.RestoreDirectory = true;
+                    if (dialog.ShowDialog(this) != DialogResult.OK) { args.Cancel = true; return; }
+                    args.ResultFilePath = dialog.FileName;
+                    lastFolder = Path.GetDirectoryName(dialog.FileName);
+                    var transfer = args.DownloadOperation;
+                    transfer.StateChanged += delegate {
+                        if (transfer.State == CoreWebView2DownloadState.Interrupted && !IsDisposed)
+                            BeginInvoke(new Action(delegate { MessageBox.Show("保存中断，请检查目标文件夹和可用空间后重试。", Program.Title); }));
+                    };
+                }
+            } catch (Exception error) {
+                args.Cancel = true; MessageBox.Show("保存失败。\n" + error.Message, Program.Title);
+            } finally { deferral.Complete(); }
+        }));
+    }
+    async void CloseEditor(object sender, FormClosingEventArgs e) {
+        if (allowClose || view.CoreWebView2 == null) return;
+        e.Cancel = true;
+        if (closing) return;
+        closing = true;
+        bool ok = false;
+        try {
+            flushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await view.CoreWebView2.ExecuteScriptAsync(
+                "Promise.resolve().then(()=>window.CoverStudio?.app?.flushDraft?.())" +
+                ".then(()=>chrome.webview.postMessage('cover:saved'),()=>chrome.webview.postMessage('cover:failed'));void 0");
+            ok = await Task.WhenAny(flushed.Task, Task.Delay(5000)) == flushed.Task && flushed.Task.Result;
+        } catch (Exception) { /* The renderer may already have stopped. */ }
+        flushed = null;
+        if (!ok && MessageBox.Show(this, "无法确认草稿已保存。仍然退出吗？选择“否”可返回并手动保存工程。", Program.Title,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) {
+            closing = false; return;
+        }
+        allowClose = true;
+        BeginInvoke(new Action(Close));
+    }
+}

@@ -1,0 +1,11 @@
+/dist/
+/node_modules/
+/test-results/
+*.tmp
+*.athumb
+*.cccover
+*.exe
+*.log
+*.zip
+.env*
+.DS_Store

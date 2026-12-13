@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.litematic binary
+*.nbt binary
+editor/assets/*.js -diff
+editor/vendor/*.js -diff

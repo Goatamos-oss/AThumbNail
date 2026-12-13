@@ -1,0 +1,608 @@
+(() => {
+'use strict';
+const C=window.CoverStudio;
+const paths={
+ film:'M3 3h18v18H3zM7 3v18M17 3v18M3 8h4m10 0h4M3 16h4m10 0h4M7 12h10',
+ user:'M15.8 7.5a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 1 1 7.6 0M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2',
+ users:'M13 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4q6 3 0 6m3 4q3 1 3 5',
+ paint:'m3 12 9-9 9 9-9 9zM4 12h16M3 3l6 6m12 7q-4 5 0 5t0-5',
+ box:'m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10',
+ image:'M4 4h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1V5q0-1 1-1M3 16l5-5 5 5 3-3 5 5M17 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+ library:'M3 4h4v16H3zm7 0h3v16h-3zm5 1 3-1 4 15-3 1z',
+ info:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M12 11v5m0-9v.5',
+ folder:'M3 6h6l2 2h10v11H3zM3 11h18',
+ undo:'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12',
+ redo:'m15 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12',
+ save:'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7',
+ export:'M12 16V3M7 8l5-5 5 5M4 14v6h16v-6',
+ download:'M12 3v13M7 11l5 5 5-5M4 16v5h16v-5',
+ down:'m6 9 6 6 6-6',next:'m9 6 6 6-6 6',back:'m15 6-6 6 6 6',
+ grip:'M7 4h1v1H7zM15 4h1v1h-1zM7 11h1v1H7zM15 11h1v1h-1zM7 18h1v1H7zM15 18h1v1h-1z',
+ screen:'M3 4h18v13H3zM8 21h8m-4-4v4',
+ split:'M12 2v20M8 5H3v14h5m8 0h5V5h-5',phone:'M6 2h12v20H6zM11 19h2',
+ mirror:'M12 2v3m0 3v3m0 3v3m0 3v2M9 5 2 18h7zM15 5l7 13h-7z',
+ grid:'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+ swap:'M3 8h17l-4-4M21 16H4l4 4',
+ feet:'M4 11V7a3 3 0 1 1 6 0v6H4zM4 16h6v2a3 3 0 0 1-6 0zM14 9V5a3 3 0 1 1 6 0v6h-6zM14 14h6v2a3 3 0 0 1-6 0z',
+ mountain:'m2 19 6-12 5 9 4-6 5 9zM17 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ minus:'M5 12h14',plus:'M5 12h14M12 5v14',maximize:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6',
+ layers:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
+ close:'M5 5l14 14M19 5 5 19',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+ templates:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ sticker:'M15 21H6q-3 0-3-3V6q0-3 3-3h12q3 0 3 3v9zM15 21v-6h6M8 8v1m7-1v1m-7 3q2 2 4 1',
+ eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ hide:'M3 3l18 18M5 8l-3 4q7 10 15 6M9 5q7-2 13 7l-2 3',
+ camera:'M3 6h6l2-3h4l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ tune:'M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11M8 4h4v4H8zm7 6h4v4h-4zm-9 6h4v4H6z',
+ copy:'M8 8h13v13H8zM4 16H3V3h13v1',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ check:'M4 13l5 5L20 6',start:'M4 12h16m-6-6 6 6-6 6',move:'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3',
+ focus:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
+};
+const icon=k=>paths[k]?`<svg aria-hidden="true" viewBox="0 0 24 24" class="svg"><path d="${paths[k]}"/></svg>`:'';
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const btn=(action,name,ic='',val='',cls='',title='')=>`<button type="button" data-action="${action}" data-val="${esc(val)}" class="${cls}" ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${icon(ic)}${esc(name)}</button>`;
+const act=(action,ic,title,val='')=>btn(action,'',ic,val,'icon',title);
+const bar=(action,arr,key)=>`<div class="bar">${arr.map(([k,txt,ic])=>`<button data-action="${action}" data-val="${esc(k)}" aria-pressed="${k===key}">${icon(ic)}${esc(txt)}</button>`).join('')}</div>`;
+const option=(list,key)=>Object.entries(list).map(([k,v])=>`<option value="${esc(k)}" ${String(key)===k?'selected':''}>${esc(v)}</option>`).join('');
+const choose=(caption,options,val,what)=>`<select aria-label="${esc(caption)}" data-list="${what}">${option(options,val)}</select>`;
+const note=txt=>`<p class="caption">${esc(txt)}</p>`;
+const line=(...children)=>`<div class="line">${children.join('')}</div>`;
+const mirrorButton=(a,action='mirror')=>`<button type="button" data-action="${action}" aria-pressed="${!!a.mirror}" aria-keyshortcuts="M" title="左右镜像 (M)">${icon('mirror')}${a.mirror?'还原镜像':'左右镜像'}</button>`;
+const section=(name,extra='')=>`<div class="section">${esc(name)}<span class="fill"></span>${extra}</div>`;
+const search=(hint,val,id='query')=>`<label class="search">${icon('search')}<input type="search" id="${id}" autocomplete="off" aria-label="${esc(hint)}" placeholder="${esc(hint)}" value="${esc(val)}"></label>`;
+const details=(name,content,open=true,ic='tune')=>`<details class="block" ${open?'open':''} data-id="${esc(name)}"><summary>${icon(ic)}${esc(name)}</summary>${content}</details>`;
+const blank=txt=>`<div class="empty">${esc(txt)}</div>`;
+const thumb=(type,id,w,h,label='')=>`<canvas data-preview="${type}" data-key="${esc(id)}" width="${w}" height="${h}" aria-label="${esc(label)}"></canvas>`;
+const card=(action,key,media,name,selected=false,cap='')=>`<button class="tile" data-action="${action}" data-val="${esc(key)}" title="${esc(name+(cap?' · '+cap:''))}" aria-pressed="${selected}">${media}<span class="cut">${esc(name)}</span>${cap?`<small>${esc(cap)}</small>`:''}</button>`;
+const steps=[['templates','选模板','templates'],['backgrounds','换背景','mountain'],['actors','人物','user'],['elements','加元素','sticker']];
+const A=C.app={$,esc,icon,btn,act,bar,option,choose,note,line,section,search,details,blank,thumb,card,steps,
+ step:'templates',right:'object',selection:'hero',currentActor:'hero',query:'',category:'',tab:'skin',hand:'right',trimPart:'all',armyTab:'shape',bgGroup:'plates',joint:'head',fx:'',effectType:'glow',sceneThumbs:new Map(),page:48};
+A.actor=()=>A.s.actors.find(a=>a.id===A.currentActor)||A.s.actors[0];
+A.selected=()=>{
+ const s=A.s;
+ if(A.selection==='bg')return {kind:'bg',obj:s.background,name:'背景'};
+ if(A.selection==='army')return {kind:'army',obj:s.army,name:'人群'};
+ const a=s.actors.find(a=>a.id===A.selection);if(a)return {kind:'actor',obj:a,name:a.name};
+ const label=s.labels.find(d=>d.uid===A.selection);if(label)return {kind:'label',obj:label,name:C.byLabel[label.id]?.name||'自定义元素'};
+ return {kind:'bg',obj:s.background,name:'背景'};
+};
+A.badge=()=>A.s.labels.find(v=>v.bind===A.actor()?.id&&v.playerName);
+A.scope=path=>{
+ const [type,...parts]=path.split('.');
+ const obj=({o:A.selected().obj,a:A.actor(),b:A.s.background,duel:A.s.duel,badge:A.badge(),g:A.s.army,l:A.s.light,f:A.s.fx.find(v=>v.uid===A.fx)})[type];
+ if(type==='joint'){
+  const a=A.actor(),key=parts[0];return [C.actorAngles(a)[key],parts[1]];
+ }
+ return [parts.slice(0,-1).reduce((src,k)=>src[k],obj),parts.at(-1)];
+};
+const read=path=>{const [obj,key]=A.scope(path);return obj?.[key]};
+const ctrl=(name,box)=>`<label class="ctrl"><span>${esc(name)}</span>${box}</label>`;
+const select=(name,key,options,fallback='',value=read(key)??fallback)=>ctrl(name,`<select data-field="${key}">${option(options,value)}</select>`);
+const toggle=(name,key)=>ctrl(name,`<input type="checkbox" data-field="${key}" ${read(key)?'checked':''}>`);
+const color=(name,key,defaultColor='#ffffff')=>ctrl(name,`<input type="color" data-field="${key}" value="${esc(read(key)||defaultColor)}">`);
+const textField=(name,key,max=40)=>ctrl(name,`<input type="text" data-field="${key}" maxlength="${max}" value="${esc(read(key))}">`);
+const pct=(v,min,max)=>C.clamp((v-min)/(max-min))*100+'%';
+function range(name,key,min,max,v,step=1,slot='field'){
+ const attr=`min="${min}" max="${max}" step="${step}" value="${v}" data-${slot}="${key}" aria-label="${esc(name)}"`;
+ return `<div class="slide"><div class="row"><span>${esc(name)}</span><input type="number" ${attr}></div><input type="range" ${attr} style="--pct:${pct(v,min,max)}"></div>`;
+}
+const slide=(name,key,min,max,step=1)=>range(name,key,min,max,read(key)??min,step);
+A.range=range;A.pct=pct;
+A.synchronise=(el,val)=>{
+ const slide=el.closest('.slide');if(!slide)return;
+ for(const item of slide.querySelectorAll('input')){
+  if(item!==el)item.value=val;
+  if(item.type==='range')item.style.setProperty('--pct',pct(val,+item.min,+item.max));
+ }
+};
+A.photoPath=d=>C.local.photos[d.ref];
+const groupList=(arr,label)=>({'':label,...Object.fromEntries([...new Set(arr.map(d=>d.group))].map(k=>[k,k]))});
+const img=(url,alt)=>`<img loading="lazy" src="${esc(url)}" alt="${esc(alt)}" draggable="false">`;
+const poseGroups=groupList(C.poses,'全部动作'),poses=Object.fromEntries(C.poses.map(p=>[p.id,p.name]));
+const armors={none:'不穿',...C.armors,tint:'自定义色'};
+const gearOptions={none:'空手',...Object.fromEntries(C.defaultItems.map(key=>['item/'+key,C.resourceName('item/'+key)]))};
+const skinList=Object.fromEntries(C.skinStyles.map(v=>[v.id,v.name]));
+const match=(d,q)=>!q||[d.id,d.ref,d.name,d.group,d.creator,d.area,d.path,d.keywords].join(' ').toLowerCase().includes(q);
+const groupTiles=(tiles,three=false)=>`<div class="tilegrid ${three?'three':''}">${tiles.join('')}</div>`;
+A.groupTiles=groupTiles;A.poses=poses;A.gearOptions=gearOptions;
+
+function trimLibrary(a){
+ const slot=A.trimPart,all=slot==='all',part=all?a:a.trims[slot];
+ const current=C.trimFor(a,slot);
+ const mixed=k=>all&&Object.keys(a.trims).some(id=>a.armor[id]!=='none'&&C.trimFor(a,id)[k]!==a[k]);
+ const uniform=!mixed('trimColor'),custom=current.trimColor.startsWith('#');
+ const name=uniform?(C.trimColors[current.trimColor]||current.trimColor.toUpperCase()):'混搭';
+ const caption=part.trimColor==='inherit'?'跟随整套 · '+name:name;
+ const key=all?'a.trimColor':'a.trims.'+slot+'.trimColor';
+ const reset=!all&&(part.trimColor!=='inherit'||part.trim!=='inherit')?btn('trim-follow','跟随整套','undo','','flat'):'';
+ const worn=[...new Set(Object.values(a.armor).filter(v=>v!=='none'))];
+ const armor=all?(worn.length===1?worn[0]:null):a.armor[slot];
+ const choices=Object.entries(C.trimColors).map(([id,title])=>{
+  const src=C.texSrc('item/'+C.trimItems[id]),palette=C.trimPalette(id,armor);
+  const swatch=palette?'rgb('+palette.p.slice(4,7).join(',')+')':'#9098ab';
+  const pic=src?img(src,''):'<i style="background:'+swatch+'"></i>';
+  return `<button type="button" data-action="trim-material" data-val="${id}" aria-pressed="${uniform&&current.trimColor===id}" title="${title}" style="--tone:${swatch}">${pic}<span>${title}</span></button>`;
+ }).join('');
+ const picker=`<label class="trim-tint ${uniform&&custom?'active':''}" title="自选纹饰颜色"><input type="color" data-field="${key}" aria-label="自选纹饰颜色" value="${custom?esc(current.trimColor):'#eb6faf'}"><i></i>自选色</label>`;
+ const patterned=!mixed('trim');
+ const active=patterned?C.trimStyles[current.trim]:'混搭';
+ return '<div class="trim-slot">应用到'+choose('纹饰部位',{all:'整套盔甲',...C.gearSlots},slot,'trim-part')+reset+'</div>'+
+  section('纹饰材质','<b class="trim-current">'+esc(caption)+'</b>')+
+  '<div class="trim-materials" role="group" aria-label="纹饰材质">'+choices+picker+'</div>'+
+  (!C.tex('trims/color_palettes/trim_palette')?note('请先在材质包中导入带盔甲纹饰的 Java 版贴图。'):
+  !worn.length||armor==='none'?note('选择材质或花纹时会试穿钻石盔甲。'):'')+
+  section('纹饰花纹','<b class="trim-current">'+esc(active)+'</b>')+
+  groupTiles(Object.entries(C.trimStyles).map(([id,name])=>card('trim-style',id,thumb('trim',id,128,158),name,patterned&&current.trim===id)),true);
+}
+
+A.library=()=>{
+ const s=A.s,st=A.step,plate=A.bgGroup==='plates';
+ $('steps').innerHTML=steps.map(([key,name,ic])=>`<button data-action="step" data-val="${key}" aria-pressed="${st===key}">${icon(ic)}${name}</button>`).join('');
+ const next=({templates:'换背景',backgrounds:'调整人物',actors:'加元素',elements:'光影效果'})[st];
+ $('advance').innerHTML=A.right==='look'?btn('export','导出封面','export'):btn('next','下一步 · '+next,'start');
+ let html='';
+ if(st==='templates')html=search('搜作者、标题、题材或编号',A.query)+'<div class="template-filter">'+bar('template-group',[['','全部'],...C.templateGroups.map(n=>[n,n])],A.category)+'</div>';
+ if(st==='backgrounds'){
+  html=line(btn('world','存档取景','camera','','primary'),btn('image','导入图片','image'))+bar('bg-group',[['plates','背景库'],['buildings','建筑存档'],['scenes','自然地形']],A.bgGroup);
+  html+=search('搜索背景或建筑',A.query);
+ }
+ if(st==='actors'){
+  const a=A.actor();
+  const names=Object.fromEntries(s.actors.map(q=>[q.id,q.name]));
+  html=line(choose('选择人物',{...names,army:'人群队列'},A.selection==='army'?'army':a?.id,'actor'),act('add-actor','plus','添加人物'));
+  if(A.selection!=='army')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['gear','装备'],['trim','纹饰']],A.tab);
+  else html+=bar('army-tab',[['shape','队形'],['skin','队员皮肤'],['pose','动作']],A.armyTab);
+  if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
+ }
+ if(st==='elements')html=search('搜站脚平台、爱心、箭头、名牌…',A.query)+
+  line(choose('元素分类',{...groupList(C.labels,'常用元素'),'*':'全部元素'},A.category,'category'),btn('image-label','导入','plus'));
+ $('filter').innerHTML=html;A.choices();
+};
+A.choices=()=>{
+ A.cancelPlayer?.();
+ const q=A.query.toLowerCase().trim(),s=A.s,st=A.step;
+ const filtered=arr=>arr.filter(d=>match(d,q)&&(!A.category||A.category==='*'||A.category===d.group));
+ const target=$('choices');let html='';
+ if(st==='templates'){
+  const arr=filtered(C.templateOptions);
+  html=section(arr.length+' 套模板',q||A.category?btn('template-group','显示全部','','','flat'):'')+'<div class="template-list">'+
+   arr.map(d=>{
+    const chosen=d.id===s.ref,src=C.local.cards[d.id]||C.local.photos[d.plate];
+    return `<button class="template-card" data-action="apply-template" data-val="${d.id}" aria-pressed="${chosen}" title="${esc(d.creator+' · '+d.title)}">${src?img(src,d.name):'<span class="missing-preview">模板预览</span>'}<span><b class="cut">${esc(d.name)}</b><small>${esc(d.creator)} · ${d.id}</small></span></button>`;
+   }).join('')+'</div>';
+  if(!arr.length)html+=blank('没有找到匹配的模板，请试试别的关键词。');
+ }
+ if(st==='backgrounds'){
+  const plate=A.bgGroup==='plates',b=s.background;
+  const builds=A.bgGroup==='buildings';
+  const arr=filtered(plate?C.local.plates:builds?C.buildings:C.scenes);
+  html=section(plate?'即用背景 · '+arr.length:builds?'可自由取景 · '+arr.length:'按当前材质渲染',builds?btn('credits','CC0 来源','info','','flat'):btn('pack','切换材质','','','flat'));
+  if(builds)html+=note('选建筑后可转动相机、调整日照，也可保存原始蓝图。');
+  html+=groupTiles(arr.map(d=>card(plate?'backdrop':builds?'structure':'scene',d.ref||d.id,plate?img(A.photoPath(d),d.name):builds?img(C.local.photos[d.plate]||'',d.name):thumb('scene',d.id,232,131),d.name,plate?b.kind==='plate'&&b.ref===d.ref:builds?b.building===d.id:b.scene===d.id,plate?d.area:builds?d.format:d.group)));
+  if(!arr.length)html+=blank('没有匹配的背景');
+ }
+ if(st==='actors'){
+  const a=A.actor();
+  if(A.selection==='army'){
+   const v=s.army;
+   if(A.armyTab==='skin'){
+    const marked=[...new Set(v.skins?.length?v.skins:[v.skin])];
+    const uploads=[...new Set([...marked,...s.actors.map(a=>a.skin),...(v.customSkins||[])])].filter(k=>k.startsWith('file-')&&C.images.has(k));
+    const skins=[...uploads.map((id,i)=>({id,name:'我的皮肤 '+(i+1)})),...C.skinStyles];
+    html=btn('army-upload','导入多张皮肤','export','','wide primary')+
+     line(btn('army-skin','跟主角一样','user'),btn('army-mix','混合搭配','users'))+
+     section(marked.length+' 种队员皮肤')+note('点选多张混用，再点一次取消。队员分配会随工程保存。')+
+     groupTiles(skins.map(d=>card('army-pick',d.id,thumb('pick-skin',d.id,134,150),d.name,marked.includes(d.id))),true);
+   }else if(A.armyTab==='pose'){
+    html=line(btn('army-pose','套用主角动作','user'),mirrorButton(v,'army-mirror'))+
+     section('全队动作')+groupTiles(C.poses.map(d=>card('army-action',d.id,thumb('pose-army',d.id,130,144),d.name,v.pose===d.id)),true);
+   }else{
+    html=section('常用构图')+'<div class="audience-pick">'+card('shape','audience',thumb('shape','audience',384,120),'前景围观 · 背对镜头',v.shape==='audience')+'</div>'+
+     section('排列方式')+groupTiles([['blocks','分组方阵'],['ranks','整排队列'],['arc','弧形包围'],['crowd','自由散布']].map(([key,name])=>card('shape',key,thumb('shape',key,202,126),name,v.shape===key)))+
+     section('画布上的控制点')+note('拖蓝色十字调整消失点。切换「面向目标」后，拖橙色靶心决定全队看向哪里。')+
+     section('队员')+line(btn('army-tab','混搭皮肤','users','skin'),btn('army-tab','更换动作','move','pose'))+
+     line(btn('army-skin','套用主角皮肤'),btn('army-pose','套用主角动作'));
+   }
+  }else if(!a)html=blank('还没有人物')+btn('add-actor','添加主角','plus','','wide primary');
+  else if(A.tab==='pose'){
+   const arr=filtered(C.poses);
+   html=line(mirrorButton(a),btn('plant','站稳','focus'))+
+    toggle('换动作保留视角','a.keepView')+section(arr.length+' 个可调动作')+groupTiles(arr.map(d=>card('pose',d.id,thumb('pose',d.id,133,157),d.name,a.pose===d.id)),true);
+  }else if(A.tab==='trim'){
+   html=trimLibrary(a);
+  }else if(A.tab==='gear'){
+   html=section('手持物品',btn('import-item','导入 PNG','plus','','flat'));
+   html+=A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'));
+   html+=line(btn('actor-tab','调整盔甲纹饰','box','trim'));
+   html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armors)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
+   html+=section('独立部位')+Object.entries(C.gearSlots).map(([k,name])=>select(name,'a.armor.'+k,{...armors,...(a.armor[k].startsWith('file-')?{[a.armor[k]]:'导入贴图'}:{})})).join('');
+   html+=btn('import-armor','导入装备贴图','download','','wide');
+  }else{
+   html=section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
+    `<div class="nameinput"><input type="text" id="player" aria-label="Java 版玩家名" aria-describedby="player-status" placeholder="Java 版玩家名" maxlength="64" autocomplete="off" spellcheck="false" value="${esc(a.player||'')}">${btn('player','获取')}</div>`+
+    '<div class="caption" id="player-status" role="status" aria-live="polite"></div>'+
+    '<p class="skin-privacy">用 PlayerDB 查玩家名，失败时试 Visage。上传的 PNG 只在本机处理。</p>';
+   if(a.skin.startsWith('file-'))html+=`<button class="current-skin" data-action="preview-skin" title="预览不带装备的皮肤">${thumb('skinface',a.skin,48,48)}<span class="cut">${esc(a.player||'本机皮肤')}<small>${a.slim?'细手臂':'经典'} · 预览皮肤</small></span>${icon('next')}</button>`;
+   html+=toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer');
+   if(C.recentSkins.length){
+    html+=section('最近获取 · 仅本机',btn('clear-skins','清空','','','flat'))+
+     '<div class="recent-skins">'+C.recentSkins.map((v,i)=>`<button data-action="recent-skin" data-val="${i}" title="套用 ${esc(v.name)}">${thumb('recent-face',i,40,40)}<span class="cut">${esc(v.name)}</span></button>`).join('')+'</div>';
+   }
+   html+=section('内置皮肤 · '+C.skinStyles.length)+groupTiles(C.skinStyles.map(v=>card('pick-skin',v.id,thumb('pick-skin',v.id,134,150),v.name,v.id===a.skin)),true);
+  }
+ }
+ if(st==='elements'){
+  const hot=['platform','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
+  const all=!!q||!!A.category;
+  const arr=all?filtered(C.labels):hot.map(k=>C.byLabel[k]).filter(Boolean);
+  html=section(all?arr.length+' 个元素':'常用 · '+C.labels.length+' 个元素',all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
+  html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
+  if(!arr.length)html+=blank('找不到这个元素，试试编号或分类');
+  if(A.page<arr.length)html+=section('',btn('more','显示更多','down','','wide'));
+ }
+ target.innerHTML=html;target.scrollTop=0;A.previews(target);
+};
+A.handButtons=a=>[['right','右手'],['left','左手']].map(([k,title])=>{
+ const key=a[k],name=key.startsWith('file-')?'导入图片':C.propNames[key]||C.resourceName(key);
+ return `<button class="slot" data-action="hand" data-val="${k}">${thumb('item',key,68,68)}<small>${title}</small><span class="cut">${esc(name)}</span>${icon('next')}</button>`;
+}).join('');
+const transform=(p,w)=>slide('水平位置',p+'.x',-800,2080)+slide('垂直位置',p+'.y',-900,1700)+slide('大小',p+'.'+w,30,1700);
+const shieldPatterns={plain:'纯色',text:'像素字母',crescent:'弦月',bars:'断纹',squares:'棋格',circle:'圆形',stripe_center:'竖条',stripe_middle:'横条',rhombus:'菱形',creeper:'苦力怕',cross:'斜十字',skull:'头颅',flower:'花朵',mojang:'徽记',gradient:'渐变',globe:'地球',flow:'涡流',
+ border:'边框',bricks:'砖纹',curly_border:'波纹边框',diagonal_left:'左斜分',diagonal_right:'右斜分',
+ diagonal_up_left:'左上斜分',diagonal_up_right:'右上斜分',gradient_up:'向上渐变',guster:'旋风',
+ half_horizontal:'上半',half_horizontal_bottom:'下半',half_vertical:'左半',half_vertical_right:'右半',
+ piglin:'猪鼻',small_stripes:'竖纹',square_bottom_left:'左下方块',square_bottom_right:'右下方块',
+ square_top_left:'左上方块',square_top_right:'右上方块',straight_cross:'十字',stripe_bottom:'底边',
+ stripe_downleft:'左下斜条',stripe_downright:'右下斜条',stripe_left:'左边',stripe_right:'右边',stripe_top:'顶边',
+ triangle_bottom:'底部三角',triangle_top:'顶部三角',triangles_bottom:'底部锯齿',triangles_top:'顶部锯齿'};
+function armorControls(a,more=false){
+ const materials=key=>({...C.trimColors,...(key?.startsWith('#')?{[key]:'自选色 '+key}:{})});
+ let content=select('整套纹饰','a.trim',C.trimStyles,'none')+select('整套材质','a.trimColor',materials(a.trimColor),'redstone');
+ if(more){
+  content+=note('花纹、材质和附魔可分别跟随整套或单独设置。')+
+   Object.entries(C.gearSlots).map(([part,name])=>{
+    const key='a.trims.'+part;
+    return '<div class="trim-piece">'+select(name+'花纹',key+'.trim',{inherit:'跟随整套',...C.trimStyles})+
+     select(name+'材质',key+'.trimColor',{inherit:'跟随整套',...materials(a.trims[part].trimColor)})+
+     select(name+'附魔',key+'.glint',{inherit:'跟随整套',on:'开启',off:'关闭'})+'</div>';
+   }).join('')+line(btn('trim-reset','全部跟随整套','undo'));
+ }else content+=line(btn('actor-tab','按部位试纹饰','box','trim'));
+ return details('盔甲纹饰',content,true,'box');
+}
+function handControls(a,side){
+ const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
+ const inHand=a.hands[side];
+ const active=d!=='none',name=active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
+ return details(tag+' · '+name,
+  line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
+  (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
+    slide('物品亮度 (%)',key+'.brightness',30,190)+
+    slide('大小 (%)',key+'.scale',20,240)+(/_sword$/.test(d)?slide('剑身宽度 (%)',key+'.profileWidth',40,150):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
+    slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
+    slide('左右偏移',key+'.x',-12,12,.1)+slide('上下偏移',key+'.y',-12,12,.1)+slide('前后偏移',key+'.z',-12,12,.1)+
+    (d==='item/shield'?color('盾面颜色' ,'a.shield','#9255ed')+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+color('图案颜色','a.shieldInk'):''):''),
+   !!inHand&&side===A.hand,'box');
+}
+function outlinePanel(a){
+ return details('轮廓与融合',
+  slide('人物亮度 (%)','a.exposure',35,180)+slide('人物对比度 (%)','a.contrast',40,190)+slide('人物饱和度 (%)','a.saturation',0,190)+slide('脚下阴影 (%)','a.shadow',0,135)+
+  section('轮廓光')+select('照亮哪一侧','a.rimSide',{light:'跟随主光',left:'左侧',right:'右侧',all:'全部边缘'})+
+  slide('边缘亮度 (%)','a.rim',0,150)+slide('亮边宽度','a.rimWidth',0,28)+slide('羽化 (%)','a.rimSoft',0,100)+slide('柔光过渡 (%)','a.rimWrap',0,100)+
+  toggle('单独设颜色','a.rimTint')+(a.rimTint?color('亮边颜色','a.rimColor'):'')+
+  section('描边')+slide('描边宽度','a.outline',0,24)+color('描边颜色','a.stroke')+slide('不透明度 (%)','a.strokeOpacity',0,100)+
+  slide('柔化','a.strokeSoft',0,26),false,'sun');
+}
+function platformSize(d){
+ const count=(key,label)=>`<div class="block-count">
+  <label for="platform-${key}">${label}（格）</label><div>
+  ${btn('platform-step','','minus',key+'-','','减少一格'+label)}
+  <input id="platform-${key}" type="number" min="1" max="${C.platformLimits[key]}" step="1" inputmode="numeric"
+   aria-label="${label}（格）" data-field="o.${key}" value="${d[key]}">
+  ${btn('platform-step','','plus',key+'+','','增加一格'+label)}
+  </div></div>`;
+ return '<section class="block platform-size"><div class="platform-heading">'+icon('grid')+
+  '<b>台面尺寸</b><span id="platform-area" aria-live="polite">共 '+d.span*d.depth+' 格</span>'+
+  btn('platform-size','互换','swap','swap','flat','互换宽度和长度')+'</div>'+
+  '<div class="platform-axes">'+count('span','宽度')+'<b>×</b>'+count('depth','长度')+'</div>'+
+  bar('platform-size',[[1,1],[3,2],[3,3],[5,3]].map(([w,l])=>[w+'x'+l,w+' × '+l]),d.span+'x'+d.depth)+
+  slide('厚度 (格)','o.rise',1,C.platformLimits.rise)+slide('画面宽度 (像素)','o.width',12,3600)+'</section>';
+}
+A.syncPlatformSize=d=>{
+ const area=$('platform-area');if(!area)return;
+ area.textContent='共 '+d.span*d.depth+' 格';
+ const root=area.closest('.platform-size');
+ for(const b of root.querySelectorAll('.bar button'))b.setAttribute('aria-pressed',b.dataset.val===d.span+'x'+d.depth);
+ const width=root.querySelector('[data-field="o.width"]');width.value=d.width;A.synchronise(width,d.width);
+};
+A.objectPanel=()=>{
+ const {obj:d,kind,name}=A.selected(),a=A.actor(),s=A.s,p=C.plateByRef[s.background.ref];
+ let html=`<div class="object-head"><b class="cut">${esc(name)}</b><div class="fill"></div>`;
+ if(['label','actor'].includes(kind))html+=act('duplicate','copy','复制')+act('toggle',d.visible?'eye':'hide','显示或隐藏',A.selection)+act('remove','trash','删除');
+ html+='</div>';
+ if(s.duel&&['actor','bg'].includes(kind)){
+  const u=s.duel,actors=s.actors.filter(v=>v.lane).sort((a,b)=>a.lane.localeCompare(b.lane));
+  html+=details('PVP 分屏',
+   (actors.length?line(...actors.slice(0,2).map(v=>btn('select',v.lane==='left'?'左侧人物':'右侧人物','user',v.id,v===d?'chosen':''))):'')+
+   (kind==='actor'&&A.badge()?textField('玩家名','badge.text',16):'')+
+   toggle('启用分屏','duel.enabled')+
+   (u.enabled?'<div class="duel-colors">'+color('左侧','duel.left')+btn('swap-colors','','swap','','flat','互换两侧颜色')+color('右侧','duel.right')+'</div>'+
+    slide('分界位置 (%)','duel.center',20,80)+slide('倾斜角 (°)','duel.angle',-38,38)+
+    slide('分隔线宽度','duel.width',0,45)+color('分隔线颜色','duel.line')+
+    slide('背景染色 (%)','duel.tint',0,100)+slide('粒子密度 (%)','duel.sparks',0,100)+
+    line(btn('swap-players','交换站位','swap'),btn('duel-reset','重置分屏','undo')):''),
+   kind==='bg'||A.step==='templates','split');
+ }
+ if(kind==='actor'){
+  const person=A.step==='actors',gear=person&&A.tab==='gear',trim=person&&A.tab==='trim',posing=person&&A.tab==='pose';
+  html+=line(btn('skin','换皮肤','user'),btn('action','换动作','move'),btn('gear','装备','box'));
+  const aiming=a.facing==='point';
+  html+='<div class="actor-quick">'+line(mirrorButton(a),
+   `<button type="button" data-action="actor-facing" aria-pressed="${aiming}" title="切换固定朝向和面向目标">${icon('focus')}面向目标</button>`,
+   btn('plant','站稳'))+
+   (aiming?'<div class="row">'+note('拖动橙色靶心调整朝向')+btn('pick-aim','重新选点','','','flat')+'</div>':'')+'</div>';
+  const support=s.labels.find(v=>v.id==='platform'&&v.bind===a.id);
+  html+=line(support?btn('select','调整站脚平台','box',support.uid):btn('label','加站脚平台','box','platform'),btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'))+A.maskPanel(a,true);
+  if(gear||trim){
+   if(gear)html+=details('手持微调',bar('active-hand',[['right','右手'],['left','左手']],A.hand)+
+    note('以手掌为中心调整。偏移沿手臂的局部方向移动。'),true,'move')+handControls(a,A.hand);
+   html+=details('附魔光泽',toggle('盔甲附魔','a.glint')+color('附魔色','a.glintColor')+
+    select('盔甲光泽范围','a.glintFaces',{all:'全部表面',back:'集中在背面',edges:'背面与胸甲边缘'},'all')+slide('整体强度 (%)','a.glintAmount',0,150)+slide('光泽位置','a.glintPhase',0,100)+slide('光泽纹理 (%)','a.glintDetail',0,100)+
+    (a.glint||Object.values(a.trims).some(t=>t.glint==='on')?slide('盔甲染色 (%)','a.glintWash',0,100):'')+
+    (trim?'':color('皮革与自定义色','a.metal')),gear,'sun');
+   html+=armorControls(a,trim);
+  }
+  if(!gear&&!trim){
+   html+=details('朝向与动作',slide('转身 (°)','a.yaw',0,360,.1)+
+    line(...[['0','正面'],['90','右转'],['180','背面'],['270','左转']].map(([v,name])=>btn('turn',name,'',v,'','转到 '+v+'°')))+
+    slide('俯仰 (°)','a.pitch',-70,70)+slide('近大远小','a.perspective',0,100)+
+    (a.perspective?slide('镜头横移','a.lensShift',-32,32):''),true,'move');
+   const joint=choose('关节',C.joints,A.joint,'joint');
+   html+=details('微调动作',line(joint,btn('joint-reset','重置关节'))+
+    ['前后','左右','摆动'].map((t,i)=>slide(t+' (°)','joint.'+A.joint+'.'+i,-180,180)).join(''),posing,'user');
+  }
+  html+=outlinePanel(a);
+  html+=details('人物站位',textField('名称','a.name',24)+
+   (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
+   slide('人物高度','a.size',55,1550)+slide('水平位置','a.x',-480,1760)+slide('脚底高度坐标','a.y',-200,1600)+
+   slide('画布旋转 (°)','a.rotation',-180,180)+slide('身体倾斜 (°)','a.roll',-90,90),!gear&&!trim&&!posing,'move');
+  html+=line(btn('nameplate','加名牌','sticker'),btn('army',s.army.show?'调整人群':'添加人群','users'));
+ }else if(kind==='army'){
+  html+=A.maskPanel(d);
+  const actorList=Object.fromEntries(s.actors.filter(a=>a.visible).map(a=>[a.id,a.name]));
+  const pool=new Set(d.skins);
+  html+=details('全队朝向',bar('facing',[['fixed','统一朝向'],['point','面向目标'],['actor','看向人物']],d.facing)+
+   (d.facing==='fixed'?slide('朝向 (°)','g.direction',0,360):
+    d.facing==='point'?note('拖动画面上的橙色靶心，每个人都会看向它。')+
+     slide('目标 X','g.targetX',0,1280)+slide('目标 Y','g.targetY',0,720):
+     select('跟随人物','g.targetId',actorList)+note('人物移动时自动跟随。拖靶心可切换到自由目标。'))+
+   line(btn('focus-hero','看向主角','user'),btn('center-target','放置目标','focus'))+
+   select('队员动作','g.pose',poses)+toggle('镜像动作','g.mirror'),true,'focus');
+  html+=details('人群队列',toggle('显示人群','g.show')+
+   select('队形','g.shape',{audience:'前景围观',blocks:'分组方阵',ranks:'整排队列',arc:'弧形包围',crowd:'自由散布'})+
+   (d.shape==='audience'?note('近排脚底可放到画外。拖橙色靶心改变视线，远排会自动补齐两侧。')+slide('抬头 (°)','g.lookUp',-25,45)+slide('自然错位 (%)','g.scatter',0,95):'')+
+   slide(d.shape==='audience'?'近排人数':'每排人数','g.columns',1,140)+slide('排数','g.rows',1,110)+slide('人物大小','g.size',12,280)+
+   slide('队员侧倾 (°)','g.lean',-45,45)+slide('队形宽度 (%)','g.spread',30,210)+slide(d.shape==='audience'?'中间留道':'横向间距','g.gap',0,99)+
+   (d.shape==='blocks'?slide('每组列数','g.blockCols',1,36)+slide('每组排数','g.blockRows',1,36)+slide('前后留空 (排)','g.depthGap',0,40)+slide('远排疏密 (%)','g.depthCurve',65,250)+slide('侧向透视 (%)','g.sideDepth',-40,40):''),
+   true,'users');
+  html+=details('队员外观',line(btn('army-tab','混搭皮肤 · '+pool.size+' 种','users','skin'),btn('army-tab','动作库','move','pose'))+
+    select('统一皮肤','g.skin',{...(pool.size>1?{mixed:'混搭中 · '+pool.size+' 种'}:{}),...skinList,...(d.skin.startsWith('file-')?{[d.skin]:'自定义皮肤'} :{})},'',pool.size>1?'mixed':d.skin)+
+    select('盔甲','g.armor',armors)+select('右侧队伍','g.secondArmor',{same:'跟随主队',...armors})+(d.armor!=='none'?slide('头盔下的阴影','g.visor',0,100):'')+slide('下方压暗 (%)','g.lowerShade',0,100)+toggle('附魔光泽','g.glint')+(d.glint?slide('附魔强度','g.glintAmount',0,140):'')+
+    select('右手','g.item',gearOptions)+select('左手','g.left',gearOptions)+
+    ([d.item,d.left].includes('item/shield')?color('盾面颜色','g.shield')+select('盾面图案','g.shieldPattern',shieldPatterns)+(d.shieldPattern==='text'?textField('盾面字母或数字','g.shieldText',3):'')+color('图案颜色','g.shieldInk')+slide('盾面转角 (°)','g.shieldTurn',-90,90)+toggle('盾牌附魔','g.shieldGlint'):'')+
+    slide('朝向差异 (°)','g.variation',0,75)+line(btn('army-random','重新分配皮肤','redo')),A.armyTab!=='shape','box');
+  html+=details('透视与远近',note('蓝色十字是消失点，拖动蓝线两端可改变最近和最远一排的位置。')+
+    slide('消失点 X','g.x',-360,1640)+slide('消失点 Y','g.y',-360,700)+slide('最远一排','g.top',0,720)+slide('最近一排','g.bottom',0,950)+
+    slide('横向偏移','g.shift',-800,800)+slide('地面倾斜','g.tilt',-60,60)+(d.shape==='audience'?'':slide('两翼抬高','g.bank',-400,400))+slide('俯视角 (°)','g.pitch',0,60)+slide('边缘透视 (%)','g.perspective',0,100)+slide('远排大小 (%)','g.farScale',25,140)+slide(d.shape==='audience'?'远处压暗 (%)':'远处淡化 (%)','g.fade',0,90)+slide('方阵投影 (%)','g.cast',0,100),false,'focus');
+ }else if(kind==='bg'){
+  const plate=d.kind==='plate'?p:null;
+  html+=details(plate?.name||d.name||'自定义场景',(plate?note(plate.hint):note('双击画面中的人物，切换到对应的动作库。'))+
+   line(btn('image','导入图片','image'),btn('world','存档取景','camera'))+
+   (plate?line(btn('align-all','按背景重排人物','focus')):'')+
+   (plate?line(btn('plate-save','保存背景','download',plate.ref),plate.building?btn('structure','重新取景','camera',plate.building):''):'')+
+   (d.kind==='scene'||d.kind==='world'&&A.worldData?.frames?.has(d.file)?line(btn('reframe','重新取景','camera')):''),true,'mountain');
+  html+=details('画面',slide('背景大小 (%)','b.zoom',100,250)+slide('水平偏移','b.dx',-960,960)+slide('垂直偏移','b.dy',-540,540)+
+    slide('背景亮度 (%)','b.brightness',20,170)+slide('背景饱和度 (%)','b.saturation',0,170)+slide('细节清晰度 (%)','b.detail',0,100)+slide('背景虚化','b.blur',0,24));
+  html+=details('背景夜色',slide('夜色强度 (%)','b.night',0,100)+color('天光颜色','b.skyColor','#f8103a')+slide('天光横向位置','b.skyX',0,1280),!!d.night,'sun');
+  html+=btn('pack','选择材质包','paint','','wide');
+ }else if(d.id==='platform'){
+  const blocks=C.platformBlocks.filter(k=>C.handBlock('block/'+k)),options=Object.fromEntries(blocks.map(k=>[k,C.resourceName('block/'+k)]));
+  const owner=Object.fromEntries(s.actors.map(q=>[q.id,q.name]));
+  html+=platformSize(d);
+  html+=details('站脚点',select('站立人物','o.bind',{'':'自由摆放',...owner})+
+   line(btn('platform-center','站脚点居中','focus'),d.bind?btn('platform-free','取消跟随'):
+    btn('platform-place',A.actor()?'人物站上去':'添加人物','user'))+
+   note('拖动青色脚印调整站位，按住 Shift 吸附到方块中心。'),true,'feet');
+  html+=A.maskPanel(d);
+  html+=details('平台材质',select('方块纹理','o.block',options)+
+   '<div class="platform-picks">'+blocks.slice(0,12).map(k=>card('platform-block',k,thumb('platform-block',k,116,65),options[k],d.block===k)).join('')+'</div>'+
+   line(btn('pack','切换材质包','paint'),btn('platform-more','全部方块','box')),true,'box');
+  html+=details('角度与透视',slide('左右转向 (°)','o.azimuth',0,89)+slide('俯仰角 (°)','o.tilt',-65,75)+
+   slide('近大远小','o.convergence',0,70)+
+   note('负值为仰视，平台前沿会遮住站在台上的脚。')+toggle('水平翻转','o.flip'),true,'move');
+  html+=details('平台外观',slide('平台亮度 (%)','o.brightness',20,190)+slide('不透明度 (%)','o.opacity',0,100),false,'sun');
+  html+=details('精确位置',slide('水平偏移','o.x',-1500,1920)+slide('垂直偏移','o.y',-1050,1440)+slide('画布旋转 (°)','o.angle',-180,180,.1)+
+   line(btn('move-back','下移一层'),btn('move-front','上移一层')),false,'layers');
+  html+=btn('export-label','保存透明 PNG','download','','wide');
+ }else{
+  html+=A.maskPanel(d);
+  const f=C.byLabel[d.id],editable=f?.type;
+  let prop='';
+  if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
+  if(['title','name','arrow','mark','callout'].includes(editable))prop+=color('颜色','o.color');
+  if(d.bracket)prop+=color('方括号','o.bracket');
+  if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字阴影','o.shadow')+slide('倾斜','o.slant',-.5,.5,.01);
+  if(['title','mark','arrow'].includes(editable)){
+   if(editable!=='mark')prop+=color('边线颜色','o.edge');
+   prop+=slide('边线宽度','o.border',0,45);
+  }
+  if(editable==='arrow')prop+=toggle('用投影代替描边','o.shadow')+btn('source-position','居中放置','focus','','wide');
+  if(editable==='bar')prop+=slide('每行颗数','o.cols',1,20)+slide('行数','o.rows',1,12);
+  if(['heart','bar','callout'].includes(editable))prop+=slide('当前血量','o.fill',0,(d.cols||1)*(d.rows||1),.5);
+  if(editable==='inventory')prop+=select('物品组合','o.inventory',C.inventoryTypes)+slide('堆叠数量','o.amount',1,64)+(d.id==='held-bar'?slide('选中槽位','o.slot',1,9):slide('背包行数','o.rows',1,12));
+  if(editable==='meter')prop+=slide('数值','o.amount',0,10,.5);
+  if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
+  if(prop)html+=details('元素内容',prop,true,'sticker');
+  html+=details('摆放',select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))})+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
+   (!d.bind?toggle('放在人物身后','o.behind'):'')+line(btn('move-back','下移一层'),btn('move-front','上移一层')),true,'layers');
+  html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
+  html+=btn('export-label','保存透明 PNG','download','','wide');
+ }
+ return html;
+};
+
+A.lookPanel=()=>{
+ const s=A.s,layer=s.fx.find(v=>v.uid===A.fx);
+ const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
+ let html=details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
+ const l=s.light;
+ html+=details('主光位置',note('拖动画布上的太阳移动光源。前后距离决定迎光或逆光。')+
+  bar('source-mode',[['sun','平行光'],['point','定点光']],l.source)+
+  (l.source==='point'?
+   slide('左右位置','l.lightX',-800,2080)+slide('上下位置','l.lightY',-700,1240)+slide('前后距离','l.lightZ',-1250,1250)+slide('距离衰减 (%)','l.falloff',0,100):
+   slide('水平方向 (°)','l.angle',-180,180)+slide('光源高度 (°)','l.elevation',-35,90))+
+  color('光源颜色','l.tint')+slide('主光强度','l.key',0,230)+slide('环境光','l.ambient',10,150)+
+  line(btn('light-flip','前光 / 逆光','sun'),btn('light-home','重置位置','undo')),true,'sun');
+ html+=details('落地阴影',select('投影类型','l.shadowMode',{cast:'随灯光投影',round:'游戏椭圆影',contact:'只留接触影',none:'关闭阴影'})+
+  color('阴影颜色','l.shadowColor','#100e21')+slide('投影深度 (%)','l.shadow',0,100)+slide('接触影 (%)','l.contact',0,100)+
+  slide('投影长度 (%)','l.shadowLength',20,220)+slide('地面纵深','l.shadowDepth',5,90)+slide('柔化','l.shadowSoft',0,38),false,'layers');
+ html+=details('明暗与色调',color('环境颜色','l.fill','#afcfff')+slide('环境染色 (%)','l.cool',0,100)+slide('近侧补光 (%)','l.bounce',0,120)+
+  slide('自身投影 (%)','l.self',0,100)+slide('关节暗部 (%)','l.occlusion',0,100)+slide('表面反光 (%)','l.specular',0,150)+slide('盔甲天空反光 (%)','l.skyReflection',0,150)+
+  slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');
+ html+=details('叠加效果 · '+s.fx.length,
+   s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fx===v.uid}">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+
+   (layer?color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
+    slide('水平位置','f.x',-500,1750)+slide('垂直位置','f.y',-400,1250)+slide('旋转 (°)','f.angle',-180,180)+toggle('放在人物身后','f.behind'):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
+   bar('fx-set',[['glow','辉光'],['dust','粒子'],['air','氛围'],['motion','动感']],A.effectType)+
+   groupTiles(C.fx.filter(f=>f.family===A.effectType).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
+ return html;
+};
+A.inspector=(keep=false)=>{
+ const panel=$('properties'),scroll=panel.scrollTop;
+ const open=new Map(Array.from(panel.querySelectorAll('details')).map(d=>[d.dataset.id,d.open]));
+ $('right-switch').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(A.right===btn.dataset.action)));
+ panel.innerHTML=A.right==='look'?A.lookPanel():A.objectPanel();
+ if(keep){for(const d of panel.querySelectorAll('details'))if(open.has(d.dataset.id))d.open=open.get(d.dataset.id);panel.scrollTop=scroll}else panel.scrollTop=0;
+ A.previews(panel);
+};
+A.track=()=>{
+ const s=A.s,row=$('track'),scroll=row.scrollLeft;
+ const chip=(id,type,name,canToggle,visible)=>`<div class="chip ${id===A.selection?'chosen':''} ${visible===false?'off':''}"><button data-action="select" data-val="${id}" title="${esc(name)}">${thumb(type,id,76,66)}<span class="cut">${esc(name)}</span></button>${canToggle?act('toggle',visible?'eye':'hide','显示或隐藏',id):''}</div>`;
+ const items=[chip('bg','bg','背景')];
+ $('add-army').hidden=s.army.show;
+ if(s.army.show||A.selection==='army')items.push(chip('army','army','人群',true,s.army.show));
+ for(const a of s.actors)items.push(chip(a.id,'actor',a.name,true,a.visible));
+ for(const l of s.labels)items.push(chip(l.uid,'current-label',C.byLabel[l.id]?.name||'图片',true,l.visible));
+ row.innerHTML=items.join('');$('layer-count').textContent=items.length+' 项';row.scrollLeft=scroll;
+ const picked=row.querySelector('.chosen');
+ if(picked&&picked.offsetWidth){const a=picked.getBoundingClientRect(),b=row.getBoundingClientRect();
+  if(a.right>b.right)row.scrollLeft+=a.right-b.right;else if(a.left<b.left)row.scrollLeft+=a.left-b.left;
+ }
+ A.previews(row);
+};
+function scalePic(g,src,fill=false,smooth=true){
+ if(!src)return;
+ const {width:w,height:h}=g.canvas;
+ const k=fill?Math.max(w/src.width,h/src.height):.88*Math.min(w/src.width,h/src.height);
+ g.imageSmoothingEnabled=smooth;g.drawImage(src,(w-k*src.width)/2,(h-k*src.height)/2,k*src.width,k*src.height);
+}
+A.preview=async canvas=>{
+ const type=canvas.dataset.preview,key=canvas.dataset.key;
+ const s=A.s,a=A.actor(),g=canvas.getContext('2d'),light=C.defaultLight;
+ if(!g||!canvas.isConnected)return;
+ const w=canvas.width,h=canvas.height;
+ g.clearRect(0,0,w,h);
+ if(type==='scene'){
+  const tag=C.pack.key+'-'+key,existing=A.sceneThumbs.get(tag);
+  if(existing){scalePic(g,existing,true);return}
+  A.queueScene(canvas,key,tag);return;
+ }
+ if(type==='bg'){scalePic(g,A.background,true);return}
+ if(type==='label'||type==='current-label'){
+  const d=type==='label'?C.labelLayer(key):s.labels.find(l=>l.uid===key);
+  if(d)scalePic(g,C.labelPNG(d,w*2),false,true);
+  return;
+ }
+ if(type==='fx'){
+  const d=C.fxLayer(key),pic=C.effectImage(d,200);
+  g.fillStyle='#13161f';g.fillRect(0,0,w,h);scalePic(g,pic,false);return;
+ }
+ if(type==='platform-block'){
+  scalePic(g,C.platformImage({...C.platformDefaults,block:key},w),false);return;
+ }
+ if(type==='item'){
+  if(!key||key==='none')return;
+  if(key==='item/shield'){
+   const t=C.shieldTexture(a);if(t){g.imageSmoothingEnabled=false;const ratio=t.width/64;g.drawImage(t.image,ratio,ratio,12*ratio,22*ratio,w*.24,h*.025,w*.52,h*.95)}return;
+  }
+  const img=C.handBlock(key)?.[0]||await C.loadTexture(key)||C.propTexture(key);scalePic(g,img.image,false,false);return;
+ }
+ if(type==='shape'){
+  if(key==='audience'){
+   const sample=C.newCrowd();C.setFormation(sample,key);
+   Object.assign(sample,{skins:['sol'],variation:0,pitch:15,rows:4,columns:13,top:544});
+   const crowd=C.crowd(sample,C.defaultLight,.3,'',[],true);
+   const sky=g.createLinearGradient(0,0,0,h);
+   sky.addColorStop(0,'#263754');sky.addColorStop(1,'#778eac');g.fillStyle=sky;g.fillRect(0,0,w,h);
+   g.fillStyle='#c4e1ff';g.fillRect(w/2-13,12,26,21);g.fillRect(w/2-9,33,18,25);
+   g.drawImage(crowd,0,96,384,120,0,0,w,h);return;
+  }
+  const rand=C.random(3);
+  g.fillStyle='#172236';g.fillRect(0,0,w,h);
+  for(let z=0;z<6;z++)for(let i=-6;i<=6;i++){
+   const scale=.49+z*.085;
+   const delta=key==='blocks'?(i>0?10:-10):key==='crowd'?(rand()-.5)*18:0;
+   const x=w/2+(i*13.9+delta)*scale,y=15+z*15+(key==='arc'?(1-(i/6)**2)*16:key==='crowd'?rand()*13:key==='blocks'&&z>2?12:0);
+   g.fillStyle=z>2?'#88baff':'#66d8bf';g.fillRect(x-5*scale,y,10*scale,10*scale);
+  }return;
+ }
+ if(type==='actor'){
+  const o=s.actors.find(v=>v.id===key);
+  if(o)C.actorThumb(g,o,h,light);return;
+ }
+ let person=structuredClone(a||C.blankActor());
+ if(type==='army'||type==='pose-army'){
+  person=C.guardActor(s.army);
+ }
+ if(type==='trim'){
+  C.setTrim(person,A.trimPart,'trim',key);
+  person.right=person.left='none';person.glint=false;person.pose='calm';person.angles={};person.pitch=5;person.yaw=38;person.roll=0;
+  person.rotation=0;person.lensShift=0;person.perspective=0;
+  for(const p of Object.values(person.trims))p.glint='off';
+  if(A.trimPart!=='all'){
+   // Frame the selected piece instead of shrinking it to a handful of pixels.
+   person.unit=true;person.yaw=23;
+   const shot=C.actorRender(person,304,{...light,skipProjection:true});
+   const [height,extent]={helmet:[28.4,14],chest:[18.5,19.5],legs:[9,14],boots:[3.5,12]}[A.trimPart];
+   const scale=w/(shot.sc*extent),[x,y]=shot.anchors.feet;
+   g.drawImage(shot.img,w/2-x*scale,h/2-(y-height*shot.sc)*scale,shot.w*scale,shot.h*scale);
+   return;
+  }
+ }
+ if(type==='pose'||type==='pose-army')C.changePose(person,key,true);
+ if(type==='suit'||type==='pick-skin'||type==='skinface'){
+  if(type==='suit')person.armor=C.armorSet(key);
+  else{person.skin=key;person.armor=C.armorSet('none');person.slim=C.skinSlim(key);person.outer=true}
+  C.changePose(person,'ready',true);person.right=person.left='none';person.pitch=3;person.roll=0;
+ }
+ if(type==='skinface'||type==='recent-face'){
+  const src=type==='skinface'?C.skinTexture(key,false).image:await C.loadImage(C.recentSkins[key].uri);
+  const scale=src.width/64;
+  g.imageSmoothingEnabled=false;
+  for(const u of [8,40])g.drawImage(src,u*scale,8*scale,8*scale,8*scale,0,0,w,h);
+  return;
+ }
+ person.unit=type!=='pose';C.actorThumb(g,person,h,light);
+};
+const pending=new Set();
+const watcher=new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting){
+  pending.delete(entry.target);watcher.unobserve(entry.target);if(!entry.target.isConnected)continue;A.preview(entry.target).catch(e=>console.warn(e.message));
+ }
+},{rootMargin:'80px'});
+A.previews=root=>{
+ for(const canvas of pending)if(!canvas.isConnected){watcher.unobserve(canvas);pending.delete(canvas)}
+ for(const canvas of root.querySelectorAll('[data-preview]')){pending.add(canvas);watcher.observe(canvas)}
+};
+})();
