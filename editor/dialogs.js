@@ -258,7 +258,25 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dropZone.classList
 document.addEventListener('drop',e=>{
  dropZone.classList.remove('drop-target');
  if(!e.dataTransfer.types.includes('Files'))return;
- e.preventDefault();offerPicture(e.dataTransfer.files[0]).catch(A.warn);
+ e.preventDefault();
+ if(!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
+ const files=Array.from(e.dataTransfer.files),first=files[0];
+ if((files.length&&files.every(f=>/\.mca$/i.test(f.name)))||(files.length===1&&/\.(zip|litematic|nbt|schem)$/i.test(first.name))){
+  A.readWorld(files).catch(A.warn);return;
+ }
+ const item=e.dataTransfer.items?.[0];
+ if(item?.getAsFileSystemHandle&&(!first||!pictures.split(',').includes(first.type))){
+  // A dropped directory is already a user grant. Capture it synchronously
+  // during drop, before the browser clears the data transfer.
+  const from=$('world-load-size');
+  item.getAsFileSystemHandle().then(handle=>{
+   if($('world-load-size')!==from||!$('busy').hidden||$('modal').open&&!from)return;
+   if(handle?.kind==='directory')return A.readWorld(handle);
+   throw Error('请拖入 Java 版世界文件夹、ZIP、.mca、建筑蓝图或图片。');
+  }).catch(A.warn);
+  return;
+ }
+ offerPicture(first).catch(A.warn);
 });
 document.addEventListener('paste',e=>{
  if(e.target.closest('input,textarea,[contenteditable]')||$('modal').open)return;

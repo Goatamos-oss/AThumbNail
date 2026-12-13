@@ -1,0 +1,151 @@
+'use strict';
+// Synthetic, read-only Java saves. No personal world or Minecraft installation.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),origin='https://editor.athumbnail.invalid';
+async function main(){
+ const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
+ try{
+  const p=await b.newPage({viewport:{width:1318,height:810}});
+  const {resources}=require('../tools/vanilla-cache.cjs'),errors=[],external=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route(/^https?:/,r=>{
+   const u=new URL(r.request().url());
+   if(u.origin===origin&&/^\/editor\/[a-zA-Z0-9._/-]+$/.test(u.pathname)){
+    const f=path.join(root,u.pathname);
+    return fs.existsSync(f)?r.fulfill({path:f}):r.abort();
+   }
+   external.push(u.hostname);
+   return resources(r);
+  });
+  p.setDefaultTimeout(16000);
+  await p.goto(origin+'/editor/index.html#F001');
+  await p.locator('#steps button').first().waitFor();
+  await p.locator('#busy').waitFor({state:'hidden'});
+  await p.evaluate(()=>{
+   window.C=CoverStudio;window.A=C.app;
+   const t=new TextEncoder();
+   const str=s=>[0,t.encode(s).length,...t.encode(s)];
+   const num=(v,bytes)=>{const a=new Uint8Array(bytes);new DataView(a.buffer)[bytes===8?'setFloat64':'setFloat32'](0,v);return [...a]};
+   const tag=(name,list)=>[...str(name),...list];
+   const level=fflate.gzipSync(Uint8Array.from([10,0,0,10,...tag('Data',[
+    10,...tag('Player',[9,...tag('Pos',[6,0,0,0,3,...num(248,8),...num(81,8),...num(248,8)]),
+     9,...tag('Rotation',[5,0,0,0,2,...num(35,4),...num(13,4)]),0]),0]),0]));
+   const nbt=Uint8Array.from([10,0,0,9,...str('sections'),10,0,0,0,1,1,...str('Y'),4,
+    10,...str('block_states'),9,...str('palette'),10,0,0,0,1,8,...str('Name'),...str('minecraft:grass_block'),0,0,0,0]);
+   const chunk=fflate.zlibSync(nbt);
+   const buf=new Uint8Array(1026*4096),v=new DataView(buf.buffer);
+   for(let j=0;j<1024;j++){
+    const off=(j+2)*4096;
+    v.setUint32(4*j,((j+2)<<8)|1);v.setUint32(off,chunk.length+1);buf[off+4]=2;buf.set(chunk,off+5);
+   }
+   const mca='r.0.0.mca',members={'World/region/r.0.0.mca':buf,'World/level.dat':level,'World/poi/r.0.0.mca':new Uint8Array(0)};
+   const zip=n=>new File([fflate.zipSync(members,{level:n})],'World.zip');
+   const region=new File([buf],mca);
+   window.fixture={buf,mca,level,region,zip};
+   window.testWorld=async input=>{
+    const s=await C.openWorld(input);
+    const d=await s.sample(),e=await s.sample(undefined,undefined,()=>{},{radius:4});
+    return [s.start.kind,s.x,s.z,d.chunks,d.highest,e.chunks,e.reused,C.playerView(d)?.angle??0,d.world.ids['mc:grass_block']>0];
+   };
+  });
+  const count=external.length;
+  const expected=['player',248,248,144,16,64,64,-35,true];
+  const stored=await p.evaluate(async()=>{
+   const f=fixture.zip(0);let bytes=0;
+   const wrapped={name:f.name,size:f.size,slice:(a,b)=>{bytes+=b-a;return f.slice(a,b)}};
+   const value=await testWorld([wrapped]);
+   return {value,bytes,total:f.size};
+  });
+  assert.deepEqual(stored.value,expected);assert.ok(stored.bytes<stored.total/3,'ZIP stored entries must use ranges');
+  assert.deepEqual(await p.evaluate(()=>testWorld([fixture.zip(6)])),expected);
+  assert.deepEqual(await p.evaluate(async()=>{
+   const ds=window.DecompressionStream;
+   try{window.DecompressionStream=undefined;return await testWorld([fixture.zip(1)])}
+   finally{window.DecompressionStream=ds}
+  }),expected);
+  // ZIP64 locator, end record and per-member extra fields, with a sparse
+  // 4 GiB virtual prefix. The parser must never materialize that prefix.
+  assert.deepEqual(await p.evaluate(async()=>{
+   const f=fixture.zip(1),a=new Uint8Array(await f.arrayBuffer()),v=new DataView(a.buffer);
+   const p=a.length-22,start=v.getUint32(p+16,true),prefix=2**32;
+   const data=[a.slice(0,start)];let n=0;
+   for(let k=start;k<p;){
+    const len=v.getUint16(k+28,true),extra=v.getUint16(k+30,true),comment=v.getUint16(k+32,true);
+    const b=a.slice(k,k+46+len),d=new DataView(b.buffer);d.setUint16(30,extra+12,true);
+    const x=new Uint8Array(12),e=new DataView(x.buffer);e.setUint16(0,1,true);e.setUint16(2,8,true);
+    e.setBigUint64(4,BigInt(prefix+d.getUint32(42,true)),true);d.setUint32(42,0xffffffff,true);
+    data.push(b,x,a.slice(k+46+len,k+46+len+extra+comment));n++;
+    k+=46+len+extra+comment;
+   }
+   const x=new Uint8Array(76),e=new DataView(x.buffer);
+   e.setUint32(0,0x06064b50,true);e.setUint32(4,44,true);e.setUint32(24,n,true);e.setUint32(32,n,true);
+   e.setUint32(40,p-start+n*12,true);e.setBigUint64(48,BigInt(prefix+start),true);
+   e.setUint32(56,0x07064b50,true);e.setBigUint64(64,BigInt(prefix+p+n*12),true);e.setUint32(72,1,true);
+   v.setUint32(p+16,0xffffffff,true);const blob=new Blob([...data,x,a.slice(p)]);
+   return testWorld([{name:'Large.zip',size:prefix+blob.size,slice:(l,r)=>{
+    if(r-l>2500000)throw Error('oversized read');
+    if(l<prefix)return new Blob([new Uint8Array(prefix-l),blob.slice(0,r-prefix)]);
+    return blob.slice(l-prefix,r-prefix);
+   }}]);
+  }),expected);
+  const legacy=await p.evaluate(async()=>{
+   const list=Array.from({length:24000},(_,i)=>({
+    webkitRelativePath:'World/'+(i%2?'entities/r.'+i+'.1.mca':'advancements/'+i+'.json'),
+    get size(){throw Error('Stat unrelated entry')},get lastModified(){throw Error('Stat unrelated entry')}
+   }));
+   const at=(blob,name)=>Object.defineProperty(blob,'webkitRelativePath',{value:name});
+   list.push(at(new File([fixture.level],'level.dat'),'World/level.dat'),at(fixture.region,'World/region/'+fixture.mca));
+   return testWorld(list);
+  });
+  assert.deepEqual(legacy,expected);
+  const directory=await p.evaluate(async()=>{
+   const root=await navigator.storage.getDirectory();
+   const save=await root.getDirectoryHandle('World',{create:true});
+   const region=await save.getDirectoryHandle('region',{create:true});
+   const write=async(folder,name,bytes)=>{
+    const h=await folder.getFileHandle(name,{create:true});
+    const w=await h.createWritable();await w.write(bytes);await w.close();
+   };
+   await write(region,fixture.mca,fixture.buf);await write(save,'level.dat',fixture.level);
+   await write(region,'r.40.40.mca',new Uint8Array(2));
+   const opened=[];
+   const get=FileSystemFileHandle.prototype.getFile;
+   FileSystemFileHandle.prototype.getFile=function(){opened.push(this.name);return get.call(this)};
+   window.testFolder=save;
+   try{return {value:await testWorld(save),opened}}
+   finally{FileSystemFileHandle.prototype.getFile=get}
+  });
+  assert.deepEqual(directory.value,expected);assert.deepEqual(directory.opened,['level.dat','r.0.0.mca']);
+  const accept='#accept-view:enabled';
+  await p.evaluate(()=>{window.showDirectoryPicker=async()=>window.testFolder;A.worldIntro()});
+  await p.selectOption('#world-load-size','4');await p.click('[data-action="world-dir"]');
+  await p.waitForSelector(accept);assert.equal(await p.inputValue('#world-radius'),'4');
+  await p.selectOption('#world-radius','6');await p.waitForSelector(accept);
+  await p.waitForFunction(()=>document.querySelector('#find-status').textContent.includes('144 个区块'));
+  assert.equal(await p.inputValue('#world-radius'),'6');
+  await p.click('#modal [data-action="close"]');
+  // Cancel a delayed import, open a different save, then allow the stale
+  // request to finish. It must neither close nor overwrite the second view.
+  await p.evaluate(()=>{
+   const wait=new Promise(ok=>{window.releaseSlow=ok});
+   window.stale=A.readWorld({kind:'directory',name:'slow',getFileHandle:()=>wait});
+  });
+  await p.waitForSelector('#world-progress');await p.click('#modal-actions [data-action="close"]');
+  await p.evaluate(()=>{
+   const dt=new DataTransfer();dt.items.add(fixture.zip(1));
+   document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,cancelable:true}));
+  });
+  await p.waitForSelector(accept);
+  await p.evaluate(async()=>{releaseSlow(null);await stale});
+  assert.match(await p.textContent('#modal-name'),/World/);
+  await p.click('#modal [data-action="close"]');
+  await p.evaluate(async()=>{try{await A.readWorld([new File(['bad'],'bad.zip')])}catch(e){A.warn(e)}});
+  assert.match(await p.textContent('#dialog-error'),/ZIP/);
+  assert.equal(external.length,count,'World import must be local');
+  assert.deepEqual(errors,[]);
+  console.log('World OK · folder opened '+directory.opened.length+' files · 24,000 skipped · ZIP reads '+stored.bytes+'/'+stored.total+' bytes · DEFLATE/ZIP64 · radius · cancellation · offline');
+ }finally{await b.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

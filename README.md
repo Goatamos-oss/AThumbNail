@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 版](https://amosgame.com/athumbnail/#download) · [GitHub 备用下载](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [新版变化](docs/releases/0.5.1.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 版](https://amosgame.com/athumbnail/#download) · [GitHub 备用下载](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [新版变化](docs/releases/0.5.2.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -43,6 +43,8 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 | 挑战对比 | 10 | 生命值、物品栏、文字、箭头和时间对比 |
 
 原图来源、作者和视频地址见[选图表](docs/REFERENCES.md)。预览图用实际渲染器生成。玩家外观来自 Java 账号皮肤快照，可能与拍摄时不同。部分被遮住的背景经过[生成式补画](docs/BACKGROUNDS.md)，局部造型、光照和像素与原作有差异。参考图和频道素材没有随代码取得商业授权。
+
+将含 `level.dat` 的世界文件夹拖入编辑器，或在「换背景 → 存档取景」里打开文件夹、ZIP 或 .mca。大型地图可以先选「8 × 8 区块 · 快速」，再按需切到 12 × 12 或 16 × 16。支持取消读取。目录选择器只申请读取权限，旧运行时可用「兼容选择」。
 
 存档取景适合近期 Java 版世界，使用简化的方块模型和本地光照。旧版数字方块 ID、LZ4 压缩区块、基岩版世界以及部分模组方块暂不支持。工程会保存当次取景的图像，重新漫游时需要原存档。建议定期另存工程，避免浏览器或系统清理本机草稿。
 

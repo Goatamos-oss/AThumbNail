@@ -47,8 +47,10 @@ A.useScene=async id=>{
 A.worldIntro=()=>{
  A.modal('从存档取景',note('选择 Java 版世界，自动定位玩家上次保存的位置和朝向。选好光影就能做背景。')+
   section('完整存档')+A.line(btn('world-dir','打开存档文件夹','folder','','primary'),btn('world-file','选择 ZIP 或 .mca','folder'))+
+  '<p class="caption">优先选择包含 level.dat 的世界目录，仅读取附近地形。'+(typeof window.showDirectoryPicker==='function'?' <button type="button" class="flat world-compat" data-action="world-legacy">兼容选择</button>':'')+'</p>'+
+  '<label class="ctrl"><span>初始取景范围</span><select id="world-load-size">'+A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},6)+'</select></label>'+
   section('单独的建筑')+btn('world-model','打开 .litematic / .schem / .nbt','box','','wide')+
-  '<div class="note" style="margin:14px 0 0">仅在本机读取，不修改或上传存档。建议先保存并退出世界，再选含 level.dat 的完整目录。只有 .mca 时可手动定位。</div>'+
+  '<div class="note" style="margin:14px 0 0">也可以直接拖入存档文件夹、ZIP 或 .mca。只在本机读取。建议先保存并退出世界。</div>'+
   note('支持主世界、下界和末地。实体、半砖、楼梯及特殊模型可能与游戏内不同。超大 ZIP 请先解压。'),
   btn('close','取消')+btn('scene-view','预览自然地形','camera','orchard'),486);
 };
@@ -362,6 +364,7 @@ async function relocate(mode){
  }
 }
 A.stopFinder=()=>{
+ if(importTask){importTask.abort();importTask=null}
  clearTimeout(refreshTimer);
  if(!finder)return;
  const f=finder;stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
@@ -408,12 +411,53 @@ async function finishView(downloadOnly){
   }
  }
 }
+// Opening a world is cancellable, including while the picker is enumerating
+// entries, decoding a ZIP or preparing the first set of textures.
+let importTask=null;
+async function chooseFolder(){
+ if(typeof window.showDirectoryPicker==='function'){
+  let folder;
+  try{folder=await window.showDirectoryPicker({mode:'read',id:'ath-world'})}
+  catch(e){
+   if(e.name==='AbortError')return;
+   if(!['SecurityError','TypeError','NotSupportedError'].includes(e.name))throw e;
+  }
+  if(folder){if($('world-load-size'))return A.readWorld(folder);return}
+ }
+ return pickLegacy();
+}
+function pickLegacy(){A.pick('',files=>A.readWorld(files),{directory:true})}
 A.readWorld=async(files,source=null,at=null)=>{
- A.close();const report=text=>A.busy(text);
+ const radius=Number($('world-load-size')?.value)||6;
+ A.modal('正在打开存档',
+  '<div class="world-load"><strong role="status" id="world-step">读取存档目录…</strong>'+
+  '<progress id="world-progress" aria-label="读取进度" max="1"></progress>'+
+  '<div class="caption">仅在本机处理，存档不会上传或被修改。</div></div>',
+  btn('close','取消读取'),418);
+ const task=importTask=new AbortController(),{signal}=task;
+ const report=(text,ratio)=>{
+  if(importTask!==task)return;
+  $('world-step').textContent=text;
+  const meter=$('world-progress');
+  if(Number.isFinite(ratio))meter.value=ratio;else meter.removeAttribute('value');
+ };
  try{
-  const r=source||await C.openWorld(files,report),data=await r.sample(at?.[0]??r.x,at?.[1]??r.z,report);
-  report('载入方块贴图…');await C.prepareVolume(data.world);showFinder({source:r,data});
- }finally{A.busy('')}
+  const r=source||await C.openWorld(files,report,signal);
+  signal.throwIfAborted();
+  const data=await r.sample(at?.[0]??r.x,at?.[1]??r.z,report,{radius});
+  signal.throwIfAborted();
+  report('载入方块贴图…');
+  await C.prepareVolume(data.world);
+  signal.throwIfAborted();
+  importTask=null;
+  showFinder({source:r,data});
+ }catch(e){
+  if(signal.aborted)return;
+  if(importTask===task)importTask=null;
+  A.worldIntro();
+  if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('没有读取权限。请先退出世界，再选择含 level.dat 的存档目录，或直接选择 ZIP / .mca。');
+  throw e;
+ }
 };
 A.openBuilding=id=>C.sceneById[id]?.building&&A.viewActions['scene-view'](id);
 A.viewActions={
@@ -427,7 +471,8 @@ A.viewActions={
  },
  world:A.worldIntro,
  'world-file':()=>A.pick('.zip,.mca',files=>A.readWorld(files),{multiple:true}),
- 'world-dir':()=>A.pick('',files=>A.readWorld(files),{directory:true}),
+ 'world-dir':chooseFolder,
+ 'world-legacy':pickLegacy,
  'world-model':()=>A.pick('.schem,.nbt,.litematic',files=>A.readWorld(files)),
  'scene-view':async(id,view)=>{
   A.close();A.busy('加载方块场景…');

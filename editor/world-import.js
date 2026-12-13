@@ -21,32 +21,182 @@ function inflate(arr,type,limit){
  for(const piece of pieces){result.set(piece,n);n+=piece.length}
  return result;
 }
-async function directory(file,allow){
- const len=file.size,tail=await bytes(file,Math.max(0,len-65557),len),end=view(tail);let p=tail.length-22;
- while(p>=0&&end.getUint32(p,true)!==0x06054b50)p--;
+// Only ask the OS for Level, player and Anvil entries. A directory handle lets
+// us skip unrelated folders and defer opening each file until it is sampled.
+const relevant=name=>regionName.test(name)||playerFile.test(name)||/(^|\/)level\.dat$/i.test(name)||/\.(schem|litematic|nbt)$/i.test(name);
+const ignored=name=>/(?:^|\/)(?:__MACOSX\/|\._)|(?:^|\/)(?:poi|entities)\/r\.-?\d+\.-?\d+\.mca$/i.test(name);
+function asEntry(name,file,getFile){
+ let pending;
+ const resolve=()=>file||(pending??=Promise.resolve().then(getFile).then(f=>file=f));
+ return {name,stat:async()=>{await resolve()},get modified(){return file?.lastModified||0},get size(){return file?.size},
+  range:async(start,end)=>bytes(await resolve(),start,end),
+  read:async(max=96*MiB)=>{
+   const f=await resolve();check(f.size<=max,'单个文件过大');return bytes(f,0,f.size);
+  }};
+}
+async function scanFolder(folder,report,signal){
+ const entries=[];
+ const maybe=async promise=>{try{return await promise}catch(e){if(e.name!=='NotFoundError'&&e.name!=='TypeMismatchError')throw e}};
+ const sub=(dir,name)=>maybe(dir.getDirectoryHandle(name));
+ const add=(dir,path,name,file)=>entries.push(asEntry(path+'/'+name,file,async()=>{
+  signal?.throwIfAborted();
+  return (await dir.getFileHandle(name)).getFile();
+ }));
+ const root=folder.name||'我的世界';
+ const scanRegions=async(dir,path)=>{
+  if(!dir)return;
+  for await(const name of dir.keys()){
+   signal?.throwIfAborted();
+   if(regionName.test(name)&&!ignored(path+'/'+name)){
+    add(dir,path,name);
+    if(entries.length%256===0)report('已找到 '+entries.length+' 个存档文件');
+   }
+  }
+ };
+ const scanPlayers=async(dir,path)=>{
+  if(!dir)return;
+  for await(const [name,handle] of dir.entries()){
+   signal?.throwIfAborted();
+   if(handle.kind==='file'&&playerFile.test(path+'/'+name))add(dir,path,name);
+  }
+ };
+ const dimensions=async(dir,path,depth=0)=>{
+  if(!dir||depth>10)return;
+  for await(const [name,handle] of dir.entries()){
+   signal?.throwIfAborted();
+   if(handle.kind!=='directory'||/^(?:entities|poi|data|playerdata|advancements|stats|datapacks|generated|session.lock)$/i.test(name))continue;
+   if(name==='region')await scanRegions(handle,path+'/region');
+   else await dimensions(handle,path+'/'+name,depth+1);
+  }
+ };
+ signal?.throwIfAborted();
+ const level=await maybe(folder.getFileHandle('level.dat'));
+ if(level)add(folder,root,'level.dat');
+ const [region,nether,end,custom]=await Promise.all(['region','DIM-1','DIM1','dimensions'].map(n=>sub(folder,n)));
+ await scanRegions(region,root+'/region');
+ if(nether)await scanRegions(await sub(nether,'region'),root+'/DIM-1/region');
+ if(end)await scanRegions(await sub(end,'region'),root+'/DIM1/region');
+ if(custom)await dimensions(custom,root+'/dimensions');
+ if(!entries.some(e=>regionName.test(e.name))){
+  // Also allow selecting the region directory itself.
+  await scanRegions(folder,root);
+ }
+ if(level||region||custom||nether||end){
+  await scanPlayers(await sub(folder,'playerdata'),root+'/playerdata');
+  const players=await sub(folder,'players');
+  if(players)await scanPlayers(await sub(players,'data'),root+'/players/data');
+ }
+ return entries;
+}
+// Stream DEFLATE members so a large region cannot block the UI or expand
+// past its declared size. Old browsers keep the same bounded fflate fallback.
+async function regionBytes(blob,limit,signal,report){
+ signal?.throwIfAborted();
+ let codec;
+ try{codec=new DecompressionStream('deflate-raw')}catch{}
+ const out=new Uint8Array(limit);
+ let written=0,last=performance.now();
+ const accept=data=>{
+  check(written+data.length<=limit,'ZIP 区域大小与目录不符');
+  out.set(data,written);written+=data.length;
+  if(performance.now()-last>100){last=performance.now();report('解压附近区域 · '+Math.round(written/Math.max(1,limit)*100)+'%')}
+ };
+ if(codec){
+  const reader=blob.stream().pipeThrough(codec).getReader();
+  try{
+   while(true){
+    signal?.throwIfAborted();
+    const {done,value}=await reader.read();if(done)break;
+    accept(value);
+   }
+  }catch(e){reader.cancel().catch(()=>{});throw e}
+ }else{
+  const decoder=new zip.Inflate(accept),data=new Uint8Array(await blob.arrayBuffer());
+  let tick=performance.now();
+  for(let i=0;i<data.length;i+=16384){
+   signal?.throwIfAborted();
+   decoder.push(data.subarray(i,i+16384),i+16384>=data.length);
+   if(performance.now()-tick>12){await sleep();tick=performance.now()}
+  }
+ }
+ check(written===limit,'ZIP 区域长度不完整');return out;
+}
+async function directory(file,allow,signal,report=()=>{}){
+ // Single-disk ZIP64 archives are common for long-lived worlds. Read the
+ // directory and selected ranges only (PKWARE APPNOTE 4.3.14–16, 4.5.3).
+ const len=file.size,tail=await bytes(file,Math.max(0,len-65577),len),end=view(tail);let p=tail.length-22;
+ while(p>=0&&(end.getUint32(p,true)!==0x06054b50||p+22+end.getUint16(p+20,true)!==tail.length))p--;
  check(p>=0,'读不到 ZIP 目录。请先解压再选择世界文件夹。');
- const count=end.getUint16(p+10,true),size=end.getUint32(p+12,true),start=end.getUint32(p+16,true);
- check(count<65535&&size<48*MiB&&start+size<=len,'此 ZIP 使用了超大目录或 ZIP64，请先解压再选择文件夹');
+ const split='暂不支持分卷 ZIP，请先解压再选择文件夹';
+ check(end.getUint32(p+4,true)===0&&end.getUint16(p+8,true)===end.getUint16(p+10,true),split);
+ const big=(data,i)=>{
+  const n=Number(data.getBigUint64(i,true));
+  check(Number.isSafeInteger(n),'ZIP 偏移过大');return n;
+ };
+ let count=end.getUint16(p+10,true),size=end.getUint32(p+12,true),start=end.getUint32(p+16,true);
+ if(p>=20&&end.getUint32(p-20,true)===0x07064b50){
+  check(end.getUint32(p-16,true)===0&&end.getUint32(p-4,true)===1,split);
+  const at=big(end,p-12);
+  check(at+56<=len);
+  const rec=view(await bytes(file,at,at+56));
+  check(rec.byteLength===56&&rec.getUint32(0,true)===0x06064b50&&big(rec,4)>=44,'ZIP64 目录不完整');
+  check(big(rec,16)===0&&big(rec,24)===big(rec,32),split);
+  count=big(rec,32);size=big(rec,40);start=big(rec,48);
+ }
+ check(count<=(allow?65535:350000)&&size<48*MiB&&start+size<=len,'此 ZIP 目录过大或不完整，请先解压再选择文件夹');
  const central=await bytes(file,start,start+size),d=view(central),files=[];
+ let tick=performance.now();
  for(let j=0,k=0;j<count;j++){
+  if(j%512===0&&performance.now()-tick>12){report('正在筛选存档目录 · '+j+' / '+count);await sleep();signal?.throwIfAborted();tick=performance.now()}
   check(k+46<=size&&d.getUint32(k,true)===0x02014b50);
-  const flags=d.getUint16(k+8,true),type=d.getUint16(k+10,true),compressed=d.getUint32(k+20,true),unpacked=d.getUint32(k+24,true);
-  const nameSize=d.getUint16(k+28,true),extra=d.getUint16(k+30,true),comment=d.getUint16(k+32,true),local=d.getUint32(k+42,true);
+  const flags=d.getUint16(k+8,true),type=d.getUint16(k+10,true);
+  let compressed=d.getUint32(k+20,true),unpacked=d.getUint32(k+24,true),local=d.getUint32(k+42,true);
+  const nameSize=d.getUint16(k+28,true),extra=d.getUint16(k+30,true),comment=d.getUint16(k+32,true);
+  const from=k+46+nameSize;
+  check(from+extra+comment<=size);
   const modified=d.getUint32(k+12,true); // DOS date above time, sufficient for sorting.
   const name=decoder.decode(central.subarray(k+46,k+46+nameSize)).replaceAll('\\','/');
   k+=46+nameSize+extra+comment;
-  if(allow?!allow(name):!regionName.test(name)&&!playerFile.test(name)&&!/(^|\/)level\.dat$/i.test(name)&&!/\.(schem|litematic|nbt)$/i.test(name))continue;
-  const read=async()=>{
+  if(allow?!allow(name):!relevant(name)||ignored(name))continue;
+  if(compressed===0xffffffff||unpacked===0xffffffff||local===0xffffffff){
+   let field=from;
+   while(field+4<=from+extra&&d.getUint16(field,true)!==1)field+=4+d.getUint16(field+2,true);
+   check(field+4<=from+extra&&d.getUint16(field,true)===1);
+   const last=field+4+d.getUint16(field+2,true);field+=4;
+   check(last<=from+extra);
+   const next=()=>{check(field+8<=last);field+=8;return big(d,field-8)};
+   if(unpacked===0xffffffff)unpacked=next();
+   if(compressed===0xffffffff)compressed=next();
+   if(local===0xffffffff)local=next();
+  }
+  let dataOffset;
+  const region=!allow&&regionName.test(name);
+  const offset=async()=>{
+   signal?.throwIfAborted();
+   if(dataOffset!=null)return dataOffset;
    check(!(flags&1)&&[0,8].includes(type),'不支持加密或特殊压缩的 ZIP，请先自行解压');
    check(compressed<=(allow?5:96)*MiB&&unpacked<=(allow?4:96)*MiB,'单个区域文件超过 96 MiB，请换一个区域');
    const head=view(await bytes(file,local,local+30));
    check(head.byteLength===30&&head.getUint32(0,true)===0x04034b50);
-   const offset=local+30+head.getUint16(26,true)+head.getUint16(28,true);
-   check(offset+compressed<=len);
-   const data=await bytes(file,offset,offset+compressed),result=type===8?inflate(data,0,unpacked):data;
+   const start=local+30+head.getUint16(26,true)+head.getUint16(28,true);
+   check(start+compressed<=len&&(type!==0||compressed===unpacked));
+   dataOffset=start;
+   return start;
+  };
+  const read=async()=>{
+   const start=await offset();
+   if(type===8&&region)return regionBytes(file.slice(start,start+compressed),unpacked,signal,report);
+   const data=await bytes(file,start,start+compressed),result=type===8?inflate(data,0,unpacked):data;
    check(result.length===unpacked);return result;
   };
-  files.push({name,read,modified,size:unpacked});
+  // Stored .mca entries are already seekable. Avoid reading an entire region
+  // to retrieve its 8 KiB header and the sectors within the camera radius.
+  const range=type===0&&region?async(a,b)=>{
+   const start=await offset();
+   check(a>=0&&a<=b&&a<=unpacked);
+   return bytes(file,start+a,start+Math.min(b,unpacked));
+  }:undefined;
+  files.push({name,read,range,modified,size:unpacked});
  }
  return files;
 }
@@ -190,7 +340,7 @@ function chunkIndices(region,rx,rz,length=region.length){
  }
  return r;
 }
-function parseChunk(bytes,desc){
+function parseChunk(bytes,desc,block){
  const v=view(bytes),p=desc.offset,n=v.getUint32(p),method=bytes[p+4];
  check(n>1&&n+4<=desc.size&&p+n+4<=bytes.length);
  check(method>=1&&method<=3,'区块采用外部或 LZ4 压缩，暂不支持');
@@ -201,7 +351,7 @@ function parseChunk(bytes,desc){
  for(const section of sections){
   const state=section.block_states||section,palette=state.palette||state.Palette;
   if(!palette?.length){if(section.Blocks)throw Error('暂不支持旧数字方块 ID 的存档，请使用较新的 Java 版世界');continue}
-  const table=palette.map(materialFor);
+  const table=palette.map(block);
   // Copy only the 2 KiB light plane. A cached subarray would otherwise
   // retain the complete, uncompressed NBT tree.
   const light=section.BlockLight?.length===2048?section.BlockLight.slice():null;
@@ -358,7 +508,7 @@ function regionEntry(file){
  const legacy=prefix.match(/(?:^|\/)DIM(-?1)$/i);
  if(path){dim=(path[1]+':'+path[2]).toLowerCase();prefix=prefix.slice(0,path.index);modern=true}
  else if(legacy){dim=dimension(+legacy[1]);prefix=prefix.slice(0,legacy.index)}
- return {...file,x:+m[1],z:+m[2],prefix,dim,modern};
+ return Object.assign(file,{x:+m[1],z:+m[2],prefix,dim,modern});
 }
 const uuidKey=value=>{
  if(typeof value==='string')return value.replaceAll('-','').toLowerCase();
@@ -368,7 +518,7 @@ const uuidKey=value=>{
 async function metadata(entry){
  if(!entry||entry.size>12*MiB)return null;
  try{
-  const bytes=await entry.read(),root=nbt(bytes[0]===31?inflate(bytes,1,12*MiB):bytes);
+  const bytes=await entry.read(12*MiB),root=nbt(bytes[0]===31?inflate(bytes,1,12*MiB):bytes);
   return root.Data||root;
  }catch{return null}
 }
@@ -386,7 +536,7 @@ function playerPosition(p){
 }
 // A single-player save can embed the player in level.dat or identify a
 // separate UUID file. Do not read every player's inventory on a server map.
-async function worldLocations(files,prefix,available){
+async function worldLocations(files,prefix,available,signal){
  const root=prefix?prefix+'/':'';
  const meta=await metadata(files.find(e=>e.name===root+'level.dat'))||{};
  const player=playerPosition(meta.Player||meta.player);
@@ -394,7 +544,15 @@ async function worldLocations(files,prefix,available){
  const records=files.flatMap(file=>{
   const m=playerFile.exec(file.name);
   return m&&file.name.slice(0,m.index)===prefix?[{id:uuidKey(m[1]),file}]:[];
- }).sort((a,b)=>Number(b.id===owner)-Number(a.id===owner)||(b.file.modified||0)-(a.file.modified||0));
+ });
+ // Only rank other files by date when there isn't an explicit single-player
+ // location. Avoid synchronous stats on every player on large server saves.
+ const byDate=!player&&!records.some(r=>r.id===owner)&&records.length>1;
+ if(byDate)for(let n=0;n<records.length;n+=16){
+  signal?.throwIfAborted();
+  await Promise.all(records.slice(n,n+16).map(({file})=>file.stat?.().catch(()=>{})));
+ }
+ records.sort((a,b)=>Number(b.id===owner)-Number(a.id===owner)||(byDate?(b.file.modified||0)-(a.file.modified||0):0));
  const places=[];
  const add=(name,get)=>places.push({key:String(places.length),name,get});
  if(player)add('单人玩家',async()=>player);
@@ -424,17 +582,27 @@ async function worldLocations(files,prefix,available){
  }
  return {places,initial};
 }
-C.openWorld=async(files,report=()=>{})=>{
- const chosen=Array.from(files||[]);
+C.openWorld=async(files,report=()=>{},signal)=>{
+ const folder=files?.kind==='directory'?files:null;
+ const chosen=folder?[folder]:Array.from(files||[]);
  check(chosen.length>0,'请选择 Java 版存档 ZIP、存档文件夹或 .mca 文件');
- report('正在读取目录');
+ signal?.throwIfAborted();
+ report('正在读取存档目录');
  let entries=[];
- if(chosen.length===1&&/\.zip$/i.test(chosen[0].name))entries=await directory(chosen[0]);
- else entries=chosen.map(f=>({name:(f.webkitRelativePath||f.name).replaceAll('\\','/'),modified:f.lastModified,size:f.size,
-  range:(start,end)=>bytes(f,start,end),read:()=>{
-   check(f.size<=96*MiB,'单个文件超过 96 MiB');return bytes(f,0,f.size);
-  }}));
- const valid=entries.filter(e=>!/(?:^|\/)(?:__MACOSX\/|\._)/i.test(e.name));
+ if(folder)entries=await scanFolder(folder,report,signal);
+ else if(chosen.length===1&&/\.zip$/i.test(chosen[0].name))entries=await directory(chosen[0],null,signal,report);
+ else{
+  // webkitdirectory fallback. Even File.size and lastModified can involve
+  // synchronous disk access in Chromium. Filter by path before reading either.
+  let tick=performance.now();
+  for(const f of chosen){
+   const name=(f.webkitRelativePath||f.name).replaceAll('\\','/');
+   if(relevant(name)&&!ignored(name))entries.push(asEntry(name,f));
+   if(performance.now()-tick>12){report('正在筛选区块 · '+entries.length+' 个文件');await sleep();signal?.throwIfAborted();tick=performance.now()}
+  }
+ }
+ signal?.throwIfAborted();
+ const valid=entries;
  for(const e of valid)e.name=e.name.replace(/^(?:\.\/|\/)+/,'');
  const regions=valid.map(regionEntry).filter(r=>r&&Math.abs(r.x)<60000&&Math.abs(r.z)<60000);
  if(!regions.length){
@@ -456,12 +624,14 @@ C.openWorld=async(files,report=()=>{})=>{
  }
  const piecesFor=dim=>Array.from(available.get(dim)?.values()||[]);
  report('正在查找玩家位置…');
- const {places,initial}=await worldLocations(valid,prefix,available);
+ const {places,initial}=await worldLocations(valid,prefix,available,signal);
+ signal?.throwIfAborted();
  // Folder imports only slice the Anvil header and requested chunk sectors.
  // ZIP members are decompressed on demand, retaining at most one region.
  let current=null,last=null;
  async function read(region){
   if(current!==region){
+   signal?.throwIfAborted();
    const input=region.range?await region.range(0,8192):await region.read();
    const chunks=chunkIndices(input,region.x,region.z,region.size);
    current=region;last={input,chunks};
@@ -501,6 +671,7 @@ C.openWorld=async(files,report=()=>{})=>{
   }
   throw Error('没有可读的区块，请选择包含建筑的有效区域文件');
  }
+ report('定位玩家附近的区块…');
  const start=await locate(initial);
  async function position(key){
   if(key===start.key&&start.kind!=='region')return start;
@@ -528,8 +699,21 @@ C.openWorld=async(files,report=()=>{})=>{
    [cx,cz]=center(nearest(chunks,[cx,cz],16),16);rx=Math.floor(cx/16)-radius;rz=Math.floor(cz/16)-radius;
    nearby=pieces.filter(within);
   }
+  // Start with the already inflated region selected by locate().
+  if(nearby.includes(current))nearby=[current,...nearby.filter(r=>r!==current)];
   const sections=[];let total=0,failed=0,lastError='',min=Infinity,max=-Infinity,playerLoaded=false;
   let tick=performance.now(),reused=0;
+  const cover=4*radius*radius;
+  progress('准备读取 '+2*radius+' × '+2*radius+' 区块');
+  signal?.throwIfAborted();
+  const common=new Map();
+  const block=src=>{
+   const name=src?.Name||src?.id||src?.name;
+   if(!name||src.Properties||src.properties)return materialFor(src);
+   let key=common.get(name);
+   if(key==null){key=materialFor(src);if(common.size<4096)common.set(name,key)}
+   return key;
+  };
   const append=(item,s)=>{
    if(spot.kind==='player'&&s.length&&item.x===Math.floor(spot.x/16)&&item.z===Math.floor(spot.z/16))playerLoaded=true;
    for(const part of s)if(Number.isInteger(part.base)&&part.base>=-2048&&part.base<2048){
@@ -555,24 +739,35 @@ C.openWorld=async(files,report=()=>{})=>{
     }
     group.end=Math.max(group.end,item.offset+item.size);group.items.push({item,key});
    }
-   for(const group of batches){
-    const input=r.range?await r.range(group.start,group.end):(await read(r)).input;
-    for(const {item,key} of group.items){
-     try{
-      const s=parseChunk(input,{...item,offset:item.offset-group.start});
-      remember(key,s);append(item,s);
-     }catch(err){failed++;lastError=err.message}
-     if(performance.now()-tick>14){progress('读取方块 · '+total+' 个区块');await sleep();tick=performance.now()}
+   // Limit simultaneous slice reads to four (at most 8 MiB). Parse the
+   // result in file order so caches and palettes stay deterministic.
+   for(let b=0;b<batches.length;b+=4){
+    signal?.throwIfAborted();
+    const batch=batches.slice(b,b+4);
+    const inputs=r.range?await Promise.all(batch.map(g=>r.range(g.start,g.end))):[(await read(r)).input];
+    signal?.throwIfAborted();
+    for(const [i,group] of batch.entries()){
+     const input=inputs[i];
+     for(const {item,key} of group.items){
+      try{
+       const s=parseChunk(input,{...item,offset:item.offset-group.start},block);
+       remember(key,s);append(item,s);
+      }catch(err){failed++;lastError=err.message}
+      if(performance.now()-tick>12){progress('已读 '+total+' 个区块 · 目标范围 '+radius*2+' × '+radius*2,(total+failed)/cover);await sleep();signal?.throwIfAborted();tick=performance.now()}
+     }
     }
    }
   }
   check(sections.length,lastError||'这个范围没有生成区块，请换一个区域');
+  signal?.throwIfAborted();
+  progress('构建地形 · '+total+' 个区块'+(reused?'，复用 '+reused+' 个':''));
   const limit=Math.min(512,Math.floor(30000000/(span*span*16))*16);
   const low=max-min<=limit?min:spot.kind==='player'?C.clamp(Math.floor(spot.y/16)*16-limit/2,min,max-limit):max-limit;
   const v=C.makeVolume(span,span,Math.min(limit,max-low)),B=v.data.cells;
   const emitted=sections.some(s=>s.light)?new Uint8Array(B.length):null;
   if(emitted)v.data.blockLight=emitted;
   for(const s of sections){
+   if(performance.now()-tick>13){await sleep();signal?.throwIfAborted();tick=performance.now()}
    if(s.base<low||s.base>=low+v.data.height)continue;
    const map=s.table.map(v.material);
    for(let j=0;j<256;j++){
