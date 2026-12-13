@@ -42,7 +42,7 @@ A.pick=(accept,run,opts={})=>{
 function itemPicker(key){
  pickerRole=key;
  A.modal(key==='right'?'右手持有':'左手持有',search('搜中文名或物品 ID，例如 钻石','', 'item-q')+
-  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
+  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+btn('local-models','本地模型','box',key)+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
 }
 function updateItems(){
@@ -56,22 +56,33 @@ function updateItems(){
 }
 A.updateItemFilter=()=>{itemMax=64;updateItems()};
 function packDialog(){
- const vers=Object.fromEntries(Object.keys(C.local.packs).map(k=>[k,k]));
+ const vers=Object.fromEntries(C.vanilla.versions.map(k=>[k,'Vanilla · Java '+k]));
  const current=C.pack.version,extra=C.pack.custom;
  A.modal('材质包',
-  section('内置材质')+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
+  section('Vanilla 原版材质')+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
   `<div id="pack-info"></div>`+section('我的资源包')+
   (extra?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
   btn('import-pack','导入资源包 ZIP 或客户端 JAR','folder','','wide')+
   `<div style="margin-top:12px">${note('会应用到方块取景、装备、物品和界面图标。自定义包缺少的贴图会沿用基础包。已生成的 PNG 不会随之变换材质。')}</div>`,
   btn('close','取消')+btn('apply-pack',extra?'只用基础包':'应用材质包','check','','primary'),464);
  const info=$('pack-info');
- const refresh=()=>{
-  const pack=C.local.packs[$('version').value]||{},paths=Object.keys(pack);
-  info.innerHTML=section(paths.filter(n=>n.startsWith('block/')).length+' 张方块 · '+paths.filter(n=>n.startsWith('item/')).length+' 张物品')+
-   `<div class="swatches">${['grass_block_side','oak_log','stone_bricks','cherry_leaves','diamond_block','obsidian'].map(k=>`<img style="width:100%;image-rendering:pixelated;border-radius:4px" alt="${k}" src="${C.local.pool[pack['block/'+k]]||''}">`).join('')}</div>`;
+ const select=$('version');
+ const refresh=async()=>{
+  const version=select.value;
+  info.innerHTML=note('正在读取 Vanilla '+version+'…');
+  try{
+   const pack=await C.vanilla.load(version);if(select.value!==version||!info.isConnected)return;
+   const paths=Object.keys(pack),count=prefix=>paths.filter(p=>p.startsWith(prefix)).length;
+   const samples=['block/grass_block_side','block/oak_log','block/stone_bricks','block/cherry_leaves','block/diamond_block','block/obsidian',
+    'item/diamond_sword','item/diamond_pickaxe','item/diamond_helmet','item/diamond_chestplate','item/netherite_leggings','item/netherite_boots'];
+   info.innerHTML=section(count('block/')+' 张方块 · '+count('item/')+' 张物品 · '+count('trims/')+' 张纹饰贴图')+
+    '<div class="swatches">'+samples.map(k=>'<img style="width:100%;image-rendering:pixelated;border-radius:4px" alt="'+k+'" src="'+C.local.pool[pack[k]]+'">').join('')+'</div>'+
+    note('Vanilla '+version+' · Mojang 原版资源，已核对 SHA-256。首次使用这个版本时联网获取，随后从本机读取。');
+  }catch{
+   if(select.value===version)info.innerHTML=note('无法载入该版本。请检查网络，当前材质保持不变。');
+  }
  };
- $('version').onchange=refresh;refresh();
+ select.onchange=refresh;refresh();
 }
 async function switchPack(version,custom=null){
  A.close();A.busy('正在更新材质…');
@@ -100,35 +111,39 @@ async function switchPack(version,custom=null){
 const saveButtons=(action,title='确认')=>btn('close','取消')+btn(action,title,'check','','primary');
 function chooseExport(){
  const s=A.s,sel=A.selected(),formats={cover:'完整封面',background:'仅背景',people:'全部人物 · 透明 PNG'};
- if(sel.kind==='actor')formats[sel.obj.id]='当前人物 · 透明 PNG';
+ if(s.army.show)formats.army='仅人群 · 透明 PNG';
+ if(!s.actors.some(a=>a.visible))delete formats.people;
+ if(sel.kind==='actor'&&sel.obj.visible)formats[sel.obj.id]='当前人物 · 透明 PNG';
  if(sel.kind==='label')formats.label='当前元素 · 透明 PNG';
  A.modal('导出封面',`<canvas class="export-check" id="out-check" width="640" height="360"></canvas>
  <div class="ctrl"><span>导出内容</span><select id="out-type" aria-label="导出内容">${option(formats,'cover')}</select></div>
- <div class="ctrl"><span>分辨率</span><select id="out-width" aria-label="分辨率">
- <option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option><option value="3840">3840 × 2160</option></select></div>
- <div class="ctrl"><span>文件格式</span><select id="out-format" aria-label="图片格式"><option value="png">PNG · 无损</option><option value="jpeg">JPG · 较小</option></select></div>
+ ${A.outputSettings()}
+ <div id="out-models"></div>
  <p class="caption" id="out-caption"></p>`,btn('close','取消')+btn('save-image','保存图片','download','','primary'),500);
  function change(){
   const part=$('out-type').value,label=part==='label',allow=['cover','background'].includes(part);
-  $('out-format').disabled=!allow;if(!allow)$('out-format').value='png';
-  $('out-width').parentElement.hidden=label;
+  A.syncOutput(allow,label);
+  const missing=C.missingModels(s,part);
+  $('out-models').innerHTML=missing.length?note('未载入的手持模型会在导出时留空 · '+missing.map(C.modelName).join('、'))+btn('local-models','补齐本地模型','box','right'):'';
   const c=$('out-check'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
   if(label){
    const img=C.labelPNG(sel.obj,525,{anchors:A.frame.anchors,light:s.light}),scale=Math.min(558/img.width,310/img.height);g.drawImage(img,(640-img.width*scale)/2,(360-img.height*scale)/2,img.width*scale,img.height*scale);
   }else g.drawImage(C.exportCanvas(s,A.background,640,part),0,0);
   $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
  }
- $('out-type').onchange=change;change();
+ $('out-type').onchange=change;$('out-format').onchange=()=>A.syncOutput();change();
 }
 async function saveImage(){
- const type=$('out-type').value,w=+$('out-width').value,mime=$('out-format').value,s=A.s;
+ const type=$('out-type').value,settings=A.readOutput(),w=settings.width,s=A.s;
  A.close();A.busy('正在导出图片…');
  try{
   await new Promise(done=>setTimeout(done,25));
   if(type==='label')return exportLabel();
   const c=C.exportCanvas(s,A.background,w,type);
-  const filename=C.filename(s.name).slice(0,50)+(type==='background'?'-背景':type==='cover'?'':'-人物')+'-'+w+(mime==='jpeg'?'.jpg':'.png');
-  const blob=await C.toBlob(c,'image/'+mime,.96);C.download(blob,filename);A.toast('已生成 '+filename);
+  const suffix=({background:'-背景',army:'-人群',cover:''})[type]??'-人物';
+  const filename=C.filename(s.name).slice(0,50)+suffix+'-'+w+'.'+settings.ext;
+  const blob=await C.encodeExport(c,settings);
+  C.download(blob,filename);A.toast('已生成 '+filename+' · '+C.outputSize(blob.size));
  }finally{A.busy('')}
 }
 async function exportLabel(){
@@ -136,7 +151,7 @@ async function exportLabel(){
  C.download(await C.toBlob(C.labelPNG(layer,1280,{anchors:A.frame.anchors,light:A.s.light})),C.filename(C.byLabel[layer.id]?.name||'元素')+'.png');
 }
 function project(){
- A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机草稿')+
+ A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+section('本机草稿')+
   note('调整会自动保存到当前浏览器。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
@@ -157,10 +172,11 @@ async function restore(data){
   throw e;
  }finally{A.busy('')}
 }
+A.openSavedScene=restore;
 function skinFor(actor,key,player='',slim=C.detectSlim(C.images.get(key)),source=''){
  if(!A.s.actors.includes(actor)){C.discardImage(key);return}
  A.change(()=>{
-  Object.assign(actor,{skin:key,player,slim,outer:true});
+  C.setSkin(actor,{skin:key,player,slim,outer:true});
   const badge=A.s.labels.find(v=>v.bind===actor.id&&v.playerName);
   if(player&&badge){badge.text=player;badge.width=C.clamp(player.length*43,177,452)}
  });
@@ -253,6 +269,17 @@ A.dialogActions={
  close:A.close,project,export:chooseExport,'save-image':saveImage,
  'export-label':exportLabel,pack:packDialog,
  'apply-pack':()=>switchPack($('version').value),
+ 'retry-players':async()=>{
+  A.busy('正在重新读取玩家皮肤…');
+  try{
+   await C.vanilla.loadPlayers();
+   await C.selectPack(C.pack.version,C.pack.custom);
+   await C.prepareActors(A.s);
+   A.refresh();
+   const count=C.vanilla.missing().length;
+   A.toast(count?'还有 '+count+' 张皮肤暂时不可用':'已取得全部玩家皮肤',!!count);
+  }finally{A.busy('')}
+ },
  'import-pack':()=>{
   const version=$('version').value||C.local.defaultVersion;
   A.pick('.zip,.jar',async([file])=>{

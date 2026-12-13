@@ -26,7 +26,7 @@ C.coverSetups={
   cast:[
    {skin:'flamefrags',pose:'horizon',pitch:18,glint:true,rim:18,perspective:74,lensShift:9,trim:'rib',glintColor:'#591ffc',glintAmount:135,glintPhase:66,exposure:108,saturation:129,suit:'diamond',glintWash:0,glintDetail:20,rimWrap:17,contrast:116,slim:true,
     angles:{body:[-4,0,1],head:[6,37,1],ra:[-19,2,-7],la:[-5,-3,-2]},
-    right:['diamond_sword',{scale:101,pitch:4,yaw:-6,roll:3,z:0.5,glint:true,shine:139,brightness:127,ownTint:true,tint:'#0906ff',x:-0.1}]},
+    right:['diamond_sword',{scale:101,pitch:4,yaw:-6,roll:3,z:0.5,glint:true,shine:156,brightness:133,ownTint:true,tint:'#0906ff',x:-0.1}]},
   ]
  },
  // 云端白城
@@ -42,9 +42,9 @@ C.coverSetups={
  W034:{
   light:{fill:'#a69bff',cool:64,self:30,specular:28,shadowMode:'round',shadowColor:'#211f20',shadow:62,shadowSoft:0,shadowDepth:21,shadowLength:112,contact:12,angle:56,elevation:54,ambient:89,key:97,saturation:104,contrast:109,tint:'#fffaff',bloom:3,skyReflection:21},
   cast:[
-   {skin:'wemmbu',pose:'frost',pitch:-11,roll:-1,glint:true,rim:55,perspective:96,lensShift:25,rimWidth:7,rimSoft:82,glintColor:'#6421df',glintAmount:82,glintPhase:44,glintWash:1,exposure:94,saturation:105,shieldPattern:'creeper',shieldInk:'#241035',shield:'#4c08b8',suit:'netherite',glintDetail:44,rimWrap:25,contrast:121,
+   {skin:'wemmbu',pose:'frost',pitch:-11,roll:-1,glint:true,rim:55,perspective:96,lensShift:25,rimWidth:7,rimSoft:82,glintColor:'#6421df',glintAmount:82,glintPhase:44,glintWash:1,exposure:94,saturation:105,shieldPattern:'creeper',shieldInk:'#241035',shield:'#4c08b8',suit:'netherite',glintDetail:44,rimWrap:25,contrast:107,
     angles:{head:[1,30,2],body:[-1,-5,-1],ra:[-21,0,2],la:[-42,6,8]},
-    right:['mace',{scale:95,pitch:8,yaw:10,roll:1,x:0.56,y:0.3,z:1.4,glint:true,shine:223,brightness:69,ownTint:true,tint:'#4b03cd'}],
+    right:['mace',{scale:95,pitch:8,yaw:10,roll:1,x:0.56,y:0.3,z:1.4,glint:true,shine:231,brightness:96,ownTint:true,tint:'#4b03cd'}],
     left:['shield',{scale:123,pitch:37,yaw:-7,roll:23,x:0.2,y:0.4,z:-0.3,glint:true,shine:225,brightness:116}]},
   ]
  },
@@ -60,7 +60,7 @@ C.coverSetups={
    ['glow-01',882,821,1426,'#ff803f',12]
   ],
   cast:[
-   {skin:'spokeishere',pose:'overlook',pitch:21,roll:3,rim:9,perspective:87,lensShift:10,glintColor:'#fe244f',glintAmount:102,exposure:96,saturation:114,rimWrap:13,contrast:113,slim:true,
+   {skin:'spokeishere',pose:'overlook',pitch:21,roll:3,rim:9,perspective:87,lensShift:10,glintColor:'#fe244f',glintAmount:102,exposure:104,saturation:114,rimWrap:13,contrast:105,slim:true,
     angles:{body:[2,3,0],head:[-1,17,1],ra:[-23,-9,-1],la:[0,-2,0]},
     right:['totem_of_undying',{scale:111,pitch:8,yaw:10,roll:-3,x:0.2,y:-0.3,z:1.2,glint:true,shine:155,brightness:114,ownTint:true,tint:'#fa2c78'}]},
   ]
@@ -69,13 +69,13 @@ C.coverSetups={
  W025:{
   light:{cool:28,bounce:13,shadowMode:'round',shadow:50,shadowSoft:0,shadowDepth:29,shadowLength:93,contact:30,angle:102,elevation:37,key:111,saturation:109,contrast:107,tint:'#ffefde',bloom:7,ambient:82},
   cast:[
-   {skin:'wmclassic',pose:'horizon',pitch:-3,roll:-1,rim:6,perspective:73,lensShift:1,glintColor:'#5e22ec',glintAmount:100,exposure:92,rimWidth:7,saturation:119,rimWrap:1,contrast:108,
+   {skin:'wemmbu',pose:'horizon',pitch:-3,roll:-1,rim:6,perspective:73,lensShift:1,glintColor:'#5e22ec',glintAmount:100,exposure:85,rimWidth:7,saturation:108,rimWrap:1,contrast:108,
     angles:{body:[0,-2,-2],head:[-13,2,-4],ra:[-21,3,3],la:[-9,3,4]},
-    right:['mace',{scale:103,yaw:-9,roll:3,y:0.8,glint:true,shine:184,brightness:89,ownTint:true,tint:'#4e0ae5',pitch:-2,x:0.4}]},
+    right:['mace',{scale:103,yaw:-9,roll:3,y:0.8,glint:true,shine:184,brightness:103,ownTint:true,tint:'#4e0ae5',pitch:-2,x:0.4}]},
    {skin:'jaden_man',pose:'frost',pitch:4,glint:true,rim:25,perspective:48,lensShift:-10,glintColor:'#592bdd',glintAmount:73,exposure:98,saturation:106,shadow:18,suit:'netherite',roll:-3,glintWash:2,rimWrap:13,glintDetail:61,contrast:112,
-    angles:{head:[-1,-4,12],ra:[-40,-5,3],la:[-35,-12,10],body:[13,-2,2]},
-    right:['mace',{scale:92,pitch:-2,yaw:-16,roll:-7,y:-0.3,z:-0.6,glint:true,shine:245,ownTint:true,tint:'#812aff',x:-0.1,brightness:129}],
-    left:['trident',{scale:147,pitch:3,yaw:-10,roll:-44,y:-0.9,z:-0.3,glint:true,shine:240,brightness:114,ownTint:true,tint:'#7542fe',x:0.1}]},
+    angles:{head:[-1,-4,12],ra:[-40,-5,3],la:[-41,-5,4],body:[13,-2,2]},
+    right:['mace',{scale:92,pitch:-2,yaw:-16,roll:-7,y:-0.3,z:-0.6,glint:true,shine:179,ownTint:true,tint:'#812aff',x:-0.1,brightness:109}],
+    left:['trident',{scale:118,pitch:-61,yaw:-33,roll:123,y:-0.9,z:-0.3,glint:true,shine:121,brightness:94,ownTint:true,tint:'#7542fe',x:-0.21}]},
   ]
  },
  // 林间对峙
@@ -147,15 +147,15 @@ C.coverSetups={
     angles:{head:[-9,18,-1],body:[3,-2,0],ra:[-24,14,-6],la:[-32,9,10]},
     right:['diamond_sword',{pitch:-7,yaw:-24,y:-0.5,z:-0.3,glint:true,shine:105,brightness:123,ownTint:true,tint:'#012aff',scale:107,roll:9,x:0.4}],
     left:['shield',{pitch:-96,yaw:-10,roll:6,y:-0.67,z:0.38,glint:true,brightness:66,scale:119,x:0.18,shine:76,ownTint:true,tint:'#881469'}]},
-   {skin:'theg0dofwar',pose:'walk',glint:true,perspective:30,lensShift:-3,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:132,shield:'#6d319a',suit:'netherite',glintWash:56,pitch:5,roll:-2.5,glintDetail:36,rimWrap:32,rim:36,contrast:116,
+   {skin:'theg0dofwar',pose:'walk',glint:true,perspective:30,lensShift:-3,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:132,shield:'#6d319a',shieldPattern:'plain',suit:'netherite',glintWash:56,pitch:5,roll:-2.5,glintDetail:36,rimWrap:32,rim:36,contrast:116,
     angles:{head:[-5,-12,3],body:[2,0,-2],rl:[43,1,-4],ll:[-49,3,3],ra:[-50,-17,-11],la:[-48,16,13]},
     right:['netherite_sword',{scale:113,pitch:-8,yaw:5,roll:-22,y:-0.6,z:0.1,glint:true,shine:119,brightness:142,ownTint:true,tint:'#6316bb',x:-1.1}],
     left:['shield',{scale:80,pitch:-14,yaw:-24,roll:-29,y:1.8,z:1.6,glint:true,shine:76,brightness:58,x:-0.2}]},
-   {skin:'minutetech',pose:'walk',pitch:3,glint:true,perspective:33,lensShift:3,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:130,shield:'#e1d9f3',suit:'netherite',glintWash:56,glintDetail:36,roll:1.5,rimWrap:32,rim:38,outer:true,contrast:114,slim:true,
+   {skin:'minutetech',pose:'walk',pitch:3,glint:true,perspective:33,lensShift:3,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:130,shield:'#b7a4d9',shieldPattern:'plain',suit:'netherite',glintWash:56,glintDetail:36,roll:1.5,rimWrap:32,rim:38,outer:true,contrast:114,slim:true,
     angles:{head:[6,3,3],body:[-2,-5,-1],rl:[-52,7,-2],ll:[44,2,-2],ra:[-117,-14,-17],la:[-32,21,21]},
     right:['netherite_sword',{scale:92,pitch:11,yaw:-27,roll:-32,y:1,z:1.5,glint:true,shine:119,brightness:142,ownTint:true,tint:'#6316bb',x:-0.3}],
     left:['shield',{scale:83,pitch:-1,yaw:1,roll:-42,x:0.2,z:0.9,glint:true,brightness:123,y:0.2}]},
-   {skin:'lettucek',pose:'walk',pitch:8,roll:-2,glint:true,perspective:30,lensShift:-4,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:131,shield:'#6d319a',suit:'netherite',glintWash:56,glintDetail:36,rimWrap:32,rim:36,contrast:119,slim:true,
+   {skin:'lettucek',pose:'walk',pitch:8,roll:-2,glint:true,perspective:30,lensShift:-4,glintColor:'#8623ff',glintAmount:119,glintPhase:31,exposure:91,saturation:131,shield:'#6d319a',shieldPattern:'plain',suit:'netherite',glintWash:56,glintDetail:36,rimWrap:32,rim:36,contrast:119,slim:true,
     angles:{head:[-11,-29,0],body:[5,-2,0],rl:[40,-4,1],ll:[-47,-2,6],ra:[-52,-7,2],la:[-29,19,2]},
     right:['netherite_sword',{scale:111,pitch:-2,yaw:6,roll:12,y:-1.7,z:1.3,glint:true,shine:119,brightness:145,ownTint:true,tint:'#6316bb',x:-0.9}],
     left:['shield',{scale:128,pitch:-108,yaw:-64,roll:-28,y:0.6,z:0,glint:true,shine:76,brightness:78,x:-0.2}]},
@@ -172,11 +172,11 @@ C.coverSetups={
    {id:'rank',x:-6,y:-65,width:257,bind:'hero'}
   ],
   cast:[
-   {skin:'flowclassic',pose:'calm',pitch:10,glint:true,perspective:40,lensShift:2,glintColor:'#b71bfc',glintAmount:113,exposure:103,saturation:113,suit:'netherite',glintWash:56,glintPhase:35,glintDetail:36,rimWrap:32,rim:43,roll:0,slim:false,rimColor:'#ffbbef',rimTint:true,contrast:111,
+   {skin:'flowtives',pose:'calm',pitch:10,glint:true,perspective:40,lensShift:2,glintColor:'#b71bfc',glintAmount:113,exposure:103,saturation:113,suit:'netherite',glintWash:56,glintPhase:35,glintDetail:36,rimWrap:32,rim:43,roll:0,slim:false,rimColor:'#ffbbef',rimTint:true,contrast:111,
     angles:{head:[-9,26,0],body:[1,3,1],ra:[-26,34,-16],la:[-28,-24,1]},
     right:['netherite_sword',{scale:136,pitch:-11,yaw:-51,roll:10,y:0.68,z:-0.3,glint:true,shine:138,ownTint:true,tint:'#c311f0',x:1.06,brightness:127}],
     left:['totem_of_undying',{scale:99,pitch:11,yaw:-12,roll:-3,y:-0.66,z:1.23,glint:true,shine:158,ownTint:true,tint:'#fb0484',brightness:125,x:0.7}]},
-   {skin:'derapchu',pose:'walk',pitch:1,perspective:48,lensShift:-5,glintColor:'#c014fe',glintAmount:122,exposure:112,saturation:120,shield:'#b48054',suit:'diamond',rimWrap:10,slim:true,roll:0.5,outer:true,contrast:108,
+   {skin:'derapchu',pose:'walk',pitch:1,perspective:48,lensShift:-5,glintColor:'#c014fe',glintAmount:122,exposure:112,saturation:120,shieldPattern:'vanilla',suit:'diamond',rimWrap:10,slim:true,roll:0.5,outer:true,contrast:108,
     angles:{head:[-1,-12,1],body:[4,2,0],rl:[41,7,1],ll:[-45,4,-2],ra:[-46,4,-6],la:[-26,7,21]},
     right:['diamond_sword',{scale:104,pitch:-13,yaw:11,roll:12,y:0.7,z:1,glint:true,shine:78,brightness:121,x:-0.2}],
     left:['shield',{scale:92,pitch:-60,yaw:-15,roll:-8,y:-0.8,z:-0.1,glint:true,shine:76,brightness:77}]},

@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,rad=Math.PI/180;
 C.platformBlocks=['stone','grass_block','stone_bricks','netherrack','snow_block','deepslate_tiles','oak_planks','blackstone',
- 'cobblestone','polished_andesite','polished_deepslate','end_stone','dirt','moss_block','podzol','sand','sandstone','red_sandstone',
+ 'cobblestone','polished_andesite','polished_deepslate','end_stone','dirt','moss_block','podzol','mycelium','lava','sand','sandstone','red_sandstone',
  'gravel','andesite','diorite','granite','tuff','obsidian','bedrock','bricks','mossy_stone_bricks','cracked_stone_bricks',
  'polished_blackstone_bricks','nether_bricks','red_nether_bricks','basalt','magma','soul_sand','quartz_block','calcite','smooth_stone',
  'packed_ice','blue_ice','prismarine','dark_prismarine','sea_lantern','glowstone','oak_log','spruce_planks','dark_oak_planks','cherry_planks',

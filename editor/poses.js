@@ -24,6 +24,9 @@ const pts = [
  ['sneak','移动','蹲伏潜行',[24,-6,0],[-20,12,1],[-18,-3,-5],[-33,3,5],[-28,0,-3],[-9,0,4],-49],
  ['dodge','移动','侧身闪避',[10,14,-16],[-9,-24,9],[-45,7,-27],[20,0,39],[15,-4,-19],[-18,2,12],24],
  ['glide','移动','滑翔俯冲',[64,-2,0],[-53,0,0],[12,4,-72],[13,-4,72],[67,0,-4],[71,0,4],-41],
+ ['prone','倒地','俯身倒地',[-8,1,-1],[8,-9,0],[6,-12,-21],[6,4,132],[2,0,-4],[1,1,4],92],
+ ['side-rest','倒地','侧躺',[4,-1,1],[-3,12,0],[-22,-4,-132],[-27,0,10],[-13,0,0],[-37,0,1],87],
+ ['on-back','倒地','仰面躺下',[8,0,0],[-13,8,0],[-5,-15,-32],[-5,14,29],[-1,0,-8],[-1,0,9],-92],
  ['point','叙事','指向远方',[3,-7,0],[-4,-28,3],[-96,-31,-3],[4,0,5],[],[],-29],
  ['wave','叙事','招手问候',[1,-6,3],[-3,10,-6],[-28,-4,-137],[-9,0,7],[],[],-12],
  ['cheer','叙事','双手欢呼',[-6,-4,-1],[-10,8,3],[-11,-6,-145],[-7,8,134],[],[],19],
@@ -52,32 +55,33 @@ C.poses=pts.map(([id,group,name,...rest])=>{
  return {id,group,name,angles,yaw};
 });
 C.poseById=Object.fromEntries(C.poses.map(p=>[p.id,p]));
-C.skinStyles=[
- ['tide','潮汐','#07c6c7','#20334d','#ffc776','#301e37','#e6fcfe','#4cffee'],
- ['ember','明火','#ff5131','#301b3c','#ffb176','#251d34','#ffe66a','#ff7a3f'],
- ['iris','星云','#9a5eff','#271d4a','#d7976c','#362e54','#e4dafe','#ff8ce6'],
- ['frost','白夜','#d4eeff','#284468','#edbe93','#242744','#feffff','#5fbef9'],
- ['honey','琥珀','#ffbb22','#763936','#f8bf91','#7f3640','#ffffba','#fff841'],
- ['jade','苔原','#5bd66b','#124e42','#ad6347','#322332','#f4ffdb','#a9ffa2']
-].map(([id,name,coat,dark,face,hair,trim,eye])=>({id,name,coat,dark,face,hair,trim,eye}));
-C.legacySkins=C.skinStyles;
+C.poseById.prone.recumbent=[90,0];
+C.poseById['side-rest'].recumbent=[90,-79];
+C.poseById['on-back'].recumbent=[-90,0];
+C.skinStyles=[];
 C.gearSlots={helmet:'头盔',chest:'胸甲',legs:'护腿',boots:'靴子'};
 C.metals={none:['无',''],blue:['冰晶','#37e3f3'],lilac:['紫晶','#9764f1'],gold:['鎏金','#ffbd39'],silver:['雪银','#c1d0e2'],red:['赤铜','#fa593e'],dark:['夜岩','#514f67'],jade:['翡翠','#3ce991'],tint:['自定义颜色','#61b2fc']};
 C.propNames={none:'空手',gem:'棱晶',lantern:'提灯',apple:'金苹果',torch:'火把',map:'地图',book:'古书',compass:'罗盘',flower:'向日葵',orb:'星球',cube:'草地方块',box:'宝箱',ice:'寒冰方块',crystal:'水晶方块',flag:'队旗',scroll:'卷轴',beacon:'灯芯'};
 C.turn=value=>value===360?360:Math.round((((value%360)+360)%360)*1e8)/1e8;
-C.handSettings=(data={})=>({auto:true,scale:100,pitch:0,yaw:0,roll:0,x:0,y:0,z:0,glint:false,shine:100,halo:0,profileWidth:100,brightness:100,ownTint:false,tint:'#683cff',...data});
+// A template costume and a brim can hide a replacement skin. Preserve
+// fitted armor and the pose, but expose the new skin's own hat and jacket.
+C.setSkin=(actor,profile)=>{
+ if(actor.skin!==profile.skin)Object.assign(actor,{uniform:false,brim:0});
+ Object.assign(actor,profile);
+};
+C.handSettings=(data={})=>({auto:true,scale:100,pitch:0,yaw:0,roll:0,x:0,y:0,z:0,glint:false,shine:100,halo:0,depth:100,facet:0,edgeLight:0,profileWidth:100,shieldHeight:100,crest:100,tip:0,armWidth:100,twist:0,brightness:100,ownTint:false,tint:'#683cff',...data});
 C.ensureActor=a=>{
  a.yaw=C.turn(a.yaw);
  const hand={scale:a.itemScale??100,pitch:a.itemAngle||0};
  a.hands={right:C.handSettings({...hand,...a.hands?.right}),left:C.handSettings({...hand,...a.hands?.left})};
  a.trims=Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,{trim:'inherit',trimColor:'inherit',glint:'inherit',...a.trims?.[k]}]));
- const defaults={keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
-  shieldText:'MC',glintFaces:'all',glintDetail:100,stroke:'#ffffff',strokeOpacity:100,strokeSoft:0,glintColor:'#8651ff',glintAmount:60,glintPhase:20,glintWash:0,
-  exposure:100,contrast:100,saturation:100,shadow:100,shieldPattern:'plain',shieldInk:'#f2eeff'};
+ const defaults={headScale:100,uniform:false,uniformColor:'#f1f0f7',brim:0,brimHeight:4.6,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
+  shieldText:'MC',glintFaces:'all',glintDetail:100,stroke:'#ffffff',strokeOpacity:100,strokeSoft:0,glintColor:'#8651ff',glintAmount:60,glintPhase:20,glintWash:0,trimLight:0,
+  exposure:100,faceExposure:100,contrast:100,saturation:100,shadow:100,shadowDrop:0,shadowShift:0,shieldPattern:a.shield?'plain':'vanilla',shieldInk:'#f2eeff'};
  for(const [k,v] of Object.entries(defaults))a[k]??=v;
  return a;
 };
-C.blankActor=(id='hero',name='主角',skin='sol')=>C.ensureActor({
+C.blankActor=(id='hero',name='主角',skin='steve')=>C.ensureActor({
  id,name,skin,slim:C.skinSlim?.(skin)||false,outer:true,pose:'ready',angles:{},yaw:338,pitch:4,roll:0,
  x:640,y:680,size:540,right:'none',left:'none',itemScale:100,itemAngle:0,
  armor:{helmet:'none',chest:'none',legs:'none',boots:'none'},metal:'#39d9dc',glint:false,
@@ -91,6 +95,7 @@ C.mirrorActor=a=>{
  a.roll=-a.roll;a.rotation=-(a.rotation||0);a.lensShift=-(a.lensShift||0);
 };
 C.plantFeet=a=>{
+ if(C.poseById[a.pose]?.recumbent)C.changePose(a,'calm',true);
  a.angles.rl=[0,0,0];a.angles.ll=[0,0,0];
  a.angles.body=[0,C.actorAngles(a).body[1],0];a.roll=0;
 };
@@ -100,7 +105,7 @@ C.changePose=(actor,id,angle=false)=>{
  if(angle&&!actor.keepView){
   const sign=actor.mirror?-1:1;
   actor.yaw=C.turn(sign*p.yaw);actor.roll=sign*(p.shot?.roll||0);
-  actor.pitch=p.shot?.pitch??({leap:-4,run:3,landing:10,sneak:5,glide:16,sit:12,peek:2,read:9,lift:0,sky:-2}[id]??(p.group==='移动'?2:5));
+  actor.pitch=p.shot?.pitch??({prone:12,'side-rest':12,'on-back':15,leap:-4,run:3,landing:10,sneak:5,glide:16,sit:12,peek:2,read:9,lift:0,sky:-2}[id]??(p.group==='移动'?2:5));
   actor.perspective=p.shot?.perspective??26;actor.lensShift=sign*(p.shot?.lensShift||0);
  }
  C.syncActorFacing?.(actor);

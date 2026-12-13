@@ -4,7 +4,7 @@
 
 ## 平面参考与模板
 
-50 个构图的名称、作者、视频地址与原图 SHA-256 见[选图表](docs/REFERENCES.md)。项目不附带这 50 张原封面。编辑器使用自绘的像素人物示意、前景 UI、动作和装备模型。部分背景以公开缩略图为输入进行生成式去除和补画，记录见[背景说明](docs/BACKGROUNDS.md)。这些参考画面与预览图不提供单独的 CC0 或商业使用授权。请根据用途确认素材许可，或替换为自己的背景、人物和资源包。
+50 个构图的名称、作者、视频地址与原图 SHA-256 见[选图表](docs/REFERENCES.md)。项目不附带这 50 张原封面。编辑器根据选图拆分人物、装备、场景、光照与前景。模板卡片和网页中的预览图由编辑器渲染。部分背景以公开缩略图为输入进行生成式去除和补画，记录见[背景说明](docs/BACKGROUNDS.md)。这些参考画面与预览图不提供单独的 CC0 或商业使用授权。请根据用途确认素材许可，或替换为自己的背景、人物和资源包。
 
 ## 建筑蓝图
 
@@ -18,12 +18,19 @@
 - [cherry-blossom-grotto](https://modrinth.com/mod/cherry-blossom-grotto) · Dekunutter · 长城关楼、山中佛像、绯红鸟居
 - [teleport-circles-henge-structure](https://modrinth.com/mod/teleport-circles-henge-structure) · stohun · 星环石阵
 
-## 基础方块与可替换图像
+## 原版纹理与玩家皮肤
 
-基础方块图来自 OpenGameArt 上 ARoachIFoundOnMyPillow 发布的两个 CC0 材质合集。选取的图像保存在 [blocks.js](editor/assets/blocks.js)，另有由程序生成的纹理与颜色变化。内置资源包未打包游戏客户端。手动导入的皮肤、截图、存档及材质包归各自权利人所有。
+- 默认材质为 Java 版 Vanilla 26.2，可选 26.3、1.21.11。[索引](editor/vanilla-index.js)记录客户端对象 ID、纹理区间和 SHA-256。首次使用时从 `piston-data.mojang.com` 请求所需区间，或从用户选择的对应版本客户端 JAR 读取。程序只解析图像，不执行 JAR。仓库与 Windows 包不附带客户端、整套原版纹理或第三方材质包。
+- 原版方块、装备、盔甲纹饰、生物、粒子、界面精灵和 9 个默认角色取自上述版本的游戏纹理。Minecraft 名称、标识及图像的使用请参考 [Minecraft 使用准则](https://www.minecraft.net/usage-guidelines) 与 [EULA](https://www.minecraft.net/eula)。
+- [玩家皮肤记录](editor/profiles.js)保存 Java 玩家名、UUID、纹理哈希和手臂模型。启动时按哈希从 `textures.minecraft.net` 获取缺失的皮肤。它们是整理时的外观快照，可能与视频发布时和当前外观不同。相同游戏名也不能证明频道身份。
+- AiroKun 的经典外观与当前外观共用同一个账号 UUID。历史造型参考 [AiroKun 的皮肤页](https://namemc.com/skin/4cf4ff239e28960f)。原版披风按需从游戏资源服务读取，自定义号码披风和导入的 PNG 仅用于出图。
+- 用户自己的图片、皮肤、材质包、工程和存档保留各自的权利与使用条件。请勿将软件的 MIT 许可当作这些素材的授权。
 
-- [16x16 Block Texture Set](https://opengameart.org/content/16x16-block-texture-set) · `blocks_2.zip` · SHA-256 `49560e2697cebd7019fec7fd9368120715fd796c88b66e403da3e870c4afa467`
-- [16*16 Block Textures](https://opengameart.org/content/1616-block-textures) · `blocks_0.zip` · SHA-256 `5567742e52f451e465484f692cee62bbd50d49bd04d7929c4f82270d029411ea`
+## 本地 Java 模型包
+
+Hoplite 是第三方服务器。T046 的[原视频简介](https://www.youtube.com/watch?v=jI2PXgY2c5I)和 [T085](https://www.youtube.com/watch?v=fN6Io4_XRVQ)、[T094](https://www.youtube.com/watch?v=TqB7WHtbNGA) 的视频标题中提到了 Hoplite。模型名称与相对角度由编辑器按画面选配，可能与作者实际所用资源不同。T046 右侧物品用 Ender Bow 近似。
+
+软件保留模型标识和握持参数。仅当用户选择本机缓存或导入文件后，程序才会在本机解析资源包，并在当前编辑器资料中缓存该包。用户可在「本地模型」移除缓存。仓库、Windows 程序和分享的工程均不包含服务器包。使用和发布出图前，请自行核实素材的许可范围。项目与 Hoplite 无隶属关系。
 
 ## 软件
 
@@ -33,4 +40,4 @@
 
 ## 联网范围
 
-编辑、导入已下载的文件和导出可以在本机完成。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，使用 Amosgame 或 GitHub Releases。应用不需要登录，不会主动上传工程和世界文件。
+首次加载、补齐缺失的玩家皮肤和切换未缓存的原版材质需要联网。通过校验的素材保存在本机缓存，之后可以离线编辑和导出。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，使用 Amosgame 或 GitHub Releases。应用不需要登录，不会主动上传工程和世界文件。

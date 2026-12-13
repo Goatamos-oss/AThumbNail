@@ -4,7 +4,7 @@ const C=window.CoverStudio,{mix,shade,clamp}=C;
 const TAU=Math.PI*2,ink='#141020',white='#ffffff',black='#050710';
 function art(g,W,H,d,f,scale){
  const i=f.index,c=d.color||f.color,t=d.text??f.text??'',v=d.amount??f.amount??5;
- const half=W/2,h=H/2,rand=C.random(9407+153*i+f.family.charCodeAt(0));
+ const half=W/2,h=H/2,rand=C.random(9407+153*i+f.family.charCodeAt(0)+(d.seed||0));
  const op=(amount,fn)=>{g.save();g.globalAlpha*=clamp(amount);fn();g.restore()};
  const tr=(x,y,angle,fn)=>{g.save();g.translate(x,y);g.rotate(angle);fn();g.restore()};
  const paint=(fill,line,w)=>{
@@ -102,6 +102,34 @@ function art(g,W,H,d,f,scale){
   }
   if(i===20){glow(0,h,389,h*1.6,c,.84);glow(1000,h,389,h*1.6,'#5befff',.82)}
   if(i===22){glow(500,h,490,h,c,.52);box(216,142,568,H-203,50,grad(0,0,0,H,c+'11',c+'e6',white),c,25);glow(500,H*.78,436,H*.22,c,.98,true)}
+ }
+ function minecraft(){
+  const shapes=f.tiles.map(t=>C.tex('particle/'+t)).filter(Boolean).map(src=>{
+   if(c.toLowerCase()==='#ffffff')return src.image;
+   const tile=C.canvas(src.width,src.height),ctx=tile.getContext('2d');
+   ctx.drawImage(src.image,0,0);ctx.globalCompositeOperation='multiply';ctx.fillStyle=c;
+   ctx.fillRect(0,0,tile.width,tile.height);
+   ctx.globalCompositeOperation='destination-in';ctx.drawImage(src.image,0,0);return tile;
+  });
+  if(!shapes.length)return;
+  const count=clamp(Math.round(v),0,850),diameter=(d.particleSize??100)*.01;
+  g.imageSmoothingEnabled=false;
+  for(let j=0;j<count;j++){
+   const theta=TAU*rand(),depth=rand(),r=rand();
+   const s=clamp((18+51*depth*depth)*diameter,1,h*.91);
+   let x,y;
+   if(d.distribution==='ring'){
+    const radius=.61+r*.33;
+    x=half+Math.cos(theta)*radius*(half-s/2);y=h+Math.sin(theta)*radius*(h-s/2);
+   }else if(d.distribution==='trail'){
+    x=s/2+(W-s)*r;y=h+(rand()+rand()-1)*h*.38;
+   }else{
+    const radius=Math.sqrt(r);
+    x=half+Math.cos(theta)*radius*(half-s/2);y=h+Math.sin(theta)*radius*(h-s/2);
+   }
+   const tile=shapes[Math.floor(rand()*shapes.length)];
+   op(.39+.61*depth,()=>g.drawImage(tile,x-s/2,y-s/2,s,s));
+  }
  }
  function dust(){
   if(i===24){
@@ -214,10 +242,19 @@ function art(g,W,H,d,f,scale){
   if(i<=5){
    for(let n=0;n<150;n++){
     const x=i===4?(n%2?rand()*203:1000-rand()*203):rand()*1100-50;
-    const y=i===4?rand()*H:H*[.63,.96,.47,.74,.5,.92][i]+(rand()-.5)*H*.19;
+    const y=i===4?rand()*H:H*[.59,.77,.47,.7,.5,.78][i]+(rand()-.5)*H*.19;
     const r=rand()*151+49;
     glow(x,y,r,i===2?r*.44:r*.68,mix(c,n%3===0?white:'#778698',rand()*.38),.09+rand()*.097);
    }
+   // A fog patch is movable. Fade it at all four edges so its rectangular
+   // texture boundary never becomes visible after repositioning or rotating.
+   g.save();g.globalCompositeOperation='destination-in';
+   for(const [x,y] of [[W,0],[0,H]]){
+    const mask=g.createLinearGradient(0,0,x,y);
+    mask.addColorStop(0,'#0000');mask.addColorStop(.14,'#000');mask.addColorStop(.86,'#000');mask.addColorStop(1,'#0000');
+    rect(0,0,W,H,mask);
+   }
+   g.restore();
   }else if([6,7,11,12,13].includes(i)){
    g.save();g.translate(half,h);g.scale(half,h);
    const gr=g.createRadialGradient(0,0,i===11?.26:.54,0,0,i===11?1.03:1.39);
@@ -255,13 +292,13 @@ function art(g,W,H,d,f,scale){
   else for(let j=0;j<H;j+=6)rect(0,j,1000,2,c);
  }
  g.lineJoin='round';g.lineCap='round';
- ({glow:light,dust,motion,air})[f.family]();
+ ({glow:light,dust,motion,air,mc:minecraft})[f.family]();
 }
 const cache=new Map();let area=0;
 C.effectImage=(layer,width=720)=>{
  const f=C.fxById[layer.id];if(!f)throw Error('素材不存在');
  const w=Math.max(40,Math.min(4096,Math.round(width),Math.floor(4096*f.ratio))),h=Math.round(w/f.ratio);
- const key=JSON.stringify([f.id,w,layer.text,layer.amount,layer.color]);
+ const key=JSON.stringify([C.pack?.key,f.id,w,layer.text,layer.amount,layer.color,layer.particleSize,layer.distribution,layer.seed]);
  if(cache.has(key)){const a=cache.get(key);cache.delete(key);cache.set(key,a);return a}
  // Render gradients in the same CPU path as the compositor. Switching
  // canvas backends on first read can otherwise change a few alpha values

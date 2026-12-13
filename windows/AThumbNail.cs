@@ -20,8 +20,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.5.1.0")]
+[assembly: AssemblyFileVersion("0.5.1.0")]
 
 internal static class Program {
     internal const string Title = "AThumbNail · 视频封面（测试版）";
@@ -94,10 +94,80 @@ internal static class Library {
         { ".txt", "text/plain; charset=utf-8" }, { ".md", "text/plain; charset=utf-8" },
         { ".zip", "application/zip" }, { ".nbt", "application/octet-stream" }, { ".litematic", "application/octet-stream" }
     };
+    // User-initiated. No path, query or URL from the WebView selects a file.
+    // Inspect only the Java client download cache. The response contains a
+    // matching resource pack, never an account ID, directory name or log.
+    static byte[] FindHoplite() {
+        string game = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ".minecraft");
+        string root = Path.Combine(game, "downloads");
+        const FileAttributes link = FileAttributes.ReparsePoint;
+        // Launchers often relocate .minecraft to another disk via a junction.
+        // Accept that game root, but never follow links below it.
+        if (!Directory.Exists(root) || (File.GetAttributes(root) & link) != 0) return null;
+        var files = new List<FileInfo>();
+        foreach (DirectoryInfo folder in new DirectoryInfo(root).EnumerateDirectories()) {
+            Guid uuid;
+            if (!Guid.TryParseExact(folder.Name, "D", out uuid) || (folder.Attributes & link) != 0) continue;
+            try {
+                foreach (FileInfo file in folder.EnumerateFiles()) {
+                    if (Regex.IsMatch(file.Name, "^[0-9a-fA-F]{40}$") && (file.Attributes & link) == 0 &&
+                            file.Length > 0 && file.Length <= 48 * 1024 * 1024) files.Add(file);
+                    if (files.Count >= 1200) break;
+                }
+            } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            if (files.Count >= 1200) break;
+        }
+        files.Sort((a,b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+        int visited = 0;
+        foreach (FileInfo file in files) {
+            if (++visited > 220) break;
+            try {
+                using (var input = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    if (input.Length != file.Length || (File.GetAttributes(file.FullName) & link) != 0) continue;
+                    using (var zip = new ZipArchive(input, ZipArchiveMode.Read, true)) {
+                        const string items = "assets/civilization/models/item/";
+                        if (zip.GetEntry("pack.mcmeta") == null ||
+                            zip.GetEntry(items + "glider/hoplite/normal.json") == null ||
+                            (zip.GetEntry(items + "tools/midas_sword/normal.json") == null &&
+                             zip.GetEntry(items + "tools/poseidon_trident/normal/default.json") == null)) continue;
+                    }
+                    input.Position = 0;
+                    using (var reader = new BinaryReader(input)) {
+                        byte[] data = reader.ReadBytes((int)input.Length);
+                        if (data.Length == input.Length) return data;
+                    }
+                }
+            } catch (InvalidDataException) { } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        return null;
+    }
+    static async void SendHoplite(CoreWebView2Environment env, CoreWebView2WebResourceRequestedEventArgs args) {
+        using (var deferral = args.GetDeferral()) {
+            try {
+                byte[] result = await Task.Run(() => FindHoplite());
+                if (result == null) {
+                    args.Response = env.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
+                } else {
+                    args.Response = env.CreateWebResourceResponse(new MemoryStream(result, false), 200, "OK",
+                        "Content-Type: application/zip\r\nContent-Length: " + result.Length +
+                        "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
+                }
+            } catch (Exception) {
+                try { args.Response = env.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store"); }
+                catch (Exception) { /* Window closed while the file was being read. */ }
+            }
+        }
+    }
     internal static void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs args) {
         var env = ((CoreWebView2)sender).Environment;
         var uri = new Uri(args.Request.Uri);
         string filename = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+        if (args.Request.Uri == Origin + "/local/hoplite-pack" && args.Request.Method == "GET" &&
+            args.Request.Headers.Contains("X-AThumbNail-Local") && args.Request.Headers.GetHeader("X-AThumbNail-Local") == "models" &&
+            ((CoreWebView2)sender).Source.StartsWith(Home, StringComparison.Ordinal)) {
+            SendHoplite(env, args);
+            return;
+        }
         var file = Files.GetEntry(filename);
         if (file == null && filename == "favicon.ico") file = Files.GetEntry("editor/icon.svg");
         if (file == null || args.Request.Method != "GET") {

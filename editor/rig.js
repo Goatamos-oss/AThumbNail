@@ -2,7 +2,7 @@
    No GPU, network service, game installation or third-party engine is needed to render. */
 (() => {
 'use strict';
-const C=window.CoverStudio,{clamp,rgb,mix,shade}=C;
+const C=window.CoverStudio,{clamp}=C;
 const DEG=Math.PI/180;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const fn=(x=0,y=0,z=0)=>{
@@ -12,12 +12,21 @@ const fn=(x=0,y=0,z=0)=>{
   return [c*cz-a*sz,a*cz+c*sz,d];
  };
 };
+// Lying down is a 3D body rotation before yaw and camera transforms.
+// Grip angles follow the same basis as the limbs.
+function restRotation(a){
+ const setup=C.poseById[a.pose]?.recumbent;
+ if(!setup)return null;
+ const fall=fn(setup[0]),turn=fn(0,setup[1]);
+ return v=>fall(turn(v));
+}
 // Express an authored display rotation in wrist-local coordinates once on
 // equip. Later body or camera rotations never recompute this transform.
 C.wristRotation=(a,side,display,shield=false)=>{
  const j=C.actorAngles(a),arm=fn(...j[side==='left'?'la':'ra']),body=fn(...j.body);
  const sign=a.mirror?-1:1,turn=fn(0,sign*a.yaw,0),view=fn(a.pitch,0,sign*a.roll);
- const basis=[[1,0,0],[0,1,0],[0,0,1]].map(v=>view(turn(body(arm(v)))));
+ const rest=restRotation(a);
+ const basis=[[1,0,0],[0,1,0],[0,0,1]].map(v=>view(turn(rest?rest(body(arm(v))):body(arm(v)))));
  const target=fn(...display),tilt=fn(-74,0,0),align=fn(0,side==='left'?-58:58,0);
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
@@ -48,17 +57,39 @@ function part(transform,origin,angle,offset=[0,0,0]){
 }
 function geometry(a){
  const angles=C.actorAngles(a),tex=C.skinTexture(a.skin,a.slim),arm=a.slim?3:4,legacy=tex.width===tex.height*2;
- const yaw=fn(0,a.yaw%360,0),view=fn(a.pitch,0,a.roll),root=v=>view(yaw(a.mirror?[-v[0],v[1],v[2]]:v));
+ const yaw=fn(0,a.yaw%360,0),view=fn(a.pitch,0,a.roll),rest=restRotation(a);
+ const root=v=>{
+  if(rest)v=rest(v);
+  return view(yaw(a.mirror?[-v[0],v[1],v[2]]:v));
+ };
  const body=part(root,[0,0,0],angles.body);
- const head=part(body,[0,12,0],angles.head);
+ const neck=part(body,[0,12,0],angles.head),headScale=(a.headScale??100)*.01;
+ const head=headScale===1?neck:v=>neck(v.map(q=>q*headScale));
  const ra=part(body,[-4-arm/2,10,0],angles.ra);
  const la=part(body,[4+arm/2,10,0],angles.la);
+ // Roll the sleeve around the shoulder-to-hand axis. Grip positions do not move.
+ // Scale the actual cuboids before projection, including both UV layers and armor.
+ const sleeve=(bone,hand)=>{
+  const width=(hand.armWidth??100)*.01;
+  if(!hand.twist&&width===1)return bone;
+  const twist=fn(0,hand.twist||0,0);
+  return ([x,y,z])=>bone(twist([x*width,y,z*width]));
+ };
+ const rightArm=sleeve(ra,a.hands.right),leftArm=sleeve(la,a.hands.left);
  const rl=part(root,[-2,0,0],angles.rl),ll=part(root,[2,0,0],angles.ll);
  const faces=[],contacts=[{bottom:0},{bottom:0}];
  const addFace=(f,A,B,D,src,uv,normal,options)=>{
   const p=f(A),p1=f(B),p2=f(D),p3=p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
+  if(options.side){
+   // Compression across the diagonal makes the basis non-orthogonal.
+   // Use the actual plane normal for lighting and backface culling.
+   const u=p1.map((x,i)=>x-p[i]),v=p2.map((x,i)=>x-p[i]);
+   const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+   const dir=cross[0]*n[0]+cross[1]*n[1]+cross[2]*n[2]<0?-1:1;
+   for(let i=0;i<3;i++)n[i]=cross[i]*dir;
+  }
   const len=Math.hypot(...n);if(!len)return;
   for(let i=0;i<3;i++)n[i]/=len;
   faces.push({p,p1,p2,p3,src,uv,n,...options});
@@ -83,7 +114,51 @@ function geometry(a){
   face('top',[x,Y,z],[X,Y,z],[x,Y,Z],u+d,v,w,d,[0,1,0]);
   face('bottom',[x,y,Z],[X,y,Z],[x,y,z],u+d+w,v,w,d,[0,-1,0]);
  }
+ if(a.modelOnly||a.crystalOnly){
+  if(a.crystalOnly){
+   const tile=C.tex('entity/end_crystal/end_crystal'),tilt=fn(60),spin=fn(0,a.crystalPhase);
+   const align=fn(0,45),undo=fn(0,-45);
+   // Each inner part rotates sixty degrees around the x/z diagonal
+   // of its parent. Keep the original eight-texel UV rectangles.
+   const diagonal=v=>undo(tilt(align(v)));
+   const transform=(parent,k)=>v=>parent(diagonal(spin(v.map(n=>n*k))));
+   const outer=v=>root(spin(diagonal(v))),inner=transform(outer,.875),core=transform(inner,.875);
+   box(core,[0,0,0],[8,8,8],tile,32,0,{luminous:89});
+   box(inner,[0,0,0],[8,8,8],tile);
+   box(outer,[0,0,0],[8,8,8],tile);
+  }else C.heldModel({a,side:'right',arm:root,sign:-1,box,addFace,fn,add});
+  const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
+  if(!all.length)throw Error('无法预览此模型');
+  const foot=all.reduce((l,r)=>l[1]<=r[1]?l:r);
+  return {view,unview:v=>v,contacts,faces,all,low:foot[1],soles:[[foot]],axes:{},anchors:{}};
+ }
+ if(a.mob&&Object.hasOwn(C.mobs,a.mob)){
+  // Transform the passengers' real mesh into the mount's frame so that
+  // all bodies share depth, camera, shadow map and the same click target.
+  const passengers=()=>{
+   const count=clamp(a.riders||0,0,4),sc=clamp(a.riderScale??58,35,100)/400;
+   const loc=count===1?[[0,0]]:count===2?[[-2.36,1],[2.36,-1]]:
+     count===3?[[-3.6,1.7],[0,-2],[3.6,1.7]]:[[-3,3],[3,3],[-3,-3],[3,-3]];
+   for(const [i,[x,z]] of loc.entries()){
+    if(i>=count)break;
+    const rider=Object.assign(C.blankActor('rider','乘员',a.riderSkin),{pose:'calm',yaw:i%2?-8:11,pitch:0,unit:true,
+     armor:C.armorSet(a.riderArmor),angles:{head:[8,i%2?4:-5,0],ra:[0,0,-5],la:[0,0,5]}});
+    const mesh=geometry(rider);
+    const attach=p=>root([x+p[0]*sc,16.08+(p[1]-mesh.low)*sc,z+p[2]*sc]);
+    for(const q of mesh.faces)faces.push({...q,contact:null,p:attach(q.p),p1:attach(q.p1),p2:attach(q.p2),p3:attach(q.p3),n:root(q.n)});
+   }
+  };
+  C.mobGeometry(a,root,part,box,passengers);
+  const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
+  const foot=all.reduce((l,r)=>l[1]<=r[1]?l:r),low=foot[1];
+  return {view,unview:v=>v,contacts,faces,all,low,soles:[[foot]],axes:{},anchors:{}};
+ }
  function skinBox(part,mid,sz,base,outer,flip=false){
+  // A plain costume belongs to this scene. It does not change the skin
+  // resource, the head layers, held items, or any armor fitted on top.
+  if(a.uniform&&part!==head){
+   box(part,mid,sz,C.swatch(a.uniformColor),0,0,{repeat:true,base:true,pad:.19});return;
+  }
   box(part,mid,sz,tex,...base,{base:true,mirror:flip});
   if(a.outer&&(!legacy||part===head)){
    box(part,mid,sz,tex,...outer,{pad:part===head?.47:.225});
@@ -91,26 +166,30 @@ function geometry(a){
  }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
- skinBox(ra,[0,-4,0],[arm,12,4],[40,16],[40,32]);
- skinBox(la,[0,-4,0],[arm,12,4],legacy?[40,16]:[32,48],[48,48],legacy);
+ if(a.brim>0&&a.armor.helmet==='none'){
+  const w=9+2*a.brim;
+  box(head,[0,a.brimHeight,0],[w,.52,w],C.swatch(a.hatColor),0,0,{repeat:true});
+ }
+ skinBox(rightArm,[0,-4,0],[arm,12,4],[40,16],[40,32]);
+ skinBox(leftArm,[0,-4,0],[arm,12,4],legacy?[40,16]:[32,48],[48,48],legacy);
  skinBox(rl,[0,-6,0],[4,12,4],[0,16],[0,32]);
  skinBox(ll,[0,-6,0],[4,12,4],legacy?[0,16]:[16,48],[0,48],legacy);
  // Armor follows the same transforms as the body parts. A custom atlas uses the Java two-layer layout.
  for(const [slot,key] of Object.entries(a.armor)){
   if(!key||key==='none')continue;
-  const color=key==='tint'?a.metal:(C.metals[key]||C.metals.tint)[1];
   const style=a.trims?.[slot]?.glint;
   const glint=style==='on'||style!=='off'&&a.glint;
-  const base=C.customTexture(key)||(key==='tint'?C.armorTexture(slot,color,glint):null);
-  const src=C.armorAtlas?.(slot,key,a,base)||base||C.armorTexture(slot,color,glint);
+  const base=C.customTexture(key);
+  const src=C.armorAtlas(slot,key,a,base);
+  if(!src)continue;
   const armor=(bone,mid,sz,uv,pad,mirror=false)=>{
    box(bone,mid,sz,src,...uv,{pad,mirror,metal:true,glint,slot});
   };
   if(slot==='helmet')armor(head,[0,4,0],[8,8,8],[0,0],.79);
   if(slot==='chest'){
    armor(body,[0,6,0],[8,12,4],[16,16],.68);
-   armor(ra,[0,-4,0],[4,12,4],[40,16],.62);
-   armor(la,[0,-4,0],[4,12,4],[40,16],.62,true);
+   armor(rightArm,[0,-4,0],[4,12,4],[40,16],.62);
+   armor(leftArm,[0,-4,0],[4,12,4],[40,16],.62,true);
   }
   if(slot==='legs')armor(body,[0,6,0],[8,12,4],[16,16],.39);
   if(slot==='legs'||slot==='boots'){
@@ -119,7 +198,34 @@ function geometry(a){
    armor(ll,[0,-6,0],[4,12,4],[0,16],extra,true);
   }
  }
- const soles=[rl,ll].map(bone=>{
+ if(!a.elytra&&a.cape&&a.cape!=='none'){
+  const cloth=C.capeTexture(a);
+  if(cloth){
+   // Pivot just behind the collar. The visible exterior is the first
+   // 10 x 16 region on a Java cloak atlas, facing away from the player.
+   const mount=a.armor.chest==='none'?-2.38:-2.85;
+   const cape=part(body,[0,11.78,mount],[a.capeLift,0,a.capeSwing]);
+   const tiles={back:[1,1,10,16],front:[12,1,10,16],top:[1,0,10,1],bottom:[11,0,10,1],right:[11,1,1,16],left:[0,1,1,16]};
+   box(cape,[0,-8,-.5],[10,16,1],cloth,0,0,{tiles});
+  }
+ }
+ if(a.elytra){
+  const wings=C.tex('entity/equipment/wings/elytra');
+  if(wings)for(const side of [-1,1]){
+   const spread=a.wingSpread*.01;
+   const wing=part(body,[side*5,11.8,-2.75],[14+9*spread,0,side*(15+66*spread)]);
+   // Vanilla supplies the outer wing on the back UV. The inner side
+   // shares its silhouette, as on a double-sided in-game surface.
+   const tiles={front:[46,2,-10,20],back:[36,2,10,20],top:[24,0,10,2],bottom:[34,0,10,2],side:[34,2,2,20]};
+   box(wing,[-side*5,-10,-1.08],[10,20,2],wings,22,0,{mirror:side<0,glint:a.glint,tiles});
+  }
+ }
+ // For a recumbent figure find downward-facing surfaces across the whole
+ // rig. Evaluate the normals before camera pitch. Props never prop up the body.
+ const unroll=fn(0,0,-a.roll),unpitch=fn(-a.pitch,0,0);
+ const unview=p=>unpitch(unroll(p));
+ const soles=rest?faces.filter(q=>(q.base||q.slot)&&unview(q.n)[1]<-.18)
+    .map(q=>[q.p,q.p1,q.p3,q.p2]):[rl,ll].map(bone=>{
   const pad=a.armor.boots&&a.armor.boots!=='none'?.64:a.outer&&!legacy?.225:0;
   const e=2+pad;
   return [[-e,-e],[e,-e],[e,e],[-e,e]].map(([x,z])=>bone([x,-12-pad,z]));
@@ -134,41 +240,8 @@ function geometry(a){
   });
  }
  const all=faces.flatMap(v=>[v.p,v.p1,v.p2,v.p3]);
- const unroll=fn(0,0,-a.roll),unpitch=fn(-a.pitch,0,0);
- return {view,unview:p=>unpitch(unroll(p)),contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
+ return {view,unview,recumbent:!!rest,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
-const plates=new Map();
-C.armorTexture=(slot,color,glint)=>{
- const key=slot+color+(glint?'*':'');if(plates.has(key))return plates.get(key);
- const c=C.canvas(64,32),g=c.getContext('2d');
- const edge=shade(color,.44),mid=shade(color,.77),bright=mix(color,'#ffffff',.54),gleam=mix(color,'#fffff5',.88);
- const r=(x,y,w,h,fill=color)=>{g.fillStyle=fill;g.fillRect(x,y,w,h)};
- const band=(x,y,w,h)=>{
-  r(x,y,w,h,edge);r(x,y+1,w,h-2,mid);r(x,y+1,w,Math.max(1,h-3));
-  for(let i=x;i<x+w;i+=4){r(i,y+1,1,h-2,mid);r(i+1,y+1,2,1,bright)}
- };
- if(slot==='helmet'){
-  r(8,0,8,8);r(9,1,6,6,bright);r(13,2,2,4);
-  band(0,8,32,8);g.clearRect(8,8,8,8);
-  r(8,8,8,3,edge);r(8,8,8,2);r(8,8,5,1,bright);r(9,8,2,1,gleam);
-  for(const x of [8,15]){r(x,10,1,5,mid);r(x,10,1,3)}
-  r(11,9,2,2,bright);r(12,9,1,1,gleam);
-  r(5,11,2,3,bright);r(17,11,2,3,bright);
- }else if(slot==='chest'){
-  r(20,16,8,4,bright);r(44,16,4,4,bright);
-  band(16,20,24,10);band(40,20,16,5);
-  r(20,20,8,1,bright);r(22,20,4,1,edge);r(23,21,2,1,edge);
-  r(21,23,6,3,bright);r(22,24,5,3);r(21,25,6,1,mid);
-  r(23,24,2,2,gleam);r(33,22,6,1,bright);r(34,23,4,1,bright);r(35,24,2,2,edge);
-  r(44,21,3,1,gleam);r(44,23,4,1,mid);
- }else if(slot==='legs'){
-  band(16,29,24,3);r(23,29,2,2,bright);band(0,20,16,8);r(4,24,4,2,bright);r(5,25,3,1);
- }else{
-  band(0,27,16,5);r(8,16,4,4,edge);r(4,29,4,1,bright);r(5,29,2,1,gleam);
- }
- const tex=C.readPixels(c);if(plates.size>80)plates.clear();plates.set(key,tex);return tex;
-};
-
 // Pinhole projection, in model units. A virtual film plane through the
 // pelvis keeps the scale near the reference value as the lens is changed.
 function camera(a,data){
@@ -185,7 +258,7 @@ function camera(a,data){
  const support=soles.filter(group=>Math.min(...group.map(p=>p[1]))-low<3.4).flat();
  const xs=support.map(p=>p[0]),cx=(Math.min(...xs)+Math.max(...xs))/2;
  const axes={};
- for(const hand of ['right','left']){
+ for(const hand of Object.keys(data.axes)){
   // Inverse Jacobian at a fixed camera depth. UI drag distances stay in
   // screen coordinates, even if one arm is closer to the lens.
   const r=F?(F-data.anchors[hand][2])/F:1;
@@ -193,6 +266,26 @@ function camera(a,data){
  }
  return {project,visible,soles,low,cx,axes,F};
 }
+// Choose a visible side without changing the arm, long axis or image-space
+// contact. Resolve in the current camera frame, including mirroring and FOV.
+C.itemLook=(a,side,volume)=>{
+ const h=a.hands[side],key=a[side];
+ if(!C.extrudedItem(key))return;
+ if(!volume){Object.assign(h,{depth:100,facet:0,edgeLight:0});return}
+ h.depth=162;h.edgeLight=56;
+ if(!C.itemAxis(key))return;
+ const data=geometry(a),q=data.faces.find(f=>f.hand===side&&f.broad===1);
+ if(!q)return;
+ const F=camera(a,data).F;
+ const ray=F?[a.lensShift||0,5,F].map((v,i)=>v-data.anchors[side][i]):[0,0,1];
+ const k=key.endsWith('_spear')?1:-1;
+ const slope=q.p.map((v,i)=>k*(q.p1[i]-v)-(q.p2[i]-v));
+ const dot=v=>v.reduce((s,t,i)=>s+t*ray[i],0);
+ const delta=Math.atan2(dot(slope)/Math.max(1e-6,Math.hypot(...slope)),dot(q.n))/DEG;
+ const closest=((delta+450)%180)-90;
+ const turn=closest>=0?closest-37:closest+37;
+ h.facet=Math.round(((h.facet+turn+270)%180)-90);
+};
 const cache=new Map();let pixelsUsed=0;
 C.resetRigCache=()=>{cache.clear();pixelsUsed=0};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
@@ -227,11 +320,45 @@ function handBloom(pixels,actor,sprite){
  }
  if(painted)sprite.bloom={img:out,pad:pad*step,step};
 }
+// Break a side of the actual shaded avatar into small squares. Keep the
+// seed and the fragment spacing in model space so preview, export and a
+// transparent layer all describe the same still at different resolutions.
+function scatterPixels(p,w,h,sc,a,emission){
+ const rnd=C.random(23519),sign=a.disperseSide==='left'?-1:1;
+ const fraction=a.disperse*.01,extent=(a.disperseReach??58)*.01;
+ let l=w,r=0,t=h,b=0;
+ for(let y=0;y<h;y++)for(let x=0,k=y*w;x<w;x++,k++)if(p[4*k+3]>63){
+  l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);
+ }
+ if(l>=r)return [];
+ const step=Math.max(.18,Math.max(w,h)/sc/240),dx=step*sc,cloud=[];
+ const nx=Math.ceil((r-l)/dx),ny=Math.ceil((b-t)/dx);
+ for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++){
+  const edge=sign>0?1-(ix+.5)/nx:(ix+.5)/nx;
+  const height=iy/ny,noise=rnd(),v=rnd(),u=rnd(),z=rnd();
+  const melt=fraction*(.94+.15*Math.sin(11*height)+.06*Math.cos(29*height));
+  if(edge>melt||noise>clamp((melt-edge)*5.2))continue;
+  const x=Math.round(l+ix*dx),y=Math.round(t+iy*dx);
+  const X=Math.min(r,Math.round(l+(ix+1)*dx)),Y=Math.min(b,Math.round(t+(iy+1)*dx));
+  if(x>=X||y>=Y)continue;
+  const mid=4*(((y+Y-1)>>1)*w+((x+X-1)>>1));
+  if(p[mid+3]>100){
+   const travel=extent*(3.2+v*v*24)*(.4+.6*height);
+   const alpha=.28+.67*(1-v);
+   cloud.push([x/sc+sign*travel,y/sc+travel*(u-.63)*.95,step*(.57+z*1.05),
+    'rgba('+p[mid]+','+p[mid+1]+','+p[mid+2]+','+alpha.toFixed(2)+')']);
+  }
+  for(let j=y;j<Y;j++)for(let i=x,k=j*w+x;i<X;i++,k++){
+   p[k*4+3]=0;if(emission)emission[k]=0;
+  }
+ }
+ return cloud;
+}
 C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false)=>{
  // Nominal height is fixed at 32 model units so that pose edits keep the feet planted.
  const size=Math.max(24,Math.min(3600,Math.round(nominal)));
- const {x:ignoreX,y:ignoreY,id:ignoreId,name:ignoreName,size:ignoreSize,visible:ignoreVisible,rotation:ignoreRotation,shadow:ignoreShadow,outline:ignoreOutline,stroke:ignoreStroke,strokeOpacity:ignoreOpacity,strokeSoft:ignoreSoft,
-  mask:ignoreMask,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
+ const {x:ignoreX,y:ignoreY,id:ignoreId,name:ignoreName,size:ignoreSize,visible:ignoreVisible,rotation:ignoreRotation,shadow:ignoreShadow,shadowDrop:ignoreDrop,shadowShift:ignoreShift,outline:ignoreOutline,stroke:ignoreStroke,strokeOpacity:ignoreOpacity,strokeSoft:ignoreSoft,
+  trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
  const signature=JSON.stringify([appearance,light]),key=size+'|'+signature;
  if(interactive&&!cache.has(key)){
   for(const [id,image] of cache)if(image.sc*32>=size&&id.endsWith(signature))return image;
@@ -245,12 +372,15 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false)=>{
  if(w*h>22000000||w>8100||h>8100)throw Error('角色过大，请先减小角色或道具尺寸');
  const c=C.canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true}),frame=ctx.createImageData(w,h),buf=frame.data;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
- const emission=!a.unit&&Object.values(a.hands).some(d=>d.glint&&d.halo)?new Uint8Array(w*h):null;
+ const eyes=a.mob==='mob-phantom'&&a.eyeLight>0;
+ const emission=eyes||!a.unit&&Object.values(a.hands).some(d=>d.glint&&d.halo)?new Uint8Array(w*h):null;
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
  const map=!a.unit&&size>=55?C.shadowMap(data,light.dir,clamp(sc*.85,3.8,12)):null;
  for(const q of data.faces)if(lens.visible(q))C.drawRigFace(q,buf,zBuf,w,h,proj,light,map,a,lens.F,emission);
  C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
  C.lightRim(buf,zBuf,w,h,sc,a,light);
+ if(a.mob)C.mobReaction(a,buf);
+ const fragments=a.disperse&&!a.unit?scatterPixels(buf,w,h,sc,a,emission):null;
  ctx.putImageData(frame,0,0);
  const anchors=Object.fromEntries(Object.entries(data.anchors).map(([k,p])=>[k,proj(p).slice(0,2)]));
  // An outer skin layer is frequently transparent at the ankles. Measure
@@ -258,15 +388,26 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false)=>{
  const heights=data.soles.map(group=>group.map(p=>data.unview(p)[1]));
  const floor=Math.min(...heights.flat());
  const soles=lens.soles.map((group,i)=>{
-  const edge=data.contacts[i].bottom;
+  const edge=data.recumbent?0:data.contacts[i].bottom;
   const expected=Math.min(...group.map(p=>p[1]));
   const delta=edge?-(edge+u)/sc-expected:0;
   return group.map(([x,y,z],j)=>[x-lens.cx,y+delta,z,heights[i][j]-floor]);
  });
  const low=Math.min(...soles.flat().map(p=>p[1]));
  anchors.feet=[lens.cx*sc-l,-low*sc-u];
- const sprite={img:c,w,h,anchors,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx};
- if(emission)handBloom(emission,a,sprite);
+ const sprite={img:c,w,h,anchors,fragments,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx,recumbent:data.recumbent};
+ if(eyes){
+  // Derive the glow from the visible eye pixels, never from the bounding
+  // rectangle. Turning away or covering an eye removes that light.
+  const glow=C.canvas(w,h),g=glow.getContext('2d'),frame=g.createImageData(w,h);
+  for(let i=0;i<emission.length;i++)if(emission[i]===3){
+   frame.data[i*4+1]=224;frame.data[i*4+2]=137;frame.data[i*4+3]=255;
+  }
+  g.putImageData(frame,0,0);ctx.save();ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=Math.min(1,a.eyeLight*.009);
+  for(const r of [.62,1.31]){ctx.filter='blur('+Math.max(sc*r,.45)+'px)';ctx.drawImage(glow,0,0)}
+  ctx.restore();
+ }else if(emission)handBloom(emission,a,sprite);
  if(!a.unit){
   let left=w,right=0,top=h,bottom=0;
   for(let y=0;y<h;y++)for(let x=0,k=y*w;x<w;x++,k++)if(buf[4*k+3]>63){
@@ -310,7 +451,8 @@ C.actorOutline=(sprite,units,color='#ffffff',a={})=>{
 };
 C.actorThumb=(ctx,a,sz,light=C.defaultLight)=>{
  const result=C.actorRender(a,Math.round(sz*.9),{...light,skipProjection:true}),w=ctx.canvas.width,h=ctx.canvas.height;
- const sc=Math.min(w*.93/result.w,h*.94/result.h);
- ctx.clearRect(0,0,w,h);ctx.drawImage(result.img,(w-result.w*sc)/2,(h-result.h*sc)/2,result.w*sc,result.h*sc);
+ const b=result.bounds||{left:0,top:0,w:result.w,h:result.h};
+ const sc=Math.min(w*.93/b.w,h*.94/b.h);
+ ctx.clearRect(0,0,w,h);ctx.drawImage(result.img,b.left,b.top,b.w,b.h,(w-b.w*sc)/2,(h-b.h*sc)/2,b.w*sc,b.h*sc);
 };
 })();

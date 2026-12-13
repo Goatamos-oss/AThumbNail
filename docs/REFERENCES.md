@@ -1,5 +1,7 @@
 # 50 个模板的来源与拆分
 
+使用模板时可以点击作者名打开对应视频，也可以从「原封面」进入左右对照。下列参考图未附在安装包中。T046、T085 和 T094 支持可选的 [Hoplite 本机资源包](../README.md#试用-hoplite-外观)。T046 的右侧物品有遮挡，按近似外观匹配。
+
 2026 年 12 月 12 日采集的 1,275 条 YouTube 封面索引中，按构图、作者、人物数量和可替换图层手工选取 50 个不同的视频。每类 10 个，编号沿用原始采样库。这里的 SHA-256 对应采集时的原封面，作者之后可能换图。应用内的预览卡是编辑器实际渲染的作品。
 
 模板保留所选画面的构图，重新设置人物、姿势、道具、光效和标注。部分场景用生成式补画移除了遮挡，部分平面构图直接绘制色场和界面。J004 与 J005 共用底图，夜色、雪山、站位和装备分别配置。复原存在差异。作者名称用于标明出处，无合作或背书含义。原封面和频道素材不适用代码许可。
@@ -33,7 +35,7 @@
 - **T031 · 双人守擂**　Flowtives · [100 Players vs 2 Deadliest Players](https://www.youtube.com/watch?v=bTOlKAjAMVo)
   - 双人背影左右呼应，台阶前的钻甲人群仰望他们。
   - `fc81b09be53eebfdc6738c63f049588900ff8dee1ee88b4bee75fe80c9763168`
-- **MP011 · 双斧相争**　ManePear · [Spear Master VS Spear Pro](https://www.youtube.com/watch?v=GbzFzRid4Ik)
+- **MP011 · 双矛交锋**　ManePear · [Spear Master VS Spear Pro](https://www.youtube.com/watch?v=GbzFzRid4Ik)
   - 青金与紫金两身盔甲对峙，近景两件道具交叉。
   - `5fe4477eb6016a6b7e76d02daa916f5cd79d12963810cb6c91169588e314985d`
 

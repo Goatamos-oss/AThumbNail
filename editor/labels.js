@@ -11,6 +11,8 @@ function entry(group,type,id,name,ref,options={}){
 }
 const hudName={normal:'普通',hardcore:'极限',absorbing:'吸收',frozen:'冰冻',poisoned:'中毒',withered:'凋零',vehicle:'坐骑'};
 const hueName={count:'数字 1',classic:'经典红心',hard:'极限红心',half:'最后半心',flat:'纯红',empty:'空槽',plain:'普通',earth:'大地',diamond:'钻石',shadow:'暗影',slime:'黏液',gold:'金色',royal:'紫晶'};
+C.heartStyles={...hudName,hardcore:'极限模式',absorbing_hardcore:'极限模式 · 吸收',gold_hardcore:'极限模式 · 金色调',mystery:'问号金心',
+ ...Object.fromEntries(M.samples.map(m=>[m.id,hueName[m.id]||m.id]))};
 entry(heart,'heart','hardcore','极限模式','',{icon:'hardcore',width:178,fill:1});
 entry(heart,'heart','single','普通红心','',{icon:'normal',fill:1});
 entry(heart,'bar','double-life','双排二十心','',{width:940,icon:'classic',rows:2,cols:10,fill:20,angle:1.1});
@@ -83,7 +85,8 @@ for(const key of Object.keys(C.local.packs[C.local.defaultVersion]||{}).filter(n
 entry('场景道具','platform','platform','站脚平台','',C.platformDefaults);
 entry(hud,'inventory','inventory-grid','物品背包','',{inventory:'wealth',text:'Inventory',amount:64,rows:8,cols:9,width:861});
 entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',slot:1,width:990,amount:64});
-for(const [id,name,width] of [['floating-crystal','悬浮水晶',216],['island-frame','空岛边界',650],['cave-mob','洞穴怪物',181],['hen','小鸡',94]])entry('场景道具','prop',id,name,'',{width});
+for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-frame','空岛边界',650],['red-mushroom','红色蘑菇',86]])entry('场景道具','prop',id,name,'',id==='floating-crystal'?{width,crystalYaw:12,crystalPitch:9,crystalPhase:26,exposure:114}:{width});
+for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});
 C.labels=list;C.byLabel=Object.fromEntries(list.map(v=>[v.id,v]));
 C.labelGroups=[...new Set(list.map(d=>d.group))];
 C.labelLayer=(id,props={})=>{
@@ -123,6 +126,12 @@ function word(layer){
    }
   }
  }
+ if(layer.textBorder&&!layer.bg){
+  const r=4,out=C.canvas(c.width+r*2,c.height+r*2),pen=out.getContext('2d');
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r)pen.drawImage(c,r+x,r+y);
+  pen.globalCompositeOperation='source-in';pen.fillStyle='#080911';pen.fillRect(0,0,out.width,out.height);
+  pen.globalCompositeOperation='source-over';pen.drawImage(c,r,r);return out;
+ }
  return c;
 }
 const mask=['001101100','011111110','111111111','111111111','111111111','011111110','001111100','000111000','000010000'];
@@ -135,16 +144,37 @@ function sampleHeart(id){
  return c;
 }
 
-function heartTile(icon,fill=1){
+function heartTile(icon,fill=1,bright=false){
  if(sampled[icon]&&fill>=1)return sampleHeart(icon);
- const mystery=icon==='mystery',prefix=mystery?'absorbing':icon==='classic'?'normal':icon;
- const key=prefix==='hardcore'?'container_hardcore':prefix==='vehicle'?'vehicle_container':'container';
+ const mystery=icon==='mystery',gold=icon==='gold_hardcore';
+ const prefix=gold?'hardcore':mystery?'absorbing':sampled[icon]||!icon?'normal':icon;
+ const key=prefix.endsWith('hardcore')?'container_hardcore':prefix==='vehicle'?'vehicle_container':'container';
  const img=part=>C.tex(C.hudHeart+part)?.image;
  const shell=img(key),core=img((prefix==='normal'?'':prefix+'_')+(fill>=1?'full':'half'));
  if(!shell)return sampleHeart(fill<=0?'empty':fill<1?'half':prefix==='hardcore'?'hard':'classic');
  const n=Math.max(shell.width,core?.width||9),c=C.canvas(n),g=c.getContext('2d');g.imageSmoothingEnabled=false;
  g.drawImage(shell,0,0,n,n);
+ if(bright){
+  // Keep the darker empty heart recess intact when outlining a HUD strip.
+  const pixels=g.getImageData(0,0,n,n),p=pixels.data;
+  for(let i=0;i<p.length;i+=4)if(p[i+3]&&p[i]+p[i+1]+p[i+2]<45)p[i]=p[i+1]=p[i+2]=255;
+  g.putImageData(pixels,0,0);
+ }
  if(fill>0&&core)g.drawImage(core,0,0,n,n);
+ // Tint the actual hardcore sprite for gold walls. Absorption has its own Vanilla art.
+ if((gold||mystery)&&fill>0){
+  const pixels=g.getImageData(0,0,n,n),p=pixels.data;
+  for(let i=0;i<p.length;i+=4)if(p[i+3]){
+   const v=p[i];
+   if(gold&&v>p[i+1]){
+    p[i+1]=Math.round(.84*v+.16*p[i+1]);p[i+2]=Math.round(.05*v+.95*p[i+2]);
+   }else if(mystery&&!bright){
+    if(v<52){p[i]=60;p[i+1]=49;p[i+2]=7}
+    else{p[i]=Math.min(255,v+18);p[i+1]=Math.min(228,Math.round(.87*v+28));p[i+2]=16}
+   }
+  }
+  g.putImageData(pixels,0,0);
+ }
  if(mystery&&fill>0){
   g.fillStyle='#ffffff';g.scale(n/9,n/9);
   for(const [x,y] of [[3,2],[4,2],[5,2],[5,3],[4,4],[4,6]])g.fillRect(x,y,1,1);
@@ -152,9 +182,9 @@ function heartTile(icon,fill=1){
  return c;
 }
 function drawBar(d){
- const tile=18,step=d.wide?19:16,dy=d.wide?21:20;
+ const tile=18,step=d.wide?19:16,dy=d.lineStep??(d.wide?21:20);
  const c=C.canvas((d.cols-1)*step+tile,(d.rows-1)*dy+tile),g=c.getContext('2d');
- const frames=[heartTile(d.icon,0),heartTile(d.icon,.5),heartTile(d.icon,1)];
+ const frames=[0,.5,1].map(fill=>heartTile(d.icon,fill,d.brightBorder));
  g.imageSmoothingEnabled=false;
  for(let row=0;row<d.rows;row++)for(let i=0;i<d.cols;i++){
   const state=d.fill-row*d.cols-i;
@@ -235,25 +265,35 @@ function asset(d,f,sz){
   g.stroke();return c;
  }
 }
-C.labelImage=(d,width=384)=>{
+C.labelImage=(d,width=384,light)=>{
  const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
  if(d.id==='platform')return C.platformImage(d,width);
+ if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
+ if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
 };
-C.paintLabel=(g,d,scale=1)=>{
- const t=C.labelImage(d,d.width*scale);
+C.paintLabel=(g,d,scale=1,lamp)=>{
+ const light=lamp&&(C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
+ const t=C.labelImage(d,d.width*scale,light);
  if(!t)return null;
  const w=d.width,h=w*t.height/t.width;
  g.save();C.clipMask(g,d.mask);g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
  if(d.flip)g.scale(-1,1);
  if(d.slant)g.transform(1,d.slant,0,1,0,0);
  g.globalAlpha=d.opacity/100;
- g.imageSmoothingEnabled=['title','mark','arrow','callout'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+ g.imageSmoothingEnabled=d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+ if(C.byLabel[d.id]?.type==='mob'){
+  const soft=(d.depthBlur||0)*scale;
+  if(soft)g.filter='blur('+soft+'px)';
+  if(d.softShadow){
+   g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
+  }
+ }
  g.drawImage(t,-w/2,-h/2,w,h);g.restore();
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask};
 };
@@ -261,7 +301,8 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
  const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
- const scale=Math.min(1,4050/Math.max(x,y)),c=C.canvas(Math.ceil(x*scale),Math.ceil(y*scale));
+ const pad=C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):0;
+ const scale=Math.min(1,4050/(Math.max(x,y)+2*pad)),c=C.canvas(Math.ceil((x+2*pad)*scale),Math.ceil((y+2*pad)*scale));
  // Thumbnails show the reusable asset. The standalone export instead
  // applies the same screen-space mask and lighting as the project.
  const g=c.getContext('2d'),k=width*scale/d.width;
@@ -271,7 +312,7 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  if(platform){
   const light=scene?C.lightFor(scene.light,{x:box.middle[0],y:box.middle[1],size:0}):C.defaultLight;
   C.drawPlatform(g,layer,[0,0],k,light);
- }else C.paintLabel(g,layer,k);
+ }else C.paintLabel(g,layer,k,scene?.light);
  return c;
 };
 })();

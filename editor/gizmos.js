@@ -39,7 +39,7 @@ function selection(){
   return null;
  }
  const box=A.frame.boxes.find(b=>b.uid===A.selection);
- if(!box)return null;
+ if(!box||A.locked(A.selection))return null;
  return {box,target:A.selected().obj};
 }
 function boundBox(b){
@@ -174,6 +174,8 @@ A.drawControls=(hover,hide=false)=>{
   d.line(...centerOfLight(),x,y,pinColors.light,.88,'4 5');
   d.point('light',x,y,A.s.light.source==='point'?'主光源':'平行光','sun',{name:true,cls:'lamp'});
   tip='拖太阳调整主光';
+ }else if(A.locked(A.selection)){
+  tip='已锁定画布操作 · L 解锁';
  }else if(army&&A.s.army.show){
   armyGuides(d);tip='蓝色调透视 · 橙色调朝向';
  }else if(selected){
@@ -207,6 +209,7 @@ A.startControl=(op,x,y,before,proxy=false)=>{
   const mask=A.maskDrag(op,x,y);return mask?{...base,...mask}:null;
  }
  if(op==='light'){const p=A.lightPin();return {...base,initial:proxy?[x,y,p[2]]:p}}
+ if(A.right!=='look'&&A.locked(A.selection))return null;
  if(op==='vanish')return {...base,initial:proxy?[x,y]:[v.x,v.y]};
  if(op==='aim'){
   const t=C.targetFor(v,A.s.actors);return {...base,initial:proxy?[x,y]:[t.x,t.y]};

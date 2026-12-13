@@ -5,7 +5,7 @@
 const C=window.CoverStudio,{clamp,rgb}=C,deg=Math.PI/180;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 C.lightDefaults={
- fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
+ upperFade:0,lowerFade:0,fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
  shadowColor:'#100e21',shadow:67,shadowSoft:5,shadowDepth:28,shadowLength:100,contact:76,
  source:'sun',lightX:934,lightY:88,lightZ:390,falloff:14
 };
@@ -103,6 +103,8 @@ function gloss(t,u,v,phase){
 }
 
 C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
+ const inverted=q.hand&&a[q.hand]?.endsWith('_spear');
+ const tip=q.hand&&q.glint&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].tip||0)*.01:0;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
@@ -123,10 +125,22 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const faceGain=q.slot&&(edgeMode||a.glintFaces==='back')&&q.name!=='back'?.035:1;
  const tint=rgb(q.hand&&a.hands[q.hand].ownTint?a.hands[q.hand].tint:a.glintColor||'#8651ff'),power=q.glint?faceGain*(a.glintAmount??60)*.01*(q.hand?(a.hands[q.hand].shine??100)*.01:1):0,phase=(a.glintPhase||0)*.01;
  const lut=power&&glossMap(C.tex?.('misc/enchanted_glint_'+(q.prop?'item':'armor'))||C.tex?.('misc/enchanted_glint_entity'));
- const strength=(q.side?.76:1)*(a.exposure??100)/100*(q.hand?(a.hands[q.hand].brightness??100)*.01:1);
+ const faceLight=q.head&&!q.metal&&q.name==='front'?(a.faceExposure??100)*.01:1;
+ const strength=faceLight*(q.side?.76:1)*(a.exposure??100)/100*(q.hand?(a.hands[q.hand].brightness??100)*.01:1);
  const sat=(a.saturation??100)/100,contrast=(a.contrast??100)/100;
  const enamel=q.metal&&!q.prop&&power?(a.glintWash||0)*power*.009*
   (1-.87*clamp(q.n[1]*1.24))*(1-.28*clamp(ld)):0;
+ // A narrow highlight lives only at a solid-to-air edge of the native
+ // texture, never on internal texel boundaries. Each strip has its own
+ // local directions, so the lit edge changes with the light and wrist.
+ const polish=(q.broad||q.side)?(a.hands[q.hand].edgeLight||0)*.01:0;
+ const edgeStrength=p=>{
+  const axis=p.map((x,i)=>x-q.p[i]);
+  return dot(axis,light.dir)/Math.max(.0001,Math.hypot(...axis));
+ };
+ const acrossU=polish&&!q.side?edgeStrength(q.p1):0,acrossV=polish?edgeStrength(q.p2):0;
+ const glintEdge=polish*(.14+.86*light.specular)*(.38+light.intensity);
+ const edgeSize=q.side?.145:.145*Math.max(1,src.width/32);
  const underHelmet=q.head&&!q.metal&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
  for(let j=y0i;j<y1i;j++){
   const py=j+.5-y0,px=x0i+.5-x0;
@@ -152,8 +166,30 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     const shade=((d[offset]>Z)*(1-fx)+(d[offset+1]>Z)*fx)*(1-fy)+((d[offset+L]>Z)*(1-fx)+(d[offset+L+1]>Z)*fx)*fy;
     key=1-light.self*shade;
    }
+   let glintRim=0;
+   if(polish){
+    let gain=0;
+    if(q.side){
+     if(t<edgeSize)gain=(1-t/edgeSize)*clamp(.52-acrossV);
+     else if(1-t<edgeSize)gain=(1-(1-t)/edgeSize)*clamp(.52+acrossV);
+    }else{
+     const x=U-u,y=V-v,stride=src.width*4;
+     if(x<edgeSize&&(!u||tex[idx-1]<32))gain=(1-x/edgeSize)*clamp(.39-acrossU);
+     if(1-x<edgeSize&&(u===src.width-1||tex[idx+7]<32))gain=Math.max(gain,(1-(1-x)/edgeSize)*clamp(.39+acrossU));
+     if(y<edgeSize&&(!v||tex[idx-stride+3]<32))gain=Math.max(gain,(1-y/edgeSize)*clamp(.39-acrossV));
+     if(1-y<edgeSize&&(v===src.height-1||tex[idx+stride+3]<32))gain=Math.max(gain,(1-(1-y)/edgeSize)*clamp(.39+acrossV));
+    }
+    glintRim=glintEdge*gain*(.24+.76*key)*(.72+.46*clamp(ld));
+   }
    const target=k*4,opacity=alpha<255&&buf[target+3]===255?alpha/255:1;
    let gleam=0;
+   // Follow the item sprite's diagonal, including the exposed side faces.
+   const tipU=inverted?1-U/src.width:U/src.width;
+   const along=tip?clamp((tipU+1-V/src.height-.58)*.82):0;
+   // A falloff across the blade keeps the native bevel and pixel inlays
+    // visible around the highlight. The side facets catch a thinner rim.
+    const across=tip?clamp(1-Math.abs((tipU+V/src.height-1)*5)):0;
+    const hot=tip*along*along*(q.side?.36+.34*clamp(ld):.68+.42*across);
    if(power){
     const unit=q.repeat?1/src.width:1/21;
     let value=gloss(lut,U*unit,V*unit,phase);
@@ -170,19 +206,25 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    // One strong pixel column and a second, dimmer one on either edge.
    // Back faces on the upper arms are only four texels wide.
    const border=Math.floor(Math.min(s,1-s)*Math.abs(tw));
+   // A single Java atlas wraps the plank panel, rivets and metal rim.
+   // Only the one-texel rim and the iron studs should catch a hard highlight.
+   const wood=q.shield&&border>=1&&Math.min(t,1-t)*Math.abs(th)>=1&&
+    (a.shieldPattern!=='vanilla'||Math.abs(tex[idx]-tex[idx+2])>9);
+   const sheen=wood?.18:1;
    const edgeGain=edgeChest?(Math.abs(tw)<8?.015:border===0?1.24:border===1?.32:.015):1;
-   gleam*=edgeGain;
+   gleam*=edgeGain*(tip?.08+1.85*along:1)*(q.side?.6+.33*clamp(ld):1);
    const fill=1-(1-key)*.115;
    const lum=tex[idx]*.24+tex[idx+1]*.65+tex[idx+2]*.11;
    const height=q.p[1]+(q.p1[1]-q.p[1])*s+(q.p2[1]-q.p[1])*t;
    // A separate low-frequency colour layer is strongest at the crown
    // and boots. It does not increase specular light or cover the pixels
    // of a bare skin or an unenchanted piece.
+   const trimLight=q.slot&&src.trimMask&&a.trimLight?src.trimMask[idx>>2]*a.trimLight/25500:0;
    const wash=enamel?clamp(enamel*edgeGain*(edgeChest?.9:.19+.83*clamp(Math.abs(height-5)/16))):0;
    const footShade=a.lowerShade?1-(a.lowerShade*.01)*clamp((14-height)/24):1;
    for(let ch=0;ch<3;ch++){
     const albedo=lum+(tex[idx+ch]-lum)*sat;
-    let val=(albedo*(ambient[ch]*fill+direct[ch]*key)+highlight[ch]*key)*strength;
+    let val=(albedo*(ambient[ch]*fill+direct[ch]*key)+highlight[ch]*key*sheen)*strength;
     if(a.unitDye&&q.metal&&!q.prop){
      const top=clamp(.43+q.n[1]*.06+(height-6)*.048,.285,1.04);
      const hue=ch===0?2.18:ch===1?.78:4.45;
@@ -194,9 +236,24 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
      const weight=clamp(gleam*(1.1-.5*lum/255),0,1.4);
      const coverage=weight*(1-clamp(val/280));
      val+=tint[ch]*coverage-val*weight*(1-tint[ch]/255)*.26;
+     if(hot){
+       val+=hot*(.77*lum+47+tint[ch]*.29);
+       if(q.side)val+=hot*(17+91*clamp(ld));
+      }
     }else if(gleam)val+=gleam*(tint[ch]-val*.32)*(a.unitDye?.28:1);
     if(!a.unit&&q.metal&&!q.prop)val*=.975+clamp(height/21,-.45,1)*.081;
     if(wash)val+=wash*(tint[ch]*(.24+.83*clamp(val/255))-.78*val);
+    // Restore the trim's own highlights after the enchantment glaze.
+    if(trimLight){
+     const trimColor=albedo*(ambient[ch]*fill+direct[ch]*key)*strength+highlight[ch]*key;
+     val+=trimLight*(Math.max(trimColor,albedo*.86)*(1.07+.25*clamp(ld))+.18*lum-val);
+    }
+    if(glintRim)val+=glintRim*(light.tint[ch]*.8+54);
+    if(q.crest&&power&&a.hands[q.hand].tip){
+     const edge=q.name==='top'?1:q.name==='bottom'?0:1-t;
+     val+=edge*edge*a.hands[q.hand].tip*(.75+.5*clamp(ld));
+    }
+    if(q.luminous)val=albedo*q.luminous*.0125;
     if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
     // Per-character contrast keeps the plate and other actors intact.
     if(contrast!==1)val=96+(val-96)*contrast;
@@ -204,7 +261,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     buf[target+ch]=buf[target+ch]*(1-opacity)+opacity*val;
    }
    buf[target+3]=Math.max(buf[target+3],alpha);zBuf[k]=z;
-   if(emission)emission[k]=owner;
+   if(emission)emission[k]=q.luminous?3:tip&&along<.14?0:owner;
    if(q.contact&&alpha>=64&&j>=q.contact.bottom)q.contact.bottom=j+1;
   }
  }

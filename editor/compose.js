@@ -20,8 +20,12 @@ C.plateLight=plate=>({...C.lightDefaults,...C.lightPresets[0],bloom:7,...plate?.
 C.prepareActors=state=>{
  const b=state.background;
  const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),state.army.item,state.army.left]);
+ const capes=state.actors.filter(a=>a.cape&&!a.elytra&&Object.hasOwn(C.vanilla.capes,a.cape)).map(a=>a.cape);
+ const cloth=[...new Set(capes)].map(id=>C.vanilla.loadCape(id).catch(()=>{
+  C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
+ }));
  const needRidges=state.ref==='J004'||(b?.kind==='plate'&&b.ref==='J005'&&b.snow!=null);
- return needRidges?Promise.all([items,C.prepareRidges()]):items;
+ return Promise.all([items,...cloth,needRidges&&C.prepareRidges()]);
 };
 C.loadBackdrop=async state=>{
  const b=state.background;
@@ -212,6 +216,7 @@ function contactMask(g,sprite,feet,angle,res,color,power){
 function ground(g,a,sprite,l,k,plate,ledge=null){
  if(!a.shadow||l.shadowMode==='none')return;
  const sc=a.size/32,opacity=C.clamp(l.shadow*a.shadow*.0001);
+ const drop=a.shadowDrop||0,x0=a.x+(a.shadowShift||0),y0=a.y+drop;
  const color=l.shadowColor||'#100e21',mode=l.shadowMode;
  g.save();
  if(ledge?.pillar){g.restore();return}
@@ -219,10 +224,10 @@ function ground(g,a,sprite,l,k,plate,ledge=null){
   g.beginPath();plate.upper.forEach(p=>g.lineTo(...p));g.closePath();g.clip();
  }else if(plate?.floor?.length){
   g.beginPath();plate.floor.forEach(p=>g.lineTo(...p));g.closePath();
-  if(g.isPointInPath(a.x*k,(a.y-4)*k))g.clip();
+  if(g.isPointInPath(x0*k,(y0-4)*k))g.clip();
  }
- g.translate(a.x,a.y);g.scale(sc,sc);g.fillStyle=color;
- const dim=(l.shadowDepth??28)*.01,soft=(l.shadowSoft??5)*sc/17;
+ g.translate(x0,y0);g.scale(sc,sc);g.fillStyle=color;
+ const dim=(l.shadowDepth??28)*.01,soft=(l.shadowSoft??5)*sc/17+Math.min(6,drop*.018);
  const blur=s=>g.filter=s>.18?'blur('+s*k+'px)':'none';
  const {ground,soles,low}=sprite;
  const r=(a.rotation||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
@@ -240,10 +245,19 @@ function ground(g,a,sprite,l,k,plate,ledge=null){
   g.drawImage(tinted(ground.mask,color),0,0);g.restore();
  }else if(opacity&&mode==='round'){
   g.globalAlpha=opacity;
-  footprint(g,(left+right)*.5,bottom-.72,9.65*(l.shadowLength??100)*.01,Math.max(.48,dim*5.4),soft/sc,k*sc,color);
+  const width=9.65*(l.shadowLength??100)*.01;
+  if(sprite.recumbent){
+   const y=flat.reduce((total,p)=>total+p[1],0)/flat.length;
+   footprint(g,(left+right)*.5,y,Math.max(width,(right-left)*.52),Math.max(.75,dim*5.5),soft/sc,k*sc,color);
+  }else footprint(g,(left+right)*.5,bottom-.72,width,Math.max(.48,dim*5.4),soft/sc,k*sc,color);
  }
- const strength=C.clamp((l.contact??75)*.01*a.shadow*.01);
- contactMask(g,sprite,feet,a.rotation||0,k*sc,color,strength);
+ // Only a grounded actor makes contact. Keep that contact at its feet
+ // even if the projected silhouette has been moved sideways.
+ if(!drop){
+  g.translate((a.x-x0)/sc,0);
+  const strength=C.clamp((l.contact??75)*.01*a.shadow*.01);
+  contactMask(g,sprite,feet,a.rotation||0,k*sc,color,strength);
+ }
  g.restore();
 }
 C.drawGround=ground;
@@ -392,6 +406,40 @@ C.gradeCover=(g,width,height,l)=>{
  }
  g.putImageData(pixels,0,0);
 };
+// Integrate the actual lit cutout along a shutter path. The sharp original
+// stays at the end of the path. Cache at a bounded working resolution so a
+// very long trail on a 4K export cannot allocate another full-size canvas.
+const trailCache=new WeakMap();
+function motionTrail(g,sprite,a,x,y,scale,fast){
+ const rad=(a.trailAngle??180)*Math.PI/180,length=(a.trailLength??27)*.32;
+ const key=[rad,length,fast].join('/');
+ let entry=trailCache.get(sprite);
+ if(entry?.key!==key){
+  const dx=Math.cos(rad)*length,dy=Math.sin(rad)*length;
+  const b=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
+  const w=b.w/sprite.sc,h=b.h/sprite.sc,pad=2.4;
+  const W=w+Math.abs(dx)+pad*2,H=h+Math.abs(dy)+pad*2;
+  const f=Math.min(sprite.sc,(fast?300:880)/Math.max(W,H));
+  const u=pad-Math.min(0,dx),v=pad-Math.min(0,dy);
+  const temp=C.canvas(Math.ceil(W*f),Math.ceil(H*f)),p=temp.getContext('2d');
+  p.scale(f,f);p.globalCompositeOperation='lighter';
+  const samples=fast?7:Math.max(12,Math.min(40,Math.ceil(length*2.7)));
+  for(let i=1;i<=samples;i++){
+   const t=i/samples;
+   p.globalAlpha=(1.4-.8*t)/samples;
+   p.drawImage(sprite.img,b.left,b.top,b.w,b.h,u+t*dx,v+t*dy,w,h);
+  }
+  const result=C.canvas(temp.width,temp.height),ctx=result.getContext('2d');
+  ctx.filter='blur('+Math.max(.6,f*.49)+'px) saturate(155%)';
+  ctx.drawImage(temp,0,0);
+  entry={key,img:result,dx:b.left/sprite.sc-u,dy:b.top/sprite.sc-v,w:result.width/f,h:result.height/f};
+  trailCache.set(sprite,entry);
+ }
+ const sc=sprite.sc/scale;
+ g.save();g.globalAlpha*=a.trail*.01;
+ g.drawImage(entry.img,x+entry.dx*sc,y+entry.dy*sc,entry.w*sc,entry.h*sc);
+ g.restore();
+}
 // During a gesture the main light and hero update immediately. A dense
 // formation can reuse its last frame until release. Full renders always
 // request the exact current light and size.
@@ -406,6 +454,11 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
  if(!solo){
   drawPhoto(g,bg,b,k);
   if(state.duel?.enabled)C.drawDuel(g,state.duel,k,!!bg);
+  // Sky layers pass behind the formation. Foreground creatures can still
+  // overlap the ranks while being occluded by the main characters.
+  for(const d of state.labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
+   const info=C.paintLabel(g,d,k,l);if(info)boxes.push(info);
+  }
   if(state.army.show){
    const tag=JSON.stringify([C.pack?.key,plate?.ref,state.army,C.targetFor(state.army,state.actors)]);
    const prior=interactive&&lastFormation?.tag===tag?lastFormation:null;
@@ -419,6 +472,11 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
    }
    C.clipMask(g,state.army.mask);g.drawImage(grid,0,0,1280,720);g.restore();
    if(plate?.occluder?.length)silhouette(g,bg,b,plate.occluder,k);
+  }
+  if(l.upperFade>0){
+   const fade=g.createLinearGradient(0,0,0,146);
+   fade.addColorStop(0,'#01030a');fade.addColorStop(.55,'#01030a44');fade.addColorStop(1,'#01030a00');
+   g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
   effects(g,state.fx,true,k);
   for(const d of state.labels)if(d.visible){
@@ -442,8 +500,8 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
     }
     const box=C.drawPlatform(g,d,origin,k,lighting);
     boxes.push(box);platforms.push(box);
-   }else if(d.behind&&!d.bind){
-    const info=C.paintLabel(g,d,k);if(info)boxes.push(info);
+   }else if(d.behind&&!d.behindCrowd&&!d.bind){
+    const info=C.paintLabel(g,d,k,l);if(info)boxes.push(info);
    }
   }
  }
@@ -479,7 +537,13 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
   }
   const local=(u,v)=>[a.x+(u-a.x)*c-(v-a.y)*s,a.y+(u-a.x)*s+(v-a.y)*c];
   g.save();C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
+  if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
+  if(a.depthBlur>0&&!interactive)g.filter='blur('+a.depthBlur*k+'px)';
   g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
+  if(a.depthBlur>0)g.filter='none';
+  if(sprite.fragments)for(const [dx,dy,sz,color] of sprite.fragments){
+   const u=a.size/32;g.fillStyle=color;g.fillRect(x-a.x+dx*u,y-a.y+dy*u,sz*u,sz*u);
+  }
   if(sprite.bloom){
    const {img,pad,step}=sprite.bloom;
    g.globalCompositeOperation='screen';
@@ -499,6 +563,12 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
  if(!solo){
   effects(g,state.fx,false,k);
   if(state.duel?.enabled)C.duelSeam(g,state.duel,k);
+  for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){
+   g.save();
+   const fade=g.createLinearGradient(0,y,0,y+extent);
+   fade.addColorStop(0,'#06040b');fade.addColorStop(.56,'#06040b70');fade.addColorStop(1,'#06040b00');
+   g.globalAlpha=amount*.01;g.fillStyle=fade;g.fillRect(0,y,1280,extent);g.restore();
+  }
   if(l.vignette>0){
    g.save();g.translate(640,360);g.scale(1,.66);
    const fade=g.createRadialGradient(0,0,194,0,0,794);fade.addColorStop(0,'#07051c00');fade.addColorStop(1,'#080c1c');
@@ -528,7 +598,7 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false)=>{
   g.save();g.scale(k,k);
   for(const d of state.labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
    const layer=C.resolvedLabel(d,anchors);if(!layer)continue;
-   const info=C.paintLabel(g,layer,k);if(info)boxes.push(info);
+   const info=C.paintLabel(g,layer,k,l);if(info)boxes.push(info);
   }
   g.restore();
  }

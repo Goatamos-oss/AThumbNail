@@ -276,7 +276,7 @@ Use case: precise-object-edit. Edit the input image, a public Minecraft video th
 Use case: precise-object-edit. Edit the input image, a public Minecraft video thumbnail used as a layout reference. Deliver exactly one opaque 16:9 wide clean background plate. The input is the edit target. Erase every player and any equipment, accessories, monsters, distant rows of troops, character shadows, captions, name labels, arrows, numbers, stickers and HUD. Inpaint the holes so the new view is an unoccupied Minecraft environment, not a new location. Preserve the actual camera angle, composition, horizon, walkable surfaces, scale, sky colors, block geometry, lighting and detailed 16x16 pixel texture aesthetic. Keep the location of visible landmarks. No extra objects, borders, text, insets or logos. Only an empty, unobstructed, full-frame landscape. Erase both characters, the entire cyan audience, their swords and shadows. Keep the flat gray stone brick balcony floor in the lower half exact, add empty green grass field sloping down from the horizon to its edge. Viewer looks down with no visible sky.
 ```
 
-## MP011 · 双斧相争
+## MP011 · 双矛交锋
 
 [原视频](https://www.youtube.com/watch?v=GbzFzRid4Ik)
 

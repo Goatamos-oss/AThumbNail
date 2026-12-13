@@ -45,7 +45,7 @@ function edges(texture){
 function extrude(f,tex,face,opt,size,cx,cy,depth){
  const w=size*tex.width/Math.max(tex.width,tex.height),h=w*tex.height/tex.width,r=depth*.5;
  const point=(i,j,z)=>[(i-cx)*w,(cy-j)*h,z];
- for(const z of [-1,1])face(f,point(0,0,z*r),point(1,0,z*r),point(0,1,z*r),tex,[0,0,tex.width,tex.height],[0,0,z],opt);
+ for(const z of [-1,1])face(f,point(0,0,z*r),point(1,0,z*r),point(0,1,z*r),tex,[0,0,tex.width,tex.height],[0,0,z],{...opt,broad:z});
  const side={...opt,side:true};
  for(const [i,j,I,J,uv,normal] of edges(tex)){
   face(f,point(i,j,-r),point(I,J,-r),point(i,j,r),tex,uv,normal,side);
@@ -70,12 +70,20 @@ function profile(k,t){
 }
 const kind=raw=>{
  const k=C.packPath?.(raw)||raw||'none';
+ if(C.isLocalModel?.(k))return 'model';
  if(k==='none')return 'empty';
  if(k==='item/shield'||k==='item/trident'||k==='item/mace'||k==='item/bow')return k.slice(5);
  if(/_(sword|axe|hoe|pickaxe|shovel|spear)$/.test(k)||k.includes('crossbow')||k==='item/spyglass')return 'tool';
  if(k.startsWith('block/')&&!k.endsWith('torch'))return 'block';
  if(k.endsWith('torch')||k.endsWith('lantern'))return 'lamp';
  return 'small';
+};
+C.itemAxis=key=>!C.isLocalModel?.(key)&&(/_(?:sword|spear|axe|hoe|pickaxe|shovel)$/.test(key)||key==='item/mace');
+C.extrudedItem=key=>{
+ if(C.isLocalModel?.(key))return !!C.modelData(key)?.sprite;
+ if(!key||key==='none'||['cube','box','ice','crystal','item/shield','item/trident'].includes(key))return false;
+ const item=C.packPath?.(key)||key;
+ return !(item.startsWith('block/')||item.endsWith('torch')||item.endsWith('lantern')||item==='item/spyglass');
 };
 const controls=['scale','pitch','yaw','roll','x','y','z'];
 // Choose a starting pose once. The item then stays rigidly attached to the
@@ -95,7 +103,9 @@ C.fitHand=(a,side)=>{
   const id=a.pose,front=Math.abs(facing)<100;
   const out=sign*(front||id==='chase'?1:-1);
   const set=(x,y,z=0)=>{[h.pitch,h.yaw,h.roll]=C.wristRotation(a,side,[x,y,z],group==='shield')};
-  if(group==='shield'){
+  if(group==='model'){
+   set(-34,out*30,out*8);
+  }else if(group==='shield'){
    // Work in the actor's frame. Front, profile and rear views must all
    // attach the same shield to the same side of the palm.
    const neutral={...a,yaw:0,pitch:0,roll:0,mirror:false};
@@ -139,6 +149,11 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const grip=at([0,0,0]);
  if(!key||key==='none')return grip;
  const glint=gear.glint,style={repeat:true,prop:true,glint,hand:side};
+ if(C.isLocalModel?.(key)){
+  const model=C.modelData(key);
+  if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3)});
+  return grip;
+ }
  if(key==='item/shield'&&C.shieldTexture?.(a)){
   const tex=C.shieldTexture(a);
   const face=fn(0,sign*58,0),up=fn(74,0,0);
@@ -148,7 +163,8 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   const wrist=Math.abs(n[0])*(a.slim?1.66:2.16)+Math.abs(n[1])*(n[1]>0?2.1:1.55)+Math.abs(n[2])*2.15;
   const margin=Math.max(0,(wrist+.14)/scale-3);
   const frame=p=>at(up(face(p.map(v=>v*scale))));
-  box(frame,[0,0,3.5+margin],[12,22,1],tex,0,0,{metal:true,prop:true,glint,hand:side});
+  const panel=([x,y,z])=>frame([x,y*(gear.shieldHeight??100)*.01,z]);
+  box(panel,[0,0,3.5+margin],[12,22,1],tex,0,0,{metal:true,shield:true,prop:true,glint,hand:side});
   // Remap the six-pixel grip texture from the palm to the inside of the
   // shield. Extending it symmetrically pokes a grey bar through the wrist.
   const handle=p=>frame([p[0],p[1],-.6+(p[2]+3)*(3.6+margin)/6]);
@@ -159,7 +175,11 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  if(key==='item/trident'&&C.tex?.('entity/trident/trident')){
   const tex=C.tex('entity/trident/trident'),basis=fn(84,-handed*68,0);
   const frame=p=>at(basis(p.map(v=>v*s*.82)));
-  const part=(y,w,h,u,v,x=0)=>box(frame,[x,y,0],[w,h,1],tex,u,v,{prop:true,atlas:32,hand:side,glint});
+  // Pose-space emphasis for a close-up, anchored above the grip.
+  // At 100% this is the unmodified Java entity silhouette and atlas.
+  const accent=(gear.crest??100)*.01;
+  const end=([x,y,z])=>frame([x*accent,12.5+(y-12.5)*accent,z*accent]);
+  const part=(y,w,h,u,v,x=0)=>box(y?end:frame,[x,y,0],[w,h,1],tex,u,v,{prop:true,atlas:32,hand:side,glint,crest:y>14});
   part(0,1,25,0,6);
   part(13.5,3,2,4,0);
   part(16,1,4,0,0);
@@ -206,14 +226,23 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  // fore-aft axis. The depth axis is perpendicular to it, in the hand.
  const orient=fn(x,y*handed,z*handed);
  const reverse=resource.endsWith('_spear')||resource.includes('crossbow');
- const narrow=resource.endsWith('_sword')?(1-(gear.profileWidth??100)*.01)*.5:0;
+ const narrow=/_(?:sword|spear)$/.test(resource)?(1-(gear.profileWidth??100)*.01)*.5:0;
  // Adjust the transverse axis of the pixel model, keeping the grip and tip
  // on the same diagonal. The two broad faces and side facets stay aligned.
+ // Roll a pixel model around its own diagonal. Tilting about the wrist
+ // would move the tip, changing the composition and the point of contact.
+ const spin=C.itemAxis(resource)?(gear.facet||0)*Math.PI/180:0;
+ const co=Math.cos(spin),si=Math.sin(spin);
  const frame=([u,v,d])=>{
-  const delta=(v-u)*narrow;
-  return at(orient([d*handed,v-delta,reverse?-u:u+delta]));
+  const forward=reverse?-u:u,delta=(v-forward)*narrow;
+  if(!spin)return at(orient([d*handed,v-delta,forward+delta]));
+  const axis=(v+forward)*.5,cross=(v-forward)*(.5-narrow);
+  const flipped=co*cross+si*d*Math.SQRT1_2;
+  return at(orient([(co*d-si*cross*Math.SQRT2)*handed,axis+flipped,axis-flipped]));
  };
- extrude(frame,t,addFace,style,size*s,cx,cy,thick*s);
+ // Keep the grip centered while moving the two outside faces equally.
+ const depth=C.clamp((gear.depth??100)*.01,.3,3);
+ extrude(frame,t,addFace,style,size*s,cx,cy,thick*s*depth);
  return grip;
 };
 })();

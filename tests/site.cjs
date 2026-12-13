@@ -1,0 +1,143 @@
+'use strict';
+// Verify a built release over HTTP. Set ATHUMBNAIL_SITE to check the live
+// deployment with the same manifest and EXE without changing the deployment.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const {createHash}=require('node:crypto');
+const {chromium}=require('playwright-core');
+const dir=path.resolve(__dirname,'..');
+const {version}=require('../package.json');
+const meta=require('../dist/release.json');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const errors=[];
+let server;
+function start(){
+ if(process.env.ATHUMBNAIL_SITE)return new URL(process.env.ATHUMBNAIL_SITE);
+ return new Promise((resolve,reject)=>{
+  server=spawn(process.execPath,['tools/preview.cjs','--site'],{cwd:dir,env:{...process.env,PORT:'0'},windowsHide:true});
+  server.on('error',reject);server.on('exit',code=>reject(Error('HTTP server exited '+code)));
+  server.stderr.on('data',data=>process.stderr.write(data));
+  server.stdout.once('data',data=>resolve(new URL(data.toString().trim())));
+ });
+}
+async function verifyDownloads(page,url){
+ const request=async file=>{
+  const resp=await page.request.get(new URL(file,url).href,{timeout:90000});
+  assert.equal(resp.status(),200,file);
+  return resp;
+ };
+ assert.equal(meta.version,version);
+ assert.deepEqual(await (await request('release.json')).json(),meta);
+ const {file,bytes,sha256}=meta.windows;
+ assert.equal((await (await request('downloads/'+file+'.sha256')).text()).trim(),sha256+'  '+file);
+ const res=await request('downloads/'+file);
+ const blob=await res.body();
+ assert.equal(blob.length,bytes);
+ assert.equal(sha(blob),sha256);
+ assert.equal(blob.toString('ascii',0,2),'MZ');
+ assert.equal(page.url(),url.href);
+ assert.deepEqual(await page.locator('a[download][href$=".exe"]').evaluateAll(list=>list.map(a=>a.getAttribute('href'))),['downloads/'+file,'downloads/'+file]);
+ assert.equal(await page.locator('#digest').textContent(),sha256);
+ assert.equal(await page.locator('[href*="{{"]').count(),0);
+ const download=page.waitForEvent('download');
+ await page.locator('.hero-actions [download]').click();
+ const saved=await download;
+ assert.equal(saved.suggestedFilename(),file);
+ assert.equal(saved.url(),new URL('downloads/'+file,url).href);
+ const stopped=await saved.failure();
+ if(stopped){
+  // Some browser policies decline an unsigned executable. Leave browser
+  // protection active. We verified every HTTP byte separately above.
+  if(stopped!=='canceled')throw Error('Browser download failed '+stopped);
+  console.warn('Browser canceled the executable download after dispatch. HTTP hash verified.');
+ }else{
+  assert.equal(sha(fs.readFileSync(await saved.path())),sha256);
+  await saved.delete();
+ }
+ console.log('Release, download buttons and SHA-256 checked',version,bytes);
+}
+async function preview(page){
+ const click=selector=>page.locator(selector).first().click();
+ const locale=()=>page.locator('html').getAttribute('lang');
+ const count=()=>page.locator('.tile').count();
+ assert.equal(await locale(),'zh-CN');
+ assert.equal(await count(),8);
+ const images=new Set();
+ for(const bit of [1,2,1,4,1,2,1,4]){
+  const before=Number(await page.locator('#scene').getAttribute('data-mask')??7);
+  await click('button[data-mask="'+bit+'"]');
+  const next=before^bit;
+  await page.waitForFunction(next=>document.querySelector('#scene').dataset.mask===String(next),next);
+  const {on,src}=await page.evaluate(async()=>{
+   const img=document.getElementById('scene');await img.decode();
+   return {on:[...document.querySelectorAll('[data-mask][aria-pressed="true"]')].reduce((v,a)=>v|Number(a.dataset.mask),0),src:img.src};
+  });
+  assert.equal(on,next);
+  assert.ok(src.endsWith('/layers/'+next+'.webp'));
+  images.add(src);
+ }
+ assert.equal(images.size,8);
+ // Coalesce fast changes without allowing a slow image to replace the latest one.
+ await page.evaluate(()=>{for(const key of [1,2,4])document.querySelector('button[data-mask="'+key+'"]').click()});
+ await page.waitForFunction(()=>document.getElementById('scene').dataset.mask==='0');
+ await click('#more');assert.equal(await count(),50);
+ const ids=await page.locator('.tile').evaluateAll(l=>l.map(el=>el.dataset.id));
+ assert.equal(new Set(ids).size,50);
+ const loaded=await page.evaluate(async()=>Promise.all([...document.querySelectorAll('.thumb img')].map(async img=>{
+  img.loading='eager';await img.decode();return img.naturalWidth>320&&img.naturalWidth*9===img.naturalHeight*16;
+ })));
+ assert.ok(loaded.every(Boolean));
+ await click('.tile');await page.locator('#preview[open]').waitFor();
+ for(const i of [0,49,0,1]){
+  if(i===49)await page.keyboard.press('ArrowLeft');
+  else if(i>0||await page.locator('#source').textContent().then(t=>t.includes(ids[49])))await page.keyboard.press('ArrowRight');
+  assert.ok((await page.locator('#source').textContent()).includes(ids[i]));
+  assert.match(await page.locator('#video').getAttribute('href'),/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+  assert.ok((await page.locator('#detail').textContent()).length>5);
+ }
+ await page.keyboard.press('Escape');
+ for(let i=0;i<5;i++){
+  await click('[data-filter="'+i+'"]');
+  assert.equal(await count(),10);
+  assert.ok(await page.locator('#more').isHidden());
+ }
+ await click('#zoom');await page.locator('#full[open]').waitFor();
+ assert.ok(await page.locator('#full img').evaluate(async img=>{await img.decode();return img.naturalWidth===1512&&img.naturalHeight===932}));
+ await click('#full .close');
+ await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
+ assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
+ await click('.tile');await page.locator('#preview[open]').waitFor();
+ assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
+ await click('#preview .close');await page.reload();assert.equal(await locale(),'en');
+ for(const lang of ['en','zh-CN']){
+  for(const w of [320,375,390,480,600,720,856,980,1040,1160,1300,1536,1920]){
+   await page.setViewportSize({width:w,height:920});
+   const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
+   assert.equal(dims[0],dims[1],lang+' viewport '+w);
+  }
+  if(lang==='en')await click('#lang');
+ }
+ console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 26 viewport/language combinations passed');
+}
+async function main(){
+ const url=await start();
+ const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
+ try{
+  const page=await b.newPage({viewport:{width:1280,height:830},reducedMotion:'reduce',acceptDownloads:true});
+  page.setDefaultTimeout(20000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
+  await page.goto(url.href);
+  await verifyDownloads(page,url);
+  await preview(page);
+  if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
+   await page.goto(new URL('/',url).href);
+   for(const route of ['/game/','/elasticity/','/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
+   await page.locator('a[href="/athumbnail/"]').first().click();
+   await page.locator('#scene').waitFor();assert.equal(page.url(),url.href);
+   console.log('Amos Projects has all four links');
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{if(server)server.kill()});

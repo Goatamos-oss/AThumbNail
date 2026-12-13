@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>AThumbNail · Minecraft 视频封面制作工具</title>
+ <meta name="description" content="在 Windows 上制作 Minecraft 视频封面。挑选 50 个可编辑的构图，换皮肤、摆动作、导入自己的存档取景。免费开源，在本机导出图片。">
+ <meta name="theme-color" content="#0d1015">
+ <meta property="og:title" content="AThumbNail · Minecraft 视频封面制作工具">
+ <meta property="og:description" content="50 个可编辑构图，支持 Java 版存档取景、人物与军团、光影和分层导出。">
+ <meta property="og:type" content="website">
+ <meta property="og:url" content="https://amosgame.com/athumbnail/">
+ <meta property="og:image" content="https://amosgame.com/athumbnail/layers/7.webp">
+ <link rel="canonical" href="https://amosgame.com/athumbnail/">
+ <link rel="icon" type="image/svg+xml" href="icon.svg">
+ <link rel="preload" href="layers/7.webp" as="image">
+ <link rel="stylesheet" href="styles.css">
+ <script src="gallery.js" defer></script>
+ <script src="app.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.57.11.78-.25.78-.55v-2.14c-3.2.7-3.88-1.35-3.88-1.35-.53-1.34-1.28-1.69-1.28-1.69-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.12 11.12 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.43-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.15c0 .3.2.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+ <symbol id="i-view" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+ <symbol id="i-hide" viewBox="0 0 24 24"><path d="M4 4l16 16M9 5c1-.3 2-.4 3-.4 6 0 10 7.4 10 7.4s-.7 1.6-2.9 3.6M6 7c-2.5 2-4 5-4 5s4 7 10 7c1.6 0 3.3-.4 4.5-1M10 10a3 3 0 0 0 4 4"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H5Q3 3 3 5v10h2"/></symbol>
+</svg>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="./"><img src="icon.svg" width="37" height="37" alt="">AThumbNail</a>
+  <nav><a href="#templates" data-en="Templates">模板库</a><a href="#workflow" data-en="How it works">制作流程</a><a href="#faq" data-en="FAQ">常见问题</a></nav>
+  <div class="bar-actions">
+   <button type="button" id="lang" aria-label="Switch to English">EN</button>
+   <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg><use href="#i-git"/></svg><span>GitHub</span></a>
+   <a class="btn small" href="#download"><svg><use href="#i-down"/></svg><span data-en="Download">下载</span></a>
+  </div>
+ </div>
+</header>
+<main>
+ <div class="cover">
+  <section class="hero wrap" aria-labelledby="headline">
+   <div class="hero-copy">
+    <a class="release mono" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><i></i> V{{VERSION}} <span data-en="FREE BETA">免费测试版</span><svg><use href="#i-external"/></svg></a>
+    <h1 id="headline"><span data-en="Your world.">你的世界，</span><br><em data-en="Your cover.">你的封面。</em></h1>
+    <p data-en="Make Minecraft thumbnails on your PC. Start with a layout, dress your character and frame a shot inside your own world.">为 Minecraft 视频做封面。选好构图，换上自己的皮肤，再到自己的存档里取个景。</p>
+    <div class="hero-actions">
+     <a class="btn primary" href="downloads/{{FILE}}" download><svg><use href="#i-win"/></svg><span data-en="Get for Windows">免费下载 Windows 版</span></a>
+     <a class="text-link" href="#templates"><span data-en="Browse templates">浏览模板</span><svg class="turn"><use href="#i-next"/></svg></a>
+    </div>
+    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No sign-in">无需登录</span></p>
+   </div>
+   <div class="showcase">
+    <div class="visor">
+     <div class="stage-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-en="Inferno Fortress">炽焰要塞</span><span class="mono">S001</span><span class="size mono">1280 × 720</span></div>
+     <div class="shot"><img fetchpriority="high" src="layers/7.webp" alt="炽焰要塞 · 军团阵列" data-alt="Inferno Fortress · army formation" width="1280" height="720" id="scene"></div>
+     <div class="switches" role="group" aria-label="试着开关图层" data-label="Toggle layers">
+      <span class="layer-label"><svg><use href="#i-layers"/></svg><span data-en="Try the layers">试试开关图层</span></span>
+      <button type="button" data-mask="1" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Hero">主角</span></button>
+      <button type="button" data-mask="2" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Army">军团</span></button>
+      <button type="button" data-mask="4" aria-pressed="true"><svg><use href="#i-view"/></svg><span data-en="Light">光影</span></button>
+     </div>
+    </div>
+    <span class="notice" role="status" id="layerStatus"></span>
+   </div>
+  </section>
+ </div>
+ <section class="wrap library" id="templates" aria-labelledby="library-title">
+  <div class="section-title">
+   <div><h2 id="library-title"><span data-en="Template library">封面模板库</span> <small class="mono">50</small></h2>
+    <p data-en="50 editable layouts selected from 1,275 thumbnails. Open a preview to see its source.">从 1,275 张视频封面里挑出的 50 个构图。点开预览，查看原视频和拆解思路。</p>
+   </div>
+  </div>
+  <div class="filters" role="group" aria-label="模板分类" data-label="Template categories">
+   <button type="button" data-filter="all" aria-pressed="true" data-en="All">全部</button>
+   <button type="button" data-filter="0" aria-pressed="false" data-en="PVP duels">PVP 对决</button>
+   <button type="button" data-filter="1" aria-pressed="false" data-en="Armies">军团阵列</button>
+   <button type="button" data-filter="2" aria-pressed="false" data-en="Builds">建筑探索</button>
+   <button type="button" data-filter="3" aria-pressed="false" data-en="Stories">人物剧情</button>
+   <button type="button" data-filter="4" aria-pressed="false" data-en="Challenges">挑战对比</button>
+  </div>
+  <div id="gallery" class="gallery"></div>
+  <noscript><a class="text-link" href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md">查看完整来源 / View sources</a></noscript>
+  <div class="more-wrap"><button class="btn border" type="button" id="more" hidden>展开全部 50 套</button></div>
+ </section>
+ <section class="wrap workflow" id="workflow" aria-labelledby="work-title">
+  <div class="walkthrough">
+   <h2 id="work-title" data-en="From a layout to your own cover">把模板改成你的作品</h2>
+   <ol>
+    <li><h3 data-en="Pick a composition">先挑一个构图</h3><p data-en="Find a layout by channel or ID. Compare it with the reference and select any layer to edit.">按作者或编号找到喜欢的模板。打开原封面对照，点选想改的图层。</p></li>
+    <li><h3 data-en="Move the camera and pose">给自己的世界取景</h3><p data-en="Import a Java save or use one of 16 blueprints. Set a viewpoint, change skins and pose the crowd.">导入 Java 版存档，或从 16 份建筑蓝图里选一个。摆好机位，换皮肤，调整人物动作和人群朝向。</p></li>
+    <li><h3 data-en="Set the light and export">打光，检查小图，再导出</h3><p data-en="Move the light, adjust shadows and check the thumbnail at a small size. Export PNG, JPG, WebP or a ZIP with multiple versions.">挪动光源，微调脚下的阴影。切到缩略图看看主体是否清楚，可导出 PNG、JPG、WebP，或把多份方案打包成 ZIP。</p></li>
+   </ol>
+  </div>
+  <button class="appshot" type="button" id="zoom" aria-label="放大编辑器截图" data-label="Enlarge editor screenshot">
+   <img src="editor.png" loading="lazy" width="1512" height="932" alt="AThumbNail 桌面编辑器，正在编辑 PVP 对决" data-alt="AThumbNail desktop editor showing a PVP template">
+   <span><svg><use href="#i-full"/></svg></span>
+  </button>
+ </section>
+ <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title" data-en="Common questions">常见问题</h2>
+  <div>
+   <details><summary data-en="Is there a paid tier?">测试版收费吗？</summary><p data-en="The Windows beta is free. All editing and export features are available without an account or activation key. The source code is MIT licensed.">当前 Windows 测试版免费，所有编辑与导出功能都可直接使用，无需注册或激活。项目代码以 MIT 许可开源。</p></details>
+   <details><summary data-en="Are my worlds uploaded?">我的存档会上传吗？</summary><p data-en="Your saves, screenshots and project files stay on this computer. The first launch downloads and caches Vanilla textures and player skins. Name lookups, YouTube previews and updates use the network.">存档、截图和工程都在本机处理。首次打开会联网获取并缓存原版纹理和玩家皮肤。按玩家名查询、在线查看 YouTube 原封面和检查更新也需要网络。</p></details>
+   <details><summary data-en="Can I use a local resource pack?">能用本地材质吗？</summary><p data-en="Use a matching Java client JAR for Vanilla 26.2, 26.3 or 1.21.11. You can also load a resource pack ZIP or supply your own skin PNG.">可以从本机的 Java 客户端 JAR 读取 Vanilla 26.2、26.3 或 1.21.11，也可以导入材质包 ZIP 和皮肤 PNG。</p></details>
+   <details><summary data-en="How do I use Hoplite models?">怎么换成 Hoplite 道具？</summary><p data-en="Search for Hoplite and pick T046, T085 or T094. Open the model picker and load your local pack or select your launcher's downloads folder. Apply the matching items, or keep Vanilla. Server packs stay on your device and are not bundled with the app or project files.">搜索 Hoplite，选择 T046、T085 或 T094，点击「匹配 Hoplite 道具」。读取本机缓存，或选择启动器的 downloads 文件夹，再点「套用到模板」。也可以保留原版造型。服务器资源包只在本机读取，程序和工程文件均不附带。</p></details>
+   <details><summary data-en="What worlds can I use?">支持哪些版本的存档？</summary><p data-en="The viewfinder is designed for recent Java Edition saves. It uses simplified block models. Bedrock saves, LZ4 chunks and some modded blocks are not supported. You can also import a screenshot.">取景器适合近期 Java 版世界，使用简化的方块模型。暂不支持基岩版存档、LZ4 压缩区块和部分模组方块，也可以直接导入游戏截图。</p></details>
+   <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 included building blueprints are from sources marked CC0. Player skins may have changed since the video. Some backgrounds include generated fills. Verify rights to each image before commercial use or replace it with your own.">16 份建筑蓝图的来源标注为 CC0。玩家皮肤可能与视频拍摄时不同，部分背景经生成式补画。原封面和频道素材没有随代码取得商业授权。商用前请逐项核实，或换成自己的素材。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
+   <details><summary data-en="How do updates work?">下次怎么更新？</summary><p data-en="Click Check for updates in the top right of the app. New builds are checked against the published SHA-256 before saving. Save the project, close the old version and open the new file.">点击软件右上角的「检查更新」。软件会在保存前核对新版文件的大小和 SHA-256。先保存好工程，退出旧版，再打开下载的新文件。</p></details>
+  </div>
+ </section>
+ <section id="download" class="wrap download" aria-labelledby="download-title">
+  <div class="download-row">
+   <img src="icon.svg" alt="" width="70" height="70">
+   <div>
+    <h2 id="download-title" data-en="Download AThumbNail">下载 AThumbNail</h2>
+    <p class="meta"><span>v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
+   </div>
+   <div class="dl-actions">
+    <a class="btn primary" href="downloads/{{FILE}}" download><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
+    <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
+   </div>
+  </div>
+  <div class="verify">
+   <p><span data-en="Portable, unsigned build. Requires ">免安装，测试版尚未签名。运行需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=". The desktop editor is currently in Chinese."> 运行时。</span></p>
+   <details>
+    <summary>SHA-256</summary>
+    <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>
+    <span id="copy-status" role="status"></span>
+    <a href="downloads/{{FILE}}.sha256" download data-en="Download checksum">下载校验文件</a>
+   </details>
+  </div>
+ </section>
+</main>
+<footer class="wrap">
+ <div class="foot-row">
+  <a href="/" class="back"><svg><use href="#i-back"/></svg>Amos Projects</a>
+  <div><a href="https://github.com/Goatamos-oss/AThumbNail/issues" data-en="Feedback">问题反馈</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md" data-en="Sources">参考来源</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE">MIT</a></div>
+ </div>
+ <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
+</footer>
+<dialog id="preview" aria-labelledby="preview-title">
+ <div class="modal-bar"><h3 id="preview-title"></h3><button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button></div>
+ <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>
+ <div class="modal-info">
+  <p class="mono" id="source"></p><p id="detail"></p>
+  <div class="modal-actions"><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
+  <button type="button" id="prev" aria-label="上一个模板" data-label="Previous"><svg class="flip"><use href="#i-next"/></svg></button>
+  <button type="button" id="next" aria-label="下一个模板" data-label="Next"><svg><use href="#i-next"/></svg></button></div>
+ </div>
+</dialog>
+<dialog id="full" aria-label="AThumbNail"><div class="modal-bar"><strong>AThumbNail · v{{VERSION}}</strong><button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button></div>
+ <img src="editor.png" width="1512" height="932" loading="lazy" alt="AThumbNail">
+</dialog>
+</body>
+</html>

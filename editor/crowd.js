@@ -4,28 +4,29 @@
 'use strict';
 const C=window.CoverStudio;
 const d2r=Math.PI/180;
+C.maxCrowdSize=360;
 C.newCrowd=plate=>{
  const [x,y,bottom,top]=plate?.army||[640,184,578,266];
  const g={show:!!plate?.army,shape:'blocks',x,y,bottom,top,shift:0,tilt:0,lean:0,pitch:15,
-  rows:42,columns:54,size:74,armor:'diamond',secondArmor:'same',bank:0,item:'none',left:'none',
-  pose:'lineup',angles:{},mirror:false,skin:'sol',skins:['sol','nova','moss','flare'],
+  rows:42,columns:54,size:74,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',
+  pose:'lineup',angles:{},mirror:false,skin:'steve',skins:['steve','alex','kai','zuri'],
   glint:false,glintAmount:67,direction:0,visor:0,lowerShade:0,gap:48,depthCurve:156,farScale:100,blockRows:7,blockCols:6,depthGap:8,
-  fade:24,spread:100,perspective:55,sideDepth:0,shieldTurn:10,shieldGlint:false,cast:18,shield:'#8a57c1',shieldInk:'#ffffff',shieldPattern:'plain',shieldText:'MC',
+  exposure:100,saturation:100,fade:24,spread:100,perspective:55,sideDepth:0,shieldTurn:10,shieldGlint:false,shieldBrightness:100,cast:18,shield:'#8a57c1',shieldInk:'#ffffff',shieldPattern:'vanilla',shieldText:'MC',
   facing:'fixed',targetX:550,targetY:674,targetId:'hero',variation:0,seed:7531};
  if(plate?.ref==='F001')Object.assign(g,{
-  rows:78,columns:98,blockRows:13,blockCols:7,depthGap:10,depthCurve:91,farScale:69,size:96,gap:47,shift:-41,tilt:17,lean:2,pitch:11,cast:53,perspective:94,sideDepth:20,shieldTurn:27,
+  rows:78,columns:98,blockRows:13,blockCols:7,depthGap:8,depthCurve:91,farScale:69,size:89,gap:43,shift:-41,tilt:13,lean:2,pitch:11,cast:54,perspective:94,sideDepth:20,shieldTurn:14,shieldBrightness:157,
   skin:'minutetech',skins:['minutetech','clownpierce'],armor:'netherite',
   angles:{head:[-3,0,0],ra:[-6,15,0],la:[-26,0,3]},visor:71,
   item:'item/netherite_sword',left:'item/shield',shield:'#2d203d',shieldPattern:'circle',
-  glint:true,glintAmount:72,direction:0,spread:103,fade:32});
+  glint:true,glintAmount:65,direction:354,spread:109,fade:32});
  if(plate?.ref==='S001')Object.assign(g,{
-  rows:72,columns:98,blockRows:12,blockCols:7,depthGap:15,depthCurve:98,farScale:74,size:102,gap:68,shift:-53,tilt:27,lean:4,pitch:23,cast:44,perspective:96,sideDepth:32,shieldTurn:35,
+  rows:86,columns:98,blockRows:13,blockCols:7,depthGap:8,depthCurve:88,farScale:81,size:106,gap:52,shift:-44,tilt:27,lean:4,pitch:23,cast:56,perspective:96,sideDepth:32,shieldTurn:23,shieldBrightness:135,
   angles:{head:[-4,0,0],ra:[4,0,0],la:[-23,0,-2]},visor:8,lowerShade:24,skins:['steve','alex','sunny','kai'],skin:'steve',
   item:'item/diamond_sword',left:'item/shield',shield:'#ffffff',shieldPattern:'stripe_middle',shieldInk:'#c068d8',shieldGlint:true,
-  glint:false,direction:359,spread:109,fade:22});
+  glint:false,direction:347,spread:109,fade:8});
  if(plate?.ref==='W011')Object.assign(g,{
-  rows:28,columns:134,size:64,shape:'ranks',gap:0,shift:-3,tilt:2,spread:89,fade:26,lowerShade:19,pitch:27,perspective:91,angles:{head:[-5,0,0]},
-  skin:'steve',skins:['steve','alex','steve','noor'],direction:0});
+  rows:28,columns:134,size:62,shape:'ranks',gap:0,shift:-3,tilt:2,spread:81,fade:31,cast:27,lowerShade:19,pitch:27,perspective:91,angles:{head:[-5,0,0]},
+  skin:'steve',skins:['steve','alex','steve','noor'],direction:1});
  return g;
 };
 C.targetFor=(v,actors=[])=>{
@@ -40,7 +41,7 @@ C.targetFor=(v,actors=[])=>{
 // the screen vector into each member's local ground plane before atan2.
 C.facingAt=(v,x,y,target)=>{
  if(!target||Math.hypot(target.x-x,target.y-y)<.01)return C.turn(v.direction);
- const dx=(target.x-x)*Math.max(.09,Math.sin((v.pitch||0)*d2r));
+ const dx=(target.x-x)*Math.max(.09,Math.abs(Math.sin((v.pitch||0)*d2r)));
  return C.turn(Math.atan2(dx,target.y-y)/d2r);
 };
 // Both pins represent points on the same ground plane. Account for the
@@ -63,15 +64,29 @@ C.syncActorFacing=a=>{
 // successively smaller, staggered rows rather than converging into a wedge.
 C.setFormation=(v,shape)=>{
  if(shape===v.shape){v.show=true;return}
- if(shape==='audience'){
+ if(shape==='clash'){
+  Object.assign(v,{shape,show:true,x:640,y:565,top:570,bottom:672,shift:0,tilt:0,bank:109,lean:0,
+   size:183,columns:14,rows:100,spread:100,gap:65,farScale:100,fade:11,variation:0,direction:0,
+   facing:'fixed',pitch:5,perspective:12,pose:'run',mirror:false,
+   angles:{body:[14,1,1],head:[-15,-5,-2],ra:[-64,4,1],la:[35,0,5],ll:[-47,0,2],rl:[47,0,-1]},
+   armor:'diamond',secondArmor:'netherite',secondTrim:'silence',secondTrimColor:'redstone',glint:true,glintAmount:61,cast:19,visor:32,lowerShade:22,
+   item:'item/diamond_sword',left:'none'});
+ }else if(shape==='terrace'){
+  // Keep the first row on the stage. Only rows behind it rise on the wings.
+  Object.assign(v,{shape,show:true,x:640,y:246,top:538,bottom:668,shift:0,tilt:0,bank:169,
+   size:146,columns:42,rows:6,spread:97,gap:90,farScale:100,fade:15,variation:4,
+   facing:'fixed',direction:0,pitch:-9,perspective:32,lean:0,cast:8,visor:36,lowerShade:37});
+ }else if(shape==='audience'){
   Object.assign(v,{shape,show:true,x:640,y:322,shift:0,tilt:0,sideDepth:0,top:535,bottom:842,
    rows:6,columns:14,size:244,spread:100,gap:0,farScale:100,fade:17,variation:9,
    facing:'point',direction:180,targetX:640,targetY:248,pitch:17,perspective:68,lean:0,
    pose:'calm',angles:{},item:'none',left:'none',armor:'diamond',glint:false,
    scatter:32,lookUp:13,cast:0,lowerShade:13,visor:0});
  }else{
-  if(v.shape==='audience'){
+  if(['audience','clash','terrace'].includes(v.shape)){
    const base=C.newCrowd();
+   v.bank=base.bank;v.visor=base.visor;
+   if(v.shape==='clash')for(const k of ['lean','glint','item','left','secondArmor','secondTrim','secondTrimColor'])v[k]=base[k];
    for(const k of ['x','y','bottom','top','shift','tilt','pitch','rows','columns','size','gap','farScale','fade','spread','perspective','direction','variation','cast','lowerShade','pose','angles','facing','targetX','targetY'])v[k]=base[k];
   }
   v.shape=shape;v.show=true;
@@ -105,7 +120,30 @@ function audience(v,target){
 // Oblique rows have a second perspective axis. Keep the aisle centered
 // while scaling both column spacing and body height by the same depth.
 C.columnScale=(v,u)=>1/C.clamp(1-u*(v.sideDepth||0)/64000,.49,2.1);
+// Two fronts approach along the ground from opposite sides. Each row is
+// projected about the same vanishing point. The outer columns form tiers.
+function clash(v,target){
+ const out=[],rand=C.random(v.seed),pool=v.skins?.length?v.skins:[v.skin];
+ const height=Math.max(6,v.bottom-v.y),far=C.clamp((v.top-v.y)/height,.033,.95);
+ const span=v.size*v.spread/100,edge=span*(.34+v.gap*.0176);
+ const stride=span*.65,count=Math.max(2,v.columns),tilt=v.tilt*.01;
+ for(let row=v.rows-1;row>=0;row--){
+  const z=row/Math.max(1,v.rows-1),k=1/(1+(1/far-1)*z);
+  for(let col=count-1;col>=0;col--){
+   const side=col%2?1:-1,tier=Math.floor(col/2);
+   const lateral=side*(edge+tier*stride);
+   const x=v.x+(lateral+v.shift)*k,y=v.y+(height+tilt*lateral-tier*v.bank*.74)*k;
+   const size=v.size*k;
+   if(x+size<0||x-size>1280||y+size<0||y-size>720)continue;
+   const angle=target?C.facingAt(v,x,y,target):v.direction-side*59;
+   const skin=pool[Math.floor(rand()*pool.length)];
+   out.push({x,y,size,k,row,column:col,skin,side,direction:C.turn(angle+(rand()-.5)*2*v.variation)});
+  }
+ }
+ return out;
+}
 C.formation=(v,target=null)=>{
+ if(v.shape==='clash')return clash(v,target);
  if(v.shape==='audience')return audience(v,target);
  const drawn=[],random=C.random(v.seed),near=Math.max(1,v.bottom-v.y);
  const min=C.clamp((v.top-v.y)/near,.028,.98);
@@ -130,13 +168,14 @@ C.formation=(v,target=null)=>{
     const group=side*(.5+Math.floor(Math.abs(index)/v.blockCols));
     lateral+=group*gap+(index-group*v.blockCols)*Math.min(0,ratio-1);
    }
-   else if(v.shape==='ranks')lateral+=side*v.gap*.016;
+   else if(v.shape==='ranks'||v.shape==='terrace')lateral+=side*v.gap*.016;
    const scatter=v.shape==='crowd'?.72:v.shape==='arc'?.11:0;
    const arc=v.shape==='arc'?1-(index/Math.max(1,columns/2))**2*.44:1;
    const depthX=blocks?C.columnScale(v,lateral*space*k):1;
    const x=v.x+(v.shift+(lateral+(random()-.5)*scatter)*space*depthX)*k;
+   const lift=v.shape==='terrace'?(1-k)/(1-min):1;
    const y=v.y+(near*arc+(random()-.5)*v.size*scatter*.54)*k+v.tilt*.01*lateral*space*k*k*depthX
-    -(v.bank||0)*Math.min(1.2,Math.abs(x-v.x)/640);
+    -(v.bank||0)*lift*Math.min(1.2,Math.abs(x-v.x)/640);
    const size=v.size*k*ratio*arc*(1+(random()-.5)*scatter*.2)*depthX;
    const skin=mixed[Math.floor(random()*mixed.length)];
    const direction=C.facingAt(v,x,y,target)+(random()-.5)*v.variation*2;
@@ -157,7 +196,7 @@ C.formation=(v,target=null)=>{
 C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  const a=C.blankActor('unit','队员',skin);
  Object.assign(a,{pose:v.pose,angles:v.angles||{},pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
-  glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
+  trim:v.trim||'none',trimColor:v.trimColor||'redstone',glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
   shield:v.shield,shieldText:v.shieldText??'MC',shieldPattern:v.shieldPattern,shieldInk:v.shieldInk,visor:v.visor,lowerShade:v.lowerShade,rim:7});
  if(v.shape==='audience'){
   const j=C.actorAngles(a),[pitch,yaw,roll]=j.head;
@@ -166,6 +205,11 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  const deep=v.armor==='netherite'&&v.glint;
  if(v.armor==='diamond')Object.assign(a,v.shape==='audience'?{saturation:111,exposure:104}:{saturation:138,exposure:111});
  if(deep)Object.assign(a,{glintColor:'#822aff',unitDye:true});
+ if(v.shape==='terrace'&&v.armor==='diamond')Object.assign(a,{exposure:88,saturation:111,contrast:106});
+ if(v.shape==='clash'){
+  Object.assign(a,{glintAmount:deep?v.glintAmount:v.glintAmount*.19,exposure:deep?116:104,saturation:123,glintColor:deep?'#fb1dff':'#5042ff'});
+  if(deep)Object.assign(a,{unitDye:false,glintWash:96,glintDetail:51});
+ }
  // Fit in a neutral view so the grip turns with the player, including
  // members on opposite sides of an aim point.
  const neutral={...a,yaw:0,roll:0,pitch:0};
@@ -177,19 +221,29 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
    const arm=C.actorAngles(a)[side==='left'?'la':'ra'][0],sign=side==='left'?1:-1;
    if(v.pose==='lineup')Object.assign(hand,{pitch:-74-arm,yaw:sign*(v.shieldTurn??10),scale:99});
    else hand.yaw+=sign*((v.shieldTurn??10)-10);
-   Object.assign(hand,{glint:!!v.shieldGlint,shine:deep?212:123,ownTint:true,tint:'#be43ff',brightness:deep?182:150});
+   Object.assign(hand,{glint:!!v.shieldGlint,shine:deep?105:93,ownTint:true,tint:'#be43ff',brightness:v.shieldBrightness??100});
   }else if(/_sword$/.test(a[side])){
    if(v.pose==='lineup')Object.assign(hand,{pitch:deep?1:7,yaw:side==='right'?-9:9,scale:87});
    Object.assign(hand,{glint:v.glint,brightness:deep?153:103});
+   if(v.shape==='terrace'&&v.pose==='run'){
+    [hand.pitch,hand.yaw,hand.roll]=C.wristRotation(a,side,[-71,side==='left'?-31:31,4]);
+    hand.scale=65;
+   }
+   if(v.shape==='clash'&&v.pose==='run'){
+    [hand.pitch,hand.yaw,hand.roll]=C.wristRotation(a,side,[-55,80,2]);
+    Object.assign(hand,{scale:81,brightness:deep?131:108,shine:deep?153:75});
+   }
   }
  }
+ a.exposure*=C.clamp((v.exposure??100)/100,.15,2);
+ a.saturation*=C.clamp((v.saturation??100)/100,0,2);
  return a;
 };
 // Preserve the current 1280px preview's orientations for pointer drags.
 // Nearest-neighbour cache substitution never affects a final frame.
 function viewStyle(v,l){
- return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.mirror,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
-  v.shieldInk,v.shieldTurn,v.shieldGlint,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.cast>0]);
+ return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
+  v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
 }
 function closest(pool,view){
  let best=null,error=42*42;
@@ -244,6 +298,7 @@ function figure(v,skin,dir,pitch,nom,light){
 function formationLight(ref,light){
  const l={...light,occlusion:.21,self:0,castDir:null,shadowLength:100};
  const preset={
+  P001:{dir:[0,.97,.2],ambient:1.12,intensity:.85,tint:[246,232,254],fill:[156,192,255],cool:.78},
   S001:{dir:[.05,.98,.22],ambient:1.045,intensity:.87,tint:[216,242,255],fill:[231,173,255],cool:.63},
   F001:{dir:[.06,.93,.36],ambient:.61,intensity:.32,tint:[234,211,255],fill:[238,205,255],cool:.24},
   W011:{dir:[-.21,.91,.36],ambient:.85,intensity:.69,tint:[230,246,255],fill:[246,216,255],cool:.58}
@@ -282,7 +337,8 @@ C.crowd=(v,light,scale,ref,actors,interactive=false)=>{
   const bin=target||v.variation||lens?C.turn(Math.round(heading/quantum)*quantum)%360:direction;
   const step=audienceMode?(interactive?10:6):dense?(interactive?16:skins>=5?12:6):1;
   const pitch=lens?Math.round(elevation/step)*step:v.pitch;
-  const second=v.secondArmor&&v.secondArmor!=='same'&&x>v.x;
+  const paired=v.shape==='clash'&&member.side>0;
+  const second=!!(paired||(v.shape!=='clash'&&v.secondArmor&&v.secondArmor!=='same'&&x>v.x));
   const styleKey=(second?'other/':'base/')+skin;
   const tag=styleKey+'/'+bin+'/'+pitch;
   let view=figures.get(tag);
@@ -308,7 +364,13 @@ C.crowd=(v,light,scale,ref,actors,interactive=false)=>{
   const exact=previous?.figures.get(view.tag)?.tile;
   if(exact?.nom===nom)view.tile=exact;
   if(interactive&&!view.tile&&previous)view.tile=closest(previous.bySkin.get(view.styleKey),view);
-  if(!view.tile)view.tile=figure(view.second?{...v,armor:v.secondArmor}:v,view.skin,view.bin,view.pitch,nom,l);
+  if(!view.tile){
+   const unit=view.second?{...v,armor:v.secondArmor==='same'?v.armor:v.secondArmor,
+    trim:v.secondTrim&&v.secondTrim!=='inherit'?v.secondTrim:v.trim,
+    trimColor:v.secondTrimColor&&v.secondTrimColor!=='inherit'?v.secondTrimColor:v.trimColor,
+    mirror:v.shape==='clash'?!v.mirror:v.mirror}:v;
+   view.tile=figure(unit,view.skin,view.bin,view.pitch,nom,l);
+  }
   if(next){
    if(!next.bySkin.has(view.styleKey))next.bySkin.set(view.styleKey,[]);
    next.bySkin.get(view.styleKey).push(view);

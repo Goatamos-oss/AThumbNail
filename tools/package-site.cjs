@@ -1,0 +1,75 @@
+'use strict';
+// Assemble only the public landing page, app downloads and rendered WebPs.
+// Local comparison archives and private source images stay outside the package.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {chromium}=require('playwright-core');
+const {pathToFileURL}=require('node:url');
+const release=require('./release.cjs');
+const repo=path.resolve(__dirname,'..'),dist=path.join(repo,'dist');
+const publicDir=path.join(dist,'amosgame','athumbnail');
+const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
+function out(file,data){
+ const dest=path.join(publicDir,file);
+ fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data);
+}
+function writeWebP(file,uri){
+ if(!uri?.startsWith('data:image/webp;base64,'))throw Error('Missing image '+file);
+ const bytes=Buffer.from(uri.split(',')[1],'base64');
+ if(bytes.toString('ascii',8,12)!=='WEBP')throw Error('Wrong image format');
+ out(file,bytes);
+}
+async function renderDemo(){
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1512,height:932}});
+  const errors=[];page.on('pageerror',e=>errors.push(e));
+  await page.route(/^https?:/,require('./vanilla-cache.cjs').resources);
+  await page.goto(pathToFileURL(path.join(repo,'editor','index.html')).href+'#S001');
+  await page.locator('#steps button').first().waitFor();
+  await page.locator('#busy').waitFor({state:'hidden'});
+  for(let mask=0;mask<8;mask++){
+   const data=await page.evaluate(async mask=>{
+    const C=window.CoverStudio,scene=C.template('S001');
+    if(!(mask&1))scene.actors.forEach(a=>{a.visible=false});
+    if(!(mask&2))scene.army.show=false;
+    if(!(mask&4)){
+     scene.fx=[];
+     Object.assign(scene.light,{contrast:100,saturation:100,bloom:0,vignette:0,tint:'#ffffff',fill:'#ffffff',specular:0,shadow:0,bounce:0});
+    }
+    const [photo]=await Promise.all([C.loadBackdrop(scene),C.prepareActors(scene)]);
+    const canvas=C.canvas(1280,720);C.drawCover(canvas,scene,photo,1280);
+    return canvas.toDataURL('image/webp',.935);
+   },mask);
+   writeWebP('layers/'+mask+'.webp',data);
+  }
+  if(errors.length)throw errors[0];
+ }finally{await browser.close()}
+}
+async function build(){
+ const info=release(),{version,windows:{file,bytes,sha256}}=info;
+ const window={CoverStudio:{local:{plates:[]}},CoverLocal:{}};
+ for(const f of ['references.js','assets/cards.js'])vm.runInNewContext(read('editor/'+f),{window});
+ const {references,templateGroups}=window.CoverStudio;
+ if(references.length!==50||new Set(references.map(t=>t.id)).size!==50||templateGroups.length!==5)throw Error('Cannot build incomplete gallery');
+ const templates=references.map(({id,creator,title,url,name,reason,group})=>{
+  if(!/^[A-Z]{1,2}\d{3}$/.test(id)||!/^https:\/\/www\.youtube\.com\/watch\?v=[a-zA-Z0-9_-]{11}$/.test(url))throw Error('Invalid source record '+id);
+  writeWebP('gallery/'+id+'.webp',window.CoverLocal.cards[id]);
+  return {id,creator,title,url,name,reason,category:templateGroups.indexOf(group)};
+ });
+ out('gallery.js','window.athGallery='+JSON.stringify(templates)+';\n');
+ for(const f of ['app.js','styles.css'])out(f,read('site/'+f));
+ out('icon.svg',read('editor/icon.svg'));
+ out('editor.png',fs.readFileSync(path.join(repo,'docs','editor.png')));
+ const data={VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
+  if(!(s in data))throw Error('Missing token '+s);return data[s];
+ });
+ out('index.html',html);
+ out('release.json',read('dist/release.json'));
+ for(const name of [file,file+'.sha256'])out('downloads/'+name,fs.readFileSync(path.join(dist,name)));
+ if(process.argv.includes('--reuse-demo')){
+  for(let mask=0;mask<8;mask++)fs.accessSync(path.join(publicDir,'layers',mask+'.webp'));
+ }else await renderDemo();
+ console.log('Prepared',publicDir,version,templates.length+' previews',bytes+' bytes');
+}
+build().catch(e=>{console.error(e.message);process.exitCode=1});

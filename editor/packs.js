@@ -5,10 +5,12 @@
 const C=window.CoverStudio, L=window.CoverLocal||{packs:{},pool:[],plates:[],names:{},defaultVersion:''};
 C.local=L;
 const defaults=[['steve','Steve 史蒂夫'],['alex','Alex 艾利克斯'],['ari','Ari'],['efe','Efe'],['kai','Kai'],['makena','Makena'],['noor','Noor'],['sunny','Sunny'],['zuri','Zuri']].map(([id,name])=>({id,name,slim:['alex','ari','kai','noor','zuri'].includes(id),base:true}));
-const named=(L.players||[]).map(d=>({...d,base:false}));
-const baseKeys=defaults.filter(d=>Object.values(L.packs).some(p=>Object.hasOwn(p,'entity/player/wide/'+d.id)));
-if(named.length||baseKeys.length)C.skinStyles=[...baseKeys.slice(0,2),...named,...baseKeys.slice(2)].filter(s=>!s.legacy);
-C.skinInfo=key=>C.skinStyles.find(d=>d.id===key)||named.find(d=>d.id===key);
+const named=L.players;
+const refreshStyles=()=>{
+ C.skinStyles=[...defaults.slice(0,2),...named.filter(p=>p.texture!=null),...defaults.slice(2)];
+};
+refreshStyles();
+C.skinInfo=key=>C.skinStyles.find(d=>d.id===key);
 C.skinSlim=key=>C.images.has(key)?C.detectSlim(C.images.get(key)):!!C.skinInfo(key)?.slim;
 C.presetSkin=(key,slim)=>{
  const info=C.skinInfo(key);
@@ -71,16 +73,16 @@ C.equipKey=(slot,mat)=>equip+(slot==='legs'?'humanoid_leggings/':'humanoid/')+ma
 C.handBlocks=['grass_block','tnt','diamond_block','gold_block','redstone_block','emerald_block','lapis_block','obsidian','ice','oak_log','oak_planks','stone','dirt','amethyst_block','netherrack','glowstone','bookshelf','crafting_table','furnace','sea_lantern','cherry_leaves'];
 const handTiles=new Map();
 C.handBlock=k=>handTiles.get(k==='cube'?'block/grass_block':C.packPath(k));
-C.defaultItems=['diamond_sword','netherite_sword','diamond_pickaxe','mace','golden_apple','ender_pearl','totem_of_undying','diamond','lantern','enchanted_book','trident','shield','nether_star','amethyst_shard','emerald','end_crystal','firework_rocket','spyglass','map','iron_axe','torch','dragon_breath','bow','golden_sword','gold_ingot','iron_sword','ender_eye','netherite_axe','diamond_axe','netherite_shovel'];
-const aliases={'item/crossbow':'item/crossbow_standby',gem:'item/diamond',apple:'item/golden_apple',compass:'item/compass_16',book:'item/enchanted_book',map:'item/map',lantern:'item/lantern',torch:'block/torch',orb:'item/ender_pearl',ice:'block/blue_ice',crystal:'block/amethyst_block',cube:'block/grass_block_side'};
-C.resourceName=k=>k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||k.split('/').pop().replaceAll('_',' ');
+C.defaultItems=['diamond_sword','netherite_sword','diamond_pickaxe','mace','golden_apple','ender_pearl','totem_of_undying','diamond','lantern','enchanted_book','trident','shield','nether_star','amethyst_shard','emerald','end_crystal','firework_rocket','spyglass','map','iron_axe','torch','dragon_breath','bow','golden_sword','gold_ingot','iron_sword','ender_eye','netherite_axe','diamond_axe','netherite_shovel','netherite_helmet','netherite_chestplate','netherite_leggings','netherite_boots'];
+const aliases={'item/torch':'block/torch','item/soul_torch':'block/soul_torch','item/redstone_torch':'block/redstone_torch','item/crossbow':'item/crossbow_standby',gem:'item/diamond',apple:'item/golden_apple',compass:'item/compass_16',book:'item/enchanted_book',map:'item/map',lantern:'item/lantern',torch:'block/torch',orb:'item/ender_pearl',ice:'block/blue_ice',crystal:'block/amethyst_block',cube:'block/grass_block_side'};
+C.resourceName=k=>C.isLocalModel?.(k)?C.modelName(k):k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||k.split('/').pop().replaceAll('_',' ');
 let active,serial=0;
 const decodes=new Map(),overlaid=new Map();
 function selectPack(version,custom){
  const from={...L.packs[version]},over=custom?.assets||{},key=++serial;
- for(const player of named)from['player/'+player.id]=player.texture;
+ for(const player of named)if(player.texture!=null)from['player/'+player.id]=player.texture;
  const names=[...new Set([...Object.keys(from),...Object.keys(over)])];
- const src=path=>Object.hasOwn(over,path)?over[path]:L.pool[from[path]];
+ const src=path=>!path.startsWith('player/')&&Object.hasOwn(over,path)?over[path]:L.pool[from[path]];
  const cache=new Map();
  const load=path=>{
   if(!src(path))return Promise.resolve(null);
@@ -109,16 +111,27 @@ C.tex=k=>active?.cache.get(C.packPath(k));
 C.texSrc=k=>active?.src(C.packPath(k));
 C.prepareItems=async keys=>{
  await Promise.all([...new Set(keys)].filter(Boolean).map(async k=>{
+  if(C.isLocalModel?.(k)){
+   try{await C.loadModel(k)}
+   catch{C.app?.toast?.('部分手持模型尚未载入。请在「装备 → 本地模型」中选择对应资源包。',true)}
+   return;
+  }
   await C.loadTexture(k);
   if(k.endsWith('_spear'))await C.loadTexture(k+'_in_hand');
   if(k==='item/spyglass')await C.loadTexture('item/spyglass_model');
   if(k.startsWith('item/')&&k.endsWith('lantern'))await C.loadTexture(k.replace('item/','block/'));
  }));
 };
+let initialPlayers=null,generation=0;
 C.selectPack=async(version=L.defaultVersion,custom=null)=>{
+ const attempt=++generation;
+ initialPlayers??=C.vanilla.loadPlayers();
+ await Promise.all([C.vanilla.load(version),initialPlayers]);
+ if(attempt!==generation)return false;
+ refreshStyles();
  const candidate=selectPack(version,custom);
- const always=candidate.names.filter(n=>n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/'));
- await Promise.all([...always,'block/grass_block_top','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ const always=candidate.names.filter(n=>C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
+ await Promise.all([...always,'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
  C.paletteItems=candidate.names.filter(n=>n.startsWith('item/')&&(!/_(\d\d|in_hand|pulling_\d|cast)$/.test(n)||/^(item\/(clock|compass|recovery_compass)_16)$/.test(n))&&!n.endsWith('_model')&&!n.endsWith('_overlay'));
@@ -149,16 +162,34 @@ function shieldArt(ctx,style,color){
     [9,12,1,5,.65],[7,16,2,2,.76],[4,17,3,1,.42],[3,15,1,2,.76],[5,13,1,2,.24],[8,8,1,2,.43],[8,1,3,2,.33]])rect(x,y,w,h,t);
  }else if(style==='bars'){
   rect(3,2,1,9);rect(3,13,1,6);rect(5,2,1,5);rect(5,9,1,11);rect(7,2,1,16);rect(9,5,1,6);rect(9,13,1,7);
+ }else if(style==='gem'){
+  // Stepped socket on the front panel. Use the user's base and ink.
+  const pixel=(x,y,col,a)=>{ctx.fillStyle=col;rect(x,2*y,1,2,a)};
+  for(let y=0;y<11;y++)for(let x=0;x<12;x++){
+   const i=Math.min(x,11-x),j=Math.min(y,10-y),edge=Math.min(i,j);
+   const dist=Math.abs(x-5.5)+Math.abs(y-5),hi=x+y<10;
+   if(Math.abs(x-5.5)>3&&Math.abs(y-5)>3)continue;
+   if(!edge)pixel(x,y,'#092436',.91);
+   else if(edge===1)pixel(x,y,color,hi?.96:.62);
+   else if(edge===2)pixel(x,y,color,hi?.56:.27);
+   else pixel(x,y,'#102238',.4);
+   if(dist<2.6)pixel(x,y,color,.56);
+   if(dist<1.6)pixel(x,y,color,1);
+   if(dist<.6)pixel(x,y,'#ffffff',.93);
+   if(edge===1&&hi)pixel(x,y,'#d9ffff',.24);
+   if(edge===2&&hi)pixel(x,y,'#071f33',.31);
+   if(edge===1&&x===2&&y===1)pixel(x,y,'#f7ffff',.78);
+  }
  }else if(style==='squares'){
   for(let j=0;j<7;j++)for(let i=0;i<6;i++)if((i+j)%2===1&&Math.hypot(i-2.5,j-3)<3.6)rect(i+3,j+7,1,1,.86);
  }
 }
 C.shieldTexture=a=>{
  const path='entity/shield/',basic=C.tex(path+'shield_base_nopattern');
- if(!basic||(!a.shield&&(!a.shieldPattern||a.shieldPattern==='plain')))return basic;
+ if(!basic||a.shieldPattern==='vanilla'||(!a.shield&&!a.shieldPattern))return basic;
  const key=['shield',a.shield,a.shieldInk,a.shieldPattern,a.shieldText].join('/');
  if(overlaid.has(key))return overlaid.get(key);
- const motif=['crescent','bars','squares'].includes(a.shieldPattern);
+ const motif=['crescent','bars','squares','gem'].includes(a.shieldPattern);
  const letters=a.shieldPattern==='text',size=letters?Math.max(256,basic.width):basic.width;
  const canvas=C.canvas(size),g=canvas.getContext('2d');
  const base=C.tex(path+'shield_base')||basic;
@@ -197,23 +228,25 @@ C.shieldTexture=a=>{
  if(overlaid.size>=96)overlaid.clear();overlaid.set(key,out);return out;
 };
 C.armorAtlas=(slot,mat,a,base)=>{
- const src=base||C.tex(C.equipKey(slot,mat));if(!src)return null;
+ const atlas=mat==='tint'?'iron':mat;
+ const src=base||C.tex(C.equipKey(slot,atlas));if(!src)return null;
  const layer=slot==='legs'?'humanoid_leggings':'humanoid';
  const {trim,trimColor}=C.trimFor(a,slot);
- const cacheKey=[layer,mat,trim,trimColor,mat==='leather'?a.metal:null,base?slot:null,base?a.metal:null].join('|');
+ const cacheKey=[layer,mat,trim,trimColor,['leather','tint'].includes(mat)?a.metal:null,base?slot:null,base?a.metal:null].join('|');
  if(overlaid.has(cacheKey))return overlaid.get(cacheKey);
  const tint=C.tex(trims+layer+'/'+trim),palette=C.tex('trims/color_palettes/trim_palette');
  const custom=/^#[0-9a-f]{6}$/i.test(trimColor);
  const chosen=custom?null:C.trimPalette(trimColor,mat);
- if(!tint&&mat!=='leather')return src;
+ if(!tint&&mat!=='leather'&&mat!=='tint')return src;
  const {width:w,height:h}=src,canvas=C.canvas(w,h),g=canvas.getContext('2d');g.imageSmoothingEnabled=false;
  g.drawImage(src.image,0,0);
- if(mat==='leather'){
+ if(mat==='leather'||mat==='tint'){
   const t=g.getImageData(0,0,w,h),col=C.rgb(a.metal||'#985d37');
   for(let i=0;i<t.data.length;i+=4)for(let j=0;j<3;j++)t.data[i+j]=t.data[i+j]*col[j]/187;
   g.putImageData(t,0,0);
-  const top=C.tex(C.equipKey(slot,mat+'_overlay'));if(top)g.drawImage(top.image,0,0,w,h);
+  const top=mat==='leather'&&C.tex(C.equipKey(slot,mat+'_overlay'));if(top)g.drawImage(top.image,0,0,w,h);
  }
+ let trimMask;
  if(tint&&palette&&(chosen||custom)){
   const t=C.readPixels(tint.image,w,h),pixels=t.p;
   const map=new Map(),color=(a,i)=>(a[i]<<16)|(a[i+1]<<8)|a[i+2];
@@ -224,12 +257,15 @@ C.armorAtlas=(slot,mat,a,base)=>{
     map.set(color(palette.p,i),C.rgb(shade));
    }else if(i<chosen.p.length)map.set(color(palette.p,i),chosen.p.slice(i,i+3));
   }
+  trimMask=new Uint8Array(w*h);
   for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){
+   trimMask[i/4]=pixels[i+3];
    const v=map.get(color(pixels,i));if(v)pixels.set(v,i);
   }
   t.image.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0);g.drawImage(t.image,0,0);
  }
- const entry=C.readPixels(canvas);if(overlaid.size>=96)overlaid.clear();
+ const entry=C.readPixels(canvas);if(trimMask)entry.trimMask=trimMask;
+ if(overlaid.size>=96)overlaid.clear();
  if(w<=256)overlaid.set(cacheKey,entry);
  return entry;
 };
@@ -237,14 +273,14 @@ C.fileString=blob=>new Promise((done,fail)=>{
  const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>fail(Error('无法读取所选文件'));reader.readAsDataURL(blob);
 });
 C.packFromZip=async file=>{
- const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/humanoid(?:_leggings)?|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii)\.png$/i;
+ const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|entity\/(?:creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
  const contents=await C.zipEntries(file,name=>match.test(name));
  const assets=Object.create(null);
  let total=0;
  if(!contents.length)throw Error('资源包中找不到 assets/minecraft/textures 下的 Java 版贴图');
  if(contents.length>5800)throw Error('贴图超过 5,800 项，请精简材质包');
  for(const {name,read} of contents){
-  const key=name.match(match)[1].toLowerCase(),arr=await read();total+=arr.length;
+  const key=C.vanilla.textureKey(name.match(match)[1].toLowerCase()),arr=await read();total+=arr.length;
   if(arr.length>4194304||total>96*1024*1024)throw Error('材质包过大，请使用较小的贴图');
   const d=new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
   if(arr.length<24||d.getUint32(0)!==0x89504e47||d.getUint32(4)!==0x0d0a1a0a||d.getUint32(16)*d.getUint32(20)>4194304)throw Error('存在无效或过大的贴图 '+key);
@@ -292,7 +328,7 @@ async function tile(name){
  const src=await C.loadTexture('block/'+name);
  if(!src)return null;
  const {width:w,height:h}=src;
- const px=new Uint8ClampedArray(src.p),col=active.custom?.assets?.['block/'+name]&&tints[name]&&C.rgb(tints[name]);
+ const px=new Uint8ClampedArray(src.p),col=tints[name]&&C.rgb(tints[name]);
  for(let i=0;i<px.length;i+=4){
   if(col)for(let a=0;a<3;a++)px[i+a]*=col[a]/255;
   if(name.includes('glass')||name.includes('ice')||name.startsWith('water_')){

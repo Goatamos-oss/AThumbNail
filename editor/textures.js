@@ -25,45 +25,15 @@ function pixels(src,width=src.width,height=src.height){
  return {image:s,width:s.width,height:s.height,p:ctx.getImageData(0,0,s.width,s.height).data};
 }
 C.readPixels=pixels;
-function atlas(){
- const s=canvas(64),ctx=s.getContext('2d');
- const r=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
- return [s,r,ctx];
-}
-function builtInSkin(info,slim){
- const [s,r]=atlas(),{coat,dark,face,hair,trim,eye}=info;
- const strip=shade(coat,.66),light=mix(coat,'#ffffff',.36), tan=shade(face,.8),navy=shade(dark,.68);
- // Each side of the base head, fringe, ears, hair and inset eyes.
- r(0,8,32,8,hair);r(8,0,8,8,hair);r(16,0,8,8,tan);
- r(8,9,8,7,face);r(8,9,8,1,tan);
- r(8,8,8,2,hair);r(9,10,4,1,hair);r(8,10,1,3,hair);r(15,10,1,2,hair);
- r(9,12,2,2,'#f8fbff');r(13,12,2,2,'#f8fbff');r(10,12,1,2,eye);r(13,12,1,2,eye);
- r(10,12,1,1,dark);r(13,12,1,1,dark);r(11,14,2,1,tan);r(6,12,2,2,face);r(16,12,2,2,face);
- // Oversized hood with a stripe along the back.
- r(32,8,8,8,coat);r(48,8,16,8,coat);r(40,0,8,8,coat);
- r(32,13,8,3,strip);r(48,13,16,3,strip);
- r(32,9,8,1,trim);r(48,9,16,1,trim);r(58,10,4,1,dark);r(59,11,2,2,trim);
- r(40,8,8,1,light);r(40,9,1,3,coat);r(47,9,1,2,coat);r(41,9,2,1,coat);
- r(34,11,3,3,dark);r(35,12,1,1,trim);r(51,11,3,3,dark);r(52,12,1,1,trim);
- r(16,20,24,12,coat);r(20,16,16,4,dark);r(20,20,8,12,dark);r(16,29,24,3,navy);
- r(20,20,2,9,coat);r(26,20,2,9,coat);r(23,20,2,2,face);
- r(23,22,2,5,strip);r(23,24,1,2,trim);r(23,29,2,1,'#ffcc56');
- r(32,21,8,7,dark);r(33,22,6,2,trim);r(34,24,4,1,trim);r(35,25,2,2,light);
- r(16,36,24,2,strip);r(20,37,8,2,coat);r(21,39,1,3,trim);r(26,39,1,3,trim);
- r(32,38,8,1,light);r(32,44,8,1,strip);
- for(const [x,y] of [[0,16],[16,48]]){
-  r(x,y+4,16,12,dark);r(x+4,y,8,4,navy);r(x,y+11,16,5,navy);
-  r(x+4,y+8,4,1,shade(dark,1.38));r(x,y+12,16,1,coat);r(x,y+15,16,1,trim);
-  r(x+5,y+13,2,1,light);
+const swatches=new Map();
+C.swatch=hex=>{
+ if(!swatches.has(hex)){
+  if(swatches.size>64)swatches.clear();
+  const c=canvas(1),g=c.getContext('2d');g.fillStyle=hex;g.fillRect(0,0,1,1);
+  swatches.set(hex,pixels(c));
  }
- for(const [x,y] of [[40,16],[32,48]]){
-  const a=slim?3:4;
-  r(x,y+4,8+a*2,12,coat);r(x+4,y,2*a,4,coat);
-  r(x+4+a,y,a,4,face);r(x,y+6,8+a*2,1,light);r(x,y+10,8+a*2,2,dark);r(x,y+12,8+a*2,1,strip);r(x,y+13,8+a*2,3,face);
-  r(x+4,y+9,a,1,trim);r(x+4,y+13,a,1,tan);
- }
- return pixels(s);
-}
+ return swatches.get(hex);
+};
 C.skinTexture=(key,slim)=>{
  const preset=C.presetSkin?.(key,slim);
  if(preset)return preset;
@@ -80,7 +50,12 @@ C.skinTexture=(key,slim)=>{
    for(let y=0;y<16*m&&!transparent;y++)for(let x=32*m;x<t.width;x++)if(t.p[(y*t.width+x)*4+3]<128){transparent=true;break}
    if(!transparent)for(let y=0;y<16*m;y++)for(let x=32*m;x<t.width;x++)t.p[(y*t.width+x)*4+3]=0;
   }
- }else t=builtInSkin(C.legacySkins.find(v=>v.id===key)||C.legacySkins[0],slim);
+ }else{
+  // A missing online profile never gets a made-up texture.
+  const fallback=C.presetSkin?.(slim?'alex':'steve',slim);
+  if(!fallback)throw Error('请先准备好 Vanilla 皮肤');
+  return fallback;
+ }
  textures.set(id,t);return t;
 };
 const armWidths=new WeakMap();

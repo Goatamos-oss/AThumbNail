@@ -25,12 +25,27 @@ family('motion','动感与冲击','T022 T028 J008 J009 W014 S017','#fffde6',WIDE
 family('air','气氛与遮罩','W007 W022 W044 P004 F003 F044 T012 J015','#b0d6ff',WIDE,1280,
  '山间雾带|前景白雾|远景云海|紫色毒雾|两侧烟尘|地面扬沙|圆形暗角|冷色压边|顶部渐暗|底部渐暗|侧面留字|中间聚焦|红色警戒|蓝色极寒|熔岩火边|燃烧地平线|环形烈焰|闪电分叉|云层落雷|电流弧链|能量裂隙|底部投影|柔和网纹|复古扫描线',
  {0:{under:true},1:{color:'#ecf3ff'},2:{under:true,color:'#f1f7ff'},3:{color:'#bc67ff',under:true},4:{color:'#8984a0'},5:{color:'#e3b488'},6:{color:'#0e0615'},7:{color:'#081b54'},8:{color:'#100d23'},9:{color:'#120c1f'},10:{color:'#0d1024'},11:{color:'#0f0a20'},12:{color:'#df1b30'},13:{color:'#4facec'},14:{color:'#ff6b16'},15:{color:'#ff942f',under:true},16:{color:'#ff631e',under:true,ratio:1,width:685},17:{ratio:.72,width:389,color:'#9de5ff'},18:{color:'#e0ddff'},19:{ratio:2.3,width:654,color:'#58e9ff'},20:{color:'#d372ff',under:true},21:{ratio:3.5,width:444,color:'#0f0c1d',under:true},22:{color:'#fff5ef',opacity:35},23:{color:'#110928',opacity:36}});
+// Fixed frames from the active Java pack. The layer contains only a
+// distribution, a seed and the pack-relative sprite names.
+const sprites=[
+ ['enchanted_hit','附魔星芒','#8fe8ff',35],['critical_hit','暴击粒子','#ffe8af',33],
+ ['flame','火焰','#ffffff',32],['soul_fire_flame','灵魂火','#ffffff',34],
+ ['sga','附魔符文','#e3c4ff',53,'ring'],['glint','闪光','#ffe7fe',56],
+ ['heart','红心','#ffffff',12],['cherry_0','樱花花瓣','#ffcaea',28],
+ ['soul_0','灵魂','#ffffff',26],['bubble','气泡','#bcecff',39],
+ ['big_smoke_0','烟尘','#cccbef',32],['spark_0','火花','#ffbc66',61]
+];
+for(const [i,[sprite,name,color,amount,distribution='cloud']] of sprites.entries()){
+ const tiles=sprite==='sga'?Array.from('abcdefghijklmnopqrstuvwxyz',l=>'sga_'+l):[sprite];
+ list.push({id:'mc-'+sprite,family:'mc',index:i,category:'原版粒子',name,refs:[],tiles,
+  color,amount,distribution,ratio:WIDE,width:595,opacity:94,under:false});
+}
 C.fx=list;C.fxById=Object.fromEntries(list.map(f=>[f.id,f]));C.fxGroups=[...new Set(list.map(f=>f.category))];
 C.fxLayer=(id,overrides={})=>{
  const f=C.fxById[id];
  const y=360;
  return {id,uid:C.uid(),color:f.color,x:640,y,width:f.width,opacity:f.opacity,angle:0,behind:f.under,
-  amount:f.amount??0,text:f.text||'',anchor:'free',bind:'',flip:false,visible:true,...overrides};
+  ...(f.tiles?{distribution:f.distribution,particleSize:100,seed:17}:{}),amount:f.amount??0,text:f.text||'',anchor:'free',bind:'',flip:false,visible:true,...overrides};
 };
 C.uid=()=>Math.random().toString(36).slice(2,11);
 })();

@@ -25,7 +25,7 @@ const tool=(scale,view=null,tint=null,shine=165,more={})=>({scale,view,...(tint?
 const gear={armor:'netherite',glint:true,glintAmount:99,glintWash:46,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112};
 const redTrim={...gear,trim:'rib',trimColor:'redstone'};
 const blueTrim={...gear,trim:'flow',trimColor:'lapis'};
-const red='flamefrags',violet='wemmbu',green='parrotx2',black='spokeishere',jade='jaden_man',white='flowclassic';
+const red='flamefrags',violet='wemmbu',green='parrotx2',black='spokeishere',jade='jaden_man',white='flowtives';
 const look=(skin,x,y,size,yaw,item,opts={})=>actor(skin,'horizon',x,y,size,yaw,item,{pitch:6,rim:31,perspective:54,...opts});
 const star=(x,y,width,color,opacity=72)=>fx('glow-03',opacity,{x,y,width,color,behind:false});
 const fog=(x,y,width,color,opacity=56)=>fx('air-02',opacity,{x,y,width,color,behind:false});
@@ -41,216 +41,643 @@ const split=(id,plate,left,right,[l,r,line,width,angle,center=50,tint=82,sparks=
 };
 // The two portraits in this category have independent hands and light.
 split('F056','P001',
- actor(red,'guard',218,933,747,32,'golden_sword',{...far,roll:-4,pitch:-5,angles:{ra:[-69,8,-11],head:[3,-5,0],la:[-29,0,0]},main:tool(141,[-16,56,3],'#ffb328',204,{profileWidth:64,halo:130}),rimColor:'#ffbe45',rimTint:true}),
- actor('clownpierce','guard',1061,934,742,-38,'iron_sword',{...far,pitch:1,roll:4,mirror:true,left:'shield',shield:'#62191b',shieldInk:'#b53034',angles:{ra:[-66,-3,-13],la:[-53,6,4],head:[3,-15,0]},main:tool(127,[-32,63,0],'#ffab90',134,{profileWidth:55,halo:73}),off:tool(91,[-4,34,29]),rimColor:'#ffc6c5',rimTint:true}),
- ['#ff7707','#c41232','#fffdfc',20,12,50,83,22],{
-  labels:[tag('FlameFrags',264,77,432,{slant:.145,bg:51,shadow:false}),tag('ClownPierce',1030,86,410,{slant:-.18,bg:54,shadow:false})],
-  fx:[glow(425,390,640,'#ffc03d',86),star(471,347,304,'#ffd58e',67),fog(1072,697,895,'#ff3859',66),fx('dust-01',65,{x:270,width:805})]
- });
+ actor(red,'guard',155,1015,837,46,'golden_sword',{...far,rim:44,roll:-7,pitch:-3,rimColor:'#ffbe45',rimTint:true,exposure:138,contrast:98,
+  angles:{ra:[-66,2,-11],head:[5,-14,1],la:[-5,1,8],body:[1,-7,1]},
+  main:tool(137,[-26,76,1],'#ffb328',86,{halo:95,brightness:128,profileWidth:59,tip:72,armWidth:127,twist:16,z:1.08})}),
+ actor('clownpierce','guard',1141,1035,853,318,'iron_sword',{...far,rim:34,pitch:1,roll:7,mirror:true,shield:'#62191b',shieldInk:'#b53034',rimColor:'#ffc6c5',rimTint:true,shieldPattern:'plain',contrast:109,exposure:91,left:'shield',
+  angles:{ra:[-74,7,-6],la:[-64,15,13],head:[4,-13,-1]},
+  main:tool(124,[-36,74,0],'#ffab90',74,{halo:44,brightness:83,profileWidth:40,armWidth:112,tip:60,z:1.75}),off:{scale:84,view:[-8,21,30],brightness:83,y:1,z:0.85}}),
+ ['#f46d0c','#b01f31','#fffdfc',20,12,50,62,47],{
+ labels:[mark('player',264,73,432,{text:'FlameFrags',bg:51,shadow:false,slant:0.145}),
+  mark('player',1030,91,410,{text:'ClownPierce',bg:54,shadow:false,slant:-0.18})],
+ lighting:{angle:-40,elevation:27,ambient:93,key:68,bloom:12,contrast:106,saturation:112,vignette:22},
+ fx:[fx('glow-01',56,{x:470,y:328,width:442,color:'#ff9b14',behind:false,angle:0}),
+  fx('glow-01',55,{x:222,y:459,width:537,color:'#fc6913',behind:false,angle:0}),
+  fx('air-02',58,{x:342,y:671,width:910,color:'#ffb319',behind:false,angle:0}),
+  fx('air-02',65,{x:1044,y:582,width:688,color:'#ef2a3c',behind:false,angle:0}),
+  fx('glow-01',53,{x:852,y:330,width:422,color:'#ffebd7',behind:true,angle:0})]
+});
 split('SH006','P001',
- actor('sharpness','ready',300,927,777,23,'golden_sword',{...far,angles:{ra:[-47,4,-9],head:[-4,-15,1]},main:tool(133,[-28,77,0],'#ffb006',221,{profileWidth:69,halo:114}),rimTint:true,rimColor:'#ff5222'}),
- actor('swight','ready',973,942,802,-19,'diamond_sword',{...far,mirror:true,angles:{ra:[-38,8,-6],head:[-5,-17,0]},main:tool(125,[-9,71,2],'#35baf8',201,{profileWidth:68,halo:126}),rimTint:true,rimColor:'#6be9ff'}),
- ['#d81016','#008bd6','#090510',24,-14,50,78,53],{
-  labels:[tag('Sharpness',282,56,478),tag('Swight',1013,58,363)],
-  fx:[glow(320,280,731,'#ff3618',86),star(491,388,300,'#ffc945',68),star(935,481,363,'#68fffe',87)]
- });
+ actor('sharpnessyt','ready',302,1042,879,28,'golden_sword',{...far,rim:52,rimTint:true,rimColor:'#ff5222',pitch:0,exposure:103,saturation:121,
+  angles:{ra:[-58,12,-10],head:[4,-21,0],la:[-5,0,5]},
+  main:tool(126,[-40,80,-1],'#ffb006',71,{halo:85,brightness:85,profileWidth:67,tip:23,z:0.4})}),
+ actor('swight','ready',997,1043,877,338,'diamond_sword',{...far,rim:58,mirror:true,rimTint:true,rimColor:'#6be9ff',pitch:4,exposure:103,
+  angles:{ra:[-68,24,-5],head:[4,-20,0],la:[-18,4,9]},
+  main:tool(88,[-17,71,2],'#710cd4',127,{halo:115,brightness:98,profileWidth:53,tip:74,z:1.2})}),
+ ['#ad0913','#0294cb','#090510',24,-14,50,65,41],{
+ labels:[mark('player',282,56,478,{text:'Sharpness',bg:46,shadow:true}),
+  mark('player',1013,57,363,{text:'Swight',bg:46,shadow:true})],
+ lighting:{angle:-47,elevation:27,ambient:83,key:77,bloom:11,contrast:109,saturation:109,vignette:29},
+ fx:[fx('glow-01',61,{x:294,y:249,width:364,color:'#fff2c2',behind:false,angle:0}),
+  fx('glow-01',46,{x:522,y:324,width:338,color:'#ff991a',behind:false,angle:0}),
+  fx('glow-01',66,{x:826,y:470,width:352,color:'#05ffff',behind:false,angle:0}),
+  fx('glow-01',31,{x:1057,y:476,width:355,color:'#3800d1',behind:false,angle:0}),
+  fx('air-20',42,{x:960,y:556,width:688,color:'#03d2ff',behind:true,angle:16})]
+});
 split('SH030','P001',
- actor('sharpness','ready',238,947,785,24,'iron_sword',{...far,angles:{ra:[-64,19,-2],head:[-2,-9,0]},main:tool(115,[-30,71,4],'#ff442d',215,{profileWidth:66,halo:149}),rimTint:true,rimColor:'#ff3929'}),
- actor('sponker','frost',970,897,734,-18,'diamond_axe',{...far,roll:0,left:'shield',shield:'#188f94',shieldInk:'#60fdfc',shieldPattern:'circle',angles:{head:[3,8,1],la:[-47,11,12],ra:[-51,0,-3]},main:tool(86,[-62,-39,-16],'#00bbff',175),off:tool(89,[0,-4,-43]),rimTint:true,rimColor:'#53e7ff'}),
- ['#fa1526','#0275af','#050410',28,15,45,93,20],{
-  labels:[tag('conexion',268,48,388,{angle:2}),tag('Sponker',968,49,376,{angle:-1})],
-  fx:[glow(304,261,646,'#ff4532',85),star(437,328,288,'#ffe9dc',96),glow(984,246,730,'#11caff',95)]
- });
+ actor('conexion','ready',271,1041,884,18,'iron_sword',{...far,rim:85,rimTint:true,rimColor:'#ffb299',pitch:4,roll:1,exposure:77,contrast:117,faceExposure:170,lowerShade:93,
+  angles:{ra:[-82,11,-14],head:[-2,-5,-4],la:[-41,8,-17]},
+  main:tool(109,[-32,73,6],'#ff442d',206,{halo:146,brightness:173,profileWidth:51,tip:79,armWidth:109,y:0.29,z:0.48})}),
+ actor('sponker','frost',964,990,845,348,'diamond_axe',{...far,rim:66,roll:0,shield:'#214149',shieldInk:'#1898a6',shieldPattern:'gem',rimTint:true,rimColor:'#53e7ff',pitch:2,exposure:106,contrast:106,lowerShade:34,faceExposure:130,left:'shield',
+  angles:{head:[-2,-6,-4],la:[-44,1,14],ra:[-29,24,-13]},
+  main:tool(89,[-56,-42,13],'#00bbff',103,{brightness:111}),off:{scale:128,view:[0,-9,-43],x:-0.73,y:1.16,brightness:92,shieldHeight:60,glint:false}}),
+ ['#ce0e18','#0371ab','#050410',28,15,45,57,41],{
+ labels:[mark('player',268,66,388,{text:'conexion',bg:46,shadow:true,angle:2}),
+  mark('player',968,76,376,{text:'Sponker',bg:46,shadow:true,angle:-1})],
+ lighting:{angle:-18,elevation:27,ambient:88,key:74,bloom:13,contrast:116,saturation:121,vignette:29,shadow:60},
+ fx:[fx('glow-01',47,{x:407,y:351,width:348,color:'#ff213a',behind:false,angle:0}),
+  fx('air-02',64,{x:309,y:638,width:990,color:'#9a0d28',behind:false,angle:0}),
+  fx('glow-01',41,{x:986,y:232,width:379,color:'#b9fcff',behind:false,angle:0}),
+  fx('glow-01',52,{x:222,y:171,width:308,color:'#fff281',behind:false,angle:0}),
+  fx('glow-01',28,{x:427,y:315,width:330,color:'#ffbb3c',behind:false,angle:0}),
+  fx('air-20',78,{x:1110,y:104,width:760,color:'#48caff',behind:true,angle:75}),
+  fx('glow-01',38,{x:935,y:200,width:307,color:'#ebfaff',behind:false,angle:0}),
+  fx('glow-01',55,{x:662,y:490,width:239,color:'#05ddff',behind:false,angle:0}),
+  fx('mc-spark_0',74,{x:435,y:325,width:340,color:'#fffcc8',behind:false,angle:-24,distribution:'trail',seed:18,particleSize:71,amount:22}),
+  fx('glow-01',17,{x:875,y:124,width:244,color:'#fff66a',behind:false,angle:0}),
+  fx('glow-01',27,{x:993,y:474,width:367,color:'#fcda63',behind:false,angle:0}),
+  fx('air-20',62,{x:958,y:80,width:759,color:'#7aeaff',behind:true,angle:107}),
+  fx('glow-01',31,{x:321,y:203,width:343,color:'#ffe675',behind:false,angle:0}),
+  fx('glow-01',32,{x:236,y:306,width:340,color:'#fa2349',behind:false,angle:0}),
+  fx('glow-01',30,{x:973,y:518,width:290,color:'#fac65a',behind:false,angle:0}),
+  fx('glow-01',40,{x:357,y:240,width:483,color:'#ff902c',behind:true,angle:0}),
+  fx('air-02',66,{x:191,y:619,width:693,color:'#3a0412',behind:false,angle:0}),
+  fx('glow-01',32,{x:289,y:318,width:398,color:'#ec4d27',behind:false,angle:0}),
+  fx('glow-01',22,{x:350,y:347,width:282,color:'#ffb12d',behind:false,angle:0}),
+  fx('glow-01',22,{x:1053,y:546,width:328,color:'#ffbd4f',behind:false,angle:0})]
+});
 split('T016','P001',
- actor(white,'guard',290,936,800,18,'netherite_sword',{...far,left:'golden_apple',angles:{head:[6,-12,0],ra:[-45,8,-8]},main:tool(147,[-29,70,6],'#c119ff',222,{profileWidth:71,halo:137})}),
- actor('swight','ready',975,879,747,-16,'bow',{...far,left:'golden_sword',angles:{head:[4,12,0],la:[-68,-3,-1]},main:tool(116),off:tool(103,[-2,-73,15],'#ff9b12',215)}),
- ['#b75d06','#7c3494','#080410',24,-14,49,60,36],{
-  fx:[star(451,425,356,'#dc5dff',88),star(947,487,299,'#ffab1a',87),fog(833,167,997,'#cba3ff',58)]
- });
+ actor(white,'guard',240,1022,877,21,'netherite_sword',{...far,pitch:2,exposure:112,left:'golden_apple',
+  angles:{head:[3,-12,0],ra:[-43,-16,-12],body:[4,2,0],la:[-4,-16,8]},
+  main:tool(130,[-28,74,1],'#c119ff',127,{halo:95,brightness:108,profileWidth:69,tip:46,armWidth:113,z:1}),off:{view:[-6,-33,0],scale:92,brightness:110,glint:false}}),
+ actor('swight','ready',1007,975,841,341,'bow',{...far,pitch:2,exposure:93,left:'golden_sword',
+  angles:{head:[3,3,3],la:[-66,15,9],ra:[-26,-5,-6]},
+  main:{scale:78,view:[-60,87,-11]},off:tool(83,[-17,-73,-1],'#ff8811',54,{halo:94,brightness:81,profileWidth:59,tip:49})}),
+ ['#ae5906','#63258b','#080410',24,-14,49,53,22],{
+ lighting:{angle:-47,elevation:27,ambient:84,key:73,bloom:11,contrast:108,saturation:107,vignette:29},
+ fx:[fx('glow-01',59,{x:478,y:390,width:464,color:'#bf25ff',behind:false,angle:0}),
+  fx('glow-01',63,{x:840,y:403,width:310,color:'#ffb376',behind:false,angle:0}),
+  fx('air-02',55,{x:961,y:175,width:909,color:'#e5cfff',behind:true,angle:0}),
+  fx('glow-01',49,{x:235,y:530,width:678,color:'#ff682f',behind:true,angle:0})]
+});
 shot('P001',[
- actor(green,'guard',120,1002,842,68,'netherite_sword',{...far,armor:'diamond',trim:'rib',trimColor:'lapis',pitch:-8,angles:{ra:[-53,-12,-6],head:[2,-30,0]},main:tool(131,[-37,76,0],'#ab52f6',181)}),
- actor('crimson','guard',1160,1006,845,-68,'netherite_sword',{...far,armor:'netherite',mirror:true,trim:'rib',trimColor:'redstone',pitch:-8,angles:{ra:[-53,-12,-6],head:[2,-30,0]},main:tool(131,[-37,76,0],'#f93d55',146)})
-],{army:{shape:'ranks',columns:46,rows:9,size:103,y:454,top:517,bottom:693,spread:103,gap:94,pitch:12,secondArmor:'netherite',direction:0,glint:false,skins:['steve']},
- lighting:{ambient:73,key:67,bloom:14,vignette:22,contrast:112,saturation:132},fx:[star(650,197,370,'#ff965e',93),glow(659,241,646,'#ff5490',77)]});
+ actor(green,'guard',226,1253,1132,71,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-18,roll:0,trim:'silence',trimColor:'diamond',glint:true,glintColor:'#8711fe',glintAmount:48,glintDetail:67,glintWash:17,exposure:91,contrast:112,saturation:113,armor:'netherite',
+  angles:{body:[-1,-5,1],head:[4,-10,-4],ra:[-58,2,-6],la:[28,1,1],rl:[9,0,-2],ll:[-21,0,2]},
+  main:tool(86,[-53,74,4],'#9209d7',98,{halo:0,brightness:131,profileWidth:102,tip:81,facet:-10,depth:125,edgeLight:50,armWidth:102,twist:-9,y:0,z:1.03})}),
+ actor('clownpierce','guard',1060,1238,1112,282,'netherite_sword',{...far,rim:17,rimWidth:1,perspective:47,pitch:-18,roll:0,trim:'silence',trimColor:'redstone',glint:true,glintColor:'#7915fa',glintAmount:51,glintDetail:67,glintWash:43,exposure:87,contrast:112,saturation:114,mirror:true,armor:'netherite',
+  angles:{body:[-1,-5,1],head:[4,-12,0],ra:[-60,-2,-6],la:[-8,0,2],rl:[9,0,-2],ll:[-21,0,2]},
+  main:tool(85,[-55,75,-1],'#980dc8',89,{halo:0,brightness:130,profileWidth:103,tip:48,facet:-10,depth:125,edgeLight:50,armWidth:112,twist:-3,y:0,z:0.85})})
+],{
+ background:{zoom:110,dy:21,saturation:93,brightness:99},
+ army:{show:true,shape:'clash',x:640,y:567,top:571,bottom:671,shift:0,tilt:0,bank:126,lean:0,size:197,columns:14,rows:54,spread:88,gap:75,farScale:100,fade:8,variation:3,direction:0,facing:'fixed',pitch:5,perspective:12,pose:'run',mirror:false,angles:{body:[14,1,1],head:[-15,-5,-2],ra:[-64,4,1],la:[35,0,5],ll:[-47,0,2],rl:[47,0,-1]},armor:'diamond',secondArmor:'netherite',glint:true,glintAmount:87,cast:9,visor:73,lowerShade:35,item:'item/netherite_sword',left:'none',skins:['steve']},
+ lighting:{angle:113,elevation:40,ambient:60,key:103,contrast:107,saturation:110,bloom:0,vignette:24,source:'point',lightX:640,lightY:154,lightZ:22,falloff:2,fill:'#dccdff',skyReflection:0,self:25,cool:28,bounce:18,tint:'#f6c7ec'},
+ fx:[fx('glow-01',94,{x:646,y:139,width:325,color:'#ff6a2b',behind:true}),
+  fx('glow-01',100,{x:641,y:139,width:253,color:'#fff7ae',behind:true}),
+  fx('glow-01',56,{x:636,y:139,width:239,color:'#ff3a08',behind:false}),
+  fx('glow-01',48,{x:631,y:124,width:145,color:'#ffedc9',behind:false}),
+  fx('glow-01',58,{x:1257,y:683,width:430,color:'#e93d11',behind:false}),
+  fx('glow-01',46,{x:634,y:123,width:161,color:'#f7db88',behind:false,angle:0})]
+});
 shot('T005',[
- actor(white,'run',1081,1026,874,226,'',{pitch:16,perspective:67,angles:{ra:[12,0,-29],la:[-69,-10,15],head:[4,9,-2]},left:'diamond_sword',off:tool(118,[-23,-68,-4],'#8277ff',180)}),
- actor('theobald','guard',493,556,470,30,'diamond_sword',{pitch:10,roll:-7,left:'shield',shield:'#ab6c32',shieldPattern:'bars',shieldInk:'#845928',angles:{ra:[-56,-6,-17],la:[-54,-6,8],head:[0,-6,1]},main:tool(135,[-41,-68,-6],'#5900ee',121),off:tool(104,[2,18,-16])})
-],{lighting:{key:83,ambient:87,saturation:121,contrast:109,bloom:23},fx:[glow(223,299,497,'#cc43ff',42),star(419,470,359,'#9af9ff',73)]});
+ actor(white,'run',1157,1159,1132,226,'',{pitch:10,roll:-1,perspective:94,exposure:98,contrast:104,rim:55,lensShift:1,saturation:116,lowerShade:9,brim:0.47,brimHeight:4.55,headScale:99,uniform:false,uniformColor:'#fcfcff',left:'diamond_sword',
+  angles:{body:[22,-1,-6],head:[-14,-1,5],la:[8,-4,65],ra:[17,11,-4],rl:[-35,0,5],ll:[58,0,2]},
+  main:{armWidth:118},off:tool(82,[-35,-65,7],'#671dff',139,{halo:65,brightness:134,profileWidth:106,twist:-30,armWidth:136,tip:116,y:0.57,x:0.36,z:-0.42,depth:139,edgeLight:83,facet:16})}),
+ actor('theobaldthebird','guard',457,641,579,31,'diamond_sword',{pitch:8,roll:7,perspective:82,shieldPattern:'vanilla',exposure:107,contrast:103,shadow:25,left:'shield',
+  angles:{body:[6,-10,1],head:[-9,-7,1],ra:[-12,-22,-64],la:[-31,-26,8],rl:[30,0,-5],ll:[-33,0,1]},
+  main:tool(94,[-79,-68,6],'#a108ff',139,{halo:85,brightness:115,profileWidth:95,tip:116,twist:30,x:0.4,y:0,z:1.29,depth:129,edgeLight:63,facet:15}),off:{scale:128,view:[-3,-9,10],x:0.89,y:-0.69,brightness:112}})
+],{
+ lighting:{ambient:79,key:79,saturation:105,contrast:107,bloom:4,angle:-37,elevation:53,fill:'#ece9ff',self:30},
+ fx:[fx('glow-01',57,{x:65,y:117,width:302,color:'#dc94ff',behind:true}),
+  fx('glow-01',58,{x:215,y:341,width:263,color:'#8700ff',behind:false}),
+  fx('glow-01',46,{x:418,y:440,width:418,color:'#d801fb',behind:true}),
+  fx('glow-01',60,{x:500,y:526,width:290,color:'#ff27bd',behind:false}),
+  fx('glow-01',53,{x:247,y:461,width:363,color:'#b3d1ff',behind:false}),
+  fx('air-20',15,{x:210,y:520,width:680,color:'#c320ff',behind:true,angle:14}),
+  fx('air-20',25,{x:173,y:471,width:490,color:'#df16ff',behind:true,angle:-16}),
+  fx('air-04',25,{x:171,y:444,width:419,color:'#ff6bd5',behind:true,angle:-6}),
+  fx('glow-01',30,{x:215,y:379,width:290,color:'#f772fc',behind:false,angle:0}),
+  fx('air-20',27,{x:120,y:466,width:460,color:'#d032ff',behind:true,angle:31}),
+  fx('glow-01',45,{x:415,y:460,width:300,color:'#fe498e',behind:false,angle:0}),
+  fx('glow-01',58,{x:188,y:420,width:259,color:'#a5eeff',behind:false,angle:0})]
+});
 shot('T028',[
- actor(white,'run',227,704,599,125,'diamond_sword',{armor:'diamond',angles:{ra:[-61,8,-7],rl:[-29,0,4],ll:[40,0,-5],head:[-13,-19,0]},main:tool(114,[-42,75,0]),pitch:-7,perspective:53}),
- actor('dusk','leap',991,528,443,-41,'diamond_sword',{armor:'diamond',left:'golden_apple',angles:{ra:[-83,5,-9],la:[-12,0,16],head:[14,14,1]},pitch:-4,main:tool(94,[-40,-66,0]),off:tool(140),shadow:0})
-],{light:'hero',lighting:{angle:42,key:72,ambient:75,saturation:113,contrast:111,bloom:11},fx:[star(1229,53,439,'#ffffff',87)]});
+ actor(white,'run',266,713,633,124,'diamond_sword',{pitch:-3,perspective:53,exposure:95,contrast:104,cape:'number',capeLift:29,capeSwing:-1,saturation:89,shadow:33,left:'golden_apple',armor:'diamond',
+  angles:{ra:[-74,9,-23],rl:[-41,0,-6],ll:[39,2,4],head:[-6,-4,11],body:[10,4,-2],la:[8,-6,5]},
+  main:{scale:111,view:[-63,46,3],depth:120,brightness:105,z:1.2,y:-0.4},off:{scale:92,view:[-13,46,23],y:-2.55,z:1.4}}),
+ actor('airokun-classic','leap',986,536,464,325,'diamond_sword',{pitch:-5,shadow:0,exposure:101,visor:44,lowerShade:14,faceExposure:105,rim:65,left:'golden_apple',armor:'diamond',
+  angles:{ra:[-61,-7,-74],la:[14,-6,5],head:[6,0,4],body:[6,4,-8],rl:[-46,1,4],ll:[15,-3,0]},
+  main:{scale:86,view:[-46,-37,-8],depth:120,z:1.28,x:-1,y:-0.3},off:{scale:109,view:[-25,-12,23]}})
+],{
+ light:'hero',
+ lighting:{angle:44,key:83,ambient:80,saturation:100,contrast:107,bloom:12,fill:'#bde7ff',cool:67,shadow:55},
+ fx:[fx('glow-03',87,{x:1229,y:53,width:439,color:'#ffffff',behind:false})]
+});
 shot('T034',[
- actor(white,'run',228,659,572,111,'netherite_sword',{left:'end_crystal',angles:{ra:[-48,0,-3],la:[40,-4,9],head:[-6,-25,0]},main:tool(108,[-49,74,0],'#bf00ff',197),off:tool(120,[-58,60,0],'#dd14ff',121),pitch:-7}),
- actor('derapchu','run',1104,459,331,-48,'netherite_sword',{left:'golden_apple',pitch:-8,main:tool(116,[-68,-76,0],'#d012ff',164),shadow:0})
-],{labels:[pad('obsidian',269,1,1,{x:742,y:429,bind:'',azimuth:7,tilt:6,brightness:90}),mark('floating-crystal',740,255,286,{angle:29})],
- lighting:{ambient:88,key:75,shadowMode:'contact',contrast:108,bloom:21},fx:[glow(748,283,511,'#ef66ff',85)]});
+ actor(white,'run',227,670,631,110,'netherite_sword',{pitch:-15,exposure:95,uniform:true,uniformColor:'#f9f4fd',brim:0.32,brimHeight:4.46,roll:0,rim:48,rimTint:true,rimColor:'#ffe6fa',shadow:20,faceExposure:124,left:'end_crystal',
+  angles:{ra:[-66,1,-3],la:[52,3,7],head:[1,28,-3],body:[9,-2,0],rl:[-36,3,0],ll:[39,1,2]},
+  main:tool(90,[-51,77,3],'#bf00ff',114,{tip:24,profileWidth:96}),off:tool(84,[-66,-53,5],'#dd14ff',121,{brightness:110,x:1.72,z:1.81,y:-1.26})}),
+ actor('marlowww','run',1110,438,372,301,'netherite_sword',{pitch:-6,shadow:66,exposure:97,roll:-6,shadowDrop:170,shadowShift:-61,left:'golden_apple',
+  angles:{head:[0,26,-7],ra:[-83,6,-8],la:[22,-16,24],rl:[-51,4,0],ll:[44,2,3],body:[9,0,1]},
+  main:tool(92,[-71,-54,29],'#d012ff',164,{tip:49}),off:{scale:82,view:[-42,32,3],brightness:154}})
+],{
+ labels:[mark('platform',745,423,268,{block:'obsidian',span:1,depth:1,bind:'',tilt:3,azimuth:18,brightness:108}),
+  mark('floating-crystal',747,229,282,{angle:-4,crystalPhase:14,crystalYaw:41,crystalPitch:-10,exposure:99})],
+ lighting:{ambient:75,key:53,shadowMode:'cast',contrast:104,bloom:5,angle:-30,shadow:62,self:9,tint:'#ffebfd',shadowDepth:24,shadowLength:50,shadowSoft:1.2,shadowColor:'#061907',elevation:40,saturation:108},
+ fx:[fx('glow-01',35,{x:743,y:236,width:487,color:'#e715e6',behind:false,angle:0}),
+  fx('glow-01',35,{x:424,y:416,width:484,color:'#e634f6',behind:false,angle:0}),
+  fx('glow-01',36,{x:1033,y:319,width:294,color:'#5ad6ff',behind:false,angle:0}),
+  fx('glow-01',58,{x:875,y:151,width:254,color:'#fe69ff',behind:false,angle:0}),
+  fx('glow-01',22,{x:1200,y:258,width:238,color:'#04beff',behind:false,angle:0}),
+  fx('glow-01',50,{x:39,y:246,width:385,color:'#d6deff',behind:false,angle:0}),
+  fx('glow-01',37,{x:765,y:239,width:218,color:'#f915fb',behind:true,angle:0})]
+});
 shot('T031',[
- look('dusk',238,710,573,149,'netherite_sword',{pitch:19,main:tool(92,[-35,72,2],'#ab13ea',165)}),
- look(white,1033,713,581,205,'',{pitch:19,left:'netherite_sword',off:tool(92,[-35,-72,2],'#ab13ea',165)})
-],{army:{shape:'ranks',x:640,y:-201,top:96,bottom:379,size:99,rows:15,columns:61,gap:0,pitch:33,spread:95,lowerShade:36,skins:['steve','alex']},
- lighting:{ambient:81,key:67,vignette:28,contrast:108,shadowMode:'round',shadow:89},fx:[fx('air-10',67)]});
+ actor('airokun-classic','horizon',277,711,567,143,'netherite_sword',{pitch:21,rim:21,perspective:83,exposure:118,lowerShade:18,saturation:79,contrast:103,headScale:131,lensShift:8,uniform:true,uniformColor:'#181417',glintAmount:63,shadow:100,
+  angles:{head:[-6,14,3],ra:[-23,1,-11],la:[-4,0,3],body:[4,-4,-4],rl:[1,0,2],ll:[-1,0,-2]},
+  main:tool(96,[-63,56,-3],'#ab13ea',144,{halo:25,brightness:86,facet:-11,depth:122,edgeLight:39,profileWidth:84,tip:27,y:-1.23,armWidth:153,twist:5,x:0.06}),off:{armWidth:131}}),
+ actor(white,'horizon',987,709,565,218,'',{pitch:21,rim:31,perspective:86,exposure:106,contrast:91,lowerShade:9,headScale:134,lensShift:-8,brim:0.24,brimHeight:4.38,uniform:true,uniformColor:'#f2f0fb',left:'netherite_sword',
+  angles:{head:[-5,-14,-2],la:[-24,-2,12],ra:[-4,0,-3],body:[4,4,5],rl:[0,0,2],ll:[-1,0,-2]},
+  main:{armWidth:135},off:tool(96,[-62,-56,-3],'#ab13ea',144,{halo:28,brightness:88,facet:-8,depth:123,edgeLight:43,profileWidth:87,tip:22,y:-1.14,armWidth:151,twist:-3,x:-0.09})})
+],{
+ army:{shape:'ranks',x:640,y:-482,top:43,bottom:375,size:89,rows:18,columns:75,gap:0,pitch:31,spread:93,lowerShade:31,skins:['steve','alex'],visor:35,fade:18,cast:23,exposure:61,saturation:91,perspective:11},
+ lighting:{ambient:90,key:54,vignette:11,contrast:106,shadowMode:'round',shadow:49,angle:34,saturation:101,bloom:6,skyReflection:17,contact:20,fill:'#e5dafa',tint:'#f6fafb',upperFade:89,lowerFade:88,shadowLength:93,shadowDepth:99,shadowSoft:1,shadowColor:'#08050c',self:16}
+});
 shot('MP011',[
- actor('manepear','walk',231,925,796,58,'netherite_axe',{...far,armor:'diamond',trim:'rib',trimColor:'copper',angles:{ra:[-37,6,-6],head:[1,-12,1]},main:tool(149,[-43,78,0],'#7d25d9',197)}),
- actor('manepear','walk',1057,927,796,-58,'diamond_axe',{...far,...gear,mirror:true,trim:'rib',trimColor:'gold',angles:{ra:[-37,6,-6],head:[1,-12,1]},main:tool(149,[-43,78,0],'#9d5ff5',178)})
-],{light:'hero',lighting:{ambient:92,key:65,contrast:111,saturation:116,bloom:13},fx:[star(638,173,388,'#c69fff',65)]});
+ actor('manepear','walk',205,1088,999,67,'diamond_spear',{...far,trim:'rib',trimColor:'copper',pitch:-8,contrast:101,exposure:88,saturation:88,glint:true,glintColor:'#ffd9ad',glintAmount:52,glintWash:18,trimLight:10,armor:'diamond',
+  angles:{ra:[-44,1,-6],head:[8,-3,2],la:[19,0,2],body:[1,-4,2]},
+  main:tool(99,[-44,74,-5],'#6929f8',174,{halo:19,brightness:124,z:0.79,tip:32,depth:133,profileWidth:98,twist:2})}),
+ actor('manepear','walk',1107,1075,969,295,'netherite_spear',{...far,glint:true,glintAmount:49,glintWash:38,glintDetail:39,glintColor:'#7623ff',contrast:100,saturation:94,mirror:true,trim:'rib',trimColor:'gold',pitch:-10,exposure:86,trimLight:18,armor:'netherite',
+  angles:{ra:[-44,-5,-6],head:[6,-9,3],la:[19,0,2]},
+  main:tool(107,[-46,74,-5],'#8435dc',113,{halo:26,brightness:65,z:0.49,tip:11,depth:142,profileWidth:78,twist:-7})})
+],{
+ light:'hero',
+ lighting:{ambient:91,key:55,contrast:105,saturation:116,bloom:5,angle:10,fill:'#ede5ff'},
+ fx:[fx('glow-01',57,{x:627,y:226,width:187,color:'#ff8cf9',behind:false,angle:0}),
+  fx('glow-01',70,{x:674,y:142,width:231,color:'#a9ffff',behind:true,angle:0})]
+});
 
 // Arrays of people. A bank lifts the two outer flanks on a sloped stand.
-const ranks=(rows,columns,size,top,bottom,bank,opts={})=>({
- shape:'ranks',x:640,y:Math.min(231,top-170),top,bottom,size,rows,columns,bank,spread:112,pitch:6,gap:19,lowerShade:25,
- skins:['steve','alex','sunny'],fade:20,perspective:60,...opts
+const valley=(bottom,bank,extra={})=>({
+ shape:'terrace',x:640,y:246,top:539,bottom,bank,columns:44,rows:6,size:143,spread:105,pitch:5,gap:95,cast:7,
+ lowerShade:14,skins:['steve','alex'],fade:10,perspective:23,variation:4,visor:19,pose:'run',item:'item/diamond_sword',
+ angles:{body:[5,-1,0],head:[-1,2,0],ra:[-48,11,-7],la:[33,2,3],rl:[24,0,-4],ll:[-28,1,3]},
+ facing:'point',targetX:640,targetY:836,...extra
 });
-const valley=(bank=191)=>ranks(11,32,127,429,683,bank,{x:640,y:302,gap:99,pitch:5,variation:4,spread:118,cast:11});
 const battleLight={angle:38,elevation:31,ambient:81,key:87,shadowMode:'contact',shadow:64,shadowLength:28,bloom:17,contrast:115,saturation:121,vignette:20};
 shot('F014',[
- actor(red,'proud',643,683,545,0,'',{...redTrim,rim:41,pitch:-9,lensShift:4,angles:{head:[3,-4,0],body:[0,3,0],ra:[8,0,-6],la:[4,0,7]}}),
- actor('manepear','ready',440,667,489,-27,'mace',{...gear,pitch:-8,trim:'rib',trimColor:'gold',angles:{head:[0,-6,1],ra:[-47,11,2]},main:tool(106,[-6,62,0],'#7707c5',158)}),
- actor('clownpierce','ready',856,671,485,34,'',{...gear,pitch:-7,left:'netherite_sword',angles:{head:[0,7,-3],la:[-39,-1,5]},off:tool(92,[-19,-63,0],'#b14bff',149)})
-],{army:valley(),lighting:battleLight,fx:[glow(641,238,750,'#ffbb11',79),fog(618,631,1208,'#ffcb80',30)]});
+ actor(red,'proud',638,679,548,352,'',{glint:true,glintAmount:68,glintWash:18,glintDetail:39,glintColor:'#7623ff',contrast:115,saturation:112,trim:'rib',trimColor:'redstone',rim:41,pitch:-9,lensShift:4,exposure:106,perspective:68,armor:'netherite',
+  angles:{head:[6,4,0],body:[0,-8,0],ra:[-7,2,-6],la:[-4,0,5]}}),
+ actor('manepear','ready',426,669,489,327,'netherite_sword',{glint:true,glintAmount:69,glintWash:46,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,pitch:-8,trim:'rib',trimColor:'gold',exposure:100,perspective:46,armor:'netherite',
+  angles:{head:[2,-4,0],ra:[-40,16,-9]},
+  main:tool(78,[-16,52,-9],'#7707c5',80,{brightness:132})}),
+ actor('clownpierce','ready',846,674,489,39,'',{glint:true,glintAmount:62,glintWash:46,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,pitch:-7,exposure:104,perspective:47,left:'netherite_sword',armor:'netherite',
+  angles:{head:[-2,-2,-2],la:[-31,2,1]},
+  off:tool(85,[-18,76,-6],'#b14bff',96,{brightness:115})})
+],{
+ army:valley(675,169),
+ lighting:{angle:32,elevation:37,ambient:71,key:74,shadowMode:'round',shadow:84,shadowLength:28,bloom:6,contrast:107,saturation:111,vignette:20,tint:'#ffe5e1',fill:'#e1c6f0',cool:52},
+ fx:[fx('air-02',27,{x:666,y:637,width:1553,color:'#ffe6a1',behind:false,angle:0}),
+  fx('glow-01',21,{x:491,y:166,width:336,color:'#ffba55',behind:false,angle:0})]
+});
 shot('F017',[
- actor(red,'frost',638,677,532,8,'netherite_sword',{...redTrim,pitch:-10,left:'shield',shield:'#8d0580',shieldInk:'#eb5774',shieldPattern:'skull',roll:0,rim:57,angles:{head:[2,-8,0],ra:[-44,-2,-19],la:[-48,0,0]},main:tool(115,[-30,-66,0],'#ba1eff',114),off:tool(111,[-11,37,12])})
-],{army:valley(173),light:'ice',lighting:{...battleLight,angle:46,saturation:109,shadowMode:'contact'},fx:[glow(640,286,661,'#baeaff',67),fog(717,680,1453,'#bbebff',72),fx('dust-12',29)]});
-const aerial=[614,842,1049,1235,735,1157].map((x,i)=>actor('hunter','glide',x,[160,98,168,74,214,234][i],[88,117,90,121,93,67][i],312+i*5,'netherite_sword',{...gear,shadow:0,name:'空中队员 '+(i+1),glintAmount:72,rim:0,roll:(i%3-1)*11}));
+ actor(red,'frost',631,675,546,357,'netherite_sword',{glint:true,glintAmount:104,glintWash:37,glintDetail:39,glintColor:'#6111d4',contrast:116,saturation:112,trim:'rib',trimColor:'redstone',pitch:-12,shield:'#330750',shieldInk:'#ff9149',shieldPattern:'crescent',roll:0,rim:31,perspective:76,exposure:104,left:'shield',armor:'netherite',
+  angles:{head:[1,-6,0],ra:[-13,-5,-3],la:[-37,4,7],body:[0,0,0],rl:[0,0,-1],ll:[1,2,2]},
+  main:tool(72,[-34,-55,14],'#ba1eff',124,{brightness:98,z:1.5}),off:tool(119,[-34,38,-23],'#f23583',29,{x:0.45,y:0.86,brightness:89,z:-0.25,shieldHeight:84})})
+],{
+ light:'ice',
+ army:valley(674,150,{pitch:12,perspective:31,top:575,columns:42,size:145,exposure:85,visor:23,spread:114}),
+ lighting:{angle:-32,elevation:37,ambient:82,key:77,shadowMode:'round',shadow:84,shadowLength:28,bloom:6,contrast:105,saturation:101,vignette:20,tint:'#c2e7ff',fill:'#e1cef6',cool:52},
+ fx:[fx('air-02',39,{x:641,y:657,width:1497,color:'#b4ebff',behind:false,angle:0}),
+  fx('dust-12',79,{}),
+  fx('glow-01',39,{x:375,y:129,width:678,color:'#bdeeff',behind:true,angle:0}),
+  fx('glow-01',58,{x:891,y:396,width:201,color:'#ff8821',behind:false,angle:0}),
+  fx('glow-01',35,{x:703,y:142,width:245,color:'#f766ff',behind:false,angle:0}),
+  fx('glow-01',27,{x:282,y:729,width:928,color:'#d5faff',behind:false,angle:0})]
+});
+const aerial=[614,842,1049,1235,735,1157].map((x,i)=>actor('efe','glide',x,[160,98,168,74,214,234][i],[88,117,90,121,93,67][i],312+i*5,'netherite_sword',{...gear,shadow:0,name:'空中队员 '+(i+1),glintAmount:72,rim:0,roll:(i%3-1)*11}));
 shot('F027',[
- look(red,236,851,741,136,'diamond_sword',{pitch:10,slim:true,main:tool(109,[-25,65,0],'#1162ff',115),angles:{ra:[-8,-6,-1],head:[1,-9,0]}}),
+ actor(red,'horizon',279,1006,901,143,'diamond_sword',{pitch:10,rim:31,perspective:54,exposure:121,
+  angles:{ra:[-24,9,-5],head:[-4,-7,-4],body:[1,2,0],la:[1,0,4]},
+  main:tool(64,[-16,61,1],'#1162ff',72,{halo:33,brightness:127,tip:85})}),
  ...aerial
-],{army:ranks(6,11,219,408,672,60,{x:987,y:215,armor:'netherite',glint:true,glintAmount:71,pose:'run',left:'item/shield',item:'item/netherite_sword',shield:'#662c8a',direction:331,variation:11,gap:0,spread:120,fade:23,skins:['steve','hunter']}),lighting:{...battleLight,contrast:102,saturation:107,bloom:4,shadowMode:'round'}});
+],{
+ army:{shape:'ranks',x:982,y:112,top:411,bottom:717,size:302,rows:5,columns:6,bank:28,spread:121,pitch:-3,gap:0,lowerShade:19,skins:['steve','efe'],fade:10,perspective:30,armor:'netherite',glint:true,glintAmount:47,pose:'run',left:'item/shield',item:'item/netherite_sword',shield:'#734b84',direction:326,variation:6,shieldPattern:'bricks',shieldGlint:false,shieldTurn:22,visor:31,angles:{body:[7,0,0],head:[-5,0,0],ra:[-51,1,-1],la:[-62,3,8],rl:[-42,2,-5],ll:[38,0,2]},shieldInk:'#885ba7',shieldBrightness:115},
+ lighting:{angle:-35,elevation:31,ambient:89,key:55,shadowMode:'contact',shadow:64,shadowLength:28,bloom:8,contrast:97,saturation:88,vignette:10}
+});
 shot('S003',[
- look(black,259,671,524,128,'totem_of_undying',{pitch:19,main:tool(121,[-62,20,1],'#ff33ad',180)}),
- look('crimson',1037,673,528,231,'',{pitch:20,left:'diamond_sword',off:tool(109,[-23,-63,-3],'#02cdff',109)})
-],{army:ranks(44,90,54,188,750,0,{y:102,shift:0,columns:136,gap:95,pitch:27,perspective:65,secondArmor:'netherite',glint:true,glintAmount:85,spread:91,cast:0,skins:['steve']}),lighting:{...battleLight,key:85,angle:7,shadowMode:'round',bloom:13,vignette:28},fx:[glow(570,170,1010,'#ff5bf5',59),star(802,319,224,'#8fe8ff',60)]});
+ actor(black,'horizon',256,662,466,127,'totem_of_undying',{pitch:16,rim:31,perspective:54,roll:12,exposure:112,
+  angles:{body:[13,-4,2],head:[-10,-1,0],ra:[-26,8,-4]},
+  main:tool(117,[-37,21,-28],'#ff33ad',95,{brightness:127,tip:17})}),
+ actor('spepticle','horizon',980,658,472,235,'',{pitch:16,rim:31,perspective:54,roll:-13,exposure:92,left:'diamond_sword',
+  angles:{body:[10,0,-6],head:[-13,2,4],la:[-30,1,2]},
+  off:tool(82,[-51,-71,1],'#02cdff',99,{halo:41})})
+],{
+ army:{shape:'ranks',x:640,y:-92,top:192,bottom:825,size:91,rows:51,columns:136,bank:0,spread:92,pitch:21,gap:96,lowerShade:58,skins:['steve'],fade:11,perspective:65,shift:0,secondArmor:'netherite',glint:true,glintAmount:56,cast:0,visor:62,variation:0},
+ labels:[mark('platform',0,0,726,{block:'end_stone',span:5,depth:4,standU:0.72,standV:0.67,tilt:24,azimuth:3,bind:'hero',brightness:108,convergence:30}),
+  mark('platform',0,0,726,{block:'nether_bricks',span:5,depth:4,standU:0.25,standV:0.67,tilt:24,azimuth:4,bind:'actor2',brightness:109,convergence:30})],
+ lighting:{angle:-61,elevation:31,ambient:55,key:73,shadowMode:'round',shadow:83,shadowLength:28,bloom:8,contrast:106,saturation:99,vignette:20},
+ fx:[fx('glow-01',60,{x:779,y:443,width:149,color:'#1cedff',behind:false,angle:0}),
+  fx('glow-01',27,{x:615,y:27,width:939,color:'#e033b6',behind:true,angle:0})]
+});
 shot('S012',[
- actor(black,'lift',634,686,576,8,'torch',{pitch:-7,perspective:42,angles:{head:[6,0,0],ra:[-111,8,-18],la:[6,0,6]},main:tool(96,[-10,16,0]),rimColor:'#ffad26',rimTint:true,rim:49}),
- ...[112,329,937,1158].map((x,i)=>actor('steve','calm',x,830,371,i<2?22:-22,'',{pitch:-16,angles:{head:[-12,i<2?18:-18,0]},name:'前排观众 '+(i+1),shadow:0}))
-],{army:ranks(15,31,182,425,671,213,{armor:'none',skin:'steve',skins:['steve'],pitch:0,gap:79,lowerShade:35,y:282,spread:93,cast:0}),lighting:{...battleLight,ambient:65,key:91,tint:'#ffbf67',angle:-46,vignette:24,saturation:110},fx:[glow(548,64,389,'#ffab00',92),star(546,53,159,'#fff0a3',99),fog(608,549,1238,'#f3cb8a',44)]});
+ actor(black,'lift',626,691,562,13,'torch',{pitch:-5,perspective:42,rimColor:'#ffad26',rimTint:true,rim:49,exposure:109,
+  angles:{head:[3,-4,-1],ra:[-78,-12,-23],la:[1,1,4],body:[-1,-7,-1]},
+  main:{scale:83,view:[-2,3,-2],brightness:125,z:0.24}}),
+ actor('steve','calm',116,835,350,12,'',{pitch:-9,name:'前排观众 1',shadow:0,exposure:109,
+  angles:{head:[-5,12,-6]}}),
+ actor('steve','calm',334,844,350,12,'',{pitch:-9,name:'前排观众 2',shadow:0,exposure:109,
+  angles:{head:[-5,12,4]}}),
+ actor('steve','calm',925,836,350,348,'',{pitch:-9,name:'前排观众 3',shadow:0,exposure:109,
+  angles:{head:[-5,-12,-6]}}),
+ actor('steve','calm',1169,844,350,348,'',{pitch:-9,name:'前排观众 4',shadow:0,exposure:109,
+  angles:{head:[-5,-12,4]}})
+],{
+ army:{shape:'terrace',x:640,y:213,top:468,bottom:689,size:143,rows:11,columns:52,bank:158,spread:88,pitch:-6,gap:79,lowerShade:9,skins:['steve'],fade:0,perspective:60,armor:'none',skin:'steve',cast:0,visor:26,variation:4,pose:'calm',angles:{head:[-1,0,0]},facing:'fixed',targetX:640,targetY:752},
+ lighting:{angle:-48,elevation:8,ambient:84,key:65,shadowMode:'round',shadow:64,shadowLength:28,bloom:8,contrast:105,saturation:95,vignette:24,tint:'#ffe0bf',fill:'#fff7ec',cool:47},
+ fx:[fx('glow-01',68,{x:506,y:202,width:240,color:'#ffad00',behind:false,angle:0}),
+  fx('glow-03',85,{x:506,y:181,width:83,color:'#fff8b9',behind:false,angle:0}),
+  fx('air-02',63,{x:664,y:658,width:1565,color:'#ffdbb9',behind:false,angle:0}),
+  fx('glow-01',22,{x:706,y:587,width:1277,color:'#ffce6a',behind:false,angle:0})]
+});
 shot('J007',[
- actor(jade,'cover-W025-1',636,681,550,351,'mace',{...blueTrim,pitch:-10,roll:1,perspective:50,left:'trident',rim:42,rimColor:'#fff3a5',rimTint:true,main:tool(102,[-32,-64,4],'#7813ef',152),off:tool(137,null,'#5590ff',90,{pitch:3,yaw:-10,roll:-44,y:-.9,z:-.3})})
-],{army:valley(172),lighting:{...battleLight,tint:'#ffecce',vignette:12,shadowMode:'round'},fx:[glow(635,180,713,'#ffcf3b',65),fog(675,618,1438,'#ffec8a',29)]});
+ actor(jade,'cover-W025-1',660,683,566,349,'mace',{glint:true,glintAmount:89,glintWash:36,glintDetail:39,glintColor:'#7623ff',contrast:116,saturation:112,trim:'flow',trimColor:'lapis',pitch:-7,roll:1,perspective:56,rim:42,rimColor:'#fff3a5',rimTint:true,exposure:94,left:'trident',armor:'netherite',
+  angles:{body:[-2,-5,0],head:[0,5,4],ra:[-46,1,-4],la:[-42,-8,3],rl:[0,0,0],ll:[1,0,0]},
+  main:tool(91,[-33,-62,8],'#7813ef',118,{brightness:101,tip:18}),off:tool(99,[-40,180,-24],'#5590ff',90,{brightness:100,y:-1.09,z:-0.32,x:0.4})})
+],{
+ army:valley(679,172,{lowerShade:31,trim:'rib',trimColor:'lapis'}),
+ lighting:{angle:32,elevation:37,ambient:74,key:75,shadowMode:'round',shadow:84,shadowLength:28,bloom:6,contrast:107,saturation:111,vignette:20,tint:'#ffffef',fill:'#fff0c4',cool:52},
+ fx:[fx('air-02',31,{x:681,y:650,width:1554,color:'#fff7de',behind:false,angle:0})]
+});
 shot('T046',[
- actor(white,'calm',628,689,492,2,'trident',{pitch:1,angles:{ra:[-41,5,-7]},main:tool(83,[-32,-43,0],'#25c4ff',132),rim:60}),
- actor('lime','calm',406,670,443,346,'diamond_sword',{pitch:1,angles:{ra:[-26,-11,-6]},main:tool(102,[-49,-68,-4],'#91ff17',180),rim:54}),
- actor('derapchu','calm',888,673,451,17,'netherite_sword',{pitch:4,main:tool(81,[-60,-72,0],'#f800ea',245),rim:59}),
- ...[210,1063,541].map((x,i)=>actor('dusk','glide',x,[256,252,220][i],[211,194,151][i],[-12,10,3][i],'',{name:'空中队员 '+(i+1),armor:'iron',shadow:0,pitch:15}))
-],{army:ranks(8,47,132,283,491,0,{gap:0,pitch:12,spread:87,skins:['steve'],cast:0}),lighting:{...battleLight,key:65,ambient:107,bloom:25,shadowMode:'round',vignette:4},fx:[glow(580,328,508,'#06efff',82),glow(882,399,405,'#f712ff',85),glow(381,385,439,'#20ff4a',77),star(428,400,284,'#f5ffff',81)]});
+ actor(white,'calm',636,696,489,7,'trident',{pitch:-1,rim:60,exposure:108,headScale:107,brim:0.46,brimHeight:4.45,uniform:true,uniformColor:'#ebe7ed',lowerShade:18,outline:1.5,stroke:'#292435',strokeOpacity:63,
+  angles:{ra:[-10,3,-5],head:[-1,-4,0]},
+  main:tool(74,[-61,22,-19],'#43ffff',48,{halo:106,brightness:147,z:1.32,crest:171,tip:81})}),
+ actor('fruitberries','calm',374,678,445,3,'netherite_axe',{pitch:-2,rim:54,saturation:94,exposure:111,glintAmount:130,contrast:111,uniform:true,uniformColor:'#39bd23',outer:false,lowerShade:27,outline:1.5,stroke:'#19152b',strokeOpacity:66,
+  angles:{ra:[-11,2,-4],head:[0,1,0]},
+  main:tool(112,[-53,-42,1],'#608331',63,{halo:73,brightness:73,facet:12,depth:162,edgeLight:69,z:0.3})}),
+ actor('feinberg','calm',895,671,453,358,'netherite_sword',{pitch:0,rim:59,glintAmount:86,headScale:103,exposure:110,lowerShade:7,
+  angles:{ra:[-11,0,-1]},
+  main:tool(94,[-73,-19,-9],'#f800ea',225,{halo:61,brightness:137,tip:47,facet:-16,edgeLight:96,profileWidth:72,y:-1,depth:162})})
+],{
+ army:{shape:'ranks',x:640,y:108,top:297,bottom:506,size:120,rows:7,columns:54,bank:0,spread:86,pitch:2,gap:0,lowerShade:12,skins:['steve'],fade:36,perspective:17,cast:5,visor:34,exposure:89,saturation:91},
+ labels:[mark('mob-happy-ghast',252,184,146,{behind:true,behindCrowd:true,mobPitch:4,mobYaw:4,riders:2,riderScale:69,exposure:105,opacity:88,depthBlur:0.95,softShadow:84}),
+  mark('mob-happy-ghast',495,232,120,{behind:true,behindCrowd:true,mobPitch:4,mobYaw:4,riders:2,riderScale:69,exposure:105,opacity:88,depthBlur:0.95,softShadow:84}),
+  mark('mob-happy-ghast',678,172,135,{behind:true,behindCrowd:true,mobPitch:4,mobYaw:357,riders:2,riderScale:69,exposure:105,opacity:88,depthBlur:0.95,softShadow:84}),
+  mark('mob-happy-ghast',1038,175,164,{behind:true,behindCrowd:true,mobPitch:4,mobYaw:353,riders:2,riderScale:69,exposure:105,opacity:88,depthBlur:0.95,softShadow:84}),
+  mark('mob-phantom',42,231,113,{behind:true,mobPitch:-11,mobYaw:5,mobPose:'stride',phase:52,eyeLight:160,angle:0,exposure:117,opacity:100,depthBlur:0.48,softShadow:82}),
+  mark('mob-phantom',556,189,136,{behind:true,mobPitch:-13,mobYaw:8,mobPose:'stride',phase:59,eyeLight:160,angle:-4,exposure:117,opacity:100,depthBlur:0.48,softShadow:82}),
+  mark('mob-phantom',742,234,205,{behind:true,mobPitch:-12,mobYaw:357,mobPose:'stride',phase:6,eyeLight:160,angle:-2,exposure:117,opacity:100,depthBlur:0.48,softShadow:82}),
+  mark('mob-phantom',231,226,411,{behind:true,mobPitch:-14,mobYaw:355,mobPose:'stride',phase:59,eyeLight:160,angle:-3,exposure:117,opacity:100,depthBlur:0.22,softShadow:82}),
+  mark('mob-phantom',1056,176,475,{behind:true,mobPitch:-13,mobYaw:4,mobPose:'stride',phase:6,eyeLight:160,angle:-4,exposure:117,opacity:100,depthBlur:0.22,softShadow:82})],
+ lighting:{angle:-45,elevation:52,ambient:95,key:41,shadowMode:'cast',shadow:46,shadowLength:137,bloom:19,contrast:110,saturation:109,vignette:3,tint:'#ffe9ff',fill:'#eff0ff',shadowSoft:6,contact:43,shadowDepth:17,shadowColor:'#0b1608',self:11},
+ fx:[fx('glow-01',56,{x:544,y:423,width:343,color:'#41dbff',behind:false,angle:0}),
+  fx('glow-01',56,{x:793,y:445,width:294,color:'#fb16fa',behind:false,angle:0}),
+  fx('glow-01',36,{x:352,y:344,width:347,color:'#34ed54',behind:false,angle:0}),
+  fx('glow-01',29,{x:541,y:477,width:153,color:'#edffff',behind:false,angle:0}),
+  fx('glow-01',56,{x:799,y:480,width:155,color:'#ff78ff',behind:false,angle:0}),
+  fx('glow-01',65,{x:792,y:401,width:184,color:'#ff01fd',behind:false,angle:0}),
+  fx('glow-01',60,{x:368,y:350,width:258,color:'#15fefa',behind:false,angle:0}),
+  fx('glow-01',30,{x:389,y:402,width:115,color:'#ffffff',behind:false,angle:0}),
+  fx('glow-04',91,{x:805,y:546,width:103,color:'#aefff9',behind:false,angle:-18}),
+  fx('glow-04',93,{x:190,y:329,width:108,color:'#ffffee',behind:false,angle:-29}),
+  fx('glow-03',28,{x:364,y:385,width:160,color:'#d1ffff',behind:false,angle:19}),
+  fx('glow-01',96,{x:164,y:374,width:326,color:'#100821',behind:true,angle:0}),
+  fx('glow-01',23,{x:735,y:376,width:422,color:'#ef57fb',behind:false,angle:0}),
+  fx('glow-01',26,{x:874,y:125,width:768,color:'#ffeaff',behind:true,angle:0}),
+  fx('glow-01',23,{x:240,y:75,width:640,color:'#e9e4ff',behind:true,angle:0}),
+  fx('mc-big_smoke_0',86,{x:167,y:366,width:348,color:'#1d142a',behind:true,angle:56,distribution:'trail',seed:13,particleSize:192,amount:90}),
+  fx('mc-spark_0',68,{x:813,y:499,width:259,color:'#f700ee',behind:false,angle:-78,distribution:'trail',seed:531,particleSize:123,amount:13}),
+  fx('glow-01',66,{x:810,y:547,width:104,color:'#9bf8ff',behind:false,angle:-14}),
+  fx('glow-01',17,{x:342,y:227,width:426,color:'#cfdeff',behind:true,angle:0}),
+  fx('glow-01',22,{x:388,y:628,width:407,color:'#05dffb',behind:true,angle:0}),
+  fx('glow-04',44,{x:358,y:372,width:221,color:'#bbfeff',behind:false,angle:-37})]
+});
 
 // Architectural views use the terrain in the clean plate. No extra block
 // is drawn over an existing ledge.
 const dusk={angle:83,elevation:38,ambient:72,key:85,contrast:119,saturation:114,bloom:13,vignette:20};
 shot('F003',[
- actor(red,'cover-F001-0',233,848,688,124,'diamond_sword',{...far,armor:'diamond',trim:'rib',trimColor:'redstone',pitch:-13,roll:-3,slim:true,rimTint:true,rimColor:'#fe2c23',rim:28,glint:true,glintWash:3,glintAmount:85,main:tool(119,[-10,66,8],'#1108fb',174)})
-],{lighting:{...dusk,fill:'#0273f2',cool:47,key:78,tint:'#ffc1ac'},fx:[glow(785,439,500,'#fb1010',68),fog(740,687,1484,'#811123',30)]});
+ actor(red,'cover-F001-0',134,924,760,125,'diamond_sword',{...far,rim:37,trim:'rib',trimColor:'redstone',pitch:-13,roll:-7,rimTint:true,rimColor:'#fe2c23',glint:true,glintWash:3,glintAmount:85,contrast:102,exposure:139,glintColor:'#2200ff',armor:'diamond',
+  angles:{body:[-7,-2,4],head:[1,4,3],ra:[-18,3,-1],la:[6,0,5]},
+  main:tool(89,[-15,69,2],'#3013ff',158,{halo:73,brightness:140,profileWidth:72,tip:80})})
+],{
+ lighting:{angle:44,elevation:38,ambient:87,key:80,contrast:122,saturation:107,bloom:3,vignette:19,fill:'#453cff',cool:47,tint:'#ffc1ac'},
+ fx:[fx('glow-01',59,{x:793,y:345,width:432,color:'#fe2110',behind:true,angle:0}),
+  fx('air-02',38,{x:684,y:669,width:1428,color:'#b75048',behind:false,angle:0})]
+});
 shot('W028',[
- look(violet,178,699,493,134,'mace',{pitch:-4,shadow:70,main:tool(81,[-32,59,-7],'#7242fe',170),angles:{ra:[-25,0,-4],head:[-10,-8,0]}})
-],{lighting:{...dusk,ambient:88,key:66,vignette:5,saturation:95,shadowMode:'contact'},fx:[fog(689,575,825,'#edfdff',53),glow(911,291,555,'#ffefbc',59)]});
+ actor(violet,'horizon',168,700,504,152,'mace',{pitch:-2,rim:31,perspective:54,shadow:70,exposure:74,
+  angles:{ra:[-30,2,-5],head:[-14,-6,1],body:[3,0,1],la:[3,-1,0]},
+  main:tool(89,[-15,42,-11],'#7242fe',139,{brightness:198})})
+],{
+ background:{saturation:82,brightness:102},
+ lighting:{angle:25,elevation:38,ambient:90,key:82,contrast:102,saturation:104,bloom:8,vignette:5,shadowMode:'contact',shadow:52},
+ fx:[fx('air-02',76,{x:546,y:391,width:820,color:'#e9faff',behind:true,angle:0}),
+  fx('air-02',68,{x:787,y:551,width:1279,color:'#f7ffff',behind:true,angle:0}),
+  fx('glow-01',44,{x:511,y:309,width:542,color:'#ffffff',behind:true,angle:0}),
+  fx('air-03',48,{x:644,y:382,width:1139,color:'#e4f3ff',behind:true,angle:0})]
+});
 shot('P010',[
- look(green,279,682,479,117,'lantern',{pitch:-1,roll:-1,angles:{body:[-5,-4,0],head:[-16,-8,0],ra:[-64,0,-3]},main:tool(113,[0,18,2]),rimTint:true,rimColor:'#a1d7ff',rim:36,slim:true})
-],{lighting:{...dusk,elevation:62,angle:34,key:101,ambient:66,fill:'#8dc8f0',shadowLength:93,shadowMode:'cast'},fx:[glow(429,465,482,'#ff7e00',77),star(443,483,156,'#ffcf5b',72),fog(903,617,879,'#c2edff',35)]});
+ actor(green,'horizon',240,674,491,128,'lantern',{pitch:-1,rim:36,perspective:54,roll:-10,rimTint:true,rimColor:'#a1d7ff',exposure:110,
+  angles:{body:[0,0,-1],head:[-6,-6,4],ra:[-69,2,-5]},
+  main:{scale:107,view:[-8,5,-2],brightness:93}})
+],{
+ lighting:{angle:41,elevation:62,ambient:71,key:74,contrast:102,saturation:87,bloom:9,vignette:20,fill:'#8dc8f0',shadowLength:65,shadowMode:'contact',shadow:59},
+ fx:[fx('glow-01',74,{x:445,y:475,width:287,color:'#ff880e',behind:false,angle:0}),
+  fx('glow-01',73,{x:443,y:479,width:110,color:'#fff8c8',behind:false,angle:0}),
+  fx('air-02',43,{x:871,y:617,width:1357,color:'#c0d7ff',behind:true,angle:0}),
+  fx('glow-01',38,{x:501,y:410,width:944,color:'#ffcf9d',behind:true,angle:0})]
+});
 shot('S005',[
- look(black,211,848,721,132,'diamond_sword',{pitch:-8,roll:-3,rim:19,slim:true,angles:{head:[-9,-5,-1],ra:[-26,1,1],body:[2,-3,0]},main:tool(124,[-12,66,0],'#0024fa',185)})
-],{lighting:{...dusk,tint:'#ffc9fc',fill:'#d323fd',cool:53,saturation:132,bloom:14},fx:[glow(795,103,664,'#ff9dfd',70),fog(630,678,1269,'#dd0892',68),fx('dust-03',38,{color:'#2d0027'})]});
+ actor(black,'horizon',191,877,806,121,'diamond_sword',{pitch:-10,rim:19,perspective:54,roll:-7,exposure:88,contrast:108,
+  angles:{head:[-9,4,-4],ra:[-15,7,-2],body:[-7,4,-1]},
+  main:tool(106,[-10,76,4],'#2216ff',133,{brightness:114,tip:91,profileWidth:76})})
+],{
+ background:{saturation:95,brightness:105},
+ lighting:{angle:-16,elevation:38,ambient:90,key:71,contrast:107,saturation:111,bloom:7,vignette:20,tint:'#ffebfd',fill:'#d323fd',cool:25},
+ fx:[fx('glow-01',63,{x:779,y:100,width:356,color:'#fedaff',behind:true,angle:0}),
+  fx('air-02',71,{x:580,y:691,width:1760,color:'#c54e78',behind:false,angle:0}),
+  fx('dust-03',36,{color:'#2d0027'})]
+});
 shot('J006',[
- actor(jade,'give',257,970,813,10,'block/diamond_block',{...blueTrim,pitch:5,roll:-4,perspective:45,left:'block/diamond_block',angles:{ra:[-53,4,-4],la:[-52,-4,4],head:[4,-7,-6]},main:tool(120),off:tool(120)})
-],{lighting:{...dusk,key:74,ambient:90,vignette:7,contrast:109},fx:[glow(709,304,587,'#ffde51',69)]});
+ actor(jade,'give',309,999,903,8,'block/diamond_block',{glint:true,glintAmount:126,glintWash:60,glintDetail:39,glintColor:'#7623ff',contrast:119,saturation:122,trim:'flow',trimColor:'lapis',pitch:4,roll:0,perspective:45,exposure:98,left:'block/diamond_block',armor:'netherite',
+  angles:{ra:[-46,-2,1],la:[-42,12,2],head:[3,-1,-8],body:[-1,-6,2]},
+  main:{scale:96,view:[-8,-4,-5],brightness:65},off:{scale:91,view:[-10,8,4],brightness:66}})
+],{
+ background:{brightness:94,saturation:74},
+ lighting:{angle:43,elevation:38,ambient:77,key:77,contrast:106,saturation:92,bloom:8,vignette:8},
+ fx:[fx('glow-01',38,{x:561,y:305,width:451,color:'#fff3b8',behind:true,angle:0})]
+});
 shot('P003',[
- look(green,227,688,463,145,'diamond_pickaxe',{outer:false,pitch:43,roll:6,perspective:81,lensShift:10,angles:{head:[17,-11,0],ra:[-29,0,-3]},main:tool(116,[-44,66,0],'#2608cf',161),rimColor:'#e276ff',rimTint:true,rim:41})
-],{lighting:{...dusk,key:107,tint:'#f6c3ff',shadowMode:'cast',shadowLength:61},fx:[glow(684,489,599,'#fc3bff',67),fx('dust-02',44,{x:675,y:451,width:676,color:'#ffdcff'})]});
+ actor(green,'horizon',294,689,506,138,'diamond_pickaxe',{pitch:52,rim:41,perspective:97,outer:false,roll:13,lensShift:7,rimColor:'#e276ff',rimTint:true,exposure:116,
+  angles:{head:[-6,-8,0],ra:[-31,9,-9],body:[16,1,0]},
+  main:tool(102,[-55,11,-12],'#2608cf',117,{brightness:163,tip:163})})
+],{
+ background:{brightness:92,saturation:81},
+ lighting:{angle:77,elevation:38,ambient:81,key:115,contrast:107,saturation:127,bloom:6,vignette:20,tint:'#f2f3ff',shadowMode:'cast',shadowLength:61},
+ fx:[fx('glow-01',61,{x:677,y:472,width:516,color:'#eb96ff',behind:true,angle:0}),
+  fx('dust-02',99,{x:675,y:418,width:988,color:'#fff6ff',behind:true}),
+  fx('dust-01',73,{x:643,y:424,width:1052,color:'#e3c4ff',behind:true}),
+  fx('mc-sga',87,{x:666,y:414,width:970,color:'#fff3ff',amount:675,particleSize:19,distribution:'ring',behind:true}),
+  fx('mc-sga',94,{x:671,y:452,width:697,color:'#ffefff',amount:823,particleSize:21,distribution:'ring',behind:true,seed:426}),
+  fx('mc-sga',94,{x:675,y:452,width:510,color:'#ffefff',amount:835,particleSize:19,distribution:'ring',behind:true,seed:148})]
+});
 shot('W007',[
- actor('glitch','calm',637,594,288,15,'',{pitch:2,rim:53,rimColor:'#ffca88',rimTint:true,shadow:87})
-],{lighting:{...dusk,ambient:64,key:61,bloom:18,vignette:36,tint:'#ffc27e',shadowMode:'cast',shadowLength:116},fx:[fx('dust-05',81,{x:710,y:434,width:376,color:'#291525'}),glow(717,350,376,'#ff5c4e',57)]});
+ actor('eggchan','calm',641,606,303,4,'',{pitch:2,rim:53,rimColor:'#ffca88',rimTint:true,shadow:87,exposure:106,contrast:108,disperse:42,disperseSide:'right',disperseReach:58,
+  angles:{head:[-1,5,1],ra:[-11,0,-7]}})
+],{
+ background:{brightness:104,saturation:89},
+ lighting:{angle:45,elevation:38,ambient:88,key:68,contrast:103,saturation:101,bloom:8,vignette:29,tint:'#ffdcc8',shadowMode:'contact',shadowLength:131,shadow:40},
+ fx:[fx('air-02',39,{x:623,y:445,width:888,color:'#ff925b',behind:true,angle:0}),
+  fx('glow-01',39,{x:713,y:335,width:399,color:'#fff1dc',behind:true,angle:0})]
+});
 shot('W044',[
- look(violet,990,810,490,243,'',{pitch:-6,angles:{head:[-25,6,1],la:[-13,6,1]},left:'diamond_pickaxe',off:tool(111,[-6,-67,0],'#1e11e5',169),shadow:0})
-],{lighting:{...dusk,angle:-64,ambient:83,key:75,contrast:104,vignette:9,bloom:8},fx:[fog(406,387,789,'#ffffff',47)]});
+ actor(violet,'horizon',995,818,488,249,'',{pitch:-7,rim:31,perspective:54,shadow:0,roll:-5,exposure:101,left:'diamond_pickaxe',
+  angles:{head:[-20,3,2],la:[-7,1,3],ra:[9,0,-4]},
+  off:tool(78,[-6,-38,8],'#1e11e5',102,{brightness:124})})
+],{
+ lighting:{angle:-61,elevation:38,ambient:88,key:66,contrast:103,saturation:98,bloom:8,vignette:9},
+ fx:[fx('air-02',62,{x:442,y:392,width:822,color:'#f1f9ff',behind:true,angle:0}),
+  fx('air-02',32,{x:379,y:334,width:759,color:'#e5edff',behind:true,angle:0})]
+});
 
 // Close groups use individual actors. The near and far rows can overlap the
 // person in the middle and every member can still be picked in the layer bar.
 shot('T001',[
- actor(white,'proud',646,612,527,334,'diamond_sword',{pitch:-19,roll:3,perspective:58,rim:75,angles:{ra:[-29,0,-11],head:[10,6,0]},main:tool(137,[-9,73,0],'#0055ce',73)}),
- actor(red,'ready',376,689,477,339,'golden_sword',{pitch:-17,angles:{ra:[-18,8,-12],head:[8,-17,-3]},main:tool(119,[-16,-69,-2]),rim:69}),
- actor('cookie','ready',905,684,464,27,'bow',{pitch:-18,helmet:'gold',equipment:{helmet:'gold'},angles:{head:[4,-9,0]},rim:75}),
- actor('sponker','lift',145,768,506,348,'mace',{pitch:-19,angles:{ra:[-91,7,-12]},main:tool(116),rim:52}),
- actor('swight','walk',1132,768,491,29,'bow',{pitch:-13,angles:{ra:[-34,1,1]},main:tool(119,[-49,58,0],'#bf2dff',169),rim:64})
-],{labels:[pad('deepslate_tiles',1522,5,5,{x:638,y:682,bind:'',azimuth:45,tilt:-7,convergence:8,brightness:78})],
- lighting:{...battleLight,key:116,ambient:95,bloom:28,vignette:14},fx:[glow(626,240,913,'#fffaeb',59),fx('dust-07',41)]});
+ actor(white,'proud',685,781,732,342,'',{pitch:-10,roll:4,perspective:38,rim:32,exposure:89,contrast:100,left:'diamond_sword',
+  angles:{ra:[-25,9,-14],head:[4,-1,1],la:[-20,5,17],rl:[1,0,-10],ll:[-2,0,10],body:[-1,2,0]},
+  main:tool(111,[-32,72,9],'#0055ce',28,{brightness:92,z:2.45}),off:{scale:107,view:[-8,-73,-6],brightness:102,z:0.6,y:0.3}}),
+ actor(red,'ready',448,754,575,343,'golden_sword',{pitch:-6,rim:69,roll:4,exposure:137,rotation:-2,
+  angles:{ra:[-46,17,-24],head:[2,6,1]},
+  main:{scale:82,view:[-38,-56,4],z:1.3}}),
+ actor('technoblade','ready',848,722,557,32,'crossbow',{pitch:-12,equipment:{helmet:'none'},rim:75,roll:-8,exposure:80,contrast:105,rotation:-5,
+  angles:{head:[2,-6,3],ra:[-24,14,-4],la:[-26,-7,10]},
+  main:{scale:119,view:[-30,58,-31],brightness:116,z:2.6},off:{scale:144,view:[59,37,15],z:2}}),
+ actor('clownpierce','lift',240,782,520,19,'mace',{pitch:-7,rim:52,roll:7,equipment:{boots:'iron',legs:'iron'},exposure:151,armor:'none',
+  angles:{ra:[-73,5,-13],head:[1,-4,-6]},
+  main:{scale:96,view:[-76,-38,1],x:0.5,y:0,z:1.1}}),
+ actor('swight','walk',1103,768,514,336,'bow',{pitch:-9,rim:64,roll:-7,
+  angles:{ra:[-55,12,-8],head:[6,1,-6]},
+  main:tool(112,[-29,14,7],'#bf2dff',169,{z:1.1})})
+],{
+ labels:[mark('platform',638,764,1522,{block:'deepslate_tiles',span:5,depth:5,bind:'',tilt:-13,azimuth:45,convergence:8,brightness:179})],
+ lighting:{angle:26,elevation:31,ambient:83,key:82,shadowMode:'contact',shadow:64,shadowLength:28,bloom:18,contrast:106,saturation:117,vignette:12},
+ fx:[fx('glow-01',64,{x:633,y:237,width:995,color:'#fff0c0',behind:true,angle:0}),
+  fx('dust-07',42,{}),
+  fx('glow-01',46,{x:221,y:262,width:629,color:'#ff66fd',behind:true,angle:0}),
+  fx('glow-01',46,{x:1068,y:272,width:638,color:'#00ff43',behind:true,angle:0}),
+  fx('glow-21',30,{x:648,y:218,width:947,color:'#fff7c4',behind:true,angle:0})]
+});
 const encircled=[];
-for(const [y,positions] of [
- [290,[-14,159,335,542,771,992,1206]],[444,[40,264,497,873,1135,1378]],[621,[7,240,985,1258]],[825,[80,417,892,1180]],[995,[320,658,1004]]
+for(const [y,size,positions] of [
+ [290,575,[-14,159,335,542,771,992,1206]],[444,607,[40,264,497,873,1135,1378]],
+ [621,644,[7,240,985,1258]],[929,640,[80,1180]],[996,640,[338]],[1051,640,[1054]],
+ [1099,674,[320,1004]],[1265,674,[689]]
 ]){
  for(const x of positions){
-  const i=encircled.length,angle=Math.atan2(654-x,572-y)*180/Math.PI;
-  encircled.push(actor('hunter','lineup',x,y,320+y*.14,angle,'',{...redTrim,name:'围观者 '+(i+1),pitch:36,shadow:0,glintAmount:39,exposure:84,rim:8,trim:'rib',angles:{head:[-5,0,0]}}));
+  const yaw=C.facingAt({pitch:45},x,y,{x:663,y:639});
+  encircled.push(actor('efe','lineup',x,y,size,yaw,'',{...redTrim,name:'围观者 '+(encircled.length+1),pitch:41,shadow:0,
+   glintAmount:31,glintWash:26,glintColor:'#778be1',exposure:y>985?94:117,rim:8,angles:{head:[1,-2,1]}}));
  }
 }
 shot('F047',[
- actor(red,'guard',676,738,570,17,'netherite_sword',{...gear,equipment:{chest:'diamond'},pitch:27,perspective:72,angles:{head:[-34,-16,0],la:[-26,6,5]},glintAmount:54,left:'shield',shield:'#8063bc',off:tool(94),rim:51}),...encircled
-],{lighting:{...dusk,key:76,ambient:76,angle:32,fill:'#a762ff',cool:45,vignette:43,bloom:20},fx:[glow(586,390,618,'#00e9ff',61),fx('air-07',36)]});
+ actor(red,'guard',594,799,646,19,'netherite_sword',{glint:true,glintAmount:61,glintWash:39,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,equipment:{chest:'diamond'},pitch:34,perspective:72,shield:'#8d59d0',rim:51,trim:'none',trimColor:'diamond',shieldPattern:'bricks',exposure:112,roll:-5,shieldInk:'#9b70c9',left:'shield',armor:'diamond',helmet:'netherite',
+  angles:{head:[-34,-19,-1],la:[-34,1,-8],body:[0,-3,0]},
+  main:{scale:60,view:[-31,-19,4],brightness:83},off:tool(96,[38,28,43],'#a94dff',50,{brightness:93,z:1.19,x:-2.75,y:1.04})}),
+ ...encircled
+],{
+ lighting:{angle:48,elevation:38,ambient:96,key:89,contrast:114,saturation:100,bloom:12,vignette:52,fill:'#a762ff',cool:28},
+ fx:[fx('glow-01',46,{x:608,y:456,width:420,color:'#03ebff',behind:false,angle:0}),
+  fx('air-07',62,{color:'#090413'})]
+});
 shot('T007',[
- actor(white,'run',698,685,579,22,'',{...gear,trim:'silence',trimColor:'diamond',pitch:5,roll:-8,angles:{ra:[-108,0,-62],la:[-41,6,21],head:[1,-23,6],ll:[-28,4,0]},left:'mace',off:tool(138,[-35,71,0],'#ef35ff',212),rim:61,rimColor:'#ffc7ff',rimTint:true}),
- actor(red,'surprise',427,557,377,317,'diamond_sword',{armor:'diamond',roll:12,rotation:12,main:tool(98,[-23,-69,-3])}),
- actor('dusk','landing',284,483,267,22,'diamond_sword',{armor:'diamond',pitch:-4,rotation:22}),
- actor('steve','calm',61,408,249,344,'',{armor:'diamond',rotation:99,shadow:0})
-],{labels:[mark('single',84,315,82),mark('single',278,203,92),mark('single',495,107,105)],
- lighting:{...battleLight,key:100,angle:-24,bloom:18,shadowMode:'round',shadow:87},fx:[star(1098,381,422,'#ff5efd',83),glow(778,281,855,'#f547e1',54),fx('motion-05',33,{width:879,x:625,y:412,color:'#88fffd'})]});
+ actor(white,'run',688,697,612,10.8,'',{glint:true,glintAmount:129,glintWash:58,glintDetail:19,glintColor:'#8426e9',contrast:115,saturation:112,trim:'silence',trimColor:'diamond',pitch:-6,roll:-11,rim:61,rimColor:'#ffc7ff',rimTint:true,exposure:100,shadow:104,perspective:99,lensShift:9.25,trimLight:100,trail:48,trailAngle:175,trailLength:28,faceExposure:96,left:'netherite_spear',armor:'netherite',
+  angles:{ra:[-62,7,-123],la:[-53,-11,76],head:[10,4,20],ll:[43,-5,4],body:[5.1,4.1,1.7],rl:[-10.3,-5,-7.5]},
+  main:{twist:5,armWidth:101},off:tool(153,[-0.48,8,-58.9],'#7400bb',77,{halo:18,brightness:106,profileWidth:108,x:0.7,y:1.37,z:0.1,tip:43,armWidth:108,twist:30,depth:143})}),
+ actor(red,'surprise',435,556,353,316,'diamond_sword',{roll:-11.8,rotation:0,pitch:-5.5,shadow:77,perspective:63,lensShift:-0.8,exposure:92,faceExposure:80,trail:43,trailLength:24,trailAngle:184,saturation:108,armor:'diamond',
+  angles:{body:[-15,6,-5],head:[-3,-3,11],ra:[0,-1,-35],la:[-19,2,34],rl:[-8,-3,1],ll:[12,0,14]},
+  main:tool(94,[-15,-72,6],'#5434ef',174,{tip:46,halo:26,brightness:119,depth:149})}),
+ actor('minutetech','landing',347,506,249,43,'diamond_sword',{pitch:-9,rotation:0,depthBlur:0,roll:14,shadow:67,perspective:76,lensShift:-0.1,exposure:86,faceExposure:196,armor:'diamond',
+  angles:{head:[17,-4,-23],ra:[-10,3,-55],body:[-17,-9,-3],la:[-63,-4,36],ll:[-92,5,18],rl:[-3,-2,18]},
+  main:tool(48,[12,-42,5],'#6404ea',114,{tip:15,depth:146})}),
+ actor('clownpierce','prone',164,474,214,94,'',{rotation:0,shadow:116,pitch:12,roll:-6.5,depthBlur:0,exposure:75,left:'diamond_sword',armor:'diamond',
+  angles:{ra:[-8,0,-145],la:[-1,5,5],body:[-8,-2,-2],head:[-3,2,2],rl:[1,0,-8],ll:[2,0,11]},
+  off:{scale:105,view:[-16,-71,16],depth:142}})
+],{
+ labels:[mark('hardcore',80,324,88),
+  mark('hardcore',277,205,90),
+  mark('hardcore',494,112,106)],
+ lighting:{angle:24,elevation:16,ambient:86,key:74,shadowMode:'round',shadow:49,shadowLength:91,bloom:11,contrast:107,saturation:103,vignette:8,shadowSoft:1,shadowDepth:35,shadowColor:'#0c1b06',contact:64,fill:'#ead7ff',specular:14,self:60,cool:62},
+ fx:[fx('glow-01',61,{x:1147,y:397,width:328,color:'#ff91e2',behind:false}),
+  fx('glow-01',51,{x:817,y:53,width:410,color:'#ffaaff',behind:false}),
+  fx('glow-01',29,{x:813,y:300,width:810,color:'#ffddff',behind:true}),
+  fx('motion-05',61,{x:583,y:354,width:860,color:'#52ffff',behind:true}),
+  fx('glow-05',93,{x:1156,y:399,width:372,color:'#ffc7fc',angle:5,behind:false}),
+  fx('glow-01',20,{x:497,y:338,width:393,color:'#bd9bff',behind:false}),
+  fx('glow-01',21,{x:540,y:519,width:278,color:'#b6d7ff',behind:false}),
+  fx('glow-01',42,{x:706,y:213,width:505,color:'#fff399',behind:true}),
+  fx('glow-01',19,{x:352,y:401,width:226,color:'#93cbff',behind:false}),
+  fx('glow-01',18,{x:169,y:349,width:149,color:'#fe83ff',behind:false}),
+  fx('glow-01',17,{behind:false,x:463,y:450,width:451,color:'#7928ff'}),
+  fx('glow-01',42,{x:287,y:332,width:222,color:'#743aff',behind:false}),
+  fx('glow-01',20,{x:638,y:572,width:256,color:'#ffbaed',behind:false})]
+});
 const ring=[];
-for(let i=0;i<15;i++){
- const t=i*Math.PI*2/15;
- const x=640+620*Math.sin(t),y=607-341*Math.cos(t);
- if(x>394&&x<879&&y<400)continue;
- ring.push(actor('steve','calm',x,y,228+.19*y,178-i*24,'diamond_sword',{name:'围观者 '+(i+1),armor:'diamond',pitch:31,roll:2,angles:{head:[-18,0,0]},rim:6,exposure:86,main:tool(76,[-25,50,0],'#312bc2',62)}));
+for(const [y,size,x] of [[421,369,375],[505,389,156],[628,418,21],[769,452,-8],[904,484,76],[1078,508,258],[1136,523,505]]){
+ for(const px of [x,1280-x]){
+  const yaw=C.facingAt({pitch:25},px,y,{x:581,y:554});
+  ring.push(actor('steve','calm',px,y,size,yaw,'diamond_sword',{name:'围观者 '+(ring.length+1),armor:'diamond',
+   pitch:25,roll:px<640?-11:11,angles:{head:[-6,0,1]},depthBlur:4,rim:6,shadow:14,exposure:98,
+   main:tool(76,[-25,px<640?50:-50,0],'#312bc2',62)}));
+ }
 }
 shot('TB002',[
- actor('theobald','calm',581,554,463,8,'diamond_sword',{pitch:21,angles:{head:[-24,-9,0],ra:[-14,-4,-9]},main:tool(126,[-17,-64,0],'#1a18c7',175),outline:4,shadow:124,stroke:'#fffbee',exposure:126}),...ring
-],{labels:[pad('stone_bricks',609,2,2,{x:584,y:478,bind:'',azimuth:44,tilt:27,rise:2,brightness:80}),txt('#1',970,125,271,'#ffffff',6),mark('pointer-red-arc',925,289,226,{angle:165,border:5,edge:'#0b0b13'})],
- lighting:{...dusk,ambient:82,key:84,shadowMode:'cast',angle:62,vignette:26},fx:[glow(571,213,580,'#ceec66',44)]});
+ actor('theobaldthebird','calm',582,556,508,22,'diamond_sword',{pitch:23,outline:4,shadow:110,stroke:'#fffbee',exposure:102,roll:-1,
+  angles:{head:[-23,-24,0],ra:[-16,-8,-2],body:[0,6,-1]},
+  main:tool(97,[10,-39,3],'#1a18c7',175,{brightness:78})}),
+ ...ring
+],{
+ labels:[mark('platform',604,481,657,{block:'stone_bricks',span:2,depth:2,bind:'',tilt:25,azimuth:44,rise:2,brightness:121}),
+  mark('power',947,125,249,{color:'#ffffff',text:'#1',angle:2,border:7}),
+  mark('pointer-red-arc',896,276,214,{angle:178,border:5,edge:'#0b0b13'})],
+ lighting:{angle:56,elevation:38,ambient:81,key:73,contrast:108,saturation:102,bloom:13,vignette:38,shadowMode:'contact',shadow:112,shadowLength:22},
+ fx:[fx('glow-01',15,{x:636,y:69,width:721,color:'#ffe05f',behind:true,angle:0}),
+  fx('air-09',96,{behind:true,color:'#03050d'})]
+});
 
 // The challenge shots separate UI from lighting. Moving an arrow never
 // changes the count, character or time-of-day.
 shot('T012',[
- actor(white,'lift',649,705,556,340,'diamond_sword',{armor:'diamond',pitch:9,angles:{ra:[-97,4,-23],la:[-18,8,6],head:[3,8,0]},main:tool(114,[-89,89,2],'#ae18ff',213),left:'shield',shield:'#a77c44',shieldPattern:'bars',shieldInk:'#875934',off:tool(93,[-8,16,14]),rim:48})
-],{labels:[life(640,146,1277,2,10,{opacity:70})],lighting:{...battleLight,ambient:99,key:57,vignette:23,bloom:23,shadowMode:'contact'},fx:[star(482,96,244,'#cd17ff',88),glow(601,327,677,'#682ea2',24),fx('dust-03',29,{width:538,x:605,y:295,color:'#ffffff'})]});
+ actor(white,'lift',649,703,558,341,'diamond_sword',{pitch:4,shieldPattern:'vanilla',rim:37,roll:0,perspective:26,exposure:92,shadow:80,left:'shield',armor:'diamond',
+  angles:{ra:[-92,-19,-25],la:[-33,1,15],head:[-2,-5,-2],body:[0,3,0],ll:[0,0,8],rl:[0,0,-7]},
+  main:tool(98,[-84,76,-1],'#ae18ff',150,{brightness:129,tip:130,profileWidth:86,depth:127,facet:-14,edgeLight:41}),off:{scale:117,view:[-20,166,22],brightness:122,x:1.05,y:1.18,z:0.07,shieldHeight:95}})
+],{
+ labels:[mark('lifewall',640,148,1294,{rows:2,cols:10,fill:20,lineStep:18,wide:false,opacity:72,icon:'hardcore',behind:true}),
+  mark('platform',640,752,2147,{block:'deepslate_tiles',azimuth:2,span:11,depth:10,tilt:16,rise:1,opacity:86,brightness:133,convergence:62})],
+ lighting:{angle:11,elevation:31,ambient:77,key:78,shadowMode:'contact',shadow:89,shadowLength:28,bloom:15,contrast:104,saturation:99,vignette:14},
+ fx:[fx('glow-01',57,{x:454,y:116,width:263,color:'#e219ff',behind:false,angle:0}),
+  fx('glow-01',69,{x:496,y:124,width:283,color:'#cd0efe',behind:true,angle:0}),
+  fx('glow-01',31,{x:484,y:218,width:199,color:'#fd5787',behind:false,angle:0}),
+  fx('mc-sga',99,{x:649,y:310,width:793,color:'#fff4ff',amount:28,distribution:'ring',particleSize:128,seed:361,behind:true})]
+});
 const versus=(id,first,second,angle,labels)=>split(id,id,first,second,['#43a6fb','#ffc0e3','#ffffff',17,angle,50,0,0],{
- background:{brightness:100,saturation:100,blur:0},lighting:{ambient:87,key:66,angle:33,elevation:48,shadowMode:'round',shadow:89,contrast:106,saturation:110,vignette:4,bloom:5},labels
+ background:{brightness:100,saturation:100,blur:0},lighting:{ambient:87,key:66,angle:33,elevation:48,shadowMode:'round',shadow:43,contrast:106,saturation:110,vignette:4,bloom:5,shadowSoft:2,
+   ...(id==='T085'?{self:5,ambient:82,key:65,saturation:118}:{self:3,ambient:88})},labels
 });
 versus('T085',
- actor(white,'calm',289,699,548,22,'iron_sword',{equipment:{boots:'gold'},pitch:-1,main:tool(101,[-5,66,-7])}),
- actor(white,'calm',932,698,555,27,'golden_sword',{armor:'diamond',helmet:'gold',equipment:{boots:'netherite'},pitch:-1,main:tool(151,[-7,74,0],'#ff9f07',88)}),8,
- [txt('Game: 4',317,63,482),txt('Game: 39',952,63,561),txt('#5',99,650,191)]);
+ actor(white,'calm',293,727,623,34,'iron_sword',{equipment:{boots:'gold'},pitch:-4,exposure:89,faceExposure:109,uniform:true,uniformColor:'#f6f2fc',brim:0.16,brimHeight:4.62,
+  angles:{ra:[-5,1,-5],la:[0,0,4],head:[6,-25,-2]},
+  main:{scale:91,view:[11,62,8],y:-0.85,brightness:100,z:1.4,twist:9,depth:119,edgeLight:18,facet:-13,x:0.44}}),
+ actor(white,'calm',945,719,610,42,'golden_sword',{equipment:{boots:'netherite'},pitch:1,exposure:93,faceExposure:127,uniform:true,uniformColor:'#fdfdff',outer:true,armor:'diamond',helmet:'gold',
+  angles:{ra:[-5,3,1],la:[-2,4,3],head:[1,-31,-1]},
+  main:tool(143,[-3,70,0],'#ff9f07',38,{brightness:122,profileWidth:78})}),8,
+ [mark('power',317,60,489,{color:'#ffffff',text:'Game: 4',angle:0,border:7}),
+  mark('power',952,60,550,{color:'#ffffff',text:'Game: 39',angle:0,border:7}),
+  mark('power',99,655,174,{color:'#ffffff',text:'#5',angle:0,border:7})]);
 versus('T094',
- actor(white,'calm',324,686,576,13,'golden_sword',{armor:'diamond',helmet:'none',pitch:2,main:tool(90,[11,-31,-5])}),
- actor(white,'calm',967,674,588,346,'diamond_sword',{pitch:2,main:tool(92,[20,64,1])}),12,
- [tag('GAME 11',275,647,498,{bg:0,shadow:true}),tag('GAME 20',952,647,501,{bg:0,shadow:true}),tag('P2',1135,61,141,{bg:0,shadow:true})]);
+ actor(white,'calm',342,728,661,356,'golden_sword',{pitch:2,exposure:83,faceExposure:105,contrast:90,saturation:93,uniform:true,uniformColor:'#fff9ff',brim:0.11,armor:'diamond',helmet:'none',
+  angles:{ra:[-4,-1,1],la:[-1,-3,0],head:[-1,10,1]},
+  main:{scale:90,view:[-1,-38,0],brightness:147,z:1.01}}),
+ actor(white,'calm',977,704,657,31,'diamond_sword',{pitch:2,exposure:89,faceExposure:88,elytra:true,wingSpread:8,uniform:true,uniformColor:'#f9f6e8',brim:0.06,brimHeight:4.35,
+  angles:{ra:[-2,2,1],head:[0,-35,1]},
+  main:{scale:85,view:[10,24,-5],z:1.3,y:0.93,brightness:82,edgeLight:24,depth:125}}),12,
+ [mark('player',275,653,528,{text:'GAME 11',bg:0,shadow:false,textBorder:true}),
+  mark('player',952,653,528,{text:'GAME 20',bg:0,shadow:false,textBorder:true}),
+  mark('player',1205,57,134,{text:'P2',bg:0,shadow:false,textBorder:true})]);
 shot('T074',[
- actor(red,'ready',631,589,546,15,'diamond_sword',{pitch:-1,main:tool(115,[-49,-74,0]),rim:45,rimTint:true,rimColor:'#124f93',shadow:0})
-],{labels:[life(640,336,1312,5,9,{opacity:100,icon:'flat'}),mark('immortal',632,598,1296,{text:'IMMORTAL',border:5,edge:'#0c0c16'})],
- lighting:{...battleLight,ambient:95,key:73,contrast:104,vignette:9,bloom:27},fx:[glow(664,379,525,'#040520',53),fx('air-10',50)]});
+ actor(red,'ready',674,665,621,345,'diamond_sword',{pitch:1,rim:45,rimTint:true,rimColor:'#124f93',shadow:0,exposure:100,contrast:96,saturation:123,
+  angles:{head:[2,4,1],ra:[-12,-3,-2],la:[0,1,3],body:[-1,-1,0]},
+  main:tool(76,[-38,-72,-4],'#156cff',65,{brightness:134,profileWidth:88,tip:62,z:1.9,halo:59,depth:154,edgeLight:67})})
+],{
+ labels:[mark('mythwall',638,314,1330,{rows:5,cols:9,fill:45,angle:0,opacity:88,icon:'normal',behind:true,wide:true,lineStep:18}),
+  mark('immortal',644,628,1281,{text:'IMMORTAL',border:2,edge:'#0c0c16'})],
+ lighting:{angle:-4,elevation:31,ambient:93,key:59,shadowMode:'contact',shadow:64,shadowLength:28,bloom:34,contrast:109,saturation:116,vignette:3},
+ fx:[fx('air-10',72,{color:'#12102a'}),
+  fx('glow-01',29,{x:459,y:415,width:256,color:'#17e5ff',behind:false,angle:0}),
+  fx('glow-01',17,{x:633,y:136,width:335,color:'#ee5933',behind:false,angle:0}),
+  fx('glow-01',29,{x:368,y:390,width:195,color:'#3bfdff',behind:false,angle:0})]
+});
 shot('S034',[
- actor(black,'calm',242,759,712,0,'block/tnt',{pitch:4,perspective:23,angles:{head:[0,0,0],ra:[-9,-3,-3]},main:tool(124),rim:12})
-],{labels:[mark('inventory-grid',987,446,1103,{angle:-5})],lighting:{ambient:87,key:54,angle:11,contrast:109,bloom:6,vignette:5}});
+ actor(black,'calm',228,813,823,358,'block/tnt',{pitch:4,perspective:23,rim:12,exposure:111,
+  angles:{head:[-3,3,2],ra:[1,-4,-2]},
+  main:{scale:134,view:[-4,-33,2],brightness:102,y:-1.5,z:1.97}})
+],{
+ labels:[mark('inventory-grid',916,424,929,{angle:-3.3,cols:10,rows:9})],
+ lighting:{ambient:89,key:53,angle:-22,contrast:101,bloom:7,vignette:5,saturation:93}
+});
 shot('P048',[
- actor(green,'lift',568,1089,891,19,'diamond_pickaxe',{outer:false,armor:'diamond',helmet:'none',pitch:11,angles:{ra:[-64,-12,-19],head:[2,-5,0]},main:tool(126,[-69,-76,-33]),shadow:0,rim:9})
-],{labels:[mark('cave-mob',1148,626,277,{angle:-8}),mark('almost',552,104,803,{fill:1,angle:3.8})],lighting:{ambient:73,key:57,angle:-35,contrast:101,saturation:92,bloom:3,vignette:27}});
+ actor(green,'lift',494,1121,952,343,'diamond_pickaxe',{outer:false,pitch:19,shadow:0,rim:9,roll:2,exposure:95,faceExposure:55,saturation:116,perspective:40,uniform:false,armor:'none',
+  angles:{ra:[-89,15,1],head:[3,17,-6],body:[-1,-1,-1],la:[-2,6,0]},
+  main:{scale:128,view:[-62,-8,9],brightness:97,z:3,y:1.14,armWidth:151,twist:-19}})
+],{
+ labels:[mark('cave-mob',1162,564,237,{angle:-8,mobYaw:154,mobPitch:7,exposure:85,opacity:100,mobState:'flash',mobTint:53}),
+  mark('almost',530,115,806,{fill:1,angle:3.8,brightBorder:true})],
+ lighting:{ambient:83,key:74,angle:24,contrast:99,saturation:106,bloom:4,vignette:17,elevation:49,occlusion:8,self:12}
+});
 shot('J010',[
- actor(jade,'guard',616,671,559,23,'trident',{...gear,trim:'rib',trimColor:'amethyst',pitch:4,angles:{head:[2,-11,-1],ra:[-41,-2,-8]},main:tool(150,[-30,61,-5],'#b031ed',183),rim:41,rimColor:'#9c3bf1',rimTint:true})
-],{plate:'T012',labels:[life(640,266,1275,4,10,{opacity:72,icon:'absorbing'})],lighting:{...battleLight,angle:15,key:88,ambient:79,bloom:22,vignette:40,shadowMode:'round'},fx:[glow(501,414,467,'#a515f4',57),star(767,253,299,'#cc3af9',86)]});
-shot('J028',[],{labels:[mark('mystery-life',624,258,1198,{angle:2.2}),mark('experience',1265,386,2441,{angle:2.2,amount:0}),mark('held-bar',1444,646,2890,{angle:2.2}),mark('pointer-red',1056,78,333,{angle:146,border:0})],
- lighting:{ambient:80,contrast:103,saturation:107,bloom:8,vignette:9},background:{blur:1,brightness:91}});
+ actor(jade,'guard',645,667,575,31,'trident',{glint:true,glintAmount:119,glintWash:47,glintDetail:64,glintColor:'#a949fa',contrast:109,saturation:121,trim:'none',trimColor:'amethyst',pitch:4,rim:41,rimColor:'#9c3bf1',rimTint:true,exposure:118,armor:'netherite',
+  angles:{head:[-4,-26,-1],ra:[-29,4,8],body:[0,3,-2],la:[-9,-10,3]},
+  main:tool(111,[-78,0,-126],'#3513c8',124,{halo:93,brightness:62,z:1.28,tip:83,y:0.16,crest:213})})
+],{
+ plate:'T012',
+ labels:[mark('goldwall',640,272,1260,{rows:4,cols:10,fill:40,angle:0,opacity:82,icon:'gold_hardcore',behind:true,wide:false,lineStep:18}),
+  mark('platform',670,743,2219,{block:'deepslate_tiles',azimuth:2,span:12,depth:11,tilt:15,rise:1,opacity:84,brightness:159,convergence:64})],
+ lighting:{angle:-29,elevation:31,ambient:79,key:81,shadowMode:'round',shadow:87,shadowLength:87,bloom:12,contrast:109,saturation:112,vignette:64,shadowDepth:31,shadowColor:'#07050a',upperFade:39},
+ fx:[fx('glow-01',57,{x:736,y:302,width:214,color:'#d000ff',behind:false,angle:0}),
+  fx('glow-01',50,{x:838,y:249,width:292,color:'#1b39ff',behind:false,angle:0}),
+  fx('air-20',100,{x:888,y:323,width:198,color:'#ff1658',behind:false,angle:-28}),
+  fx('air-20',95,{x:553,y:429,width:313,color:'#ff0b42',behind:false,angle:-31}),
+  fx('air-20',100,{x:742,y:306,width:176,color:'#ff1770',behind:false,angle:58}),
+  fx('glow-01',49,{x:507,y:106,width:347,color:'#b425fa',behind:true,angle:0}),
+  fx('glow-01',32,{x:634,y:687,width:1097,color:'#cd91ff',behind:false,angle:0}),
+  fx('air-20',98,{x:821,y:172,width:183,color:'#ed1931',behind:false,angle:-28}),
+  fx('glow-01',22,{x:474,y:185,width:227,color:'#ffb7d6',behind:false,angle:0})]
+});
+shot('J028',[
+
+],{
+ background:{blur:1,brightness:91},
+ labels:[mark('mystery-life',629,243,1191,{angle:2.2}),
+  mark('experience',1265,384,2441,{angle:2.2,amount:0}),
+  mark('held-bar',1440,642,2861,{angle:2.2}),
+  mark('pointer-red',1043,76,356,{angle:145,border:0})],
+ lighting:{ambient:80,contrast:100,saturation:116,bloom:9,vignette:9}
+});
 shot('MP032',[
- look('manepear',663,1122,903,186,'',{left:'diamond_sword',pitch:7,shadow:0,off:tool(71,[-23,-72,-7],'#632bd0',103),rim:9})
-],{labels:[life(641,479,1592,3,8,{opacity:100,wide:false}),mark('power',637,95,1172,{text:'20 Hearts',border:1,edge:'#113553'})],
- lighting:{contrast:106,bloom:6,vignette:12,saturation:119,key:50,ambient:93}});
+ actor('manepear','horizon',709,1113,920,196,'',{pitch:-5,rim:9,perspective:54,shadow:0,exposure:96,roll:2,left:'diamond_sword',
+  angles:{head:[6,7,-5],la:[-18,1,0]},
+  off:tool(59,[-30,-51,-3],'#632bd0',103,{brightness:81})})
+],{
+ labels:[mark('mythwall',641,466,1531,{rows:3,cols:8,fill:24,angle:0,opacity:100,icon:'normal',behind:true,wide:false}),
+  mark('power',637,90,1170,{text:'20 Hearts',border:1.4,edge:'#173663'})],
+ lighting:{contrast:103,bloom:9,vignette:21,saturation:98,key:63,ambient:86,angle:-62}
+});
 shot('AC003',[
- actor('cookie','calm',644,357,250,8,'',{pitch:25,angles:{head:[-28,-8,0]},rim:17,perspective:31})
-],{labels:[
- mark('island-frame',643,424,728,{behind:true}),
- ...[['sand',522,275],['blue_ice',759,275],['grass_block',641,341],['magma',520,409],['dirt',760,409]].map(([block,x,y])=>pad(block,243,1,1,{bind:'',x,y,tilt:34,azimuth:45,convergence:0,brightness:113})),
- mark('hen',499,218,62),...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([x,y])=>mark('pointer-red',641+x*248,413+y*225,133,{angle:Math.atan2(y*.73,x)*180/Math.PI,border:0})),txt('DAY 67',1045,74,461)
-],lighting:{ambient:95,key:72,angle:-45,shadowMode:'contact',contrast:112,bloom:12,saturation:122,vignette:5}});
+ actor('acookiegod','calm',648,364,306,337,'',{pitch:27,rim:17,perspective:31,exposure:87,
+  angles:{head:[-23,4,1],ra:[-2,0,-6],la:[-3,1,5]}})
+],{
+ labels:[mark('island-frame',643,460,714,{behind:true}),
+  mark('platform',522,275,243,{block:'sand',span:1,depth:1,bind:'',tilt:34,azimuth:45,convergence:0,brightness:113}),
+  mark('platform',759,275,243,{block:'blue_ice',span:1,depth:1,bind:'',tilt:34,azimuth:45,convergence:0,brightness:113}),
+  mark('platform',641,341,243,{block:'grass_block',span:1,depth:1,bind:'',tilt:34,azimuth:45,convergence:0,brightness:99}),
+  mark('platform',520,409,243,{block:'lava',span:1,depth:1,bind:'',tilt:34,azimuth:45,convergence:0,brightness:123}),
+  mark('platform',760,409,243,{block:'mycelium',span:1,depth:1,bind:'',tilt:34,azimuth:45,convergence:0,brightness:104}),
+  mark('hen',499,270,91,{mobYaw:117,mobPitch:31}),
+  mark('pointer-red',393,188,133,{angle:-143.87055585675915,border:0}),
+  mark('pointer-red',889,188,133,{angle:-36.12944414324086,border:0}),
+  mark('pointer-red',393,638,133,{angle:143.87055585675915,border:0}),
+  mark('pointer-red',889,638,133,{angle:36.12944414324086,border:0}),
+  mark('power',1045,74,461,{color:'#ffffff',text:'DAY 67',angle:0,border:7}),
+  mark('red-mushroom',751,370,193)],
+ lighting:{ambient:94,key:78,angle:-35,shadowMode:'contact',contrast:109,bloom:8,saturation:123,vignette:7}
+});
 
 function character(raw,stand,i,plate){
  const [x,y,size,yaw]=stand;
  const {skin='steve',suit,trims,left,right,...view}=structuredClone(raw||{});
  const title=i?(plate?.ref==='J005'?'观众 ':'队友 ')+i:'主角';
  const a=C.blankActor(i?'actor'+i:'hero',title,skin);
- Object.assign(a,{pose:'calm',...view,x,y,size,yaw:C.turn(yaw)});
+ Object.assign(a,{pose:'calm',...view,slim:C.skinSlim(skin),x,y,size,yaw:C.turn(yaw)});
  const pose=C.featuredPoses.find(p=>p.ref===plate?.ref&&p.index===i);
  if(pose){a.pose=pose.id;a.angles={}}
  if(suit)a.armor=C.armorSet(suit);
@@ -281,7 +708,7 @@ function createActor(a,i){
  const {main,off,equipment,...options}=a;
  const item=C.blankActor(i?'actor'+(i+1):'hero',i?'角色 '+(i+1):'主角',a.skin);
  C.changePose(item,a.pose,true);
- Object.assign(item,options);
+ Object.assign(item,options,{slim:C.skinSlim(a.skin)});
  if(equipment)Object.assign(item.armor,equipment);
  for(const [side,adjust] of [['right',main],['left',off]]){
   C.fitHand(item,side);
@@ -296,7 +723,7 @@ function createActor(a,i){
 C.templateOptions=C.references.map(t=>{
  const def=shots.get(t.id),plate=def?.plate||(t.id==='J004'?'J005':t.id);
  if(!def&&!C.coverSetups[plate])throw Error('缺少构图 '+t.id);
- const keywords=[t.title,t.videoId,t.reason,def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
+ const keywords=[t.title,t.videoId,t.reason,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
  return {...t,plate,keywords};
 });
 C.templateById=Object.fromEntries(C.templateOptions.map(r=>[r.id,r]));
