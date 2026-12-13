@@ -28,6 +28,14 @@ node tools/render-gallery.cjs --proof "--models=path/to/local-pack.zip"
 node tools/compare.cjs "path/to/references.zip" --full --models
 ```
 
+如果需要反复切换模板，使用 `--linked` 创建按需加载的对照页。
+
+```powershell
+node tools/compare.cjs "path/to/references.zip" --linked --models
+```
+
+打开 `dist/AThumbNail-50-quick.html`。请保留同目录的 `proof-reference`、`proof` 以及使用本地模型时的 `model-proof` 文件夹。没有本地资源包时可以去掉 `--models`。两种对照页都支持在地址末尾加 `#T031` 定位模板。存在模型校样时，题材列表会多出 Hoplite 筛选项，可以在原图、Vanilla 和本地模型间两两对照。按左右方向键换图，按 Esc 退出拖动对照。对照页及其图片只保留在本机。
+
 ## 构建和试用
 
 ```powershell
