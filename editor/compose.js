@@ -309,6 +309,15 @@ function clarify(ctx,detail,k){
 }
 function drawPhoto(g,bg,b,k){
  if(!bg){g.fillStyle='#282d36';g.fillRect(0,0,1280,720);return}
+ // A live terrain frame is already projected for this exact viewport.
+ // Place its pixels once. Avoid flattening it as a resampled photograph
+ // and evicting the 2D background from recentPhoto on every camera turn.
+ if(b.inMotion&&b.liveDepth===bg&&g.canvas.width===bg.width&&g.canvas.height===bg.height&&
+    b.zoom===100&&!b.dx&&!b.dy&&!b.blur&&!b.detail&&!b.night&&!b.snow&&b.brightness===100&&b.saturation===100){
+  if(bg.framePixels)g.putImageData(bg.framePixels,0,0);
+  else{g.save();g.resetTransform();g.drawImage(bg,0,0);g.restore()}
+  return;
+ }
  const key=[k,b.brightness,b.saturation,b.blur,b.zoom,b.dx,b.dy,b.detail,b.night,b.skyX,b.skyColor,b.snow,b.snow&&C.pack.key].join(',');
  if(recentPhoto?.src!==bg||recentPhoto.key!==key){
   const photo=C.canvas(1280*k,720*k),ctx=photo.getContext('2d',{willReadFrequently:true});

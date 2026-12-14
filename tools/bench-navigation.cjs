@@ -1,0 +1,156 @@
+'use strict';
+// Run manually, never assert a minimum FPS on shared CI hardware. Use the
+// same fixture, viewport and time-driven input each time. Measure completed
+// canvas composites, not pointer events or promises sent to workers.
+const fs=require('node:fs'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const version=require('../package.json').version;
+const study=process.argv.includes('--study'),cpu=process.argv.includes('--cpu');
+const benchmark=process.argv.slice(2).find(x=>x.startsWith('--compare='))?.slice(10);
+const root=path.resolve(__dirname,'..');
+const rounds=Math.max(1,Math.min(6,Number(process.env.ATH_BENCH_ROUNDS)||2));
+const git=(...args)=>execFileSync('git',args,{cwd:root,windowsHide:true,maxBuffer:16*1024*1024});
+// Replay a previous checkout's changed JS, CSS and entry point in memory,
+// without changing the worktree or the installed editor. The binary sample
+// library must be the same between the two builds being compared.
+function sourceAt(name){
+ if(!/^(?:v\d+\.\d+\.\d+|[a-f0-9]{7,40})$/.test(name))throw Error('Use a release tag or commit hash');
+ const ref=git('rev-parse','--verify',name+'^{commit}').toString().trim();
+ const assets=new Map();
+ for(const file of git('diff','--name-only','--diff-filter=MD',ref,'--','editor').toString().split('\n')){
+  if(/^editor\/[\w.-]+\.(html|css|js)$/.test(file))assets.set('/'+file,git('show',ref+':'+file));
+ }
+ return assets;
+}
+require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
+ p.setDefaultTimeout(60000);
+ const before=benchmark?sourceAt(benchmark):null;
+ const report={scene:study?'block-study':'orchard',browser:process.env.CHROME_CHANNEL||'chrome',cpu,runs:[]};
+ if(before)await p.route(origin+'/editor/*',route=>{
+  const file=new URL(route.request().url()).pathname;
+  if(!before.has(file))return route.fallback();
+  const contentType=file.endsWith('js')?'application/javascript':file.endsWith('css')?'text/css':'text/html';
+  return route.fulfill({body:before.get(file),contentType});
+ });
+ const ready=()=>p.waitForFunction(()=>{
+  const f=A.space;
+  return f?.frame?.pic&&!f.frame.live&&!f.loading&&f.presented===f.seq&&
+   f.frame.pic.width===f.quality.width(false)&&!f.raf&&!f.inFlight;
+ });
+ // Import the same 64 chunks used for the slab tests. Use the file
+ // picker and real hit-tests so a faster but empty frame fails the run.
+ async function loadStudy(){
+  await p.click('[data-action="choose-world"][data-val="zip"]');
+  await p.waitForSelector('#world-load-size');
+  await p.evaluate(()=>C.vanilla.prepareModels(C.pack.version));
+  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.evaluate(()=>A.run('world-file'))]);
+  await chooser.setFiles({name:'block-study.zip',mimeType:'application/zip',buffer:Buffer.from(require('./block-study.cjs')())});
+  await ready();
+  const points=[[69.5,65.5,62.5],[64.5,66,62.5],[59.5,66,62.5]];
+  for(const [i,at] of points.entries()){
+   await p.click(i?'#stand-copy':'#stand-new');
+   const pt=await p.evaluate(at=>{
+    const f=A.space;
+    return C.projectPoint(f.frame.cam,at.map((v,j)=>v-f.data.origin[j]));
+   },at);
+   const b=await p.locator('#worldview').boundingBox();
+   await p.mouse.click(b.x+b.width*pt.x/1280,b.y+b.height*pt.y/720);
+   await ready();
+  }
+  assert.deepEqual(await p.evaluate(()=>A.space.stands.map(s=>s.at)),points);
+ }
+ async function start(){
+  await open('');
+  await p.evaluate(cpu=>{
+   for(const k of ['quality','graphics'])localStorage.removeItem('athumbnail.viewfinder.'+k);
+   if(cpu)localStorage.setItem('athumbnail.viewfinder.graphics','cpu');
+  },cpu);
+  await p.locator('[data-action="begin-3d"]:visible').first().click();
+  if(study)await loadStudy();
+  else{
+   await p.click('[data-action="choose-world"][data-val="orchard"]');
+   await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);
+  }
+  await ready();
+  await p.waitForFunction(()=>document.querySelector('#preview-backend')?.dataset.state!=='starting');
+  await p.waitForTimeout(450);
+  return p.evaluate(()=>{
+   const view=document.getElementById('worldview'),ctx=view.getContext('2d'),draw=ctx.drawImage.bind(ctx);
+   const q=window.bench={view,frames:[],active:false};
+   ctx.drawImage=(src,...args)=>{
+    draw(src,...args);
+    if(q.active)q.frames.push([performance.now()-q.start,src.width,A.space.frame.cam.yaw]);
+   };
+   view.addEventListener('pointerdown',e=>{q.pointer=e.pointerId;q.x=e.clientX;q.y=e.clientY});
+   const f=A.space;
+   return {version:C.version,viewport:[innerWidth,innerHeight],cores:navigator.hardwareConcurrency,
+    width:f.quality.width(false),stand:f.stands[0].at,actors:f.stands.length,yaw:f.frame.cam.yaw,backend:document.getElementById('preview-backend')?.dataset.state||'cpu'};
+  });
+ }
+ async function run(mode){
+  await p.selectOption('#preview-quality',mode);
+  const b=await p.locator('#worldview').boundingBox();
+  await p.mouse.move(b.x+b.width*.5,b.y+b.height*.5);
+  await p.mouse.down({button:'right'});
+  try{
+   await p.evaluate(async()=>{
+    const q=window.bench;
+    if(!q.view.hasPointerCapture(q.pointer))throw Error('No pointer capture');
+    const send=(dx,dy)=>q.view.dispatchEvent(new PointerEvent('pointermove',{
+     pointerId:q.pointer,isPrimary:true,buttons:2,button:-1,pointerType:'mouse',
+     clientX:q.x+dx,clientY:q.y+dy,bubbles:true,cancelable:true}));
+    q.frames=[];q.active=true;q.start=performance.now();
+    await new Promise(resolve=>{
+     const frame=()=>{
+      const t=performance.now()-q.start;
+      if(t>=3200){send(0,0);q.stop=performance.now()-q.start;resolve();return}
+      const phase=t/3200*2*Math.PI;
+      send(67*Math.sin(phase),25*Math.sin(2*phase));
+      requestAnimationFrame(frame);
+     };
+     requestAnimationFrame(frame);
+    });
+   });
+  }finally{await p.mouse.up({button:'right'})}
+  await p.waitForTimeout(195);await ready();
+  return p.evaluate(mode=>{
+   const q=window.bench;q.active=false;
+   const frames=q.frames.filter(x=>x[0]<q.stop);
+   const intervals=frames.map((x,i)=>x[0]-(frames[i-1]?.[0]||0)).sort((a,b)=>a-b);
+   const widths={},angles=new Set();
+   for(const [,w,yaw] of frames){widths[w]=(widths[w]||0)+1;angles.add(yaw.toFixed(3))}
+   const round=x=>Math.round(x*10)/10;
+   const at=p=>round(intervals[Math.floor((intervals.length-1)*p)]||0);
+   return {mode,frames:frames.length,angles:angles.size,widths,duration:round(q.stop),fps:round(frames.length*1000/q.stop),
+    medianMs:at(.5),p95Ms:at(.95),longestMs:at(1),restored:A.space.frame.pic.width,
+    finalMs:round(q.frames.at(-1)[0]-q.stop)};
+  },mode);
+ }
+ for(const tag of before?[benchmark,version]:[version]){
+  if(tag===version&&before)await p.unroute(origin+'/editor/*');
+  const info=await start(),result={tag,info,trials:[]};
+  report.runs.push(result);
+  console.log(info);
+  assert.equal(info.actors,study?3:1);
+  if(cpu)assert.equal(info.backend,'cpu');
+  if(benchmark&&tag===version){
+   assert.deepEqual(info.stand,report.runs[0].info.stand,'different subject location');
+   assert.equal(info.width,report.runs[0].info.width,'different viewport');
+   assert.equal(info.yaw,report.runs[0].info.yaw,'different camera');
+  }
+  for(let i=0;i<rounds;i++)for(const mode of ['full','auto','half']){
+   const row=await run(mode);result.trials.push(row);
+   assert.ok(row.angles>=2,'not enough camera movement');
+   assert.equal(row.restored,info.width);
+   if(mode==='full')assert.deepEqual(Object.keys(row.widths),[String(info.width)]);
+   console.log(summary(row));
+  }
+ }
+ const folder=path.join(root,'dist','proof',version);
+ fs.mkdirSync(folder,{recursive:true});
+ const name='navigation'+(study?'-study':'')+(cpu?'-cpu':'')+'.json';
+ fs.writeFileSync(path.join(folder,name),JSON.stringify(report,null,2)+'\n');
+});
+function summary(row){
+ return [row.mode,row.fps+' fps','p95 '+row.p95Ms+' ms',JSON.stringify(row.widths),'full in '+row.finalMs+' ms'].join(' | ');
+}

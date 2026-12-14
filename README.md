@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.5.5.md) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.5.6.md) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -11,7 +11,7 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 ## 开始制作
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
-2. 新建时选「2D 画布」或「3D 布景」。两边都有 **找功能**，按 Ctrl+K 搜「换天」「半砖」「动作」「字体」「蒙版」「对焦」「导入光影」即可打开。
+2. 新建时选「2D 画布」或「3D 布景」。两边都有 **找功能**，按 Ctrl+K 搜「换天」「半砖」「动作」「字体」「蒙版」「对焦」「导入光影」「显卡加速」即可打开。
 3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「选模板 → 封面参考库」里找到。扩展索引有 1,814 条。原图仅作对照，点「原封面」可拖动分隔线比较。
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。
 5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个动作和 26 种生物。支持玩家名查询、皮肤 PNG、镜像、双手道具、披风、鞘翅、盔甲和纹饰。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
@@ -54,7 +54,9 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 
 **导入世界**　先退出世界，在 `.minecraft/saves` 找到含 `level.dat` 和 `region` 的文件夹。把该世界压缩为 ZIP，在「3D 布景」选择或直接拖入压缩包。存档入口只接受 ZIP，不需要上传。可以先选 8 × 8 区块，再按需切到 12 × 12 或 16 × 16。
 
-**取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。选择自动、完整、1/2 或 1/4 控制移动预览的清晰度，停止移动后会恢复正常预览，不影响导出尺寸。
+**取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。在画面下方选择移动预览的清晰度。自动模式会按这台电脑的实际绘制速度调整，也可以锁定完整、1/2 或 1/4。
+
+**显卡加速**　默认开启自动选择。第一次打开世界时可直接用 CPU 取景，显示「GPU 加速」后移动镜头会用显卡绘制地形。遇到不兼容、资源超限或显卡中断，会回到 CPU。想手动关闭时按 Ctrl+K，搜「显卡加速」并选「仅 CPU」。移动中的水面、阴影和泛光可能会有轻微变化。停下后恢复完整预览，PNG 和工程使用精绘结果。
 
 **对焦**　点实时画面上方的「对焦」，点角色跟焦，或点方块锁定空间位置。「取景 → 景深」可以调虚化强度，也可以手动输入距离。默认保持全清晰，光影包明确启用景深时可跟随包内设置。2D 前景文字保持清晰。
 
@@ -108,7 +110,7 @@ npm run test:site
 - `editor/workspace.js`、`scene-stage.js`、`finder-stage.js` 处理 3D 站位、镜头投影与逐像素遮挡。
 - `editor/pose-studio.js`、`pose-viewport.js`、`advanced.js` 和 `pen.js` 实现动作窗口与钢笔蒙版。
 - `editor/workshop-data.js`、`workshop-use.js` 和 `workshop-ui.js` 负责工坊数据验证与套用。
-- `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。
+- `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。`navigation-renderer.js` 和 `navigation-shader.js` 负责移动时的显卡预览。
 - `editor/variants.js`、`project.js` 和 `export.js` 管理本机方案、工程和批量导出。
 - `editor/updater.js` 只在用户操作时检查新版本。发布清单提供版本号、文件名、字节数与 SHA-256。
 

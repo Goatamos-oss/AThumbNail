@@ -8,6 +8,7 @@ A.focusSpaceTool=key=>{
  if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
  else if(key==='quality')$('preview-quality').focus();
+ else if(key==='graphics')$('preview-backend').focus();
  else if(key==='block'){
   document.querySelector('#space-categories [data-shelf="block"]')?.click();
   $('space-search').focus();
@@ -48,6 +49,9 @@ function shortcuts(d){
   if(d){A.run('finder-pane','camera');A.focusSpaceTool('focus')}else A.openSpace('camera','','focus');
  });
  add('后期','导入光影包与 LUT','sun',d?'光影 → 导入光影':'光影效果 → 导入光影','光影包 光影 导入光影 调色 预设 参数 zip Iris OptiFine shader shaderpacks bsl complementary photon .cube lut guangying','import-look');
+ add('布景','3D 显卡加速','screen',d?'画面下方 · 自动或仅 CPU':'3D 布景 → 画面下方的加速选项','gpu cpu webgl 硬件加速 兼容模式 处理器 xian ka jia su 掉帧 黑屏 卡顿',()=>{
+  if(d)A.focusSpaceTool('graphics');else A.openSpace('camera','','graphics');
+ });
  add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
  add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));

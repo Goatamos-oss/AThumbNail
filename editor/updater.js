@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.5.5';
+C.version='0.5.6';
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';

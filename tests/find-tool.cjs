@@ -44,6 +44,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal(await p.evaluate(()=>A.space.pane),'sky');
  assert.match(await find('性能'),/分辨率/);await press('Enter');
  assert.equal(await p.evaluate(()=>document.activeElement.id),'preview-quality');
+ assert.match(await find('GPU'),/显卡加速/);await press('Enter');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'preview-backend');
  assert.match(await find('下降'),/键位/);await press('Enter');
  await p.waitForSelector('#flight-bindings');await close();
  await p.waitForSelector('#flight-bindings',{state:'detached'});

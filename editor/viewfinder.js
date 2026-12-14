@@ -218,7 +218,6 @@ function showControls(){
  $('stand-markers').style.display=staging?'block':'none';
  $('worldview').classList.toggle('placing',staging);
  $('map-area').hidden=staging||d.pane==='sky';
- $('accept-view').querySelector('span').textContent='回到 2D 画布';
  d.staging.paint();
  mode.hidden=light;
  $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
@@ -294,7 +293,7 @@ function describe(d){
  return from+' · 已读 '+d.data.chunks+' 个区块'+(d.data.failed?' · '+d.data.failed+' 个未能读取':'');
 }
 function stopMotion(d){
- clearTimeout(d.settle);cancelAnimationFrame(d.raf);d.raf=0;
+ clearTimeout(d.settle);cancelAnimationFrame(d.raf);d.raf=0;d.pendingFrame=false;
 }
 // Only pending inputs are coalesced. Present a finished frame even if the
 // pointer has moved again, or a continuous drag would show no frames at all.
@@ -303,50 +302,73 @@ async function preview(width,live=false){
  if(!live)stopMotion(d);
  width??=d.quality.width(live);
  const request=++d.seq;
- updateMap();
+ if(!live)d.lastStill=request;
+ if(!$('map-area').hidden&&(!live||!d.mapTime||performance.now()-d.mapTime>60)){
+  updateMap();d.mapTime=performance.now();
+ }
  const status=$('find-status');
  if(!live||request===1)status.textContent='更新预览…';
  const t=performance.now();
  const cam=camera(d.opt),light=sceneLight(d),lamp=actorLight(d,cam,light);
- const pic=await d.renderer.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},live);
- if(!pic||finder!==d||d.loading||request<=d.presented||!live&&request!==d.seq)return;
- d.presented=request;d.frame={pic,cam,light,lamp};
+ d.preview.prepare(d.data.world,cam,light);
+ const gpu=d.preview.active;
+ const [pic,primed]=await Promise.all([
+  d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true}),
+  request>1?d.cast.prime(width,cam,light,$('match-light').checked?lamp:null,live):null
+ ]);
+ if(!pic||finder!==d||d.loading||request<=d.presented||request<d.lastStill||!live&&request!==d.seq)return;
+ d.presented=request;d.frame={pic,cam,light,lamp,live};
  const el=$('worldview');
  if(el.width!==pic.width||el.height!==pic.height){el.width=pic.width;el.height=pic.height}
- renderPeople(d,live);
+ renderPeople(d,live,primed);
  if(live){
-  d.quality.record(performance.now()-t);
-  status.textContent=width<d.quality.width(false)?'移动预览 · 停下后自动精绘':'移动预览 · 完整分辨率';
+  d.quality.record(performance.now()-t,gpu);
+  const msg=width<d.quality.width(false)?'移动预览 · 停下后自动精绘':'移动预览 · 完整分辨率';
+  if(status.textContent!==msg)status.textContent=msg;
  }else status.textContent=describe(d);
  $('accept-view').disabled=$('save-view').disabled=false;
 }
-function renderPeople(d,live=false){
+function requestPeople(d){
+ if(d.peopleRAF||d.loading||finder!==d)return;
+ d.peopleRAF=requestAnimationFrame(()=>{
+  d.peopleRAF=0;if(!d.loading)renderPeople(d,true);
+ });
+}
+function renderPeople(d,live=false,primed=null){
  if(finder!==d||!d.frame)return;
+ if(d.peopleRAF){cancelAnimationFrame(d.peopleRAF);d.peopleRAF=0}
+ if(!live)clearTimeout(d.peopleTimer);
  const {pic,cam,light,lamp}=d.frame;
- const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live);
+ const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live,primed);
  $('worldview').getContext('2d').drawImage(joined,0,0);
- $('accept-view').querySelector('span').textContent='回到 2D 画布';
  d.staging.paint();C.focusIndicator(d);
 }
 function motion(d){
  if(d!==finder||d.loading)return;
  d.history?.schedule();
- if(!d.raf)d.raf=requestAnimationFrame(()=>{
-  d.raf=0;if(d!==finder||d.loading)return;
-  // Update existing controls without replacing the slider nodes on every
-  // mouse event. This also preserves keyboard focus and slider capture.
-  const relight=d.pane==='light';
-  for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
-   const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
-   if(!el||el.closest('.slide').contains(document.activeElement))continue;
-   el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
-   A.synchronise(el,el.value);
-  }
-  preview(undefined,true).catch(A.warn);
- });
+ d.pendingFrame=true;
+ if(!d.raf&&!d.inFlight)d.raf=requestAnimationFrame(()=>motionFrame(d));
  if(d.pane==='light')lightRefresh(d);
  clearTimeout(d.settle);
  d.settle=setTimeout(()=>{if(finder===d&&!d.loading)preview().catch(A.warn)},135);
+}
+// Keep at most one render and one intent. Read the newest camera values
+// after presenting the previous frame, even with high-polling mice.
+function motionFrame(d){
+ d.raf=0;if(!d.pendingFrame||d!==finder||d.loading)return;
+ d.pendingFrame=false;d.inFlight=true;
+ // Keep slider focus and capture. Do not touch hidden controls.
+ const relight=d.pane==='light';
+ if(relight||d.pane==='camera')for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
+  const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
+  if(!el||el.closest('.slide').contains(document.activeElement))continue;
+  el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
+  A.synchronise(el,el.value);
+ }
+ preview(undefined,true).catch(A.warn).finally(()=>{
+  d.inFlight=false;
+  if(d.pendingFrame)motionFrame(d);
+ });
 }
 async function photos(){
  const d=finder;if(!d||d.loading)return;
@@ -401,7 +423,7 @@ function showFinder(d,restore=null){
  d.draft=intent.draft||structuredClone(intent.fresh?C.emptyProject(false):A.s);
  d.newIDs=intent.newIDs||[];
  if(intent.fresh)d.draft.name=d.scene?C.sceneById[d.id].name:d.data.title.slice(0,100);
- d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.area=mapArea(d.data);
+ d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.lastStill=0;d.area=mapArea(d.data);
  d.suggestions=d.scene?sceneInfo(d.scene):frameInfo(d.data,d.data.focus);
  d.maxDistance=Math.max(180,Math.ceil(Math.max(...d.suggestions.map(o=>o.distance))*2));d.extend=restore?.cam?.extend!==false;
  d.selected=restore?.selected??0;d.opt=structuredClone(restore?.opt||d.suggestions[0]);
@@ -433,7 +455,7 @@ function showFinder(d,restore=null){
   <div id="flight-keys"><div class="flight-keys" id="camera-keys"></div><div class="flight-keys" id="light-keys" hidden></div>
    <button id="flight-config" aria-haspopup="dialog" type="button">键位设置</button></div>
   <div class="finder-foot"><button type="button" id="retry-blocks" hidden title="重新下载当前版本的原版方块模型，无需重开存档">重试方块模型</button><p class="caption" id="find-status" role="status">正在计算机位…</p>
-   <label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div>
+   <div class="preview-tools"><select id="preview-backend" aria-label="移动预览加速"><option value="auto">自动加速</option><option value="cpu">仅 CPU</option></select><label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div></div>
   <div><div id="finder-pane"></div><div id="map-area"><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
   ${coordinates}</div><div id="lens"></div></div></div>`,
   (d.scene?.building||d.source?.building?btn('building-file','保存蓝图','download',d.scene?.building||d.source.building):btn('space-world','换存档','folder'))+'<span class="fill"></span>'+
@@ -451,7 +473,9 @@ function showFinder(d,restore=null){
  const view=$('worldview');
  d.render=()=>preview().catch(A.warn);
  d.quality=C.previewQuality(view,$('preview-quality'),$('preview-tier'));
- d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>renderPeople(d,true),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
+ d.cast=C.stageCast(d);
+ d.preview=C.navigationPreview(d,$('preview-backend'),d.render);
+ d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
@@ -541,7 +565,10 @@ A.stopFinder=(keepSpace=false)=>{
  if(keepSpace){finder?.nav?.release();return}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();clearTimeout(f.peopleTimer);stopMotion(f);finder=null;f.seq++;f.photos++;f.renderer.stop();f.tiles.stop();
+ const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();
+ clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
+ finder=null;f.seq++;f.photos++;
+ f.preview?.stop();f.cast?.close();f.renderer.stop();f.tiles.stop();
 };
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
@@ -549,7 +576,7 @@ A.camSlider=(el,n)=>{
  if(k.startsWith('stand-')||k==='focus-distance'||k==='focus-amount'){
   d.history.schedule();
   if(k.startsWith('focus-'))d.focus[k.slice(6)]=n;else d.staging.set(k,n);
-  renderPeople(d,true);clearTimeout(d.peopleTimer);
+  requestPeople(d);clearTimeout(d.peopleTimer);
   d.peopleTimer=setTimeout(()=>renderPeople(d),130);return}
  if(k.startsWith('sky-')){d.sky[k.slice(4)]=n;lightRefresh(d)}
  else if(k.startsWith('finish-')){d.finish[k.slice(7)]=n;d.profile=d.profile==='match'?'':d.profile;lightRefresh(d)}

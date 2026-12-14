@@ -156,6 +156,12 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const acrossU=polish&&!q.side?edgeStrength(q.p1):0,acrossV=polish?edgeStrength(q.p2):0;
  const glintEdge=polish*(.14+.86*light.specular)*(.38+light.intensity);
  const edgeSize=q.side?.145:.145*Math.max(1,src.width/32);
+ // Plain faces have constant illumination across each source texel.
+ // Reuse the previous opaque result along the scanline. Semitransparent
+ // skin layers, shadows and position-dependent effects keep the full path.
+ const plain=!receives&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
+  !q.luminous&&!gradient&&!tip&&!(q.slot&&src.trimMask&&a.trimLight);
+ let previous=-1,copy=0;
  const underHelmet=q.head&&!q.metal&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
  for(let j=y0i;j<y1i;j++){
   const py=j+.5-y0,px=x0i+.5-x0;
@@ -173,6 +179,24 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    if(u<0||u>=src.width||v<0||v>=src.height)continue;
    const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];
    if(alpha<12)continue;
+   if(plain&&alpha===255){
+    const o=k*4;
+    if(idx===previous){
+     buf[o]=buf[copy];buf[o+1]=buf[copy+1];buf[o+2]=buf[copy+2];
+    }else{
+     const lum=tex[idx]*.24+tex[idx+1]*.65+tex[idx+2]*.11;
+     for(let ch=0;ch<3;ch++){
+      const albedo=lum+(tex[idx+ch]-lum)*sat;
+      let val=(albedo*(ambient[ch]+direct[ch])+highlight[ch])*strength;
+      if(underHelmet)val+=(light.fill[ch]*.023-val)*underHelmet;
+      buf[o+ch]=contrast===1?val:96+(val-96)*contrast;
+     }
+     previous=idx;copy=o;
+    }
+    buf[o+3]=255;zBuf[k]=z;
+    if(q.contact&&j>=q.contact.bottom)q.contact.bottom=j+1;
+    continue;
+   }
    let key=1;
    if(receives){
     const X=P[0]+s*S[0]+t*T[0]-.5,Y=P[1]+s*S[1]+t*T[1]-.5,Z=P[2]+s*S[2]+t*T[2]+bias;

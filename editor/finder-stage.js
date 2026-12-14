@@ -9,33 +9,43 @@ C.previewQuality=(el,select,readout)=>{
  const cores=navigator.hardwareConcurrency||4,memory=navigator.deviceMemory||0;
  const tier=cores<=2||memory&&memory<=2?2:cores<8||memory&&memory<6?1:0;
  const full=()=>C.clamp(Math.ceil(el.clientWidth*(devicePixelRatio||1)/16)*16,480,1280);
- let auto=tier,requested='auto',slow=0,fast=0,average=0,first=true;
+ const steps=[1,.75,.5,.375,.25],names=['完整','3/4','1/2','3/8','1/4'];
+ let auto=tier,requested='auto',slow=0,fast=0,average=0,first=true,gpu=null;
  try{const value=localStorage.getItem(qualityKey);if(Object.hasOwn(levels,value))requested=value}catch{}
  select.innerHTML=A.option(levels,requested);
- const factor=()=>factors[requested]||[1,.5,.25][auto];
+ const factor=()=>factors[requested]||steps[auto];
  const width=live=>live?Math.round(full()*factor()):full();
  const describe=()=>{
-  readout.textContent=requested==='auto'?['完整','1/2','1/4'][auto]:'';
+  const label=requested==='auto'?names[auto]:'';
+  if(label!==readout.textContent)readout.textContent=label;
   const help='移动时 '+width(true)+' px · 静止 '+full()+' px · '+cores+' 个逻辑处理器'+(memory?' · 可用内存分档 '+memory+' GB':'')+
    (average?' · 最近帧耗时 '+Math.round(average)+' ms':'')+'。仅在本机测量，不影响导出。';
-  readout.title=select.title=help;
+  if(readout.title!==help)readout.title=select.title=help;
  };
  select.onchange=()=>{
   requested=Object.hasOwn(levels,select.value)?select.value:'auto';
-  slow=fast=0;
+  slow=fast=average=0;
   try{localStorage.setItem(qualityKey,requested)}catch{}
   describe();el.focus({preventScroll:true});
  };
  describe();
- return {width,record(ms){
-  // Exclude worker start-up. Estimate a sustained rate, not a single
-  // slow chunk. Use hysteresis so a marginal machine does not oscillate.
+ return {width,backend(accelerated){
+  if(gpu===accelerated)return;
+  gpu=accelerated;
+  // A cold CPU preview must not queue a full-size ray trace on the first
+  // drag. Start from a small pixel budget until hardware is ready.
+  const maxWidth=[480,360,256][tier];
+  auto=gpu?tier:steps.findIndex((s,i)=>full()*s<=maxWidth||i===steps.length-1);
+  slow=fast=average=0;first=true;describe();
+ },record(ms,backend=gpu){
+  if(backend!==gpu)return;
   if(first){first=false;return}
   average=average?.7*average+.3*ms:ms;
   if(requested==='auto'){
-   slow=average>57?slow+1:0;fast=average<17?fast+1:0;
-   if(slow>=3&&auto<2){auto++;slow=fast=0;average=0}
-   else if(fast>=9&&auto>0){auto--;slow=fast=0;average=0}
+   slow=average>38?slow+1:0;fast=average<14?fast+1:0;
+   if(slow>=3&&auto<steps.length-1){
+    auto=Math.min(steps.length-1,auto+(average>90?2:1));slow=fast=average=0;
+   }else if(fast>=12&&auto>0){auto--;slow=fast=average=0}
   }
   describe();
  }};
@@ -49,8 +59,7 @@ C.sceneDraft=(d,cam,light)=>({
  cam,light,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,cut:p.cut,brightness:C.standLight(d.data,p),daylight:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
-C.renderStands=(d,pic,cam,light,personLight,live=false)=>{
- if(!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];return pic}
+function standState(d,pic,cam,light,personLight,live){
  const view=C.sceneDraft(d,cam,light);
  const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live};
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
@@ -58,8 +67,60 @@ C.renderStands=(d,pic,cam,light,personLight,live=false)=>{
  const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...a}));
  const s={background:b,look:d.draft.look,actors:placed(d.draft.actors),army:{show:false},light:l,fx:[],labels:placed(d.draft.labels)};
  C.applyStands(s);
- const canvas=C.canvas(pic.width,pic.height);
- const result=C.drawCover(canvas,s,pic,pic.width,'',live);
+ return s;
+}
+// Render independent character surfaces while the terrain worker is
+// tracing the same camera. The final compositor still owns depth, fog,
+// shadows, and ordering. Match signatures at presentation so a pose edit
+// made while a worker is busy can never be overwritten by old pixels.
+const keyOf=job=>C.actorKey(job.a,job.height,job.light);
+C.stageCast=d=>{
+ const pool=[],cores=navigator.hardwareConcurrency||4;
+ const limit=cores<=2?0:cores<=4?1:Math.min(4,Math.floor(cores/3));
+ let busy=false,closed=false;
+ async function prime(width,cam,light,personLight,live=true){
+  if(closed||busy||!d.stands.length||!limit)return null;
+  const s=standState(d,null,cam,light,personLight,live);
+  const jobs=C.coverJobs(s,width,'',live).filter(q=>q.height>=55&&q.height<=1100).sort((a,b)=>b.height-a.height);
+  if(!jobs.length)return null;
+  const rendered=new Map(),pack=C.pack?.key;
+  let pixels=0,next=0;
+  busy=true;
+  async function paint(lane){
+   while(next<jobs.length&&!closed&&pack===C.pack?.key){
+    const job=jobs[next++],key=keyOf(job);
+    if(rendered.has(key))continue;
+    const a=job.a;
+    rendered.set(key,null);
+    const sprite=await C.actorRender(a,job.height,job.light,live,lane,!live);
+    if(!sprite)return;
+    rendered.set(key,sprite);
+    pixels+=sprite.w*sprite.h;
+    if(pixels>1400000)next=jobs.length;
+   }
+  }
+  const count=Math.min(limit,jobs.length);
+  while(pool.length<count)pool.push(C.actorLane());
+  const timer=setTimeout(()=>{
+   // A browser suspending a worker must never leave a camera input stuck.
+   for(const lane of pool)lane.close();
+   pool.length=0;next=jobs.length;
+  },live?1250:4500);
+  try{await Promise.allSettled(pool.slice(0,count).map(paint))}
+  finally{clearTimeout(timer);busy=false}
+  return {pack,rendered};
+ }
+ return {prime,close(){closed=true;for(const lane of pool)lane.close();pool.length=0}};
+};
+C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null)=>{
+ if(!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];return pic}
+ const s=standState(d,pic,cam,light,personLight,live);
+ // Transient frames can reuse a compositor surface. PNG and project
+ // captures own their canvas and never alias the next moving frame.
+ const canvas=live?(d.liveCanvas??=C.canvas(pic.width,pic.height)):C.canvas(pic.width,pic.height);
+ const paint=primed&&primed.pack===C.pack?.key?job=>primed.rendered.get(keyOf(job))||
+  C.actorRender(job.a,job.height,job.light,live,null,!live):undefined;
+ const result=C.drawCover(canvas,s,pic,pic.width,'',live,paint);
  if(pic===d.frame?.pic)d.hitBoxes=result.boxes;
  return canvas;
 };
@@ -100,7 +161,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function paint(){
   const active=d.pane==='stage';markers.hidden=!active;
-  if(!active){last='';markers.innerHTML='';hover=null;return}
+  if(!active){if(last||markers.firstChild)markers.replaceChildren();last='';hover=null;return}
   const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,d.stands.map(p=>[p.at,p.raise]),hover?.at]);
   if(last===key)return;last=key;
   markers.innerHTML=d.stands.map(p=>marker(p,c,p.id===id)).join('')+(hover?marker(hover,c,false,true):'');
@@ -178,6 +239,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(!hit){status('这里没有足够的落脚空间，请点地面或台阶。');return false}
   if(!id&&!add())return false;
   let p=stand();const a=subject();if(!a)return false;
+  if(dragging&&p&&p.dim===hit.dim&&p.on===hit.on&&p.at.every((n,i)=>n===hit.at[i]))return true;
   if(!p){
    if(d.stands.length>=32){status('最多同时摆放 32 个对象');return false}
    p={id,...hit,height:a.uid?C.stageScale(a):1.84,heading:a.resource?.startsWith('block/')?180:C.lookAtCamera(d.frame.cam,d.data.origin,hit),raise:a.uid?C.stageLift(a):0};

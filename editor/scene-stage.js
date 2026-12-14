@@ -343,11 +343,12 @@ C.localStageLight=(lamp,v,id)=>{
 C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
  const map=depthOf(b);if(!sprite.scene||!map)return sprite;
  const {w,h,surface,scene:{F,unit}}=sprite,view=b.view,c=crop(b);
- const canvas=C.canvas(w,h),g=canvas.getContext('2d'),pixels=g.createImageData(w,h),out=pixels.data;
+ const pixels=new ImageData(w,h),out=pixels.data;
+ const source=new Uint32Array(sprite.alpha.buffer,sprite.alpha.byteOffset,w*h),pixel=new Uint32Array(out.buffer);
  const haze=clamp(view.light?.haze??.35,0,1.3),air=view.light?.air||[206,226,254];
  const col=(x-c.x)*map.width/(1280*c.scale),row=(y-c.y)*map.height/(720*c.sy);
  const u=map.width/(1280*c.scale*scale),v=map.height/(720*c.sy*scale);
- let total=0,kept=0;
+ let total=0,kept=0,fogged=false;
  for(let j=0;j<h;j++){
   const py=Math.floor(row+(j+.5)*v);
   for(let i=0,k=j*w;i<w;i++,k++){
@@ -368,11 +369,17 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
      }
     }
    }
-   const fog=clamp(1-Math.exp(-Math.max(0,z-7)*haze*.0085),0,.87);
+   // Most staged figures are within seven blocks. Match the zero-fog
+   // branch exactly and copy four channels together after depth testing.
+   if(z<=7||!haze){pixel[k]=source[k];kept++;continue}
+   fogged=true;
+   const fog=clamp(1-Math.exp(-(z-7)*haze*.0085),0,.87);
    for(let ch=0;ch<3;ch++)out[o+ch]=sprite.alpha[o+ch]*(1-fog)+air[ch]*fog;
    out[o+3]=sprite.alpha[o+3];kept++;
   }
  }
+ if(kept&&kept===total&&!fogged&&sprite.img&&!sprite.fragments&&a.mob!=='mob-phantom')return sprite;
+ const canvas=C.canvas(w,h),g=canvas.getContext('2d');
  g.putImageData(pixels,0,0);
  return {...sprite,img:canvas,alpha:out,hidden:!kept,bloom:kept===total?sprite.bloom:null,fragments:null};
 };

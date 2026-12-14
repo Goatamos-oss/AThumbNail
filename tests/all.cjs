@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const groups={
  editor:['studio','updates','cast','desktop','advanced','library','ideas','characters','pose-studio','limbs','props','follow','find-tool'],
- world:['world','blocks','slab-scene','details','furniture','model-refresh','flight-keys','lighting','sky','sky-field','stand','scene-stage','scene-recovery','mods','shadow-map','ray-pool','water','looks','focus'],
+ world:['world','blocks','slab-scene','details','furniture','model-refresh','flight-keys','lighting','sky','sky-field','stand','scene-stage','scene-recovery','mods','shadow-map','ray-pool','navigation','water','looks','focus'],
  workshop:['workshop','workshop-assets','recipes']
 };
 const requested=process.argv.slice(2),suites=requested.length?requested:Object.keys(groups);
