@@ -6,6 +6,34 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const tap=async(x,y)=>{await move(x,y);await p.mouse.down();await p.mouse.up()};
  await open('');await press('begin-3d');await p.click('[data-action="choose-world"][data-val=orchard]');
  await p.waitForFunction(()=>A.space?.stands.length===1&&A.space.frame?.cam.distance<10);await ready();
+ const faces=await p.evaluate(()=>{
+  const origin=[114,-63,230],at=[3.5,4.5,5.5],v=C.makeVolume(9,10,10).data;
+  v.cells[3+9*(5+10*4)]=1;
+  const pos=[117.5,-59,235.5],base={id:'base',at:pos,height:2,heading:180,dim:'0',cut:'full'},next={...base,id:'new'};
+  const hits=[],world=[],round=a=>a.map(n=>Math.round(n*1000)/1000);
+  const pic={depth:[4.5],width:1,height:1};
+  for(const [angle,elevation] of [[0,0],[180,0],[90,0],[-90,0],[0,90],[0,-90]]){
+   const cam={...C.orbitCamera({angle,elevation,distance:5,at,shiftY:360}),java:true};
+   const hit=C.blockNeighbour(cam,origin,640,360,base,next);
+   hits.push(round(hit.at.map((v,i)=>v-pos[i])));
+   const wh=C.worldNeighbour(pic,cam,{world:v,origin},640,360,next);
+   world.push(wh&&round(wh.at.map((v,i)=>v-pos[i])));
+  }
+  const lower={...base,cut:'lower'},upper={...next,cut:'upper'};
+  const overhead={...C.orbitCamera({angle:0,elevation:90,distance:5,at,shiftY:360}),java:true};
+  const raised=C.blockNeighbour(overhead,origin,640,360,{...lower,raise:1.5},{...upper,raise:.5});
+  return {hits,world,raised:round(raised.at),overlap:[
+   C.occupiedCell(upper,[lower]),C.occupiedCell(upper,[base]),
+   C.occupiedCell({...next,dim:'elsewhere'},[base]),
+   C.occupiedCell({...next,at:[118.5,-59,235.5]},[base]),
+   C.occupiedCell({...next,heading:45,at:[118.5,-59,235.5]},[base]),
+   C.occupiedCell({...next,at:[117.5,-57,235.5]},[base])
+  ]};
+ });
+ assert.deepEqual(faces.hits,[[0,0,-1],[0,0,1],[-1,0,0],[1,0,0],[0,1,0],[0,-1,0]]);
+ assert.deepEqual(faces.world,faces.hits.map((v,i)=>i===4?null:v));
+ assert.deepEqual(faces.raised,[117.5,-58,235.5]);
+ assert.deepEqual(faces.overlap,[false,true,false,false,true,false]);
  await p.click('[data-shelf=block]');await p.click('[data-add="block/stone"]');await p.waitForFunction(()=>f.draft.labels.length===1);
  await tap(.5,.8);await ready();
 

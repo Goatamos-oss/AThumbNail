@@ -29,11 +29,16 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
   const scope={body:'moon',cloud:'off',stars:0};
   const weather=['clear','rain','storm','overcast','snow'].map(weather=>checksum({weather}));
   const phases=moons.map(moon=>checksum({...scope,moon}));
-  const types=['off','flat','volume'].map(cloud=>checksum({cloud}));
-  const shifted=checksum({east:27,south:-46});
+  const types=['off','flat','volume','soft','billow'].map(cloud=>checksum({cloud}));
+  const shifted=checksum({cloud:'volume',east:27,south:-46});
+  const bank={cloud:'billow',weather:'clear'};
+  const dynamic=[4,44,128].map(cloudDepth=>checksum({...bank,cloudDepth}));
+  const empty=[checksum({...bank,coverage:0}),checksum({...bank,opacity:0})];
+  const legacy={...sky};delete legacy.cloudDepth;
+  if(!C.validSky(legacy)||C.validSky({...sky,cloudDepth:-4}))throw Error('cloud depth validation');
   const zero=checksum({opacity:0});
   const stellar=checksum({...scope,stars:90}),bare=checksum(scope);
-  const light=lighting({weather:'rain'}),worker=C.makeRayWorker();
+  const light=lighting({cloud:'billow',weather:'rain'}),worker=C.makeRayWorker();
   const frame=await worker.render(v,cam,384,light);
   worker.stop();
   const same=frame.toDataURL()===C.rayImage(v,cam,384,light).toDataURL();
@@ -47,12 +52,14 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
   const open=level(15,0),dark=level(2,0),torch=level(2,14);
   delete v.skyLight;delete v.blockLight;v.canopy=new Uint16Array(144).fill(8);
   const shade=C.standLight(data,at);
-  return {cloudCount:env.clouds.alpha.filter(x=>x>96).length,phases,weather,types,shifted,zero,stellar,bare,same,
+  return {dynamic,empty,cloudCount:env.clouds.alpha.filter(x=>x>96).length,phases,weather,types,shifted,zero,stellar,bare,same,
    scale:[open.ambient,dark.ambient,torch.ambient],shade,tint:torch.tint};
  });
  assert.ok(facts.cloudCount>1000);
  assert.equal(new Set(facts.phases).size,8);assert.equal(new Set(facts.weather).size,5);
- assert.equal(new Set(facts.types).size,3);assert.notEqual(facts.types[2],facts.shifted);
+ assert.equal(new Set(facts.dynamic).size,3);
+ assert.deepEqual(facts.empty,[facts.types[0],facts.types[0]]);
+ assert.equal(new Set(facts.types).size,5);assert.notEqual(facts.types[2],facts.shifted);
  assert.equal(facts.zero,facts.types[0]);assert.notEqual(facts.stellar,facts.bare);
  assert.ok(facts.same);assert.ok(facts.shade[0]<15);
  const [lit,dark,torch]=facts.scale;
@@ -69,6 +76,8 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  await p.selectOption('[data-sky=cloud]','flat');
  await p.selectOption('[data-sky=weather]','rain');await capture('rain');
  await shot(p,'scene-sky-settings');
+ await p.selectOption('[data-sky=cloud]','billow');await idle();
+ await capture('billow');
  const saved=await p.evaluate(()=>[f.sky,f.style,f.profile,f.tune,{...f.opt,extend:f.extend!==false}]);
  await p.selectOption('#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
@@ -83,5 +92,5 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  assert.deepEqual(await p.evaluate(()=>[f.sky,f.style,f.profile,f.tune,{...f.opt,extend:f.extend!==false}]),saved);
  await apply('finder-pane','sky');await apply('sky-reset');await idle();
  assert.equal(await p.inputValue('[data-sky=weather]'),'clear');
- console.log('Sky OK · 8 moon phases · cloud volume/flat/off · 5 climates · shadow and block light · worker parity · restore');
+ console.log('Sky OK · 8 moon phases · 5 cloud styles, volume density and depth · 5 climates · shadow and block light · worker parity · restore');
 });
