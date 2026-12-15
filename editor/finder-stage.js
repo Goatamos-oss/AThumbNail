@@ -78,10 +78,11 @@ C.stageCast=d=>{
  const pool=[],cores=navigator.hardwareConcurrency||4;
  const limit=cores<=2?0:cores<=4?1:Math.min(4,Math.floor(cores/3));
  let busy=false,closed=false;
- async function prime(width,cam,light,personLight,live=true){
-  if(closed||busy||!d.stands.length||!limit)return null;
+ async function primeActors(width,cam,light,personLight,live){
+  if(closed||busy||!limit||!d.stands.length&&(live||!d.teams?.length))return null;
   const s=standState(d,null,cam,light,personLight,live);
   const jobs=C.coverJobs(s,width,'',live).filter(q=>q.height>=55&&q.height<=1100).sort((a,b)=>b.height-a.height);
+  if(!live)jobs.push(...C.teamSpriteJobs(s,width));
   if(!jobs.length)return null;
   const rendered=new Map(),pack=C.pack?.key;
   let pixels=0,next=0;
@@ -92,7 +93,7 @@ C.stageCast=d=>{
     if(rendered.has(key))continue;
     const a=job.a;
     rendered.set(key,null);
-    const sprite=await C.actorRender(a,job.height,job.light,live,lane,!live);
+    const sprite=await C.actorRender(a,job.height,job.light,live,lane,!live&&!job.unit);
     if(!sprite)return;
     rendered.set(key,sprite);
     pixels+=sprite.w*sprite.h;
@@ -110,16 +111,26 @@ C.stageCast=d=>{
   finally{clearTimeout(timer);busy=false}
   return {pack,rendered};
  }
- return {prime,close(){closed=true;for(const lane of pool)lane.close();pool.length=0}};
+ const stripes=C.teamLanes();
+ async function prime(width,cam,light,personLight,live=true){
+  const actors=primeActors(width,cam,light,personLight,live);
+  if(!live||closed||!stripes.active||!d.teams?.some(t=>t.visible&&t.points.length))return actors;
+  const state=standState(d,null,cam,light,personLight,true);
+  const [cast,team]=await Promise.all([actors,C.prepareTeamStrips(stripes,state,width)]);
+  return team?{...cast,team}:cast;
+ }
+ return {prime,close(){closed=true;stripes.close();for(const lane of pool)lane.close();pool.length=0}};
 };
-C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null)=>{
+C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null,destination=null)=>{
  if(!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
  const s=standState(d,pic,cam,light,personLight,live);
  // Transient frames can reuse a compositor surface. PNG and project
  // captures own their canvas and never alias the next moving frame.
- const canvas=live?(d.liveCanvas??=C.canvas(pic.width,pic.height)):C.canvas(pic.width,pic.height);
+ const canvas=live?(destination??(d.liveCanvas??=C.canvas(pic.width,pic.height))):C.canvas(pic.width,pic.height);
  const paint=primed&&primed.pack===C.pack?.key?job=>primed.rendered.get(keyOf(job))||
   C.actorRender(job.a,job.height,job.light,live,null,!live):undefined;
+ if(primed?.team)s.background.preparedTeam=primed.team;
+ if(!live&&paint)s.background.teamSprites=primed.rendered;
  const result=C.drawCover(canvas,s,pic,pic.width,'',live,paint);
  if(pic===d.frame?.pic){d.hitBoxes=result.boxes;d.teamHits=s.background.teamHits||null}
  return canvas;

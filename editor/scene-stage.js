@@ -176,6 +176,43 @@ function attachFace(base,next,face){
  if(face.axis!==1)at[1]=base.floor-(next.raise||0);
  return {at,dim:next.dim};
 }
+// Additional stage blocks are not baked into the world's depth map.
+// Resolve the closest face before using the terrain behind it. A side
+// face blocks the brush too, so a hidden row cannot be painted by accident.
+C.teamSurface=(pic,cam,data,x,y,stands,height)=>{
+ if(!pic?.depth||x<0||x>=1280||y<0||y>=720)return null;
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),depth=pic.depth[row*pic.width+col];
+ const ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos),pos=plus(cam.pos,data.origin);
+ let limit=depth>.04?depth+.002:Infinity,onBlock;
+ for(const p of stands){
+  if(!p.cut||p.dim!==C.sceneDimension(data))continue;
+  const {axes,centre,half}=blockShape(p);
+  const face=rayBox(basisDot(axes,minus(pos,centre)),basisDot(axes,ray),half.map(n=>-n),half);
+  if(!face||face.t>=limit)continue;
+  limit=face.t;
+  onBlock=face.axis===1&&face.sign>0?[Math.floor(pos[0]+limit*ray[0])+.5,centre[1]+half[1],Math.floor(pos[2]+limit*ray[2])+.5]:null;
+ }
+ return onBlock===undefined?C.sceneSupport(pic,cam,data,x,y,height)?.at||null:onBlock;
+};
+// Rasterize small footprints once per stroke, including raised and
+// turned platforms. Treat partial overlaps as obstacles at shoulder height.
+C.teamPlatforms=(stands,dim)=>{
+ const map=new Map();
+ for(const p of stands){
+  if(!p.cut||p.dim!==dim)continue;
+  const {axes,centre:c,half:h}=blockShape(p),bound=h[0]*Math.SQRT2+.29;
+  const reach=.28*(Math.abs(axes[0][0])+Math.abs(axes[0][2]));
+  for(let x=Math.floor(c[0]-bound);x<=c[0]+bound;x++)for(let z=Math.floor(c[2]-bound);z<=c[2]+bound;z++){
+   const u=x+.5-c[0],v=z+.5-c[2],local=basisDot(axes,[u,0,v]);
+   const margin=h[0]-Math.max(Math.abs(local[0]),Math.abs(local[2]));
+   if(margin< -reach||Math.max(Math.abs(u),Math.abs(v))>h[0]*(reach/.28)+.28)continue;
+   const key=x+','+z;
+   if(!map.has(key))map.set(key,[]);
+   map.get(key).push({lo:c[1]-h[1],hi:c[1]+h[1],support:margin>=.09});
+  }
+ }
+ return map;
+};
 C.blockNeighbour=(cam,origin,x,y,p,next)=>{
  const pos=plus(cam.pos,origin),ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos);
  const base=blockShape(p);base.floor=p.at[1]+(p.raise||0);

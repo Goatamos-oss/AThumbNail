@@ -22,6 +22,28 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const two=await groups();assert.equal(two.length,2);assert(two[1].points.length>12);assert.equal(two[1].follow,'path');
  await p.keyboard.press('Control+z');await settle();assert.deepEqual(await groups(),initial);
  await p.keyboard.press('Control+y');await settle();assert.deepEqual(await groups(),two);
+ // Switching the shot or moving either team must not turn them toward
+ // the viewer. Reciprocal targeting is one undoable operation.
+ await select('follow','team');await pick('$face-both');
+ const opposed=await groups();
+ assert.equal(opposed[0].targetId,opposed[1].id);assert.equal(opposed[1].targetId,opposed[0].id);
+ assert.ok(await p.evaluate(()=>{
+  const d=A.space,[a,b]=structuredClone(d.teams),view={teams:[a,b],cam:d.frame.cam,stage:d.stands};
+  const towards=t=>{
+   const at=C.teamTarget(t,view);
+   return t.points.every(p=>{
+    const r=C.memberLook(t,p,at).heading*Math.PI/180;
+    return Math.sin(r)*(at[0]-p[0])+Math.cos(r)*(at[2]-p[2])>0;
+   });
+  };
+  const at=C.teamTarget(a,view);
+  for(const p of b.points)p[0]+=4;
+  return C.validWorldTeams(view.teams)&&towards(a)&&towards(b)&&Math.abs(C.teamTarget(a,view)[0]-at[0]-4)<1e-6;
+ }));
+ await p.keyboard.press('Control+z');await settle();
+ assert.equal((await groups())[0].follow,two[0].follow);
+ await p.keyboard.press('Control+y');await settle();
+ assert.deepEqual(await groups(),opposed);
  await select('follow','actor');await select('pose','run');
  await p.click('[data-team-panel="appearance"] summary');await select('left','item/shield');
  await p.waitForFunction(()=>A.space.teams[1].left==='item/shield');
@@ -49,7 +71,19 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click(first+'[data-team-action=lock]');
  await p.click(first+'[data-team-action=hide]');assert.equal((await groups())[0].visible,false);
  await p.click(first+'[data-team-action=hide]');
- await pick('$new');await pick('route');
+ await pick('$new');
+ const draft=p.locator('.team-row').last();
+ const pending=await draft.getAttribute('data-team-id');
+ await p.locator('[data-team-setting=name]').fill('近卫');
+ await p.locator('[data-team-setting=name]').press('Tab');
+ await p.click(first+'[data-team-action=switch]');
+ await draft.locator('[data-team-action=hide]').click();
+ assert.equal((await groups())[0].visible,true);
+ await draft.locator('[data-team-action=hide]').click();
+ await draft.locator('[data-team-action=switch]').click();
+ assert.equal(await draft.getAttribute('data-team-id'),pending);
+ assert.equal(await p.locator('[data-team-setting=name]').inputValue(),'近卫');
+ await pick('route');
  await update('lanes',2);
  await paint([119.5,13.5],[119.5,18.5]);
  const three=await groups();assert.equal(three.length,3);assert(three[2].points.length>=6);assert.equal(three[2].follow,'path');
@@ -60,6 +94,20 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await paint([118.5,20.5]);
  assert.equal((await groups())[2].points.length,three[2].points.length+1);
  await pick('erase');await paint([118.5,20.5]);assert.equal((await groups())[2].points.length,three[2].points.length);
+ // A pending draft survives switching. Copying/moving is all-or-nothing.
+ const original=await groups();
+ await pick('copy');await paint([136.5,15.5]);
+ const copied=await groups();
+ assert.equal(copied.length,4);assert.deepEqual(copied.slice(0,3),original);
+ assert.equal(copied[3].points.length,original[2].points.length);
+ await pick('move');await paint([119.5,15.5]);
+ assert.deepEqual(await groups(),copied,'cannot overlap an existing formation');
+ await pick('move');await paint([134.5,15.5]);
+ const moved=await groups();
+ assert.notDeepEqual(moved[3].points,copied[3].points);
+ await pick('$clear');assert.equal((await groups())[3].points.length,0);
+ await pick('$delete');assert.deepEqual(await groups(),original);
+ await p.click('[data-team-id="'+pending+'"] [data-team-action=switch]');
  // Escape cancels an entire brush gesture.
  await pick('brush');await update('radius',2);
  const pre=await groups();
@@ -79,9 +127,12 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.keyboard.press('Control+y');await settle();
  const last=await groups();
  await p.selectOption('#world-output','1280');
+ const [download]=await Promise.all([p.waitForEvent('download'),p.locator('[data-action=save-view]:visible').first().click()]);
+ const png=await require('node:fs/promises').readFile(await download.path());
+ assert.equal(png.readUInt32BE(16),1280);
  await p.click('#accept-view');await p.waitForFunction(()=>!A.space&&A.s.background.view?.teams?.length&&A.frame?.boxes.length);
  assert.deepEqual(await groups(),last);
- const actual=await p.evaluate(async()=>{
+ const actual=await p.evaluate(async b64=>{
   const restored=await C.restore(C.serialise(A.s,true));
   C.validateScene(restored);
   const render=async s=>{
@@ -93,8 +144,11 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   const c=await render(restored);
   let different=0,reopen=0;
   for(let i=0;i<a.length;i++){if(a[i]!==b[i])reopen++;if(a[i]!==c[i])different++}
-  return {different,reopen};
- });
+  const ref=new Image();ref.src='data:image/png;base64,'+b64;await ref.decode();
+  const pix=new Uint32Array(C.readPixels(ref).p.buffer);
+  return {different,reopen,exported:a.length===pix.length&&a.every((v,i)=>pix[i]===v)};
+ },png.toString('base64'));
+ assert.ok(actual.exported,'3D PNG matches the 2D canvas');
  console.log('Saved file pixel check',actual);assert(actual.different>10000);assert.equal(actual.reopen,0);
  await shot(p,'crowd-canvas');
  await p.click('#reframe');await p.waitForFunction(()=>A.space?.frame?.pic&&!A.space.frame.live);

@@ -16,14 +16,18 @@ function clipLight(l,view,live){
  }
  return {...lamp,castDir:null,skipProjection:true};
 }
-function tile(recipe,look,yaw,pitch,nom,lamp,lens,tag){
+function tileActor(recipe,look,yaw,pitch,lens){
+ const a=C.guardActor({...recipe,mirror:look.mirror},look.skin,yaw,pitch);
+ a.sceneLens=lens||{unit:1/16,forward:180,horizontal:0,vertical:0};
+ return a;
+}
+function tile({recipe,tag,lamp,prepared},look,yaw,pitch,nom,lens){
  const id=tag+'|'+[look.skin,+look.mirror,yaw,pitch,nom].join('|');
  if(!lens&&pool.has(id)){
   const cached=pool.get(id);pool.delete(id);pool.set(id,cached);return cached;
  }
- const a=C.guardActor({...recipe,mirror:look.mirror},look.skin,yaw,pitch);
- a.sceneLens=lens||{unit:1/16,forward:180,horizontal:0,vertical:0};
- const sprite=C.actorRender(a,nom,lamp,false,null,false);
+ const a=tileActor(recipe,look,yaw,pitch,lens);
+ const sprite=prepared?.get(C.actorKey(a,nom,lamp))||C.actorRender(a,nom,lamp,false,null,false);
  // Keep only the CPU data required for resampling. Never evict a hero's
  // high-resolution pose from the normal rig cache to display an army.
  const {w,h,sc,surface,alpha,scene,anchors}=sprite;
@@ -44,7 +48,7 @@ function visibleMembers(b,k,live,l){
   if(!t.visible||t.dim!==v.dimension||!t.points.length)continue;
   const target=C.teamTarget(t,v),recipe=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0});
   const tag=JSON.stringify([C.pack?.key,C.teamLook(t),lamp]);
-  const group={recipe,tag,lamp,t};
+  const group={recipe,tag,lamp,t,prepared:b.teamSprites};
   for(let index=0;index<t.points.length;index++){
    const p=t.points[index],look=C.memberLook(t,p,target);
    const q=C.stageProjection(b,{at:p.slice(0,3),height:t.height,dim:t.dim,heading:look.heading});
@@ -70,15 +74,38 @@ function transform(e,cam,exact){
  const dx=-sign*sin*cp,dy=cy*sp-sy*cos*cp,dz=cos*cy*cp+sp*sy;
  return [cos-u*dx,sign*sin*sp+v*dx,-sign*sin*sy-u*dy,cy*cp+cos*sy*sp+v*dy,dx,dy,dz];
 }
-function layout(e,i,v,k,live,memo){
- const {q,px,localYaw,look,slope,group}=e;
+function quality(e,i,live){
+ const {q,px,localYaw,slope}=e;
  const exact=!live&&px>135&&i<18;
  const nom=exact?clamp(Math.ceil(px*1.28),160,1100):live?(px>112?112:56):px<54?64:px<112?120:196;
  const yaw=exact?q.yaw:round(localYaw,live?30:15)%360,pitch=exact?q.pitch:round(slope/deg,live?15:8);
+ return {yaw,pitch,nom,exact};
+}
+// Schedule large, close-up rigs alongside the terrain pass after a
+// camera release. Keep these private to the exact frame that asked
+// for them. Only the reusable distant tiles enter the crowd cache.
+C.teamSpriteJobs=(s,width)=>{
+ const b=s.background;
+ if(!b.view.teams?.some(t=>t.visible&&t.points.length))return [];
+ const list=visibleMembers(b,width/1280,false,C.lookLight(s)),jobs=[],seen=new Set();
+ for(let i=0;i<list.length&&jobs.length<32;i++){
+  const e=list[i],{q,group,look}=e,{exact,yaw,pitch,nom}=quality(e,i,false);
+  if(!exact){
+   const key=group.tag+'|'+[look.skin,+look.mirror,yaw,pitch,nom].join('|');
+   if(pool.has(key)||seen.has(key))continue;
+   seen.add(key);
+  }
+  const a=tileActor(group.recipe,look,yaw,pitch,exact?q.sceneLens:null);
+  jobs.push({a,height:nom,light:group.lamp,unit:true});
+ }
+ return jobs;
+};
+function layout(e,i,v,k,live,memo){
+ const {q,px,look,group}=e,{exact,yaw,pitch,nom}=quality(e,i,live);
  const key=exact?'':group.tag+'|'+[look.skin,+look.mirror,yaw,pitch,nom].join('|');
  let t=memo.get(key);
  if(!t){
-  t=tile(group.recipe,look,yaw,pitch,nom,group.lamp,exact?q.sceneLens:null,group.tag);
+  t=tile(group,look,yaw,pitch,nom,exact?q.sceneLens:null);
   if(key)memo.set(key,t);
  }
  const scale=px/(t.sc*32),theta=(v.cam.bank||0)*deg,c=Math.cos(theta)*scale,s=Math.sin(theta)*scale;
@@ -114,9 +141,52 @@ function shadow(g,e,maps,light){
   }
  }
 }
-C.drawWorldTeams=(g,b,l,k,occupied,live)=>{
- const v=b.view,list=visibleMembers(b,k,live,l),memo=new Map();
- if(!list.length)return;
+// A placement, material or camera change may land between dispatch and
+// composition. Do not pick or draw a stale result in that case.
+function signature(b,l,k){
+ const v=b.view;
+ return JSON.stringify([C.pack?.key,k,b.zoom,b.dx,b.dy,b.blur,v.cam,v.origin,v.dimension,
+  v.match,v.light?.haze,v.light?.air,clipLight(l,v,true),v.teams,
+  v.teams.map(t=>t.follow==='actor'?C.teamTarget(t,v):null)]);
+}
+function tone(e,v){
+ const haze=clamp(v.light?.haze??.35,0,1.3),air=v.light?.air||[206,226,254];
+ const {p,q}=e,ground=q.sceneLens.forward;
+ const fog=ground<=7||!haze?0:clamp(1-Math.exp(-(ground-7)*haze*.0085),0,.87);
+ const lit=v.match===false?1:Math.max(.26+.74*p[4]/15,p[5]/15);
+ return [(1-fog)*lit,fog*air[0],fog*air[1],fog*air[2]];
+}
+C.prepareTeamStrips=async(lanes,state,w)=>{
+ const b=state.background,v=b.view;
+ if(!lanes?.active||!b.inMotion||w>1280||!v.teams||C.teamTotal(v.teams)<10)return null;
+ const k=w/1280,h=Math.round(w*9/16),l=C.lookLight(state);
+ const list=visibleMembers(b,k,true,l);
+ if(list.length<10)return null;
+ const memo=new Map(),tiles=[],ids=new Map(),stride=20;
+ const raw=new Float64Array(list.length*stride);
+ let left=w,right=0,top=h,bottom=0,o=0;
+ for(let i=0;i<list.length;i++){
+  const e=list[i];
+  if(!layout(e,i,v,k,true,memo))continue;
+  const {t,x,y,x0,y0,x1,y1,ia,ib,id,ie,rx,ry,rz,base}=e;
+  const xa=Math.max(0,Math.floor(x0)),xb=Math.min(w,Math.ceil(x1));
+  const ya=Math.max(0,Math.floor(y0)),yb=Math.min(h,Math.ceil(y1));
+  if(xa>=xb||ya>=yb)continue;
+  left=Math.min(left,xa);right=Math.max(right,xb);top=Math.min(top,ya);bottom=Math.max(bottom,yb);
+  if(!ids.has(t)){ids.set(t,tiles.length);tiles.push(t)}
+  const [f,r,g,blue]=tone(e,v);
+  raw.set([xa,xb,ya,yb,x,y,ia,ib,id,ie,rx,ry,rz,base,f,r,g,blue,ids.get(t),i+1],o);
+  o+=stride;
+ }
+ const key=signature(b,l,k);
+ const strips=await lanes.render({commands:raw.subarray(0,o),stride,tiles,left,right,top,bottom});
+ return strips?{strips,list,key,count:memo.size}:null;
+};
+C.drawWorldTeams=(g,b,l,k,occupied,live,initial)=>{
+ const v=b.view,prepared=live&&b.preparedTeam;
+ const ready=prepared&&prepared.key===signature(b,l,k)&&prepared.strips.every(s=>s.buffer.byteLength);
+ const list=ready?prepared.list:visibleMembers(b,k,live,l),memo=new Map();
+ if(!list.length){if(initial)g.putImageData(initial,0,0);return}
  const {w,h,z,owner}=occupied,depth=C.stageDepth(b),crop=C.stageCrop(b);
  const direct=depth?.width===w&&depth.height===h&&crop.scale===1&&crop.sy===1&&!crop.x&&!crop.y;
  const zAt=!depth?()=>0:direct?(x,y)=>depth.depth[y*w+x]:(x,y)=>{
@@ -124,23 +194,36 @@ C.drawWorldTeams=(g,b,l,k,occupied,live)=>{
   const Y=Math.floor(((y+.5)/k-crop.y)*depth.height/(720*crop.sy));
   return X<0||Y<0||X>=depth.width||Y>=depth.height?0:depth.depth[Y*depth.width+X];
  };
- const haze=clamp(v.light?.haze??.35,0,1.3),air=v.light?.air||[206,226,254];
- const image=g.getImageData(0,0,w,h),dest=image.data;
- const pick=b.teamPicking?new Uint16Array(w*h):null;
+ const directZ=direct?depth.depth:null;
+ let image;
+ if(initial){
+  if(g.canvas.liveCrowd?.width!==w||g.canvas.liveCrowd.height!==h)g.canvas.liveCrowd=new ImageData(w,h);
+  image=g.canvas.liveCrowd;image.data.set(initial.data);
+ }else image=g.getImageData(0,0,w,h);
+ const dest=image.data;
+ let pick=null;
+ if(b.teamPicking){
+  if(live&&g.canvas.teamPick?.length===w*h)pick=g.canvas.teamPick;
+  else{pick=new Uint16Array(w*h);if(live)g.canvas.teamPick=pick}
+ }
  const shadowPower=l.shadowMode==='none'?0:clamp((l.shadow??60)/100,0,1)*.71;
  const maps={k,zAt,w,h,owner};
  const stats={visible:0,total:list.length,tiles:0};
- for(let i=0;i<list.length;i++){
-  const e=list[i],{q,p}=e,ground=q.sceneLens.forward;
+ if(ready&&directZ){
+  const seen=new Uint8Array(list.length+1);
+  C.resolveTeamStrips(prepared.strips,dest,directZ,occupied,pick,seen);
+  stats.parallel=prepared.strips.length;stats.tiles=prepared.count;
+  for(const flag of seen)stats.visible+=flag;
+  if(shadowPower)for(const e of list)shadow(dest,e,maps,shadowPower);
+ }else for(let i=0;i<list.length;i++){
+  const e=list[i];
   if(shadowPower)shadow(dest,e,maps,shadowPower);
   if(!layout(e,i,v,k,live,memo))continue;
   const {t,x,y,x0,y0,x1,y1,ia,ib,id,ie,rx,ry,rz,base}=e;
   const left=Math.max(0,Math.floor(x0)),right=Math.min(w,Math.ceil(x1));
   const top=Math.max(0,Math.floor(y0)),bottom=Math.min(h,Math.ceil(y1));
   const src=t.alpha,fw=t.w,fh=t.h,[fx,fy]=t.feet,surface=t.surface;
-  const fog=ground<=7||!haze?0:clamp(1-Math.exp(-(ground-7)*haze*.0085),0,.87);
-  const lit=v.match===false?1:Math.max(.26+.74*p[4]/15,p[5]/15),f=(1-fog)*lit;
-  const R=fog*air[0],G=fog*air[1],B=fog*air[2];
+  const [f,R,G,B]=tone(e,v);
   let pixels=0;
   for(let j=top;j<bottom;j++){
    const dy=j+.5-y;
@@ -151,7 +234,7 @@ C.drawWorldTeams=(g,b,l,k,occupied,live)=>{
     if(src[o+3]<80)continue;
     const Z=base+(u-fx)*rx+(v-fy)*ry-surface[a]*rz;
     if(!(Z>0)||z[n]&&z[n]<=Z)continue;
-    const back=zAt(X,j);
+    const back=directZ?directZ[n]:zAt(X,j);
     if(back>0&&back+Math.max(.013,.001*Z)<Z)continue;
     const m=n*4;
     dest[m]=src[o]*f+R;dest[m+1]=src[o+1]*f+G;dest[m+2]=src[o+2]*f+B;dest[m+3]=255;
@@ -160,7 +243,7 @@ C.drawWorldTeams=(g,b,l,k,occupied,live)=>{
   }
   if(pixels)stats.visible++;
  }
- stats.tiles=memo.size;
+ if(!stats.parallel)stats.tiles=memo.size;
  g.putImageData(image,0,0);
  if(pick)b.teamHits={stats,at(x,y){
   const X=Math.floor(x*k),Y=Math.floor(y*k);

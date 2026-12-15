@@ -10,7 +10,7 @@ const colour=s=>typeof s==='string'&&/^#[\da-f]{6}$/i.test(s);
 const styles=['armor','item','left','trim','trimColor','pose','armorOnly','glint','shieldHorizontal','shield','shieldPattern','shieldInk','mirror','shieldGlint'];
 const item=k=>k==='none'||typeof k==='string'&&/^item\/[a-z\d_]{1,80}$/.test(k);
 const namedSkin=k=>typeof k==='string'&&/^[a-zA-Z\d_-]{1,64}$/.test(k)&&!k.startsWith('file-');
-const facing=['fixed','camera','path','point','actor','away','scatter'];
+const facing=['fixed','camera','path','point','actor','team','away','scatter'];
 C.teamLimit=8;
 C.castLimit=1600;
 C.teamTotal=groups=>(groups||[]).reduce((n,t)=>n+t.points.length,0);
@@ -64,8 +64,18 @@ const hash=(x,z,seed)=>{
  v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);
  return (v^(v>>>16))>>>0;
 };
+C.teamCentre=function centre(points){
+ const sum=[0,0,0];for(const p of points)for(let i=0;i<3;i++)sum[i]+=p[i];
+ return sum.map(v=>v/points.length);
+};
 C.teamTarget=(t,view)=>{
  if(t.follow==='camera')return view.cam.pos.map((v,i)=>v+view.origin[i]);
+ if(t.follow==='team'){
+  // Resolve by ID in the current shot, so a move, copy or undo never
+  // leaves a formation facing an unrelated row with the same index.
+  const other=view.teams?.find(p=>p!==t&&p.id===t.targetId&&p.dim===t.dim);
+  return other?.points.length?C.teamCentre(other.points):t.target;
+ }
  if(t.follow==='actor')return view.stage.find(p=>p.id===t.targetId&&p.dim===t.dim)?.at||t.target;
  return t.follow==='point'||t.follow==='away'?t.target:null;
 };
@@ -95,14 +105,14 @@ function blocked(v){
  }
  return mask;
 }
-C.teamTerrain=(data,height=1.84,step=1,extend=true)=>{
+C.teamTerrain=(data,height=1.84,step=1,extend=true,stands=[])=>{
  const v=data.world,avoid=blocked(v),{width:w,height:h,depth:d,cells,models,geometry}=v,[ox,oy,oz]=data.origin;
  const air=id=>!id||models?.[id]===1||models?.[id]===2||v.decals?.[id];
  const boxes=id=>models?.[id]===3||models?.[id]===4?geometry?.[id]:null;
  const underFoot=b=>b[0]<.78&&b[2]<.78&&b[3]>.22&&b[5]>.22;
  const middle=b=>b[0]<=.5&&b[2]<=.5&&b[3]>=.5&&b[5]>=.5;
  const limit=step+.001;
- function find(x,z,y){
+ function terrain(x,z,y){
   const i=x-ox,k=z-oz,j=y-oy;
   if(i<0||k<0||i>=w||k>=d)return extend&&v.plane&&!avoid[v.plane.id]&&Math.abs(v.plane.height-j)<=limit?v.plane.height+oy:null;
   const index=i+w*k,layer=w*d;
@@ -132,16 +142,56 @@ C.teamTerrain=(data,height=1.84,step=1,extend=true)=>{
   }
   return null;
  }
- return find;
+ const platforms=C.teamPlatforms(stands,C.sceneDimension(data));
+ function find(x,z,y){
+  const levels=platforms.get(key(x,z));
+  if(!levels)return terrain(x,z,y);
+  const clear=base=>!levels.some(p=>p.lo<base+height-.001&&p.hi>base+.001);
+  const i=x-ox,k=z-oz,inside=i>=0&&i<w&&k>=0&&k<d;
+  const open=base=>{
+   if(!inside)return !extend||!v.plane||base-oy>=v.plane.height-.001;
+   for(let n=Math.max(0,Math.floor(base-oy+.001));n<Math.min(h,base-oy+height-.001);n++){
+    const id=cells[i+w*(k+d*n)];
+    if(!id)continue;
+    if(avoid[id])return false;
+    if(air(id))continue;
+    const parts=boxes(id);
+    if(!parts||parts.some(q=>underFoot(q)&&n+q[1]<base-oy+height-.001&&n+q[4]>base-oy+.001))return false;
+   }
+   return true;
+  };
+  let top=terrain(x,z,y);
+  if(top!=null&&!clear(top))top=null;
+  for(const p of levels){
+   if(p.support&&Math.abs(p.hi-y)<=limit&&(top==null||p.hi>top)&&clear(p.hi)&&open(p.hi))top=p.hi;
+  }
+  return top;
+ }
+ return platforms.size?find:terrain;
 };
 const key=(x,z)=>x+','+z;
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const directions=[[1,0],[0,1],[-1,0],[0,-1]];
-// Shortest cardinal walk, with a limited margin outside the brush so
+// Try a direct stroke, then a cardinal search with a small margin so
 // close-by obstacles can be skirted. Never cross a corner diagonally.
 function walk(find,from,goal){
  const marks=new Map(),queue=[{p:from,prev:null}];
  const ax=from[0],az=from[2],bx=goal[0],bz=goal[2];
+ // Keep sparse pointer events on the drawn line. Only take a diagonal
+ // if both surrounding columns are traversable from both ends. Otherwise
+ // fall back to the obstacle search instead of cutting through a corner.
+ const dx=bx-ax,dz=bz-az,steps=Math.max(Math.abs(dx),Math.abs(dz));
+ const direct=[from];
+ for(let n=1;n<=steps&&n<=120;n++){
+  const [u,h,v]=direct.at(-1),x=Math.round(ax+n*dx/steps),z=Math.round(az+n*dz/steps),y=find(x,z,h);
+  if(y==null)break;
+  if(x!==u&&z!==v){
+   const l=find(x,v,h),r=find(u,z,h);
+   if(l==null||r==null||find(x,z,l)!==y||find(x,z,r)!==y)break;
+  }
+  direct.push([x,y,z]);
+ }
+ if(direct.length===steps+1&&Math.abs(direct.at(-1)[1]-goal[1])<.7)return direct;
  const x0=Math.min(ax,bx)-6,x1=Math.max(ax,bx)+6,z0=Math.min(az,bz)-6,z1=Math.max(az,bz)+6;
  marks.set(key(ax,az),true);
  for(let n=0;n<queue.length&&n<6000;n++){
@@ -169,7 +219,7 @@ C.planTeam=(data,t,stroke,tool,groups=[],stands=[])=>{
  const original=t.points,begin=stroke[0],end=stroke.at(-1);
  const skipped=new Set(),empty={points:original,changed:0,skipped:0};
  if(!begin||t.locked||!t.visible||t.dim!==C.sceneDimension(data))return empty;
- const find=C.teamTerrain(data,t.height,step,extend),seeds=[],visited=new Set();
+ const find=C.teamTerrain(data,t.height,step,extend,stands),seeds=[],visited=new Set();
  const other=groups.filter(g=>g.id!==t.id),budget=C.castLimit-C.teamTotal(other);
  const table=new Map();
  function reserve(x,y,z,h){
@@ -181,7 +231,7 @@ C.planTeam=(data,t,stroke,tool,groups=[],stands=[])=>{
   if(g.dim!==t.dim)continue;
   for(const p of g.points)reserve(...p.slice(0,3),g.height);
  }
- for(const p of stands)if(p.dim===t.dim)reserve(p.at[0],p.at[1]+(p.raise||0),p.at[2],p.height);
+ for(const p of stands)if(!p.cut&&p.dim===t.dim)reserve(p.at[0],p.at[1]+(p.raise||0),p.at[2],p.height);
  const points=original.slice(),origin=begin.map(Math.floor);
  let full=false;
  const stamp=(x,y,z,yaw=t.heading,aligned=false)=>{
@@ -220,7 +270,22 @@ C.planTeam=(data,t,stroke,tool,groups=[],stands=[])=>{
  if(mode==='erase'){
   // Restrict the eraser to the same floor near the hit. An overhead
   // bridge must not lose its team when a tunnel is being edited.
-  const kept=original.filter(p=>!stroke.some(q=>dist(p,[Math.floor(q[0])+.5,q[1],Math.floor(q[2])+.5])<=radius+.15&&Math.abs(p[1]-q[1])<=Math.max(.6,Math.min(1.4,radius))));
+  const samples=[];
+  for(const v of stroke.slice(0,300)){
+   const point=cell(v),from=samples.at(-1);
+   if(from){
+    const d=Math.max(Math.abs(point[0]-from[0]),Math.abs(point[2]-from[2]));
+    if(d<=96&&Math.abs(point[1]-from[1])<=Math.max(.6,d*step)){
+     for(let i=1;i<d;i++)samples.push(point.map((n,j)=>{
+      const q=from[j]+i*(n-from[j])/d;return j===1?q:Math.round(q);
+     }));
+    }
+   }
+   samples.push(point);
+  }
+  const size=radius+.15,band=Math.max(.6,Math.min(1.4,radius));
+  const kept=original.filter(p=>!samples.some(q=>Math.abs(p[1]-q[1])<=band&&
+   (p[0]-q[0]-.5)**2+(p[2]-q[2]-.5)**2<=size*size));
   return {points:kept,changed:original.length-kept.length,skipped:0};
  }
  if(mode==='rows'){

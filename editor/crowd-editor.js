@@ -39,10 +39,7 @@ function saved(){
  }catch{}
  return [];
 }
-function centre(points){
- const sum=[0,0,0];for(const p of points)for(let i=0;i<3;i++)sum[i]+=p[i];
- return sum.map(v=>v/points.length);
-}
+const centre=C.teamCentre;
 const colour={diamond:'#55e2ef',netherite:'#b8a3de',leather:'#db9962',gold:'#ffe587',copper:'#f28c5f',none:'#90ecc3'};
 C.setupTeamStudio=(d,api)=>{
  const {view,shelf,markers,track,on,coords,controls,draw,refresh,status,dim,leave,selectActor}=api;
@@ -50,7 +47,7 @@ C.setupTeamStudio=(d,api)=>{
  const isOpen=()=>api.category()==='team',active=()=>isOpen()&&d.pane==='stage';
  const tool={mode:'brush',radius:1,spacing:1,lanes:1,density:100,step:1};
  let selected='',pending=null,stroke=null,hover=null,schedule=0,section='',back=null,prevHint='',loadSeq=0;
- const cur=()=>d.teams.find(t=>t.id===selected)||pending;
+ const cur=()=>d.teams.find(t=>t.id===selected)||(pending?.id===selected?pending:null);
  const current=()=>{
   let t=cur();
   if(!t){
@@ -60,6 +57,10 @@ C.setupTeamStudio=(d,api)=>{
   return t;
  };
  const inScene=t=>d.teams.includes(t);
+ const rivals=t=>d.teams.filter(u=>u!==t&&u.dim===t.dim&&u.points.length);
+ const aimAt=(t,u)=>{
+  t.follow='team';t.targetId=u?.id||'';t.target=u?centre(u.points):null;
+ };
  const hint=()=>tools[tool.mode][1];
  const panel=(name,title,body)=>`<details data-team-panel="${name}" ${section===name?'open':''}><summary>${title}</summary>${body}</details>`;
  const present=(t,now=true)=>{
@@ -67,8 +68,9 @@ C.setupTeamStudio=(d,api)=>{
   if(now){controls();draw();api.showTrack();d.history?.flush()}
   view.focus({preventScroll:true});
  };
- function selectId(id){
-  pending=null;selected=id||'';hover=null;section='';tool.mode='brush';
+ function selectId(id,keepDraft=false){
+  if(!keepDraft||pending?.dim!==dim()||d.teams.length>=C.teamLimit)pending=null;
+  selected=id||'';hover=null;section='';tool.mode='brush';
   current();lens.closest('.space-inspector').scrollTop=0;
  }
  function resetMode(){
@@ -78,6 +80,10 @@ C.setupTeamStudio=(d,api)=>{
  }
  function create(){
   if(d.teams.length>=C.teamLimit){status('已有 '+C.teamLimit+' 支队伍，可以先移除空队');return}
+  if(pending){
+   selectId(pending.id,true);
+   status('已选中待绘制的队伍，在地面按住左键绘制');return;
+  }
   pending=C.worldTeam(dim(),d.teams.length);selected=pending.id;
   tool.mode='brush';section='';status('在地面画出新队伍，松开鼠标完成');
  }
@@ -86,9 +92,9 @@ C.setupTeamStudio=(d,api)=>{
   search.hidden=mod.hidden=true;
   const rows=[...d.teams,...pending?[pending]:[]];
   shelf.innerHTML=`<div class="team-shelf">
-   <div class="team-top"><b>队伍</b>${action('new','新建','',rows.length>=C.teamLimit,icon('plus'))}</div>
+   <div class="team-top"><b>队伍</b>${action('new',pending?'待绘制':'新建','',pending?t===pending:rows.length>=C.teamLimit,icon('plus'))}</div>
    <div class="team-list">${rows.map(u=>`<div class="team-row" data-team-id="${esc(u.id)}" aria-current="${u===t}">
-    <button type="button" data-team-action="switch"><i style="background:${colour[u.armor]||'#aabeda'}"></i><span class="cut">${esc(u.name)}</span><small>${u.points.length} 人</small></button>
+    <button type="button" data-team-action="switch"><i style="background:${colour[u.armor]||'#aabeda'}"></i><span class="cut">${esc(u.name)}</span><small>${u===pending?'待绘制':u.points.length+' 人'}</small></button>
     <button data-team-action="hide" title="${u.visible?'隐藏':'显示'}队伍" aria-label="${u.visible?'隐藏':'显示'}队伍" aria-pressed="${!u.visible}">${icon(u.visible?'eye':'hide')}</button>
     <button data-team-action="lock" title="${u.locked?'解锁':'锁定'}队伍" aria-label="${u.locked?'解锁':'锁定'}队伍" aria-pressed="${u.locked}">${icon(u.locked?'lock':'unlock')}</button>
    </div>`).join('')}</div>
@@ -111,8 +117,12 @@ C.setupTeamStudio=(d,api)=>{
   const pool=Object.fromEntries(C.skinStyles.map(p=>[p.id,p.name]));
   const gear=Object.fromEntries([...new Set(['none',t.item,t.left,...C.defaultItems.map(s=>'item/'+s)])].map(k=>[k,k==='none'?'空手':C.resourceName(k)]));
   const looks=saved(),disabled=t.locked||!t.visible||t.dim!==dim();
-  const aim=select('朝向','follow',{camera:'跟随镜头',fixed:'统一方向',path:'沿路线 / 向圆心',point:'朝向指定点',away:'背对指定点',...(Object.keys(roles).length||t.follow==='actor'?{actor:'跟随角色'}:{}),scatter:'随机朝向'},t.follow);
-  const mode=(k,text)=>`<button type="button" data-team-mode="${k}" aria-pressed="${tool.mode===k}" ${!count&&k!=='point'||k==='copy'&&d.teams.length>=C.teamLimit?'disabled':''}>${text}</button>`;
+  const others=rivals(t),rival=others.find(u=>u.id===t.targetId);
+  const options=Object.fromEntries(others.map(u=>[u.id,u.name+(u.visible?'':'（隐藏）')]));
+  if(!rival)options['']='选择队伍';
+  const mutual=rival?.follow==='team'&&rival.targetId===t.id;
+  const aim=select('朝向','follow',{camera:'跟随镜头',fixed:'统一方向',path:'沿路线 / 向圆心',point:'朝向指定点',away:'背对指定点',...(Object.keys(roles).length||t.follow==='actor'?{actor:'跟随角色'}:{}),...(others.length||t.follow==='team'?{team:'面向另一队'}:{}),scatter:'随机朝向'},t.follow);
+  const mode=(k,text)=>`<button type="button" data-team-mode="${k}" aria-pressed="${tool.mode===k}" ${!count&&k!=='point'||k==='copy'&&d.teams.length+(pending?1:0)>=C.teamLimit?'disabled':''}>${text}</button>`;
   lens.innerHTML=`<section class="stand-pane team-inspector">
    <div class="team-top"><b>人群布景</b><small id="team-count">${count} 人</small></div>
    <div class="team-note" ${!disabled?'hidden':''}>${t.locked?'队伍已锁定，先解锁再编辑。':t.dim!==dim()?'队伍在另一个维度。':'队伍已隐藏，显示后可以编辑。'}</div>
@@ -121,6 +131,8 @@ C.setupTeamStudio=(d,api)=>{
    <div class="team-line">${mode('move','移动整队')}${mode('copy','复制整队')}${mode('pick','独立成角色')}</div>
    ${aim}
    ${t.follow==='actor'?select('角色','targetId',Object.keys(roles).length?roles:{'':'先放置角色'},t.targetId):''}
+   ${t.follow==='team'?select('目标队伍','targetId',options,rival?.id||'')+
+    `<div class="team-line">${action('face-both',mutual?'两队已相向':rival?.locked?'目标队伍已锁定':'让两队互相面向','',mutual||!count||!rival||rival.locked||!rival.visible)}</div>`:''}
    ${t.follow==='fixed'?slider('角度','heading',0,360,t.heading,'°'):''}
    ${['point','away'].includes(t.follow)?`<div class="team-line">${mode('point',t.target?'重选落点':'在地面选点')}<small>${t.target?t.target.map(x=>+x.toFixed(1)).join(' / '):'点击地面'}</small></div>`:''}
    ${select('动作','pose',poses,t.pose)}
@@ -136,7 +148,7 @@ C.setupTeamStudio=(d,api)=>{
    ${panel('saved','阵容预设',`<div class="team-line">${action('save','保存当前阵容')}${action('from2d','套用 2D 人群外观')}</div><small>只保存外观和动作，站位按新地形绘制。</small>`+
     looks.map((p,i)=>`<div class="team-line" data-team-preset="${i}">${action('load',esc(p.name))}${action('forget','移除')}</div>`).join(''))}
    </fieldset>
-   <div class="team-line">${action('clear','清空站位','',disabled||!count)}${action('delete','移除队伍','team-danger',t.locked||!inScene(t))}</div>
+   <div class="team-line">${action('clear','清空站位','',disabled||!count)}${action('delete',t===pending?'取消新队伍':'移除队伍','team-danger',t.locked||!inScene(t)&&!d.teams.length)}</div>
   </section>`;
   $('space-current').innerHTML='<b>地形吸附</b>　跳过水面、障碍和头顶空间不足的位置。<br>右键转镜头 · Esc 返回选择';
   for(const el of lens.querySelectorAll('[data-team-panel]'))el.ontoggle=()=>{
@@ -181,8 +193,16 @@ C.setupTeamStudio=(d,api)=>{
   }).catch(A.warn);
  }
  function remove(){
-  const t=cur();if(!t||!inScene(t)||t.locked||stroke)return;
-  d.history.flush();d.teams=d.teams.filter(q=>q!==t);selectId();
+  const t=cur();if(!t||t.locked||stroke)return;
+  if(t===pending){selectId();controls();api.showTrack();status('已取消新队伍');return}
+  if(!inScene(t))return;
+  d.history.flush();
+  // Keep the last point when a target is removed.
+  for(const u of d.teams)if(u.follow==='team'&&u.targetId===t.id){
+   if(t.points.length)u.target=centre(t.points);
+   u.targetId='';u.follow='point';
+  }
+  d.teams=d.teams.filter(q=>q!==t);selectId(d.teams[0]?.id||pending?.id,true);
   present(current());status('已移除队伍 · Ctrl+Z 撤销');
  }
  function click(e){
@@ -191,16 +211,21 @@ C.setupTeamStudio=(d,api)=>{
   if(!k&&!mode)return;
   if(mode){chooseMode(mode);return}
   const id=el.closest('[data-team-id]')?.dataset.teamId;
-  const t=id&&id!==pending?.id?d.teams.find(g=>g.id===id):current();
+  const t=!id?current():id===pending?.id?pending:d.teams.find(g=>g.id===id);
   if(!t)return;
   d.nav.release();d.history.flush();d.pane='stage';
-  if(k==='switch'){if(id!==selected)selectId(id);controls();api.showTrack();return}
+  if(k==='switch'){if(id!==selected)selectId(id,true);controls();api.showTrack();return}
   if(k==='overview'){overview();return}
   if(k==='new'){create();controls();api.showTrack();return}
   if(k==='delete'){remove();return}
   if(k==='hide')t.visible=!t.visible;
   else if(k==='lock')t.locked=!t.locked;
   else if(t.locked)return;
+  else if(k==='face-both'){
+   const u=rivals(t).find(p=>p.id===t.targetId);
+   if(!u||!u.visible||u.locked||!t.points.length)return;
+   aimAt(u,t);status('两队会随对方的位置转向 · Ctrl+Z 撤销');
+  }
   else if(k==='seed')t.seed=(t.seed+7919)%99991;
   else if(k==='clear'){t.points=[];tool.mode='brush'}
   else if(k==='from2d'){updateLook(t,d.draft.army);return}
@@ -239,6 +264,9 @@ C.setupTeamStudio=(d,api)=>{
   else if(Object.hasOwn(t,k))t[k]=v;
   if(k==='armor'&&v==='none')t.armorOnly=false;
   if(k==='follow'){
+   if(v==='team'){
+    const other=rivals(t);aimAt(t,other.find(u=>u.visible)||other[0]);
+   }
    if(v==='actor'){
     t.targetId=d.stands.find(p=>p.dim===dim()&&d.draft.actors.some(a=>a.id===p.id))?.id||'';
     t.target=d.stands.find(p=>p.id===t.targetId)?.at.slice()||null;
@@ -246,7 +274,10 @@ C.setupTeamStudio=(d,api)=>{
    if(['point','away'].includes(v)){tool.mode='point';status(tools.point[1])}
    else if(tool.mode==='point')tool.mode='brush';
   }
-  if(k==='targetId')t.target=d.stands.find(p=>p.id===v)?.at.slice()||null;
+  if(k==='targetId'){
+   if(t.follow==='team')aimAt(t,rivals(t).find(u=>u.id===v));
+   else t.target=d.stands.find(p=>p.id===v)?.at.slice()||null;
+  }
   if(e.type==='input'){api.live();return}
   const scroll=lens.closest('.space-inspector'),st=scroll.scrollTop,sy=lens.querySelector('.team-skins')?.scrollTop;
   controls();draw();api.showTrack();d.history.flush();
@@ -255,7 +286,7 @@ C.setupTeamStudio=(d,api)=>{
  for(const el of [shelf,lens])for(const key of ['input','change'])on(el,key,settings);
  function promote(t,index){
   if(d.stands.length>=32||d.draft.actors.length>=32){status('角色和物体已达上限，先移除一项');return}
-  const p=t.points[index],v={cam:d.frame.cam,origin:d.data.origin,stage:d.stands};
+  const p=t.points[index],v={cam:d.frame.cam,origin:d.data.origin,stage:d.stands,teams:d.teams};
   const style=C.memberLook(t,p,C.teamTarget(t,v)),a=C.memberActor(t,p,v,0,v.cam.pitch);
   a.name=t.name+' · 队员';a.id='actor-'+C.uid();
   delete a.unit;delete a.unitDye;delete a.castUnit;
@@ -266,17 +297,17 @@ C.setupTeamStudio=(d,api)=>{
  }
  function relocate(t,hit,copy){
   if(!t.points.length)return;
-  if(copy&&(d.teams.length>=C.teamLimit||C.teamTotal(d.teams)+t.points.length>C.castLimit)){
+  if(copy&&(d.teams.length+(pending?1:0)>=C.teamLimit||C.teamTotal(d.teams)+t.points.length>C.castLimit)){
    status('队伍或总人数已达上限');return;
   }
   const c=centre(t.points),delta=hit.map((v,i)=>i===1?v-c[i]:Math.round(v-c[i]));
-  const find=C.teamTerrain(d.data,t.height,Math.max(1,tool.step),d.frame.cam.extend!==false),taken=new Map();
+  const find=C.teamTerrain(d.data,t.height,tool.step,d.frame.cam.extend!==false,d.stands),taken=new Map();
   function reserve(p,height){
    const key=Math.floor(p[0])+','+Math.floor(p[2]);if(!taken.has(key))taken.set(key,[]);
    taken.get(key).push([p[1],height]);
   }
   for(const q of d.teams)if(q.dim===t.dim&&(copy||t!==q))for(const p of q.points)reserve(p,q.height);
-  for(const p of d.stands)if(p.dim===t.dim)reserve([p.at[0],p.at[1]+(p.raise||0),p.at[2]],p.height);
+  for(const p of d.stands)if(!p.cut&&p.dim===t.dim)reserve([p.at[0],p.at[1]+(p.raise||0),p.at[2]],p.height);
   const dst=[];
   for(const p of t.points){
    const x=p[0]+delta[0],z=p[2]+delta[2],a=Math.floor(x),b=Math.floor(z),h=find(a,b,p[1]+delta[1]);
@@ -287,7 +318,7 @@ C.setupTeamStudio=(d,api)=>{
   }
   if(copy){
    t={...structuredClone(t),id:'team-'+C.uid(),name:t.name.slice(0,24)+' 副本'};
-   d.teams.push(t);selectId(t.id);
+   d.teams.push(t);selectId(t.id,true);
   }
   t.points=dst;tool.mode='brush';present(t);status(copy?'已复制整队':'已按照地形重新站位');
  }
@@ -298,7 +329,7 @@ C.setupTeamStudio=(d,api)=>{
    if(hit?.id===t.id)return t.points[hit.index]?.slice(0,3)||null;
   }
   const {pic,cam}=d.frame;
-  return C.sceneSupport(pic,cam,d.data,...xy,mode==='point'?.1:t.height)?.at||null;
+  return C.teamSurface(pic,cam,d.data,...xy,d.stands,mode==='point'?.1:t.height);
  }
  function append(hit){
   if(!stroke||!hit)return;
@@ -321,7 +352,7 @@ C.setupTeamStudio=(d,api)=>{
   $('space-instruction').textContent=tools[tool.mode][0]+' · Esc 返回选择';
   const cam=d.frame?.cam;if(!cam)return;
   const project=p=>C.projectPoint(cam,p.slice(0,3).map((v,i)=>v-d.data.origin[i]));
-  const t=current(),target=C.teamTarget(t,{stage:d.stands,origin:d.data.origin,cam}),mode=stroke?.mode||tool.mode;
+  const t=current(),target=C.teamTarget(t,{stage:d.stands,teams:d.teams,origin:d.data.origin,cam}),mode=stroke?.mode||tool.mode;
   let html='';
   const color=mode==='erase'?'#ff8e88':'#7bffe4';
   function dot(p,r=4){

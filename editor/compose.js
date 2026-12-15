@@ -307,13 +307,16 @@ function clarify(ctx,detail,k){
  }
  ctx.putImageData(frame,0,0);
 }
+function directFrame(g,bg,b){
+ return b.inMotion&&b.liveDepth===bg&&g.canvas.width===bg.width&&g.canvas.height===bg.height&&
+  b.zoom===100&&!b.dx&&!b.dy&&!b.blur&&!b.detail&&!b.night&&!b.snow&&b.brightness===100&&b.saturation===100;
+}
 function drawPhoto(g,bg,b,k){
  if(!bg){g.fillStyle='#282d36';g.fillRect(0,0,1280,720);return}
  // A live terrain frame is already projected for this exact viewport.
  // Place its pixels once. Avoid flattening it as a resampled photograph
  // and evicting the 2D background from recentPhoto on every camera turn.
- if(b.inMotion&&b.liveDepth===bg&&g.canvas.width===bg.width&&g.canvas.height===bg.height&&
-    b.zoom===100&&!b.dx&&!b.dy&&!b.blur&&!b.detail&&!b.night&&!b.snow&&b.brightness===100&&b.saturation===100){
+ if(directFrame(g,bg,b)){
   if(bg.framePixels)g.putImageData(bg.framePixels,0,0);
   else{g.save();g.resetTransform();g.drawImage(bg,0,0);g.restore()}
   return;
@@ -422,16 +425,19 @@ C.presentView=(view,joined,live)=>{
   const w=Math.min(224,joined.width),h=Math.round(w*joined.height/joined.width);
   const m=view.brightPreview??=C.canvas(w,h),small=view.liveMini??=C.canvas(w,h);
   if(small.width!==w||small.height!==h){small.width=w;small.height=h}
-  small.getContext('2d').drawImage(joined,0,0,w,h);
+  // The source is already on the CPU. Downscale there to avoid a
+  // full-resolution GPU upload followed by a blocking readback for bloom.
+  const down=small.getContext('2d',{willReadFrequently:true});
+  down.imageSmoothingEnabled=false;down.drawImage(joined,0,0,w,h);
   if(m.width!==w||m.height!==h){m.width=w;m.height=h}
-  const ctx=m.getContext('2d');
+  const ctx=m.getContext('2d',{willReadFrequently:true});
   ctx.save();ctx.clearRect(0,0,w,h);
   ctx.filter='contrast(185%) brightness(75%) blur('+(w*14/1280)+'px)';
   ctx.drawImage(small,0,0);ctx.restore();
   g.save();g.globalCompositeOperation='screen';g.globalAlpha=l.bloom/135;
   g.drawImage(m,0,0,joined.width,joined.height);g.restore();
  }
- view.getContext('2d').drawImage(joined,0,0);
+ if(view!==joined)view.getContext('2d').drawImage(joined,0,0);
 };
 C.gradeCover=(g,width,height,l,live=false)=>{
  const pixels=g.getImageData(0,0,width,height),p=pixels.data;
@@ -548,7 +554,16 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
  let focus=!solo&&C.focusPlan(b.view,state.look);
  const teams=!solo&&b.view?.teams?.some(t=>t.visible&&t.points.length&&t.dim===b.view.dimension);
- const occupied=teams||spatial>1||spatial&&focus?.amount?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
+ let occupied=null;
+ if(teams||spatial>1||spatial&&focus?.amount){
+  // The next live frame supersedes the old one synchronously. Recycle
+  // depth buffers only here, never across exports or async 2D renders.
+  const count=width*h,reuse=b.inMotion?canvas.liveBuffers:null;
+  const buffers=reuse?.z.length===count?reuse:{owner:new Uint8Array(count),z:new Float32Array(count)};
+  if(reuse===buffers){buffers.z.fill(0);buffers.owner.fill(0)}
+  if(b.inMotion)canvas.liveBuffers=buffers;
+  occupied={index:0,lastBlock:0,k,w:width,h,...buffers};
+ }
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
  function finishDepth(){
@@ -563,9 +578,13 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
   }finally{if(clip)g.restore()}
  }
- g.save();g.clearRect(0,0,width,h);g.scale(k,k);
+ // When the crowd is the first layer over the live GPU terrain,
+ // composite a copy of its pixels instead of a put/get round trip.
+ const sharedPixels=teams&&bg?.framePixels&&directFrame(g,bg,b)&&!state.duel?.enabled&&
+  !state.army.show&&!l.upperFade&&!state.fx.length&&!labels.length?bg.framePixels:null;
+ g.save();if(!sharedPixels)g.clearRect(0,0,width,h);g.scale(k,k);
  if(!solo){
-  drawPhoto(g,bg,b,k);
+  if(!sharedPixels)drawPhoto(g,bg,b,k);
   if(state.duel?.enabled)C.drawDuel(g,state.duel,k,!!bg);
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
@@ -626,7 +645,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    }
   }
  }
- if(teams)C.drawWorldTeams(g,b,l,k,occupied,interactive);
+ if(teams)C.drawWorldTeams(g,b,l,k,occupied,interactive,sharedPixels);
  let lineDrawn=false;
  for(const job of jobs){
   const {a}=job,side=job.over?null:job.side;

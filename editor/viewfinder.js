@@ -361,8 +361,11 @@ function renderPeople(d,live=false,primed=null){
  if(d.peopleRAF){cancelAnimationFrame(d.peopleRAF);d.peopleRAF=0}
  if(!live)clearTimeout(d.peopleTimer);
  const {pic,cam,light,lamp}=d.frame;
- const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live,primed);
- C.presentView($('worldview'),joined,live);
+ const view=$('worldview');
+ // Compose a moving frame on the actual viewport. Keep the terrain
+ // canvas pristine for picking, and offscreen captures independent.
+ const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live,primed,view);
+ C.presentView(view,joined,live);
  d.staging.paint();C.focusIndicator(d);d.cameras?.paint(live);
 }
 function motion(d){
