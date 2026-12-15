@@ -18,6 +18,8 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    const expected=pixels(source);
    await W.apply(payload);
    const actual=pixels(A.s);let changes=0,delta=0;
+   const order=s=>s.actors.map(a=>[a.id,a.layer2d||'auto']);
+   if(JSON.stringify(order(A.s))!==JSON.stringify(order(source)))throw Error('Changed 2D order on '+id);
    for(let i=0;i<actual.length;i++)if(expected[i]!==actual[i]){
     changes++;delta=Math.max(delta,Math.abs(expected[i]-actual[i]));
    }

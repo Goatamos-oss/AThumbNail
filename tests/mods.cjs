@@ -52,19 +52,25 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal(facts.sign,2);assert.deepEqual(facts.atlas,[[205,16,15],[0,170,85]]);
  await p.evaluate(()=>A.openMod(fixture));await p.waitForSelector('#mod-add:enabled');
  await shot(p,'mod-controls');await p.click('#mod-add');
+ await p.waitForFunction(()=>A.s.labels.at(-1)?.id==='atlas-model');
  assert.equal(await p.evaluate(()=>A.s.labels.at(-1).id),'atlas-model');
  const press=key=>p.locator('[data-action="'+key+'"]:visible').first().click();
  await p.evaluate(()=>A.run('mod-library'));await p.fill('#mod-search','测试柱');
  await p.click('[data-model="model/sample/block/pillar"]');await p.selectOption('#mod-use','right');await p.click('#mod-add:enabled');
+ // Registering the atlas awaits image decoding. A click can finish while
+ // the dialog is still open. Read the saved project only after equip.
+ await p.waitForFunction(()=>A.actor().right?.startsWith('file-')&&A.actor().hands.right.cuboids);
  const project=await p.evaluate(async()=>{
-  const s=A.s,a=A.actor(),data=C.serialise(s,true);
+  const s=A.s,a=A.actor(),data=structuredClone(C.serialise(s,true));
   const restored=await C.restore(data);C.validateScene(restored);await C.prepareActors(restored);
   const layer=restored.labels.at(-1),bitmap=C.atlasImage(layer,164);
   const visible=C.readPixels(bitmap).p.some((q,i)=>i%4===3&&q>90);
-  const status={visible,private:!/CLASS_MARKER|demo\.jar|sample:block/.test(JSON.stringify(data)),hand:a.hands.right.cuboids?.blocks.length,files:Object.keys(data.files).length};
+  const actor=restored.actors.find(v=>v.id===a.id);
+  const restoredBoth=layer.file!==actor.right&&C.images.has(layer.file)&&C.images.has(actor.right);
+  const status={visible,restoredBoth,private:!/CLASS_MARKER|demo\.jar|sample:block/.test(JSON.stringify(data)),hand:actor.hands.right.cuboids?.blocks.length,files:Object.keys(data.files).length};
   C.releaseDetached(restored);return status;
  });
- assert.ok(project.visible&&project.private);assert.equal(project.hand,1);assert.equal(project.files,2);
+ assert.ok(project.visible&&project.private&&project.restoredBoth);assert.equal(project.hand,1);assert.equal(project.files,2);
  await p.evaluate(()=>A.run('mod-library'));await p.click('[data-model="model/sample/block/empty"]');
  await p.waitForSelector('#mod-info.error');assert.ok(await p.isDisabled('#mod-add'));
  await p.click('[data-model="model/sample/block/unresolved"]');await p.waitForSelector('#mod-info.error');
