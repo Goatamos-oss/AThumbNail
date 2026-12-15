@@ -11,6 +11,11 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await shot(p,'action-panel');await p.click('#properties [data-action=mirror]');
  assert.equal(await count(),1);await group('动作');assert.equal(await count(),0);
  await p.click('#track [data-val=actor2]');await p.click('#track [data-val=hero]');assert.equal(await count(),0);
+ await group('站脚与遮挡');
+ const layer=p.locator('#properties [data-field="a.layer2d"]');
+ assert.equal(await layer.inputValue(),'auto');await layer.selectOption('front');
+ assert.equal(await p.evaluate(()=>A.actor().layer2d),'front');await layer.selectOption('auto');
+ assert.equal(await p.evaluate(()=>A.actor().layer2d),'auto');await group('站脚与遮挡');
  await act('action');assert.equal(await count(),1);
  await act('gear');await shot(p,'new-gear');assert.equal(await count(),1);
  await act('look');assert.equal(await count(),1);await group('主光位置');assert.equal(await count(),1);

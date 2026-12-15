@@ -136,7 +136,7 @@ C.ledgeAt=(plate,a,sprite)=>{
 // new ledge can also silently move a head-bound nameplate. Explicit snapping
 // releases the corresponding foot lock.
 function standingOn(box,a){
- if(!box.platform||C.maskedAt(box.mask,a.x,a.y))return false;
+ if(!box.platform||!a.sceneLens&&a.layer2d==='under'||C.maskedAt(box.mask,a.x,a.y))return false;
  return C.pointInPolygon(box.top,a.x,a.y)||Math.hypot(a.x-box.stand[0],a.y-box.stand[1])<.5;
 }
 C.keepFeet=(state,frame)=>{
@@ -504,6 +504,14 @@ function motionTrail(g,sprite,a,x,y,scale,fast){
  g.drawImage(entry.img,x+entry.dx*sc,y+entry.dy*sc,entry.w*sc,entry.h*sc);
  g.restore();
 }
+// Each 2D band still follows the foot line. Subjects attached to a 3D
+// camera always use scene depth, even after switching layouts.
+const layerRank=a=>a.layer2d==='under'?-2:a.layer2d==='back'?-1:a.layer2d==='front'?1:0;
+C.actorDrawOrder=(a,b)=>{
+ if(a.sceneLens&&b.sceneLens)return !!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward;
+ if(a.sceneLens||b.sceneLens)return a.sceneLens?-1:1;
+ return layerRank(a)-layerRank(b)||a.y-b.y;
+};
 // During a gesture the main light and hero update immediately. A dense
 // formation can reuse its last frame until release. Full renders always
 // request the exact current light and size.
@@ -513,7 +521,7 @@ let lastFormation=null;
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const jobs=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
-  .sort((a,b)=>a.sceneLens&&b.sceneLens?(!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward):a.sceneLens?-1:b.sceneLens?1:a.y-b.y).map(a=>{
+  .sort(C.actorDrawOrder).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
   // blurring the source texture. Keep full-size frames and drag previews
@@ -549,6 +557,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=C.lookLight(state),light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const sorted=jobs.map(job=>job.a);
+ const underPlatform=a=>!a.sceneLens&&a.layer2d==='under';
+ const lastUnder=sorted.findLast(underPlatform);
  const labels=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
  const receivers=new Set(sorted.filter(a=>a.stageBlock).map(a=>a.id));
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
@@ -629,9 +639,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     // From below, the front of the block covers part of the feet. Draw
     // it once, after its last supported figure, so transparency, masks
     // and pointer picking all agree and closer bystanders stay in front.
-    if(d.tilt<=0){
+    if(d.tilt<=0||lastUnder){
      const shape={...C.platformLayout(d,origin),platform:true,mask:d.mask};
-     const last=sorted.findLast(a=>standingOn(shape,a));
+     const last=d.tilt<=0?sorted.findLast(a=>underPlatform(a)||standingOn(shape,a)):lastUnder;
      if(last){
       if(!foreground.has(last))foreground.set(last,[]);
       foreground.get(last).push([d,origin,k,lighting]);
@@ -653,7 +663,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   if(focus&&!a.sceneLens)finishDepth();
   let sprite=yield job;
   const kept=b.keptFeet?.[a.id];
-  const support=platforms.findLast(p=>standingOn(p,a));
+  const support=!underPlatform(a)&&platforms.findLast(p=>standingOn(p,a));
   const edge=!solo&&!support&&kept==null?C.ledgeAt(plate,a,sprite):null;
   const drop=kept??edge?.drop??0;
   const scale=sprite.sc*32/a.size;

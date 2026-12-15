@@ -478,6 +478,7 @@ A.objectPanel=()=>{
    slide('人物高度','a.size',55,1550)+slide('头部大小 (%)','a.headScale',60,180)+slide('水平位置','a.x',-480,1760)+slide('脚底高度坐标','a.y',-200,1600)+
    slide('画布旋转 (°)','a.rotation',-180,180)+textField('名称','a.name',24),false,'move');
   html+=details('站脚与遮挡',
+   (C.placedStand(s.background,a)?'':select('前后层级','a.layer2d',{auto:'自动 · 按脚底排序',front:'人物前排',back:'人物后排',under:'站脚平台后方'},'auto'))+
    (support?btn('select','调整站脚平台','box',support.uid,'wide'):btn('label','添加站脚平台','box','platform','wide'))+
    line(btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'),btn('advanced','钢笔蒙版','pen'))+A.maskPanel(a,true),false,'layers');
   html+=outlinePanel(a);

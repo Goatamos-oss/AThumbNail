@@ -128,6 +128,60 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    expect(s.labels.filter(d=>d.id==='hardcore').length===3,'T007 three hardcore hearts');
    pin(f,'left',999,351);pin(f,'leftTip',1180,460);pin(fallen,'head',274,427);
   }
+  {
+   for(const [id,index,side,x,y,u,v] of [
+    ['P003',0,'right',366,534,430,371],['W025',1,'right',742,248,647,184],
+    ['W028',0,'right',257,453,419,451],['W044',0,'left',918,588,842,561],
+    ['P048',0,'right',325,416,184,111],['P010',0,'right',455,381,453,519],
+    ['T012',0,'right',455,272,521,16],['J010',0,'right',606,393,914,222],
+    ['MP011',1,'right',939,483,482,93]
+   ]){
+    const s=await scene(id),actor=s.actors[index];
+    pin(actor,side,x,y);pin(actor,side+'Tip',u,v);
+    if(id==='T012')expect(s.labels.some(d=>d.icon==='hardcore'&&d.rows===2),'T012 two rows of hardcore hearts');
+    if(id==='J010')expect(s.labels.some(d=>d.icon==='gold_hardcore'),'J010 golden hardcore hearts');
+   }
+  }
+  {
+   const s=await scene('TB002'),hero=s.actors[0];
+   const under=s.actors.filter(v=>v.layer2d==='under').map(v=>v.id);
+   const jobs=C.coverJobs(s).map(j=>j.a.id);
+   expect(under.length===10&&jobs.indexOf(hero.id)===10&&jobs.slice(0,10).every(id=>under.includes(id)),'TB002 podium and spectators');
+   pin(hero,'right',462,339);pin(hero,'rightTip',342,428);
+   const layers=C.drawCover(C.canvas(480,270),s,null,480).boxes.map(q=>q.uid);
+   expect(layers.indexOf(s.labels[0].uid)===under.length&&layers[under.length+1]===hero.id,'TB002 platform occlusion and picking');
+   const data=structuredClone(C.serialise(s,true));data.project.actors[1].layer2d='far';
+   let accepted=false;try{await C.restore(data);accepted=true}catch{}
+   expect(!accepted,'unknown 2D layer');
+   const placed={sceneLens:{forward:38},layer2d:'front'},near={sceneLens:{forward:1},layer2d:'under'};
+   expect(C.actorDrawOrder(placed,near)<0&&C.actorDrawOrder(near,placed)>0,'3D lens takes priority');
+  }
+  {
+   const s=await scene('T001'),hero=s.actors[0];
+   expect(C.coverJobs(s).at(-1).a.id===hero.id,'T001 center figure in front');
+   pin(hero,'left',820,402);pin(hero,'leftTip',482,460);
+  }
+  {
+   const s=await scene('S034');
+   expect(s.labels[0].inventory==='vault'&&s.labels[0].cols===10,'S034 inventory layout');
+  }
+  for(const [id,side,x,y] of [['T024','rightTip',342,401],['AC003','head',653,84],['MP032','leftTip',239,577],['T085','rightTip',411,497],['T094','rightTip',80,494],['T074','head',649,20]]){
+   const s=await scene(id);pin(s.actors[0],side,x,y);
+  }
+  {
+   const s=await scene('F047'),[hero,...ranks]=s.actors;
+   expect(ranks.length===24&&ranks.every(a=>a.armorOnly&&a.yaw===ranks[0].yaw),'F047 uniform direction, invisible squad');
+   expect(!hero.armorOnly&&hero.left==='item/shield'&&hero.shieldPattern==='vanilla'&&hero.hands.left.brace,'F047 unmarked braced shield');
+  }
+  {
+   const s=await scene('P001'),[a,b]=s.actors,army=C.formation(s.army);
+   expect(a.yaw>45&&a.yaw<110&&b.yaw>250&&b.yaw<315,'P001 opposing players');
+   expect(s.army.shape==='clash'&&new Set(army.map(v=>v.side)).size===2&&
+    army.every(v=>v.side<0?v.direction>0&&v.direction<130:v.direction>230&&v.direction<360),'P001 two opposing sides');
+  }
+  // Catch migrations affecting any of the remaining templates as well.
+  for(const {id} of C.templateOptions)if(!checked.includes(id))await scene(id);
+  expect(checked.length===C.templateOptions.length,'all editable templates checked');
   return {checked,errors};
  });
  assert.deepEqual(result.errors,[]);

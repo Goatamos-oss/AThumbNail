@@ -53,7 +53,7 @@ C.exportCanvas=(state,bg,width,part='cover',paint)=>{
  }else if(part==='people'){
   const s={...state,labels:[],fx:[],army:{...state.army,show:false},light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
   const g=canvas.getContext('2d');
-  for(const a of [...s.actors].filter(a=>a.visible).sort((a,b)=>a.y-b.y)){
+  for(const a of [...s.actors].filter(a=>a.visible).sort(C.actorDrawOrder)){
    const solo=C.canvas(width,canvas.height);
    C.drawCover(solo,s,bg,width,a.id,false,paint);g.drawImage(solo,0,0);
   }
@@ -172,6 +172,7 @@ function validate(s){
   if(a.eyeGlow!=null)check(range(a.eyeGlow,0,200));
   if(a.elytra!=null)check(typeof a.elytra==='boolean');
   if(a.autoShadow!=null)check(typeof a.autoShadow==='boolean');
+  if(a.layer2d!=null)check(['auto','under','back','front'].includes(a.layer2d));
   if(a.headOverlay!=null)check(['skin','none'].includes(a.headOverlay)||C.skinStyles.some(d=>d.id===a.headOverlay));
   if(a.helmetBand!=null)check(typeof a.helmetBand==='boolean');
   if(a.armorOnly!=null)check(typeof a.armorOnly==='boolean');
