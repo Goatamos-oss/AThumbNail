@@ -20,6 +20,7 @@ $zip = [IO.Compression.ZipArchive]::new($assembly.GetManifestResourceStream('edi
 $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($item in (Get-ChildItem -LiteralPath (Join-Path $root 'editor') -Recurse -File)) {
     $name = $item.FullName.Substring($root.Length + 1).Replace('\','/')
+    if ($name -eq 'editor/assets/reference-previews.js') { continue }
     if ($name -match '^editor/(assets/|buildings/|vendor/)?[a-zA-Z0-9._-]+\.(js|css|html|svg|txt|json|webp|png|litematic|nbt|md)$') {
         $null = $expected.Add($name)
     }
@@ -29,6 +30,7 @@ $null = $expected.Add('THIRD_PARTY.md')
 try {
     foreach ($entry in $zip.Entries) {
         $name = $entry.FullName
+        if ($name -eq 'editor/assets/reference-previews.js') { throw 'Personal reference archive in public installer' }
         if (!$expected.Remove($name)) { throw "Duplicate or unexpected entry $name" }
         $stream = $entry.Open()
         try {

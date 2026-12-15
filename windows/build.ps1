@@ -20,7 +20,7 @@ if (!$updater.Contains("C.version='$appVersion';") -or
 }
 $index = Get-Content -LiteralPath (Join-Path $editor 'index.html') -Raw -Encoding UTF8
 $resources = @([regex]::Matches($index, '(?:src|href)="([a-zA-Z0-9_\-./]+\.(?:js|css|svg))"') | ForEach-Object { $_.Groups[1].Value })
-foreach ($critical in 'updater.js','desktop.js','flight.js','cast.js','comparison.js','overlays.js','assets/cards.js','assets/structures.js','assets/photos.js','vanilla-index.js','profiles.js','labels-mc.js','vanilla.js','catalog.js','references.js','block-entities.js','voxel-models.js','scene-stage.js','finder-stage.js','navigation-shader.js','navigation-renderer.js','scene-light.js','look-import.js','look-grade.js','focus.js','look-ui.js','sky-field.js','shadow-map.js','water.js','look.css','workspace.js','find-tool.js','workshop-data.js','workshop-ui.js','workshop-use.js','mod-import.js','pose-viewport.js','pose-studio.js','assets/ideas.js','assets/studies.js','studio.js') {
+foreach ($critical in 'updater.js','desktop.js','flight.js','cast.js','comparison.js','overlays.js','assets/cards.js','assets/structures.js','assets/photos.js','vanilla-index.js','profiles.js','labels-mc.js','vanilla.js','catalog.js','references.js','block-entities.js','voxel-models.js','scene-stage.js','finder-stage.js','navigation-shader.js','navigation-renderer.js','scene-light.js','look-import.js','look-grade.js','focus.js','look-ui.js','sky-field.js','shadow-map.js','water.js','look.css','workspace.js','find-tool.js','workshop-data.js','workshop-ui.js','workshop-use.js','mod-import.js','pose-viewport.js','pose-studio.js','mob-kits.js','mob-rig.js','mob-studio.js','mob-catalog.js','mob-herds.js','mob-water.js','mob-nether.js','mob-flight.js','mob-wildlife.js','mob-villagers.js','crowd-editor.js','crowd-editor.css','crowd-scene.js','crowd-render.js','day-cycle.js','assets/inspirations.js','assets/ideas.js','assets/studies.js','studio.js') {
     if ($critical -notin $resources) { throw "Missing entry point for $critical" }
 }
 foreach ($part in 1..5) {
@@ -58,6 +58,8 @@ try {
     $allowed = @('.js','.css','.html','.svg','.txt','.json','.webp','.png','.litematic','.nbt','.md')
     foreach ($file in Get-ChildItem -LiteralPath $editor -Recurse -File | Sort-Object FullName) {
         $name = $file.FullName.Substring($root.Length + 1).Replace('\','/')
+        # The optional developer contact sheet contains private reference images.
+        if ($name -eq 'editor/assets/reference-previews.js') { continue }
         if ($file.Extension -notin $allowed -or $name -notmatch '^editor/(assets/|buildings/|vendor/)?[a-zA-Z0-9._-]+$') { continue }
         $level = if ($file.Extension -in '.png','.webp','.litematic','.nbt') { 'NoCompression' } else { 'Optimal' }
         $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, [IO.Compression.CompressionLevel]$level)

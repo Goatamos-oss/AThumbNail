@@ -59,6 +59,7 @@
    <a href="#play" data-en="Playground">在线体验</a>
    <a href="#templates" data-en="Templates">模板库</a>
    <a href="#workflow" data-en="Workflow">制作流程</a>
+   <a href="#updates" data-en="Updates">更新动态</a>
    <a href="#faq" data-en="FAQ">常见问题</a>
   </nav>
   <div class="bar-actions">
@@ -173,6 +174,57 @@
    <span><svg><use href="#i-full"/></svg></span>
   </button>
   <p class="guide-caption" id="guideHint" aria-live="polite"></p>
+  </div>
+ </section>
+ <section class="wrap bulletin" id="updates" aria-labelledby="news-title">
+  <div class="section-title">
+   <h2 id="news-title"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><span data-en="What’s new">更新动态</span></h2>
+   <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases"><span data-en="All releases">历史版本</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+  </div>
+  <div class="news-columns">
+   <article class="current-release" aria-labelledby="release-heading">
+    <div class="news-meta"><strong data-en="Release notes">更新公告</strong><span class="mono">v{{VERSION}}</span><time class="mono" datetime="{{RELEASE_DATE}}">{{RELEASE_DATE}}</time></div>
+    <h3 id="release-heading" data-en="Paint a crowd and pose your mobs">画出整支队伍，给生物摆动作</h3>
+    <ul class="news-items">
+     <li><svg class="px" aria-hidden="true"><use href="#p-helm"/></svg><div><b data-en="Crowds in 3D">3D 人群</b><p data-en="Draw a path, a formation or a circle. Members follow terrain and avoid obstacles. Pick anyone to pose separately.">在地面画路线、方阵或圆环。队员自动找落脚点，遇到障碍会绕行。点选一个队员，还能单独摆动作。</p></div></li>
+     <li><svg class="px" aria-hidden="true"><use href="#p-hero"/></svg><div><b data-en="Creature poses">生物动作编排</b><p data-en="Spread a phantom’s wings or pose a sitting fox. Adjust both sides together and save the pose for your next cover.">拖动翅膀和尾巴，让幻翼展翅、狐狸坐下。左右关节可以联动，保存的姿势能在下张封面直接用。</p></div></li>
+     <li><svg class="px" aria-hidden="true"><use href="#p-sun"/></svg><div><b data-en="Time and framing">时间与构图</b><p data-en="Set the time of day, adjust cloud depth and reframe a project. Keep your own background when applying a layout.">拖动时钟看日照，调整体积云厚度。工程途中可改比例，也能保留自己的背景套用模板。</p></div></li>
+    </ul>
+    <div class="news-foot">
+     <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get v{{VERSION}}">下载 v{{VERSION}}</span></a>
+     <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Full release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    </div>
+   </article>
+   <article id="preview-news" class="roadmap" aria-labelledby="preview-heading">
+    <div class="news-meta"><strong data-en="Coming up">更新预告</strong><span data-en="Concept · Not released">交互草图 · 尚未发布</span></div>
+    <h3 id="preview-heading" data-en="Reshape a formation after drawing">画完队伍，还能改路线</h3>
+    <p data-en="Need to go around a tree? Drag the yellow waypoint up or down to see the group line up along a new path.">想让队伍绕过一棵树？试着上下拖动黄色控制点，看看队员如何沿新路线站好。</p>
+    <div class="route-demo">
+     <svg id="route-svg" viewBox="0 0 360 148" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+       <pattern id="map-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 16V0H16" fill="none" stroke="#7cbde8" stroke-opacity=".14" stroke-width="1"/></pattern>
+       <g id="map-unit" shape-rendering="crispEdges">
+        <path fill="#060d28" opacity=".62" d="M-6 2H6V9H-6z"/>
+        <path fill="#133965" d="M-9-1H9V5H-9zM-6-7H6V7H-6z"/>
+        <path fill="#6096ee" d="M-8 0H8V4H-8zM-5-6H5V4H-5z"/>
+        <path fill="#8bd5ff" d="M-5-6H5V1H-5z"/>
+        <path fill="#d4f7ff" d="M-5-6H5V-4H-3V1H-5z"/>
+        <path fill="#213664" d="M-4 2H4V5H-4z"/><path fill="#cafbff" d="M-3 2H-1V4H-3zM1 2H3V4H1z"/>
+       </g>
+      </defs>
+      <rect width="360" height="148" fill="url(#map-grid)"/>
+      <path fill="#305768" d="M0 0H96V16H64V32H48V48H16V64H0ZM360 64H336V80H304V96H288V112H256V128H240V148H360Z"/>
+      <path fill="#396e72" d="M0 0H64V16H48V32H16V48H0ZM360 80H336V96H320V112H288V128H256V148H360Z"/>
+      <path fill="#5b9688" d="M0 0H48V16H16V32H0ZM360 112H336V128H304V148H360Z"/>
+      <path d="M28 108Q180 -31 332 50" id="march-trace" fill="none" stroke="#8dcefb" stroke-width="2" stroke-dasharray="3 5"/>
+      <g id="marchers" stroke="none"></g>
+      <g fill="#122440" stroke="#90e9ff" stroke-width="2"><rect x="24" y="104" width="8" height="8"/><rect x="328" y="46" width="8" height="8"/></g>
+      <g id="turn-handle" transform="translate(180 24)"><path d="M0-9 9 0 0 9-9 0Z" fill="#17243d" stroke="#ffce72" stroke-width="2"/><path d="M-3-3H3V3H-3Z" fill="#ffce72"/></g>
+     </svg>
+     <label class="bend"><span data-en="Bend">弯度</span><input id="bend" type="range" min="-100" max="100" value="76" step="2"><output for="bend" class="mono" id="bend-value">76%</output></label>
+    </div>
+    <div class="news-foot"><a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/issues"><span data-en="Suggest a feature">提建议</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><small data-en="No release date yet">上线时间待定</small></div>
+   </article>
   </div>
  </section>
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">

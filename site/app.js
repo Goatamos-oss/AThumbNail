@@ -116,6 +116,42 @@
   $('preview').close();
   document.dispatchEvent(new CustomEvent('ath-try',{detail:id}));
  });
+ // Standalone concept sketch. The native slider also works with a
+ // keyboard, and its value and the draggable waypoint share one state.
+ const way=$('route-svg'),bend=$('bend'),trace=$('march-trace');
+ const units=Array.from({length:12},()=>{
+  const sprite=document.createElementNS('http://www.w3.org/2000/svg','use');
+  sprite.setAttribute('href','#map-unit');
+  $('marchers').append(sprite);
+  return sprite;
+ });
+ function reshape(){
+  const value=bend.valueAsNumber,y=79-value*.51,cy=y*2-79;
+  $('turn-handle').setAttribute('transform','translate(180 '+y+')');
+  trace.setAttribute('d','M28 108 Q180 '+cy+' 332 50');
+  const arc=trace.getTotalLength();
+  units.forEach((person,i)=>{
+   // Leave the midpoint clear for the control handle.
+   const t=i<6?(i+1)*.435/6:1-(12-i)*.435/6;
+   const p=trace.getPointAtLength(t*arc);
+   person.setAttribute('transform','translate('+Math.round(p.x)+' '+Math.round(p.y)+')');
+  });
+  $('bend-value').value=value+'%';
+ }
+ bend.addEventListener('input',reshape);reshape();
+ function dragWaypoint(e){
+  if(!way.hasPointerCapture(e.pointerId))return;
+  const t=way.getScreenCTM();if(!t)return;
+  const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(t.inverse());
+  bend.value=(79-point.y)/.51;reshape();
+ }
+ way.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  way.setPointerCapture(e.pointerId);dragWaypoint(e);
+ });
+ way.addEventListener('pointermove',dragWaypoint);
+ way.addEventListener('pointerup',dragWaypoint);
+ way.addEventListener('dblclick',()=>{bend.value=bend.defaultValue;reshape()});
  const menu=open=>{
   $('links').classList.toggle('open',open);
   $('menu').setAttribute('aria-expanded',String(open));

@@ -62,6 +62,25 @@ async function preview(page){
  const count=()=>page.locator('.tile').count();
  assert.equal(await locale(),'zh-CN');
  assert.equal(await count(),8);
+ const announce=page.locator('#updates .current-release');
+ assert.ok(await page.locator('nav a[href="#updates"]').count());
+ assert.match(await announce.innerText(),/更新公告/);
+ assert.equal(await announce.locator('.news-meta span').textContent(),'v'+version);
+ assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
+ assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));
+ assert.equal(await announce.locator('.btn').getAttribute('href'),'#download');
+ const draft=page.locator('#preview-news'),slider=page.locator('#bend');
+ assert.match(await draft.innerText(),/尚未发布/);
+ assert.equal(await draft.locator('a[download]').count(),0);
+ const marchPath=()=>page.locator('#march-trace').getAttribute('d'),firstBend=await marchPath();
+ await slider.focus();await page.keyboard.press('Home');assert.equal(await slider.inputValue(),'-100');
+ assert.notEqual(await marchPath(),firstBend);
+ assert.equal(await page.locator('#marchers use').count(),12);
+ await page.locator('#route-svg').click({position:{x:55,y:9}});
+ assert.ok(Number(await slider.inputValue())>0);
+ const result=await page.locator('#bend-value').textContent();
+ assert.equal(result,(await slider.inputValue())+'%');
+ console.log('Announcements, release target, concept preview and keyboard/pointer controls passed');
  const images=new Set();
  for(const bit of [1,2,1,4,1,2,1,4]){
   const before=Number(await page.locator('#scene').getAttribute('data-mask')??7);
@@ -117,6 +136,7 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
+ assert.match(await announce.innerText(),/Release notes/);assert.match(await draft.innerText(),/Not released/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);

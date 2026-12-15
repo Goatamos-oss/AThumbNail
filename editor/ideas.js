@@ -7,7 +7,9 @@ const items=C.ideaIndex.map(([ref,author,video,layout,features,_,hash,colors,dom
 const domains=Array.from(new Set(items.map(d=>d.domain).filter(Boolean)));
 let previewLoad;
 function loadPack(){
- if(C.referencePreviews)return Promise.resolve();
+ // Only the local preview server may supply an optional personal contact
+ // sheet. Public builds display the palette until the user opts in to images.
+ if(C.referencePreviews||!['localhost','127.0.0.1','[::1]'].includes(location.hostname))return Promise.resolve();
  if(!previewLoad)previewLoad=new Promise(resolve=>{
   const tag=document.createElement('script');tag.src='assets/reference-previews.js';
   tag.onload=tag.onerror=resolve;document.head.append(tag);
@@ -91,7 +93,7 @@ function browse(){
  }
  const release=()=>{for(const url of urls.values())URL.revokeObjectURL(url);urls.clear()};
  function info(text){
-  status.textContent=text||(online?'预览直接从 YouTube 读取，作者可能已经更换封面。':files.size?'已关联 '+files.size+' 张本机图片，显示前逐张校验。':'新增 1,000 张可离线浏览。其余条目可关联本地图库或联网查看。');
+  status.textContent=text||(online?'预览直接从 YouTube 读取，作者可能已经更换封面。':files.size?'已关联 '+files.size+' 张本机图片，显示前逐张校验。':'离线可查构图与配色。关联本地图库或开启联网预览可看原图。');
   $('idea-online').textContent=online?'关闭联网预览':'联网预览';
  }
  function show(id){
