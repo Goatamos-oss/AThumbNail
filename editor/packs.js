@@ -138,7 +138,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  C.addStatusIcons?.(candidate.names);
  C.paletteItems=candidate.names.filter(n=>n.startsWith('item/')&&(!/_(\d\d|in_hand|pulling_\d|cast)$/.test(n)||/^(item\/(clock|compass|recovery_compass)_16)$/.test(n))&&!n.endsWith('_model')&&!n.endsWith('_overlay'));
  if(candidate.src('entity/shield/shield_base_nopattern'))C.paletteItems.unshift('item/shield');
- overlaid.clear();handTiles.clear();C.resetRigCache();C.resetCrowdCache?.();
+ overlaid.clear();handTiles.clear();C.resetRigCache();C.resetCrowdCache?.();C.resetTeamCache?.();
  const entries=await Promise.all([...new Set([...C.handBlocks,...C.platformBlocks])].map(async name=>{
   const [side,up=side,down=up]=faces('mc:'+name);
   const pieces=await Promise.all([side,up,down].map(k=>tile(k)));

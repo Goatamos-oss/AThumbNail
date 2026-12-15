@@ -236,7 +236,11 @@ function showControls(){
  $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','摄像机'],['light','光影'],['sky','天空']],d.pane);
  $('map-title').textContent=light?'点击定光 · 蓝虚线为镜头朝向':'点击地图选择主体';
  if(staging)d.staging.show(maker);
- else if(light)$('lens').innerHTML=C.lightPanel(d,maker);
+ else if(light){
+  $('lens').innerHTML=C.lightPanel(d,maker);
+  const el=$('lens').querySelector('.mood-library');
+  el.ontoggle=()=>{if(el.isConnected)d.moodOpen=el.open};
+ }
  else if(d.pane==='sky')C.skyPanel(d,maker,()=>{showControls();d.render();lightRefresh(d)});
  else{
   const target=d.cameras?.optics()||d,opt=target.opt;
@@ -358,7 +362,7 @@ function renderPeople(d,live=false,primed=null){
  if(!live)clearTimeout(d.peopleTimer);
  const {pic,cam,light,lamp}=d.frame;
  const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live,primed);
- $('worldview').getContext('2d').drawImage(joined,0,0);
+ C.presentView($('worldview'),joined,live);
  d.staging.paint();C.focusIndicator(d);d.cameras?.paint(live);
 }
 function motion(d){
@@ -449,6 +453,7 @@ function showFinder(d,restore=null){
  d.lights={...environment(d),...skyStyles};
  d.weather=Object.hasOwn(d.lights,restore?.weather)?restore.weather:Object.keys(d.lights)[0];
  d.baseAngle=d.suggestions[0].angle;d.pane=intent.pane||(['light','stage','sky'].includes(restore?.pane)?restore.pane:'camera');
+ d.teams=structuredClone(restore?.teams||[]);
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
  C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
  d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
@@ -517,15 +522,15 @@ function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
   for(const k of ['platformRatio','cropPosition','renderWidth'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.picking=false;d.focus=C.newFocus(t.focus);
-  d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
+  d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.teams=t.teams||[];d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
   d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
   d.cameras.load(t.cameraRig,false);d.cameras.grid();
-  d.staging.select(t.focusActor,s.selectedIDs);showControls();d.render();lightRefresh(d);
+  d.staging.select(t.focusActor,s.selectedIDs,s.selectedTeam);showControls();d.render();lightRefresh(d);
  });
  // Let the first camera take priority over the other angle thumbnails.
  preview(undefined,true).then(()=>{
@@ -804,6 +809,12 @@ A.viewActions={
  'light-preset-3d':id=>{
   const d=finder;if(!d||d.loading)return;
   C.applyLightStyle(d,'studio',id);showControls();d.render();lightRefresh(d);
+ },
+ 'save-mood':()=>{if(finder&&!finder.loading&&C.changeMood(finder,'save'))showControls()},
+ 'forget-mood':id=>{if(finder&&!finder.loading&&C.changeMood(finder,'forget',+id))showControls()},
+ 'apply-mood':id=>{
+  const d=finder;if(!d||d.loading||!C.changeMood(d,'apply',+id))return;
+  showControls();d.history.flush();d.render();lightRefresh(d);
  },
  'light-default':()=>{
   const d=finder;if(!d)return;

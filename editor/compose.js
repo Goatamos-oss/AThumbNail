@@ -19,7 +19,7 @@ C.armorSet=mat=>Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,mat]));
 C.plateLight=plate=>({...C.lightDefaults,...C.lightPresets[0],bloom:7,...plate?.lighting,...C.coverSetups[plate?.ref]?.light});
 C.prepareActors=state=>{
  const b=state.background;
- const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon').map(d=>d.resource),state.army.item,state.army.left]);
+ const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon').map(d=>d.resource),state.army.item,state.army.left,...(b?.view?.teams||[]).flatMap(t=>[t.item,t.left])]);
  const capes=state.actors.filter(a=>a.cape&&!a.elytra&&Object.hasOwn(C.vanilla.capes,a.cape)).map(a=>a.cape);
  const cloth=[...new Set(capes)].map(id=>C.vanilla.loadCape(id).catch(()=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
@@ -411,6 +411,28 @@ function bloomField(data,width,height,live){
  }
  return {step,w,h,values};
 }
+// Use the compositor for live contrast/saturation, never a CPU readback
+// of the entire frame. Blur only the low-frequency bright pass. A still,
+// 2D capture or PNG always receives the exact colour pass below.
+C.presentView=(view,joined,live)=>{
+ const g=joined.getContext('2d'),l=live&&joined.motionGrade;
+ const filter=l&&(l.contrast!==100||l.saturation!==100)?'contrast('+l.contrast+'%) saturate('+l.saturation+'%)':'';
+ if(view.style.filter!==filter)view.style.filter=filter;
+ if(l?.bloom){
+  const w=Math.min(224,joined.width),h=Math.round(w*joined.height/joined.width);
+  const m=view.brightPreview??=C.canvas(w,h),small=view.liveMini??=C.canvas(w,h);
+  if(small.width!==w||small.height!==h){small.width=w;small.height=h}
+  small.getContext('2d').drawImage(joined,0,0,w,h);
+  if(m.width!==w||m.height!==h){m.width=w;m.height=h}
+  const ctx=m.getContext('2d');
+  ctx.save();ctx.clearRect(0,0,w,h);
+  ctx.filter='contrast(185%) brightness(75%) blur('+(w*14/1280)+'px)';
+  ctx.drawImage(small,0,0);ctx.restore();
+  g.save();g.globalCompositeOperation='screen';g.globalAlpha=l.bloom/135;
+  g.drawImage(m,0,0,joined.width,joined.height);g.restore();
+ }
+ view.getContext('2d').drawImage(joined,0,0);
+};
 C.gradeCover=(g,width,height,l,live=false)=>{
  const pixels=g.getImageData(0,0,width,height),p=pixels.data;
  const contrast=l.contrast/100,saturation=l.saturation/100,strength=l.bloom/135;
@@ -525,7 +547,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const receivers=new Set(sorted.filter(a=>a.stageBlock).map(a=>a.id));
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
  let focus=!solo&&C.focusPlan(b.view,state.look);
- const occupied=spatial>1||spatial&&focus?.amount?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
+ const teams=!solo&&b.view?.teams?.some(t=>t.visible&&t.points.length&&t.dim===b.view.dimension);
+ const occupied=teams||spatial>1||spatial&&focus?.amount?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
  function finishDepth(){
@@ -603,6 +626,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    }
   }
  }
+ if(teams)C.drawWorldTeams(g,b,l,k,occupied,interactive);
  let lineDrawn=false;
  for(const job of jobs){
   const {a}=job,side=job.over?null:job.side;
@@ -680,9 +704,12 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  g.restore();
  if(!solo){
+  canvas.motionGrade=null;
   // Use the browser's low-latency approximation while a handle moves.
   // The still preview and every export share the same precise pass.
-  if(interactive&&!l.lookGrade){
+  if(interactive&&!l.lookGrade&&b.inMotion){
+    canvas.motionGrade=l;
+   }else if(interactive&&!l.lookGrade){
    const finish=l.saturation!==100||l.contrast!==100;
    if(finish||l.bloom){
     const copy=C.canvas(width,h),ctx=copy.getContext('2d',{willReadFrequently:true});

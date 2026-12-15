@@ -117,6 +117,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   if(active&&reveal&&inMonitor&&!mini){
    mini=true;last='';settings();paint();
   }
+  if(active)C.compositionGuide(inMonitor?monitor.querySelector('.monitor-image'):pic);
   pic.classList.toggle('world-grid',active&&!inMonitor);
   monitor.querySelector('.monitor-image').classList.toggle('world-grid',active&&inMonitor);
  }
@@ -253,7 +254,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    markers.innerHTML=parts.join('');
   }
   if(!k||monitor.hidden||live)return;
-  const token=JSON.stringify([k,d.stands,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
+  const token=JSON.stringify([k,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
   if(token===last)return;
   last=token;const id=++serial;
   clearTimeout(delay);delay=setTimeout(async()=>{

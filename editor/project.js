@@ -115,6 +115,13 @@ function validate(s){
  const id=k=>{check(safeID(k)&&!keys.has(k));keys.add(k)};
  const view=s.background?.view;
  const worldCoords=new Set([view?.origin,view?.light?.atmosphere?.origin,view?.focus?.at,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
+ if(view?.teams!=null){
+  check(C.validWorldTeams(view.teams),'人群站位或外观参数无效');
+  for(const t of view.teams){
+   if(t.target)worldCoords.add(t.target);
+   for(const p of t.points)worldCoords.add(p);
+  }
+ }
  if(view?.cameraRig){
   check(C.validCameraRig?.(view.cameraRig),'摄像机数据无效');
   for(const k of [view.cameraRig.main,...view.cameraRig.items]){

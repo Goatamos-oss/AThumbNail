@@ -43,6 +43,7 @@ function layout(){
  offset=[C.clamp(offset[0],-Math.max(0,(w-sw)/2),Math.max(0,(w-sw)/2)),C.clamp(offset[1],-Math.max(0,(h-sh)/2),Math.max(0,(h-sh)/2))];
  surface.style.width=w+'px';surface.style.height=h+'px';surface.style.transform=mini?'':'translate('+offset[0]+'px,'+offset[1]+'px)';
  $('scale').textContent=zoom===1?'适应':Math.round(zoom*100)+'%';
+ if(grid)C.compositionGuide($('guide'));
  $('guide').hidden=!grid||mini||original;$('duration').hidden=!mini;
  $('original').hidden=!original;showComparison();
  for(const [el,value] of [['compare',original],['mini',mini]])$(el).setAttribute('aria-pressed',String(value));
@@ -450,6 +451,7 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  },
  'split-reference':()=>{reveal.value=Number(reveal.value)?'0':'50';showComparison();reveal.focus({preventScroll:true})},
  mini:()=>{mini=!mini;hover=null;layout();title();A.redraw()},
+ 'composition-guide':A.compositionMenu,
  grid:()=>{grid=!grid;layout()},clean:()=>{clean=!clean;original=false;hover=null;layout();title();A.redraw()},
  fit:()=>setZoom(1),'zoom-in':()=>setZoom(zoom+.25),'zoom-out':()=>setZoom(zoom-.25),
  maximize:()=>document.body.classList.toggle('focus'),
@@ -813,6 +815,7 @@ surface.onpointerdown=event=>{
   }else if(zoom>1&&!add)drag={pan:true,x:event.clientX,y:event.clientY,ox:offset[0],oy:offset[1]};
   else{drag={marquee:A.marquee(surface,[x,y]),original:add?A.chosen():[],startX:x,startY:y};hover=null}
  }
+ A.snapSetup(drag);
  surface.setPointerCapture(event.pointerId);event.preventDefault();
 };
 surface.onpointermove=e=>{
@@ -820,11 +823,15 @@ surface.onpointermove=e=>{
  const [x,y]=xy(e);
  if(drag&&surface.hasPointerCapture(e.pointerId)){
   if(drag.marquee){if(Math.hypot(x-drag.startX,y-drag.startY)>4)drag.marquee.draw(x,y);return}
-  if(drag.group){A.translateSet(drag.group,x-drag.startX,y-drag.startY);A.redraw();return}
+  if(drag.group){A.translateSet(drag.group,...A.snapMove(drag,x-drag.startX,y-drag.startY,e.altKey));A.redraw();return}
   if(drag.pan){offset=[drag.ox+e.clientX-drag.x,drag.oy+e.clientY-drag.y];layout();updateOutline(null);return}
-  if(drag.op){A.moveControl(drag,x,y,e);A.redraw();return}
+  if(drag.op){
+   const [dx,dy]=A.snapMove(drag,x-drag.startX,y-drag.startY,e.altKey);
+   A.moveControl(drag,drag.startX+dx,drag.startY+dy,e);A.redraw();return;
+  }
   const item=drag.target;
-  const u=drag.x+x-drag.startX,v=drag.y+y-drag.startY;
+  const [dx,dy]=A.snapMove(drag,x-drag.startX,y-drag.startY,e.altKey);
+  const u=drag.x+dx,v=drag.y+dy;
   if(e.altKey&&item.pose)for(const base of A.s.labels)if(base.id==='platform'&&base.bind===item.id)C.freePlatform(base,A.s);
   const snapTo=dragStands(item,u,v,e.altKey||A.selected().obj.id==='platform');
   const point=snapTo?.pt;drag.platform=snapTo?.platform;
@@ -839,6 +846,7 @@ surface.onpointermove=e=>{
 };
 function stopDrag(e){
  if(!drag)return;
+ $('alignment-hints').replaceChildren();
  $('footprints').hidden=true;$('cursor-tip').textContent='拖动人物调整站位';
  const last=drag;drag=null;surface.style.cursor='grab';hover=null;updateOutline(null);
  if(last.pan)return;

@@ -56,12 +56,12 @@ const getID=C.subjectId;
 const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name)}</span>
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
 C.sceneDraft=(d,cam,light)=>({
- cam,light,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.standLight(d.data,p),daylight:C.standSun(d.data,p,light)})),
+ cam,light,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.standLight(d.data,p),daylight:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
 function standState(d,pic,cam,light,personLight,live){
  const view=C.sceneDraft(d,cam,light);
- const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live};
+ const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live,teamPicking:d.frame?.pic===pic};
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
  const shown=new Set(d.stands.map(p=>p.id));
  const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...a}));
@@ -113,7 +113,7 @@ C.stageCast=d=>{
  return {prime,close(){closed=true;for(const lane of pool)lane.close();pool.length=0}};
 };
 C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null)=>{
- if(!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];return pic}
+ if(!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
  const s=standState(d,pic,cam,light,personLight,live);
  // Transient frames can reuse a compositor surface. PNG and project
  // captures own their canvas and never alias the next moving frame.
@@ -121,7 +121,7 @@ C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null)=>{
  const paint=primed&&primed.pack===C.pack?.key?job=>primed.rendered.get(keyOf(job))||
   C.actorRender(job.a,job.height,job.light,live,null,!live):undefined;
  const result=C.drawCover(canvas,s,pic,pic.width,'',live,paint);
- if(pic===d.frame?.pic)d.hitBoxes=result.boxes;
+ if(pic===d.frame?.pic){d.hitBoxes=result.boxes;d.teamHits=s.background.teamHits||null}
  return canvas;
 };
 C.frameStanding=(d,p,side=0,crop='full')=>{
@@ -167,7 +167,7 @@ C.setupStaging=(d,restore,opts)=>{
   live:()=>opts.live(),done:()=>{controls();draw();d.history.flush()},
   exit:()=>setTool('select')
  });
- const hint=()=>mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
+ const hint=()=>teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
   mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · 拖动一起移动 · Ctrl+D 创建副本':
   '左键选择或框选 · Shift 加选 · 右键转动镜头';
@@ -189,7 +189,9 @@ C.setupStaging=(d,restore,opts)=>{
   if(active)$('space-instruction').textContent=mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
  }
  function setTool(tool){
-  if(!canEdit()||grab||pose.busy())return;
+  if(!canEdit()||grab||pose.busy()||teams.busy())return;
+  if(tool==='team'){openTeams();return}
+  closeTeams();
   if(tool==='pose'&&(!subject()||subject().uid||!stand())){status('先选择已放置的人物');return}
   if(tool==='select'&&mode==='place'&&!stand()&&d.newIDs.includes(id)){
    remove();return;
@@ -265,6 +267,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function keys(e){
   const key=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
+  if(teams.active())return teams.key(e);
   if(e.altKey||d.pane!=='stage')return false;
   const handled=()=>{e.preventDefault();return true};
   if(grab||pose.busy()){
@@ -324,6 +327,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function paint(){
   toolbar();pose.paint();
+  if(teams.active()){teams.paint();return}
   const active=d.pane==='stage'&&mode!=='pose';markers.hidden=!active;
   if(!active){if(last||markers.firstChild)markers.replaceChildren();last='';hover=null;return}
   const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,d.stands.map(p=>[p.at,p.raise]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h])]);
@@ -367,9 +371,11 @@ C.setupStaging=(d,restore,opts)=>{
   const list=visible(d);
   track.innerHTML='<small>'+(selection.length>1?'已选 '+selection.length:'场景 '+d.stands.length)+'</small>'+list.map(a=>{
    const key=getID(a),ready=!!stand(key);
-   return `<button data-entry="${esc(key)}" aria-pressed="${selection.includes(key)}" title="${esc(title(a))}${ready?'':' · 点地面放置'}" class="${ready?'':'pending'}">
+   return `<button data-entry="${esc(key)}" aria-pressed="${!teams.active()&&selection.includes(key)}" title="${esc(title(a))}${ready?'':' · 点地面放置'}" class="${ready?'':'pending'}">
     ${A.icon(a.uid?'box':'user')}<span class="cut">${esc(title(a))}</span>${ready?'':'<small>待放</small>'}</button>`;
   }).join('')+(!list.length?'<small>从左侧选择角色或道具</small>':'');
+  for(const t of d.teams)track.insertAdjacentHTML('beforeend',`<button data-team-track="${esc(t.id)}" aria-pressed="${teams.active()&&t.id===teams.selected()}">${A.icon('users')}<span class="cut">${esc(t.name)}</span><small>${t.points.length} 人</small></button>`);
+  if(teams.active())return;
   const note=$('space-current'),a=subject();
   note.innerHTML=selection.length>1?'已选 '+selection.length+' 项 · Ctrl+C 复制 · Ctrl+V 粘贴':a?`<b>${esc(title(a))}</b>　${stand()?'拖动可换位置，左键点其他角色可选中。':C.isStageBlock(a)?'点方块表面放置邻格，或点地面放置。':'点地面放置，未放置的新素材不会加入画布。'}`:'选择素材后点地面放置。2D 文字与特效将在切回画布后显示。';
  }
@@ -414,6 +420,7 @@ C.setupStaging=(d,restore,opts)=>{
   return verify(C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height,free));
  };
  function changeSelection(key,keys=key?[key]:[],tool=''){
+  closeTeams();
   if(key!==id){expanded.clear();const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
   mode=tool||(id&&!stand()?'place':'select');view.style.cursor='';
@@ -423,6 +430,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  const canEdit=()=>!d.loading&&A.space===d;
  function remove(){
+  if(teams.active())return teams.remove();
   if(!id||!canEdit()||grab||pose.busy())return;
   d.history?.flush();
   const keys=new Set(selection),pending=new Set(d.newIDs.filter(k=>keys.has(k)));
@@ -498,10 +506,24 @@ C.setupStaging=(d,restore,opts)=>{
   }else refresh();
  }
  const groups={
-  player:['玩家','user'],mob:['生物','users'],block:['方块','box'],item:['道具','sticker']
+  player:['玩家','user'],mob:['生物','users'],team:['人群','users'],block:['方块','box'],item:['道具','sticker']
  };
+ const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
+ function closeTeams(){
+  if(category!=='team')return;
+  category='player';teams.resetMode();last='';markers.replaceChildren();browse();
+ }
+ function openTeams(key){
+  if(!canEdit()||grab||pose.busy()||teams.busy())return;
+  if(mode==='place'&&d.newIDs.includes(id)&&!stand())remove();
+  d.nav.release();d.history.flush();d.pane='stage';category='team';mode='select';hover=null;last='';
+  $('space-search').value='';
+  if(key||!teams.selected())teams.selectId(key);
+  browse();controls();showTrack();status(teams.hint());view.focus({preventScroll:true});
+ }
  function browse(){
   $('space-categories').innerHTML=`<div class="bar">${Object.entries(groups).map(([key,[name]])=>`<button data-shelf="${key}" aria-pressed="${category===key}">${name}</button>`).join('')}</div>`;
+  if(category==='team'){teams.palette();return}
   const q=$('space-search').value.toLowerCase().trim();
   const data={
    player:C.skinStyles.map(s=>[s.id,s.name,'pick-skin']),
@@ -522,7 +544,9 @@ C.setupStaging=(d,restore,opts)=>{
  }
  on($('space-categories'),'click',e=>{
   const key=e.target.closest('[data-shelf]')?.dataset.shelf;if(!key)return;
-  category=key;$('space-search').value='';browse();
+  if(key==='team'){openTeams();return}
+  const wasTeam=category==='team';closeTeams();category=key;$('space-search').value='';browse();
+  if(wasTeam){controls();showTrack();status(hint())}
  });
  on($('space-search'),'input',browse);
  on(shelf,'click',e=>{
@@ -535,6 +559,8 @@ C.setupStaging=(d,restore,opts)=>{
   }).catch(A.warn);
  });
  on(track,'click',e=>{
+  const team=e.target.closest('[data-team-track]')?.dataset.teamTrack;
+  if(team){openTeams(team);return}
   const key=e.target.closest('[data-entry]')?.dataset.entry;
   if(!key||!canEdit())return;
   if(addKeys(e)&&stand(key)){toggle(key);return}
@@ -598,6 +624,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(place(hit)){mode='select';selection=[id];showTrack();controls();d.history.flush()}
    return;
   }
+  if(!found){const t=d.teamHits?.at(...xy);if(t){openTeams(t.id);return}}
   if(found&&addKeys(e)){toggle(found.uid);return}
   if(found){
    const ids=selection.includes(found.uid)?selection:[found.uid];
@@ -701,11 +728,15 @@ C.setupStaging=(d,restore,opts)=>{
  browse();showTrack();
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
-  busy:()=>!!grab||pose.busy(),close(){pose.destroy();controller.abort()},id:()=>id,
+  busy:()=>!!grab||pose.busy()||teams.busy(),close(){teams.close();pose.destroy();controller.abort()},id:()=>id,
+  team:()=>teams.active()?teams.selected():null,openTeams,
   addLayer:layer=>create(layer),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
-  select(v,keys){id=v||'';selection=keys||[id].filter(Boolean);hover=null;last='';mode=id&&!stand()?'place':'select';showTrack()},
+  select(v,keys,team){
+   if(team){category='team';teams.selectId(team);browse()}else closeTeams();
+   id=v||'';selection=keys||[id].filter(Boolean);hover=null;last='';mode=id&&!stand()?'place':'select';showTrack()},
   show(maker){
+   if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;
    if(selection.length>1){
     $('lens').innerHTML='<section class="stand-pane"><div class="stand-title"><b>已选择 '+selection.length+' 个对象</b></div>'+

@@ -5,7 +5,8 @@
 const C=window.CoverStudio,A=C.app,{$,esc,icon,btn}=A;
 A.focusSpaceTool=key=>{
  if(!A.space)return;
- if(key==='keys')$('flight-config').click();
+ if(key==='team')A.space.staging.openTeams();
+ else if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
  else if(key==='quality')$('preview-quality').focus();
  else if(key==='graphics')$('preview-backend').focus();
@@ -36,7 +37,8 @@ function shortcuts(d){
   if(translate)document.querySelector('#rig-editor [data-rig="translate"]')?.click();
  };
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
- add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','换天 换天空 云 方块云 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
+ add('布景','绘制 3D 人群','users','地面画笔 · 路线 · 方阵 · 围圈 · 单独编辑队员','军队 士兵 部队 阵容 队伍 画笔 包围 散布 朝向队员 3d人群 crowd renqun',()=>d?d.staging.openTeams():A.openSpace('stage','','team'));
+ add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
  if(!d){
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');
@@ -44,6 +46,7 @@ function shortcuts(d){
   add('后期','钢笔蒙版','pen','进阶设置 · 遮住不该露出的部分','遮挡 遮腿 抠图 剪切 羽化 曲线 钢笔工具 蒙板 mengban mask pen','advanced');
  }
  add('角色','自由移动肢体','move',actorHelp+(hasPlayer?' → 自由移动 · G':''),'脱离肢体 分离 手臂分开 手脚 arm 手臂位置 拉开 平移 移动关节 pose offset limb',pose(true));
+ add('编辑','构图辅助','grid',d?'辅助线 · 安全区 · 时长占位':'三分线 · 吸附 · 安全区','对齐 磁吸 辅助线 网格 缩略图 视频时长 黄金分割 参考线 guide composition snap 安全框 居中','composition-guide');
  add('工程','工程设置','tune','调整画幅、构图和导出分辨率','画布 尺寸 画幅 比例 横屏 竖屏 横版 竖版 裁剪 裁切 16:9 4:3 1:1 3:4 9:16 ratio','project-settings');
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
  else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
@@ -56,7 +59,7 @@ function shortcuts(d){
  add('布景','3D 显卡加速','screen',d?'画面下方 · 自动或仅 CPU':'3D 布景 → 画面下方的加速选项','gpu cpu webgl 硬件加速 兼容模式 处理器 xian ka jia su 掉帧 黑屏 卡顿',()=>{
   if(d)A.focusSpaceTool('graphics');else A.openSpace('camera','','graphics');
  });
- add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
+ add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','保存天气 光影方案 原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
  add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});

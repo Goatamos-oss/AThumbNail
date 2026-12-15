@@ -183,12 +183,14 @@ A.mountSpace=(d,title,content,footer)=>{
    <button type="button" data-stage-tool="select" title="选择与框选 (V)">${icon('cursor')}选择</button>
    <button type="button" data-stage-tool="place" title="点地面放置或移动 (G)">${icon('move')}放置</button>
    <button type="button" data-stage-tool="pose" title="直接拖关节调整动作 (P)">${icon('bone')}动作</button>
+   <button type="button" data-stage-tool="team" title="绘制人群，按地形布阵">${icon('users')}人群</button>
   </div>
   <button id="stage-snap" title="切换整格与自由摆放 (N) · 按住 Shift 临时切换">${icon('magnet')}<span>整格</span></button>
   <span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
-  <button class="icon" id="space-grid" title="三分线 · 跟随输出画面，不写入成片" aria-label="三分线" aria-pressed="false">${icon('grid')}</button>
+  <button class="icon" id="space-grid" title="显示或隐藏构图辅助线" aria-label="显示构图辅助" aria-pressed="false">${icon('grid')}</button>
+  <button class="flat composition-menu" data-action="composition-guide" title="辅助线和时长安全区">构图</button>
   <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
  $('space-dof').onclick=()=>{
   if(d.loading)return;
@@ -253,7 +255,7 @@ A.spaceHistory=(d,capture,restore)=>{
   if(current>=0&&d.staging?.mode()==='place'&&d.staging.ids().some(id=>d.newIDs.includes(id)&&!d.stands.some(p=>p.id===id)))return;
   const data=capture(),now=JSON.stringify(data);
   // Selection changes are not scene edits and must keep redo intact.
-  const key=JSON.stringify({...data,selectedIDs:undefined,view:{...data.view,focusActor:undefined,pane:undefined}});
+  const key=JSON.stringify({...data,selectedIDs:undefined,selectedTeam:undefined,view:{...data.view,focusActor:undefined,pane:undefined}});
   if(key===history[current]?.key){history[current].now=now;return}
   history.splice(current+1);history.push({key,now});
   if(history.length>50)history.shift();

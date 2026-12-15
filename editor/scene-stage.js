@@ -9,6 +9,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
+ if(view?.teams!=null&&(!C.validWorldTeams(view.teams)||!Array.isArray(view.stage)))return false;
  if(view?.cameraRig!=null&&!C.validCameraRig?.(view.cameraRig))return false;
  if(view?.cam?.bank!=null&&!ranges(view.cam.bank,-180,180)||view?.opt?.bank!=null&&!ranges(view.opt.bank,-180,180))return false;
  if(view&&(!C.validFocus(view.focus)||!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
@@ -585,7 +586,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const vanilla=b.view.light?.style==='vanilla'&&b.view.match!==false;
  if(!map||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
  const c=crop(b),{shift,f,pitch}=b.view.cam,{sx,sy,F,unit,origin}=sprite.scene;
- const sc=Math.min(res,map.width/(1280*c.scale),(b.inMotion?236:1400)/Math.max(1,a.size*2.8));
+ const sc=Math.min(res,map.width/(1280*c.scale),(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
  const r=a.size*(vanilla?.5:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
  if(lx>=rx||ty>=by)return;
  const w=Math.ceil((rx-lx)*sc),h=Math.ceil((by-ty)*sc);

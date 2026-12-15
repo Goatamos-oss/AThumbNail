@@ -76,12 +76,61 @@ C.finishLamp=(d,base,l)=>{
   key:Math.round(d.finish.key*dim*warm*(.35+.65*(l.directFade??1))),ambient:Math.round(d.finish.ambient*dim*warm)};
 };
 C.finishGrade=d=>copy(d.finish,grade);
+// Only save controls the artist set. Project data, imported shader
+// profiles, world coordinates and thumbnails stay outside local presets.
+const storage='athumbnail.scene.moods.v1';
+const tuneRange={azimuth:[-180,180],altitude:[0,90],power:[45,175],shadows:[0,150],fog:[0,130]};
+const within=(n,[a,b])=>Number.isFinite(n)&&n>=a&&n<=b;
+const valid=p=>p&&typeof p.name==='string'&&p.name.length<=24&&typeof p.weather==='string'&&p.weather.length<32&&
+ ['vanilla','studio','legacy'].includes(p.style)&&p.sky&&C.validSky(p.sky)&&
+ typeof p.match==='boolean'&&['','match',...C.lightPresets.map(q=>q.id)].includes(p.profile)&&
+ p.tune&&Object.entries(tuneRange).every(([k,r])=>within(p.tune[k],r))&&
+ (p.tune.time==null||Number.isInteger(p.tune.time)&&within(p.tune.time,[0,1439]))&&
+ p.finish&&Object.entries(p.finish).every(([k,n])=>Object.hasOwn(settings,k)&&within(n,settings[k]));
+function moods(){
+ try{const list=JSON.parse(localStorage.getItem(storage));if(Array.isArray(list))return list.filter(valid).slice(0,24)}catch{}
+ return [];
+}
+function moodPanel(d){
+ const list=moods();
+ return `<details class="scene-more mood-library" ${d.moodOpen?'open':''}><summary>我的光影与天气 · ${list.length}</summary>
+ <div class="mood-line"><input type="text" id="mood-name" maxlength="24" aria-label="光影方案名" placeholder="如 暴雪黄昏">${btn('save-mood','保存','save')}</div>
+ <small>保存时刻、光源、云和天气。套用时保留当前机位和光影包。</small>
+ ${list.map((p,i)=>`<div class="mood-line"><button data-action="apply-mood" data-val="${i}">${iconTime(p.tune.time)}<span class="cut">${A.esc(p.name)}</span></button>${btn('forget-mood','','trash',String(i),'icon','移除方案 '+p.name)}</div>`).join('')}</details>`;
+}
+function iconTime(t){return t==null?A.icon('sun'):'<small>'+[Math.floor(t/60),t%60].map(q=>String(q).padStart(2,'0')).join(':')+'</small>'}
+C.changeMood=(d,action,index)=>{
+ const list=moods(),p=list[index];
+ if(action==='apply'){
+  if(!p)return false;
+  d.history.flush();
+  const tune=Object.fromEntries(Object.keys(tuneRange).map(k=>[k,p.tune[k]]));
+  if(p.tune.time!=null){
+   tune.time=p.tune.time;d.weather=C.timeLight(tune.time).phase;
+  }else if(Object.hasOwn(d.lights,p.weather))d.weather=p.weather;
+  d.tune=tune;d.style=p.style;d.profile=p.profile;d.sky=C.newSky(d,p.sky);
+  d.finish=copy(p.finish,C.defaultFinish(p.style,d.draft.light));
+  $('match-light').checked=p.match;
+  d.syncChanged=true;
+ }else{
+  if(action==='save'){
+   const name=$('mood-name').value.trim()||'光影方案 '+(list.length+1);
+   const t={name,style:d.style,tune:d.tune,sky:d.sky,finish:d.finish,profile:d.profile,weather:d.weather,match:$('match-light').checked};
+   if(!valid(t)){A.toast('部分光影参数超出范围，请重置后再存',true);return false}
+   if(list.length>=24){A.toast('已保存 24 个方案，请先移除一条',true);return false}
+   list.unshift(t);
+  }else if(action==='forget'&&p)list.splice(index,1);
+  else return false;
+  try{localStorage.setItem(storage,JSON.stringify(list))}catch{A.toast('无法写入本地储存，请检查可用空间',true);return false}
+ }
+ d.moodOpen=true;return true;
+};
 C.lightPanel=(d,maker)=>{
  const t=d.tune,full=d.style!=='vanilla';
  const trim=(name,k)=>maker(name,'finish-'+k,...settings[k],d.finish[k]);
  const choices=[['vanilla','原版'],['studio','增强']];
  const palettes=[['match','沿用 2D'],...C.lightPresets.map(p=>[p.id,p.name])];
- return A.lookButton(d.draft.look)+bar('light-style',choices,full?'studio':'vanilla')+
+ return A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
    note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+

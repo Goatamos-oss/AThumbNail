@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -54,6 +54,8 @@
 <script defer src="night.js"></script>
 <script defer src="duel.js"></script>
 <script defer src="scene-stage.js"></script>
+<script defer src="crowd-scene.js"></script>
+<script defer src="crowd-render.js"></script>
 <script defer src="compose.js"></script>
 <script defer src="cast.js"></script>
 <script defer src="templates.js"></script>
@@ -71,8 +73,10 @@
 <script defer src="focus.js"></script>
 <script defer src="flight-keys.js"></script>
 <script defer src="flight.js"></script>
+<script defer src="crowd-editor.js"></script>
 <script defer src="finder-stage.js"></script>
 <script defer src="scene-light.js"></script>
+<script defer src="composition-guide.js"></script>
 <script defer src="workspace.js"></script>
 <script defer src="cameras.js"></script>
 <script defer src="day-cycle.js"></script>
@@ -167,7 +171,7 @@
      <img id="original" hidden alt="原视频封面对比">
      <input id="compare-position" type="range" min="0" max="100" value="0" aria-label="对照分隔线，左侧为当前封面，右侧为模板原图" hidden>
      <div id="compare-line" aria-hidden="true" hidden><i data-icon="split"></i></div>
-     <div id="guide" hidden></div><div id="footprints" hidden></div><div id="outline" hidden></div><div id="edit-pins" hidden></div><div id="duration" hidden>12:34</div>
+     <div id="guide" hidden></div><div id="alignment-hints" aria-hidden="true"></div><div id="footprints" hidden></div><div id="outline" hidden></div><div id="edit-pins" hidden></div><div id="duration" hidden>12:34</div>
     </div>
     <div id="busy" role="status">正在读取本地素材…</div>
    </div>
@@ -178,7 +182,8 @@
      <span class="short-tip" id="compare-tip">拖动画面可左右对照</span>
     </div>
     <button id="guides-btn" data-action="guides" class="icon" aria-pressed="true" aria-label="显示编辑控制点" title="显示或隐藏控制点 (H)"><i data-icon="focus"></i></button>
-    <button data-action="grid" class="icon" aria-pressed="false" aria-label="三分线" title="三分线"><i data-icon="grid"></i></button>
+    <button data-action="grid" class="icon" aria-pressed="false" aria-label="显示构图辅助" title="显示或隐藏辅助线"><i data-icon="grid"></i></button>
+    <button data-action="composition-guide" class="flat composition-menu" title="辅助线、时长安全区和拖动吸附">构图</button>
     <button data-action="clean" class="icon" aria-pressed="false" aria-label="仅看背景" title="仅看背景"><i data-icon="mountain"></i></button>
     <span class="short-tip" id="cursor-tip">拖动人物调整站位</span>
     <div class="fill"></div>

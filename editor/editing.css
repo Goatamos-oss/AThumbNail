@@ -195,3 +195,35 @@
 #properties .fx-layers:empty{display:none}
 #properties .fx-layers .row{margin:3px 0}
 #properties .fx-layers [data-action=select-fx]{text-align:left;justify-content:flex-start;flex:1;min-width:0}
+/* Non-destructive composition aids in both workspaces. */
+#guide.composition-lines,.composition-lines,#alignment-hints{position:absolute;inset:0;pointer-events:none;background:none;opacity:1;overflow:hidden}
+.composition-lines,#guide.composition-lines{left:var(--cut,0%);right:var(--cut-right,0%);width:auto;container-type:inline-size}
+.composition-lines>:is(i,b),#alignment-hints>:is(i,b){position:absolute;display:block;inset:0;background:#f8faffae;box-shadow:0 0 1px #09122599}
+.composition-lines>i,#alignment-hints>i{width:1px}
+.composition-lines>b,#alignment-hints>b{height:1px}
+.composition-lines>span{position:absolute;inset:5%;border:1px dashed #9cf7e4ed;box-shadow:0 0 0 20cqw #0e182d25}
+.composition-lines>em{position:absolute;width:auto;height:auto;white-space:nowrap;right:1.8%;bottom:3%;font-size:clamp(9px,4.2cqw,10cqh);font-weight:600;font-style:normal;line-height:1.25;padding:0 .32em;border-radius:.18em;background:#070813cf;color:white;font-variant-numeric:tabular-nums}
+.composition-lines>svg{position:absolute;inset:0;width:100%;height:100%;stroke:#f7ffffb5;stroke-width:1;fill:none}
+.composition-lines>svg,.composition-lines>span{pointer-events:none}
+#alignment-hints{z-index:5}
+#alignment-hints>:is(i,b){background:#ff7add;box-shadow:0 0 2px #251932}
+#compare-tools:not([hidden])~.composition-menu{display:none}
+#space-editor .world-grid::after{background:none}
+#space-editor .composition-lines{display:none}
+#space-editor .world-grid>.composition-lines,#space-editor .compose-preview>.composition-lines{display:block}
+.compose-choices,.compose-options{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.compose-choices button{flex:auto;min-width:70px;justify-content:center;padding:7px 8px;font-size:12px}
+.compose-choices button[aria-pressed=true]{border-color:#72cfc6;background:#205353;color:#fff}
+.compose-options{justify-content:space-evenly}
+.compose-options label{display:flex;align-items:center;gap:5px;font-size:13px}
+#space-editor .space-stage .composition-menu,.preview-tools .composition-menu{font-size:12px;padding:4px 6px}
+#compose-preview{position:relative;aspect-ratio:16/9;overflow:hidden}
+#compose-preview canvas{width:100%;height:100%}
+@media(max-width:1380px){.preview-tools #cursor-tip{display:none}}
+@media(max-width:1040px){#space-editor .space-stage #stage-tools svg{display:none}}
+.mood-line{display:flex;gap:6px;margin:7px 0}
+.mood-line input,.mood-line button:first-child{min-width:0;flex:1}
+.mood-line input{background:#111826;border:1px solid #3b485f;color:#e1edff;font-size:12px;border-radius:6px;padding:6px}
+.mood-line small{color:#8ee2d8}
+.mood-library>small{color:#a8bbd4;line-height:1.6}
+.mood-line button:first-child{justify-content:flex-start}
