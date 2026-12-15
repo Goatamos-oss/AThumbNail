@@ -258,3 +258,7 @@ button.world-compat{height:auto;min-height:0;line-height:inherit;font-size:inher
 #flight-settings :is(.flight-layouts,#flight-bindings) button[aria-pressed=true]{color:#d8edff;background:#203f57;border-color:#57c2db}
 #flight-help{font-size:12px;line-height:1.7;min-height:3.4em;margin:12px 0 0}
 @media(max-width:415px){#flight-bindings button{padding:6px;font-size:11px}.flight-layouts button{padding-inline:5px}}
+.template-placement{margin:7px 0 4px}
+.template-placement .bar button{font-size:12px;padding-inline:2px}
+.template-placement small{display:block;margin-top:4px;color:var(--muted,#bac6dc);font-size:11px}
+.template-placement:has([data-val=all][aria-pressed=true]) small{display:none}

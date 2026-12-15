@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-function gpuWorker(){
+function gpuWorker(buildTile){
  'use strict';
  let gl,program,target,fbW=0,fbH=0,resources,world,stopped=false;
  const slots=new Map(),locations=new Map();
@@ -121,6 +121,7 @@ function gpuWorker(){
   tex('atlas',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,2048,atlasH,pixels);
   const clouds=V.environment?.clouds;
   tex('clouds',gl.R8,gl.RED,gl.UNSIGNED_BYTE,clouds?.w||1,clouds?.h||1,clouds?.alpha||null);
+  tex('vapour',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,1,1,null);
   flag('cloudMap',!!clouds);flag('waterTile',water);flag('flow',!!V.water?.flow);
   return env;
  }
@@ -206,7 +207,7 @@ function gpuWorker(){
   set('bounce',...(l.ambientTint||[1,1,1]));set('torch',...(l.blockTint||[1,.72,.44]));
   flag('indirect',!!l.ambientTint);flag('night',night);flag('vanilla',vanilla);
   set('direct',l.shadow??1,l.diffuse??.69,l.style==='studio'?.083:l.soft?.19:.09,l.smooth??1);
-  set('grading',l.exposure??1,l.base??.57,l.haze??.36,night?.39:l.light?.[2]<.8?.84:1);
+  set('grading',l.exposure??1,l.base??.57,l.haze??.36,l.daylight??(night?.39:l.light?.[2]<.8?.84:1));
   set('water',l.waterOpacity??1,l.waterGloss||0,Math.max(world.w,world.d,cam.distance||0)*1.6,0);
   set('horizon',plane?plane.height:0,plane?plane.id:0);
   set('glow',...(l.glow||[0,0,0,0]));set('hotspot',...(l.focus||[900,192]));
@@ -217,11 +218,21 @@ function gpuWorker(){
   flag('celestial',env[moon?s.moon:'sun']??-1);
   flag('rainTile',drops?env[snow?'snow':'rain']??-1:-1);
   set('weatherOrigin',...origin);
-  set('skyOffset',cam.pos[0]+origin[0]-s.east,cam.pos[1]+origin[1],cam.pos[2]+origin[2]-s.south,0);
+  set('skyOffset',cam.pos[0]+origin[0]-s.east,cam.pos[1]+origin[1],cam.pos[2]+origin[2]-s.south,
+   l.daylight==null?(night?0:1):Math.min(1,Math.max(0,(l.daylight-.36)/.64)));
   set('climate',Math.min(1,s.coverage/100+mist*.4),s.opacity/100,s.amount*.013,mist);
-  set('cloudBank',s.height,s.height+(s.cloud==='flat'?.01:s.thickness),s.cell,s.thickness);
-  flag('cloudStyle',s.cloud==='off'?0:s.cloud==='soft'?2:1);
-  set('disc',s.body==='off'?0:(moon?.42:.52)*s.disc*.01,s.stars,moon?18:54,0);
+  if(s.cloud==='billow'&&!world.cloudTile){
+   tex('vapour',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,256,256,buildTile());
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+   world.cloudTile=true;
+  }
+  const thickness=s.cloud==='flat'?.01:s.cloud==='billow'?s.cloudDepth??44:s.thickness;
+  set('cloudBank',s.height,s.height+thickness,s.cell,s.thickness);
+  flag('cloudStyle',s.cloud==='off'?0:s.cloud==='soft'?2:s.cloud==='billow'?3:1);
+  set('disc',s.body==='off'?0:(moon?.42:.52)*s.disc*.01,s.stars*(l.starAmount??1),moon?18:s.cloud==='billow'&&s.opacity&&s.coverage+mist?81:54,l.discAmount??1);
  }
  function buffers(w,h){
   if(fbW===w&&fbH===h)return;
@@ -331,7 +342,7 @@ C.navigationGPU=()=>{
   init={promise,resolve,cam,lighting};guard(30000);
   try{
    if(!worker){
-    const script='('+gpuWorker.toString()+')()';
+    const script='('+gpuWorker.toString()+')('+String(C.cloudTile)+')';
     const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     worker.onmessage=receive;

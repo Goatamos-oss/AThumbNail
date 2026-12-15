@@ -114,7 +114,7 @@ A.autosave=()=>{
   }catch{if(seq===version)saved('按 Ctrl+S 保存工程')}
  },480);
 };
-const snap=A.snapshot=()=>({state:copy(A.s),pack:{version:C.pack.version,custom:C.pack.custom},selection:A.selection,picks:A.picks.slice(),actor:A.currentActor,step:A.step,tab:A.tab,trimPart:A.trimPart,hand:A.hand,bgGroup:A.bgGroup,right:A.right,fx:A.fx});
+const snap=A.snapshot=()=>({state:copy(A.s),pack:{version:C.pack.version,custom:C.pack.custom},selection:A.selection,picks:A.picks.slice(),actor:A.currentActor,step:A.step,tab:A.tab,trimPart:A.trimPart,hand:A.hand,bgGroup:A.bgGroup,right:A.right,fx:A.fx,fxActive:A.fxActive});
 function record(prev){
  A.protectStands(A.s);syncAims();C.syncStands(A.s);
  if(prev.pack.version===C.pack.version&&prev.pack.custom===C.pack.custom&&JSON.stringify(prev.state)===JSON.stringify(A.s))return false;
@@ -203,7 +203,7 @@ async function history(back){
   const [bg]=await Promise.all([C.loadBackdrop(last.state),C.prepareActors(last.state)]);
   target.push(prev);src.pop();
   A.s=last.state;A.background=bg;defaults();
-  A.step=last.step;A.tab=last.tab;A.selection=last.selection;A.picks=last.picks||[];A.currentActor=last.actor;A.fx=last.fx;A.right=last.right;
+  A.step=last.step;A.tab=last.tab;A.selection=last.selection;A.picks=last.picks||[];A.currentActor=last.actor;A.fx=last.fx;A.fxActive=!!last.fxActive;A.right=last.right;
   A.trimPart=last.trimPart;A.hand=last.hand;A.bgGroup=last.bgGroup;
   A.cancelComparison();original=false;
   A.refresh();A.autosave();
@@ -287,6 +287,7 @@ A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additi
  const id=typeof image==='string'?image:await C.registerImage(image.toDataURL('image/png'));
  const before=prior||snap(),s=draft||A.s;
  A.s=s;
+ if(s.duel&&!draft)s.duel.paintBackground=false;
  s.background={...C.backdropDefaults(),...info,file:id,keptFeet:draft&&s.ref!==before.state.ref?{}:C.keepFeet(s,A.frame)};
  A.background=C.images.get(id);
  if(additions.length)s.actors.push(...additions);
@@ -303,6 +304,7 @@ async function backdrop(ref){
  A.busy('准备背景…');
  try{
   const im=await C.loadPlate(ref),s=A.s,before=snap();
+  if(s.duel)s.duel.paintBackground=false;
   s.background={kind:'plate',ref,...C.backdropDefaults(ref),keptFeet:C.keepFeet(s,A.frame)};A.background=im;
   select('bg',false);commit(before);
   A.toast('仅替换了背景，人物和元素位置已保留');
@@ -402,7 +404,7 @@ function reset(){
  A.change(()=>{
   const s=A.s,{kind,obj}=A.selected(),base=C.template(s.variant||s.ref);
   if(A.right!=='look')delete obj.mask;
-  if(A.right==='look'){s.light=base.light;s.fx=base.fx;A.fx=s.fx[0]?.uid||''}
+  if(A.right==='look'){s.light=base.light;s.fx=base.fx;A.fxActive=false;A.fx=s.fx[0]?.uid||''}
   else if(kind==='actor'){
    const a=base.actors.find(a=>a.id===obj.id)||C.blankActor(obj.id,obj.name,obj.skin);
    s.actors[s.actors.indexOf(obj)]={...a,name:obj.name,skin:obj.skin,player:obj.player,slim:obj.slim};
@@ -458,11 +460,13 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const {category,query}=A,scroll=$('choices').scrollTop,keep=A.step==='templates';
   try{
    const next=C.template(ref),kept=A.retainSkin(next);
-   if(A.s.platformRatio)next.platformRatio=A.s.platformRatio;
+   for(const key of ['platformRatio','cropPosition','renderWidth'])if(A.s[key]!=null)next[key]=A.s[key];
    await C.preferLocalModels(next);
-   A.legacyRef='';await A.replace(next,true);
+   const mode=A.templateMode;
+   const merged=C.applyForeground(A.s,next,mode);
+   A.legacyRef='';await A.replace(merged,true);
    if(keep){A.category=category;A.query=query;A.library();$('choices').scrollTop=scroll}
-   A.toast('已套用「'+A.s.name+'」'+(kept?' · 已沿用主角皮肤':'')+' · 可撤销')}finally{A.busy('')}
+   A.toast((mode==='add'?'已叠加前景':mode==='keep'?'已保留背景，套用':'已套用')+'「'+next.name+'」'+(kept?' · 已沿用主角皮肤':'')+' · 可撤销')}finally{A.busy('')}
  },
  'bg-group':val=>{A.bgGroup=val;A.query='';A.category='';A.library()},
  backdrop,scene:A.useScene,
@@ -622,10 +626,10 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   if(layer){layer[key]=!layer[key];A.fxActive=true}
  }),
  'select-fx':id=>{A.fx=id;A.fxActive=true;A.showGuides=true;A.inspector(true);A.redraw()},
- 'remove-fx':id=>A.change(()=>{A.s.fx=A.s.fx.filter(f=>f.uid!==id);if(A.fx===id)A.fx=A.s.fx.at(-1)?.uid||''}),
+ 'remove-fx':id=>A.change(()=>{A.s.fx=A.s.fx.filter(f=>f.uid!==id);if(A.fx===id){A.fx=A.s.fx.at(-1)?.uid||'';A.fxActive=false}}),
  'toggle-fx':id=>A.change(()=>{const fx=A.s.fx.find(f=>f.uid===id);fx.visible=!fx.visible}),
  fx:id=>{
-  if(A.s.fx.length>=24)throw Error('最多叠加 24 个效果');
+  if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
   A.change(()=>{const v=C.fxLayer(id,{opacity:C.fxById[id].family==='glow'?56:68});A.s.fx.push(v);A.fx=v.uid;A.fxActive=true;A.showGuides=true},true);
   $('properties').querySelector('[data-field="f.color"]')?.scrollIntoView({block:'nearest'});
  }
@@ -866,7 +870,7 @@ stage.addEventListener('wheel',e=>{
  e.preventDefault();setZoom(zoom-.25*Math.sign(e.deltaY));
 },{passive:false});
 document.addEventListener('keydown',e=>{
- const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),editing=e.target.matches('input,select,textarea,[contenteditable]');
+ const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),editing=!!e.target.closest('input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea,[contenteditable]');
  if(e.isComposing||e.defaultPrevented)return;
  if(key==='enter'&&e.target.id==='player'){if(!e.repeat&&$('busy').hidden)dispatch('player');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='variant-name'){if(!e.repeat)dispatch('save-variant');e.preventDefault();return}
@@ -879,7 +883,7 @@ document.addEventListener('keydown',e=>{
   reveal.value=String(+reveal.value+(['arrowleft','arrowdown'].includes(key)?-step:step));
   showComparison();e.preventDefault();return;
  }
- if(editing)return;
+ if(editing||e.target.matches('input')&&!['delete','backspace'].includes(key))return;
  if(!drag&&A.directPose?.keys2D(e))return;
  if(A.directPose?.busy2D()){e.preventDefault();return}
  if(A.maskKeys(key,cmd)){e.preventDefault();return}
@@ -912,7 +916,15 @@ document.addEventListener('keydown',e=>{
  if(cmd&&key==='d'){e.preventDefault();dispatch('duplicate');return}
  if(key==='escape'&&A.many()){dispatch('clear-picks');return}
  if(key==='escape'){pickAim();document.body.classList.remove('focus');editView();A.redraw();return}
- if(key==='delete'||key==='backspace'){dispatch('remove');e.preventDefault();return}
+ if(key==='delete'||key==='backspace'){
+  e.preventDefault();
+  if(e.repeat||original||mini||clean)return;
+  if(A.right==='look'){
+   if(A.fxActive&&A.s.fx.some(f=>f.uid===A.fx))dispatch('remove-fx',A.fx);
+   else A.toast('先在「叠加效果」中选择要删除的效果');
+  }else dispatch('remove');
+  return;
+ }
  const dir={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
  if(dir&&A.many()){
   e.preventDefault();const factor=e.shiftKey?10:1;

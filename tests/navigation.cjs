@@ -48,6 +48,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    await compare(401,camera,daylight);
    await compare(512,{...camera,pitch:28,yaw:15},daylight);
    await compare(310,{...camera,pitch:-25},light('vanilla','rain','soft'));
+   await compare(413,{...camera,pitch:-28},light('studio','clear','billow'));
    await compare(428,{...camera,pitch:1,yaw:-23},light('studio','snow','flat'));
    if(await gpu.render(v,camera,503,{...daylight,quick:false}))throw Error('still used preview');
    const first=gpu.render(v,camera,310,daylight),drop=gpu.render(v,camera,311,daylight),last=gpu.render(v,camera,402,daylight);

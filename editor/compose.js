@@ -484,7 +484,7 @@ let lastFormation=null;
 // Preview and export use identical jobs. Only scheduling differs.
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
- return C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
+ const jobs=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
   .sort((a,b)=>a.sceneLens&&b.sceneLens?(!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward):a.sceneLens?-1:b.sceneLens?1:a.y-b.y).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
@@ -501,6 +501,11 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
   const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
  });
+ // Keep the exact same order in the compositing generator and export queue.
+ const cross=!solo&&state.duel?.enabled&&state.duel.cross;
+ if(!cross||cross==='none')return jobs;
+ for(const job of jobs)job.over=!!job.side&&(cross==='both'||cross===job.side);
+ return jobs.filter(job=>!job.over).concat(jobs.filter(job=>job.over));
 };
 const drawOne=job=>C.actorRender(job.a,job.height,job.light,job.interactive);
 C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)=>{
@@ -517,6 +522,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const sorted=jobs.map(job=>job.a);
  const labels=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
+ const receivers=new Set(sorted.filter(a=>a.stageBlock).map(a=>a.id));
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
  let focus=!solo&&C.focusPlan(b.view,state.look);
  const occupied=spatial>1||spatial&&focus?.amount?{index:0,lastBlock:0,k,w:width,h,owner:new Uint8Array(width*h),z:new Float32Array(width*h)}:null;
@@ -597,8 +603,11 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    }
   }
  }
+ let lineDrawn=false;
  for(const job of jobs){
-  const {a,side}=job;if(focus&&!a.sceneLens)finishDepth();
+  const {a}=job,side=job.over?null:job.side;
+  if(!lineDrawn&&job.over){C.duelSeam(g,state.duel,k);lineDrawn=true}
+  if(focus&&!a.sceneLens)finishDepth();
   let sprite=yield job;
   const kept=b.keptFeet?.[a.id];
   const support=platforms.findLast(p=>standingOn(p,a));
@@ -624,7 +633,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
      g.beginPath();for(const p of support.top)g.lineTo(...p);
      g.closePath();g.clip();
     }
-    ground(g,kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a,sprite,l,k,support?null:plate,edge);
+    const subject=kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a;
+    if(!support&&b.view&&l.shadowMode!=='none')C.clipStageShadow(g,b,subject,receivers,interactive);
+    ground(g,subject,sprite,l,k,support?null:plate,edge);
     g.restore();
    }
    g.save();if(a.stageLabel)g.globalAlpha*=a.stageAlpha*.01;C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
@@ -654,7 +665,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  if(!solo){
   finishDepth();
   effects(g,state.fx,false,k,anchors);
-  if(state.duel?.enabled)C.duelSeam(g,state.duel,k);
+  if(state.duel?.enabled&&!lineDrawn)C.duelSeam(g,state.duel,k);
   for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){
    g.save();
    const fade=g.createLinearGradient(0,y,0,y+extent);

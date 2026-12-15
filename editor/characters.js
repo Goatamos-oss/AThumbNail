@@ -5,7 +5,7 @@
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,shelf=C.personalCatalog('character');
 const groups={
  skin:'skin slim outer eyeLit eyeRow eyeGlow eyeInk uniform uniformColor brim brimHeight capHeight hatColor cape capeLift capeSwing capeText capeColor capeInk elytra wingSpread',
- armor:'armor trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
+ armor:'armor armorOnly trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
  held:'right left hands shield shieldText shieldPattern shieldInk'
 };
 const slots=Object.keys(C.gearSlots),sides=['right','left'];

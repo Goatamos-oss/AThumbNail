@@ -25,7 +25,26 @@ function read(){
  }catch{/* Storage may be unavailable in a portable session. */}
  return data;
 }
-let session=null;
+// These are per-device input preferences, never camera/project values.
+const prefKey='athumbnail.finder.motion.v1';
+const tuning={
+ camera:{sensitivity:['转向灵敏度',10,250,100,'%'],speed:['飞行速度',1,48,14,' 格/秒'],wheel:['滚轮缩放',10,250,100,'%']},
+ light:{sensitivity:['转光灵敏度',10,250,100,'%'],speed:['键盘转光速度',10,250,100,'%'],wheel:['滚轮曝光',10,250,100,'%']}
+};
+function preferences(){
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(prefKey))}catch{/* Use defaults. */}
+ const result={};
+ for(const mode of Object.keys(tuning)){
+  const row=result[mode]={invert:saved?.[mode]?.invert===true};
+  for(const [k,[,min,max,initial]] of Object.entries(tuning[mode])){
+   const v=saved?.[mode]?.[k];
+   row[k]=Number.isInteger(v)&&v>=min&&v<=max?v:initial;
+  }
+ }
+ return result;
+}
+let session=null,motionSession=null;
 const hints=(mode,map)=>{
  const tip=(keys,n)=>'<span><kbd>'+keys+'</kbd> '+n+'</span>';
  const directions=['forward','left','back','right'].map(k=>label(map[k]));
@@ -36,18 +55,19 @@ const hints=(mode,map)=>{
 C.flightBindings=(d,{release,focus,signal})=>{
  const $=id=>document.getElementById(id);
  const current=()=>d.pane==='light'?'light':'camera';
- let maps=session||read(),dialog=null;
+ let maps=session||read(),motion=motionSession||preferences(),dialog=null;
  const show=()=>{for(const mode in maps)$(mode+'-keys').innerHTML=hints(mode,maps[mode])};
  function edit(){
   if(d.loading||dialog)return;
   release();
-  const next=structuredClone(maps);
+  const next=structuredClone(maps),draft=structuredClone(motion);
   let mode=current(),pending='';
   const box=dialog=document.createElement('dialog');
   box.id='flight-settings';box.setAttribute('aria-labelledby','flight-title');
-  box.innerHTML=`<header><b id="flight-title">键位设置</b><button class="icon" data-pref="close" aria-label="关闭键位设置">✕</button></header>
+  box.innerHTML=`<header><b id="flight-title">操控设置</b><button class="icon" data-pref="close" aria-label="关闭键位设置">✕</button></header>
    <div class="flight-controls">
     <div class="bar"><button data-config="camera">取景移动</button><button data-config="light">光影调节</button></div>
+    <div id="flight-tuning"></div>
     <div class="flight-layouts"><button data-layout="game">Shift 下降</button><button data-layout="arrows">方向键</button>
      <span class="fill"></span><button data-layout="reset" class="flat">恢复默认</button></div>
     <div id="flight-bindings"></div>
@@ -61,6 +81,17 @@ C.flightBindings=(d,{release,focus,signal})=>{
    const m=next[mode],active=mode==='camera'&&m.down==='Shift'&&m.fine==='Control';
    box.querySelector('[data-layout="game"]').setAttribute('aria-pressed',String(active));
    box.querySelector('[data-layout="arrows"]').setAttribute('aria-pressed',String(m.forward==='ArrowUp'&&m.back==='ArrowDown'&&m.left==='ArrowLeft'&&m.right==='ArrowRight'));
+   const input=draft[mode];
+   $('flight-tuning').innerHTML=Object.entries(tuning[mode]).map(([key,[name,min,max,,unit]])=>
+    `<label><span>${name}</span><input type="range" min="${min}" max="${max}" id="flight-${key}" aria-label="${name}" data-motion="${key}" value="${input[key]}"><output for="flight-${key}">${input[key]}${unit}</output></label>`
+   ).join('')+`<label class="flight-invert"><input type="checkbox" id="flight-invert" ${input.invert?'checked':''}>反转鼠标上下方向</label>`;
+   $('flight-tuning').oninput=e=>{
+    const key=e.target.dataset.motion;
+    if(key){
+     input[key]=e.target.valueAsNumber;
+     e.target.nextElementSibling.value=input[key]+tuning[mode][key][4];
+    }else if(e.target.id==='flight-invert')input.invert=e.target.checked;
+   };
    $('flight-bindings').innerHTML=Object.entries(names[mode]).map(([k,text])=>
     `<button type="button" data-bind="${k}" aria-pressed="${pending===k}"><span>${text}</span><kbd>${pending===k?'请按键':label(m[k])}</kbd></button>`).join('');
    box.querySelector('[data-pref="save"]').disabled=!!pending;
@@ -75,17 +106,20 @@ C.flightBindings=(d,{release,focus,signal})=>{
    const {config,bind,pref,layout}=b.dataset;
    if(pref==='close'){close();return}
    if(pref==='save'&&!pending){
-    session=maps=next;
+    session=maps=next;motionSession=motion=draft;
     let failed=false;
-    try{localStorage.setItem(storage,JSON.stringify(maps))}catch{failed=true}
+    try{localStorage.setItem(storage,JSON.stringify(maps));localStorage.setItem(prefKey,JSON.stringify(motion))}catch{failed=true}
     close();show();
-    if(failed)C.app.warn('设备禁止本地存储，键位只在本次运行有效。');
+    if(failed)C.app.warn('设备禁止本地存储，操控设置只在本次运行有效。');
     return;
    }
    pending='';
    if(config)mode=config;
    if(layout){
-    if(layout==='reset')next[mode]={...defaults[mode]};
+    if(layout==='reset'){
+     next[mode]={...defaults[mode]};draft[mode].invert=false;
+     for(const [k,row] of Object.entries(tuning[mode]))draft[mode][k]=row[3];
+    }
     if(layout==='game')next.camera={...defaults.camera,down:'Shift',fine:'Control'};
     if(layout==='arrows')next[mode]={...defaults[mode],forward:'ArrowUp',back:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};
    }
@@ -118,6 +152,7 @@ C.flightBindings=(d,{release,focus,signal})=>{
  $('flight-config').addEventListener('click',edit,{signal});
  signal.addEventListener('abort',()=>{if(dialog){dialog.close();dialog.remove();dialog=null}},{once:true});
  return {
+  get motion(){return motion[current()]},
   get open(){return !!dialog},
   action:k=>{const m=maps[current()];return Object.keys(m).find(a=>m[a]===code(k))},
   isFine:e=>{const key=maps[current()].fine;return key==='Shift'&&e.shiftKey||key==='Control'&&e.ctrlKey}

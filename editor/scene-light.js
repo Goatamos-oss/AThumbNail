@@ -55,8 +55,8 @@ C.terrainFinish=(d,l)=>{
   const rgb=C.rgb(p?.tint||'#fff6e9');
   const tint=l.light||[1,.96,.88];
   l.light=tint.map((x,i)=>.34*x+.66*rgb[i]/255);
-  l.base=d.finish.ambient*.0081;
-  l.diffuse=d.finish.key*.0106;
+  l.base=d.finish.ambient*.0081*(l.daylight!=null?.45+.55*l.daylight:1);
+  l.diffuse=d.finish.key*.0106*(l.daylight??1)*(.35+.65*(l.directFade??1));
   l.smooth=d.finish.occlusion/50;
  }
  return C.lookTerrain(d,C.cloudClimate(d,l));
@@ -64,15 +64,16 @@ C.terrainFinish=(d,l)=>{
 C.finishLamp=(d,base,l)=>{
  if(d.style==='legacy')return base;
  const night=l.night,dim=l.exposure||1;
+ const sun=l.daylight==null?(night?0:1):C.clamp((l.daylight-.36)/.64,0,1);
  if(d.style==='vanilla'){
-  return {...base,...d.finish,cool:night?50:0,self:0,occlusion:0,specular:0,skyReflection:0,bounce:0,shadowMode:'contact',
+  return {...base,...d.finish,cool:50*(1-sun),self:0,occlusion:0,specular:0,skyReflection:0,bounce:0,shadowMode:'contact',
    shadow:C.clamp(Math.round(57*l.shadow),0,100),fill:night?'#8da9ff':'#ffffff',tint:night?'#bcceff':'#ffffff',
-   key:Math.round((night?14:23)*dim),ambient:Math.round((night?47:89)*dim)};
+   key:Math.round((14+9*sun)*dim),ambient:Math.round((47+42*sun)*dim)};
  }
- const p=profile(d),warm=night?.65:1;
+ const p=profile(d),warm=.65+sun*.35;
  return {...base,...d.finish,shadowMode:'cast',shadow:Math.round(61*l.shadow),
   fill:d.profile==='match'?p?.fill||base.fill:base.fill,tint:p?.tint||base.tint,
-  key:Math.round(d.finish.key*dim*warm),ambient:Math.round(d.finish.ambient*dim*warm)};
+  key:Math.round(d.finish.key*dim*warm*(.35+.65*(l.directFade??1))),ambient:Math.round(d.finish.ambient*dim*warm)};
 };
 C.finishGrade=d=>copy(d.finish,grade);
 C.lightPanel=(d,maker)=>{

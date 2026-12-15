@@ -23,7 +23,6 @@ window.CoverStudio.fittedPoses={
  S005:{"0":{"yaw":107,"pitch":-6,"size":765.7,"exposure":64,"angles.head":[-3,11,-4],"hands.right.yaw":-69,"hands.right.brightness":88,"contrast":96,"saturation":85}},
  J006:{"0":{"faceExposure":114,"angles.head":[-3,-1,-8],"angles.la":[-33,12,2],"hands.left.pitch":17,"angles.ra":[-46,8,-9],"hands.right.roll":18,"hands.right.yaw":15,"hands.right.scale":108,"size":898,"saturation":137}},
  MP032:{"0":{"pitch":4,"y":1093,"exposure":105,"angles.head":[0,14,-5],"angles.la":[-9,-9,0],"hands.left.yaw":92,"hands.left.scale":85,"hands.left.brightness":55,"angles.ra":[-30,0,0],"size":925,"contrast":90,"saturation":131}},
- F047:{"0":{"exposure":70,"faceExposure":144,"angles.head":[-34,-12,-1],"angles.la":[-25,1,-8],"hands.left.brightness":67,"angles.ra":[-56,-5,7],"hands.right.yaw":-47,"hands.right.scale":48,"contrast":101,"saturation":97}},
  TB002:{"0":{"yaw":15,"headScale":105,"angles.head":[-17,-17,0],"angles.la":[-20,0,0],"angles.ra":[-36,-8,-20],"hands.right.yaw":-46,"hands.right.scale":85,"x":576,"contrast":90,"saturation":115}},
  T005:{"0":{"x":1117.8,"headScale":104,"angles.head":[-15,-6,-0.7],"angles.la":[-8,-4,72],"hands.left.yaw":70,"hands.left.brightness":192,"angles.ra":[23,-9,2],"size":979.5,"contrast":92,"saturation":101},"1":{"headScale":95,"angles.head":[-5,-14,1],"angles.ra":[-18,-38,-55],"contrast":93}},
  S001:{"0":{"exposure":80,"size":555,"contrast":95,"saturation":99}},

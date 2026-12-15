@@ -3,11 +3,15 @@
 (() => {
 'use strict';
 const C=window.CoverStudio;
-C.defaultDuel=()=>({enabled:true,left:'#ff2911',right:'#a529ff',line:'#0c0713',width:17,center:50,angle:15,tint:87,sparks:62});
+C.defaultDuel=()=>({enabled:true,paintBackground:true,cross:'none',style:'burst',left:'#ff2911',right:'#a529ff',line:'#0c0713',width:17,center:50,angle:15,tint:87,sparks:62});
 C.checkDuel=(d,check,range,color)=>{
+ if(d.cross!=null)check(['none','both','left','right'].includes(d.cross),'分屏遮挡参数无效');
+ if(d.style!=null)check(Object.hasOwn(C.duelStyles,d.style),'分屏风格无效');
+ if(d.paintBackground!=null)check(typeof d.paintBackground==='boolean','分屏背景参数无效');
  check(typeof d.enabled==='boolean'&&[d.left,d.right,d.line].every(color),'请检查分屏颜色');
  for(const [k,l,h] of [['width',0,45],['center',20,80],['angle',-38,38],['tint',0,100],['sparks',0,100]])check(range(d[k],l,h),'分屏参数超出范围');
 };
+C.duelStyles={burst:'放射光束',embers:'熔焰与红雾',frost:'冰火风暴',storm:'闪电与赤霄',nebula:'金紫星云'};
 C.seamX=(d,y)=>d.center*12.8+(360-y)*Math.tan(d.angle*Math.PI/180);
 C.laneAt=(d,x,y)=>x<C.seamX(d,y)?'left':'right';
 C.clipLane=(g,d,side)=>{
@@ -45,6 +49,7 @@ function sparks(g,d,side,center,accent){
  }
 }
 C.drawDuel=(g,d)=>{
+ if(d.paintBackground===false)return;
  for(const side of ['left','right']){
   const left=side==='left',tint=d[side],amount=d.tint/100;
   const mid=left?d.center*6.4:640+d.center*6.4,bright=C.mix(tint,'#fff8ef',.54);

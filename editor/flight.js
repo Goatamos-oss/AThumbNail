@@ -63,7 +63,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   if(d.loading)return;
   const h=k=>Number(pressed(k));
   if(lighting()){
-   const amount=dt*stepScale(slow());
+   const amount=dt*stepScale(slow())*keys.motion.speed/100;
    turnLight(72*amount*(h('right')-h('left')),45*amount*(h('forward')-h('back')));
    return;
   }
@@ -71,7 +71,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const forward=h('forward')-h('back'),across=(h('right')-h('left'))*right;
   const up=h('up')-h('down');
   const length=Math.hypot(forward,across,up);if(!length)return;
-  const n=dt*14*stepScale(slow())/length;
+  const n=dt*keys.motion.speed*stepScale(slow())/length;
   const a=d.opt.angle*rad,ca=Math.cos(a),sa=Math.sin(a);
   const delta=[forward*sa+across*ca,up,forward*ca-across*sa];
   const limits=d.opt.borders||[-72,area.width+72,-16,area.height+96,-72,area.depth+72];
@@ -145,12 +145,13 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!dx&&!dy)return;
   drag.x=e.clientX;drag.y=e.clientY;
-  const gain=stepScale(slow(e));
-  if(lighting()){turnLight(dx*.26*gain,-dy*.22*gain);return}
+  const gain=stepScale(slow(e))*keys.motion.sensitivity/100;
+  const vertical=keys.motion.invert?-dy:dy;
+  if(lighting()){turnLight(dx*.26*gain,-vertical*.22*gain);return}
   if(!drag.look&&d.opt.fly&&!walking())flying(false);
   const look=drag.look||d.opt.fly;
   d.opt.angle=wrap(d.opt.angle+dx*gain*(look ? .26 : -.32)*right);
-  const pitch=d.opt.elevation+dy*gain*(look ? .24 : .2);
+  const pitch=d.opt.elevation+vertical*gain*(look ? .24 : .2);
   d.opt.elevation=d.opt.eye||look?C.clamp(pitch,-90,90):C.clamp(pitch,Math.min(d.opt.elevation,-35),Math.max(d.opt.elevation,81));
   motion();
  });
@@ -161,6 +162,6 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
- return {release,slow,close(){release();events.abort()}};
+ return {release,slow,get wheel(){return keys.motion.wheel/100},close(){release();events.abort()}};
 };
 })();

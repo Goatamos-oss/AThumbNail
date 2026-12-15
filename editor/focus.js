@@ -36,7 +36,7 @@ C.focusPlan=(v,look)=>{
  else if(f.mode!=='manual')out.away=true;
  return out;
 };
-C.captureZ=(v,look)=>!!(v?.stage?.length||C.focusPlan(v,look)?.amount);
+C.captureZ=(v,look)=>!!(v?.cam||v?.stage?.length||C.focusPlan(v,look)?.amount);
 // Pre-filter progressively larger footprints. Sharp samples have no
 // weight in this pyramid, so a focused face doesn't bleed into the sky.
 function reduce(w,h,p,factors){

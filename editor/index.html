@@ -75,6 +75,7 @@
 <script defer src="scene-light.js"></script>
 <script defer src="workspace.js"></script>
 <script defer src="cameras.js"></script>
+<script defer src="day-cycle.js"></script>
 <script defer src="viewfinder.js"></script>
 <script defer src="dialogs.js"></script>
 <script defer src="masks.js"></script>
@@ -133,7 +134,8 @@
  <button class="find-tool" title="找功能 (Ctrl+K)" aria-label="找功能" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog"><i data-icon="search"></i><span>找功能</span><kbd>Ctrl K</kbd></button>
  <button class="icon" id="undo" data-action="undo" title="撤销 Ctrl+Z" aria-label="撤销" disabled><i data-icon="undo"></i></button>
  <button class="icon" id="redo" data-action="redo" title="重做 Ctrl+Y" aria-label="重做" disabled><i data-icon="redo"></i></button>
- <button data-action="advanced" id="advanced" title="钢笔蒙版、曲线与边缘羽化"><i data-icon="pen"></i>进阶设置</button>
+ <button data-action="project-settings" class="frame-settings" title="工程设置 · 修改画幅与导出分辨率"><i data-icon="tune"></i><span>工程设置</span><b>16:9</b></button>
+  <button data-action="advanced" id="advanced" title="钢笔蒙版、曲线与边缘羽化"><i data-icon="pen"></i>进阶设置</button>
  <button data-action="project" id="project"><i data-icon="save"></i>工程<i data-icon="down"></i></button>
  <button class="primary" data-action="export"><i data-icon="export"></i>导出封面</button>
 </div>

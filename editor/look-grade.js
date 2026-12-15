@@ -78,7 +78,7 @@ C.lookTerrain=(d,l)=>{
   atm.coverage=Math.round(clamp(atm.coverage*blend(1,p.coverage,a),0,100));
   atm.opacity=Math.round(clamp(atm.opacity*blend(1,p.opacity,a),0,100));
   if(a===1&&!p.coverage)atm.cloud='off';
-  else if(p.cloudStyle===3&&atm.cloud==='volume')atm.cloud='soft';
+  else if(p.cloudStyle===3&&atm.cloud==='volume')atm.cloud='billow';
  }
  if(p.sky)l.sky=tint(mix(l.sky,p.sky,a*.82));
  if(p.atmosphere){

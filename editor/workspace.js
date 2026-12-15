@@ -5,20 +5,79 @@
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon,thumb}=A;
 const space=$('space-editor');
 const ratio=()=>$('new-ratio')?.value||'16:9';
-C.platformWidth=(value,h)=>Math.round(h*(value==='4:3'?4/3:value==='3:4'?3/4:16/9));
+C.platformWidth=(value,h)=>Math.round(h*(Object.hasOwn(C.aspectRatios,value)?C.aspectRatios[value]:16/9));
+// Keep the entire master editable. The crop only affects guides and final output.
+C.platformBounds=(state,w=1280,h=720)=>{
+ const width=Math.min(w,C.platformWidth(state?.platformRatio,h));
+ const x=Math.round((w-width)*(state?.cropPosition??50)/100);
+ return {width,x,right:w-x-width};
+};
 C.platformCrop=(canvas,state)=>{
- const w=C.platformWidth(state?.platformRatio,canvas.height);
- if(w>=canvas.width||!['4:3','3:4'].includes(state?.platformRatio))return canvas;
- const c=C.canvas(w,canvas.height);
- c.getContext('2d').drawImage(canvas,-Math.floor((canvas.width-w)/2),0);
+ const {width,x}=C.platformBounds(state,canvas.width,canvas.height);
+ if(width>=canvas.width)return canvas;
+ const c=C.canvas(width,canvas.height);
+ c.getContext('2d').drawImage(canvas,-x,0);
  return c;
 };
 C.platformGuide=(el,state)=>{
  if(!el)return;
- const w=C.platformWidth(state?.platformRatio,720);
- el.style.setProperty('--cut',((1280-w)/25.6)+'%');
- el.classList.toggle('platform-cut',w<1280);
+ const {width,x,right}=C.platformBounds(state);
+ el.style.setProperty('--cut',x/12.8+'%');
+ el.style.setProperty('--cut-right',right/12.8+'%');
+ el.classList.toggle('platform-cut',width<1280);
+ if(el.id==='frame-preview')return;
+ const scope=el.id==='surface'?$('command'):space;
+ const chip=scope.querySelector('.frame-settings b');
+ if(chip)chip.textContent=(scope===space?A.space?.draft:state)?.platformRatio||'16:9';
 };
+function settings(){
+ const d=A.space,state=d?.draft||A.s;
+ if(!state||d?.loading)return;
+ if(d){d.nav.release();d.history.flush()}
+ const src=d?document.querySelector('#camera-monitor:not([hidden]) .monitor-image canvas')||$('worldview'):$('photo');
+ const choices=Object.keys(C.aspectRatios);
+ let ratio=state.platformRatio||'16:9';
+ A.modal('工程设置',`<div class="frame-preview" id="frame-preview"><canvas width="640" height="360" aria-label="裁切预览"></canvas></div>
+  <div id="frame-ratios" role="group" aria-label="画幅比例">${choices.map(k=>`<button type="button" data-ratio="${k}"><i style="aspect-ratio:${k.replace(':','/')}"></i>${k}</button>`).join('')}</div>
+  <div class="frame-position"><span>取景位置</span><input type="range" aria-label="取景位置" min="0" max="100" id="frame-offset" value="${state.cropPosition??50}"><button type="button" id="frame-center">居中</button></div>
+  <label class="ctrl"><span>默认导出尺寸</span><select id="frame-resolution" aria-label="默认导出尺寸"></select></label>
+  <p class="caption">${d?'预览为当前 3D 取景，尺寸用于 2D 封面导出。':''}暗区仍可编辑。调整画幅会保留原有图层和机位，随时可撤销。</p>`,
+  btn('close','取消')+btn('frame-apply','应用','check','','primary'),580);
+ const preview=$('frame-preview'),slider=$('frame-offset'),res=$('frame-resolution'),g=preview.firstElementChild.getContext('2d');
+ if(src?.width)g.drawImage(src,0,0,640,360);
+ const update=()=>{
+  const prev=Number(res.value)||state.renderWidth||1920;
+  for(const b of $('frame-ratios').children)b.setAttribute('aria-pressed',b.dataset.ratio===ratio);
+  slider.disabled=$('frame-center').disabled=ratio==='16:9';
+  res.replaceChildren(...C.renderWidths.map(w=>{
+   const h=Math.round(w*9/16);
+   return new Option(C.platformWidth(ratio,h)+' × '+h,w);
+  }));
+  res.value=prev;
+  C.platformGuide(preview,{platformRatio:ratio,cropPosition:+slider.value});
+ };
+ for(const b of $('frame-ratios').children)b.onclick=()=>{ratio=b.dataset.ratio;update()};
+ slider.oninput=update;
+ $('frame-center').onclick=()=>{slider.value=50;update()};
+ let drag;
+ preview.onpointerdown=e=>{
+  if(e.button||slider.disabled)return;
+  drag={x:e.clientX,initial:Number(slider.value)};preview.setPointerCapture(e.pointerId);
+ };
+ preview.onpointermove=e=>{
+  if(!drag||!preview.hasPointerCapture(e.pointerId))return;
+  slider.value=drag.initial+100*(e.clientX-drag.x)/preview.clientWidth/(1-C.platformWidth(ratio,720)/1280);update();
+ };
+ preview.onlostpointercapture=()=>{drag=null};
+ preview.apply=()=>{
+  const config={platformRatio:ratio,cropPosition:Number(slider.value),renderWidth:Number(res.value)};
+  A.close();
+  if(ratio===(state.platformRatio||'16:9')&&config.cropPosition===(state.cropPosition??50)&&config.renderWidth===(state.renderWidth||1920))return;
+  if(d){Object.assign(state,config);d.cameras.grid(true);d.history.flush()}
+  else A.change(()=>Object.assign(state,config));
+ };
+ update();
+}
 function start2d(step){
  const s=C.emptyProject();s.platformRatio=ratio();A.close();
  return A.replace(s,true).then(()=>A.run('step',step));
@@ -27,7 +86,7 @@ function launch(initial=false){
  const card=Object.keys(C.local.cards).find(k=>k==='W028')||C.templateOptions[0].id;
  const picture=C.local.cards[card];
  A.modal(initial?'开始制作封面':'新建工程',`<label class="ctrl" style="margin-bottom:12px"><span>视频比例</span><select id="new-ratio" aria-label="视频比例" style="min-width:210px">
-  <option value="4:3">哔哩哔哩（4:3）</option><option value="3:4">抖音（3:4）</option><option value="16:9" selected>哔哩哔哩主页（16:9）</option>
+  <option value="16:9" selected>宽屏（16:9）</option><option value="4:3">横版（4:3）</option><option value="1:1">方形（1:1）</option><option value="3:4">竖版（3:4）</option><option value="9:16">全屏竖版（9:16）</option>
   </select></label><p class="caption">两侧暗区保留在工程中，导出只取亮区。原图不拉伸。</p><div class="start-layout">
   <button data-action="begin-2d">
    <span class="layout-art">${picture?`<img src="${picture}" alt="">`:''}<i>2D</i></span>
@@ -61,6 +120,8 @@ A.openSpace=(pane='stage',focus='',tool='')=>{
  chooseScene(false,pane,focus,tool);
 };
 A.layoutActions={
+ 'project-settings':settings,
+ 'frame-apply':()=>$('frame-preview')?.apply(),
  'new-document':()=>launch(),
  'begin-empty':()=>start2d('backgrounds'),
  'begin-2d':()=>start2d('templates'),
@@ -98,6 +159,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <button class="find-tool" title="找功能 (Ctrl+K)" aria-label="找功能" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>找功能</span><kbd>Ctrl K</kbd></button>
   <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
   <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
+  <button data-action="project-settings" class="frame-settings" title="工程设置 · 修改画幅与导出分辨率">${icon('tune')}<span>工程设置</span><b>16:9</b></button>
   ${btn('space-save','保存工程','save','','','保存 .athumb 工程 Ctrl+S')}
   ${btn('space-back','取消','close','','flat','放弃本次布景并返回')}
  </header>
@@ -186,6 +248,9 @@ A.spaceHistory=(d,capture,restore)=>{
   clearTimeout(timeout);
   if(locked||A.space!==d||d.loading)return;
   if(d.staging?.busy?.())return;
+  // A pending placement is a preview. Store the object and its first
+  // position as one undo step, so Undo never leaves a hidden copy armed.
+  if(current>=0&&d.staging?.mode()==='place'&&d.staging.ids().some(id=>d.newIDs.includes(id)&&!d.stands.some(p=>p.id===id)))return;
   const data=capture(),now=JSON.stringify(data);
   // Selection changes are not scene edits and must keep redo intact.
   const key=JSON.stringify({...data,selectedIDs:undefined,view:{...data.view,focusActor:undefined,pane:undefined}});

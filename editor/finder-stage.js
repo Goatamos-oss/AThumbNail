@@ -124,14 +124,17 @@ C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null)=>{
  if(pic===d.frame?.pic)d.hitBoxes=result.boxes;
  return canvas;
 };
-C.frameStanding=(d,p,side=0)=>{
+C.frameStanding=(d,p,side=0,crop='full')=>{
  const {world,origin}=d.data;
  const piece=C.stageSubjects(d.draft).find(a=>getID(a)===p.id);
  const typical=piece?.uid?p.height*({'mob-bee':.28,'mob-ghast':.65,'mob-happy-ghast':.7,'mob-phantom':.48,'resource-icon':.5}[piece.id]||.79):p.height;
- const at=p.at.map((v,i)=>v-origin[i]);at[1]+=typical*.49+(p.raise||0);
+ const upright=!piece?.uid;
+ const [centre,pixels]=crop==='close'?(upright?[.813,1180]:[.61,768]):
+  crop==='medium'?(upright?[.694,783]:[.56,615]):[.49,472];
+ const at=p.at.map((v,i)=>v-origin[i]);at[1]+=typical*centre+(p.raise||0);
  // Orbit around the torso so a horizontal drag keeps it in the chosen third.
- const f=C.clamp(d.opt.f,600,1400),distance=Math.max(1.6,typical*f/472);
- d.selected=-1;d.opt={at,angle:d.opt.angle,elevation:8,distance,side,shiftY:360,f};
+ const f=C.clamp(d.opt.f,600,1400),distance=Math.max(.85,typical*f/pixels);
+ d.selected=-1;d.opt={at,angle:d.opt.angle,elevation:8,distance,side,shiftY:360,f,extend:d.opt.extend,bank:d.opt.bank||0};
 };
 C.setupStaging=(d,restore,opts)=>{
  const {view,draw,controls,cam,refresh}=opts;
@@ -165,7 +168,7 @@ C.setupStaging=(d,restore,opts)=>{
   exit:()=>setTool('select')
  });
  const hint=()=>mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
-  mode==='place'?'点击地面放置 · Shift 临时切换吸附 · Esc 取消':
+  mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · 拖动一起移动 · Ctrl+D 创建副本':
   '左键选择或框选 · Shift 加选 · 右键转动镜头';
  function toolbar(){
@@ -183,7 +186,7 @@ C.setupStaging=(d,restore,opts)=>{
   grid.querySelector('span').textContent=snap?'整格':'自由';
   view.classList.toggle('placing',active&&mode==='place');
   view.classList.toggle('selecting',active&&mode==='select');
-  if(active)$('space-instruction').textContent=mode==='pose'?'拖动关节':mode==='place'?'点地面放置':'Shift 多选';
+  if(active)$('space-instruction').textContent=mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
  }
  function setTool(tool){
   if(!canEdit()||grab||pose.busy())return;
@@ -301,6 +304,15 @@ C.setupStaging=(d,restore,opts)=>{
 
  function marker(point,c,selected,hit=false){
   if(point.dim!==C.sceneDimension(d.data))return '';
+  if(hit&&C.isStageBlock(subject())){
+   const corners=C.blockOutline(blockParameters(point.at)).map(v=>project(v,c));
+   let path='';
+   for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){
+    const a=corners[i],b=corners[i|bit];
+    if(a.forward>.025&&b.forward>.025)path+=`M${a.x},${a.y}L${b.x},${b.y}`;
+   }
+   return `<path d="${path}" fill="none" stroke="#13252b" stroke-width="4.5"/><path d="${path}" fill="none" stroke="#86ffdf" stroke-width="2"/>`;
+  }
   const [x,y,z]=point.at;
   const positions=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>project([x+u,y+.012,z+v],c));
   if(positions.some(p=>p.forward<.025))return '';
@@ -328,6 +340,29 @@ C.setupStaging=(d,restore,opts)=>{
    el.textContent=hover?'落点　'+label(hover):p?(away?'脚底在画外 · ':'')+label(p):mode==='place'?'点击地面放置':'从左侧挑选素材，或在预览里框选';
   }
  }
+ // A suspended object may be visible while its ground marker is behind
+ // the camera or off-screen. Use a plane through the picked point. Anchor
+ // the ray at pointer-down, so grabbing a corner never centres the block.
+ function airPlane(p,xy,c,screen=false){
+  const centre=[...p.at];centre[1]+=(p.raise||0)+p.height*(p.cut==='lower'?.125:p.cut==='upper'?.375:p.cut==='full'?.25:.44);
+  const depth=project(centre,c).forward;
+  if(!(depth>.025&&Number.isFinite(depth)))return null;
+  const point=C.unprojectPoint(c,...xy,depth);
+  const rise=point[1]-c.pos[1];
+  return {c,depth,point,rise,screen:screen||Math.abs(rise)<depth*.07};
+ }
+ function airMove(plane,xy,base,free){
+  const {c,depth,point,rise,screen}=plane;
+  const ray=C.unprojectPoint(c,...xy,1);
+  // Very close to the horizon a horizontal plane would place the
+  // selection kilometres away. Limit travel or use camera-plane dragging.
+  const z=screen?depth:rise/(ray[1]-c.pos[1]);
+  if(!Number.isFinite(z)||z<.03||z>depth*5)return null;
+  const at=C.unprojectPoint(c,...xy,z).map((n,i)=>base.at[i]+n-point[i]);
+  if(!screen)at[1]=base.at[1];
+  if(!free)for(const i of [0,2])at[i]=Math.floor(at[i])+.5;
+  return {at,dim:base.dim};
+ }
  function showTrack(){
   const list=visible(d);
   track.innerHTML='<small>'+(selection.length>1?'已选 '+selection.length:'场景 '+d.stands.length)+'</small>'+list.map(a=>{
@@ -336,18 +371,29 @@ C.setupStaging=(d,restore,opts)=>{
     ${A.icon(a.uid?'box':'user')}<span class="cut">${esc(title(a))}</span>${ready?'':'<small>待放</small>'}</button>`;
   }).join('')+(!list.length?'<small>从左侧选择角色或道具</small>':'');
   const note=$('space-current'),a=subject();
-  note.innerHTML=selection.length>1?'已选 '+selection.length+' 项 · Ctrl+C 复制 · Ctrl+V 粘贴':a?`<b>${esc(title(a))}</b>　${stand()?'拖动可换位置，左键点其他角色可选中。':'点地面放置，未放置的新素材不会加入画布。'}`:'选择素材后点地面放置。2D 文字与特效将在切回画布后显示。';
+  note.innerHTML=selection.length>1?'已选 '+selection.length+' 项 · Ctrl+C 复制 · Ctrl+V 粘贴':a?`<b>${esc(title(a))}</b>　${stand()?'拖动可换位置，左键点其他角色可选中。':C.isStageBlock(a)?'点方块表面放置邻格，或点地面放置。':'点地面放置，未放置的新素材不会加入画布。'}`:'选择素材后点地面放置。2D 文字与特效将在切回画布后显示。';
  }
  const coords=e=>{
   const r=view.getBoundingClientRect();
   return [(e.clientX-r.left)*1280/r.width,(e.clientY-r.top)*720/r.height];
  };
+ const blockParameters=(at=[0,0,0])=>{
+  const p=stand()||(copyPreset?.id===id?copyPreset:null);
+  return {at,id,dim:dim(),height:p?.height??2,heading:p?.heading??180,raise:p?.raise||0,cut:subject()?.blockCut||'full'};
+ };
  const target=(e,xy=coords(e))=>{
   if(!d.frame)return null;
-  const free=snap===e.shiftKey;
-  if(!e.altKey&&!C.isStageBlock(subject())){
+  const free=snap===e.shiftKey,block=C.isStageBlock(subject());
+  const verify=hit=>hit&&(!block||!C.occupiedCell(blockParameters(hit.at),d.stands))?hit:null;
+  if(!e.altKey){
    const blocks=d.hitBoxes?.filter(b=>!selection.includes(b.uid)&&C.isStageBlock(d.draft.labels.find(a=>a.uid===b.uid)))||[];
    const found=C.pickAt(blocks,...xy),p=found&&stand(found.uid);
+   if(block){
+    const next=blockParameters(),{cam,pic}=d.frame;
+    if(p)return verify(C.blockNeighbour(cam,d.data.origin,...xy,p,next));
+    const beside=C.worldNeighbour(pic,cam,d.data,...xy,next);
+    if(beside)return verify(beside);
+   }
    if(p){
     const hit=C.blockTop(p,d.draft.labels.find(a=>a.uid===p.id));
     if(free){
@@ -365,9 +411,10 @@ C.setupStaging=(d,restore,opts)=>{
   const a=subject(),p=stand();
   let height=p?.height??(a?.uid?C.stageScale(a):1.84);
   if(C.isStageBlock(a))height*=a.blockCut==='lower'?.25:.5;
-  return C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height,free);
+  return verify(C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height,free));
  };
  function changeSelection(key,keys=key?[key]:[],tool=''){
+  if(key!==id){expanded.clear();const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
   mode=tool||(id&&!stand()?'place':'select');view.style.cursor='';
   controls();showTrack();status(hint());
@@ -397,7 +444,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(list.length>=max||d.stands.length>=32){status('最多同时摆放 32 个对象。可移除对象再试。');return false}
   d.history?.flush();
   list.push(a);id=getID(a);d.newIDs.push(id);changeSelection(id);
-  status('点地面放置「'+title(a)+'」');return true;
+  status((C.isStageBlock(a)?'点地面或方块表面放置「':'点地面放置「')+title(a)+'」');return true;
  }
  function add(skin='steve'){
   const n=d.draft.actors.length;
@@ -434,15 +481,20 @@ C.setupStaging=(d,restore,opts)=>{
   else{d.history.schedule();opts.live()}
   return true;
  }
- function frame(side){
+ let crop='full',third=0;
+ function frame(side,shot){
   const p=stand();if(!p||p.dim!==C.sceneDimension(d.data))return;
-  prior=structuredClone(d.opt);C.frameStanding(d,p,side);refresh();
+  if(!prior)prior=structuredClone(d.opt);
+  if(shot)crop=shot;
+  if(side!=null)third=side;
+  const {x,width}=C.platformBounds(d.draft);
+  C.frameStanding(d,p,x+width/2-640+third*width/6,crop);refresh();
  }
  function seed(){
   if(d.stands.length||!d.frame)return;
   const hit=C.sceneSupport(d.frame.pic,d.frame.cam,d.data,623,573);
   if(hit&&add()&&place(hit)){
-   stand().heading=C.turn(stand().heading+19);mode='select';frame(0);controls();
+   stand().heading=C.turn(stand().heading+19);mode='select';frame(0);prior=null;controls();
   }else refresh();
  }
  const groups={
@@ -499,10 +551,19 @@ C.setupStaging=(d,restore,opts)=>{
    if(!grab.moving&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)<4)return;
    grab.moving=true;
    if(grab.marquee){grab.marquee.draw(...coords(e));return}
-   const pos=coords(e),hit=target(e,[pos[0]+grab.dx,pos[1]+grab.dy]);
+   const pos=coords(e),base=grab.stands.find(p=>p.id===id);
+   if(!base)return;
+   let hit=grab.air?airMove(grab.air,pos,base,snap===e.shiftKey):target(e,[pos[0]+grab.dx,pos[1]+grab.dy]);
+   if(!hit&&!grab.air&&(pos[0]+grab.dx<0||pos[0]+grab.dx>=1280||pos[1]+grab.dy<0||pos[1]+grab.dy>=720)){
+    // The support point just left the viewport. Continue from the last
+    // valid contact without projecting through missing terrain pixels.
+    const prior=grab.last||grab.start;
+    grab.air=airPlane(stand(),prior,d.frame.cam);
+    if(grab.air)grab.origin=structuredClone(stand());
+   }
+   if(grab.air&&grab.origin)hit=airMove(grab.air,pos,grab.origin,snap===e.shiftKey);
    if(hit){
-    const base=grab.stands.find(p=>p.id===id);
-    if(!base)return;
+    grab.last=pos;
     shift(hit.at.map((v,i)=>v-base.at[i]),grab.stands,hit);
     hover=null;opts.live();
    }
@@ -533,7 +594,7 @@ C.setupStaging=(d,restore,opts)=>{
   }
   if(mode==='place'){
    const hit=target(e);
-   if(!hit){status('这里没有合适的落点，请点击地面或台阶');return}
+   if(!hit){status(C.isStageBlock(subject())?'这里已被占用或没有着点，请点另一个方块面':'这里没有合适的落点，请点击地面或台阶');return}
    if(place(hit)){mode='select';selection=[id];showTrack();controls();d.history.flush()}
    return;
   }
@@ -542,8 +603,10 @@ C.setupStaging=(d,restore,opts)=>{
    const ids=selection.includes(found.uid)?selection:[found.uid];
    changeSelection(found.uid,ids);
    const anchor=stand(),p=project(anchor.at,d.frame.cam);
-   grab={dx:p.x-xy[0],dy:p.y-xy[1],stands:structuredClone(d.stands)};
-   view.style.cursor='grabbing';status('已选中 '+(selection.length>1?selection.length+' 项':'「'+title(subject())+'」')+' · 拖动换位');
+   const floating=!!anchor.raise||p.forward<.025||p.x<0||p.x>=1280||p.y<0||p.y>=720;
+   const air=floating||e.altKey?airPlane(anchor,xy,d.frame.cam,e.altKey):null;
+   grab={dx:p.x-xy[0],dy:p.y-xy[1],stands:structuredClone(d.stands),air,start:xy};
+   view.style.cursor='grabbing';status(air?(air.screen?'沿画面移动 · Esc 取消':'保持高度移动 · Alt 拖动可上下调整'):'已选中 '+(selection.length>1?selection.length+' 项':'「'+title(subject())+'」')+' · 拖动换位');
   }else grab={marquee:A.marquee(view.parentElement,xy),original:addKeys(e)?[...selection]:[]};
   Object.assign(grab,{pointer:e.pointerId,x:e.clientX,y:e.clientY});
   view.setPointerCapture(e.pointerId);
@@ -584,18 +647,38 @@ C.setupStaging=(d,restore,opts)=>{
  const click=(id,fn)=>{const el=$(id);if(el)el.onclick=()=>{if(d.loading)return;d.history?.flush();fn();controls();draw();view.focus({preventScroll:true})}};
  const asOptions=list=>Object.fromEntries(list.map(a=>[a.id,a.name]));
  const skins=()=>asOptions(C.skinStyles);
+ function outfit(a){
+  if(!a||a.uid)return '';
+  const hands=['right','left'].map(side=>{
+   const key=a[side],h=a.hands[side],name=side==='right'?'右手':'左手';
+   const title=key==='none'?'空手':key==='item/mace'&&h.amethyst3d?'紫晶重锤':h.cuboids?'立体模型':key.startsWith('file-')?'本地物品':C.propNames[key]||C.resourceName(key);
+   return `<button data-action="hand" data-val="${side}" title="更换${name}物品 · ${esc(title)}"><small>${name}</small><span class="cut">${esc(title)}</span>${A.icon('next')}</button>`;
+  }).join('');
+  return '<div class="stage-hands">'+hands+'</div>';
+ }
+ const expanded=new Set();
+ function group(key,name,content){
+  return `<details class="stage-group" data-section="${key}" ${expanded.has(key)?'open':''}><summary>${name}</summary>${content}</details>`;
+ }
+ function grip(a,maker){
+  if(!a||a.uid)return '';
+  return ['right','left'].map(side=>{
+   if(!a[side]||a[side]==='none')return '';
+   const h=a.hands[side],key='stand-hand-'+side+'-';
+   const fields=[['大小 (%)','scale',20,240],['抬起 (°)','pitch',-180,180],['左右转动 (°)','yaw',-180,180],['翻转 (°)','roll',-180,180],
+    ['左右偏移','x',-12,12,.1],['上下偏移','y',-12,12,.1],['前后偏移','z',-12,12,.1]];
+   return group('hand-'+side,side==='right'?'微调右手':'微调左手',
+    fields.map(([text,k,min,max,step])=>maker(text,key+k,min,max,h[k],step)).join('')+
+    `<button class="wide" id="stand-hand-reset-${side}">恢复自动握持</button>`);
+  }).join('');
+ }
  function styling(a){
   if(!a)return '';
   if(!a.uid)return choice('皮肤','skin',{[a.skin]:a.player||'当前皮肤',...skins()},a.skin)+
-   choice('动作','pose',asOptions(C.poses),a.pose)+
-   '<button type="button" data-action="pose-studio" class="wide" id="stand-pose">'+A.icon('move')+' 动作编排 · 自由摆姿势</button>'+choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
-   '<div class="line">'+['right','left'].map(side=>{
-    const id=a[side],gem=id==='item/mace'&&a.hands[side].amethyst3d;
-    const title=id==='none'?'空手':gem?'紫晶重锤':id.startsWith('file-')?'本地模型':C.resourceName(id);
-    return `<button class="cut" data-action="hand" data-val="${side}">${side==='right'?'右手':'左手'} · ${esc(title)}</button>`;
-   }).join('')+'</div>';
+   choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
+   choice('隐身','armorOnly',{no:'显示皮肤',yes:'只显示装备'},a.armorOnly?'yes':'no');
   if(C.isStageBlock(a)){
-   return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('可以把玩家或生物放到方块顶面，拖动方块时会一起移动。');
+   return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('点地面或方块表面放置相邻方块。用「复制放置」继续搭建。站在方块上的角色会一起移动。');
   }
   if(Object.hasOwn(C.mobs,a.id)){
    const looks=C.mobLooks(a.id);
@@ -609,6 +692,7 @@ C.setupStaging=(d,restore,opts)=>{
   d.history.flush();
   if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
+  else if(k==='armorOnly')a.armorOnly=v==='yes';
   else if(k==='suit'){if(v)a.armor=C.armorSet(v)}
   else a[k]=v;
   stack();controls();draw();
@@ -638,26 +722,35 @@ C.setupStaging=(d,restore,opts)=>{
     <label>当前对象<select id="stand-person" aria-label="布景对象">${id?'':'<option value="">未选择</option>'}${options.map(a=>`<option value="${esc(getID(a))}" ${id===getID(a)?'selected':''}>${esc(title(a))}${stand(getID(a))?' · 已放置':''}</option>`).join('')||'<option>点地面添加人物</option>'}</select></label>
     <div class="line"><button id="stand-new">${A.icon('plus')} 新增玩家</button>${a?'<button id="stand-copy" title="再放置一个同款对象">复制放置</button>':''}</div>
     <div id="stand-point"></div>
-    ${p?'<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>':''}
-    ${p?'<div class="line"><button id="stand-frame">拉近主体</button><button id="stand-third">留出右侧</button>'+(prior?'<button id="stand-back">返回</button>':'')+'</div>'+
+    ${outfit(a)}
+    ${p?'<div class="stage-compose"><span>构图</span><button id="stand-third" title="主体居左，右侧留白">靠左</button><button id="stand-frame" title="将主体居中">居中</button><button id="stand-right" title="主体居右，左侧留白">靠右</button></div>'+
+      '<div class="line stage-shots"><button id="stand-full">全身</button><button id="stand-medium">半身</button><button id="stand-close">特写</button>'+(prior?'<button id="stand-back" title="返回选构图前的机位">还原</button>':'')+'</div>':''}
+    ${p?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':''}
+    ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.poses),a.pose)+
+     '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>':''}
+    ${p?group('orientation','朝向与倾斜',
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
       maker('俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(cam().pitch+(p.tilt||0),mob?-75:-180,mob?75:180),.1)+
       (!mob?maker('身体倾斜 (°)','stand-roll',-90,90,a.roll||0,.1)+
        maker('画面旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
-       '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>'+
-       '<details class="stand-proportions"><summary>头身比与双臂</summary>'+
-       maker('头部大小 (%)','stand-head',60,180,a.headScale||100)+
-       ['right','left'].map(side=>maker((side==='right'?'右':'左')+'臂粗细 (%)','stand-width-'+side,70,160,a.hands[side].armWidth??100)+
-        maker((side==='right'?'右':'左')+'臂扭转 (°)','stand-twist-'+side,-90,90,a.hands[side].twist||0)).join('')+
-       '<button id="stand-normal" class="wide">恢复标准比例</button></details>':'')+
+       '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
+    ${a&&!mob?group('appearance','皮肤与盔甲',styling(a)):styling(a)}
+    ${p?grip(a,maker)+group('transform','位置与大小',
+      '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
       maker('悬空 (格)','stand-raise',-8,48,p.raise||0,.05)+
-      '<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':''}
-    ${styling(a)}
+      (mob?'':maker('头部大小 (%)','stand-head',60,180,a.headScale||100)+
+       ['right','left'].map(side=>maker((side==='right'?'右':'左')+'臂粗细 (%)','stand-width-'+side,70,160,a.hands[side].armWidth??100)+
+        maker((side==='right'?'右':'左')+'臂扭转 (°)','stand-twist-'+side,-90,90,a.hands[side].twist||0)).join('')+
+       '<button id="stand-normal" class="wide">恢复标准比例</button>')):''}
     ${a&&(p||d.newIDs.includes(id))?'<button class="wide" id="stand-detach">'+(d.newIDs.includes(id)?'从场景移除':'移回 2D 画布')+'</button>':''}
     <p class="caption">${p?.on?'已站在方块上。拖动到地面可分开。':''}${hint()}</p>
    </section>`;
+   for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{
+    if(section.isConnected)expanded[section.open?'add':'delete'](section.dataset.section);
+   };
+   for(const side of ['right','left'])click('stand-hand-reset-'+side,()=>C.fitHand(a,side));
    $('stand-person').onchange=e=>changeSelection(e.target.value);
    click('stand-new',()=>add());
    click('stand-copy',()=>{
@@ -671,8 +764,9 @@ C.setupStaging=(d,restore,opts)=>{
    click('stand-mirror',()=>{a.mirror=!a.mirror;a.roll=-a.roll;a.rotation=-a.rotation});
    click('stand-straight',()=>{p.tilt=0;a.rotation=a.roll=0});
    click('stand-normal',()=>{a.headScale=100;a.hands.left.armWidth=a.hands.right.armWidth=100});
-   click('stand-frame',()=>frame(0));click('stand-third',()=>frame(-240));
-   click('stand-back',()=>{d.opt=prior;prior=null;refresh()});
+   click('stand-frame',()=>frame(0));click('stand-third',()=>frame(-1));click('stand-right',()=>frame(1));
+   for(const shot of ['full','medium','close'])click('stand-'+shot,()=>frame(null,shot));
+   click('stand-back',()=>{d.opt=prior;prior=null;third=0;crop='full';refresh()});
    click('stand-detach',remove);
    last='';paint();
   },
@@ -681,6 +775,8 @@ C.setupStaging=(d,restore,opts)=>{
    if(k==='stand-heading')p.heading=v;
    if(k==='stand-pitch')p.tilt=v-cam().pitch;
    const a=subject();
+   const hand=/^stand-hand-(right|left)-(scale|pitch|yaw|roll|x|y|z)$/.exec(k);
+   if(hand&&a?.hands){const h=a.hands[hand[1]];h[hand[2]]=v;h.auto=false;return}
    if(k==='stand-roll')a.roll=v;
    if(k==='stand-rotation')a.rotation=v;
    if(k==='stand-head')a.headScale=v;

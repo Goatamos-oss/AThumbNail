@@ -42,7 +42,7 @@ C.makeVolume=(width=224,depth=240,height=112)=>{
  const data={width,height,depth,cells,palette,ids};
  return {data,material,offset,get,put,box};
 };
-const makeSky=C.createSky,makeField=C.sunField,makeWater=C.createWater;
+const makeSky=C.createSky,makeCloudTile=C.cloudTile,makeField=C.sunField,makeWater=C.createWater;
 // Self contained so the same function can run in a worker on slower desktops.
 function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
  const {width:X,depth:Z,height:Y,cells:B,palette:P,ids,tex=[]}=V;
@@ -66,7 +66,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
   let u=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,1732050807);
   u=Math.imul(u^(u>>>13),1274126177);return ((u^(u>>>16))>>>0)/4294967296;
  };
- const environment=lighting.atmosphere?makeSky(V,cam,{...lighting,air,sky,sun:dir},hash):null;
+ const environment=lighting.atmosphere?makeSky(V,cam,{...lighting,air,sky,sun:dir},hash,makeCloudTile):null;
  const vanilla=lighting.style==='vanilla',skyLight=V.skyLight||V.estimatedSky;
  const water=V.water?makeWater(V,cam,lighting):null,levels=V.water?.levels;
  const skyAt=i=>((skyLight[i>>1]??255)>>((i&1)*4))&15;
@@ -353,7 +353,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
        local+=(u-local)*du+(w-local)*dv+(local-u-w+q)*du*dv;
       }
      }
-     const intensity=night?.39:lighting.light?.[2]<.8?.84:1;
+     const intensity=lighting.daylight??(night?.39:lighting.light?.[2]<.8?.84:1);
      const q=v/15;
      const daylight=(.065+.935*q/(4-3*q))*intensity;
      const nearLight=local/15;
@@ -548,7 +548,7 @@ C.makeRayWorker=(maximum=4)=>{
   }catch(e){discard();complete(r,null,e)}
  }
  function spawn(count){
-  const source='const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
+  const source='const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{
    while(pool.length<count){

@@ -30,45 +30,83 @@ C.reviewTemplate=s=>{
  const light=(i,fields)=>merge(s.fx[i],fields,.55);
  switch(s.ref){
  case 'F056':
-  // 左臂像一块大色板，右侧面具和前臂挤在一起。收窄双臂并重新分离面部与手部。
-  adjust(0,{headScale:102,perspective:32,size:800,y:966,x:169,yaw:39,pitch:0,faceExposure:156},{head:[3,-12,0],ra:[-63,2,-9]},{armWidth:100,scale:122,brightness:146});
-  adjust(1,{perspective:30,size:798,y:947,x:1125,pitch:0,faceExposure:135},{ra:[-73,7,-6],head:[3,-12,-1]},{armWidth:100,scale:111},{scale:79});
-  light(3,{opacity:78});break;
+  // 火光越过分割线。右侧人物伸出盾臂，另一只手留在面具下方。
+  Object.assign(a[0],{angles:{body:[2,-5,2],head:[3,-10,-1],ra:[-60,8,-8],la:[-9,6,5],rl:[-22,-7,-5],ll:[14,2,4]},yaw:32,pitch:1,roll:-5,x:163.42,y:959.24,size:810,headScale:102,perspective:37.49,faceExposure:147.46,offsets:{ra:[0.5,0.8,0.45]}});
+  Object.assign(a[0].hands.right,{scale:145,pitch:23,yaw:4,roll:37,shine:102,profileWidth:54,armWidth:100,brightness:141});
+  Object.assign(a[1],{angles:{body:[-5,5,2],head:[1,-13,-1],ra:[-57,7,-2],la:[-52,6,-1],rl:[17,0,-3],ll:[-78,14,12]},yaw:321,pitch:-2,roll:6,x:1258.62,y:962.14,size:815,perspective:36.71,faceExposure:134.39,offsets:{la:[1,2,1],ll:[1.75,1,4.3],ra:[-1,-0.95,-1.6]},shield:'#61241a'});
+  Object.assign(a[1].hands.right,{scale:113,pitch:35,yaw:-5,roll:18,armWidth:100,brightness:115});
+  Object.assign(a[1].hands.left,{scale:90,pitch:78,yaw:-34,roll:-161,x:0.8,z:2,shieldHeight:74,brightness:88});
+  Object.assign(s.labels[0],{x:21,y:-46});
+  Object.assign(s.labels[1],{x:-49,y:-53});
+  Object.assign(s.fx[3],{opacity:72.15});
+  Object.assign(s.duel,{cross:'left',style:'embers',left:'#fa6309',right:'#a71c2b'});
+  break;
  case 'SH006':
-  // 两人的手压在胸口，蓝侧前臂过于抢眼。放平蓝侧双肩并重新控制双手高度。
-  adjust(0,{pitch:1,headScale:100,perspective:26,rotation:0,x:291,y:972,size:841},{ra:[-58,13,-9],la:[-7,0,5],head:[3,-21,0]},{scale:123,brightness:124,halo:116});
-  adjust(1,{pitch:3,headScale:99,perspective:28,rotation:0,x:1013,y:992,size:846},{ra:[-67,24,-5],la:[-18,4,9]},{scale:94,halo:131,brightness:122});
-  light(2,{opacity:83});break;
+  // 两侧不同高度的斜线和冷暖交界，前臂不遮住脸。
+  Object.assign(a[0],{angles:{head:[-0.5,-26,1],ra:[-57,9,-11],la:[8,0,2],body:[4,-3,-2],rl:[15,0,-13],ll:[-28,-3,4]},yaw:29,pitch:3,x:247.52,y:1002.33,size:860,headScale:100,perspective:36.8,rotation:1.3,offsets:{ra:[-1.35,-1.2,1.85]}});
+  Object.assign(a[0].hands.right,{scale:143,pitch:14,yaw:7,roll:40,shine:94,halo:93.68,profileWidth:52,brightness:106});
+  Object.assign(a[1],{angles:{head:[1,-14,0],ra:[-73,2,-13],la:[-9,6,5],body:[1,3,2],rl:[-24,3,-4],ll:[21,2,10]},yaw:345,pitch:4,x:1012.79,y:1020.76,size:890,headScale:99,perspective:37.36,rotation:-1.3,offsets:{ra:[-1.6,-0.25,2.7]}});
+  Object.assign(a[1].hands.right,{scale:104,pitch:43,yaw:3,roll:46,shine:81,halo:119.48,profileWidth:56,brightness:119});
+  Object.assign(s.labels[0],{x:-28,y:-41});
+  Object.assign(s.fx[2],{opacity:75.35});
+  Object.assign(s.duel,{cross:'left',style:'frost',left:'#b10712',right:'#048bbf'});
+  break;
  case 'SH030':
-  // 左边抬臂遮住半张脸，右侧盾牌吃掉身体。放低前臂并缩小前景遮挡。
-  adjust(0,{pitch:3,yaw:25,headScale:96,perspective:22,x:272,y:1004,size:845,faceExposure:158},{ra:[-58,9,-8],la:[-25,7,2],head:[-1,-9,-3]},{armWidth:98,scale:102});
-  adjust(1,{yaw:351,rotation:0,perspective:26,x:993,faceExposure:114},{la:[-43,5,22]},{scale:95},{scale:109});break;
+  // 恢复双方的盾和前后手分工。保留金发与双眼前方的空间。
+  Object.assign(a[0],{angles:{body:[2,-1,-1],head:[-1,-24,1],ra:[-67,0,-1],la:[-32,-12,9]},yaw:31,pitch:2,x:253.06,y:1013.23,size:863,left:'item/shield',headScale:96,perspective:33.78,faceExposure:133.2,shieldPattern:'plain',offsets:{la:[-2,-1,-1.25]},shield:'#2b161f'});
+  Object.assign(a[0].hands.right,{scale:106,pitch:28,yaw:5,roll:43,shine:109,armWidth:98,brightness:139});
+  Object.assign(a[0].hands.left,{auto:false,scale:86,pitch:66,yaw:-84,roll:-145,x:0.18,y:0.3,z:0.25,brightness:43,brace:true});
+  Object.assign(a[1],{angles:{head:[0,19,2],body:[2,4,1],ra:[-21,6,-22],la:[-51,4,13]},yaw:346,pitch:1,roll:1,x:1024.92,y:995.14,size:858,perspective:35.3,rotation:-1.12,faceExposure:133.22,offsets:{ra:[-1,0,0],la:[-0.8,0,0.2]}});
+  Object.assign(a[1].hands.right,{scale:100,pitch:-25,yaw:46,roll:142});
+  Object.assign(a[1].hands.left,{scale:120,pitch:-53,yaw:-3,roll:-68});
+  Object.assign(s.duel,{style:'storm',left:'#e70819',right:'#10408c'});
+  break;
  case 'T016':
-  // 右侧人物仰头过度、头大且前倾，左手道具太靠近脸。校平视线，缩小头部并放松肩线。
-  adjust(0,{headScale:100,pitch:-1,perspective:25,rotation:0,yaw:16,x:284,size:838,y:961,exposure:127},{la:[-12,1,9],ra:[-33,-7,-9]},{armWidth:99,scale:130});
-  adjust(1,{headScale:98,size:821,y:936,x:1020,yaw:345,pitch:4,perspective:24,rotation:-1},{head:[1,6,5],la:[-65,13,12],ra:[-15,-10,-2]},{scale:76},{scale:81});break;
+  // 两人错步走动。让披风延伸至画面外侧，右侧两件道具不重叠。
+  Object.assign(a[0],{pose:'run',angles:{body:[4,-3,1],head:[-3,-10,-1],ra:[-50,9,-14],la:[-14,-16,7],rl:[31,-2,-1],ll:[-38,0,9]},yaw:18,pitch:1,x:312.45,y:996.94,size:867,headScale:100,cape:'number',capeLift:60,capeSwing:41,capeText:'',capeColor:'#461909',perspective:31.24,rotation:-0.47,exposure:121.93,offsets:{ra:[-1.75,0.35,0.4]}});
+  Object.assign(a[0].hands.right,{scale:153,pitch:18,yaw:10,roll:44,profileWidth:60,armWidth:99});
+  Object.assign(a[0].hands.left,{scale:96,pitch:74,yaw:36,roll:2});
+  Object.assign(a[1],{pose:'run',angles:{body:[4,3,-2],head:[-3,12,5],ra:[-21,5,-7],la:[-69,-5,9],rl:[-40,-2,-5],ll:[31,0,4]},yaw:341,x:1032.09,y:994.18,size:884,right:'item/netherite_axe',left:'item/golden_axe',headScale:98,cape:'number',capeLift:66,capeSwing:-42,capeText:'',capeColor:'#2e173e',perspective:30.63,rotation:-2.25,offsets:{la:[1,1.2,1.25]}});
+  Object.assign(a[1].hands.right,{scale:90,pitch:-32,yaw:53,roll:161,brightness:112});
+  Object.assign(a[1].hands.left,{scale:89,pitch:39,yaw:-19,roll:-56,shine:107,halo:0,facet:0,profileWidth:100,tip:0,brightness:126,tint:'#fe8b1e'});
+  Object.assign(s.duel,{cross:'left',style:'nebula',left:'#aa4c06',right:'#58218b'});
+  break;
  case 'P001':
   // 两侧前臂粗细不一，碰撞点被宽色块盖住。统一头身和手臂，保留交点。
   adjust(0,{headScale:100,perspective:42,size:1100,y:1198},{},{armWidth:99,scale:80,profileWidth:79});
   adjust(1,{headScale:100,perspective:42,pitch:-16.4,y:1199},{},{armWidth:99,scale:78,profileWidth:79});break;
  case 'T005':
-  // 前景手臂宽达标准的 148%，头顶被裁掉，近大远小太强。调回常规手臂并后撤前景。
-  adjust(0,{headScale:100,perspective:54,pitch:7,size:933,y:966,x:1103,rotation:0},{head:[-12,-6,0],la:[-6,-4,71]},{armWidth:100},{armWidth:100,scale:83});
-  adjust(1,{headScale:100,rotation:0,x:460,perspective:47,y:622,size:560},{ra:[-21,-37,-54]},{scale:96},{scale:120});break;
+  // 近景伸臂从画面右上引向左下，远景盾面保留完整木纹。
+  Object.assign(a[0],{angles:{body:[21,2,-2.5],head:[-19,-10,0],la:[-6,-6,64],ra:[22,-11,-5],rl:[-35,0,5],ll:[58,0,2]},yaw:227,pitch:4,roll:0,x:1137.94,y:1084.23,size:1087,headScale:100,perspective:85,rotation:0.84,offsets:{la:[3.15,-3.1,-4.8],ra:[-0.4,-0.6,1.35]}});
+  Object.assign(a[0].hands.right,{armWidth:100});
+  Object.assign(a[0].hands.left,{scale:83,x:0.6,y:-0.6,z:1.4,profileWidth:115,armWidth:100});
+  Object.assign(a[1],{angles:{body:[6,-10,1],head:[-5,-14,1],ra:[-18.9,-37.7,-54.7],la:[-30,-22,16],rl:[30,0,-5],ll:[-33,0,1]},yaw:35,pitch:4.5,x:460.41,y:657.26,size:575,headScale:100,perspective:68.7,rotation:-1.26,offsets:{ra:[-0.42,1.1,0.55],la:[-0.62,0.45,0.75]}});
+  Object.assign(a[1].hands.right,{scale:94,pitch:-38,yaw:23,roll:147});
+  Object.assign(a[1].hands.left,{scale:139,pitch:-64,yaw:-46,roll:-14,brightness:112});
+  break;
  case 'T028':
-  // 左侧头盔遮掉面部，右侧几乎站直，起跳感弱。转头露出侧脸，抬起前膝。
-  adjust(0,{perspective:39,headScale:100,yaw:119,x:264,pitch:-5,exposure:99},{head:[-4,-23,5],ra:[-79,12,-21],rl:[-38,0,-4],ll:[33,3,1]},{scale:97});
-  adjust(1,{pitch:-6,yaw:319,faceExposure:139},{rl:[-48,0,5],ll:[14,0,0],ra:[-62,-6,-64]},{scale:88});break;
+  // 前景从肩膀到手腕向右上延伸。空中人物由对侧膝盖带动。
+  Object.assign(a[0],{angles:{ra:[-76,2,1],rl:[-36,0,-6],ll:[33,0,3],head:[-3,-9,1],body:[8,7,-5],la:[8,-6,5]},yaw:119,pitch:-4,roll:1,x:265.16,size:627,headScale:100,perspective:47.12,exposure:89.72,offsets:{ra:[-0.35,0.6,1.4]}});
+  Object.assign(a[0].hands.right,{scale:98,pitch:-2,yaw:-45,roll:-34,y:0,z:1.4});
+  Object.assign(a[1],{angles:{body:[10,3,-6],head:[-2,-2,6],ra:[-98,16,-51],la:[15,11,12],rl:[39,5,7],ll:[-51,5,7]},yaw:321,pitch:-6,x:1024.49,y:536.94,size:479,faceExposure:127.4,offsets:{ra:[-1,1,0.7],ll:[0.15,0.55,0.6]}});
+  Object.assign(a[1].hands.right,{scale:88,pitch:-80,yaw:19,roll:127,x:0,y:0.75,z:1.1});
+  Object.assign(a[1].hands.left,{scale:102,pitch:31,yaw:-8,roll:7});
+  break;
  case 'T034':
   // 左边更像直立迈步，右侧跳跃幅度太小，水晶过分端正。加大跨步，倾斜水晶。
   adjust(0,{yaw:114,pitch:-11,size:622,x:225,exposure:99},{head:[9,-4,-2],rl:[-43,2,1],ll:[43,0,1],la:[36,0,-6]});
   adjust(1,{headScale:100,rotation:-4,pitch:-6,size:368},{rl:[-54,4,1],ll:[43,3,1]});
   props(1,{angle:11,width:292,y:244});break;
  case 'T031':
-  // 头部达到 131% 和 134%，手臂最粗 153%，俯视又放大上半身。恢复骨架比例并减弱透视。
-  adjust(0,{headScale:100,perspective:49,pitch:17,lensShift:4,size:605,x:252,y:707,yaw:144},{ra:[-25,-9,-7]},{armWidth:100},{armWidth:100});
-  adjust(1,{headScale:100,perspective:49,pitch:17,lensShift:-4,size:605,x:1012,y:707,yaw:217},{la:[-24,1,8]},{armWidth:100},{armWidth:100});
-  crowd({pitch:27,size:84,top:39});break;
+  // 按两顶头部的上表面和肩线标定俯视角，镜头向中间偏移，共用石台地平线。
+  Object.assign(a[0],{angles:{head:[4.21,3.98,2.02],ra:[-24,6,-12],la:[-9,-8,5],body:[0,0,0],rl:[0,0,0],ll:[0,0,0]},yaw:162.9,pitch:24.35,roll:1.94,x:301.09,y:716,size:669.44,headScale:106,perspective:81,lensShift:18.12,offsets:{body:[0,-0.5,0],rl:[0,2.68,0],ll:[0,2.68,0],ra:[-0.4,-0.1,0],la:[0,0,0]}});
+  Object.assign(a[0].hands.right,{scale:105.11,pitch:68.03,yaw:-73.47,roll:-127.52,x:-0.25,y:-1.2,z:0.3,shine:131,depth:90,facet:9,profileWidth:54,armWidth:116,brightness:55});
+  Object.assign(a[0].hands.left,{armWidth:103});
+  Object.assign(a[1],{angles:{head:[3.76,0.43,-3.31],la:[-24,-3,12],ra:[-9,8,-5],body:[0,0,0],rl:[0,0,0],ll:[0,0,0]},yaw:199,pitch:24.22,roll:-2.34,x:983.44,y:716,size:675.41,headScale:108,perspective:81,lensShift:-19.05,offsets:{body:[0,-0.5,0],rl:[0,2.68,0],ll:[0,2.68,0],ra:[0,0,0],la:[0.4,-0.1,0]}});
+  Object.assign(a[1].hands.right,{armWidth:103});
+  Object.assign(a[1].hands.left,{scale:106.26,pitch:64.86,yaw:73.82,roll:121.78,x:0.25,y:-1.2,z:0.3,shine:131,depth:90,facet:9,profileWidth:54,armWidth:116,brightness:55});
+  Object.assign(s.army,{y:-349,bottom:413,top:42,rows:15,columns:62,size:114,visor:59,farScale:110,saturation:82,fade:27,spread:90,perspective:30,mask:{mode:'edge',points:[[0,372],[1280,372]],enabled:true,invert:false}});
+  break;
  case 'MP011':
   // 两侧头盔被画框裁得过深，交叉物比原图粗，脸只剩一条边。收镜、转脸、降低前景占比。
   adjust(0,{perspective:29,headScale:99,yaw:60,x:237,size:931,y:1007,pitch:-7},{head:[6,-10,2]},{scale:92,profileWidth:78});
@@ -99,10 +137,15 @@ C.reviewTemplate=s=>{
   a.slice(1).forEach((t,i)=>{t.pitch=23;t.roll=i%2?9:-10;t.y+=5});
   crowd({size:270,spread:124,columns:7,pitch:8,shieldTurn:42,shieldBrightness:105,variation:18});break;
  case 'S003':
-  // 两人背向观众、站姿僵直，手中道具比手掌大得多。改回斜侧身并增加平台俯角。
-  adjust(0,{x:287,yaw:125,pitch:19,roll:10,perspective:41,rotation:0},{head:[-11,-10,1],ra:[-23,0,-6]},{scale:99});
-  adjust(1,{x:974,yaw:240,pitch:19,roll:-12,perspective:41,headScale:100},{head:[-10,19,0],la:[-27,6,6]},{},{scale:86});
-  props(0,{tilt:29,brightness:113});props(1,{tilt:29});crowd({gap:111,variation:14,pitch:24});break;
+  // 末地石砖和下界砖两座高台，能看到各自的内侧面。
+  Object.assign(a[0],{angles:{body:[10,-6,3],head:[-10,6,4],ra:[-29,0,-13]},yaw:152,pitch:14,roll:11,x:321,y:665,size:470,headScale:117,perspective:48.54,lensShift:23,rotation:-0.7,exposure:116});
+  Object.assign(a[0].hands.right,{scale:105,pitch:142,yaw:-75,roll:134,shine:60});
+  Object.assign(a[1],{angles:{body:[10,4,-5],head:[-12,-13,-6],la:[-24,4,10]},yaw:218,pitch:14,roll:-11,x:970,y:653,size:459,headScale:116,perspective:48.54,lensShift:-22,exposure:89});
+  Object.assign(a[1].hands.left,{scale:83,pitch:-14,yaw:63,roll:22,brightness:185});
+  Object.assign(s.labels[0],{width:745,angle:-7,block:'end_stone_bricks',depth:3,rise:4,standU:0.77,standV:0.83,azimuth:13,tilt:25,convergence:15,brightness:110.1});
+  Object.assign(s.labels[1],{flip:true,width:745,angle:7,depth:3,rise:4,standU:0.77,standV:0.83,azimuth:13,tilt:25,convergence:15});
+  Object.assign(s.army,{pitch:21.78,gap:99.9,variation:3.64});
+  break;
  case 'S012':
   // 火把高过眼睛，前排路人挡住主角腿部。降低右臂、减小手持物并下移第一排。
   adjust(0,{pitch:-4,headScale:100,perspective:36,size:571,x:621},{ra:[-78,-18,-11]},{scale:85});
@@ -177,10 +220,6 @@ C.reviewTemplate=s=>{
   // 领队人头偏小、白衣缺少帽檐，右侧队员站得过散。恢复领队特有的帽冠，向中央收拢。
   adjust(0,{headScale:100,yaw:343,pitch:-9,size:715,y:778,roll:5,capHeight:3.5,brim:.36,brimHeight:4.75,hatColor:'#fffdfd'},{head:[-7,11,1],la:[-22,4,12]},{},{scale:100,roll:-53});
   adjust(1,{x:431,rotation:3});adjust(2,{x:864,pitch:-10,headScale:100,rotation:-5,exposure:88},{},{scale:100},{scale:123});adjust(3,{headScale:100,x:209});break;
- case 'F047':
-  // 围观人群像一堵竖墙，主角正面过于明亮。提高俯拍角并向中心收拢外圈。
-  adjust(0,{pitch:41,perspective:57,yaw:15,exposure:64,headScale:100},{head:[-39,-10,0],la:[-22,5,-4]},{},{yaw:-51,scale:90});
-  a.slice(1).forEach((t,i)=>{t.pitch=44;t.x=640+(t.x-640)*.98;t.y+=i<7?19:8;t.exposure=91;t.angles.head=[8,i%2?5:-4,0]});break;
  case 'T007':
   // 右下道具占了近四分之一画面，迈步方向不清。收回前景、减弱广角并拉开双腿。
   adjust(0,{perspective:67,headScale:100,lensShift:6,pitch:-5,x:693,size:606,roll:-10},{la:[-54,-8,71],rl:[-44,0,-5],ll:[39,0,4]},{armWidth:100},{armWidth:100,scale:121,profileWidth:86,brightness:116});

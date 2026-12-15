@@ -199,10 +199,13 @@ function geometry(a){
   return subjectMesh();
  }
  function skinBox(part,mid,sz,base,outer,flip=false){
+  // Invisibility keeps the equipped meshes and their joint anchors. Omitting
+  // the skin here also removes it from depth, silhouettes and cast shadows.
+  if(a.armorOnly)return;
   // A plain costume belongs to this scene. It does not change the skin
   // resource, the head layers, held items, or any armor fitted on top.
   if(a.uniform&&part!==head){
-   box(part,mid,sz,C.swatch(a.uniformColor),0,0,{repeat:true,base:true,pad:.19});return;
+   box(part,mid,sz,C.swatch(a.uniformColor),0,0,{repeat:true,base:true,pad:part===body?.205:.19});return;
   }
   box(part,mid,sz,tex,...base,{base:true,mirror:flip});
   if(a.outer&&(!legacy||part===head)){
@@ -211,7 +214,7 @@ function geometry(a){
  }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
- if(a.brim>0&&a.armor.helmet==='none'){
+ if(!a.armorOnly&&a.brim>0&&a.armor.helmet==='none'){
   const w=9+2*a.brim;
   const hat=C.swatch(a.hatColor);
   if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
@@ -299,6 +302,8 @@ function geometry(a){
   });
  }
  const all=faces.flatMap(v=>[v.p,v.p1,v.p2,v.p3]);
+ // Even an entirely empty outfit must have finite projection bounds.
+ if(!all.length)all.push(...soles.flat(),head([0,8,0]));
  return {view,unview,recumbent:!!rest,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
 // Pinhole projection, in model units. A virtual film plane through the

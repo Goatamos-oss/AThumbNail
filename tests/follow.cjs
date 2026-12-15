@@ -30,7 +30,8 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   check(invalid,'Invalid anchor should be rejected');
   return [Math.round(p.x),Math.round(p.y)];
  });
- await click('look');await p.locator('[data-action=select-fx]').nth(2).click();
+ await click('look');await p.click('#properties details[data-id^="叠加效果"]>summary');
+ await p.locator('[data-action=select-fx]').nth(2).click();
  const key=k=>p.locator('select[data-field="f.'+k+'"]');
  assert.equal(await key('pair').inputValue(),'actor2');
  await key('pair').selectOption('hero');await key('pairAnchor').selectOption('right');

@@ -15,6 +15,6 @@ A.duelActions={
    }
   });
  },
- 'duel-reset':()=>A.change(()=>{A.s.duel=structuredClone(C.templateById[A.s.ref]?.duel||C.defaultDuel())})
+ 'duel-reset':()=>A.change(()=>{A.s.duel=structuredClone((C.templateById[A.s.ref]?C.template(A.s.ref).duel:null)||C.defaultDuel())})
 };
 })();

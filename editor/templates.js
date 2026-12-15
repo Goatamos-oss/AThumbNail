@@ -325,7 +325,7 @@ shot('F027',[
   main:tool(64,[-16,61,1],'#1162ff',72,{halo:33,brightness:127,tip:85})}),
  ...aerial
 ],{
- army:{shape:'ranks',x:982,y:112,top:411,bottom:717,size:302,rows:5,columns:6,bank:28,spread:121,pitch:-3,gap:0,lowerShade:19,skins:['steve','efe'],fade:10,perspective:30,armor:'netherite',glint:true,glintAmount:47,pose:'run',left:'item/shield',item:'item/netherite_sword',shield:'#734b84',direction:326,variation:6,shieldPattern:'bricks',shieldGlint:false,shieldTurn:22,visor:31,angles:{body:[7,0,0],head:[-5,0,0],ra:[-51,1,-1],la:[-62,3,8],rl:[-42,2,-5],ll:[38,0,2]},shieldInk:'#885ba7',shieldBrightness:115},
+ army:{shape:'ranks',x:982,y:112,top:411,bottom:717,size:302,rows:5,columns:6,bank:28,spread:121,pitch:-3,gap:0,lowerShade:19,skins:['steve','efe'],fade:10,perspective:30,armor:'netherite',glint:true,glintAmount:47,pose:'run',left:'item/shield',item:'item/netherite_sword',shield:'#734b84',direction:326,variation:6,shieldPattern:'vanilla',shieldGlint:false,shieldTurn:22,visor:31,angles:{body:[7,0,0],head:[-5,0,0],ra:[-51,1,-1],la:[-62,3,8],rl:[-42,2,-5],ll:[38,0,2]},shieldInk:'#885ba7',shieldBrightness:115},
  lighting:{angle:-35,elevation:31,ambient:89,key:55,shadowMode:'contact',shadow:64,shadowLength:28,bloom:8,contrast:97,saturation:88,vignette:10}
 });
 shot('S003',[
@@ -533,25 +533,35 @@ shot('T001',[
   fx('glow-01',46,{x:1068,y:272,width:638,color:'#00ff43',behind:true,angle:0}),
   fx('glow-21',30,{x:648,y:218,width:947,color:'#fff7c4',behind:true,angle:0})]
 });
-const encircled=[];
-for(const [y,size,positions] of [
- [290,575,[-14,159,335,542,771,992,1206]],[444,607,[40,264,497,873,1135,1378]],
- [621,644,[7,240,985,1258]],[929,640,[80,1180]],[996,640,[338]],[1051,640,[1054]],
- [1099,674,[320,1004]],[1265,674,[689]]
+// F047. Rows of matching, invisible players share a heading and lighting.
+// Keep separate actors so picking, replacement, undo and export still work.
+const ranks=[];
+for(const [size,positions] of [
+ [550,[[-70,478],[98,478],[282,468],[638,448],[813,410],[1020,422],[1195,416]]],
+ [608,[[115,686],[290,610],[686,610],[872,592],[1080,571],[1248,602]]],
+ [639,[[-90,920],[208,825],[450,731],[918,768],[1110,690],[1340,662]]],
+ [763,[[28,1215],[385,1134],[1262,1082]]],
+ [834,[[1046,1362]]],[860,[[709,1531]]]
 ]){
- for(const x of positions){
-  const yaw=C.facingAt({pitch:45},x,y,{x:663,y:639});
-  encircled.push(actor('efe','lineup',x,y,size,yaw,'',{...redTrim,name:'围观者 '+(encircled.length+1),pitch:41,shadow:0,
-   glintAmount:31,glintWash:26,glintColor:'#778be1',exposure:y>985?94:117,rim:8,angles:{head:[1,-2,1]}}));
+ for(const [x,y] of positions){
+  const edge=size===550||x<175||x>1030||y>1300;
+  ranks.push(actor('efe','calm',x,y,size,322,'',{...redTrim,name:'隐身队员 '+(ranks.length+1),
+   armorOnly:true,pitch:32,shadow:0,angles:{head:[0,0,0]},perspective:18,rim:1,
+   trim:'sentry',partTrims:{helmet:{trim:'none'}},trimLight:76,saturation:155,contrast:99,
+   glintAmount:25,glintWash:24,glintPhase:26,glintColor:'#778be1',exposure:edge?71:106}));
  }
 }
 shot('F047',[
- actor(red,'guard',594,799,646,19,'netherite_sword',{glint:true,glintAmount:61,glintWash:39,glintDetail:39,glintColor:'#7623ff',contrast:111,saturation:112,equipment:{chest:'diamond'},pitch:34,perspective:72,shield:'#8d59d0',rim:51,trim:'none',trimColor:'diamond',shieldPattern:'bricks',exposure:112,roll:-5,shieldInk:'#9b70c9',left:'shield',armor:'diamond',helmet:'netherite',
-  angles:{head:[-34,-19,-1],la:[-34,1,-8],body:[0,-3,0]},
-  main:{scale:60,view:[-31,-19,4],brightness:83},off:tool(96,[38,28,43],'#a94dff',50,{brightness:93,z:1.19,x:-2.75,y:1.04})}),
- ...encircled
+ actor(red,'guard',603,852,698,326,'netherite_sword',{...gear,equipment:{chest:'diamond'},
+  pitch:34,perspective:41,roll:-4.2,glintAmount:44,glintWash:8,contrast:101,saturation:97,
+  rim:47,rimColor:'#cb79ff',trim:'none',trimColor:'diamond',partTrims:{chest:{trim:'ward',trimColor:'diamond',glint:'off'}},
+  exposure:88,faceExposure:118,left:'shield',shieldPattern:'vanilla',
+  angles:{head:[-33,37,0],body:[0,0,0],ra:[-35,0,-10],la:[-8,0,15]},
+  main:{scale:22,pitch:-30,yaw:-47,roll:11,brightness:83},
+  off:tool(95,[-45,42,-89],'#cb68ff',74,{brightness:132,halo:39,x:1.7,y:7.4,z:1.05})}),
+ ...ranks
 ],{
- lighting:{angle:48,elevation:38,ambient:96,key:89,contrast:114,saturation:100,bloom:12,vignette:52,fill:'#a762ff',cool:28},
+ lighting:{angle:-32,elevation:38,ambient:92,key:114,contrast:114,saturation:100,bloom:6,vignette:75,fill:'#778ffa',cool:28,referenceGrade:68},
  fx:[fx('glow-01',46,{x:608,y:456,width:420,color:'#03ebff',behind:false,angle:0}),
   fx('air-07',62,{color:'#090413'})]
 });
@@ -770,11 +780,12 @@ function calibrated(ref){
 };
 
 function createActor(a,i){
- const {main,off,equipment,...options}=a;
+ const {main,off,equipment,partTrims,...options}=a;
  const item=C.blankActor(i?'actor'+(i+1):'hero',i?'角色 '+(i+1):'主角',a.skin);
  C.changePose(item,a.pose,true);
  Object.assign(item,options,{slim:C.skinSlim(a.skin)});
  if(equipment)Object.assign(item.armor,equipment);
+ for(const [slot,style] of Object.entries(partTrims||{}))Object.assign(item.trims[slot],style);
  for(const [side,adjust] of [['right',main],['left',off]]){
   C.fitHand(item,side);
   if(!adjust)continue;

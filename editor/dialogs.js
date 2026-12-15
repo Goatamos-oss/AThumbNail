@@ -144,12 +144,13 @@ function chooseExport(){
    const out=C.platformCrop(C.exportCanvas(s,A.background,640,part,C.multiCast(s)?C.castThumbnail:undefined),s);
    g.drawImage(out,(640-out.width)/2,0);
   }
-  if(s.platformRatio)for(const opt of $('out-width').options){
-   const h=Number(opt.value)*9/16;
+  for(const opt of $('out-width').options){
+   const h=Math.round(Number(opt.value)*9/16);
    opt.textContent=C.platformWidth(s.platformRatio,h)+' × '+h;
   }
   $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
  }
+ if(s.renderWidth)$('out-width').value=s.renderWidth;
  $('out-type').onchange=change;$('out-format').onchange=()=>A.syncOutput();change();
 }
 async function saveImage(){
@@ -200,7 +201,7 @@ A.parseProjectFile=async file=>{
 };
 const openFile=async file=>restore(await A.parseProjectFile(file));
 function project(){
- A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
+ A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+btn('project-settings','工程设置 · '+(A.s.platformRatio||'16:9')+' · 调整画幅','tune','','wide')+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
   note('调整会自动保存在本机。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));

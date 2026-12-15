@@ -199,7 +199,7 @@ C.formation=(v,target=null)=>{
 C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  const a=C.blankActor('unit','队员',skin);
  Object.assign(a,{pose:v.pose,angles:v.angles||{},offsets:v.offsets||{},pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
-  trim:v.trim||'none',trimColor:v.trimColor||'redstone',glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
+  armorOnly:!!v.armorOnly,trim:v.trim||'none',trimColor:v.trimColor||'redstone',glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
   shield:v.shield,shieldText:v.shieldText??'MC',shieldPattern:v.shieldPattern,shieldInk:v.shieldInk,visor:v.visor,lowerShade:v.lowerShade,rim:7});
  if(v.shape==='audience'){
   const j=C.actorAngles(a),[pitch,yaw,roll]=j.head;
@@ -224,6 +224,10 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
    const arm=C.actorAngles(a)[side==='left'?'la':'ra'][0],sign=side==='left'?1:-1;
    if(v.pose==='lineup')Object.assign(hand,{pitch:-74-arm,yaw:sign*(v.shieldTurn??10),scale:99});
    else hand.yaw+=sign*((v.shieldTurn??10)-10);
+   if(v.shieldHorizontal){
+    [hand.pitch,hand.yaw,hand.roll]=C.wristRotation(neutral,side,[1,sign*12,-84],true);
+    Object.assign(hand,{scale:89,y:-.7,z:1.4,auto:false});
+   }
    Object.assign(hand,{glint:!!v.shieldGlint,shine:deep?105:93,ownTint:true,tint:'#be43ff',brightness:v.shieldBrightness??100});
   }else if(/_sword$/.test(a[side])){
    if(v.pose==='lineup')Object.assign(hand,{pitch:deep?1:7,yaw:side==='right'?-9:9,scale:87});
@@ -246,7 +250,7 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
 // Nearest-neighbour cache substitution never affects a final frame.
 function viewStyle(v,l){
  return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
-  v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
+  v.armorOnly,v.shieldHorizontal,v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
 }
 function closest(pool,view){
  let best=null,error=42*42;

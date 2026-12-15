@@ -13,6 +13,7 @@ C.validStage=view=>{
  if(view?.cam?.bank!=null&&!ranges(view.cam.bank,-180,180)||view?.opt?.bank!=null&&!ranges(view.opt.bank,-180,180))return false;
  if(view&&(!C.validFocus(view.focus)||!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
  if(view?.tune){
+  if(view.tune.time!=null&&(!Number.isInteger(view.tune.time)||!ranges(view.tune.time,0,1439)))return false;
   for(const k of ['azimuth','altitude','power','shadows','fog']){
    if(view.tune[k]!=null&&!ranges(view.tune[k],-720,720))return false;
   }
@@ -143,6 +144,86 @@ C.stageProjection=(b,p)=>{
 C.subjectId=a=>a.uid||a.id;
 C.blockCuts={full:'整块',lower:'下半砖',upper:'上半砖'};
 C.isStageBlock=a=>a?.id==='resource-icon'&&a.resource?.startsWith('block/');
+// Intersect the near face in local coordinates. Projected bounds alone cannot
+// distinguish a block's top from its walls, especially with a tilted camera.
+const unitAxes=[[1,0,0],[0,1,0],[0,0,1]];
+function rayBox(pos,ray,lo,hi){
+ let enter=-Infinity,exit=Infinity,axis=-1,sign=0;
+ for(let i=0;i<3;i++){
+  if(Math.abs(ray[i])<1e-9){if(pos[i]<lo[i]||pos[i]>hi[i])return null;continue}
+  const a=(lo[i]-pos[i])/ray[i],b=(hi[i]-pos[i])/ray[i];
+  const t=Math.min(a,b);
+  if(t>enter){enter=t;axis=i;sign=a<b?-1:1}
+  exit=Math.min(exit,Math.max(a,b));
+  if(exit<enter)return null;
+ }
+ return axis>=0&&enter>.025?{axis,sign,t:enter}:null;
+}
+function blockShape(p){
+ const r=p.height*.25,h=(p.heading-180)*deg,c=Math.cos(h),s=Math.sin(h);
+ const axes=[[c,0,-s],[0,1,0],[s,0,c]],half=[r,!p.cut||p.cut==='full'?r:r/2,r];
+ const centre=plus(p.at,[0,(p.raise||0)+(p.cut==='upper'?r:0)+half[1],0]);
+ return {centre,axes,half};
+}
+const basisDot=(axes,v)=>axes.map(axis=>dot(axis,v));
+const spanOn=(shape,axis)=>dot(basisDot(shape.axes,axis).map(Math.abs),shape.half);
+function attachFace(base,next,face){
+ const normal=base.axes[face.axis],move=blockShape(next);
+ const step=(base.half[face.axis]+spanOn(move,normal))*face.sign;
+ const at=minus(plus(base.centre,normal.map(n=>step*n)),minus(move.centre,next.at));
+ // Placing slabs side by side preserves their cell floor, even for different cuts.
+ if(face.axis!==1)at[1]=base.floor-(next.raise||0);
+ return {at,dim:next.dim};
+}
+C.blockNeighbour=(cam,origin,x,y,p,next)=>{
+ const pos=plus(cam.pos,origin),ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos);
+ const base=blockShape(p);base.floor=p.at[1]+(p.raise||0);
+ const start=basisDot(base.axes,minus(pos,base.centre)),dir=basisDot(base.axes,ray);
+ const face=rayBox(start,dir,base.half.map(n=>-n),base.half);
+ if(!face)return null;
+ return attachFace(base,next,face);
+};
+C.worldNeighbour=(pic,cam,data,x,y,next)=>{
+ if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return null;
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=pic.depth[row*pic.width+col];
+ if(!(z>.04&&z<4096))return null;
+ const ray=minus(C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,1),cam.pos);
+ const cell=cam.pos.map((n,i)=>Math.floor(n+ray[i]*(z+.00045)));
+ const [i,j,k]=cell,{width:w,height:h,depth:d,cells,geometry,models,decals}=data.world;
+ if(i<0||j<0||k<0||i>=w||j>=h||k>=d)return null;
+ const id=cells[i+w*(k+d*j)];
+ if(!id||models?.[id]===1||models?.[id]===2||decals?.[id])return null;
+ const boxes=geometry?.[id]?.length?geometry[id]:[[0,0,0,1,1,1]];
+ const start=minus(cam.pos,cell);
+ for(const box of boxes){
+  const lo=box.slice(0,3),hi=box.slice(3,6),face=rayBox(start,ray,lo,hi);
+  if(!face||Math.abs(face.t-z)>.004)continue;
+  // Tops go through sceneSupport to retain stair, headroom and free placement.
+  if(face.axis===1&&face.sign>0)return null;
+  const centre=plus(cell,data.origin).map(n=>n+.5),half=[.5,.5,.5];
+  const axis=face.axis;
+  centre[axis]+=(hi[axis]+lo[axis]-1)*.5;half[axis]=(hi[axis]-lo[axis])*.5;
+  return attachFace({centre,half,axes:unitAxes,floor:data.origin[1]+j},next,face);
+ }
+ return null;
+};
+C.blockOutline=p=>{
+ const box=blockShape(p),corners=[];
+ for(let j=0;j<8;j++){
+  let v=box.centre;
+  for(let i=0;i<3;i++)v=plus(v,box.axes[i].map(n=>n*box.half[i]*(j&(1<<i)?1:-1)));
+  corners.push(v);
+ }
+ return corners;
+};
+C.occupiedCell=(p,blocks)=>{
+ const a=blockShape(p);
+ return blocks.some(b=>{
+  if(!b.cut||b.id===p.id||p.dim!==b.dim)return false;
+  const s=blockShape(b),v=minus(s.centre,a.centre);
+  return [...a.axes,s.axes[0],s.axes[2]].every(ax=>Math.abs(dot(v,ax))<spanOn(a,ax)+spanOn(s,ax)-1e-5);
+ });
+};
 C.blockTop=(p,a)=>{
  const at=p.at.slice();at[1]+=(p.raise||0)+p.height*(a.blockCut==='lower'?.25:.5);
  return {at,dim:p.dim,on:p.id};
@@ -296,6 +377,88 @@ function depthOf(b){
 }
 C.stageDepth=depthOf;
 C.stageCrop=crop;
+// A pasted actor has no world coordinates. Recover the receiving plane
+// under its feet from the saved camera. Only the shadow is clipped here.
+// Do this before blurring so a soft penumbra cannot spill past the ledge.
+const receiverCache=new WeakMap();
+C.clipStageShadow=(g,b,a,layered,live=false)=>{
+ const v=b.view,cam=v?.cam;
+ if(!cam||a.autoShadow===false||!a.shadow)return;
+ const c=crop(b),x=a.x,y=a.y+(a.shadowDrop||0);
+ if(x<0||x>=1280||y<0||y>=720)return;
+ // User-placed blocks have exact projected top faces, independent of
+ // preview resolution. Include coplanar neighbours but never their sides.
+ const tops=[];
+ let support=-Infinity;
+ for(const p of v.stage||[]){
+  if(!p.cut||p.dim!==v.dimension||p.tilt||!layered.has(p.id))continue;
+  const pts=C.blockOutline(p),h=pts[2][1];
+  if(h>=cam.pos[1]+v.origin[1])continue;
+  const corners=[2,3,7,6].map(i=>C.projectPoint(cam,minus(pts[i],v.origin)));
+  if(corners.some(q=>q.forward<.025))continue;
+  const ring=corners.map(q=>[c.x+q.x*c.scale,c.y+q.y*c.sy]);
+  if(C.pointInPolygon(ring,x,y))support=Math.max(support,h);
+  tops.push({ring,h});
+ }
+ if(Number.isFinite(support)){
+  g.beginPath();
+  for(const {ring,h} of tops)if(Math.abs(support-h)<.002){
+   g.moveTo(...ring[0]);for(let i=1;i<4;i++)g.lineTo(...ring[i]);g.closePath();
+  }
+  g.clip();return;
+ }
+ const map=depthOf(b);
+ if(!map)return;
+ const {width:w,height:h,depth}=map;
+ const u=(x-c.x)/c.scale,t=(y-c.y)/c.sy;
+ const px=Math.floor(u*w/1280),py=Math.floor(t*h/720);
+ if(px<0||py<0||px>=w||py>=h)return;
+ const bank=(cam.bank||0)*deg,pitch=cam.pitch*deg;
+ const dx=Math.sin(bank)*Math.cos(pitch)/cam.f,dy=-Math.cos(bank)*Math.cos(pitch)/cam.f;
+ const base=-Math.sin(pitch)-dx*cam.shift[0]-dy*cam.shift[1];
+ const wx=1280/w,wy=720/h;
+ // The row's y coordinate is affine in screen space before multiplying
+ // by the camera-forward depth. Use native depth pixel centres.
+ const sample=(i,j)=>base+dx*(i+.5)*wx+dy*(j+.5)*wy;
+ const values=[];
+ for(let j=Math.max(0,py-1);j<=Math.min(h-1,py+1);j++)for(let i=Math.max(0,px-1);i<=Math.min(w-1,px+1);i++){
+  const z=depth[j*w+i];
+  if(z>.025&&z<4095)values.push(z*sample(i,j));
+ }
+ if(values.length<3){g.beginPath();g.clip();return}
+ const level=values.sort((a,b)=>a-b)[values.length>>1];
+ const height=Math.round(level*32)/32;
+ const step=Math.max(1,Math.floor(w/(live?800:1920)));
+ const key=[height,step,cam.pitch,cam.bank,cam.f,...cam.shift].join('/');
+ let record=receiverCache.get(map);
+ if(!record){record=new Map();receiverCache.set(map,record)}
+ let path=record.get(key);
+ if(!path){
+  path=new Path2D();
+  // Merge adjacent spans vertically. Flat worlds generally need just a
+  // handful of rectangles, even at 4K.
+  let prev=null,from=0;
+  const flush=j=>{
+   if(prev)for(let t=0;t<prev.length;t+=2)path.rect(prev[t],from,prev[t+1]-prev[t],j-from);
+  };
+  for(let j=0;j<h;j+=step){
+   const runs=[],line=j*w,y0=base+dy*(j+.5)*wy;
+   let inside=false;
+   for(let i=0;i<w;i+=step){
+    const z=depth[line+i],ok=z>.025&&z<4095&&Math.abs((y0+dx*(i+.5)*wx)*z-height)<.072;
+    if(ok!==inside){runs.push(i);inside=ok}
+   }
+   if(inside)runs.push(w);
+   if(!prev||prev.length!==runs.length||prev.some((n,i)=>n!==runs[i])){flush(j);prev=runs;from=j}
+  }
+  flush(h);
+  if(record.size>=6)record.delete(record.keys().next().value);
+  record.set(key,path);
+ }
+ const matrix=g.getTransform();
+ g.translate(c.x,c.y);g.scale(wx*c.scale,wy*c.sy);g.clip(path);g.setTransform(matrix);
+};
+
 // Read the two Java light channels at each subject, not at the camera.
  // Air immediately above a bottom slab may still be in the slab's own
  // cell. Sample around the torso and eye to avoid the filled lower half.
@@ -345,11 +508,11 @@ C.localStageLight=(lamp,v,id)=>{
  const stand=v.stage.find(p=>p.id===id),sun=stand?.daylight??1;
  const [sky,block]=stand?.brightness||[15,0];
  const q=sky/15,warm=(block/15)**2*.95;
- const daylight=light.night?.39:light.light?.[2]<.8?.84:1;
+ const daylight=light.daylight??(light.night?.39:light.light?.[2]<.8?.84:1);
  if(light.style==='vanilla'){
   const radiance=(.065+.935*q/(4-3*q))*daylight;
   const value=Math.max(radiance,warm);
-  const level=value*(light.exposure||1),gain=value/(light.night?.39:1);
+  const level=value*(light.exposure||1),gain=value/(light.daylight??(light.night?.39:1));
   const lit=warm>radiance;
   return {...lamp,vanilla:true,level,blockTint:lit?[1,.94,.84]:light.light,
    tint:lit?[255,244,219]:lamp.tint,fill:lit?[255,223,184]:lamp.fill,

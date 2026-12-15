@@ -38,7 +38,9 @@ async function main(){
   await open('F047');await ready();
   const runs=await p.evaluate(()=>stats.runs);
   assert.equal(await p.evaluate(()=>A.frame.boxes.filter(q=>q.kind==='actor').length),25);
-  assert.equal(runs,25);
+  const unique=await p.evaluate(()=>new Set(C.coverJobs(A.s).map(j=>C.actorKey(j.a,j.height,j.light))).size);
+  assert.equal(runs,unique,'Repeated uniforms should reuse the same worker result');
+  assert.ok(unique<25,'Preserve all 25 layers without rendering identical figures twice');
   assert.equal(await p.evaluate(()=>stats.fallback),0,'Workers should not fall back to the foreground');
   const frame=await p.evaluate(()=>pixelHash(document.getElementById('photo')));
   assert.equal(await p.evaluate(async()=>pixelHash(await C.exportAsync(A.s,A.background,1280))),frame);

@@ -41,7 +41,7 @@ const records=[
  ["J004","赤夜高台","Jaden-MAN","oGdemvXZQbE","I Became a Minecraft Villain","人物剧情","红色逆光从石柱背后升起，四个深色背影围观台上的人。"],
  ["J005","山谷之巅","Jaden-MAN","dj_t8waqV1E","I Became a Minecraft Hero","人物剧情","金色天空下的高台演讲，四名钻甲观众从下方仰望。"],
  ["T001","五色擂台","Flowtives","ke5k6EjAdrg","Minecraft's Best Players Simulate PvP Tournament","人物剧情","五位选手站在高台边缘，彩色纵向光束区分人物。"],
- ["F047","潜入包围圈","FlameFrags","A6GosR57xEE","I Secretly Joined Lifesteal's Deadliest Empire","人物剧情","俯视密集的深色盔甲，中央的青色胸甲成为焦点。"],
+ ["F047","潜入隐身方阵","FlameFrags","A6GosR57xEE","I Secretly Joined Lifesteal's Deadliest Empire","人物剧情","Invisible Mafia · 同向排列的隐身队员中，Flame 穿青色胸甲回头看镜头。"],
  ["T007","最后的反击","Flowtives","Saxbu34HaFA","This Server Mocked Me, So I Got Revenge","人物剧情","前景人物朝右冲刺，三颗红心沿倒下的队员递减。"],
  ["TB002","冠军之座","TheobaldTheBird","RtC4Gkun7yM","Dominating Minecraft's Biggest PVP Tournament","人物剧情","中心高台和环形观众，右侧的排名与弯箭头突出获胜者。"],
  ["T012","二十颗心","Flowtives","uHXeKMLOtF8","I Got 20 Hearts on the Lifesteal SMP","挑战对比","两排红心藏在深色背景，中央钻甲角色举起道具。"],

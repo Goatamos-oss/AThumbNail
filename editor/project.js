@@ -2,6 +2,8 @@
 'use strict';
 const C=window.CoverStudio;
 const originals=new Map();
+C.aspectRatios=Object.freeze({'16:9':16/9,'4:3':4/3,'1:1':1,'3:4':3/4,'9:16':9/16});
+C.renderWidths=Object.freeze([1280,1920,2560,3413,3840]);
 const check=(test,reason='工程数据不完整或格式不兼容')=>{if(!test)throw Error(reason)};
 C.registerImage=async(uri,role='background')=>{
  check(typeof uri==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(uri),'需要 PNG、JPG 或 WebP 图片');
@@ -90,9 +92,15 @@ C.serialise=(state,full=false,pack=C.pack)=>{
   custom:full&&custom?{name:custom.name,assets:custom.assets}:null,
   customName:custom?.name||''};
 };
+// Two complete 24-effect templates can share a local canvas. Workshop
+// submissions retain their existing per-template limit.
+C.effectLimit=48;
 function validate(s){
  check(s.version===1&&typeof s.name==='string'&&s.name.length<130);
- check(Array.isArray(s.actors)&&s.actors.length<=32&&Array.isArray(s.labels)&&s.labels.length<=120&&Array.isArray(s.fx)&&s.fx.length<=24);
+ check(s.platformRatio==null||typeof s.platformRatio==='string'&&Object.hasOwn(C.aspectRatios,s.platformRatio),'工程的画幅比例无效');
+ check(s.cropPosition==null||Number.isFinite(s.cropPosition)&&s.cropPosition>=0&&s.cropPosition<=100,'工程的取景位置无效');
+ check(s.renderWidth==null||C.renderWidths.includes(s.renderWidth),'工程的分辨率无效');
+ check(Array.isArray(s.actors)&&s.actors.length<=32&&Array.isArray(s.labels)&&s.labels.length<=120&&Array.isArray(s.fx)&&s.fx.length<=C.effectLimit);
  const safeID=k=>typeof k==='string'&&/^[\w-]{1,52}$/.test(k);
  const color=k=>typeof k==='string'&&/^#[0-9a-f]{6}$/i.test(k);
  const range=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
@@ -156,6 +164,8 @@ function validate(s){
   if(a.eyeRow!=null)check(Number.isInteger(a.eyeRow)&&range(a.eyeRow,1,8));
   if(a.eyeGlow!=null)check(range(a.eyeGlow,0,200));
   if(a.elytra!=null)check(typeof a.elytra==='boolean');
+  if(a.autoShadow!=null)check(typeof a.autoShadow==='boolean');
+  if(a.armorOnly!=null)check(typeof a.armorOnly==='boolean');
   if(a.uniform!=null)check(typeof a.uniform==='boolean');
   if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
   if(a.capeText!=null)check(typeof a.capeText==='string'&&a.capeText.length<=2);
@@ -281,6 +291,8 @@ function validate(s){
  check(C.validOffsets(c.offsets));
  if(c.angles)for(const [key,v] of Object.entries(c.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  for(const key of ['blockRows','blockCols'])if(c[key]!=null)check(Number.isInteger(c[key])&&range(c[key],1,180));
+ if(c.armorOnly!=null)check(typeof c.armorOnly==='boolean');
+ if(c.shieldHorizontal!=null)check(typeof c.shieldHorizontal==='boolean');
  if(c.shieldText!=null)check(typeof c.shieldText==='string'&&c.shieldText.length<=3);
  if(c.facing)check(['fixed','point','actor'].includes(c.facing));
  if(c.shape)check(['blocks','ranks','crowd','arc','grid','audience','clash','terrace'].includes(c.shape));

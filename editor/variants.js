@@ -9,12 +9,57 @@ try{
  if(Array.isArray(items))for(const id of items)if(C.refIndex[id])A.favorites.add(id);
 }catch{/* Private browsing still supports favorites for this session. */}
 A.keepSkin=false;
+A.templateMode='all';
+const modes=[['all','整套套用'],['keep','保留背景'],['add','叠加前景']];
+const modeTips={all:'替换背景和前景',keep:'只换前景，保留背景与 3D 站位',add:'保留当前内容，添加模板前景'};
+function placement(){
+ return '<div class="template-placement" role="group" aria-label="套用方式">'+A.bar('template-mode',modes,A.templateMode)+
+  '<small>'+modeTips[A.templateMode]+'</small></div>';
+}
+// Build a separate state before any mutation. A 3D anchor belongs to its
+// original subject. A template's "hero" is not the previous scene's hero.
+C.applyForeground=(current,incoming,mode)=>{
+ if(mode==='all')return incoming;
+ const add=mode==='add',scene=structuredClone(add?current:incoming);
+ scene.background=structuredClone(current.background);
+ const anchored=new Set((scene.background.view?.stage||[]).map(p=>p.id));
+ const keep=v=>add||anchored.has(C.subjectId(v));
+ const actors=structuredClone(current.actors.filter(keep)),labels=structuredClone(current.labels.filter(keep));
+ const extra=structuredClone(incoming);
+ const effects=add?scene.fx:[];
+ if(actors.length+extra.actors.length>32||labels.length+extra.labels.length>120||effects.length+extra.fx.length>C.effectLimit)
+  throw Error('添加后会超过 32 人、120 个元素或 '+C.effectLimit+' 层特效。可先删除部分图层，或选择「保留背景」。');
+ if(add&&current.army.show&&extra.army.show)throw Error('画面中已有一组人群。请先移除原人群，或选择「保留背景」来替换前景。');
+ const used=new Set(['army','bg',...actors.map(v=>v.id),...labels.map(v=>v.uid),...effects.map(v=>v.uid)]);
+ const remap=new Map();
+ for(const v of [...extra.actors,...extra.labels,...extra.fx]){
+  const key=v.uid?'uid':'id',old=v[key];
+  if(used.has(old))do{v[key]=(v.uid?'':'actor-')+C.uid()}while(used.has(v[key]));
+  used.add(v[key]);remap.set(old,v[key]);
+ }
+ for(const v of [...extra.labels,...extra.fx]){
+  for(const k of ['bind','pair'])if(v[k]&&remap.has(v[k]))v[k]=remap.get(v[k]);
+ }
+ if(remap.has(extra.army.targetId))extra.army.targetId=remap.get(extra.army.targetId);
+ if(!add||extra.army.show)scene.army=extra.army;
+ if(!add){
+  const feet=scene.background.keptFeet;
+  if(feet)for(const key of Object.keys(feet))if(!anchored.has(key))delete feet[key];
+  if(current.look)scene.look=structuredClone(current.look);
+  if(scene.background.view)scene.light=structuredClone(current.light);
+ }
+ // The split line belongs to the layout. Its tinted sky does not.
+ if(extra.duel&&(!add||!scene.duel?.enabled))scene.duel={...extra.duel,paintBackground:false};
+ scene.actors=[...actors,...extra.actors];scene.labels=[...labels,...extra.labels];scene.fx=[...effects,...extra.fx];
+ C.validateScene(scene);
+ return scene;
+};
 A.favoritesOnly=false;
 A.templateTools=()=>`<div class="shelf-tools">
  <button type="button" data-action="favorites-only" aria-pressed="${A.favoritesOnly}" title="只看收藏的模板">${icon('star')}收藏${A.favorites.size?' '+A.favorites.size:''}</button>
  ${btn('variants','我的方案','layers')}
  ${btn('ideas','封面参考库 · '+C.ideaIndex.length+' 张','library','','open-ideas')}
- </div><label class="carry-skin" title="沿用当前第一个人物的皮肤和手臂模型，使用新模板的站位、动作和装备">
+ </div>${placement()}<label class="carry-skin" title="沿用当前第一个人物的皮肤和手臂模型，使用新模板的站位、动作和装备">
  <input type="checkbox" id="keep-skin" ${A.keepSkin?'checked':''}>换模板时保留主角皮肤</label>`;
 A.favoriteButton=id=>{
  const on=A.favorites.has(id),title=(on?'取消收藏':'收藏模板')+' '+id;
@@ -109,6 +154,13 @@ A.variantActions={
   try{localStorage.setItem(key,JSON.stringify([...A.favorites]))}catch{A.toast('浏览器存储不可用，收藏仅在这次打开期间有效',true)}
   const y=$('choices').scrollTop;A.library();$('choices').scrollTop=y;
   document.querySelector('[data-action="favorite"][data-val="'+id+'"]')?.focus({preventScroll:true});
+ },
+ 'template-mode':value=>{
+  if(!Object.hasOwn(modeTips,value))return;
+  const scroll=$('choices').scrollTop;A.templateMode=value;
+  const el=document.querySelector('.template-placement');
+  if(el)el.outerHTML=placement();
+  $('choices').scrollTop=scroll;
  },
  'favorites-only':()=>{A.favoritesOnly=!A.favoritesOnly;A.library()},
  'all-templates':()=>{A.favoritesOnly=false;A.query='';A.category='';A.library()},

@@ -49,7 +49,10 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return !!C.placedStand(next.background,next.actors[0]);
  });
  assert.equal(reloaded,true);
+ const pinned=await p.evaluate(()=>A.s.actors[0].x);
  await p.evaluate(()=>A.change(()=>A.s.actors[0].x+=5));
+ assert.deepEqual(await p.evaluate(()=>[A.s.actors[0].x,A.s.background.view.stage.length]),[pinned,1]);
+ await p.evaluate(()=>{A.run('select',A.s.actors[0].id);A.run('release-object');A.change(()=>A.s.actors[0].x+=5);A.run('select','bg')});
  const released=await p.evaluate(()=>A.s.actors[0].x);
  await fields({zoom:128});
  assert.deepEqual(await p.evaluate(()=>[A.s.actors[0].x,A.s.background.view.stage.length]),[released,0]);

@@ -6,7 +6,7 @@ const extensions={png:'png',jpeg:'jpg',webp:'webp'};
 A.outputSettings=()=>`
  <label class="ctrl"><span>分辨率</span><select id="out-width" aria-label="分辨率">
   <option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option>
-  <option value="2560">2560 × 1440</option><option value="3840">3840 × 2160</option>
+  <option value="2560">2560 × 1440</option><option value="3413">3413 × 1920</option><option value="3840">3840 × 2160</option>
  </select></label>
  <label class="ctrl"><span>文件格式</span><select id="out-format" aria-label="图片格式">
   <option value="png">PNG · 无损</option><option value="jpeg">JPG · 较小</option><option value="webp">WebP · 较小</option>

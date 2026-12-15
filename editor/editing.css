@@ -134,8 +134,31 @@
 #camera-monitor .monitor-image{width:100%;position:relative;aspect-ratio:16/9}
 #camera-monitor canvas{width:100%;height:auto;aspect-ratio:16/9;display:block}
 #camera-monitor .world-grid:after{filter:drop-shadow(0 1px 1px #000b)}
-.platform-cut:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#040713c9 var(--cut),transparent var(--cut),transparent calc(100% - var(--cut)),#040713c9 calc(100% - var(--cut)));z-index:2}
-.platform-cut.world-grid:after{left:var(--cut);right:var(--cut)}
+.platform-cut:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#040713c9 var(--cut),transparent var(--cut),transparent calc(100% - var(--cut-right)),#040713c9 calc(100% - var(--cut-right)));z-index:2}
+.platform-cut.world-grid:after,.platform-cut #guide{left:var(--cut);right:var(--cut-right);width:auto}
+#properties .actor-tabs{margin:7px 0 10px}
+#properties .actor-tabs button{min-width:0;padding:5px 2px;white-space:nowrap;gap:4px}
+#properties .actor-tabs button.chosen,#properties .block [data-action="actor-facing"][aria-pressed=true]{border-color:#49769c;background:#1d4058;color:#cef7ff}
+#properties>.block:not([open]){padding-block:8px}
+#properties>.block>summary{user-select:none;min-height:23px}
+#properties>.block>summary:hover{color:#9cdcff}
+#properties>.block[open]>summary{color:#c8d9ff}
+#properties .rig-open{margin:0 0 6px}
+.frame-settings b{font:600 11px/17px system-ui;color:#b7d6ff}
+.frame-preview{position:relative;cursor:default;touch-action:none;overflow:hidden;border-radius:7px;background:#070a12}
+.frame-preview.platform-cut{cursor:ew-resize}
+.frame-preview canvas{display:block;width:100%;pointer-events:none}
+.frame-preview.platform-cut:after{content:"";position:absolute;inset:0 var(--cut-right) 0 var(--cut);box-shadow:inset 0 0 0 1px #bcefff;z-index:3;pointer-events:none}
+#frame-ratios{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0}
+#frame-ratios button{display:flex;gap:8px;min-height:43px}
+#frame-ratios i{display:block;border:1.5px solid currentColor;border-radius:2px;height:17px}
+#frame-ratios [data-ratio="16:9"] i{height:13px}
+#frame-ratios [aria-pressed=true]{color:#d7e8ff;background:#233e69;border-color:#709dfb}
+.frame-position{display:flex;align-items:center;gap:18px}
+.frame-position input{flex:1}
+#frame-resolution{min-width:154px}
+@media(max-width:1140px){.frame-settings span{display:none}}
+@media(max-width:970px){.frame-settings svg{display:none}}
 #camera-monitor span{width:100%;line-height:1.55;color:#affeea;font-size:11px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #camera-monitor [data-rig=hide]{position:absolute;top:5px;right:5px;width:20px;height:20px;min-height:20px;padding:0;background:#141f36de}
 #camera-monitor [data-rig=hide] svg{width:12px}
@@ -167,3 +190,8 @@
 .looks-grid small{color:#bdc6d7;font-size:11px;padding-bottom:5px;white-space:normal}
 .looks-palette button{height:26px;min-height:26px;min-width:42px;font-size:11px}.looks-palette button[aria-pressed=true]{outline:2px solid #8299ff;outline-offset:1px}
 @media(max-width:650px){.looks-grid,.looks-grid.fx{grid-template-columns:repeat(2,minmax(0,1fr))}#looks{gap:10px}.looks-nav button{padding-inline:8px}.looks-note{max-width:65%}}
+/* Keep the current effect's controls in reach on templates with many layers. */
+#properties .fx-layers{position:relative;max-height:clamp(104px,20vh,208px);overflow:auto;scrollbar-gutter:stable}
+#properties .fx-layers:empty{display:none}
+#properties .fx-layers .row{margin:3px 0}
+#properties .fx-layers [data-action=select-fx]{text-align:left;justify-content:flex-start;flex:1;min-width:0}

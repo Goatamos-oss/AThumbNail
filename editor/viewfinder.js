@@ -94,8 +94,12 @@ function preset(d){
 function sceneLight(d){
  const {azimuth,altitude,fog,power,shadows}=d.tune;
  const x=azimuth*deg,h=altitude*deg,cos=Math.cos(h);
- return C.terrainFinish(d,{...d.lights[d.weather],sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
-  shadow:shadows/100,exposure:power/100,worldSun:true,soft:true});
+ const cycle=d.tune.time==null?null:C.timeLight(d.tune.time);
+ // A manually moved light or a framed sun should remain visible even
+ // when the automatic orbit is just crossing the horizon.
+ if(cycle&&(cycle.altitude!==altitude||cycle.azimuth!==azimuth))cycle.directFade=1;
+ return C.terrainFinish(d,{...d.lights[d.weather],...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
+  shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true});
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
 // by the character renderer. Only apply it when the user enables sync.
@@ -252,7 +256,13 @@ function showControls(){
   if($('extend-ground'))$('extend-ground').onchange=e=>{target.extend=e.target.checked;if(target.remote)d.cameras.changed();else{preview().catch(A.warn);photos().catch(A.warn)}};
   if(target.owner?.locked)for(const input of $('lens').querySelectorAll('button,input,select'))input.disabled=true;
  }
- $('weather').innerHTML=bar('weather',Object.entries(d.lights).map(([key,v])=>[key,v.name]),d.weather);
+ C.mountClock(d,()=>motion(d),()=>{
+  // Leave the clock and its keyboard focus mounted while refreshing the
+  // dependent light controls. Moon phase appears only at night.
+  if(d.pane==='sky')C.skyPanel(d,maker,()=>{showControls();d.render();lightRefresh(d)});
+  if(d.pane==='light')updateMap();
+  lightRefresh(d);d.history?.flush();
+ });
  for(const el of $('shots').querySelectorAll('button'))el.setAttribute('aria-pressed',String(+el.dataset.val===d.selected));
  updateMap();
 }
@@ -462,7 +472,7 @@ function showFinder(d,restore=null){
   <div id="shots">${names.map((n,i)=>`<button data-action="shot" data-val="${i}"><canvas id="shot-${i}" width="304" height="171"></canvas><span>${n}</span></button>`).join('')}</div>
   <div id="weather"></div>
   <div id="flight-keys"><div class="flight-keys" id="camera-keys"></div><div class="flight-keys" id="light-keys" hidden></div>
-   <button id="flight-config" aria-haspopup="dialog" type="button">键位设置</button></div>
+   <button id="flight-config" aria-haspopup="dialog" type="button" title="调整转向灵敏度、移动速度与按键">灵敏度与键位</button></div>
   <div class="finder-foot"><button type="button" id="retry-blocks" hidden title="重新下载当前版本的原版方块模型，无需重开存档">重试方块模型</button><p class="caption" id="find-status" role="status">正在计算机位…</p>
    <div class="preview-tools"><select id="preview-backend" aria-label="移动预览加速"><option value="auto">自动加速</option><option value="cpu">仅 CPU</option></select><label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div></div>
   <div><div id="finder-pane"></div><div id="map-area"><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
@@ -498,7 +508,7 @@ function showFinder(d,restore=null){
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
   e.preventDefault();if(d.loading)return;
-  const delta=Math.sign(e.deltaY)*(d.nav.slow(e)?1:3);
+  const delta=Math.sign(e.deltaY)*(d.nav.slow(e)?1:3)*(d.nav.wheel??1);
   if(d.pane==='light'){
    d.tune.power=C.clamp(d.tune.power-delta,45,175);motion(d);return;
   }
@@ -507,13 +517,14 @@ function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+  for(const k of ['platformRatio','cropPosition','renderWidth'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.picking=false;d.focus=C.newFocus(t.focus);
   d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
   d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
-  d.cameras.load(t.cameraRig,false);
+  d.cameras.load(t.cameraRig,false);d.cameras.grid();
   d.staging.select(t.focusActor,s.selectedIDs);showControls();d.render();lightRefresh(d);
  });
  // Let the first camera take priority over the other angle thumbnails.
@@ -796,11 +807,17 @@ A.viewActions={
  },
  'light-default':()=>{
   const d=finder;if(!d)return;
-  d.tune=preset(d);C.applyLightStyle(d,d.style==='legacy'?'studio':d.style);showControls();preview().catch(A.warn);photos().catch(A.warn);
+  const time=d.tune.time;d.tune=preset(d);if(time!=null)C.setTime(d,time);
+  C.applyLightStyle(d,d.style==='legacy'?'studio':d.style);showControls();preview().catch(A.warn);photos().catch(A.warn);
  },
  weather:key=>{
-  const d=finder;if(!d?.lights[key])return;
-  d.weather=key;d.tune=preset(d);showControls();preview().catch(A.warn);photos().catch(A.warn);
+  const d=finder;if(!d||d.loading)return;
+  d.history?.flush();
+  if(!C.timePreset(d,key)){
+   if(!Object.hasOwn(d.lights,key))return;
+   d.weather=key;d.tune=preset(d);
+  }
+  showControls();preview().catch(A.warn);photos().catch(A.warn);
  },
  shot:k=>{
   const d=finder;if(!d||d.loading)return;

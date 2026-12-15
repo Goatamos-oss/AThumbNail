@@ -118,7 +118,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f&&f.presented===f.seq&&f.frame?.pic?.width===f.quality.width(false)});
  await ready();
  assert.equal(await p.evaluate(()=>JSON.stringify([f.opt,f.tune,f.finish,f.sky])),before);
- assert.deepEqual(await p.evaluate(()=>[f.draft.look.choice,f.draft.look.amount,f.frame.light.atmosphere.cloud]),[3,99,'soft']);
+ assert.deepEqual(await p.evaluate(()=>[f.draft.look.choice,f.draft.look.amount,f.frame.light.atmosphere.cloud]),[3,99,'billow']);
  await p.keyboard.press('Control+z');await ready();assert.equal(await p.evaluate(()=>!!f.draft.look),false);
  await p.keyboard.press('Control+y');await ready();assert.equal(await p.evaluate(()=>f.draft.look.choice),3);
  await p.click('[data-action="finder-pane"][data-val="sky"]');await p.selectOption('[data-sky=cloud]','volume');await ready();

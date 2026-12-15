@@ -6,6 +6,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const version=require('../package.json').version;
 const study=process.argv.includes('--study'),cpu=process.argv.includes('--cpu');
+const large=process.argv.includes('--large'),enhanced=process.argv.includes('--studio');
 const benchmark=process.argv.slice(2).find(x=>x.startsWith('--compare='))?.slice(10);
 const root=path.resolve(__dirname,'..');
 const rounds=Math.max(1,Math.min(6,Number(process.env.ATH_BENCH_ROUNDS)||2));
@@ -24,8 +25,9 @@ function sourceAt(name){
 }
 require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  p.setDefaultTimeout(60000);
+ if(large)await p.setViewportSize({width:1920,height:1080});
  const before=benchmark?sourceAt(benchmark):null;
- const report={scene:study?'block-study':'orchard',browser:process.env.CHROME_CHANNEL||'chrome',cpu,runs:[]};
+ const report={scene:study?'block-study':'orchard',browser:process.env.CHROME_CHANNEL||'chrome',cpu,enhanced,runs:[]};
  if(before)await p.route(origin+'/editor/*',route=>{
   const file=new URL(route.request().url()).pathname;
   if(!before.has(file))return route.fallback();
@@ -61,6 +63,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  }
  async function start(){
   await open('');
+  const startTime=Date.now();
   await p.evaluate(cpu=>{
    for(const k of ['quality','graphics'])localStorage.removeItem('athumbnail.viewfinder.'+k);
    if(cpu)localStorage.setItem('athumbnail.viewfinder.graphics','cpu');
@@ -73,8 +76,15 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
   }
   await ready();
   await p.waitForFunction(()=>document.querySelector('#preview-backend')?.dataset.state!=='starting');
+  const readyMs=Date.now()-startTime;
+  if(enhanced){
+   await p.click('[data-action="finder-pane"][data-val="light"]');
+   await p.click('[data-action="light-style"][data-val="studio"]');
+   await p.click('[data-action="finder-pane"][data-val="stage"]');
+   await ready();
+  }
   await p.waitForTimeout(450);
-  return p.evaluate(()=>{
+  return p.evaluate(readyMs=>{
    const view=document.getElementById('worldview'),ctx=view.getContext('2d'),draw=ctx.drawImage.bind(ctx);
    const q=window.bench={view,frames:[],active:false};
    ctx.drawImage=(src,...args)=>{
@@ -83,9 +93,9 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
    };
    view.addEventListener('pointerdown',e=>{q.pointer=e.pointerId;q.x=e.clientX;q.y=e.clientY});
    const f=A.space;
-   return {version:C.version,viewport:[innerWidth,innerHeight],cores:navigator.hardwareConcurrency,
+   return {version:C.version,readyMs,viewport:[innerWidth,innerHeight],cores:navigator.hardwareConcurrency,
     width:f.quality.width(false),stand:f.stands[0].at,actors:f.stands.length,yaw:f.frame.cam.yaw,backend:document.getElementById('preview-backend')?.dataset.state||'cpu'};
-  });
+  },readyMs);
  }
  async function run(mode){
   await p.selectOption('#preview-quality',mode);
@@ -148,7 +158,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  }
  const folder=path.join(root,'dist','proof',version);
  fs.mkdirSync(folder,{recursive:true});
- const name='navigation'+(study?'-study':'')+(cpu?'-cpu':'')+'.json';
+ const name='navigation'+(study?'-study':'')+(cpu?'-cpu':'')+(large?'-large':'')+(enhanced?'-studio':'')+'.json';
  fs.writeFileSync(path.join(folder,name),JSON.stringify(report,null,2)+'\n');
 });
 function summary(row){

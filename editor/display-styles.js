@@ -105,7 +105,7 @@ A.openLooks=ref=>{
    const p=packs[key];added.push(...layers(p));
    if($('look-light').checked){lamp=p;fx.push(...(p.fx||[]).map(key=>C.fxLayer(key)))}
   }else fx.push(C.fxLayer(key));
-  if(added.length+s.labels.length>120||fx.length+s.fx.length>24){A.toast('图层已满，请先移除部分元素或光效');return}
+  if(added.length+s.labels.length>120||fx.length+s.fx.length>C.effectLimit){A.toast('图层已满，请先移除部分元素或光效');return}
   A.close();A.directPose.off2D();
   A.change(()=>{
    if(replaced)Object.assign(picked,replaced);

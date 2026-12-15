@@ -21,7 +21,7 @@ uniform sampler3D shade;
 uniform usampler2D columns;
 uniform sampler2D tableData;
 uniform sampler2D atlas;
-uniform sampler2D clouds;
+uniform sampler2D clouds, vapour;
 uniform ivec3 bounds;
 uniform vec3 eye, sun, air, sky, tint, bounce, torch;
 uniform vec4 camera, lens, grading, direct, water, glow;
@@ -142,6 +142,37 @@ float noise2d(vec2 p,int s){
 float billow(vec2 p){
  return .57*noise2d(p,782)+.25*noise2d(p*2.21,787)+.12*noise2d(p*5.67,792)+.06*noise2d(p*12.38,813);
 }
+// Same world-space density integral as createSky(). Bilinear texture
+// filtering replaces four CPU lookups. Even quick frames keep a stable grid.
+vec3 cloudVolume(vec3 dir,float d,float start,float end,float radius,float dp,vec3 rgb){
+ float span=cloudBank.y-cloudBank.x,len=(end-start)*d;
+ int steps=int(clamp(ceil(len/(span*.075+cloudBank.z*.11)),9.,28.));
+ float stride=(end-start)/float(steps),weight=stride*d*10.65/span;
+ vec3 pos=skyOffset.xyz+(start+stride*.5)*dir,delta=dir*stride;
+ float threshold=.846-climate.x*.60,silver=pow(sat(dp),12.);
+ float trans=1.,brightness=0.,depth=0.;
+ for(int j=0;j<28;j++,pos+=delta){
+  if(j>=steps)break;
+  vec4 field=textureLod(vapour,pos.xz/(cloudBank.z*108.)+.5/256.,0.);
+  float m=field.x-threshold,h=(pos.y-cloudBank.x)/span-.39-.19*field.a;
+  float density=m-h*h*1.82;
+  if(density<=-.035)continue;
+  float facing=sat(.44+h*.93+.55*sun.y*h-1.63*dot(field.gb-128./255.,sun.xz));
+  float edge=sat(1.-m*4.1);
+  float lit=.052+.64*facing+.42*edge+silver*(.205+.325*edge);
+  float a=trans*sat(weight*smoothstep(0.,1.,sat((density+.035)*7.2))*.72);
+  brightness+=a*lit;depth+=a*(start+float(j)*stride);trans-=a;
+  if(trans<.008)break;
+ }
+ float alpha=1.-trans;
+ if(alpha<.0001)return rgb;
+ float scale=sat(depth*d/(radius*alpha)),rain=climate.w;
+ float fade=climate.y*alpha*smoothstep(0.,1.,(1.-scale)*1.66);
+ float light=(brightness/alpha)*(1.-.56*rain),warm=sat((air.r-air.b)*.006);
+ vec3 col=vec3(99,111,144)+light*vec3(162,150,118)+warm*vec3(28,-11,-39)-rain*vec3(33,37,39);
+ col*=mix(vec3(.26,.34,.49),vec3(1.),skyOffset.w);
+ return mix(rgb,mix(col,air,sat(.025+scale*1.11)),fade);
+}
 vec3 atmosphere(vec3 dir){
  float d=length(dir),e=dir.y/d,rain=climate.w;
  vec3 rgb=mix(sky,air,pow(1.-sat(dir.y*2.91+.14),1.7));
@@ -150,22 +181,33 @@ vec3 atmosphere(vec3 dir){
   if(star>.997)rgb+=vec3((star-.997)*620.*disc.y*(1.-rain));
  }
  float dp=dot(dir,sun)/d;
+ bool bankSky=cloudStyle==3&&climate.y>0.&&climate.x>0.;
+ if(bankSky){
+  rgb=mix(sky,air,smoothstep(0.,1.,1.-e*1.55))*(1.-smoothstep(0.,1.,-e*2.4)*.63);
+  rgb=mix(rgb,vec3(255.,240.,240.),.2704*skyOffset.w*(1.-rain)*pow(max(dp,0.),7.));
+ }
  if(disc.x>0.&&dp>.4){
   float r=max(.000001,length(sun.xz));
   vec2 uv=vec2(dot(dir.xz,vec2(sun.z,-sun.x))/r,dir.y*r-sun.y*dot(dir.xz,sun.xz)/r)/(d*dp*disc.x);
-  float halo=disc.z*exp(-7.*dot(uv,uv))*(1.-rain);
-  rgb+=vec3(1.,.92,.72)*halo;
+  float halo=disc.z*exp(-7.*dot(uv,uv))*(1.-rain)*disc.w;
+  if(bankSky)rgb=mix(rgb,vec3(261.,255.,245.),sat(halo*.0084));
+  else rgb+=vec3(1.,.92,.72)*halo;
   uv=vec2(uv.x,-uv.y)+.5;
   if(all(greaterThanEqual(uv,vec2(0)))&&all(lessThan(uv,vec2(1)))){
-   if(celestial>=0){vec4 tex=pixelAt(meta(celestial),uv);rgb+=tex.rgb*tex.a/255.*(1.-rain);}
-   else if(max(abs(uv.x-.5),abs(uv.y-.5))<.135)rgb+=vec3(210,210,206)*(1.-rain);
+   if(celestial>=0){
+    vec4 tex=pixelAt(meta(celestial),uv);
+    float strength=bankSky&&disc.z>18.?mix(.12,1.,smoothstep(92.,238.,tex.r)):1.;
+    rgb+=tex.rgb*tex.a/255.*(1.-rain)*disc.w*strength;
+   }
+   else if(max(abs(uv.x-.5),abs(uv.y-.5))<.135)rgb+=vec3(210,210,206)*(1.-rain)*disc.w;
   }
  }
  if(cloudStyle==0||climate.y<=0.||climate.x<=0.||abs(dir.y)<.00001)return rgb;
- float radius=65.*cloudBank.z;
+ float radius=cloudStyle==3?max(1210.,132.*cloudBank.z):65.*cloudBank.z;
  float t=max(0.,((dir.y>0.?cloudBank.x:cloudBank.y)-skyOffset.y)/dir.y);
  float end=min(radius/d,((dir.y>0.?cloudBank.y:cloudBank.x)-skyOffset.y)/dir.y);
  if(t>=end)return rgb;
+ if(cloudStyle==3)return cloudVolume(dir,d,t,end,radius,dp,rgb);
  if(cloudStyle==2){
   t=mix(t,end,.36);
   vec2 p=(skyOffset.xz+dir.xz*t)/(cloudBank.z*5.);

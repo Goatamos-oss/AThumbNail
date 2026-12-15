@@ -14,6 +14,7 @@ window.VanillaLabels={
  "block/polished_andesite": "平滑安山岩",
  "block/polished_deepslate": "磨制深板岩",
  "block/end_stone": "末地石",
+ "block/end_stone_bricks": "末地石砖",
  "block/dirt": "泥土",
  "block/moss_block": "苔藓块",
  "block/podzol": "灰化土",
