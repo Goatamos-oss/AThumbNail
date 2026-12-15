@@ -47,6 +47,10 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await select('follow','actor');await select('pose','run');
  await p.click('[data-team-panel="appearance"] summary');await select('left','item/shield');
  await p.waitForFunction(()=>A.space.teams[1].left==='item/shield');
+ await select('item','item/diamond_sword');
+ await p.waitForFunction(()=>A.space.teams[1].item==='item/diamond_sword');
+ await select('carry','up');
+ assert.equal((await groups())[1].carry,'up');
  const facing=await p.evaluate(()=>{
   const d=A.space,t=d.teams[1],at=C.teamTarget(t,{stage:d.stands});
   return t.points.every(p=>{
@@ -89,6 +93,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const three=await groups();assert.equal(three.length,3);assert(three[2].points.length>=6);assert.equal(three[2].follow,'path');
  await p.click('[data-team-panel=saved] summary');await pick('$load');
  await p.waitForFunction(()=>A.space.teams[2].left==='item/shield');
+ assert.equal((await groups())[2].carry,'up','saved presets retain the grip');
  assert.deepEqual((await groups())[2].points,three[2].points);
  await pick('brush');await update('radius',0);
  await paint([118.5,20.5]);

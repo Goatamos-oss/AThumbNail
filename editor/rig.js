@@ -466,7 +466,7 @@ function raster(C,params,data,lens){
  // test, so the rim pass cannot light the gap as empty background.
  for(const q of data.faces){
   if(lens.visible(q))C.drawRigFace(q,buf,zBuf,w,h,proj,light,map,a,lens.F,emission);
-  else if(q.slot==='helmet')C.drawRigFace({...q,interior:true,glint:false},buf,zBuf,w,h,proj,light,null,a,lens.F,emission);
+  else if(q.slot==='helmet')C.drawRigFace({...q,interior:true,glint:a.armorOnly&&q.glint},buf,zBuf,w,h,proj,light,null,a,lens.F,emission);
  }
  C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
  const helmet=data.faces.find(q=>q.slot==='helmet');

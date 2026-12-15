@@ -4,13 +4,17 @@
 'use strict';
 const C=window.CoverStudio;
 const d2r=Math.PI/180;
+// Keep the pose in the member's coordinate system so changing the
+// camera, point target or mirror does not reorient the item in the hand.
+C.carryOptions={auto:'跟随动作',up:'举起',out:'向外',across:'横持',low:'放低'};
+const carries={up:[-70,-60,-20],out:[42,-60,-100],across:[70,-60,100],low:[70,-40,50]};
 C.maxCrowdSize=360;
 C.newCrowd=plate=>{
  const [x,y,bottom,top]=plate?.army||[640,184,578,266];
  const g={show:!!plate?.army,shape:'blocks',x,y,bottom,top,shift:0,tilt:0,lean:0,pitch:15,
-  rows:42,columns:54,size:74,scatter:0,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',
+  rows:42,columns:54,size:74,scatter:0,rankScatter:0,armor:'diamond',secondArmor:'same',trim:'none',trimColor:'redstone',secondTrim:'inherit',secondTrimColor:'inherit',bank:0,item:'none',left:'none',carry:'auto',
   pose:'lineup',angles:{},offsets:{},mirror:false,skin:'steve',skins:['steve','alex','kai','zuri'],
-  glint:false,glintAmount:67,direction:0,visor:0,lowerShade:0,gap:48,depthCurve:156,farScale:100,blockRows:7,blockCols:6,depthGap:8,
+  glint:false,glintAmount:67,secondGlintAmount:null,direction:0,visor:0,lowerShade:0,gap:48,depthCurve:156,farScale:100,blockRows:7,blockCols:6,depthGap:8,
   exposure:100,saturation:100,fade:24,spread:100,perspective:55,sideDepth:0,shieldTurn:10,shieldGlint:false,shieldBrightness:100,cast:18,shield:'#8a57c1',shieldInk:'#ffffff',shieldPattern:'vanilla',shieldText:'MC',
   facing:'fixed',targetX:550,targetY:674,targetId:'hero',variation:0,seed:7531};
  if(plate?.ref==='F001')Object.assign(g,{
@@ -170,7 +174,7 @@ C.formation=(v,target=null)=>{
    }
    else if(v.shape==='ranks'||v.shape==='terrace')lateral+=side*v.gap*.016;
    const terrace=v.shape==='terrace',lift=terrace?(1-k)/(1-min):1;
-   const scatter=terrace?(v.scatter||0)*.01*(.21+.79*lift):v.shape==='crowd'?.72:v.shape==='arc'?.11:0;
+   const scatter=terrace?(v.scatter||0)*.01*(.21+.79*lift):v.shape==='ranks'?(v.rankScatter||0)*.01:v.shape==='crowd'?.72:v.shape==='arc'?.11:0;
    // Match centre-to-centre spacing to the smaller distant characters.
    // The nearest feet stay on a common line while upper tiers stagger.
    if(terrace)lateral=lateral*ratio+Math.sign(index)*(row%2?.5:0)*Math.min(1,scatter*4);
@@ -207,7 +211,8 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  }
  const deep=v.armor==='netherite'&&v.glint;
  if(v.armor==='diamond')Object.assign(a,v.shape==='audience'?{saturation:111,exposure:104}:{saturation:138,exposure:111});
- if(deep)Object.assign(a,{glintColor:'#822aff',unitDye:true});
+ if(deep)Object.assign(a,v.armorOnly?
+  {glintColor:'#8338fc',glintDetail:31,glintWash:55}:{glintColor:'#822aff',unitDye:true});
  if(v.shape==='terrace'&&v.armor==='diamond')Object.assign(a,{exposure:88,saturation:111,contrast:106});
  if(v.shape==='clash'){
   Object.assign(a,{glintAmount:deep?v.glintAmount:v.glintAmount*.19,exposure:deep?116:104,saturation:123,glintColor:deep?'#fb1dff':'#5042ff'});
@@ -241,6 +246,12 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
     Object.assign(hand,{scale:81,brightness:deep?131:108,shine:deep?153:75});
    }
   }
+  if(typeof v.carry==='string'&&Object.hasOwn(carries,v.carry)&&a[side]!=='item/shield'){
+   const [x,y,z]=carries[v.carry],sign=side==='right'?1:-1;
+   [hand.pitch,hand.yaw,hand.roll]=C.wristRotation(neutral,side,[x,y*sign,z*sign]);
+   Object.assign(hand,{auto:false,scale:82,glint:v.glint,shine:deep?235:105,brightness:deep?157:107});
+   if(deep)Object.assign(hand,{ownTint:true,tint:'#660eff',scale:91});
+  }
  }
  a.exposure*=C.clamp((v.exposure??100)/100,.15,2);
  a.saturation*=C.clamp((v.saturation??100)/100,0,2);
@@ -249,8 +260,8 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
 // Preserve the current 1280px preview's orientations for pointer drags.
 // Nearest-neighbour cache substitution never affects a final frame.
 function viewStyle(v,l){
- return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.shield,v.shieldText,v.shieldPattern,
-  v.armorOnly,v.shieldHorizontal,v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
+ return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.carry,v.shield,v.shieldText,v.shieldPattern,
+  v.armorOnly,v.shieldHorizontal,v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.secondGlintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
 }
 function closest(pool,view){
  let best=null,error=42*42;
@@ -373,6 +384,7 @@ C.crowd=(v,light,scale,ref,actors,interactive=false)=>{
   if(interactive&&!view.tile&&previous)view.tile=closest(previous.bySkin.get(view.styleKey),view);
   if(!view.tile){
    const unit=view.second?{...v,armor:v.secondArmor==='same'?v.armor:v.secondArmor,
+    glintAmount:v.secondGlintAmount??v.glintAmount,
     trim:v.secondTrim&&v.secondTrim!=='inherit'?v.secondTrim:v.trim,
     trimColor:v.secondTrimColor&&v.secondTrimColor!=='inherit'?v.secondTrimColor:v.trimColor,
     mirror:v.shape==='clash'?!v.mirror:v.mirror}:v;

@@ -7,7 +7,7 @@ const C=window.CoverStudio;
 const finite=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
 const world=n=>finite(n,-60000000,60000000);
 const colour=s=>typeof s==='string'&&/^#[\da-f]{6}$/i.test(s);
-const styles=['armor','item','left','trim','trimColor','pose','armorOnly','glint','shieldHorizontal','shield','shieldPattern','shieldInk','mirror','shieldGlint'];
+const styles=['armor','item','left','carry','trim','trimColor','pose','armorOnly','glint','shieldHorizontal','shield','shieldPattern','shieldInk','mirror','shieldGlint'];
 const item=k=>k==='none'||typeof k==='string'&&/^item\/[a-z\d_]{1,80}$/.test(k);
 const namedSkin=k=>typeof k==='string'&&/^[a-zA-Z\d_-]{1,64}$/.test(k)&&!k.startsWith('file-');
 const facing=['fixed','camera','path','point','actor','team','away','scatter'];
@@ -18,13 +18,13 @@ C.worldTeam=(dim='local',i=0)=>({
  id:'team-'+C.uid(),dim,name:'队伍 '+(i+1),locked:false,visible:true,points:[],
  height:1.84,heading:180,follow:'camera',target:null,targetId:'',jitter:0,seed:7531+i*91,
  shiftPose:false,skins:['steve','alex','kai','zuri'],pose:'lineup',armor:i%2?'netherite':'diamond',
- glint:false,trim:'none',trimColor:'gold',mirror:false,item:'none',left:'none',armorOnly:false,
+ glint:false,trim:'none',trimColor:'gold',mirror:false,item:'none',left:'none',carry:'auto',armorOnly:false,
  shieldPattern:'vanilla',shield:'#8a57c1',shieldInk:'#ffffff',shieldHorizontal:false,shieldGlint:false
 });
 C.teamLook=t=>{
  const out=Object.fromEntries(styles.map(k=>[k,t[k]]));
  const skins=t.skins?.filter(namedSkin).slice(0,12)||[];
- return {...out,skins:skins.length?skins:['steve'],shiftPose:!!t.shiftPose};
+ return {...out,carry:t.carry??'auto',skins:skins.length?skins:['steve'],shiftPose:!!t.shiftPose};
 };
 C.applyTeamLook=(t,v)=>{
  const look=C.teamLook({...C.worldTeam(),...v});
@@ -35,7 +35,7 @@ C.applyTeamLook=(t,v)=>{
  if(C.validTeamLook(look))Object.assign(t,look);
 };
 C.validTeamLook=t=>!!t&&Array.isArray(t.skins)&&t.skins.length>0&&t.skins.length<=12&&t.skins.every(namedSkin)&&
- Object.hasOwn(C.poseById,t.pose)&&(Object.hasOwn(C.armors,t.armor)||t.armor==='none'&&!t.armorOnly)&&
+ (t.carry==null||typeof t.carry==='string'&&Object.hasOwn(C.carryOptions,t.carry))&&Object.hasOwn(C.poseById,t.pose)&&(Object.hasOwn(C.armors,t.armor)||t.armor==='none'&&!t.armorOnly)&&
  Object.hasOwn(C.trimStyles,t.trim)&&Object.hasOwn(C.trimColors,t.trimColor)&&item(t.item)&&item(t.left)&&
  typeof t.shieldPattern==='string'&&/^[a-z0-9_]{1,40}$/.test(t.shieldPattern)&&colour(t.shield)&&colour(t.shieldInk)&&
  ['armorOnly','mirror','glint','shiftPose','shieldHorizontal','shieldGlint'].every(k=>typeof t[k]==='boolean');

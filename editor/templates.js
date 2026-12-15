@@ -318,26 +318,56 @@ shot('F017',[
   fx('glow-01',35,{x:703,y:142,width:245,color:'#f766ff',behind:false,angle:0}),
   fx('glow-01',27,{x:282,y:729,width:928,color:'#d5faff',behind:false,angle:0})]
 });
-const aerial=[614,842,1049,1235,735,1157].map((x,i)=>actor('efe','glide',x,[160,98,168,74,214,234][i],[88,117,90,121,93,67][i],312+i*5,'netherite_sword',{...gear,shadow:0,name:'空中队员 '+(i+1),glintAmount:72,rim:0,roll:(i%3-1)*11}));
+// Invisible Mafia. Elytra replace the chest plate. Only the three leading
+// guards need individual shield angles, the ranks stay a single editable group.
+const hiddenKit={...gear,armorOnly:true,visor:12,glintColor:'#8338fc',glintDetail:31,glintWash:55,
+ contrast:105,saturation:102,perspective:18,rim:0};
+const aerial=[
+ [567,145,63.51,11,-44,-114],[740,114,91.35,5,-48,-111],[686,184,66.12,10,-44,-114],
+ [805,181,46.98,7,-47,-112],[924,164,68.73,16,-40,-116],[1043,79,79.17,19,-38,-117],
+ [1158,140,114.84,13,-42,-115],[1279,53,68.73,11,-44,-114]
+].map(([x,y,size,roll,pitch,spin],i)=>actor('efe','glide',x,y,size,345,'netherite_sword',{
+ ...hiddenKit,name:'飞行队员 '+(i+1),elytra:true,wingSpread:100,equipment:{chest:'none'},
+ glintAmount:52,exposure:140,pitch:-2,roll,shadow:0,
+ angles:{body:[32,0,0],head:[-28,15,0],ra:[-25,4,-10],la:[6,2,7],rl:[55,3,1],ll:[54,0,1]},
+ offsets:{ra:[0,1,0],rl:[0,3.6,0],ll:[0,3.6,0]},
+ main:tool(78,null,'#7912ff',238,{pitch,yaw:32,roll:spin,brightness:80,halo:0})
+}));
+const frontGuard=[[735,684,228,344,1],[901,693,277,333,0],[1144,687,255,333,-2]].map(
+ ([x,y,size,yaw,roll],i)=>actor('efe','run',x,y,size,yaw,'netherite_sword',{
+ ...hiddenKit,name:'前排队员 '+(i+1),left:'shield',pitch:-3,roll,shadow:96,
+ glintAmount:69,exposure:111,shieldPattern:'vanilla',
+ angles:{body:[3,0,0],head:[-1,4,0],ra:[-49,1,-21],la:[-41,1,3],rl:[-43,0,0],ll:[35,0,-4]},
+ offsets:{rl:[0,-.8,0]},
+ main:tool(93,null,'#9e22ff',189,{pitch:-38,yaw:24,roll:128,brightness:141,halo:0}),
+ off:tool(119,null,'#9104ee',146,{pitch:-84+i,yaw:-22,roll:i?-74:-81,x:i?4.46:4.61,y:-4.96,z:2.8,
+  profileWidth:109,shieldHeight:69,brightness:98,halo:0})
+}));
 shot('F027',[
- actor(red,'horizon',279,1006,901,143,'diamond_sword',{pitch:10,rim:31,perspective:54,exposure:121,
-  angles:{ra:[-24,9,-5],head:[-4,-7,-4],body:[1,2,0],la:[1,0,4]},
-  main:tool(64,[-16,61,1],'#1162ff',72,{halo:33,brightness:127,tip:85})}),
- ...aerial
+ actor(red,'horizon',257,1038,973.35,137.8,'diamond_sword',{pitch:-.78,roll:-1.08,rim:10,rimColor:'#fff5ef',
+  headScale:98.58,perspective:40.27,lensShift:-.27,exposure:169,faceExposure:137,contrast:97,saturation:140,
+  angles:{ra:[-17.37,-5.98,-8.13],head:[-3.85,-2.8,-4.42],body:[-.68,4.17,-.78],la:[9.83,13.08,5.16],rl:[0,0,0],ll:[0,0,0]},
+  offsets:{head:[-.12,-.2,.03],ra:[.37,.45,-.12],la:[-.28,0,0]},
+  main:tool(57.04,null,'#1e13fc',240,{pitch:83.28,yaw:-87.51,roll:-101.78,x:.78,y:-.3,z:-.59,halo:6,depth:159,profileWidth:109,tip:21,twist:4,brightness:123})}),
+ ...aerial,...frontGuard
 ],{
- army:{shape:'ranks',x:982,y:112,top:411,bottom:717,size:302,rows:5,columns:6,bank:28,spread:121,pitch:-3,gap:0,lowerShade:19,skins:['steve','efe'],fade:10,perspective:30,armor:'netherite',glint:true,glintAmount:47,pose:'run',left:'item/shield',item:'item/netherite_sword',shield:'#734b84',direction:326,variation:6,shieldPattern:'vanilla',shieldGlint:false,shieldTurn:22,visor:31,angles:{body:[7,0,0],head:[-5,0,0],ra:[-51,1,-1],la:[-62,3,8],rl:[-42,2,-5],ll:[38,0,2]},shieldInk:'#885ba7',shieldBrightness:115},
- lighting:{angle:-35,elevation:31,ambient:89,key:55,shadowMode:'contact',shadow:64,shadowLength:28,bloom:8,contrast:97,saturation:88,vignette:10}
+ army:{shape:'ranks',x:1048,y:-482,top:410,bottom:565,size:211,tilt:-8,rows:4,columns:10,bank:2,spread:101,
+  pitch:-6,gap:0,rankScatter:22,lowerShade:14,skins:['efe'],fade:5,farScale:110,perspective:20,
+  armor:'netherite',armorOnly:true,glint:true,glintAmount:61,pose:'run',left:'none',item:'item/netherite_sword',
+  carry:'up',direction:343,variation:9,visor:14,exposure:113,saturation:93,cast:7,shieldGlint:true,shieldHorizontal:true,
+  angles:{body:[7,0,0],head:[7,-3,0],ra:[-86,4,-5],la:[-66,10,12],rl:[-42,2,-5],ll:[38,0,2]}},
+ lighting:{angle:-35,elevation:31,ambient:89,key:55,shadowMode:'round',shadowColor:'#242814',shadow:91,shadowSoft:0,shadowDepth:19,shadowLength:112,bloom:3,contrast:97,saturation:101,vignette:0}
 });
 shot('S003',[
  actor(black,'horizon',256,662,466,127,'totem_of_undying',{pitch:16,rim:31,perspective:54,roll:12,exposure:112,
   angles:{body:[13,-4,2],head:[-10,-1,0],ra:[-26,8,-4]},
   main:tool(117,[-37,21,-28],'#ff33ad',95,{brightness:127,tip:17})}),
- actor('spepticle','horizon',980,658,472,235,'',{pitch:16,rim:31,perspective:54,roll:-13,exposure:92,left:'diamond_sword',
+ actor('clownpierce','horizon',980,658,472,235,'',{pitch:16,rim:31,perspective:54,roll:-13,exposure:92,left:'diamond_sword',
   angles:{body:[10,0,-6],head:[-13,2,4],la:[-30,1,2]},
   off:tool(82,[-51,-71,1],'#02cdff',99,{halo:41})})
 ],{
  army:{shape:'ranks',x:640,y:-92,top:192,bottom:825,size:91,rows:51,columns:136,bank:0,spread:92,pitch:21,gap:96,lowerShade:58,skins:['steve'],fade:11,perspective:65,shift:0,secondArmor:'netherite',glint:true,glintAmount:56,cast:0,visor:62,variation:0},
- labels:[mark('platform',0,0,726,{block:'end_stone',span:5,depth:4,standU:0.72,standV:0.67,tilt:24,azimuth:3,bind:'hero',brightness:108,convergence:30}),
+ labels:[mark('platform',0,0,726,{block:'end_stone_bricks',span:3,depth:3,standU:0.72,standV:0.67,tilt:24,azimuth:3,bind:'hero',brightness:108,convergence:30}),
   mark('platform',0,0,726,{block:'nether_bricks',span:5,depth:4,standU:0.25,standV:0.67,tilt:24,azimuth:4,bind:'actor2',brightness:109,convergence:30})],
  lighting:{angle:-61,elevation:31,ambient:55,key:73,shadowMode:'round',shadow:83,shadowLength:28,bloom:8,contrast:106,saturation:99,vignette:20},
  fx:[fx('glow-01',60,{x:779,y:443,width:149,color:'#1cedff',behind:false,angle:0}),

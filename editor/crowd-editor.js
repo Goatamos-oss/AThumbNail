@@ -139,7 +139,9 @@ C.setupTeamStudio=(d,api)=>{
    ${select('盔甲','armor',{none:'无盔甲',...C.armors},t.armor)}
    ${select('皮肤','skin',{mix:'多款混排 · '+(t.skins.length>1?t.skins.length:4)+' 款',...pool},t.skins.length===1?t.skins[0]:'mix')}
    ${panel('appearance','服装、手持与皮肤混排',
-     select('右手','item',gear,t.item)+select('左手','left',gear,t.left)+select('纹饰','trim',C.trimStyles,t.trim)+select('材质','trimColor',C.trimColors,t.trimColor)+
+     select('右手','item',gear,t.item)+select('左手','left',gear,t.left)+
+     ([t.item,t.left].some(k=>k!=='none'&&k!=='item/shield')?select('持物姿势','carry',C.carryOptions,t.carry||'auto'):'')+
+     select('纹饰','trim',C.trimStyles,t.trim)+select('材质','trimColor',C.trimColors,t.trimColor)+
      `<div class="team-checks">${toggle('附魔光泽','glint',t.glint)}${t.armor!=='none'?toggle('隐身留甲','armorOnly',t.armorOnly):''}${t.left==='item/shield'||t.item==='item/shield'?toggle('横向持盾','shieldHorizontal',t.shieldHorizontal):''}</div>
      <div class="team-caption">可混排最多 12 款内置皮肤</div>
      <div class="team-skins scroll">${Object.entries(pool).map(([id,name])=>`<label><input type="checkbox" data-team-skin="${esc(id)}" ${t.skins.includes(id)?'checked':''}>${esc(name)}</label>`).join('')}</div>`)}
@@ -261,7 +263,7 @@ C.setupTeamStudio=(d,api)=>{
    if(s.length<1||s.length>12){el.checked=!el.checked;status('选择 1 到 12 款皮肤');return}
    t.skins=s;
   }else if(k==='name')t.name=v.replace(/[<>]/g,'').trim().slice(0,30)||t.name;
-  else if(Object.hasOwn(t,k))t[k]=v;
+  else if(k==='carry'||Object.hasOwn(t,k))t[k]=v;
   if(k==='armor'&&v==='none')t.armorOnly=false;
   if(k==='follow'){
    if(v==='team'){

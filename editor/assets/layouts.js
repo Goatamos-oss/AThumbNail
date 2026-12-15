@@ -15,7 +15,7 @@ window.CoverStudio.layoutAdjustments={
  W011:{"a1":{"x":823.7,"y":709.6,"size":460.8},"a0":{"faceExposure":116,"rim":36,"rimColor":"#ffc78a"},"army":{"exposure":113,"fade":37}},
  F014:{"a1":{"x":425.6,"y":665.1,"size":481.7,"rotation":1.2},"a0":{"glintAmount":118,"rim":45,"rimColor":"#ffe1a7","contrast":117},"army":{"size":137,"fade":23,"exposure":110},"light":{"bloom":14,"fill":"#f8c9ff"},"fx":[["air-01",624,541,1319,"#ffd088",42,0,true]]},
  F017:{"a0":{"y":684.2,"size":546.1,"contrast":123,"glintAmount":112,"rim":46,"rimColor":"#e9faff"},"army":{"size":148,"fade":27,"exposure":101},"light":{"bloom":10,"fill":"#aeceff"},"fx":[["air-01",645,562,1260,"#cdfbff",36,0,true]]},
- F027:{"a0":{"x":272.9,"y":1004.6,"size":914.5,"exposure":146,"faceExposure":137,"rim":35,"rimColor":"#fff5ef"},"a2":{"x":826.5,"y":93.3,"size":120.5},"army":{"pitch":4,"exposure":97,"fade":18}},
+ F027:{},
  S003:{"a0":{"x":288.4,"y":661.4,"rotation":-1.2,"yaw":141,"exposure":120,"faceExposure":105,"rim":42},"a1":{"exposure":104,"rimColor":"#ffacd9","rim":45},"army":{"size":81,"columns":130,"spread":110,"fade":25}},
  S012:{"a0":{"x":612.5,"y":688,"size":587.3,"rotation":1.2,"rim":38,"faceExposure":104,"contrast":110},"a1":{"y":841.8,"size":360.5},"a2":{"x":350.9,"y":799.5,"size":334.2},"a3":{"y":806.4,"size":339.5},"a4":{"x":1146.4,"y":819.8,"size":365.8},"army":{"size":130,"fade":31,"bottom":655,"exposure":97},"light":{"bloom":11},"fx":[["air-01",630,555,1280,"#ffdeb6",45,0,true]]},
  J007:{"a0":{"x":660.8,"y":688.2,"size":557.5,"rotation":-1.2,"glintAmount":103,"rim":34,"exposure":104},"army":{"size":132,"fade":23,"exposure":103}},

@@ -299,6 +299,7 @@ function validate(s){
  check(C.validOffsets(c.offsets));
  if(c.angles)for(const [key,v] of Object.entries(c.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  for(const key of ['blockRows','blockCols'])if(c[key]!=null)check(Number.isInteger(c[key])&&range(c[key],1,180));
+ if(c.carry!=null)check(typeof c.carry==='string'&&Object.hasOwn(C.carryOptions,c.carry));
  if(c.armorOnly!=null)check(typeof c.armorOnly==='boolean');
  if(c.shieldHorizontal!=null)check(typeof c.shieldHorizontal==='boolean');
  if(c.shieldText!=null)check(typeof c.shieldText==='string'&&c.shieldText.length<=3);
@@ -306,10 +307,11 @@ function validate(s){
  if(c.shape)check(['blocks','ranks','crowd','arc','grid','audience','clash','terrace'].includes(c.shape));
  if(c.trim!=null)check(Object.hasOwn(C.trimStyles,c.trim));
  if(c.trimColor!=null)check(Object.hasOwn(C.trimColors,c.trimColor));
+ if(c.secondGlintAmount!=null)check(range(c.secondGlintAmount,0,140));
  if(c.secondTrim!=null)check(c.secondTrim==='inherit'||Object.hasOwn(C.trimStyles,c.secondTrim));
  if(c.secondTrimColor!=null)check(c.secondTrimColor==='inherit'||Object.hasOwn(C.trimColors,c.secondTrimColor));
  if(c.secondArmor!=null)check(['same','tint','none',...Object.keys(C.armors)].includes(c.secondArmor));
- limits(c,{exposure:[15,200],saturation:[0,200],bank:[-400,400],sideDepth:[-40,40],lookUp:[-75,75],scatter:[0,100],direction:[-720,720],targetX:[-4096,4096],targetY:[-4096,4096],top:[-3000,4096],bottom:[-3000,4096],
+ limits(c,{exposure:[15,200],saturation:[0,200],bank:[-400,400],sideDepth:[-40,40],lookUp:[-75,75],scatter:[0,100],rankScatter:[0,100],direction:[-720,720],targetX:[-4096,4096],targetY:[-4096,4096],top:[-3000,4096],bottom:[-3000,4096],
   pitch:[-90,90],lean:[-45,45],variation:[0,180],depthGap:[0,96],depthCurve:[65,250],farScale:[25,140],visor:[0,100],lowerShade:[0,100],spread:[0,400],perspective:[0,100],cast:[0,100],shieldBrightness:[0,260],shieldTurn:[-180,180]});
  if(s.light.source)check(['sun','point'].includes(s.light.source));
  if(s.light.shadowMode)check(['cast','round','contact','none'].includes(s.light.shadowMode));

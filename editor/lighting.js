@@ -66,7 +66,10 @@ function lightSurface(q,light,actor){
   return {ambient:(light.blockTint||[1,1,1]).map(c=>scale*c),direct:[0,0,0],highlight:[0,0,0],ld:0};
  }
  if(q.interior){
-  const ambient=fill.map(t=>.55*light.ambient*(1-(1-t/255)*light.cool));
+  // Hollow helmets expose the back wall. Let the existing visor slider
+  // darken the metal lining when there is no player skin to shade.
+  const amount=actor.armorOnly?1.12-.64*clamp((actor.visor??32)*.01):.55;
+  const ambient=fill.map(t=>amount*light.ambient*(1-(1-t/255)*light.cool));
   return {ambient,direct:[0,0,0],highlight:[0,0,0],ld:0};
  }
  // A downward-facing skin surface sees little sky. Keep direct light

@@ -489,22 +489,25 @@ A.objectPanel=()=>{
   html+=details('人群队列',toggle('显示人群','g.show')+
    select('队形','g.shape',{clash:'两军对冲',terrace:'阶梯看台',audience:'前景围观',blocks:'分组方阵',ranks:'整排队列',arc:'弧形包围',crowd:'自由散布'})+
    (d.shape==='audience'?note('近排脚底可放到画外。拖橙色靶心改变视线，远排会自动补齐两侧。')+slide('抬头 (°)','g.lookUp',-25,45)+slide('自然错位 (%)','g.scatter',0,95):'')+
+   (d.shape==='ranks'?slide('自然错位 (%)','g.rankScatter',0,95):'')+
    (d.shape==='terrace'?note('前排保持平齐。用「两翼抬高」控制后排两侧的坡度。')+slide('后排错位 (%)','g.scatter',0,95):d.shape==='clash'?note('两军默认相向冲锋。调节中间留道、两翼高度，或选一个共同目标。'):'')+
-   slide(d.shape==='audience'?'近排人数':'每排人数','g.columns',1,140)+slide('排数','g.rows',1,110)+slide('人物大小','g.size',8,C.maxCrowdSize)+
-   slide('队员侧倾 (°)','g.lean',-45,45)+slide('队形宽度 (%)','g.spread',30,210)+slide(['audience','clash','terrace'].includes(d.shape)?'中间留道':'横向间距','g.gap',0,99)+
+   slide(d.shape==='audience'?'近排人数':'每排人数','g.columns',1,180)+slide('排数','g.rows',1,120)+slide('人物大小','g.size',8,C.maxCrowdSize)+
+   slide('队员侧倾 (°)','g.lean',-45,45)+slide('队形宽度 (%)','g.spread',30,210)+slide(['audience','clash','terrace','ranks'].includes(d.shape)?'中间留道':'横向间距','g.gap',0,d.shape==='ranks'?260:99)+
    (d.shape==='blocks'?slide('每组列数','g.blockCols',1,36)+slide('每组排数','g.blockRows',1,36)+slide('前后留空 (排)','g.depthGap',0,40)+slide('远排疏密 (%)','g.depthCurve',65,250)+slide('侧向透视 (%)','g.sideDepth',-40,40):''),
    true,'users');
   html+=details('队员外观',line(btn('army-tab','混搭皮肤 · '+pool.size+' 种','users','skin'),btn('army-tab','动作库','move','pose'))+
     select('统一皮肤','g.skin',{...(pool.size>1?{mixed:'混搭中 · '+pool.size+' 种'}:{}),...skinList(),...(d.skin.startsWith('file-')?{[d.skin]:'自定义皮肤'} :{})},'',pool.size>1?'mixed':d.skin)+
     select('盔甲','g.armor',armors)+select('右侧队伍','g.secondArmor',{same:'跟随主队',...armors})+(d.armor!=='none'?slide('头盔下的阴影','g.visor',0,100):'')+slide('队员亮度 (%)','g.exposure',15,200)+slide('队员饱和度 (%)','g.saturation',0,200)+slide('下方压暗 (%)','g.lowerShade',0,100)+toggle('附魔光泽','g.glint')+(d.glint?slide('附魔强度','g.glintAmount',0,140):'')+
+    (d.glint&&(d.shape==='clash'||!['same','none'].includes(d.secondArmor))?range('右队附魔强度','g.secondGlintAmount',0,140,d.secondGlintAmount??d.glintAmount):'')+
     (d.armor!=='none'||!['same','none'].includes(d.secondArmor)?select('盔甲纹饰','g.trim',C.trimStyles)+(d.trim&&d.trim!=='none'?select('纹饰材质','g.trimColor',C.trimColors):''):'')+
     (d.shape==='clash'||!['same','none'].includes(d.secondArmor)?select('右队纹饰','g.secondTrim',{inherit:'跟随主队',...C.trimStyles})+
      (d.secondTrim==='none'||d.secondTrim==='inherit'&&d.trim==='none'?'':select('右队材质','g.secondTrimColor',{inherit:'跟随主队',...C.trimColors})):'')+
     toggle('队员隐身 · 只显示装备','g.armorOnly')+select('右手','g.item',gearOptions)+select('左手','g.left',gearOptions)+
+    ([d.item,d.left].some(k=>k&&k!=='none'&&k!=='item/shield')?select('持物姿势','g.carry',C.carryOptions,'',d.carry||'auto'):'')+
     ([d.item,d.left].includes('item/shield')?toggle('横向持盾','g.shieldHorizontal')+select('盾面图案','g.shieldPattern',shieldPatterns)+(d.shieldPattern==='vanilla'?'':color('盾面颜色','g.shield')+(d.shieldPattern==='text'?textField('盾面字母或数字','g.shieldText',3):'')+(d.shieldPattern==='plain'?'':color('图案颜色','g.shieldInk')))+slide('盾面亮度 (%)','g.shieldBrightness',35,190)+slide('盾面转角 (°)','g.shieldTurn',-90,90)+toggle('盾牌附魔','g.shieldGlint'):'')+
     slide('朝向差异 (°)','g.variation',0,75)+line(btn('army-random','重新分配皮肤','redo')),A.armyTab!=='shape','box');
   html+=details('透视与远近',note('蓝色十字是消失点，拖动蓝线两端可改变最近和最远一排的位置。')+
-    slide('消失点 X','g.x',-360,1640)+slide('消失点 Y','g.y',-360,700)+slide('最远一排','g.top',0,720)+slide('最近一排','g.bottom',0,950)+
+    slide('消失点 X','g.x',-360,1640)+slide('消失点 Y','g.y',-1200,700)+slide('最远一排','g.top',0,720)+slide('最近一排','g.bottom',0,950)+
     slide('横向偏移','g.shift',-800,800)+slide('地面倾斜','g.tilt',-60,60)+(d.shape==='audience'?'':slide('两翼抬高','g.bank',-400,400))+slide('俯仰角 (°)','g.pitch',-60,60)+slide('边缘透视 (%)','g.perspective',0,100)+slide('远排大小 (%)','g.farScale',25,140)+slide(d.shape==='audience'?'远处压暗 (%)':'远处淡化 (%)','g.fade',0,90)+slide('方阵投影 (%)','g.cast',0,100),false,'focus');
  }else if(kind==='bg'){
   const plate=d.kind==='plate'?p:null;
