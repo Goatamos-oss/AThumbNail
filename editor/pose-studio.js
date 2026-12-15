@@ -5,6 +5,7 @@ const tool=(k,t,i='')=>`<button data-rig="${k}">${icon(i)}${t}</button>`;
 const tick=(k,label,on=true)=>`<label class="atelier-check"><input id="rig-${k}" type="checkbox" ${on?'checked':''}>${label}</label>`;
 const camera=a=>({yaw:C.turn(a.yaw),pitch:a.pitch,roll:a.roll,perspective:a.perspective,lensShift:a.lensShift});
 function studio(){
+ if(A.mobTarget?.())return A.mobStudio();
  const scene=A.space,id=scene?.staging.id(),point=scene?.stands.find(p=>p.id===id);
  const army=!scene&&A.selection==='army',target=scene?scene.draft.actors.find(a=>a.id===id):army?A.s.army:A.actor();
  if(!target){A.toast('先添加一个人物。');return}

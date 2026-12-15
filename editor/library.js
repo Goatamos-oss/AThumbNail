@@ -101,7 +101,7 @@ function collection(){
   resources.push({id:key,name:C.resourceName(key),group:key.startsWith('item/')?itemGroup:blockGroup,type:'resource'});
  }
  const popular=['player','hardcore','pointer-red','platform','talk','double-life','mob-happy-ghast','focus-life','rank','font-metal','mob-enderman','floating-crystal','font-impact','font-island','font-ice','font-print','font-mono'];
- const entries=[...popular.map (k=>C.byLabel[k]).filter(Boolean),...C.labels.filter(d=>!popular.includes(d.id)),...resources];
+ const entries=[...popular.map (k=>C.byLabel[k]).filter(Boolean),...C.labels.filter(d=>!popular.includes(d.id)),...resources].filter(C.availableLabel);
  return {entries,byId:new Map(entries.map(d=>[d.id,d]))};
 }
 // Older template layers keep their exact original look. In the browser each

@@ -47,10 +47,12 @@ async function main(){
     const errors=[];
     const hasPixels=c=>c&&C.readPixels(c).p.some((v,i)=>i%4===3&&v>42);
     for(const key of [...C.mobTiles,'entity/end_crystal/end_crystal','entity/equipment/wings/elytra','item/netherite_helmet','item/netherite_boots']){
+     if(C.pack.version==='1.21.11'&&key.startsWith('entity/sulfur_cube/'))continue;
      if(!C.tex(key))errors.push('missing '+key);
     }
-    if(Object.keys(C.mobs).length!==26)errors.push('entity count');
+    if(Object.keys(C.mobs).length!==91||new Set(C.mobFilter()).size!==91)errors.push('entity count');
     for(const id of Object.keys(C.mobs)){
+     if(C.pack.version==='1.21.11'&&id==='mob-sulfur-cube'){if(C.mobAvailable(id))errors.push('unexpected sulfur cube');continue}
      const render=o=>C.labelImage(C.labelLayer(id,{phase:23,...o}),121);
      const fingerprint=im=>{
       const px=C.readPixels(im).p;

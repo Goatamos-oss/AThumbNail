@@ -98,3 +98,18 @@ label[for=pen-feather]{margin-top:15px;font-size:12px}
 .closet-save{grid-template-columns:37% 1fr;align-items:center;gap:18px}
 .closet-save p{line-height:1.65}
 .closet-save label{margin-bottom:12px}
+/* A dragon or squid can have more joints than fit in the side column. */
+.mob-editor .rig-parts{position:relative;max-height:127px;gap:4px;overflow:auto;overscroll-behavior:contain}
+.mob-editor .rig-parts button{min-width:0;white-space:nowrap;font-size:12px;padding:3px;gap:3px;min-height:28px}
+.mob-editor .mob-phase,.mob-editor .mob-pair,.mob-naming>div{display:flex;align-items:center;gap:7px}
+.mob-editor .mob-phase{margin-top:9px;font-size:12px;color:#b7c4da}
+.mob-editor .mob-phase[hidden],.mob-editor [hidden]{display:none}
+.mob-editor .mob-phase input{flex:1;min-width:0}
+.mob-editor .mob-phase output{font-variant-numeric:tabular-nums;text-align:right;min-width:37px}
+.mob-editor .mob-pair button,.mob-editor .mob-naming button{font-size:12px;padding:5px 8px}
+.mob-editor .mob-naming input{flex:1;min-width:0}
+.mob-editor .mob-naming{margin-top:10px}
+.mob-editor .mob-pair{margin-top:6px}
+.mob-editor #rig-mode-hint{min-height:0}
+.mob-editor #rig-result{min-height:20px}
+@media(max-height:760px){.mob-editor .rig-parts{max-height:94px}}

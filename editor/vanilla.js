@@ -91,6 +91,7 @@ vanilla.textureKey=key=>{
  if(key==='entity/phantom'||key==='entity/phantom_eyes')return 'entity/phantom/'+key.slice(7);
  if(key==='entity/spider_eyes')return 'entity/spider/spider_eyes';
  if(key==='entity/blaze')return 'entity/blaze/blaze';
+ const mob=C.legacyMobKey?.(key);if(mob)return mob;
  if(key==='entity/trident')return 'entity/trident/trident';
  const animal=/^entity\/(pig|chicken|cow)\/(temperate|cold|warm)_\1$/.exec(key);
  if(animal)return 'entity/'+animal[1]+'/'+animal[1]+'_'+animal[2];

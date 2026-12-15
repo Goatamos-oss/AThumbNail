@@ -29,13 +29,14 @@ function shortcuts(d){
  };
  const hasPlayer=d?d.draft.actors.some(a=>a.id===d.staging.id()):A.selection==='army'||!!A.actor();
  const pose=translate=>()=>{
-  if(!hasPlayer){
+  if(!hasPlayer&&!A.mobTarget()){
    if(d)return shelf('player')();
    A.run('add-actor');
   }
   A.run('pose-studio');
   if(translate)document.querySelector('#rig-editor [data-rig="translate"]')?.click();
  };
+ add('角色','生物骨骼与动作','bone','选择生物后打开 3D 动作编排','动物 骨架 怪物 翅膀 触手 尾巴 关节 预设 保存动作 mob bones creature',()=>A.mobTarget()?A.mobStudio():d?shelf('mob')():A.run('actor-tab','mob'));
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
  add('布景','绘制 3D 人群','users','地面画笔 · 路线 · 方阵 · 围圈 · 单独编辑队员','军队 士兵 部队 阵容 队伍 画笔 包围 散布 朝向队员 3d人群 crowd renqun',()=>d?d.staging.openTeams():A.openSpace('stage','','team'));
  add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));

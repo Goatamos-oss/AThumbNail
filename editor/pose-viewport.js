@@ -1,5 +1,5 @@
 /* The pose window shares the editor's mesh and pinhole camera. All handles
-   are projected from the same six transforms, including slim arms, mirrored
+   are projected from the same transforms, including creature chains, slim arms, mirrored
    rigs and lying poses. No saved image is rotated or stretched. */
 (()=>{
 'use strict';
@@ -8,16 +8,18 @@ const palette=['#ff7685','#70e2bc','#73aaff'];
 const sq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const diff=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const turn=v=>Math.round(((v%360+540)%360-180)*10)/10;
-function screen(a,sprite,w,h,zoom,pan){
+const mobUnit=(fit,w,h,zoom)=>Math.max(.15,Math.min((h-85)/(fit.height*1.17),(w-94)/(fit.width*1.16))*zoom);
+function screen(a,sprite,w,h,zoom,pan,rig){
  const {l,u,F,floor}=sprite.projection;
- const unit=Math.min((h-44)/39,(w-80)/43)*zoom;
- const origin=[w*.5+pan[0],h*.5+unit*4+pan[1]];
+ const fit=a.mobFrame,unit=fit?mobUnit(fit,w,h,zoom):Math.min((h-44)/39,(w-80)/43)*zoom;
+ const center=fit?(rig||C.poseRig(a)).world(fit.center):[0,4,0];
+ const origin=[w*.5+pan[0]-center[0]*unit,h*.5+unit*center[1]+pan[1]];
  const sx=a.lensShift||0;
  const project=([x,y,z])=>{
   const k=F?F/Math.max(5,F-z):1;
   return [origin[0]+((x-sx)*k+sx)*unit,origin[1]-((y-5)*k+5)*unit,z];
  };
- return {project,origin,floor,unit,F,x:origin[0]+l*unit/sprite.sc,y:origin[1]+u*unit/sprite.sc};
+ return {project,origin,floor:fit?.floor??floor,unit,F,x:origin[0]+l*unit/sprite.sc,y:origin[1]+u*unit/sprite.sc};
 }
 function line(g,points,color,width=1){
  g.beginPath();for(const [x,y] of points)g.lineTo(x,y);
@@ -47,7 +49,7 @@ function floorGrid(g,rig,cam){
 function paint(g,w,h,frame,ui){
  g.clearRect(0,0,w,h);
  if(!frame)return null;
- const {a,sprite}=frame,rig=C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan);
+ const {a,sprite}=frame,rig=C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan,rig);
  const {project,unit,x,y}=cam,k=unit/sprite.sc;
  if(ui.floor)floorGrid(g,rig,cam);
  g.save();g.imageSmoothingEnabled=k<1.05;
@@ -58,7 +60,7 @@ function paint(g,w,h,frame,ui){
  }
  g.restore();
  const joints=Object.entries(rig.joints).map(([id,b])=>({id,pivot:project(b.center),end:project(b.tip),bone:b})).sort((x,y)=>x.end[2]-y.end[2]);
- const selected=joints.find(b=>b.id===ui.joint),rings=[],arrows=[];
+ const selected=joints.find(b=>b.id===ui.joint)||joints[0],rings=[],arrows=[];
  if(ui.guides){
   g.save();g.lineJoin='round';g.lineCap='round';
   for(const j of joints){
@@ -68,7 +70,7 @@ function paint(g,w,h,frame,ui){
     disk(g,j.pivot,3,active?'#ffe3a1':'#eff4ff','#162840',1.4);
    }
   }
-  const size=(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
+  const size=a.mob?C.clamp(67/unit,1,45):(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
   if(ui.move){
    const {pivot,bone}=selected,anchor=project(bone.anchor);
    if(sq(anchor,pivot)>3){
@@ -157,9 +159,12 @@ function pick(frame,p,state){
 // Damped least-squares solve for a rigid limb. The two image coordinates
 // leave one free degree of rotation, so use the smallest angular correction.
 function reach(a,key,cam,target){
- const angles=a.angles[key]||=C.actorAngles(a)[key].slice();
- const point=()=>cam.project(C.poseRig(a).joints[key].tip);
- const axes=key==='head'?[0,1,2]:[0,2];
+ const angles=a.mob?C.mobBoneValues(a,key):a.angles[key]||=C.actorAngles(a)[key].slice();
+ const point=()=>{
+  if(a.mob)(a.mobBones??={})[key]=[...angles,...C.mobBoneValues(a,key,true)];
+  return cam.project(C.poseRig(a).joints[key].tip);
+ };
+ const axes=a.mob||key==='head'?[0,1,2]:[0,2];
  for(let step=0;step<9;step++){
   const now=point(),err=diff(target,now);
   if(Math.hypot(...err)<.14)break;
@@ -178,6 +183,7 @@ function reach(a,key,cam,target){
   for(const [i,axis] of axes.entries())angles[axis]+=da[i]*factor;
  }
  for(const axis of axes)angles[axis]=turn(angles[axis]);
+ return angles;
 }
 // Solve translation on a plane through the picked point at fixed depth.
  // Parent space is orthonormal even after a mirror or a body rotation.
@@ -208,7 +214,7 @@ function create(canvas,ui,source,onChange,onError){
   refresh=0;if(waiting||closed||!next)return;
   const {a,live,id}=next;next=null;waiting=true;
   const light={...(ui.lighting||C.lightFor(C.app.s.light,a)),skipProjection:true};
-  const nominal=live?216:Math.min(880,Math.max(380,Math.round(h*ui.zoom*.94)));
+  const nominal=a.mobFrame?clamp(mobUnit(a.mobFrame,w,h,ui.zoom)*32*(live?.58:1.36),32,2300):live?216:Math.min(880,Math.max(380,Math.round(h*ui.zoom*.94)));
   let result;
   try{result=C.actorRender(a,nominal,light,live,lane)}
   catch(e){waiting=false;onError(e);return}
@@ -244,8 +250,10 @@ function create(canvas,ui,source,onChange,onError){
   if(hit?.axis!=null)ui.axis=hit.axis;
   const kind=hit?.kind||(e.button===1?'pan':'view');
   const a=source();
+  if(a.mob&&!Object.hasOwn(C.poseRig(a).joints,ui.joint))return;
   drag={...hit,kind,start:p,prev:p,pointer:e.pointerId,cam:guides.cam,progress:0,at:hit?.index,
-   move:[0,0],startOffset:C.jointOffset(a,ui.joint).slice(),startAngle:C.actorAngles(a)[ui.joint][ui.axis]};
+   move:[0,0],startOffset:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
+   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:C.actorAngles(a)[ui.joint][ui.axis]};
   if(kind!=='view'&&kind!=='pan')onChange('start');
   canvas.setPointerCapture(e.pointerId);draw();
  });
@@ -274,8 +282,7 @@ function create(canvas,ui,source,onChange,onError){
    const a=source(),target=drag.end.slice(0,2);
    if(!drag.goal)drag.goal=target;
    drag.goal[0]+=dx*speed;drag.goal[1]+=dy*speed;
-   reach(a,ui.joint,drag.cam,drag.goal);
-   onChange('limb',a.angles[ui.joint]);render(true);
+   onChange('limb',reach(a,ui.joint,drag.cam,drag.goal));render(true);
   }
  });
  const finish=e=>{

@@ -73,8 +73,14 @@ function skeleton(a){
 }
 // Control points and Euler rings use the very same parent transforms as
 // the textured boxes. No geometry, textures or pixels are made during IK.
-C.poseRig=a=>{
+C.poseRig=(a,measure=false)=>{
  const s=skeleton(a),joints={};
+ if(a.mob){
+  const probe={joints,rotate:fn,world:s.world,root:s.root};
+  if(measure)probe.box=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+  C.mobGeometry(a,s.root,part,()=>{},()=>{},{},probe);
+  return probe;
+ }
  for(const [key,tip] of Object.entries({body:[0,10,0],head:[0,4.1,3.5],ra:[0,-8.5,0],la:[0,-8.5,0],rl:[0,-11,0],ll:[0,-11,0]})){
   const bone=s[key],center=bone([0,0,0]),parent=['head','ra','la'].includes(key)?s.body:s.root;
   const origin=parent([0,0,0]),[,y,z]=s.angles[key],frames=[fn(0,y,z),fn(0,0,z),v=>v];
@@ -117,6 +123,7 @@ function geometry(a){
   const len=Math.hypot(...n);if(!len)return;
   for(let i=0;i<3;i++)n[i]/=len;
   faces.push({p,p1,p2,p3,src,uv,n,...options});
+  if(options.twoSided)faces.push({p,p1,p2,p3,src,uv,n:n.map(v=>-v),...options});
  };
  function box(f,m,size,src,u=0,v=0,options={}){
   const [w,h,d]=size,[mx,my,mz]=m,e=options.pad||0;
@@ -145,11 +152,11 @@ function geometry(a){
  const unview=p=>unpitch(unroll(p));
  // For non-player models align the centre of the base in world space.
  // Picking the lowest projected corner makes mobs slide as the camera orbits.
- const subjectMesh=()=>{
+ const subjectMesh=(anchors={})=>{
   const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
   if(!all.length)throw Error('无法预览此模型');
   const foot=all.reduce((l,r)=>l[1]<=r[1]?l:r),low=foot[1];
-  if(!a.sceneLens)return {view,unview:v=>v,contacts,faces,all,low,soles:[[foot]],axes:{},anchors:{}};
+  if(!a.sceneLens)return {view,unview:v=>v,contacts,faces,all,low,soles:[[foot]],axes:{},anchors};
   let y=Infinity;
   for(const v of all)y=Math.min(y,unview(v)[1]);
   // Mobs are modelled around the centre line of the torso. Imported
@@ -163,7 +170,7 @@ function geometry(a){
    };
    sole=view([centre(0),y,centre(2)]);
   }
-  return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors:{}};
+  return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors};
  };
  if(a.stageBlock){
   const tiles=C.handBlock(a.stageBlock),main=C.tex(a.stageBlock);
@@ -182,7 +189,7 @@ function geometry(a){
  if(a.mob&&Object.hasOwn(C.mobs,a.mob)){
   // Transform the passengers' real mesh into the mount's frame so that
   // all bodies share depth, camera, shadow map and the same click target.
-  const passengers=()=>{
+  const passengers=(mount=root)=>{
    const count=clamp(a.riders||0,0,4),sc=clamp(a.riderScale??58,35,100)/400;
    const loc=count===1?[[0,0]]:count===2?[[-2.36,1],[2.36,-1]]:
      count===3?[[-3.6,1.7],[0,-2],[3.6,1.7]]:[[-3,3],[3,3],[-3,-3],[3,-3]];
@@ -191,12 +198,13 @@ function geometry(a){
     const rider=Object.assign(C.blankActor('rider','乘员',a.riderSkin),{pose:'calm',yaw:i%2?-8:11,pitch:0,unit:true,
      armor:C.armorSet(a.riderArmor),angles:{head:[8,i%2?4:-5,0],ra:[0,0,-5],la:[0,0,5]}});
     const mesh=geometry(rider);
-    const attach=p=>root([x+p[0]*sc,16.08+(p[1]-mesh.low)*sc,z+p[2]*sc]);
-    for(const q of mesh.faces)faces.push({...q,contact:null,p:attach(q.p),p1:attach(q.p1),p2:attach(q.p2),p3:attach(q.p3),n:root(q.n)});
+    const attach=p=>mount([x+p[0]*sc,16.08+(p[1]-mesh.low)*sc,z+p[2]*sc]);
+    for(const q of mesh.faces)faces.push({...q,contact:null,p:attach(q.p),p1:attach(q.p1),p2:attach(q.p2),p3:attach(q.p3),n:mount(q.n).map((v,i)=>v-mount([0,0,0])[i])});
    }
   };
-  C.mobGeometry(a,root,part,box,passengers);
-  return subjectMesh();
+  const markers={};
+  C.mobGeometry(a,root,part,box,passengers,markers);
+  return subjectMesh(markers);
  }
  function skinBox(part,mid,sz,base,outer,flip=false){
   // Invisibility keeps the equipped meshes and their joint anchors. Omitting
@@ -564,6 +572,13 @@ C.planMarks=(a,drop=0)=>{
  }));
 };
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
+// Used on explicit camera framing only. Include all attachments, including
+// passengers. A synthetic far lens selects the same foot as the 3D pass.
+C.mobShotPoints=pose=>{
+ const a={...pose,sceneLens:{forward:1000,horizontal:0,vertical:0,unit:1}};
+ const mesh=geometry(a),{origin}=camera(a,mesh).scene;
+ return mesh.all.map(v=>v.map((q,i)=>q-origin[i]));
+};
 C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,remember=!lane)=>{
  // Nominal height is fixed at 32 model units so pose edits keep the feet planted.
  const size=sizeOf(nominal),signature=signatureOf(a,light),key=size+'|'+signature;
@@ -573,6 +588,12 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
  if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry}
  const data=geometry(a);let sc=size/32;
  const lens=camera(a,data),screen=data.all.map(lens.project);
+ if(a.mob&&!lens.scene){
+  // Long tails or an offset wing must not allocate an oversized bitmap.
+  let x=Infinity,y=x,X=-x,Y=-y;
+  for(const v of screen){x=Math.min(x,v[0]);X=Math.max(X,v[0]);y=Math.min(y,v[1]);Y=Math.max(Y,v[1])}
+  sc=Math.min(sc,5400/Math.max(1,X-x,Y-y),Math.sqrt(13500000/Math.max(1,(X-x)*(Y-y))));
+ }
  if(lens.scene){
   const extent=screen.reduce((v,p)=>Math.max(v,Math.abs(p[0]-lens.cx),Math.abs(p[1]-lens.low)),1);
   sc=Math.min(sc,Math.min(2048,size*2.8)/extent);

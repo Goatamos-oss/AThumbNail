@@ -249,8 +249,8 @@ C.isSpatial=d=>d.type==='mob'||d.id==='platform'||d.id==='floating-crystal'||d.i
 C.spatialLabel=d=>Object.hasOwn(C.mobs,d.id)||d.id==='floating-crystal'||d.id==='atlas-model'||
  d.id==='resource-icon'&&(d.resource?.startsWith('item/')||d.resource?.startsWith('block/'));
 C.spatialChoices=()=>[...new Set([...C.handBlocks,...C.platformBlocks])].map(k=>'block/'+k).filter(k=>C.handBlock(k));
-C.stageScale=a=>({'mob-ghast':8,'mob-happy-ghast':8,'mob-phantom':2.6,'mob-bee':1.2,'mob-wither':3.8,'mob-slime':4,'mob-magma':4,'floating-crystal':3}[a.id]||2);
-C.stageLift=a=>({'mob-ghast':2.5,'mob-happy-ghast':2.5,'mob-phantom':3,'mob-blaze':.5,'mob-bee':1,'floating-crystal':.65}[a.id]||0);
+C.stageScale=a=>({'mob-ghast':8,'mob-happy-ghast':8,'mob-phantom':2.6,'mob-giant':12,'mob-elder-guardian':4.7,'mob-cave-spider':1.4,'mob-wither-skeleton':2.4,'mob-bee':1.2,'mob-wither':3.8,'mob-slime':4,'mob-magma':4,'floating-crystal':3}[a.id]||2);
+C.stageLift=a=>({'mob-ghast':2.5,'mob-happy-ghast':2.5,'mob-phantom':3,'mob-blaze':.5,'mob-bee':1,'mob-bat':1.5,'mob-allay':.95,'mob-vex':1,'mob-breeze':.15,'mob-ender-dragon':4,'mob-parrot':a.mobPose==='perch'?0:.68,'floating-crystal':.65}[a.id]||0);
 const pin=a=>[a.x,a.y,a.uid?a.width:a.size];
 C.placedStand=(b,a)=>{
  const p=b?.view?.stage?.find?.(q=>q.id===C.subjectId(a));

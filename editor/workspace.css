@@ -227,3 +227,5 @@ button.find-tool:hover{background:#2d3e57;border-color:#687da0}
 .stage-group[open]{padding-bottom:9px}
 .stage-group summary{font-size:12px;font-weight:600;color:#dbe6ff;cursor:pointer;padding:9px 0}
 .stage-group[open] summary{color:#90cbff}
+.mob-cat{display:flex;align-items:center;gap:10px;font-size:12px;color:#b9c7d9;margin:3px 1px 10px}
+.mob-cat select{flex:1;min-width:0}

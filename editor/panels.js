@@ -186,11 +186,11 @@ A.library=()=>{
   if(A.selection!=='army')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['gear','装备'],['trim','纹饰'],['mob','生物']],A.tab);
   else if(A.tab==='mob')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['mob','生物']],A.tab);
   else html+=bar('army-tab',[['shape','队形'],['skin','队员皮肤'],['pose','动作']],A.armyTab);
-  if(A.tab==='mob')html+=search('搜索动物、怪物或英文 ID',A.query);
+  if(A.tab==='mob')html+=search('搜索动物、怪物或英文 ID',A.query)+line(choose('生物分类',{'':'全部生物',...C.mobGroups},A.mobGroup||'','mob-group'));
   if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
  }
  if(st==='elements'){
-  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three);
+  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
   html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker']],A.elementMode)+
    btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search(three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query)+
    line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
@@ -225,10 +225,13 @@ A.choices=()=>{
  if(st==='actors'){
   const a=A.actor();
   if(A.tab==='mob'){
-   const mobs=C.findElements(C.labels.filter(d=>d.type==='mob'),q);
+   const all=C.mobFilter(A.mobGroup||'').filter(C.mobAvailable).map(id=>C.byLabel[id]);
+   const found=q&&C.mobFilter(A.mobGroup||'',q);
+   const mobs=q?[...new Set([...found.filter(C.mobAvailable).map(id=>C.byLabel[id]),...C.findElements(all,q)])]:all;
    html=btn('space','在 3D 世界里摆放','box','','wide')+section('生物 · '+mobs.length)+
     groupTiles(mobs.map(d=>card('add-mob',d.id,thumb('label',d.id,164,144),d.name,A.selected().obj.id===d.id)),true);
    if(!mobs.length)html+=blank('没有找到匹配的生物');
+   if(!C.mobAvailable('mob-sulfur-cube')&&(!q||found?.includes('mob-sulfur-cube')))html+=note('硫方怪需要 Vanilla 26.2 或更新版本。');
   }else if(A.selection==='army'){
    const v=s.army;
    if(A.armyTab==='skin'){
@@ -297,7 +300,7 @@ A.choices=()=>{
  }
  if(st==='elements'){
   const hot=['hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
-  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three),all=three||!!q||!!A.category;
+  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d)),all=three||!!q||!!A.category;
   const arr=all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
   html=section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
   html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
@@ -564,6 +567,8 @@ A.objectPanel=()=>{
     slide('俯仰 (°)','o.crystalPitch',-90,90)+slide('水晶亮度 (%)','o.exposure',20,200);
   }
   if(editable==='mob'){
+   html+=btn('pose-studio','3D 动作编排','bone','','wide rig-open');
+   if(!C.mobAvailable(d.id))html+=note('此生物需要 Vanilla 26.2 或更新版本。');
    const appearance=C.mobLooks(d.id);
    if(Object.keys(appearance).length>1)prop+=select('外观','o.mobLook',appearance);
    if(d.id==='mob-happy-ghast'){
@@ -579,10 +584,10 @@ A.objectPanel=()=>{
    prop+=select('生物状态','o.mobState',C.mobStates(d.id));
    if(d.mobState!=='idle')prop+=slide(d.mobState==='flash'?'闪白强度 (%)':'受伤泛红 (%)','o.mobTint',0,100);
    const moves=C.mobMoves(d.id);
-   if(!['mob-blaze','mob-wither'].includes(d.id))prop+=select('动作','o.mobPose',moves);
-   if(['mob-blaze','mob-wither'].includes(d.id)||['stride','dash','bounce','graze','raise','roar'].includes(d.mobPose))prop+=slide('动作进度 (%)','o.phase',0,100);
+   prop+=select('动作','o.mobPose',moves);
+   if(['mob-blaze','mob-wither','mob-breeze'].includes(d.id)||C.phaseControls(d.mobPose))prop+=slide('动作进度 (%)','o.phase',0,100);
    prop+=slide('身体朝向 (°)','o.mobYaw',0,360)+slide('镜头俯仰 (°)','o.mobPitch',-75,75);
-   if(!['mob-magma','mob-bee','mob-ghast','mob-happy-ghast','mob-squid'].includes(d.id))prop+=slide('转头 (°)','o.headTurn',-95,95)+slide('抬头与低头 (°)','o.headNod',-65,65);
+   if(C.mobHasHead(d.id,d.mobPose))prop+=slide('转头 (°)','o.headTurn',-95,95)+slide('抬头与低头 (°)','o.headNod',-65,65);
    prop+=slide('亮度 (%)','o.exposure',20,200)+slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100);
   }
   if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
@@ -597,9 +602,9 @@ A.objectPanel=()=>{
   if(editable==='inventory')prop+=select('物品组合','o.inventory',C.inventoryTypes)+slide('堆叠数量','o.amount',1,64)+(d.id==='held-bar'?slide('选中槽位','o.slot',1,9):slide('背包行数','o.rows',1,12)+slide('背包列数','o.cols',1,20));
   if(editable==='meter')prop+=slide('数值','o.amount',0,10,.5);
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
-  if(prop)html+=details('元素内容',prop,true,'sticker');
+  if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
   html+=details('摆放',select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))})+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
-   (!d.bind?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+line(btn('move-back','下移一层'),btn('move-front','上移一层')),true,'layers');
+   (!d.bind?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+line(btn('move-back','下移一层'),btn('move-front','上移一层')),editable!=='mob','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }

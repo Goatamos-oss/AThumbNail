@@ -353,6 +353,7 @@ A.addLabel=layer=>{
 };
 function label(id,bind=false,extra={}){
  const f=C.byLabel[id];if(!f)return;
+ if(f.type==='mob'&&!C.mobAvailable(id)){A.toast('该生物需要 Vanilla 26.2 或更新版本',true);return}
  const layer=C.labelLayer(id,extra);
  if(id==='platform'){
   A.showGuides=true;
@@ -429,7 +430,7 @@ const changeOrder=dir=>A.change(()=>{
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
  'canvas-select':()=>{editView();A.directPose.off2D();A.redraw();stage.focus({preventScroll:true})},
- 'canvas-pose':()=>{editView();A.directPose.toggle2D()},
+ 'canvas-pose':()=>{editView();if(A.mobTarget())return A.mobStudio();A.directPose.toggle2D()},
  'open-looks':()=>A.openLooks(),
  'pixel-open':()=>A.pixels(), 'pixel-edit':()=>A.pixels(A.selected().obj),
  'copy-layers':()=>A.copyLayers(),'paste-layers':()=>A.pasteLayers(),
@@ -759,6 +760,7 @@ document.addEventListener('change',e=>{
  try{
   if(el.dataset.field){field(el,true);completeEdit();return}
   if(el.id==='keep-skin'){A.keepSkin=el.checked;return}
+  if(el.dataset.list==='mob-group'){A.mobGroup=el.value;A.choices()}
   if(el.dataset.list==='category'){A.category=el.value;A.page=48;A.choices()}
   if(el.dataset.list==='trim-part'){A.trimPart=el.value;A.choices()}
   if(el.dataset.list==='joint'){A.joint=el.value;A.inspector(true)}
@@ -865,6 +867,7 @@ surface.onpointerleave=()=>{if(!drag){hover=null;updateOutline(null)}};
 surface.ondblclick=e=>{
  if(!A.frame||mini||original||A.maskTool||e.target.closest('[data-drag]'))return;
  const hit=pickMovable(...xy(e));
+ if(hit?.kind==='label'&&A.s.labels.some(d=>d.uid===hit.uid&&Object.hasOwn(C.mobs,d.id))){select(hit.uid);A.mobStudio();return}
  if(hit?.kind==='actor'){select(hit.uid);goto('actors','pose');if(!A.directPose.enabled2D())A.directPose.toggle2D()}
  else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.pixelArt){select(hit.uid);dispatch('pixel-edit')}
  else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.text!=null){

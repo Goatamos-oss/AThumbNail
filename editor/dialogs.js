@@ -98,7 +98,10 @@ async function switchPack(version,custom=null){
  A.close();A.busy('正在更新材质…');
  const prev=C.pack,before=A.snapshot();
  try{
-  await C.selectPack(version,custom);await C.prepareActors(A.s);
+  await C.selectPack(version,custom);
+  const missing=A.s.labels.find(d=>Object.hasOwn(C.mobs,d.id)&&!C.mobAvailable(d.id));
+  if(missing)throw Error('工程中的'+C.mobs[missing.id][0]+'在此版本没有材质，已保留原材质包。');
+  await C.prepareActors(A.s);
   A.sceneThumbs.clear();
   const b=A.s.background;
   if(b.kind==='scene'){

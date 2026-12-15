@@ -268,6 +268,7 @@ function validate(s){
     }
     if(l.id==='mob-phantom')limits(l,{eyeLight:[0,180]});
     limits(l,{mobYaw:[0,360],mobPitch:[-75,75],headTurn:[-95,95],headNod:[-65,65],phase:[0,100],mobTint:[0,100],exposure:[20,200],depthBlur:[0,16],softShadow:[0,100]});
+    if(l.mobBones!=null)check(C.validMobBones(l.mobBones));
     if(l.mobState!=null)check(Object.hasOwn(C.mobStates(l.id),l.mobState));
     if(l.mobPose!=null)check(Object.hasOwn(C.mobPoses,l.mobPose)||Object.hasOwn(C.mobMoves(l.id),l.mobPose));
     if(l.mobLook!=null)check(Object.hasOwn(C.mobLooks(l.id),l.mobLook));
