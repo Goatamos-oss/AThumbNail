@@ -19,7 +19,7 @@ if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $release.window
     (Get-FileHash -LiteralPath (Join-Path $root 'dist/release.json')).Hash -ne
     (Get-FileHash -LiteralPath (Join-Path $site 'release.json')).Hash) { throw 'Unexpected desktop download or manifest' }
 $parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.png','release.json',
-    'guide/scene.png','guide/pose.png','guide/vault.png','art/valley.webp','art/wordmark.svg','scenes.js',
+    'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','art/valley.webp','art/wordmark.svg','scenes.js',
     'playground.js',"downloads/$exe","downloads/$exe.sha256")
 foreach ($i in 0..7) { $parts += "layers/$i.webp" }
 $gallery = (Get-Content -LiteralPath (Join-Path $site 'gallery.js') -Raw -Encoding utf8) -replace '^window\.athGallery=','' -replace ';\s*$','' | ConvertFrom-Json

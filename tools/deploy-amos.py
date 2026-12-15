@@ -115,7 +115,7 @@ def publish(opts):
     else:
         assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
                   'scenes.js','playground.js','art/valley.webp','art/wordmark.svg',
-                  'guide/scene.png','guide/pose.png','guide/vault.png'}
+                  'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'}
         assets.update('layers/%s.webp' % i for i in range(8))
         for scene, count in [('P001',2), ('F017',1), ('S001',1), ('T046',3)]:
             parts = ['hero','hero-lit']

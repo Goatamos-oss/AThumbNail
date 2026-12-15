@@ -1,0 +1,76 @@
+'use strict';
+// Each version is listed once. Use a public release date (Asia/Shanghai)
+// or name the release that included a local build. Newest is selected
+// from the signed-off build number in release.json, never from this order.
+module.exports={
+ '0.6.3':{
+  date:'2026-12-16',title:["画出整支队伍，给生物摆动作","Paint a crowd and pose your mobs"],
+  items:[
+   ["在地面画路线、方阵或圆环。队员自动找落脚点，遇到障碍会绕行。点选一个队员，还能单独摆动作。","Draw a path, a formation or a circle. Members follow terrain and avoid obstacles. Pick anyone to pose separately.","helm","3D 人群","Crowds in 3D"],
+   ["拖动翅膀和尾巴，让幻翼展翅、狐狸坐下。左右关节可以联动，保存的姿势能在下张封面直接用。","Spread a phantom’s wings or pose a sitting fox. Adjust both sides together and save the pose for your next cover.","hero","生物动作编排","Creature poses"],
+   ["拖动时钟看日照，调整体积云厚度。工程途中可改比例，也能保留自己的背景套用模板。","Set the time of day, adjust cloud depth and reframe a project. Keep your own background when applying a layout.","sun","时间与构图","Time and framing"]
+  ]
+ },
+ '0.6.2':{
+  included:'0.6.3',title:["横竖画幅与导出","Portrait and landscape framing"],
+  items:[
+   ["新建 2D、3D 工程时可以选择 4∶3、3∶4、16∶9。主画面和摄像机监看都用暗区与构图网格标出导出范围。","Choose 4:3, 3:4 or 16:9 when starting a 2D or 3D project. Shading and composition guides show the output area in both the main view and the camera monitor."],
+   ["画布两侧的内容会保留。单张导出、批量归档和直接保存 3D 取景都按所选画幅裁切。","The editor keeps both sides of the scene. A single image, a batch export and a 3D snapshot all use the selected crop."]
+  ]
+ },
+ '0.6.1':{
+  included:'0.6.3',title:["多机位、框选与像素画","Multiple cameras, selections and pixel art"],
+  items:[
+   ["3D 场景最多可存 16 个机位。边移动视角边监看输出镜头，按需锁定焦距、位置和滚转。2D、3D 都能框选和多选，可批量对齐或成组移动。","Keep up to 16 cameras in a 3D scene. Look around freely while monitoring a separate output camera. Select multiple layers, align them and move a group together."],
+   ["按 P 直接调姿势，按 B 打开像素画。新增六种立体标题和 1,000 条封面参考，索引共 2,814 条。","Press P to pose a character or B for the pixel editor. This update adds six 3D title styles and 1,000 references, bringing the searchable index to 2,814 videos."]
+  ]
+ },
+ '0.5.6':{
+  date:'2026-12-14',title:["3D 取景加速与多人布景优化","Faster 3D navigation and character previews"],
+  items:[
+   ["飞行、转镜头和调光时，编辑器可用显卡预览地形，多个人物和地形并行绘制。停止操作后恢复清晰预览。","The editor can use the GPU while flying, orbiting or adjusting lights. Multiple characters and terrain render in parallel. Full quality returns when you stop."],
+   ["修复高空俯拍时远处地面消失的问题。显卡暂不可用时自动使用 CPU，也可以在取景设置里手动切换。","Fixed missing distant terrain in overhead shots. If your GPU is unavailable, rendering continues on the CPU."]
+  ]
+ },
+ '0.5.5':{
+  date:'2026-12-14',title:["含水半砖、景深与光影导入","Waterlogged slabs, focus and shader settings"],
+  items:[
+   ["修复含水半砖、楼梯和栅栏的水面与遮挡。点人物跟焦，或点方块锁定焦点。","Fixed water and occlusion around slabs, stairs and fences. Track an actor or lock focus on a block."],
+   ["支持读取光影 ZIP 中可识别的设置和 .cube 调色表。检查更新会同时查询官网和 GitHub。","Import supported settings from shader ZIPs and .cube color tables. Update checks now query both the site and GitHub."]
+  ]
+ },
+ '0.5.4':{
+  date:'2026-12-14',title:["3D 布景与动作编排","Stage a scene in 3D"],
+  items:[
+   ["新建工程可选 2D 或 3D。在存档里点方块放置角色、调镜头与日照，回到画布加字和蒙版。","Start in 2D or 3D. Place characters on blocks, adjust the camera and daylight, then add type and masks on the canvas."],
+   ["加入动作编排、角色库、静态模型导入、创意工坊和 Ctrl+K 功能搜索。","Added a pose studio, a character library, static model import, the Workshop and Ctrl+K search."]
+  ]
+ },
+ '0.5.3':{
+  date:'2026-12-13',title:["多人模板与自由飞行","Group scenes and free flight"],
+  items:[
+   ["多人模板先显示可编辑画面，再后台精绘。移动一名角色时，其余角色可以复用已有渲染。","Group templates open with an editable preview. Other actors keep their cached renders while you move one."],
+   ["存档取景增加自由飞行和慢速微调，加载中可以取消重选。","Fly through imported worlds, slow down for precise framing or cancel a world load."]
+  ]
+ },
+ '0.5.2':{
+  included:'0.5.3',title:["存档按需读取","Load nearby terrain first"],
+  items:[
+   ["先读取附近地形，跳过统计与进度文件。可从 8 × 8 区块开始取景，加载时能看进度或取消。","Preview a nearby 8 × 8 chunk area before expanding the view. Skip stats and advancements, follow progress or cancel the load."],
+   ["本地验证版本，新增单卷 ZIP64 支持。","This local test build added support for single-volume ZIP64 archives."]
+  ]
+ },
+ '0.5.1':{
+  date:'2026-12-13',title:["原版材质、生物与分批导出","Vanilla textures, mobs and batch export"],
+  items:[
+   ["默认使用 Java 版 Vanilla 材质，加入 26 种可调动作的生物、粒子、披风和鞘翅。","Java Edition Vanilla textures became the default. Added 26 poseable mobs, particles, capes and elytra."],
+   ["可保存动作和设计方案，左右对照画面，导出 WebP 或打包成 ZIP。","Save poses and variants, compare designs side by side and export WebP images or a ZIP bundle."]
+  ]
+ },
+ '0.5.0':{
+  date:'2026-12-13',title:["首个独立测试版","First standalone beta"],
+  items:[
+   ["从 1,275 张封面中选出 50 个构图。换皮肤、摆动作、调光，导入 Java 存档取景，再在本机导出 PNG 或 JPG。","Choose from 50 layouts based on 1,275 references. Change skins, pose characters, adjust lighting, frame a Java world and export a PNG or JPG locally."]
+  ]
+ }
+};

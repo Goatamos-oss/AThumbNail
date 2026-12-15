@@ -107,6 +107,19 @@
  });
  let saved;try{saved=localStorage.getItem(key)}catch{}
  language(saved==='en');
+ // Opening a shared release fragment should reveal the correct version.
+ // Keep the current download link outside this archive.
+ const archive=$('history');
+ function showArchive(hash){
+  const entry=document.getElementById(hash.slice(1));
+  if(!entry||!(entry===archive||entry.matches('#history details')))return;
+  archive.open=true;
+  if(entry!==archive)entry.open=true;
+  return entry;
+ }
+ for(const a of all('a[href="#history"]'))a.addEventListener('click',()=>{archive.open=true});
+ const reveal=()=>showArchive(location.hash)?.scrollIntoView({block:'start'});
+ window.addEventListener('hashchange',reveal);reveal();
  window.athSite={titleFor:id=>title(lookup.get(id)),tr,glyph};
  $('query').addEventListener('input',()=>{expanded=false;gallery()});
  $('favorites').addEventListener('click',()=>{favorites=!favorites;expanded=false;gallery()});
@@ -214,8 +227,10 @@
  });
  const guides={
   editor:['在底部选图层，角色和人群可以分开调整。','Select layers to edit characters and crowds independently.'],
-  scene:['左键放角色，右键转镜头。打开「天空」调整方块云。','Place a character, orbit the camera and tune the block clouds.'],
+  scene:['左键放角色，右键转镜头。在「天空」切换方块云与体积云。','Click to place a character. Right-drag to turn the camera. Choose blocky or volumetric clouds in Sky.'],
+  crowd:['在地面拖出两支队伍，点「让两队互相面向」。换机位时队员依旧看向对手。','Draw two formations, then make the teams face each other. They stay focused on their opponents as you move the camera.'],
   pose:['拖动彩色旋转环摆姿势，按 G 可以自由移动肢体。','Drag the rotation rings to pose. Press G to move a limb freely.'],
+  mob:['选中生物按 P，转动关节调整姿势。打开左右联动，两侧可以一起调。','Select a mob and press P to pose it. Link the two sides to adjust matching joints together.'],
   vault:['输入一段文字，就能一起预览 24 种像素字样式。','Type once to compare 24 pixel text styles.']
  };
  const guideButtons=all('.shot-tabs button'),frame=$('zoom').querySelector('img');

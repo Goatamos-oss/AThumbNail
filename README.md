@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.5.6.md) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.3.md) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -12,13 +12,20 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
 2. 新建时选「2D 画布」或「3D 布景」。两边都有 **找功能**，按 Ctrl+K 搜「换天」「半砖」「动作」「字体」「蒙版」「对焦」「导入光影」「显卡加速」即可打开。
-3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「选模板 → 封面参考库」里找到。扩展索引有 1,814 条。原图仅作对照，点「原封面」可拖动分隔线比较。
+3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「选模板 → 封面参考库」里找到。扩展索引有 2,814 条。先选好背景时，点「保留背景」套用构图。只想增加人物和元素时，选「叠加前景」。原图仅作对照，点「原封面」可拖动分隔线比较。
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。
-5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个动作和 26 种生物。支持玩家名查询、皮肤 PNG、镜像、双手道具、披风、鞘翅、盔甲和纹饰。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
+5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个角色动作和 91 个生物条目（Vanilla 26.2 / 26.3）。支持玩家名查询、皮肤 PNG、镜像、双手道具、披风、鞘翅、盔甲和纹饰。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
 6. 「素材库」支持 2D 和 3D 分类、拼音和模糊搜索。可以同时试写 24 种像素字，或加名牌、生命值、站脚平台与箭头。选平台可按格改长宽，拖动站脚点移动人物，按住 Shift 对齐格子中心。主光、阴影、泛光和粒子在「光影效果」中单独调整。部分效果可以跟随一只手或两个物件的中点。「进阶设置」提供钢笔蒙版、镂空与羽化。
 7. 在「我的方案」中保存可编辑版本，拖动分隔线比较，勾选多张可导出 ZIP。Ctrl+S 另存 `.athumb` 工程。导出封面支持 720p 到 4K 的 PNG、JPG、WebP，后两种可以限制每张的文件大小。也可以单独导出背景，或把人物、人群、元素保存成透明 PNG。
 
-[查看 3D 布景](docs/guide/scene.png) · [动作编排](docs/guide/pose.png) · [像素字体](docs/guide/vault.png)
+[查看 3D 布景](docs/guide/scene.png) · [人群布阵](docs/guide/crowd.png) · [动作编排](docs/guide/pose.png) · [生物动作](docs/guide/mob.png) · [像素字体](docs/guide/vault.png)
+
+### 一张多人封面怎么做
+
+1. 打开「3D 布景」，在「人群」里选方阵，沿地面对角线拖出队伍。遇到台阶、半砖或桥面，队员会跟随地形。按住 Alt 涂掉多余的人，Ctrl+Z 撤销上一笔。
+2. 新建第二队，在「朝向」里选「面向另一队」，点「让两队互相面向」。切换镜头，队伍仍然面对彼此。每个场景最多 8 队，共 1,600 名队员。可以把前排的队员独立成角色，给他单独摆动作。
+3. 想在天上加一只幻翼，在「生物」里选「飞行生物」。放好后按 P，选翅膀关节，勾选左右联动。姿势可以保存在本机，下一张封面继续用。
+4. 拖动横向时钟选日照，在「天空」调整体积云。通过「工程设置」修改画幅和取景范围。回到 2D 后添加标题和名牌，打开缩略图预览，检查小图能否看清人物。
 
 **桌面与打开方式**　首次启动会在当前用户的应用目录保留一份程序、创建桌面快捷方式并注册 `.athumb`。已有默认应用时，Windows 可能需要你手动选择。可在「工程 → 桌面与打开方式」修复或移除集成，使用 `--portable` 启动可跳过。程序不会接管 PNG、ZIP 或其他应用的工程类型。
 
@@ -54,7 +61,7 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 
 **导入世界**　先退出世界，在 `.minecraft/saves` 找到含 `level.dat` 和 `region` 的文件夹。把该世界压缩为 ZIP，在「3D 布景」选择或直接拖入压缩包。存档入口只接受 ZIP，不需要上传。可以先选 8 × 8 区块，再按需切到 12 × 12 或 16 × 16。
 
-**取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。在画面下方选择移动预览的清晰度。自动模式会按这台电脑的实际绘制速度调整，也可以锁定完整、1/2 或 1/4。
+**取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。镜头灵敏度、移动速度和滚轮速度都能调。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。在画面下方选择移动预览的清晰度。自动模式会按这台电脑的实际绘制速度调整，也可以锁定完整、1/2 或 1/4。
 
 **显卡加速**　默认开启自动选择。第一次打开世界时可直接用 CPU 取景，显示「GPU 加速」后移动镜头会用显卡绘制地形。遇到不兼容、资源超限或显卡中断，会回到 CPU。想手动关闭时按 Ctrl+K，搜「显卡加速」并选「仅 CPU」。移动中的水面、阴影和泛光可能会有轻微变化。停下后恢复完整预览，PNG 和工程使用精绘结果。
 
@@ -62,7 +69,7 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 
 **导入光影**　点「光影 → 导入光影」，可试用本地光影 ZIP、同名 `.zip.txt` 中支持的设置或独立的三维 `.cube` 调色表。左右拖动对照，调节强度后应用。ZIP 的效果由编辑器近似渲染，无法运行完整的 Iris 或 OptiFine 管线。见[图解与限制](docs/LOOKS.md)。
 
-**站位与遮挡**　布景会保留角色与方块的空间关系。手工添加的方块可以在「方块形状」里选整块、下半砖或上半砖。再选人物点击顶面，拖动方块时人物会跟随。在 2D 画布里手动移动或缩放已定位的角色会解除站位，其他角色可继续跟随机位。
+**站位与遮挡**　布景会保留角色与方块的空间关系。手工添加的方块可以在「方块形状」里选整块、下半砖或上半砖。启用邻格放置后可点已有方块的表面继续搭建。再选人物点击顶面，拖动方块时人物会跟随。悬空物体的地面投影在视野外时，可以直接拖物体。在 2D 画布里手动移动或缩放已定位的角色会解除站位，其他角色可继续跟随机位。
 
 多人模板会先显示可编辑预览，随后在后台精绘。人物可以单独编辑，导出封面时使用完整画质，进度窗口内可以停止导出。
 
@@ -98,6 +105,7 @@ npm run shots -- --studies
 npm run test:windows
 npm run build:windows
 npm run release
+npm run test:package
 npm run site
 npm run test:site
 ```
@@ -108,7 +116,7 @@ npm run test:site
 - `editor/rig.js`、`held.js`、`mobs.js`、`mob-models.js`、`lighting.js` 和 `compose.js` 处理人物、道具、阴影与图层。
 - `editor/model-pack.js`、`mod-import.js` 和 `model-controls.js` 解析本地模型并管理模板匹配。
 - `editor/workspace.js`、`scene-stage.js`、`finder-stage.js` 处理 3D 站位、镜头投影与逐像素遮挡。
-- `editor/pose-studio.js`、`pose-viewport.js`、`advanced.js` 和 `pen.js` 实现动作窗口与钢笔蒙版。
+- `editor/pose-studio.js`、`pose-viewport.js`、`mob-studio.js` 和 `mob-rig.js` 实现角色与生物的动作编排。`advanced.js` 和 `pen.js` 提供钢笔蒙版。
 - `editor/workshop-data.js`、`workshop-use.js` 和 `workshop-ui.js` 负责工坊数据验证与套用。
 - `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。`navigation-renderer.js` 和 `navigation-shader.js` 负责移动时的显卡预览。
 - `editor/variants.js`、`project.js` 和 `export.js` 管理本机方案、工程和批量导出。

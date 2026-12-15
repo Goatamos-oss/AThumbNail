@@ -5,6 +5,7 @@
 ## 版本和素材
 
 - 同步 `package.json`、`package-lock.json`、`editor/updater.js`、Windows 程序集、清单和网站中的版本。将变更写到 `docs/releases/版本号.md`，标题后的第一段用于程序内更新说明，最多 700 个字符。
+- 在 `site/releases.cjs` 追加中英双语标题、摘要和发布日期。只合入后续版本的改动填写 `included`，不为它单独挂下载链接。构建时从 `release.json` 读取主推版本，旧记录自动进入历史。核对官网预告是否仍属于未发布功能。
 - 检查 [参考图索引](REFERENCES.md) 和 [素材说明](../THIRD_PARTY.md)。原始封面、客户端 JAR、玩家本地资源包和私有校样均留在本机。
 - 在项目根目录安装依赖并运行测试。首次运行需要联网获取并校验纹理和皮肤。测试缓存位于 `dist/test-cache`。已有本机资源时可设置 `ATHUMBNAIL_RESOURCES`，文件命名与校验方式见 [vanilla-cache.cjs](../tools/vanilla-cache.cjs)。
 
@@ -77,7 +78,7 @@ pwsh.exe -NoProfile -File tools/pack-web.ps1
 
 1. 确认 `dist/release.json` 里的文件名、文件长度和 SHA-256 都对应本次 EXE。构建后改过程序或打包内容时重新构建并核对内嵌资源与部署压缩包。
 2. 用独立的测试配置启动 EXE，检查首次获取素材、重启、保存和打开工程、PNG 导出与多方案 ZIP。手动载入本机模型，测试撤销、恢复原版、重新打开和缺包提醒。
-3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、语言和下载链接。
+3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、语言、更新公告、历史版本和下载链接。页面示例使用当前版编辑器的 1512 × 932 实拍，更新时检查人群、生物等六个工作区。
 
 ## 发布和验证
 

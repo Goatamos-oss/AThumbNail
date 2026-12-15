@@ -69,6 +69,26 @@ async function preview(page){
  assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
  assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));
  assert.equal(await announce.locator('.btn').getAttribute('href'),'#download');
+ const older=page.locator('.news-archive details');
+ assert.equal(await page.locator('.release').getAttribute('href'),'#updates');
+ assert.equal(await page.locator('a[href="https://space.bilibili.com/495398077"]').count(),2);
+ await page.locator('#updates a[href="#history"]').click();
+ assert.ok(await older.first().isVisible());
+ const editions=require('../site/releases.cjs');
+ const known=fs.readdirSync(path.resolve(__dirname,'../docs/releases')).filter(n=>/^\d+\.\d+\.\d+\.md$/.test(n))
+  .map(n=>n.slice(0,-3)).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}));
+ assert.equal(known.shift(),version);
+ assert.deepEqual(await older.locator('summary b').allTextContents(),known.map(n=>'v'+n));
+ assert.equal(await page.locator('#history > summary small').textContent(),String(known.length));
+ for(const entry of await older.all()){
+  await entry.locator('summary').click();assert.ok(await entry.locator('p').first().isVisible());
+  const href=await entry.locator('a').getAttribute('href');
+  const v=(await entry.locator('summary b').textContent()).slice(1);
+  assert.ok(href.endsWith(editions[v].date?'/releases/tag/v'+v:'/blob/main/docs/releases/'+v+'.md'));
+  assert.equal(await entry.locator('summary time').count(),editions[v].date?1:0);
+  await entry.locator('summary').click();
+ }
+ await page.locator('#history > summary').click();
  const draft=page.locator('#preview-news'),slider=page.locator('#bend');
  assert.match(await draft.innerText(),/尚未发布/);
  assert.equal(await draft.locator('a[download]').count(),0);
@@ -120,7 +140,7 @@ async function preview(page){
   assert.equal(await count(),10);
   assert.ok(await page.locator('#more').isHidden());
  }
- for(const key of ['scene','pose','vault','editor']){
+ for(const key of ['scene','crowd','pose','mob','vault','editor']){
   await click('[data-shot="'+key+'"]');
   assert.equal(await page.locator('.shot-tabs [aria-pressed=true]').getAttribute('data-shot'),key);
   const shot=page.locator('#zoom img');

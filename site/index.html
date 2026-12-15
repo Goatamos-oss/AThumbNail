@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>AThumbNail · Minecraft 视频封面制作工具</title>
  <meta name="description" content="在 Windows 上制作 Minecraft 视频封面。挑选 50 个可编辑的构图，换皮肤、摆动作、导入自己的存档取景。免费开源，在本机导出图片。">
- <meta name="theme-color" content="#101622">
+ <meta name="theme-color" content="#fff5dc">
  <meta property="og:title" content="AThumbNail · Minecraft 视频封面制作工具">
  <meta property="og:description" content="50 个可编辑构图，支持 Java 版存档取景、人物与军团、光影和分层导出。">
  <meta property="og:type" content="website">
@@ -23,6 +23,7 @@
 </head>
 <body>
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-bili" viewBox="0 0 24 24"><path d="m6 3 3 3m9-3-3 3"/><rect x="2" y="6" width="20" height="15" rx="4"/><path d="M8 12v3m8-3v3" stroke-width="2.6"/></symbol>
  <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
  <symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.57.11.78-.25.78-.55v-2.14c-3.2.7-3.88-1.35-3.88-1.35-.53-1.34-1.28-1.69-1.28-1.69-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.12 11.12 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.43-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.15c0 .3.2.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
@@ -72,20 +73,24 @@
 </header>
 <main>
  <div class="cover">
-  <div class="sky" aria-hidden="true"><div id="stars"></div></div>
+  <div class="sky" aria-hidden="true"><div id="stars"></div><div class="print-dots"></div></div>
   <section class="hero wrap" aria-labelledby="headline">
    <div class="hero-copy">
-    <a class="release" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><i></i><b class="mono">v{{VERSION}}</b><span data-en="Free &amp; open source">免费开源</span><span class="beta" data-en="Beta">测试版</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    <a class="release" href="#updates"><b class="mono"><span data-en="Latest">最新版</span> v{{VERSION}}</b><span data-en="Open source">免费开源</span><span class="beta" data-en="Beta">测试版</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     <h1 id="headline">
      <img alt="AThumbNail" class="wordmark" src="art/wordmark.svg" width="526" height="88">
      <span data-en="Minecraft thumbnail editor">Minecraft 视频封面制作工具</span>
     </h1>
-    <p class="lead" data-en="Pick one of 50 templates, pose your skin and frame a shot inside your own Minecraft world.">从 50 套模板中选个构图，换上自己的皮肤，摆好动作，再从游戏存档里取景。</p>
+    <p class="lead" data-en="Pick a layout from 50 editable templates, pose your character, or frame a shot inside your own Minecraft world.">挑一张喜欢的模板，换皮肤、摆动作。也可以打开自己的存档，给角色和人群找个好机位。</p>
     <div class="hero-actions">
      <a class="btn primary" href="downloads/{{FILE}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
      <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
     </div>
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span data-en="No login to edit">编辑免登录</span></p>
+    <div class="byline">
+     <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的哔哩哔哩</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+     <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+    </div>
    </div>
    <div class="showcase" id="play">
     <div class="glints" aria-hidden="true"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg></div>
@@ -134,7 +139,7 @@
   <div class="section-title">
    <h2 id="library-title"><svg aria-hidden="true" class="px"><use href="#p-grass"/></svg><span data-en="Template library">封面模板库</span><small class="mono">50</small></h2>
    <div class="find">
-    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="query" type="search" maxlength="64" placeholder="搜索模板、作者或编号" aria-label="搜索模板、作者或编号" data-label="Search title, creator or ID" autocomplete="off"><kbd>/</kbd></label>
+    <label class="search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="query" type="search" maxlength="64" placeholder="模板名、作者或编号" aria-label="模板名、作者或编号" data-label="Title, creator or ID" autocomplete="off"><kbd>/</kbd></label>
     <button id="favorites" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#i-fav"/></svg><span data-en="Saved">收藏</span></button>
    </div>
   </div>
@@ -157,8 +162,8 @@
   <div class="walkthrough">
    <h2 id="work-title"><svg aria-hidden="true" class="px"><use href="#p-diamond"/></svg><span data-en="From scene to thumbnail">从布景到封面</span></h2>
    <ol>
-    <li><h3 data-en="Choose a starting point">从模板或世界开始</h3><p data-en="Open a template on the 2D canvas, or stage a 3D scene from a Java world ZIP, 16 builds or 9 landscapes.">想快速出图，就从 2D 模板开始。想自己定机位，就在 3D 布景里打开 Java 存档 ZIP，或从 16 座建筑和 9 种地形里选一个。</p></li>
-    <li><h3 data-en="Place a character on a block">点一下方块，放好角色</h3><p data-en="Drag the joints, focus on a character and move the camera. Try a lighting preset or a LUT, then adjust the weather and block clouds.">拖关节摆姿势，点角色对焦。右键转镜头，试用光影与调色表，改天气和方块云。想换机位，点「重新取景」。</p></li>
+    <li><h3 data-en="Choose a starting point">从模板或世界开始</h3><p data-en="Open a template on the 2D canvas, or stage a 3D scene from a Java world ZIP, 16 builds or 9 landscapes.">从 50 套 2D 模板中挑一个构图，或在 3D 布景里打开 Java 存档 ZIP。也可以从 16 座建筑和 9 种地形里选景。</p></li>
+    <li><h3 data-en="Place a character on a block">点一下方块，放好角色</h3><p data-en="Pose a character, draw a crowd and right-drag to look around. Focus on a character, slide the clock to sunset or return to the scene to change the shot.">拖动关节摆姿势，在地上画出队伍。右键转镜头，点角色对焦，拉动时钟试试夕阳。想换机位，点「重新取景」。</p></li>
     <li><h3 data-en="Finish on the 2D canvas">回到画布，补上细节</h3><p data-en="Press Ctrl + K to find pixel type, masks or effects. Check the small preview, then export a PNG, JPG or WebP up to 4K.">按 Ctrl + K 找像素字、蒙版或特效。切到缩略图看看小屏上是否清楚，再导出 PNG、JPG 或 WebP，最高支持 4K。</p></li>
    </ol>
   </div>
@@ -166,7 +171,9 @@
    <div class="shot-tabs" role="group" aria-label="工作区截图" data-label="Workspace screenshots" hidden>
     <button type="button" data-shot="editor" data-en="Canvas" aria-pressed="true">2D 画布</button>
     <button type="button" data-shot="scene" data-en="3D stage" aria-pressed="false">3D 布景</button>
+    <button type="button" data-shot="crowd" data-en="Crowds" aria-pressed="false">人群布阵</button>
     <button type="button" data-shot="pose" data-en="Poses" aria-pressed="false">动作编排</button>
+    <button type="button" data-shot="mob" data-en="Mobs" aria-pressed="false">生物动作</button>
     <button type="button" data-shot="vault" data-en="Library" aria-pressed="false">素材库</button>
    </div>
   <button class="appshot" type="button" id="zoom" aria-label="放大编辑器截图" data-label="Enlarge editor screenshot">
@@ -179,26 +186,29 @@
  <section class="wrap bulletin" id="updates" aria-labelledby="news-title">
   <div class="section-title">
    <h2 id="news-title"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><span data-en="What’s new">更新动态</span></h2>
-   <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases"><span data-en="All releases">历史版本</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+   <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true" class="turn"><use href="#i-next"/></svg></a>
   </div>
   <div class="news-columns">
    <article class="current-release" aria-labelledby="release-heading">
-    <div class="news-meta"><strong data-en="Release notes">更新公告</strong><span class="mono">v{{VERSION}}</span><time class="mono" datetime="{{RELEASE_DATE}}">{{RELEASE_DATE}}</time></div>
-    <h3 id="release-heading" data-en="Paint a crowd and pose your mobs">画出整支队伍，给生物摆动作</h3>
+    <div class="press-top">
+     <div class="release-type">
+      <div class="news-meta"><strong data-en="Latest release">更新公告</strong><time class="mono" datetime="{{RELEASE_DATE}}">{{RELEASE_DATE}}</time><span>v{{VERSION}}</span></div>
+      <h3 id="release-heading">{{HEADLINE}}</h3>
+     </div>
+     <div class="grooves" aria-hidden="true"><i>✦</i></div>
+    </div>
     <ul class="news-items">
-     <li><svg class="px" aria-hidden="true"><use href="#p-helm"/></svg><div><b data-en="Crowds in 3D">3D 人群</b><p data-en="Draw a path, a formation or a circle. Members follow terrain and avoid obstacles. Pick anyone to pose separately.">在地面画路线、方阵或圆环。队员自动找落脚点，遇到障碍会绕行。点选一个队员，还能单独摆动作。</p></div></li>
-     <li><svg class="px" aria-hidden="true"><use href="#p-hero"/></svg><div><b data-en="Creature poses">生物动作编排</b><p data-en="Spread a phantom’s wings or pose a sitting fox. Adjust both sides together and save the pose for your next cover.">拖动翅膀和尾巴，让幻翼展翅、狐狸坐下。左右关节可以联动，保存的姿势能在下张封面直接用。</p></div></li>
-     <li><svg class="px" aria-hidden="true"><use href="#p-sun"/></svg><div><b data-en="Time and framing">时间与构图</b><p data-en="Set the time of day, adjust cloud depth and reframe a project. Keep your own background when applying a layout.">拖动时钟看日照，调整体积云厚度。工程途中可改比例，也能保留自己的背景套用模板。</p></div></li>
+     {{NOTES}}
     </ul>
     <div class="news-foot">
      <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get v{{VERSION}}">下载 v{{VERSION}}</span></a>
-     <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Full release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+     <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
     </div>
    </article>
    <article id="preview-news" class="roadmap" aria-labelledby="preview-heading">
     <div class="news-meta"><strong data-en="Coming up">更新预告</strong><span data-en="Concept · Not released">交互草图 · 尚未发布</span></div>
-    <h3 id="preview-heading" data-en="Reshape a formation after drawing">画完队伍，还能改路线</h3>
-    <p data-en="Need to go around a tree? Drag the yellow waypoint up or down to see the group line up along a new path.">想让队伍绕过一棵树？试着上下拖动黄色控制点，看看队员如何沿新路线站好。</p>
+    <h3 id="preview-heading" data-en="Reshape a formation after drawing">画好队伍，再调整路线</h3>
+    <p data-en="Need to go around a tree? Drag the yellow waypoint up or down to see the group line up along a new path.">上下拖动黄色控制点，看看队伍怎样沿着弯路重新排列。</p>
     <div class="route-demo">
      <svg id="route-svg" viewBox="0 0 360 148" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -226,6 +236,13 @@
     <div class="news-foot"><a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/issues"><span data-en="Suggest a feature">提建议</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><small data-en="No release date yet">上线时间待定</small></div>
    </article>
   </div>
+  <details id="history">
+   <summary><svg class="disc-mark" aria-hidden="true" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="5"/><path d="M5.5 14A8.5 8.5 0 0 1 14 5.5M22.5 14a8.5 8.5 0 0 1-8.5 8.5"/></svg><span data-en="Version history">历史版本</span><small class="mono">{{PAST_COUNT}}</small></summary>
+   <div class="news-archive">
+   {{HISTORY}}
+   </div>
+   <a class="news-link release-index" href="https://github.com/Goatamos-oss/AThumbNail/releases"><span data-en="All public releases on GitHub">在 GitHub 查看已发布版本</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+  </details>
  </section>
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Common questions">常见问题</span></h2>
@@ -248,7 +265,7 @@
    <img src="icon.svg" alt="" width="70" height="70">
    <div>
     <h2 id="download-title" data-en="Download AThumbNail">下载 AThumbNail</h2>
-    <p class="meta"><span>v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
+    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><a href="#history" data-en="History">历史版本</a></p>
    </div>
    <div class="dl-actions">
     <a class="btn primary" href="downloads/{{FILE}}" download><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
@@ -269,7 +286,7 @@
 <footer class="wrap">
  <div class="foot-row">
   <a href="/" class="back"><svg><use href="#i-back"/></svg>Amos Projects</a>
-  <div><a href="https://github.com/Goatamos-oss/AThumbNail/issues" data-en="Feedback">问题反馈</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md" data-en="Sources">参考来源</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE">MIT</a></div>
+  <div><a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的哔哩哔哩</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><a href="https://github.com/Goatamos-oss/AThumbNail/issues" data-en="Feedback">问题反馈</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md" data-en="Sources">参考来源</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE">MIT</a></div>
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
 </footer>

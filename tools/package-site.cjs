@@ -49,13 +49,9 @@ async function build(){
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
  out('icon.svg',read('editor/icon.svg'));
- for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png'])
+ for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
- // A release needs its own checked announcement and its actual publication
- // date. Never attach the current version to an older website story.
- const announced={'0.6.3':'2026-12-16'};
- if(!announced[version])throw Error('Update the bilingual release story and publication date before packaging the site');
- const data={RELEASE_DATE:announced[version],PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });
