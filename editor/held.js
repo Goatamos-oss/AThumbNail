@@ -8,11 +8,11 @@ function edges(texture){
  if(contours.has(texture))return contours.get(texture);
  // Form strips along the exposed edges of the alpha mask, including inner holes.
  // Only the silhouette is sampled at lower resolution for large imported PNGs.
- const {width:w,height:h,p}=texture,scale=Math.min(1,64/Math.max(w,h));
+ const {width:w,height:h,p}=texture,scale=Math.min(1,128/Math.max(w,h));
  const W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale)),pixels=new Uint8Array(W*H);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=Math.floor((y+.5)*h/H)*w+Math.floor((x+.5)*w/W);
-  pixels[y*W+x]=p[i*4+3]>=32;
+  pixels[y*W+x]=p[i*4+3]>=12;
  }
  const inside=(x,y)=>x>=0&&x<W&&y>=0&&y<H&&pixels[y*W+x];
  const strips=[];
@@ -46,6 +46,8 @@ function extrude(f,tex,face,opt,size,cx,cy,depth){
  const w=size*tex.width/Math.max(tex.width,tex.height),h=w*tex.height/tex.width,r=depth*.5;
  const point=(i,j,z)=>[(i-cx)*w,(cy-j)*h,z];
  for(const z of [-1,1])face(f,point(0,0,z*r),point(1,0,z*r),point(0,1,z*r),tex,[0,0,tex.width,tex.height],[0,0,z],{...opt,broad:z});
+ // The first edge of every side quad follows the silhouette. Its
+ // second edge is the extrusion axis, across which the UV stays fixed.
  const side={...opt,side:true};
  for(const [i,j,I,J,uv,normal] of edges(tex)){
   face(f,point(i,j,-r),point(I,J,-r),point(i,j,r),tex,uv,normal,side);

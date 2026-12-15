@@ -648,7 +648,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   anchors.set(a.id,points);
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
-  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
@@ -687,6 +687,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     g.restore();
    }
    }else if(l.saturation!==100||l.contrast!==100||l.bloom||l.lookGrade)C.gradeCover(g,width,h,l,interactive);
+  if(state.light.referenceGrade)C.gradeReference?.(g,width,h,state);
   if(state.look?.kind==='cube'&&state.look.amount)C.lookupCube(g,width,h,state.look);
   g.save();g.scale(k,k);
   for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){

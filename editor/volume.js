@@ -57,8 +57,9 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
  // In Java yaw zero looks south (+Z), with west (-X) on the right.
  const right=cam.java?-1:1;
  const sunForward=dir[0]*sa+dir[2]*ca,sunDepth=sunForward*ct-dir[1]*st;
- const screenSunX=cx+right*f*(dir[0]*ca-dir[2]*sa)/sunDepth;
- const screenSunY=cy-f*(dir[1]*ct+sunForward*st)/sunDepth;
+ const roll=(cam.bank||0)*Math.PI/180,cr=Math.cos(roll),sr=Math.sin(roll);
+ const sx0=right*f*(dir[0]*ca-dir[2]*sa)/sunDepth,sy0=f*(dir[1]*ct+sunForward*st)/sunDepth;
+ const screenSunX=cx+sx0*cr+sy0*sr,screenSunY=cy-sy0*cr+sx0*sr;
  const [atX,atY]=lighting.focus||[900,192];
  const colors=new Uint8ClampedArray(span*h*4);
  const hash=(x,y,z)=>{
@@ -153,9 +154,10 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
   return true;
  };
  for(let j=0;j<h;j++){
-  const py=(j+.5)*ov,up=(cy-py)/f,dy=-st+ct*up||1e-9,fz=ct+st*up;
+  const py=(j+.5)*ov,sy0=(cy-py)/f;
   for(let i=0;i<span;i++){
-   const px=(left+i+.5)*oh,rr=right*(px-cx)/f,dx=sa*fz+ca*rr||1e-9,dz=ca*fz-sa*rr||1e-9;
+   const px=(left+i+.5)*oh,sx0=(px-cx)/f,up=sr*sx0+cr*sy0,rr=right*(cr*sx0-sr*sy0);
+   const dy=-st+ct*up||1e-9,fz=ct+st*up,dx=sa*fz+ca*rr||1e-9,dz=ca*fz-sa*rr||1e-9;
    const k=(j*span+i)*4;
    const tx=(dx>0?0:X)-ox,ty=(dy>0?0:ceiling)-oy,tz=(dz>0?0:Z)-oz;
    const ux=tx/dx,uy=ty/dy,uz=tz/dz;
@@ -438,10 +440,10 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
   const tint=[light[0],light[1]*.92,light[2]*.77];
   const ray=[0,0,0],count=lighting.quick?10:30;
   for(let j=0;j<rows;j++){
-   const y=Math.min(h-1,j*step),up=(cy-(y+.5)*ov)/f,fz=ct+st*up;
-   ray[1]=-st+ct*up;
+   const y=Math.min(h-1,j*step),v=(cy-(y+.5)*ov)/f;
    for(let i=0;i<cols;i++){
-    const x=Math.min(span-1,i*step),rr=right*((left+x+.5)*oh-cx)/f;
+    const x=Math.min(span-1,i*step),u=((left+x+.5)*oh-cx)/f,rr=right*(u*cr-v*sr),up=u*sr+v*cr,fz=ct+st*up;
+    ray[1]=-st+ct*up;
     ray[0]=sa*fz+ca*rr;ray[2]=ca*fz-sa*rr;
     const align=(ray[0]*dir[0]+ray[1]*dir[1]+ray[2]*dir[2])/Math.sqrt(1+up*up+rr*rr);
     if(align<.36)continue;
@@ -592,9 +594,9 @@ C.makeRayWorker=(maximum=4)=>{
   discard();current?.resolve(null);queued?.resolve(null);current=queued=null;
  }};
 };
-C.orbitCamera=({at,angle=0,elevation=16,distance=72,side=0,f=790,shiftY=340,extend=true})=>{
+C.orbitCamera=({at,angle=0,elevation=16,distance=72,side=0,f=790,shiftY=340,extend=true,bank=0})=>{
  const a=angle*Math.PI/180,b=elevation*Math.PI/180;
  return {pos:[at[0]-Math.sin(a)*Math.cos(b)*distance,at[1]+Math.sin(b)*distance,at[2]-Math.cos(a)*Math.cos(b)*distance],
-  yaw:angle,pitch:elevation,f,shift:[640+side,shiftY],extend,distance};
+  yaw:angle,pitch:elevation,f,shift:[640+side,shiftY],extend,distance,...(bank?{bank}:{})};
 };
 })();

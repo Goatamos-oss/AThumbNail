@@ -13,6 +13,7 @@ precision highp usampler3D;
 precision highp usampler2D;
 layout(location=0) out vec4 colour;
 uniform float rows;
+uniform vec2 bank;
 
 uniform usampler3D cells;
 uniform usampler3D lamps;
@@ -296,7 +297,8 @@ void main(){
  // traversal synchronously on first use of multiple draw buffers.
  bool depthOnly=gl_FragCoord.y>rows;
  vec2 pos=vec2(gl_FragCoord.x,depthOnly?gl_FragCoord.y-rows:gl_FragCoord.y)*pixel;
- float up=(lens.y-pos.y)/lens.z,across=lens.w*(pos.x-lens.x)/lens.z;
+ vec2 planeUV=vec2(pos.x-lens.x,lens.y-pos.y)/lens.z;
+ float up=dot(planeUV,bank.yx),across=lens.w*dot(planeUV,vec2(bank.x,-bank.y));
  float forward=camera.w+camera.z*up;
  vec3 dir=vec3(camera.x*forward+camera.y*across,-camera.z+camera.w*up,camera.y*forward-camera.x*across);
  dir=mix(dir,vec3(1e-9),equal(dir,vec3(0.)));

@@ -4,10 +4,31 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon,thumb}=A;
 const space=$('space-editor');
+const ratio=()=>$('new-ratio')?.value||'16:9';
+C.platformWidth=(value,h)=>Math.round(h*(value==='4:3'?4/3:value==='3:4'?3/4:16/9));
+C.platformCrop=(canvas,state)=>{
+ const w=C.platformWidth(state?.platformRatio,canvas.height);
+ if(w>=canvas.width||!['4:3','3:4'].includes(state?.platformRatio))return canvas;
+ const c=C.canvas(w,canvas.height);
+ c.getContext('2d').drawImage(canvas,-Math.floor((canvas.width-w)/2),0);
+ return c;
+};
+C.platformGuide=(el,state)=>{
+ if(!el)return;
+ const w=C.platformWidth(state?.platformRatio,720);
+ el.style.setProperty('--cut',((1280-w)/25.6)+'%');
+ el.classList.toggle('platform-cut',w<1280);
+};
+function start2d(step){
+ const s=C.emptyProject();s.platformRatio=ratio();A.close();
+ return A.replace(s,true).then(()=>A.run('step',step));
+}
 function launch(initial=false){
  const card=Object.keys(C.local.cards).find(k=>k==='W028')||C.templateOptions[0].id;
  const picture=C.local.cards[card];
- A.modal(initial?'开始制作封面':'新建工程',`<div class="start-layout">
+ A.modal(initial?'开始制作封面':'新建工程',`<label class="ctrl" style="margin-bottom:12px"><span>视频比例</span><select id="new-ratio" aria-label="视频比例" style="min-width:210px">
+  <option value="4:3">哔哩哔哩（4:3）</option><option value="3:4">抖音（3:4）</option><option value="16:9" selected>哔哩哔哩主页（16:9）</option>
+  </select></label><p class="caption">两侧暗区保留在工程中，导出只取亮区。原图不拉伸。</p><div class="start-layout">
   <button data-action="begin-2d">
    <span class="layout-art">${picture?`<img src="${picture}" alt="">`:''}<i>2D</i></span>
    <strong>2D 画布 ${icon('next')}</strong><span>从模板或图片开始。换皮肤、加文字，直接拖动图层。</span>
@@ -41,9 +62,9 @@ A.openSpace=(pane='stage',focus='',tool='')=>{
 };
 A.layoutActions={
  'new-document':()=>launch(),
- 'begin-empty':async()=>{A.close();await A.replace(C.emptyProject(),true);A.run('step','backgrounds')},
- 'begin-2d':async()=>{A.close();await A.replace(C.emptyProject(),true);A.run('step','templates')},
- 'begin-3d':()=>chooseScene(true),
+ 'begin-empty':()=>start2d('backgrounds'),
+ 'begin-2d':()=>start2d('templates'),
+ 'begin-3d':()=>{const r=ratio();chooseScene(true);$('world-source').intent.platformRatio=r},
  space:()=>A.openSpace(),
  'buildings-3d':()=>chooseScene(false,'stage','','buildings'),
  'stage-object':()=>A.openSpace('stage',A.selection),
@@ -54,7 +75,7 @@ A.layoutActions={
  },
  'choose-world':id=>{
   const {fresh,pane,focus,tool}=$('world-source').intent;
-  const intent={fresh,pane,focus,tool,seed:fresh&&id==='orchard'};
+  const intent={fresh,pane,focus,tool,platformRatio:$('world-source').intent.platformRatio,seed:fresh&&id==='orchard'};
   if(id==='zip')return A.worldIntro(null,intent);
   return A.viewActions['scene-view'](id,null,intent);
  },
@@ -95,17 +116,29 @@ A.mountSpace=(d,title,content,footer)=>{
  viewer.className='space-stage panel';panel.className='space-inspector panel scroll';
  const viewport=viewer.querySelector('.worldpic');
  const shell=document.createElement('div');shell.className='world-frame';viewport.replaceWith(shell);shell.append(viewport);
- viewer.insertAdjacentHTML('afterbegin',`<div class="cap">${icon('camera')}<b>实时画面</b><span class="fill"></span>
+ viewer.insertAdjacentHTML('afterbegin',`<div class="cap">
+  <div class="edit-strip" id="stage-tools" role="group" aria-label="布景工具">
+   <button type="button" data-stage-tool="select" title="选择与框选 (V)">${icon('cursor')}选择</button>
+   <button type="button" data-stage-tool="place" title="点地面放置或移动 (G)">${icon('move')}放置</button>
+   <button type="button" data-stage-tool="pose" title="直接拖关节调整动作 (P)">${icon('bone')}动作</button>
+  </div>
+  <button id="stage-snap" title="切换整格与自由摆放 (N) · 按住 Shift 临时切换">${icon('magnet')}<span>整格</span></button>
+  <span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
-  <button class="icon" id="space-grid" title="三分线" aria-label="三分线" aria-pressed="false">${icon('grid')}</button>
+  <button class="icon" id="space-grid" title="三分线 · 跟随输出画面，不写入成片" aria-label="三分线" aria-pressed="false">${icon('grid')}</button>
   <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
  $('space-dof').onclick=()=>{
   if(d.loading)return;
   if(d.pane!=='camera')A.run('finder-pane','camera');
   $('focus-pick')?.click();A.revealFocus();
  };
- $('space-grid').onclick=e=>{e.currentTarget.setAttribute('aria-pressed',viewport.classList.toggle('world-grid'))};
+ $('space-grid').onclick=e=>{
+  const on=e.currentTarget.getAttribute('aria-pressed')!=='true';
+  e.currentTarget.setAttribute('aria-pressed',String(on));
+  if(d.cameras)d.cameras.grid(on);
+  else viewport.classList.toggle('world-grid',on);
+ };
  $('space-focus').onclick=()=>{space.classList.toggle('wide-screen');$('worldview').focus()};
  space.classList.remove('wide-screen');
  const bottom=viewer.querySelector('#weather');
@@ -152,26 +185,30 @@ A.spaceHistory=(d,capture,restore)=>{
  const flush=()=>{
   clearTimeout(timeout);
   if(locked||A.space!==d||d.loading)return;
-  const now=JSON.stringify(capture());
-  if(now===history[current])return;
-  history.splice(current+1);history.push(now);
+  if(d.staging?.busy?.())return;
+  const data=capture(),now=JSON.stringify(data);
+  // Selection changes are not scene edits and must keep redo intact.
+  const key=JSON.stringify({...data,selectedIDs:undefined,view:{...data.view,focusActor:undefined,pane:undefined}});
+  if(key===history[current]?.key){history[current].now=now;return}
+  history.splice(current+1);history.push({key,now});
   if(history.length>50)history.shift();
   current=history.length-1;render();
  };
  const schedule=()=>{if(locked||d.loading)return;clearTimeout(timeout);timeout=setTimeout(flush,250)};
- const reset=()=>{history=[];current=-1;flush();initial=history[0]};
+ const reset=()=>{history=[];current=-1;flush();initial=history[0]?.key};
  function go(delta){
-  if(d.loading)return;
+  if(d.loading||d.staging?.busy?.())return;
   flush();const state=history[current+delta];if(!state)return;
   current+=delta;locked=true;d.nav.release();
-  try{restore(JSON.parse(state));render()}finally{locked=false}
+  try{restore(JSON.parse(state.now));render()}finally{locked=false}
  }
- reset();return {schedule,flush,reset,go,dirty:()=>history[current]!==initial,close:()=>clearTimeout(timeout)};
+ reset();return {schedule,flush,reset,go,dirty:()=>history[current]?.key!==initial,close:()=>clearTimeout(timeout)};
 };
 document.addEventListener('keydown',e=>{
  const d=A.space;
  if(!d||d.loading||document.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing)return;
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+ if(!e.target.closest?.('input,select,textarea,[contenteditable]')&&d.staging?.key(e))return;
  if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
  if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}

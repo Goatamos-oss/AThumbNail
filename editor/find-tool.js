@@ -38,13 +38,16 @@ function shortcuts(d){
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
  add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','换天 换天空 云 方块云 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
  if(!d){
+  add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');
+  add('素材','绘制像素对象','pixel','画笔、填色、取色、对称绘制 · B','画板 画图 像素画 自定义图标 pixel draw','pixel-open');
   add('后期','钢笔蒙版','pen','进阶设置 · 遮住不该露出的部分','遮挡 遮腿 抠图 剪切 羽化 曲线 钢笔工具 蒙板 mengban mask pen','advanced');
  }
  add('角色','自由移动肢体','move',actorHelp+(hasPlayer?' → 自由移动 · G':''),'脱离肢体 分离 手臂分开 手脚 arm 手臂位置 拉开 平移 移动关节 pose offset limb',pose(true));
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
  else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
  add('布景',d?'镜头与取景':'重新取景','camera',d?'取景 · 角度和视野':A.canReframe(A.s.background)?'保留上次的机位、光照和站位':'选择可转动的 3D 世界','摄影机 相机 自由飞行 镜头 透视 机位 视角 视野 FOV camera qujing',pane('camera'));
+ if(d)add('布景','放置摄像机','camera','复制当前视角，设为 2D 输出镜头','机位 相机 摄像机 镜头 焦距 监看 多机位 camera',()=>d.cameras.command('add'));
  add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
   if(d){A.run('finder-pane','camera');A.focusSpaceTool('focus')}else A.openSpace('camera','','focus');
  });
@@ -54,6 +57,8 @@ function shortcuts(d){
  });
  add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
  add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
+ add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
+ if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
  if(d){
   add('布景','移动预览分辨率','screen','画面下方 · 自动、完整、1/2 或 1/4','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>$('preview-quality').focus());
@@ -78,7 +83,7 @@ function shortcuts(d){
   add('布景','取景键位设置','tune','3D 布景 → 键位设置','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>A.openSpace('camera','','keys'));
   add('布景','移动预览分辨率','screen','3D 布景 → 移动预览','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>A.openSpace('camera','','quality'));
   add('布景','方块与半砖','box','3D 布景 → 方块 · 放入后选方块形状','方块形状 半方块 下半砖 上半砖 台阶 支撑 slab block fangkuai',()=>A.openSpace('stage','','block'));
-  add('素材','浏览封面参考库','library','按作者或编号找原图和可用模板','参考图 参考封面 样本 油管 视频封面 原封面 原图 youtube 1814 灵感 pvp','ideas');
+  add('素材','浏览封面参考库','library','按作者或编号找原图和可用模板','参考图 参考封面 样本 油管 视频封面 原封面 原图 youtube 2814 灵感 pvp 竞技对战 极限生存 建筑改造 红石机械 模组材质','ideas');
   add('素材','完整素材库','layers','大屏浏览 · 支持拼音和模糊搜索','元素 贴纸 收藏 最近使用 图标 爱心 标注 箭头 极限模式 心心 血量 素材库 大屏 vault sucai','vault');
   add('角色','添加人物','plus','新建一个独立角色','玩家 新人物 主角 新角色 添加角色 player','add-actor');
   add('角色','添加或编辑人群','users','人物 → 人群队列 · 阵型、朝向与消失点','军队 军团 方阵 人群朝向 对撞 相撞 观众 目标 消失点 army renqun','army');

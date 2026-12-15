@@ -198,6 +198,7 @@ function gpuWorker(){
   const plane=cam.extend!==false&&world.plane;
   if(!vanilla)sunlight(sun);
   set('pixel',1280/w,720/h);set('rows',h);
+  const roll=(cam.bank||0)*Math.PI/180;set('bank',Math.cos(roll),Math.sin(roll));
   set('camera',Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b));
   set('lens',...(cam.shift||[640,360]),cam.f||775,cam.java?-1:1);
   set('eye',...cam.pos);set('sun',...sun);set('sky',...(l.sky||[60,147,233]));

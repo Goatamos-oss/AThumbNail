@@ -27,7 +27,7 @@ C.readPose=data=>{
  return {format:'athumbnail-pose',version:1,name:clean(data.name),pose:data.pose,mirror:data.mirror,angles,offsets:structuredClone(data.offsets||{}),hands,view:fields(data.view,view)};
 };
 C.capturePose=(a,name)=>C.readPose({
- format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),offsets:a.offsets,hands:a.hands,view:a
+ format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),offsets:a.offsets,hands:a.hands,view:{...a,yaw:a.yaw<0||a.yaw>360?C.turn(a.yaw):a.yaw}
 });
 C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
  const data=C.readPose(pose),keys=groups[part];

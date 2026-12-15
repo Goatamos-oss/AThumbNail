@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,icon}=A,{clamp}=C;
+const extra=document.createElement('div');extra.className='selection-extra';$('surface').append(extra);
 const surface=$('surface'),overlay=$('edit-pins'),outline=$('outline');
 A.showGuides=true;A.fxActive=false;
 const rad=Math.PI/180;
@@ -159,15 +160,24 @@ function armyGuides(d){
 
 }
 A.drawControls=(hover,hide=false)=>{
+ const pose=A.directPose?.enabled2D();
  const on=!hide&&!!A.frame&&!!A.s&&A.showGuides;
  $('guides-btn').setAttribute('aria-pressed',String(A.showGuides));
- overlay.hidden=!on;
+ A.directPose?.paint2D(hide);
+ extra.innerHTML='';
+ overlay.hidden=!on||pose;
+ if(pose){outline.hidden=true;return}
+ if(on&&A.many()){
+  const ids=new Set(A.chosen());
+  extra.innerHTML=A.frame.boxes.filter(b=>ids.has(b.uid)).map(b=>A.markupBox(b,A.positionLocked(b.uid)?'fixed':'')).join('');
+  outline.hidden=overlay.hidden=true;$('cursor-tip').textContent='已选 '+ids.size+' 项 · 拖动一起移动';return;
+ }
  if(!on){outline.hidden=true;if(!hide)$('cursor-tip').textContent='按 H 显示控制点';return}
  const d=diagram(),army=A.selection==='army'&&A.right==='object';
  if(A.maskGuides(d)){outline.hidden=true;d.finish();return}
  const active=selection();
  const selected=active&&(A.right==='look'||A.step!=='templates'||A.directPick);
- if(selected){reframe(active.box,true);d.handles(active.box)}
+ if(selected){reframe(active.box,true);if(!A.positionLocked(A.selection)||A.right==='look')d.handles(active.box)}
  else reframe(!army&&A.right==='object'?A.frame.boxes.find(b=>b.uid===hover):null,false);
  let tip='拖动人物或元素';
  if(A.right==='look'){
@@ -175,6 +185,8 @@ A.drawControls=(hover,hide=false)=>{
   d.line(...centerOfLight(),x,y,pinColors.light,.88,'4 5');
   d.point('light',x,y,A.s.light.source==='point'?'主光源':'平行光','sun',{name:true,cls:'lamp'});
   tip='拖太阳调整主光';
+ }else if(A.pinned(A.selection)){
+  tip='3D 站位已锁定 · 按 P 调整动作';
  }else if(A.locked(A.selection)){
   tip='已锁定画布操作 · L 解锁';
  }else if(army&&A.s.army.show){
@@ -210,7 +222,7 @@ A.startControl=(op,x,y,before,proxy=false)=>{
   const mask=A.maskDrag(op,x,y);return mask?{...base,...mask}:null;
  }
  if(op==='light'){const p=A.lightPin();return {...base,initial:proxy?[x,y,p[2]]:p}}
- if(A.right!=='look'&&A.locked(A.selection))return null;
+ if(A.right!=='look'&&A.positionLocked(A.selection))return null;
  if(op==='vanish')return {...base,initial:proxy?[x,y]:[v.x,v.y]};
  if(op==='aim'){
   const t=C.targetFor(v,A.s.actors);return {...base,initial:proxy?[x,y]:[t.x,t.y]};

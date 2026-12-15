@@ -1,4 +1,6 @@
 /dist/
+# The personal comparison thumbnails stay local.
+/editor/assets/reference-previews.js
 /node_modules/
 /test-results/
 *.tmp

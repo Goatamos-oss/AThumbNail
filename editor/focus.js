@@ -129,13 +129,14 @@ function livePlan(d){
 }
 A.revealFocus=()=>$('focus-pick')?.closest('section')?.scrollIntoView({block:'nearest'});
 C.focusIndicator=d=>{
+ if(!d.remote&&d.cameras?.remote())d=d.cameras.optics();
  const marker=$('focus-point'),hint=$('focus-depth');
  if(!marker)return;
  marker.hidden=true;
  if(d.pane!=='camera'||!hint)return;
  const plan=livePlan(d);
  hint.textContent=d.picking?'点角色或方块 · Esc 取消':!plan?'':plan.away?'目标在画面外':+plan.z.toFixed(2)+' 格';
- if(d.picking||!plan?.aim)return;
+ if(d.remote||d.picking||!plan?.aim)return;
  const [x,y]=plan.aim;
  if(x<1||x>=1279||y<1||y>=719)return;
  marker.style.left=x/12.8+'%';marker.style.top=y/7.2+'%';marker.hidden=false;
@@ -186,6 +187,10 @@ C.focusPanel=(d,maker,controls,draw)=>{
  $('focus-mode').onchange=e=>update(e.target.value);
  if($('focus-subject'))$('focus-subject').onchange=e=>update('subject',e.target.value);
  $('focus-pick').onclick=()=>{
+  if(d.remote){
+   if(d.owner.locked)return;
+   d.cameras.command('pilot');$('focus-pick').click();return;
+  }
   d.nav.release();d.picking=!d.picking;controls();$('worldview').focus({preventScroll:true});A.revealFocus();
  };
  C.focusIndicator(d);

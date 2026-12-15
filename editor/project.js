@@ -107,6 +107,12 @@ function validate(s){
  const id=k=>{check(safeID(k)&&!keys.has(k));keys.add(k)};
  const view=s.background?.view;
  const worldCoords=new Set([view?.origin,view?.light?.atmosphere?.origin,view?.focus?.at,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
+ if(view?.cameraRig){
+  check(C.validCameraRig?.(view.cameraRig),'摄像机数据无效');
+  for(const k of [view.cameraRig.main,...view.cameraRig.items]){
+   worldCoords.add(k.origin);worldCoords.add(k.focus?.at);
+  }
+ }
  function guard(obj,depth=0){
   check(depth<=9);
   for(const [k,v] of Object.entries(obj)){
@@ -188,6 +194,7 @@ function validate(s){
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
    check(Object.hasOwn(C.fxById,l.id));
+   if(l.flipY!=null)check(typeof l.flipY==='boolean');
    if(l.bind)check(safeID(l.bind)&&Object.hasOwn(C.fxPoints,l.anchor));
    if(l.pair)check(l.bind&&safeID(l.pair)&&Object.hasOwn(C.fxPoints,l.pairAnchor));
    if(l.align!=null)check(typeof l.align==='boolean');
@@ -198,14 +205,19 @@ function validate(s){
   }
   else{
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&typeof l.file==='string'&&l.file.startsWith('file-'),'所选工程的元素版本不可用');
+   if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(C.byLabel[l.id]?.type==='name'){
+    if(l.nameFont!=null)check(typeof l.nameFont==='string'&&Object.hasOwn(C.nameFonts,l.nameFont),'名牌字体无效');
     for(const [k,limit] of [['prefix',12],['sender',24],['suffix',12]])if(l[k]!=null)check(typeof l[k]==='string'&&l[k].length<=limit);
     if(l.badgeColor!=null)check(color(l.badgeColor));
     for(const k of ['shine','pixelBold'])if(l[k]!=null)check(typeof l[k]==='boolean');
    }
    if(C.byLabel[l.id]?.type==='title'){
     if(l.style!=null)check(Object.hasOwn(C.titleStyles,l.style)&&typeof l.style==='string');
-    if(l.bottom!=null)check(color(l.bottom));limits(l,{depth:[0,24]});
+    if(l.bottom!=null)check(color(l.bottom));
+    if(l.sideColor!=null)check(color(l.sideColor));
+    if(l.titleFont!=null)check(typeof l.titleFont==='string'&&Object.hasOwn(C.depthFonts,l.titleFont));
+    limits(l,{depth:[0,24],lean:[-40,40],vanish:[0,45],fringe:[0,10],drop:[0,100]});
    }
    if(l.id==='atlas-model'){
     check(typeof l.file==='string'&&l.file.startsWith('file-'));
@@ -281,7 +293,7 @@ function validate(s){
   pitch:[-90,90],lean:[-45,45],variation:[0,180],depthGap:[0,96],depthCurve:[65,250],farScale:[25,140],visor:[0,100],lowerShade:[0,100],spread:[0,400],perspective:[0,100],cast:[0,100],shieldBrightness:[0,260],shieldTurn:[-180,180]});
  if(s.light.source)check(['sun','point'].includes(s.light.source));
  if(s.light.shadowMode)check(['cast','round','contact','none'].includes(s.light.shadowMode));
- limits(s.light,{upperFade:[0,100],lowerFade:[0,100],angle:[-720,720],elevation:[-180,180],shadowLength:[0,300],shadowDepth:[0,120],shadowSoft:[0,80],
+ limits(s.light,{referenceGrade:[0,100],upperFade:[0,100],lowerFade:[0,100],angle:[-720,720],elevation:[-180,180],shadowLength:[0,300],shadowDepth:[0,120],shadowSoft:[0,80],
   lightX:[-4096,4096],lightY:[-4096,4096],lightZ:[-4096,4096],key:[0,350],ambient:[0,300],bounce:[0,200],skyReflection:[0,150]});
  for(const v of [s.light.fill,s.light.shadowColor,c.shield,c.shieldInk])if(v)check(color(v));
  check(color(s.light.tint));

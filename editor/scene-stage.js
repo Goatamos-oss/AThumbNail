@@ -9,6 +9,8 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
+ if(view?.cameraRig!=null&&!C.validCameraRig?.(view.cameraRig))return false;
+ if(view?.cam?.bank!=null&&!ranges(view.cam.bank,-180,180)||view?.opt?.bank!=null&&!ranges(view.opt.bank,-180,180))return false;
  if(view&&(!C.validFocus(view.focus)||!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
  if(view?.tune){
   for(const k of ['azimuth','altitude','power','shadows','fog']){
@@ -33,7 +35,8 @@ C.validStage=view=>{
   ranges(cam.f,60,6500)&&ranges(cam.yaw,-720,720)&&ranges(cam.pitch,-90,90)&&
   new Set(stage.map(p=>p?.id)).size===stage.length&&stage.every(p=>typeof p?.id==='string'&&p.id.length<=100&&array(p.at)&&
    typeof p.dim==='string'&&p.dim.length<81&&ranges(p.height,.3,16)&&ranges(p.heading,-720,720)&&
-   (p.raise==null||ranges(p.raise,-8,48))&&
+   (p.raise==null||ranges(p.raise,-8,48))&&(p.tilt==null||ranges(p.tilt,-270,270))&&
+   (p.offset==null||array(p.offset,2,16))&&
    (p.on==null||typeof p.on==='string'&&p.on!==p.id&&p.on.length<=100)&&
    (p.cut==null||Object.hasOwn(C.blockCuts,p.cut))&&
    (p.daylight==null||ranges(p.daylight,0,1))&&
@@ -47,24 +50,34 @@ function basis(cam){
 C.projectPoint=(cam,at)=>{
  const v=minus(at,cam.pos),m=basis(cam);
  const horizontal=dot(m.right,v),vertical=dot(m.up,v),forward=dot(m.forward,v);
- return {horizontal,vertical,forward,x:cam.shift[0]+horizontal*cam.f/forward,y:cam.shift[1]-vertical*cam.f/forward};
+ const r=(cam.bank||0)*deg,c=Math.cos(r),s=Math.sin(r);
+ return {horizontal,vertical,forward,x:cam.shift[0]+(horizontal*c+vertical*s)*cam.f/forward,y:cam.shift[1]-(vertical*c-horizontal*s)*cam.f/forward};
 };
 C.unprojectPoint=(cam,x,y,z)=>{
- const {forward,right,up}=basis(cam),u=(x-cam.shift[0])/cam.f,v=(cam.shift[1]-y)/cam.f;
+ const {forward,right,up}=basis(cam),a=(x-cam.shift[0])/cam.f,b=(cam.shift[1]-y)/cam.f;
+ const r=(cam.bank||0)*deg,c=Math.cos(r),s=Math.sin(r),u=a*c-b*s,v=a*s+b*c;
  return cam.pos.map((a,i)=>a+z*(forward[i]+right[i]*u+up[i]*v));
 };
 C.sceneDimension=data=>data.place?.dim||'local';
-C.sceneSupport=(pic,cam,data,x,y,clearance=1.84)=>{
+C.sceneSupport=(pic,cam,data,x,y,clearance=1.84,free=false)=>{
  if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return null;
  const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=pic.depth[row*pic.width+col];
  if(!(z>.04&&z<4096))return null;
  const hit=C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,z+.00045);
  const [i,j,k]=hit.map(Math.floor),v=data.world;
+ // Intersect the exact pointer ray with the chosen tread. A moving
+ // low-resolution preview should not quantise movement to rendered pixels.
+ const uv=surface=>{
+  const ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos),t=(surface-cam.pos[1])/ray[1];
+  const at=Number.isFinite(t)&&t>0?ray.map((n,j)=>cam.pos[j]+t*n):hit;
+  return [clamp(at[0]-i,.001,.999),clamp(at[2]-k,.001,.999)];
+ };
  const {width:w,height:h,depth:d,cells,geometry,models}=v;
  const block=t=>t<0||t>=h||i<0||i>=w||k<0||k>=d?0:cells[i+w*(k+d*t)];
  let bottom=j,id=block(j);
  if(!id&&cam.extend!==false&&v.plane&&Math.abs(hit[1]-v.plane.height)<.05){
-  return {at:plus([i+.5,v.plane.height,k+.5],data.origin),dim:C.sceneDimension(data)};
+  const [u,w]=free?uv(v.plane.height):[.5,.5];
+  return {at:plus([i+u,v.plane.height,k+w],data.origin),dim:C.sceneDimension(data)};
  }
  if(!id)return null;
  // Ignore a flower or blades of grass. For partial blocks, use the top
@@ -80,9 +93,17 @@ C.sceneSupport=(pic,cam,data,x,y,clearance=1.84)=>{
   if(models[id]===3&&boxes.length>1&&boxes[0][4]===.5){
    ux=hit[0]-i<.5?.25:.75;uz=hit[2]-k<.5?.25:.75;
   }
+  if(free){ux=clamp(hit[0]-i,.001,.999);uz=clamp(hit[2]-k,.001,.999)}
   const supports=boxes.filter(b=>b[0]<=ux&&b[2]<=uz&&b[3]>=ux&&b[5]>=uz);
   if(!supports.length)return null;
   height=Math.max(...supports.map(b=>b[4]));
+ }
+ if(free){
+  const [u,w]=uv(bottom+height);
+  const supports=geometry?.[id];
+  if(!(models?.[id]===3||models?.[id]===4)||supports?.some(b=>b[4]===height&&b[0]<=u&&b[3]>=u&&b[2]<=w&&b[5]>=w)){
+   ux=u;uz=w;
+  }
  }
  // A lower slab beneath an upper slab two cells up leaves two full
  // blocks of headroom. Use the solid bounds, including the underside.
@@ -117,7 +138,7 @@ C.stageProjection=(b,p)=>{
  const hidden=view.dimension!==p.dim||q.forward<=.1||size>2400||size<1||Math.abs(x)>4095||Math.abs(y)>4095||
     x< -size*1.5||x>1280+size*1.5||y< -size||y>720+size*1.8;
  const sceneLens={unit,horizontal:q.horizontal,vertical:q.vertical,forward:q.forward};
- return {x,y,size,yaw,pitch:cam.pitch,sceneLens,hidden};
+ return {x,y,size,yaw,pitch:clamp(cam.pitch+(p.tilt||0),-180,180),sceneLens,hidden};
 };
 C.subjectId=a=>a.uid||a.id;
 C.blockCuts={full:'整块',lower:'下半砖',upper:'上半砖'};
@@ -136,8 +157,10 @@ C.restack=(stage,subjects)=>{
  }
  for(const p of stage)if(p.on){
   const hit=base.get(p.on);
-  if(hit){p.at=hit.at.slice();p.dim=hit.dim}
-  else delete p.on;
+  if(hit){
+   p.at=hit.at.slice();p.dim=hit.dim;
+   if(p.offset){p.at[0]+=p.offset[0];p.at[2]+=p.offset[1]}
+  }else{delete p.on;delete p.offset}
  }
 };
 C.isSpatial=d=>d.type==='mob'||d.id==='platform'||d.id==='floating-crystal'||d.id==='atlas-model'||d.solid===true;
@@ -166,6 +189,8 @@ C.syncStands=s=>{
   if(Number.isFinite(yaw)&&!C.stageProjection(b,p).hidden){
    const cam=b.view.cam;
    p.heading=C.stageHeading(cam,yaw);
+   const pitch=a.uid?a[orient(a)[1]]:a.pitch;
+   if(Number.isFinite(pitch))p.tilt=pitch-cam.pitch;
   }
   return true;
  });
@@ -186,10 +211,10 @@ C.applyStands=(s,cropping=false)=>{
     const [h,v]=orient(a),ratio=(C.byLabel[a.id]?.width||200)/435;
     if(a.id==='resource-icon'){a.solid=true;a.modelRoll??=0}
     Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600)});
-    if(!cropping)Object.assign(a,{angle:0,bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
+    if(!cropping)Object.assign(a,{bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
    }else{
     Object.assign(a,{x,y,size});
-    if(!cropping)Object.assign(a,{yaw,pitch,roll:0,rotation:0,facing:'fixed',keepView:true});
+    if(!cropping)Object.assign(a,{yaw,pitch,facing:'fixed',keepView:true});
    }
   }
   p.pin=pin(a);if(b.keptFeet)delete b.keptFeet[p.id];
@@ -198,9 +223,9 @@ C.applyStands=(s,cropping=false)=>{
 function renderProxy(d,q){
  const a=Object.hasOwn(C.mobs,d.id)?C.mobActor(d):C.blankActor();
  if(!a)return null;
- const [yaw]=orient(d);
+ const [yaw,pitch]=orient(d);
  Object.assign(a,q,{id:d.uid,stageLabel:true,stageAlpha:d.opacity,visible:d.visible,rotation:d.angle||0,mirror:!!d.flip,
-  mask:d.mask,depthBlur:d.depthBlur||0,exposure:d.exposure??100,pose:'calm',rim:10,yaw:d[yaw]??q.yaw});
+  mask:d.mask,depthBlur:d.depthBlur||0,exposure:d.exposure??100,pose:'calm',rim:10,yaw:d[yaw]??q.yaw,pitch:d[pitch]??q.pitch});
  if(d.id==='atlas-model'){
   Object.assign(a,{right:d.file,modelOnly:true,roll:d.modelRoll});
   a.hands.right.cuboids=d.cuboids;
@@ -229,8 +254,10 @@ C.sceneActors=(s,solo)=>{
   const p=C.placedStand(b,a);if(!p)return a.uid?[]:a;
   const q=C.stageProjection(b,p);
   if(q.hidden)return solo&&!a.uid?a:[];
-  if(a.uid)return renderProxy(a,q)||[];
-  return {...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
+  const actor=a.uid?renderProxy(a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
+  if(!actor)return [];
+  if(b.view.cam.bank)actor.rotation=(actor.rotation||0)+b.view.cam.bank;
+  return actor;
  });
 };
 // Depth is stored separately from the background. A compact lossless RGB
@@ -348,19 +375,23 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
  const haze=clamp(view.light?.haze??.35,0,1.3),air=view.light?.air||[206,226,254];
  const col=(x-c.x)*map.width/(1280*c.scale),row=(y-c.y)*map.height/(720*c.sy);
  const u=map.width/(1280*c.scale*scale),v=map.height/(720*c.sy*scale);
+ const angle=(a.rotation||0)*deg,co=Math.cos(angle),si=Math.sin(angle);
  let total=0,kept=0,fogged=false;
  for(let j=0;j<h;j++){
-  const py=Math.floor(row+(j+.5)*v);
+  const line=Math.floor(row+(j+.5)*v);
   for(let i=0,k=j*w;i<w;i++,k++){
    const o=k*4;if(!sprite.alpha[o+3])continue;
    total++;
-   const px=Math.floor(col+(i+.5)*u),z=(F-surface[k])*unit;
+   let wx=x+(i+.5)/scale,wy=y+(j+.5)/scale;
+   if(angle){const dx=wx-a.x,dy=wy-a.y;wx=a.x+dx*co-dy*si;wy=a.y+dx*si+dy*co}
+   const px=angle?Math.floor((wx-c.x)*map.width/(1280*c.scale)):Math.floor(col+(i+.5)*u);
+   const py=angle?Math.floor((wy-c.y)*map.height/(720*c.sy)):line,z=(F-surface[k])*unit;
    if(px>=0&&px<map.width&&py>=0&&py<map.height){
     const dist=map.depth[py*map.width+px];
     if(dist>0&&dist+Math.max(.012,.001*z)<z)continue;
    }
    if(occupied){
-    const u=Math.floor((x+(i+.5)/scale)*occupied.k),v=Math.floor((y+(j+.5)/scale)*occupied.k);
+    const u=Math.floor(wx*occupied.k),v=Math.floor(wy*occupied.k);
     if(u>=0&&u<occupied.w&&v>=0&&v<occupied.h){
      const idx=v*occupied.w+u;
      if(occupied.owner[idx]!==occupied.index&&occupied.z[idx]>0&&z>occupied.z[idx]+.0001)continue;
@@ -397,6 +428,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const w=Math.ceil((rx-lx)*sc),h=Math.ceil((by-ty)*sc);
  const el=C.canvas(w,h),ctx=el.getContext('2d'),pic=ctx.createImageData(w,h),out=pic.data;
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21'),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
+ const roll=(b.view.cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
  const strength=clamp(l.shadow*a.shadow/10000,0,1.4),contact=(l.contact??70)/100;
  const {depth,w:W,h:H,I,J,dir}=m||{};
  const size=vanilla?(a.mob?8.2:7.8):5;
@@ -418,7 +450,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
     }
    }
    const t=receiver/unit;if(!t)continue;
-   const x=sx+(u-shift[0])/f*t,y=sy+vy*t,z=F-t;
+   const vx=(u-shift[0])/f,x=sx+(vx*co-vy*si)*t,y=sy+(vy*co+vx*si)*t,z=F-t;
    const oy=y-origin[1],oz=z-origin[2],height=ct*oy+st*oz;
    if(height>48||height< -55)continue;
    const dx=x-origin[0],dz=ct*oz-st*oy;

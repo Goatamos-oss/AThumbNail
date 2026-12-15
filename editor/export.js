@@ -100,7 +100,7 @@ async function archive(ids,settings,progress,cancelled,signal){
     const bg=await C.loadBackdrop(state);
     check();
     canvas=await C.exportAsync(state,bg,settings.width,'cover',check,signal);
-    const blob=await C.encodeExport(canvas,settings,cancelled);
+    const blob=await C.encodeExport(C.platformCrop(canvas,state),settings,cancelled);
     check();
     if(bytes+blob.size>256*1024*1024)throw Error('这组图片超过 256 MiB，请减少勾选数量或改用 JPG');
     const tag=String(index+1).padStart(2,'0');

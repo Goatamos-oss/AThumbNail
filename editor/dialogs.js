@@ -140,7 +140,14 @@ function chooseExport(){
   const c=$('out-check'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
   if(label){
    const img=C.labelPNG(sel.obj,525,{anchors:A.frame.anchors,light:s.light}),scale=Math.min(558/img.width,310/img.height);g.drawImage(img,(640-img.width*scale)/2,(360-img.height*scale)/2,img.width*scale,img.height*scale);
-  }else g.drawImage(C.exportCanvas(s,A.background,640,part,C.multiCast(s)?C.castThumbnail:undefined),0,0);
+  }else{
+   const out=C.platformCrop(C.exportCanvas(s,A.background,640,part,C.multiCast(s)?C.castThumbnail:undefined),s);
+   g.drawImage(out,(640-out.width)/2,0);
+  }
+  if(s.platformRatio)for(const opt of $('out-width').options){
+   const h=Number(opt.value)*9/16;
+   opt.textContent=C.platformWidth(s.platformRatio,h)+' × '+h;
+  }
   $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
  }
  $('out-type').onchange=change;$('out-format').onchange=()=>A.syncOutput();change();
@@ -167,7 +174,7 @@ async function saveImage(){
    bar=$('cast-progress');
    $('modal').addEventListener('close',cancel,{signal});
   }
-  const c=await C.exportAsync(s,A.background,w,type,report,signal);
+  const c=C.platformCrop(await C.exportAsync(s,A.background,w,type,report,signal),s);
   const suffix=({background:'-背景',army:'-人群',cover:''})[type]??'-人物';
   const filename=C.filename(s.name).slice(0,50)+suffix+'-'+w+'.'+settings.ext;
   const blob=await C.encodeExport(c,settings,()=>signal.aborted);

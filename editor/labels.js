@@ -97,6 +97,10 @@ for(const [id,name,ref,text,color,width] of [
  ['unknown','疑问','','???','#ffffff',264]
 ])entry(titles,'title',id,name,ref,{text,color,width,border:6,edge:'#090608'});
 C.titleStyles={classic:'黑边大字',impact:'冲击斜体',island:'方块立体',ice:'冰蓝切面',metal:'金属高光',print:'预告衬线',mono:'等宽字'};
+for(const [style,[title]] of Object.entries(C.depthRecipes)){
+ C.titleStyles[style]=title;
+ entry(titles,'title','font-'+style,title,'',{width:style==='prism'?970:570,...C.titleRecipe(style)});
+}
 for(const [style,text,color,bottom,edge,border,depth] of [
  ['impact','FINAL ROUND','#fff2bd','#ff5b28','#300c16',7,6],
  ['island','天空之城','#f0ffbf','#62e3ae','#143732',8,14],
@@ -144,7 +148,7 @@ C.resourceIcon=key=>{
  }
  return (C.handBlock(key)?.[0]||C.tex(key))?.image;
 };
-C.elementName=d=>d.id==='resource-icon'?C.resourceName(d.resource):
+C.elementName=d=>d.id==='file'&&d.pixelArt?d.name||'像素画':d.id==='resource-icon'?C.resourceName(d.resource):
  d.id==='atlas-model'&&typeof d.name==='string'&&d.name?d.name.slice(0,64):C.byLabel[d.id]?.name;
 C.labelGroups=[...new Set(list.map(d=>d.group))];
 C.addStatusIcons=names=>{
@@ -173,6 +177,38 @@ function glyph(ch){
  for(let i=0;i<64;i++)if(p[i*4+3]>64)width=Math.max(width,i%8+1);
  const info={tile,width:ch===' '?3:width||5};glyphs.set(key,info);return info;
 }
+C.nameFonts={pixel:'原版像素',yahei:'微软雅黑',hei:'黑体',deng:'等线',song:'宋体',kai:'楷体',you:'幼圆',block:'粗方体'};
+const families={yahei:'"Microsoft YaHei"',hei:'SimHei',deng:'DengXian',song:'SimSun',kai:'KaiTi',you:'YouYuan',block:'"Arial Black",SimHei'};
+function nameCard(layer,units){
+ const c=C.canvas(1),g=c.getContext('2d');
+ const family=families[layer.nameFont]||families.yahei;
+ const font=(layer.pixelBold?'900 ':'700 ')+'72px '+family+',"Microsoft YaHei",sans-serif';
+ g.font=font;
+ let w=layer.bg?12:7;
+ for(const q of units){q.x=w;w+=g.measureText(q.ch).width+1}
+ const h=layer.bg?102:94;
+ c.width=Math.ceil(w+(layer.bg?12:7)+(layer.shadow?5:0));c.height=h+(layer.shadow?5:0);
+ g.font=font;g.textBaseline='alphabetic';g.lineJoin='round';
+ if(layer.bg){g.fillStyle='rgba(0,0,0,'+layer.bg/100+')';g.fillRect(0,0,c.width,c.height)}
+ if(layer.prefix){
+  const badge=units.filter(q=>q.badge);
+  const left=badge[0]?.x||0,right=badge.at(-1)?.x||0;
+  g.fillStyle=layer.badgeColor||'#c99010';g.fillRect(left,6,right-left+14,h-12);
+ }
+ const metric=g.measureText('国Ag'),y=(h+metric.actualBoundingBoxAscent-metric.actualBoundingBoxDescent)/2;
+ for(const pass of layer.shadow?[5,0]:[0]){
+  for(const q of units){
+   if(q.badge&&pass)continue;
+   const x=q.x+pass;
+   g.save();g.fillStyle=pass?C.shade(q.col,.22):q.col;
+   if(!pass&&layer.textBorder&&!layer.bg){g.lineWidth=8;g.strokeStyle='#090b13';g.strokeText(q.ch,x,y+pass)}
+   if(!pass&&layer.shine){g.shadowColor='#fff';g.shadowBlur=11}
+   if(layer.pixelBold){g.strokeStyle=g.fillStyle;g.lineWidth=2.4;g.strokeText(q.ch,x,y+pass)}
+   g.fillText(q.ch,x,y+pass);g.restore();
+  }
+ }
+ return c;
+}
 function word(layer){
  const units=[],push=(v,col,badge=false)=>{for(const ch of [...String(v||' ').slice(0,48)])units.push({ch,col,badge})};
  if(layer.prefix){push(' '+String(layer.prefix).slice(0,12)+' ','#ffffff',true);push(' ',layer.color)}
@@ -180,6 +216,7 @@ function word(layer){
  push(layer.text,layer.color);
  if(layer.suffix){push(' - ','#9d9d9d');push(layer.suffix,'#fff72a')}
  if(layer.bracket){units.unshift({ch:'[',col:layer.bracket});units.push({ch:']',col:layer.bracket})}
+ if(layer.nameFont&&layer.nameFont!=='pixel')return nameCard(layer,units);
  const edges=layer.bg?1:0;
  let cursor=edges;
  for(const u of units){u.glyph=glyph(u.ch);u.x=cursor;cursor+=(u.glyph?.width||(/^[\x20-\x7e]$/.test(u.ch)?5:8))+1}
@@ -339,6 +376,7 @@ function asset(d,f,sz){
   g.fillStyle=d.color;g.fill();return c;
  }
  if(f.type==='title'){
+  if(Object.hasOwn(C.depthRecipes,d.style))return C.depthTitle(d,sz);
   if(d.style&&d.style!=='classic')return displayTitle(d,sz);
   const c=C.canvas(1),text=d.text||' ',font='1000 '+(d.id==='infty'?'187':'100')+'px "Arial Black","Microsoft YaHei","Segoe UI",sans-serif';
   const g=c.getContext('2d');g.font=font;
@@ -385,7 +423,7 @@ C.labelImage=(d,width=384,light)=>{
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
@@ -401,7 +439,7 @@ C.paintLabel=(g,d,scale=1,lamp)=>{
   if(d.flip)g.scale(-1,1);
   if(d.slant)g.transform(1,d.slant,0,1,0,0);
   g.globalAlpha=d.opacity/100;
-  g.imageSmoothingEnabled=d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+  g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
   if(C.byLabel[d.id]?.type==='mob'){
    const soft=(d.depthBlur||0)*scale;
    if(soft)g.filter='blur('+soft+'px)';

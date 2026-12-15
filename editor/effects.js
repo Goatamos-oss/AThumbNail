@@ -43,6 +43,9 @@ for(const [i,[sprite,name,color,amount,distribution='cloud']] of sprites.entries
  list.push({id:'mc-'+sprite,family:'mc',index:i,category:'原版粒子',name,refs:[],tiles,
   color,amount,distribution,ratio:WIDE,width:595,opacity:94,under:false});
 }
+family('studio','封面光效','XPV001 XMD001','#ff7542',WIDE,1280,
+ '熔岩逆光|紫蓝边光|双色隧道|漫画聚焦|暗角聚光|横向镜光|高亮弯箭头|升级对比标记',
+ {0:{under:true,opacity:78},1:{under:true,opacity:87,color:'#cb65ff'},2:{under:true,color:'#4689ff',opacity:82},3:{color:'#f0ffff',opacity:65},4:{color:'#0c0717',opacity:93},5:{ratio:4.4,color:'#ffcdfb',width:680},6:{color:'#ff351c',ratio:1.7,width:270},7:{color:'#fff456',ratio:2.35,width:350}});
 C.fx=list;C.fxById=Object.fromEntries(list.map(f=>[f.id,f]));C.fxGroups=[...new Set(list.map(f=>f.category))];
 C.fxLayer=(id,overrides={})=>{
  const f=C.fxById[id];

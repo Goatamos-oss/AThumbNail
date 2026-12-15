@@ -146,8 +146,9 @@ function lightGuide(d,cam){
  const depth=forward*Math.cos(p)-Math.sin(h)*Math.sin(p);
  const right=(cam.java?-1:1)*Math.sin(a)*Math.cos(h);
  const up=Math.sin(h)*Math.cos(p)+forward*Math.sin(p);
- const dx=cam.shift[0]-640+cam.f*right/Math.max(.08,depth);
- const dy=cam.shift[1]-360-cam.f*up/Math.max(.08,depth);
+ const r=(cam.bank||0)*deg,c=Math.cos(r),s=Math.sin(r);
+ const dx=cam.shift[0]-640+cam.f*(right*c+up*s)/Math.max(.08,depth);
+ const dy=cam.shift[1]-360-cam.f*(up*c-right*s)/Math.max(.08,depth);
  const scale=Math.min(1,585/Math.max(1,Math.abs(dx)),304/Math.max(1,Math.abs(dy)));
  const outside=scale<1||depth<=.08;
  marker.hidden=false;marker.classList.toggle('outside',outside);
@@ -189,6 +190,7 @@ function updateMap(){
   }
   point(u,v,'#5587ff');
  }
+ d.cameras?.map(g,unit);
  if(d.pane==='light'){lightGuide(d,c);return}
  $('world-light').hidden=true;
  const el=$('view-origin'),p=d.data.place;
@@ -219,6 +221,7 @@ function showControls(){
  $('worldview').classList.toggle('placing',staging);
  $('map-area').hidden=staging||d.pane==='sky';
  d.staging.paint();
+ d.cameras?.settings();
  mode.hidden=light;
  $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
  $('camera-keys').hidden=light;$('light-keys').hidden=!light;
@@ -226,24 +229,28 @@ function showControls(){
  mode.setAttribute('aria-pressed',String(!!opt.fly));
  mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
  const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(step<.1?2:1),step,'camera');
- $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','取景'],['light','光影'],['sky','天空']],d.pane);
+ $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','摄像机'],['light','光影'],['sky','天空']],d.pane);
  $('map-title').textContent=light?'点击定光 · 蓝虚线为镜头朝向':'点击地图选择主体';
  if(staging)d.staging.show(maker);
  else if(light)$('lens').innerHTML=C.lightPanel(d,maker);
  else if(d.pane==='sky')C.skyPanel(d,maker,()=>{showControls();d.render();lightRefresh(d)});
  else{
+  const target=d.cameras?.optics()||d,opt=target.opt;
   const eye=opt.eye||opt.fly,y=d.data.origin[1],height=d.data.world.height;
   const yaw=eye&&p,high=opt.at[1]+y;
   $('lens').innerHTML=maker(opt.fly?'镜头朝向 (°)':eye?'玩家朝向 (°)':'环绕 (°)',yaw?'yaw':'angle',-180,180,yaw?-opt.angle:opt.angle)+
    maker('俯仰 (°)','elevation',eye?-90:Math.min(-35,Math.floor(opt.elevation)),eye?90:Math.max(81,Math.ceil(opt.elevation)),opt.elevation)+
-   (eye?maker('视野 (°)','fov',Math.min(30,fov(opt)),Math.max(115,fov(opt)),fov(opt))+
-    maker('镜头高度 Y','height',Math.min(y-16,Math.floor(high)-5),Math.max(y+height+96,Math.ceil(high)+5),high):
+   maker('垂直视野 (°)','fov',Math.min(7,fov(opt)),Math.max(120,fov(opt)),fov(opt))+
+   (eye?maker('镜头高度 Y','height',Math.min(y-16,Math.floor(high)-5),Math.max(y+height+96,Math.ceil(high)+5),high):
     maker('远近 (格)','distance',3,d.maxDistance,opt.distance)+maker('目标高度 Y','height',Math.min(y,Math.floor(high)),Math.max(y+height+70,Math.ceil(high)),high))+
-   maker('左右构图','side',-440,440,opt.side);
+   maker('左右移轴','side',-640,640,opt.side||0)+
+   maker('上下移轴','shiftY',0,720,opt.shiftY??340)+maker('横滚 (°)','bank',-180,180,opt.bank||0,.1);
   if(d.data.bounds)$('lens').innerHTML+=A.line(btn('turn-lens','转 90°','','90'),btn('turn-lens','看背面','','180'))+
    '<label class="ctrl"><span>延伸蓝图地面</span><input id="extend-ground" type="checkbox" '+(d.extend?'checked':'')+'></label>';
-  C.focusPanel(d,maker,showControls,()=>renderPeople(d));
-  if($('extend-ground'))$('extend-ground').onchange=e=>{d.extend=e.target.checked;preview().catch(A.warn);photos().catch(A.warn)};
+  d.cameras?.lens();
+  C.focusPanel(target,maker,showControls,()=>target.remote?d.cameras.changed():renderPeople(d));
+  if($('extend-ground'))$('extend-ground').onchange=e=>{target.extend=e.target.checked;if(target.remote)d.cameras.changed();else{preview().catch(A.warn);photos().catch(A.warn)}};
+  if(target.owner?.locked)for(const input of $('lens').querySelectorAll('button,input,select'))input.disabled=true;
  }
  $('weather').innerHTML=bar('weather',Object.entries(d.lights).map(([key,v])=>[key,v.name]),d.weather);
  for(const el of $('shots').querySelectorAll('button'))el.setAttribute('aria-pressed',String(+el.dataset.val===d.selected));
@@ -286,6 +293,7 @@ async function updateModelDetail(d,retry=false){
 }
 function describe(d){
  if(d.data.world.missingRules)return d.fetchingModels?'正在加载原版方块细节，完成后会自动刷新':'部分方块已简化，可联网重试或导入原版客户端 JAR';
+ if(d.pane==='stage'&&d.staging?.hint)return d.staging.hint();
  if(d.pane==='stage')return d.stands.length?'已定位 '+d.stands.length+' 个对象 · 拖动可以换位':'先选角色或素材，再左键点地面放置';
  const p=d.data.place;
  if(!p)return d.scene?'拖动画面转向，滚轮调整远近':'建筑蓝图 · 点击地图改变取景中心';
@@ -341,7 +349,7 @@ function renderPeople(d,live=false,primed=null){
  const {pic,cam,light,lamp}=d.frame;
  const joined=C.renderStands(d,pic,cam,light,$('match-light').checked?lamp:null,live,primed);
  $('worldview').getContext('2d').drawImage(joined,0,0);
- d.staging.paint();C.focusIndicator(d);
+ d.staging.paint();C.focusIndicator(d);d.cameras?.paint(live);
 }
 function motion(d){
  if(d!==finder||d.loading)return;
@@ -359,7 +367,7 @@ function motionFrame(d){
  d.pendingFrame=false;d.inFlight=true;
  // Keep slider focus and capture. Do not touch hidden controls.
  const relight=d.pane==='light';
- if(relight||d.pane==='camera')for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
+ if(relight||d.pane==='camera'&&!d.cameras?.remote())for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
   const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
   if(!el||el.closest('.slide').contains(document.activeElement))continue;
   el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
@@ -421,6 +429,7 @@ function showFinder(d,restore=null){
  const p=d.data.place;
  const intent=d.intent||{};
  d.draft=intent.draft||structuredClone(intent.fresh?C.emptyProject(false):A.s);
+ if(intent.fresh&&intent.platformRatio)d.draft.platformRatio=intent.platformRatio;
  d.newIDs=intent.newIDs||[];
  if(intent.fresh)d.draft.name=d.scene?C.sceneById[d.id].name:d.data.title.slice(0,100);
  d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.lastStill=0;d.area=mapArea(d.data);
@@ -475,6 +484,15 @@ function showFinder(d,restore=null){
  d.quality=C.previewQuality(view,$('preview-quality'),$('preview-tier'));
  d.cast=C.stageCast(d);
  d.preview=C.navigationPreview(d,$('preview-backend'),d.render);
+ d.cameras=C.setupCameras(d,restore?.cameraRig,{controls:showControls,preview:async scene=>{
+  const cam=camera(scene.opt,scene),light=sceneLight(scene),lamp=actorLight(scene,cam,light);
+  // A render queue supersedes older requests. Keep the monitor separate
+  // from both the editor view and the scene suggestion thumbnails.
+  const worker=d.monitorRenderer??=C.makeRayWorker(1);
+  const pic=await worker.render(scene.data.world,cam,320,{...light,captureDepth:true});
+  if(!pic||finder!==d||d.loading)return null;
+  return C.renderStands(scene,pic,cam,light,$('match-light').checked?lamp:null);
+ }});
  d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
@@ -484,18 +502,19 @@ function showFinder(d,restore=null){
   if(d.pane==='light'){
    d.tune.power=C.clamp(d.tune.power-delta,45,175);motion(d);return;
   }
-  if(d.opt.eye||d.opt.fly)d.opt.f=focal(C.clamp(fov(d.opt)+delta,30,115));
+  if(d.opt.eye||d.opt.fly)d.opt.f=focal(C.clamp(fov(d.opt)+delta,7,120));
   else d.opt.distance=C.clamp(d.opt.distance+delta,3,d.maxDistance);
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.picking=false;d.focus=C.newFocus(t.focus);
   d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
   d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
-  d.staging.select(t.focusActor);showControls();d.render();lightRefresh(d);
+  d.cameras.load(t.cameraRig,false);
+  d.staging.select(t.focusActor,s.selectedIDs);showControls();d.render();lightRefresh(d);
  });
  // Let the first camera take priority over the other angle thumbnails.
  preview(undefined,true).then(()=>{
@@ -510,8 +529,8 @@ function showFinder(d,restore=null){
 function viewSettings(d){
  // Keep the volume's world origin, never a save path or directory handle.
  const region=d.data.place?{dim:d.data.place.dim,origin:d.data.origin.join(','),radius:d.data.radius}:undefined;
- const cam=camera(d.opt),light=sceneLight(d);
- return {region,opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
+ const cam=camera(d.opt,d),light=sceneLight(d);
+ return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
   style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
   ...C.sceneDraft(d,cam,light),focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
@@ -548,6 +567,10 @@ async function relocate(mode){
    if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];
   }else{
    delete view.opt;delete view.selected;
+   if(view.cameraRig){
+    const main=frameInfo(data,data.focus)[0];
+    view.cameraRig={...view.cameraRig,main:{opt:main,focus:C.newFocus(),origin:data.origin,dim:C.sceneDimension(data),selected:0,extend:d.extend},active:'',editing:''};
+   }
    if(place.dim!==previous.dim){delete view.weather;delete view.tune}
   }
   showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
@@ -565,14 +588,24 @@ A.stopFinder=(keepSpace=false)=>{
  if(keepSpace){finder?.nav?.release();return}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();
+ const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
  clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
  finder=null;f.seq++;f.photos++;
- f.preview?.stop();f.cast?.close();f.renderer.stop();f.tiles.stop();
+ f.preview?.stop();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();
 };
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
  const k=el.dataset.camera;A.synchronise(el,n);
+ if(d.pane==='camera'&&d.cameras?.remote()){
+  const x=d.cameras.optics();
+  if(x.owner.locked)return;
+  if(k.startsWith('focus-'))x.focus[k.slice(6)]=n;
+  else if(k==='height')x.opt.at[1]=n-d.data.origin[1];
+  else if(k==='yaw')x.opt.angle=-n;
+  else if(k==='fov')x.opt.f=focal(n);
+  else x.opt[k]=n;
+  x.owner.selected=-1;d.cameras.changed();return;
+ }
  if(k.startsWith('stand-')||k==='focus-distance'||k==='focus-amount'){
   d.history.schedule();
   if(k.startsWith('focus-'))d.focus[k.slice(6)]=n;else d.staging.set(k,n);
@@ -596,8 +629,8 @@ function finalDraft(d){
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
  d.nav.release();stopMotion(d);d.history.flush();
- const view=viewSettings(d),{source,data,id,scene}=d;
- const syncLight=view.match?actorLight(d):C.finishGrade(d);
+ const target=d.cameras.output(),view=viewSettings(target),{source,data,id,scene}=d;
+ const syncLight=view.match?actorLight(target,view.cam,view.light):C.finishGrade(target);
  const draft=finalDraft(d);
  view.opt.extend=view.cam.extend;
  const name=scene?C.sceneById[id].name:data.title;
@@ -618,7 +651,7 @@ async function finishView(downloadOnly){
   if(cancelled||finder!==d)return;
   if(!pic)throw Error('未能完成渲染，请减小分辨率后重试');
   if(downloadOnly===true){
-   if(finder===d)C.download(await C.toBlob(C.renderStands(d,C.finalizeDepth(pic),view.cam,view.light,syncLight)),name+'-'+view.width+'.png');
+   if(finder===d)C.download(await C.toBlob(C.platformCrop(C.renderStands(target,C.finalizeDepth(pic),view.cam,view.light,syncLight),draft)),name+'-'+view.width+'.png');
    return;
   }
   const depthFile=pic.depth?await C.saveDepth(pic):undefined;
@@ -734,7 +767,9 @@ A.viewActions={
  },
  'turn-lens':degrees=>{
   if(!finder)return;
-  finder.opt.angle=(finder.opt.angle+Number(degrees)+540)%360-180;
+  const x=finder.cameras.optics();if(x.owner?.locked)return;
+  x.opt.angle=(x.opt.angle+Number(degrees)+540)%360-180;
+  if(x.remote){showControls();finder.cameras.changed();return}
   showControls();return preview();
  },
  'go-coordinate':()=>relocate('manual'),

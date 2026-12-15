@@ -40,7 +40,7 @@ function depthFace(q,proj,zbuf,w,h){
    if(s<0||s>=1||r<0||r>=1)continue;
    const depth=z+s*(z1-z)+r*(z2-z);
    if(depth<=zbuf[k])continue;
-   if(!q.base&&t.p[(Math.floor((v+r*b)*m)*t.width+Math.floor((u+s*a)*m))*4+3]<104)continue;
+   if(!q.base&&t.p[(Math.floor((v+(q.side?s:r)*b)*m)*t.width+Math.floor((u+s*a)*m))*4+3]<104)continue;
    zbuf[k]=depth;
   }
  }
@@ -174,7 +174,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    if(s<-.00001||s>1.00001||t<-.00001||t>1.00001)continue;
    const z=z0+s*axz+t*bxz;
    if(z<=zBuf[k])continue;
-   const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(t,.000001,.999999);
+   const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(q.side?s:t,.000001,.999999);
    const u=Math.floor(U*m),v=Math.floor(V*m);
    if(u<0||u>=src.width||v<0||v>=src.height)continue;
    const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];

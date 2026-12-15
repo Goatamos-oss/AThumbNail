@@ -8,6 +8,8 @@
 
 封面参考库另含公开作品的索引、缩略图校验值和视频链接，不捆绑这 1,814 张原图。另两个可编辑构图参考 [DO005](https://www.youtube.com/watch?v=osUmHcBZMqQ) 与 [DO017](https://www.youtube.com/watch?v=aVerKM-ZFy4)。紫晶道具外观由编辑器自行绘制和建模。
 
+此本机定制版增加 1,000 张参考缩略图，索引、作者、视频编号及来源图校验值见 [inspirations.js](editor/assets/inspirations.js)。每个条目可直接打开作者的原视频。256 × 144 的低分辨率预览仅供个人学习、检索与对照，图库与编辑渲染分离。原图及预览图版权归原作者，未包含在 MIT 许可范围内。公开分发代码时可以删除 editor/assets/reference-previews.js，保留来源索引和按需联网查看功能。构图、文字区域、颜色和推荐字效为近似分析。
+
 ## 建筑蓝图
 
 以下来源在收录时标注 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。打包的是结构蓝图，未包含原模组、数据包代码或执行指令。具体版本、文件名、输入及整理后的 SHA-256 见 [sources.json](editor/buildings/sources.json)。

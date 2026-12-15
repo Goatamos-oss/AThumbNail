@@ -98,7 +98,8 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   if(d.loading||keys.open||document.querySelector('dialog[open]')||e.defaultPrevented||e.altKey||e.metaKey||e.isComposing||input(e.target))return;
   // Ctrl doubles as vertical movement. Let a command chord reach
   // the workspace without moving the camera or clearing redo first.
-  if(e.ctrlKey&&['KeyS','KeyZ','KeyY'].includes(e.code)){
+  if(d.staging?.busy?.()){discardPending();return}
+  if(e.ctrlKey&&['KeyS','KeyZ','KeyY','KeyC','KeyV','KeyD','KeyX','KeyA'].includes(e.code)){
    discardPending();return;
   }
   const action=keys.action(e.code);
