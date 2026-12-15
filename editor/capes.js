@@ -33,8 +33,8 @@ function jersey(a){
  }
  cached={key,font,image:C.readPixels(c)};return cached.image;
 }
-C.capeTexture=a=>a.cape==='number'?jersey(a):a.cape?.startsWith('file-')?C.customTexture(a.cape):C.vanilla.capes[a.cape]?.texture;
-const title=id=>id==='none'?'无披风':id==='number'?'自定义号码':id.startsWith('file-')?'本机披风':C.vanilla.capes[id]?.name||'披风';
+C.capeTexture=a=>a.cape==='solid'?C.swatch(a.capeColor||'#822325'):a.cape==='number'?jersey(a):a.cape?.startsWith('file-')?C.customTexture(a.cape):C.vanilla.capes[a.cape]?.texture;
+const title=id=>id==='none'?'无披风':id==='solid'?'纯色披风':id==='number'?'自定义号码':id.startsWith('file-')?'本机披风':C.vanilla.capes[id]?.name||'披风';
 C.capeTitle=title;
 const apply=id=>{
  const a=A.actor();if(!a)return;
@@ -43,7 +43,7 @@ const apply=id=>{
 function open(){
  const a=A.actor();if(!a)return;
  const files=[...new Set(A.s.actors.map(q=>q.cape).filter(id=>id?.startsWith('file-')))];
- const ids=['none','number',...files,...Object.keys(C.vanilla.capes)];
+ const ids=['none','solid','number',...files,...Object.keys(C.vanilla.capes)];
  A.modal('选择披风',
   note('预览显示人物背面。选好后可以调飘起角度和左右摆动。鞘翅展开时会收起披风。')+
   '<div class="cape-grid">'+ids.map(id=>card('wear-cape',id,'<canvas width="178" height="208"></canvas>',title(id),!a.elytra&&a.cape===id)).join('')+'</div>'+
@@ -56,7 +56,7 @@ function open(){
    const info=tile.querySelector('span');
    info.textContent='加载中…';
    try{
-    await C.vanilla.loadCape(id);
+    if(id!=='solid')await C.vanilla.loadCape(id);
     if(!tile.isConnected)return;
     const q={...C.blankActor('fitting','试穿',a.skin),outer:a.outer,slim:a.slim,pose:'calm',yaw:191,pitch:6,
      cape:id,capeText:a.capeText,capeInk:a.capeInk,capeColor:a.capeColor};

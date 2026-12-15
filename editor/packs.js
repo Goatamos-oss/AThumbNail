@@ -191,6 +191,22 @@ C.shieldTexture=a=>{
  if(!basic||a.shieldPattern==='vanilla'||(!a.shield&&!a.shieldPattern))return basic;
  const key=['shield',a.shield,a.shieldInk,a.shieldPattern,a.shieldText].join('/');
  if(overlaid.has(key))return overlaid.get(key);
+ // Tint only the planks on the unpatterned atlas. Preserve the metal rim,
+ // grain and handle, including custom packs with higher UV resolutions.
+ if(a.shieldPattern==='wood'){
+  const c=C.canvas(basic.width,basic.height),ctx=c.getContext('2d'),rgb=C.rgb(a.shield||'#784529');
+  ctx.drawImage(basic.image,0,0);const pix=ctx.getImageData(0,0,c.width,c.height);
+  const p=pix.data;
+  for(let y=0,j=0;y<c.height;y++)for(let x=0;x<c.width;x++,j+=4){
+   const u=x*64/c.width,v=y*64/c.height;
+   if(u<2||u>=12||v<2||v>=22||!p[j+3])continue;
+   const lum=(p[j]*.28+p[j+1]*.57+p[j+2]*.15)/112;
+   for(let k=0;k<3;k++)p[j+k]=rgb[k]*lum;
+  }
+  ctx.putImageData(pix,0,0);
+  if(overlaid.size>=96)overlaid.clear();
+  const out=C.readPixels(c);overlaid.set(key,out);return out;
+ }
  const motif=['crescent','bars','squares','gem'].includes(a.shieldPattern);
  const letters=a.shieldPattern==='text',size=letters?Math.max(256,basic.width):basic.width;
  const canvas=C.canvas(size),g=canvas.getContext('2d');

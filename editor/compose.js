@@ -707,6 +707,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  if(!solo){
   finishDepth();
+  if(state.duel?.enabled)C.duelHaze(g,state.duel);
   effects(g,state.fx,false,k,anchors);
   if(state.duel?.enabled&&!lineDrawn)C.duelSeam(g,state.duel,k);
   for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){

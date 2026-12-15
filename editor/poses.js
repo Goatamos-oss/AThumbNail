@@ -80,7 +80,7 @@ C.turn=value=>value===360?360:Math.round((((value%360)+360)%360)*1e8)/1e8;
 // A template costume and a brim can hide a replacement skin. Preserve
 // fitted armor and the pose, but expose the new skin's own hat and jacket.
 C.setSkin=(actor,profile)=>{
- if(actor.skin!==profile.skin)Object.assign(actor,{uniform:false,brim:0,capHeight:0});
+ if(actor.skin!==profile.skin)Object.assign(actor,{uniform:false,brim:0,capHeight:0,helmetBand:false,headOverlay:'skin'});
  Object.assign(actor,profile);
 };
 C.handSettings=(data={})=>({auto:true,scale:100,pitch:0,yaw:0,roll:0,x:0,y:0,z:0,glint:false,shine:100,halo:0,depth:100,facet:0,edgeLight:0,gradient:0,endTint:'#ff54af',profileWidth:100,shieldHeight:100,crest:100,tip:0,armWidth:100,twist:0,brightness:100,ownTint:false,tint:'#683cff',...data});
@@ -89,14 +89,14 @@ C.ensureActor=a=>{
  const hand={scale:a.itemScale??100,pitch:a.itemAngle||0};
  a.hands={right:C.handSettings({...hand,...a.hands?.right}),left:C.handSettings({...hand,...a.hands?.left})};
  a.trims=Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,{trim:'inherit',trimColor:'inherit',glint:'inherit',...a.trims?.[k]}]));
- const defaults={headScale:100,eyeLit:false,eyeRow:5,eyeGlow:94,eyeInk:'#7ddfff',uniform:false,uniformColor:'#f1f0f7',brim:0,capHeight:0,brimHeight:4.6,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimInner:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
+ const defaults={headScale:100,eyeLit:false,eyeRow:5,eyeGlow:94,eyeInk:'#7ddfff',uniform:false,uniformColor:'#f1f0f7',brim:0,capHeight:0,brimHeight:4.6,brimDepth:.52,helmetBand:false,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeCurve:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimInner:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
   shieldText:'MC',glintFaces:'all',glintDetail:100,stroke:'#ffffff',strokeOpacity:100,strokeSoft:0,glintColor:'#8651ff',glintAmount:60,glintPhase:20,glintWash:0,trimLight:0,
   exposure:100,faceExposure:100,contrast:100,saturation:100,shadow:100,shadowDrop:0,shadowShift:0,shieldPattern:a.shield?'plain':'vanilla',shieldInk:'#f2eeff'};
  for(const [k,v] of Object.entries(defaults))a[k]??=v;
  return a;
 };
 C.blankActor=(id='hero',name='主角',skin='steve')=>C.ensureActor({
- id,name,skin,slim:C.skinSlim?.(skin)||false,outer:true,pose:'ready',angles:{},yaw:338,pitch:4,roll:0,
+ id,name,skin,slim:C.skinSlim?.(skin)||false,outer:true,headOverlay:'skin',pose:'ready',angles:{},yaw:338,pitch:4,roll:0,
  x:640,y:680,size:540,right:'none',left:'none',itemScale:100,itemAngle:0,
  armor:{helmet:'none',chest:'none',legs:'none',boots:'none'},metal:'#39d9dc',glint:false,
  rim:24,outline:0,visible:true

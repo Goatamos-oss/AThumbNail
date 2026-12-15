@@ -30,67 +30,106 @@ C.reviewTemplate=s=>{
  const light=(i,fields)=>merge(s.fx[i],fields,.55);
  switch(s.ref){
  case 'F056':
-  // 火光越过分割线。右侧人物伸出盾臂，另一只手留在面具下方。
-  Object.assign(a[0],{angles:{body:[2,-5,2],head:[3,-10,-1],ra:[-60,8,-8],la:[-9,6,5],rl:[-22,-7,-5],ll:[14,2,4]},yaw:32,pitch:1,roll:-5,x:163.42,y:959.24,size:810,headScale:102,perspective:37.49,faceExposure:147.46,offsets:{ra:[0.5,0.8,0.45]}});
-  Object.assign(a[0].hands.right,{scale:145,pitch:23,yaw:4,roll:37,shine:102,profileWidth:54,armWidth:100,brightness:141});
-  Object.assign(a[1],{angles:{body:[-5,5,2],head:[1,-13,-1],ra:[-57,7,-2],la:[-52,6,-1],rl:[17,0,-3],ll:[-78,14,12]},yaw:321,pitch:-2,roll:6,x:1258.62,y:962.14,size:815,perspective:36.71,faceExposure:134.39,offsets:{la:[1,2,1],ll:[1.75,1,4.3],ra:[-1,-0.95,-1.6]},shield:'#61241a'});
-  Object.assign(a[1].hands.right,{scale:113,pitch:35,yaw:-5,roll:18,armWidth:100,brightness:115});
-  Object.assign(a[1].hands.left,{scale:90,pitch:78,yaw:-34,roll:-161,x:0.8,z:2,shieldHeight:74,brightness:88});
-  Object.assign(s.labels[0],{x:21,y:-46});
-  Object.assign(s.labels[1],{x:-49,y:-53});
-  Object.assign(s.fx[3],{opacity:72.15});
-  Object.assign(s.duel,{cross:'left',style:'embers',left:'#fa6309',right:'#a71c2b'});
+  // FlameFrags 越过白线，ClownPierce 斜持木盾。两边底部的雾随分界线移动。
+  Object.assign(a[0],{angles:{body:[3.27,-6.86,5.72],head:[-9.07,0.64,-11.23],ra:[-71.31,16.49,-23.21],la:[-13,8,-1],rl:[-46,-10,-16],ll:[23,6,15]},yaw:19.61,pitch:7.26,roll:-3.36,x:209.33,y:847.68,size:714.09,right:'item/iron_sword',rim:36,headScale:114.77,brimDepth:1,perspective:6,lensShift:0.03,rimColor:'#fc9e34',exposure:134,faceExposure:127,contrast:92,saturation:108,offsets:{ra:[0.61,0.25,0.72],head:[0.26,-0.52,0.07],la:[-1,-0.7,-2.2]}});
+  Object.assign(a[0].hands.right,{scale:149.85,pitch:31.96,yaw:13.36,roll:68.07,x:1.24,y:-0.22,z:1.38,shine:157,halo:54,depth:93,facet:-40,edgeLight:56,gradient:99,endTint:'#ffad21',profileWidth:49,tip:117,armWidth:116,twist:30,brightness:132,tint:'#e7b894'});
+  Object.assign(a[0].hands.left,{twist:3});
+  Object.assign(a[1],{angles:{body:[-4.04,5.66,10.54],head:[3.75,-17.04,-8.24],la:[-49.87,25.03,-33.52],ra:[-84.95,-31.68,23.16],ll:[26,0,-20],rl:[-29,0,13]},yaw:331.45,pitch:1.76,roll:7.14,x:1041.78,y:931.43,size:794.24,rim:41,headScale:96.65,perspective:35.35,lensShift:-0.01,rimWidth:4.5,rimColor:'#ffc9cd',exposure:115,faceExposure:108,contrast:103,saturation:103,shieldPattern:'wood',offsets:{la:[-3,0.02,-1.27],ra:[-1.57,1.22,-1.14],head:[-0.31,0.23,-0.24],ll:[-0.3,-0.6,0.12]},shield:'#732425'});
+  Object.assign(a[1].hands.right,{scale:135.94,pitch:70.66,yaw:47.36,roll:67.52,x:-0.32,y:-1.16,z:-0.62,shine:49,halo:22,depth:80,facet:-22,edgeLight:45,gradient:84,endTint:'#fff4d5',tip:38,armWidth:100,twist:-81,brightness:110,tint:'#290d15'});
+  Object.assign(a[1].hands.left,{scale:108.03,pitch:107.76,yaw:-29.62,roll:-203.16,x:-1.4,y:-3.92,z:5.58,profileWidth:81,shieldHeight:101.91,twist:-54,brightness:68});
+  Object.assign(s.labels[0],{x:5,y:-27});
+  Object.assign(s.labels[1],{x:-21,y:-25});
+  Object.assign(s.fx[0],{y:348,width:384,opacity:72});
+  Object.assign(s.fx[1],{x:253,y:387,width:329,opacity:63,angle:12});
+  Object.assign(s.fx[2],{y:705,opacity:67});
+  Object.assign(s.fx[3],{color:'#b91428',x:1039,y:665,width:890,opacity:90});
+  s.fx.push(C.fxLayer('air-02',{x:1076,y:697,width:985,color:'#ed1a3c',opacity:86,angle:0,behind:false}));
+  s.fx.push(C.fxLayer('air-02',{x:232,y:723,width:752,color:'#ff6508',opacity:84,angle:0,behind:false}));
+  Object.assign(s.light,{ambient:89,key:83,vignette:11,contrast:101,bloom:20});
+  Object.assign(s.duel,{cross:'left',style:'embers',left:'#eb5207',right:'#8f2638',haze:86});
   break;
  case 'SH006':
   // 两侧不同高度的斜线和冷暖交界，前臂不遮住脸。
-  Object.assign(a[0],{angles:{head:[-0.5,-26,1],ra:[-57,9,-11],la:[8,0,2],body:[4,-3,-2],rl:[15,0,-13],ll:[-28,-3,4]},yaw:29,pitch:3,x:247.52,y:1002.33,size:860,headScale:100,perspective:36.8,rotation:1.3,offsets:{ra:[-1.35,-1.2,1.85]}});
-  Object.assign(a[0].hands.right,{scale:143,pitch:14,yaw:7,roll:40,shine:94,halo:93.68,profileWidth:52,brightness:106});
-  Object.assign(a[1],{angles:{head:[1,-14,0],ra:[-73,2,-13],la:[-9,6,5],body:[1,3,2],rl:[-24,3,-4],ll:[21,2,10]},yaw:345,pitch:4,x:1012.79,y:1020.76,size:890,headScale:99,perspective:37.36,rotation:-1.3,offsets:{ra:[-1.6,-0.25,2.7]}});
-  Object.assign(a[1].hands.right,{scale:104,pitch:43,yaw:3,roll:46,shine:81,halo:119.48,profileWidth:56,brightness:119});
-  Object.assign(s.labels[0],{x:-28,y:-41});
-  Object.assign(s.fx[2],{opacity:75.35});
-  Object.assign(s.duel,{cross:'left',style:'frost',left:'#b10712',right:'#048bbf'});
+  Object.assign(a[0],{angles:{head:[1.34,-6.33,-1.05],ra:[-42.55,10.97,-22.65],la:[-22.49,3.09,-8.32],body:[5.03,-1.7,1.77],rl:[22,3,-20],ll:[-39,-4,6]},yaw:23.05,pitch:0.09,roll:2.01,x:264.93,y:946.45,size:829.56,rim:66,headScale:100.6,cape:'solid',capeLift:102,capeSwing:-8,capeCurve:98,capeText:'',capeColor:'#1c030d',capeInk:'#b10a19',perspective:31.86,lensShift:-0.31,rotation:1.3,rimColor:'#ff8140',exposure:111,faceExposure:145,contrast:107,saturation:128,offsets:{ra:[-0.42,0.02,1.66],head:[0.25,-0.45,0.11],la:[0.88,3,-0.07]},lowerShade:26});
+  Object.assign(a[0].hands.right,{scale:154.81,pitch:1.28,yaw:15.09,roll:40.98,x:0.03,y:0.64,z:1.58,shine:85,halo:65,depth:99,facet:-24,edgeLight:96,gradient:94,endTint:'#ffd140',profileWidth:46,tip:53,twist:-15,brightness:82,tint:'#784220'});
+  Object.assign(a[0].hands.left,{twist:10.98});
+  Object.assign(a[1],{angles:{head:[19.98,-1.57,1.15],ra:[-41.32,3.68,-9.5],la:[-8.76,-4.38,-2.08],body:[-5.09,-4.13,-0.15],rl:[-26,1,1],ll:[43,0,5]},yaw:347.63,pitch:-1.67,roll:-2.6,x:971.83,y:954.76,size:827.53,left:'item/netherite_sword',rim:54,headScale:102.16,cape:'solid',capeLift:103,capeSwing:-17,capeCurve:98,capeText:'',capeColor:'#301f5b',capeInk:'#738aff',perspective:38.31,lensShift:-1.19,rotation:-1.3,rimColor:'#76dfff',exposure:97,faceExposure:106,saturation:99,offsets:{ra:[-0.23,-0.42,2.9],head:[-0.57,-0.37,-0.09],la:[0.07,-0.41,-0.52]}});
+  Object.assign(a[1].hands.right,{scale:109.14,pitch:41.28,yaw:12.07,roll:51.98,x:-0.71,y:-0.63,z:0,shine:67,halo:46,depth:97,facet:-23,edgeLight:82,gradient:97,endTint:'#9beaff',profileWidth:47,tip:41,twist:-41,brightness:89,tint:'#453284'});
+  Object.assign(a[1].hands.left,{scale:82,pitch:-30.75,yaw:-27.41,roll:150.32,x:0.07,y:-0.3,z:0.44,glint:true,shine:78,halo:3,depth:110,facet:22,profileWidth:53,twist:-10.85,brightness:71,ownTint:true,tint:'#552789'});
+  Object.assign(s.labels[0],{x:-12,y:-38});
+  Object.assign(s.labels[1],{x:2,y:-48});
+  Object.assign(s.fx[2],{x:856,y:482,width:209,opacity:36});
+  Object.assign(s.fx[4],{x:1042,y:615,opacity:34});
+  Object.assign(s.fx[6],{x:876,y:457,width:307});
+  s.fx.push(C.fxLayer('glow-25',{x:572,y:347,width:457,color:'#ff9f29',opacity:73,angle:-19,behind:false}));
+  s.fx.push(C.fxLayer('glow-26',{x:941,y:465,width:405,color:'#7af5ff',opacity:68,angle:8,behind:false}));
+  Object.assign(s.light,{vignette:19,contrast:103,bloom:14});
+  Object.assign(s.duel,{cross:'left',style:'frost',left:'#b10712',right:'#048bbf',center:50.2,haze:31});
   break;
  case 'SH030':
-  // 恢复双方的盾和前后手分工。保留金发与双眼前方的空间。
-  Object.assign(a[0],{angles:{body:[2,-1,-1],head:[-1,-24,1],ra:[-67,0,-1],la:[-32,-12,9]},yaw:31,pitch:2,x:253.06,y:1013.23,size:863,left:'item/shield',headScale:96,perspective:33.78,faceExposure:133.2,shieldPattern:'plain',offsets:{la:[-2,-1,-1.25]},shield:'#2b161f'});
-  Object.assign(a[0].hands.right,{scale:106,pitch:28,yaw:5,roll:43,shine:109,armWidth:98,brightness:139});
-  Object.assign(a[0].hands.left,{auto:false,scale:86,pitch:66,yaw:-84,roll:-145,x:0.18,y:0.3,z:0.25,brightness:43,brace:true});
-  Object.assign(a[1],{angles:{head:[0,19,2],body:[2,4,1],ra:[-21,6,-22],la:[-51,4,13]},yaw:346,pitch:1,roll:1,x:1024.92,y:995.14,size:858,perspective:35.3,rotation:-1.12,faceExposure:133.22,offsets:{ra:[-1,0,0],la:[-0.8,0,0.2]}});
-  Object.assign(a[1].hands.right,{scale:100,pitch:-25,yaw:46,roll:142});
-  Object.assign(a[1].hands.left,{scale:120,pitch:-53,yaw:-3,roll:-68});
-  Object.assign(s.duel,{style:'storm',left:'#e70819',right:'#10408c'});
+  // 保留 conexion 的面部与衣服，切换金发外层。双方都持盾，右侧斧面朝外。
+  Object.assign(a[0],{headOverlay:'sharpnessyt',angles:{body:[11.69,-14.16,3.73],head:[-22.81,4.09,-4.29],ra:[-87.1,0.42,-46.11],la:[-13.76,-4.93,10.01],rl:[13,0,-6],ll:[-24,0,1]},yaw:28.64,pitch:14.22,roll:-2.31,x:236.44,y:922.56,size:868.57,left:'item/shield',rim:95,headScale:87,perspective:45.99,lensShift:0.65,rimColor:'#ffb849',exposure:72,faceExposure:173,saturation:131,shieldPattern:'plain',offsets:{la:[-2.18,-0.75,-1.36],head:[-0.28,-1,0.28],ra:[1.27,0.72,0.52]},shield:'#270d17'});
+  Object.assign(a[0].hands.right,{scale:108.18,pitch:16.47,yaw:-20.21,roll:24.29,x:0.61,y:-0.29,z:1.38,shine:220,halo:81,depth:80,facet:-32,edgeLight:94,gradient:66,endTint:'#fff1d1',profileWidth:49,tip:66,armWidth:98,twist:10,brightness:240,tint:'#ff6744'});
+  Object.assign(a[0].hands.left,{auto:false,scale:78,pitch:47.25,yaw:-100.68,roll:-151.07,x:-0.64,y:1.99,z:-0.66,shieldHeight:105,twist:-29,brightness:31,brace:true});
+  Object.assign(a[1],{angles:{head:[16.92,5.38,4.94],body:[-14.68,-3.19,-4.51],ra:[-3.72,29.45,-3.93],la:[-26.31,9.02,7.85],rl:[-24,3,-9],ll:[38,0,9]},yaw:350.13,pitch:-13.99,roll:1.87,x:975.57,y:926.16,size:829.22,rim:58,headScale:105.54,perspective:49.55,lensShift:-1.21,rotation:-1.12,rimColor:'#93edff',exposure:103,faceExposure:112,offsets:{ra:[0.03,0.82,1.11],la:[-0.1,0.07,-1.64],head:[-0.28,-0.2,0.02]}});
+  Object.assign(a[1].hands.right,{scale:95,pitch:-51.85,yaw:21.77,roll:134,x:-1.03,y:-0.61,z:0.05,shine:86,halo:62,depth:93,facet:23.1,profileWidth:94,twist:-34,brightness:134});
+  Object.assign(a[1].hands.left,{scale:131.5,pitch:-68.64,yaw:-26.83,roll:-40.48,x:-2.48,y:-3.13,z:-0.04,shieldHeight:69.16,twist:8.25,brightness:96});
+  Object.assign(s.labels[0],{x:24,y:-37});
+  Object.assign(s.labels[1],{x:-12,y:-69});
+  Object.assign(s.fx[5],{opacity:10});
+  Object.assign(s.fx[7],{x:667,y:462,width:314,opacity:64});
+  Object.assign(s.fx[11],{opacity:10});
+  Object.assign(s.duel,{style:'storm',left:'#ec242e',right:'#156999',width:26,center:46.4,tint:70,haze:79});
   break;
  case 'T016':
-  // 两人错步走动。让披风延伸至画面外侧，右侧两件道具不重叠。
-  Object.assign(a[0],{pose:'run',angles:{body:[4,-3,1],head:[-3,-10,-1],ra:[-50,9,-14],la:[-14,-16,7],rl:[31,-2,-1],ll:[-38,0,9]},yaw:18,pitch:1,x:312.45,y:996.94,size:867,headScale:100,cape:'number',capeLift:60,capeSwing:41,capeText:'',capeColor:'#461909',perspective:31.24,rotation:-0.47,exposure:121.93,offsets:{ra:[-1.75,0.35,0.4]}});
-  Object.assign(a[0].hands.right,{scale:153,pitch:18,yaw:10,roll:44,profileWidth:60,armWidth:99});
-  Object.assign(a[0].hands.left,{scale:96,pitch:74,yaw:36,roll:2});
-  Object.assign(a[1],{pose:'run',angles:{body:[4,3,-2],head:[-3,12,5],ra:[-21,5,-7],la:[-69,-5,9],rl:[-40,-2,-5],ll:[31,0,4]},yaw:341,x:1032.09,y:994.18,size:884,right:'item/netherite_axe',left:'item/golden_axe',headScale:98,cape:'number',capeLift:66,capeSwing:-42,capeText:'',capeColor:'#2e173e',perspective:30.63,rotation:-2.25,offsets:{la:[1,1.2,1.25]}});
-  Object.assign(a[1].hands.right,{scale:90,pitch:-32,yaw:53,roll:161,brightness:112});
-  Object.assign(a[1].hands.left,{scale:89,pitch:39,yaw:-19,roll:-56,shine:107,halo:0,facet:0,profileWidth:100,tip:0,brightness:126,tint:'#fe8b1e'});
-  Object.assign(s.duel,{cross:'left',style:'nebula',left:'#aa4c06',right:'#58218b'});
+  // 两人错步前进。披风向身后弯曲，右侧双斧分开朝向，苹果留在画内。
+  Object.assign(a[0],{pose:'run',angles:{body:[1,-3,1],head:[3.29,1.49,-4.15],ra:[-43.14,-29.3,-0.86],la:[-9,-1,-3],rl:[32,1,-16],ll:[-43,2,10]},yaw:22.33,pitch:1.63,roll:3.95,x:346.77,y:950.17,size:813.13,rim:23,headScale:106.41,uniform:true,uniformColor:'#fffaff',brim:0.62,capHeight:3.92,brimHeight:4.64,brimDepth:1.1,hatColor:'#ffffff',cape:'solid',capeLift:98,capeSwing:-14,capeCurve:91,capeText:'',capeColor:'#422112',perspective:14.67,lensShift:0.03,rotation:-0.47,rimColor:'#ffd5ab',exposure:84,faceExposure:137,offsets:{ra:[-1.63,1.81,0],head:[0.28,0.14,0.13],la:[0.26,-0.96,0.05]}});
+  Object.assign(a[0].hands.right,{scale:167,pitch:27.72,yaw:78.36,roll:53.05,x:0.54,y:-0.72,z:-0.19,shine:94,halo:26,depth:93,facet:31,gradient:84,endTint:'#cf42f9',profileWidth:60,tip:111,armWidth:95,twist:-3.65,brightness:181,tint:'#531398'});
+  Object.assign(a[0].hands.left,{scale:106,pitch:-156.92,yaw:189.21,roll:-6.53,x:0.7,y:-0.54,z:1.63,depth:113,twist:-11.2,brightness:153});
+  Object.assign(a[1],{pose:'run',angles:{body:[3.05,5.15,0.76],head:[3.7,4.41,0.82],ra:[-52,7,-1],la:[-82,12,4],rl:[-36,2,-21],ll:[45,-3,18]},yaw:342.98,pitch:8.01,roll:0.21,x:1072.27,y:970.46,size:879.96,right:'item/netherite_axe',left:'item/golden_axe',rim:43,headScale:94.99,cape:'solid',capeLift:95,capeSwing:17,capeCurve:87,capeText:'',capeColor:'#39154c',perspective:26.6,lensShift:-0.3,rotation:-2.25,rimColor:'#ffcbfd',exposure:96,faceExposure:128,offsets:{la:[0.05,-0.07,1.23],head:[0.28,-0.53,-0.13],ra:[1.62,-0.93,0.4]}});
+  Object.assign(a[1].hands.right,{scale:83,pitch:-60,yaw:20,roll:136,x:-0.2,y:-1.1,z:-0.42,glint:true,shine:77,depth:125,facet:12.72,twist:4.62,brightness:89,ownTint:true,tint:'#b12a22'});
+  Object.assign(a[1].hands.left,{scale:103,pitch:90,yaw:33,roll:-133,x:-1.26,y:-0.63,z:0.15,shine:94,halo:11,facet:69,profileWidth:100,tip:0,twist:3,brightness:103,tint:'#fe8b1e'});
+  Object.assign(s.fx[1],{x:923,y:434,width:289,opacity:81});
+  Object.assign(s.fx[2],{color:'#e4c9fa',y:92,opacity:71});
+  Object.assign(s.fx[4],{x:30,y:-11,width:360,opacity:97});
+  Object.assign(s.fx[5],{width:309,opacity:27});
+  Object.assign(s.fx[6],{visible:false});
+  Object.assign(s.fx[7],{opacity:62});
+  Object.assign(s.fx[8],{opacity:23});
+  Object.assign(s.light,{contrast:103,bloom:16});
+  Object.assign(s.duel,{cross:'left',style:'nebula',left:'#c16c07',right:'#463268',width:22,center:49.5,angle:-14.4,sparks:45,haze:21});
   break;
  case 'P001':
   // 两侧前臂粗细不一，碰撞点被宽色块盖住。统一头身和手臂，保留交点。
   adjust(0,{headScale:100,perspective:42,size:1100,y:1198},{},{armWidth:99,scale:80,profileWidth:79});
   adjust(1,{headScale:100,perspective:42,pitch:-16.4,y:1199},{},{armWidth:99,scale:78,profileWidth:79});break;
  case 'T005':
-  // 近景伸臂从画面右上引向左下，远景盾面保留完整木纹。
-  Object.assign(a[0],{angles:{body:[21,2,-2.5],head:[-19,-10,0],la:[-6,-6,64],ra:[22,-11,-5],rl:[-35,0,5],ll:[58,0,2]},yaw:227,pitch:4,roll:0,x:1137.94,y:1084.23,size:1087,headScale:100,perspective:85,rotation:0.84,offsets:{la:[3.15,-3.1,-4.8],ra:[-0.4,-0.6,1.35]}});
-  Object.assign(a[0].hands.right,{armWidth:100});
-  Object.assign(a[0].hands.left,{scale:83,x:0.6,y:-0.6,z:1.4,profileWidth:115,armWidth:100});
-  Object.assign(a[1],{angles:{body:[6,-10,1],head:[-5,-14,1],ra:[-18.9,-37.7,-54.7],la:[-30,-22,16],rl:[30,0,-5],ll:[-33,0,1]},yaw:35,pitch:4.5,x:460.41,y:657.26,size:575,headScale:100,perspective:68.7,rotation:-1.26,offsets:{ra:[-0.42,1.1,0.55],la:[-0.62,0.45,0.75]}});
-  Object.assign(a[1].hands.right,{scale:94,pitch:-38,yaw:23,roll:147});
-  Object.assign(a[1].hands.left,{scale:139,pitch:-64,yaw:-46,roll:-14,brightness:112});
+  // 从近处手臂和后脑校准过肩机位，远处的盾与两只手分别定姿。
+  Object.assign(a[0],{angles:{body:[23.63,10.65,-1.09],head:[-18.01,-4.5,1.93],la:[-18.5,-11.15,67.39],ra:[39,-2,14],rl:[-54,-5,10],ll:[42,-3,-8]},yaw:228.58,pitch:9.61,roll:-0.82,x:1225.91,y:1037.92,size:947.61,rim:41,headScale:105,brim:0.59,capHeight:3.59,brimHeight:4.7,brimDepth:1.22,perspective:86,lensShift:9.33,rotation:0.84,rimColor:'#bbf1ff',exposure:109,faceExposure:105,offsets:{la:[5.33,-2.64,-5.1],ra:[-0.78,0.6,3],head:[0.24,0.23,0.26],rl:[0.4,1.9,-2.3]}});
+  Object.assign(a[0].hands.right,{armWidth:100,twist:12});
+  Object.assign(a[0].hands.left,{scale:72,pitch:-144.06,yaw:88.47,roll:-159.66,x:2.22,y:-0.1,z:1.99,shine:146,halo:43,depth:157,facet:13,edgeLight:92,gradient:49,endTint:'#df15fe',profileWidth:138,tip:101,armWidth:125.11,twist:-24.6,brightness:169,tint:'#0497f0'});
+  Object.assign(a[1],{angles:{body:[6.16,-21.96,4.13],head:[-6.97,17.43,-3.67],ra:[-31.91,-16.84,-55.03],la:[-26.91,-20.96,16.19],rl:[30,0,-5],ll:[-33,0,1]},yaw:16.95,pitch:9.04,roll:2.87,x:465.42,y:590.73,size:502.71,rim:51,headScale:107.36,perspective:52.38,lensShift:0.02,rotation:-1.26,rimColor:'#fffcea',exposure:108,faceExposure:102,offsets:{ra:[-0.08,1.43,-1.37],la:[0.68,0.57,0.6],head:[-0.19,0.28,0.05]}});
+  Object.assign(a[1].hands.right,{scale:113.71,pitch:-39.06,yaw:51.96,roll:139.65,x:-0.72,y:-0.65,z:0.58,shine:162,halo:38,depth:144,facet:11,edgeLight:67,gradient:65,endTint:'#ff79fc',profileWidth:107,tip:92,twist:17.31,brightness:175,tint:'#0a4ac0'});
+  Object.assign(a[1].hands.left,{scale:144.06,pitch:-55.43,yaw:-36.33,roll:-19.83,x:2.69,y:-1.21,z:-0.1,shieldHeight:98,twist:1.23,brightness:134});
+  Object.assign(s.fx[0],{x:75,y:96,width:265,opacity:61});
+  Object.assign(s.fx[4],{color:'#b760ff',x:224,y:458,width:346,opacity:37});
+  Object.assign(s.fx[5],{opacity:10});
+  Object.assign(s.fx[6],{opacity:18});
+  Object.assign(s.fx[12],{x:-141,y:-82,width:493,opacity:89});
+  Object.assign(s.fx[13],{x:-174,y:-99,width:520,opacity:71});
+  Object.assign(s.fx[15],{x:-1,y:14,opacity:68});
   break;
  case 'T028':
-  // 前景从肩膀到手腕向右上延伸。空中人物由对侧膝盖带动。
-  Object.assign(a[0],{angles:{ra:[-76,2,1],rl:[-36,0,-6],ll:[33,0,3],head:[-3,-9,1],body:[8,7,-5],la:[8,-6,5]},yaw:119,pitch:-4,roll:1,x:265.16,size:627,headScale:100,perspective:47.12,exposure:89.72,offsets:{ra:[-0.35,0.6,1.4]}});
-  Object.assign(a[0].hands.right,{scale:98,pitch:-2,yaw:-45,roll:-34,y:0,z:1.4});
-  Object.assign(a[1],{angles:{body:[10,3,-6],head:[-2,-2,6],ra:[-98,16,-51],la:[15,11,12],rl:[39,5,7],ll:[-51,5,7]},yaw:321,pitch:-6,x:1024.49,y:536.94,size:479,faceExposure:127.4,offsets:{ra:[-1,1,0.7],ll:[0.15,0.55,0.6]}});
-  Object.assign(a[1].hands.right,{scale:88,pitch:-80,yaw:19,roll:127,x:0,y:0.75,z:1.1});
-  Object.assign(a[1].hands.left,{scale:102,pitch:31,yaw:-8,roll:7});
+  // 脚步交错，近处后腿在前。跳起的人左腿先出、右脚收后，握点留在腕部。
+  Object.assign(a[0],{angles:{ra:[-83.43,-7.62,24.74],rl:[39,-32,0],ll:[-31,-36,-6],head:[-4.85,-7.25,4.32],body:[3.8,19.15,-5.7],la:[43.63,6.11,8.04]},yaw:113.39,pitch:-3.3,roll:0.88,x:281.07,y:711,size:618,rim:39,uniform:true,uniformColor:'#fafbff',brimHeight:4.88,brimDepth:1.18,hatColor:'#d5e4e8',capeLift:33,capeSwing:-3,perspective:75.7,lensShift:12.74,rimColor:'#bcf8ff',exposure:91,contrast:98,offsets:{ra:[1.37,1.02,1.19],head:[-0.01,0.28,-0.68],la:[-0.43,0.8,-2.26]},helmetBand:true});
+  Object.assign(a[0].hands.right,{scale:113.2,pitch:-4.29,yaw:-28.12,roll:-33.54,x:0.09,y:-0.34,z:0.32,shine:94,depth:133,facet:-18,edgeLight:44,profileWidth:86,twist:1,brightness:112});
+  Object.assign(a[0].hands.left,{scale:110.07,pitch:-37.99,yaw:-24.69,roll:79.07,x:0.12,y:-0.92,z:0.78,twist:33.15,brightness:79});
+  Object.assign(a[1],{angles:{body:[1.95,0.85,0.34],head:[9.8,9.66,0.42],ra:[-87.18,4.5,0.59],la:[39.77,-6.44,0.32],rl:[37.24,-2.63,4.19],ll:[-47.76,-1.34,2]},yaw:330.82,pitch:-7.39,roll:1.79,x:1013.28,y:539,size:504.88,rim:52,headScale:102,perspective:59.47,lensShift:-1.45,rimColor:'#d7fcff',faceExposure:116,offsets:{ra:[-1.28,0.2,0.36],ll:[0.15,0.55,0.6],head:[0.16,0.18,-0.15],la:[0.69,0.29,-0.62]}});
+  Object.assign(a[1].hands.right,{scale:85.05,pitch:-41.6,yaw:12.79,roll:101.08,x:-0.31,y:-0.62,z:0.73,depth:103,facet:-16,profileWidth:83,twist:-27.67,brightness:113});
+  Object.assign(a[1].hands.left,{scale:89,pitch:7.54,yaw:-18.92,roll:-4.97,x:0.84,y:-1.45,z:0.87,depth:99,twist:-3.34,brightness:99});
+  Object.assign(s.fx[0],{x:1238,y:46});
+  Object.assign(s.light,{contrast:97,bloom:7});
+  Object.assign(s.background,{brightness:104,blur:1.92,saturation:97});
   break;
  case 'T034':
   // 左边更像直立迈步，右侧跳跃幅度太小，水晶过分端正。加大跨步，倾斜水晶。
@@ -220,9 +259,20 @@ C.reviewTemplate=s=>{
   adjust(0,{headScale:100,yaw:343,pitch:-9,size:715,y:778,roll:5,capHeight:3.5,brim:.36,brimHeight:4.75,hatColor:'#fffdfd'},{head:[-7,11,1],la:[-22,4,12]},{},{scale:100,roll:-53});
   adjust(1,{x:431,rotation:3});adjust(2,{x:864,pitch:-10,headScale:100,rotation:-5,exposure:88},{},{scale:100},{scale:123});adjust(3,{headScale:100,x:209});break;
  case 'T007':
-  // 右下道具占了近四分之一画面，迈步方向不清。收回前景、减弱广角并拉开双腿。
-  adjust(0,{perspective:67,headScale:100,lensShift:6,pitch:-5,x:693,size:606,roll:-10},{la:[-54,-8,71],rl:[-44,0,-5],ll:[39,0,4]},{armWidth:100},{armWidth:100,scale:121,profileWidth:86,brightness:116});
-  adjust(1,{perspective:48});adjust(2,{perspective:55,headScale:100});break;
+  // 保留极限模式红心，近景长矛与右脚前伸，后排倒地者侧身落在草上。
+  Object.assign(a[0],{angles:{ra:[-62,-3,-123],la:[-55.73,-8.78,76],head:[16,0,20],ll:[45,7,9],body:[5.1,4.1,1.7],rl:[-26,-1,-7]},yaw:10,pitch:-6.3,roll:-10.5,x:665.74,y:699.42,size:607.044,rim:58,headScale:109,perspective:85.56,lensShift:7.885,rimColor:'#ffe2c5',exposure:79,shadow:112,offsets:{head:[-0.36,-0.61,0],ra:[-0.47,0,0.23],la:[0.16,0.1,0.92],ll:[0,0.97,0]}});
+  Object.assign(a[0].hands.right,{armWidth:100});
+  Object.assign(a[0].hands.left,{scale:145,pitch:-32,yaw:38.05,roll:-132.07,x:-1.5,y:0.67,z:0.53,shine:82,depth:103,facet:2.12,profileWidth:105,tip:36,armWidth:118,twist:10,brightness:123,tint:'#5c0fb7'});
+  Object.assign(a[1],{angles:{body:[-15,6,-5],head:[-6,-5,11],ra:[3,9,-39],la:[-19,2,34],rl:[-8,-3,5],ll:[12,0,17]},x:430.54,y:561.7,size:354,perspective:56.7,exposure:104,faceExposure:68});
+  Object.assign(a[1].hands.right,{scale:76.97,pitch:16.76,yaw:-21.77,roll:34.28,x:-0.13,y:0.5,z:-0.06,depth:114,facet:21,profileWidth:94,brightness:132});
+  Object.assign(a[2],{angles:{head:[22,-4,-23],ra:[8.31,4.42,-57.5],body:[-17,-12,-2],la:[-63,-4,36],ll:[-92,5,18],rl:[-3,-2,18]},headScale:100,perspective:67.18,exposure:101,faceExposure:127,offsets:{ra:[-1.31,1.38,-0.06]}});
+  Object.assign(a[2].hands.right,{scale:49.6,pitch:84.75,yaw:-60.53,roll:-14.23,x:-0.06,y:-0.83,z:-0.02,facet:12,brightness:134});
+  Object.assign(a[3],{angles:{ra:[-8,0,-145],la:[-1,5,5],body:[-8,-2,-2],head:[-1,2,2],rl:[1,0,-5],ll:[2,0,2]},pitch:11,roll:-3,x:162.34,y:473,size:218,exposure:82});
+  Object.assign(a[3].hands.left,{scale:81});
+  Object.assign(s.fx[4],{x:1149,width:324,opacity:91});
+  Object.assign(s.fx[13],{x:1117,y:383,width:323,opacity:44});
+  Object.assign(s.background,{brightness:102,blur:1});
+  break;
  case 'TB002':
   // 旁观者都只剩头盔和后脑，外圈虚化过重。降低模糊，向上抬头并露出表情。
   adjust(0,{headScale:100,yaw:22,pitch:22,x:586},{ra:[-21,-8,-14]},{scale:90,roll:3});

@@ -266,12 +266,16 @@ A.choices=()=>{
    html+=A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'));
    html+=line(btn('actor-tab','调整盔甲纹饰','box','trim'));
    html+=toggle('隐身 · 只显示装备','a.armorOnly')+toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
-   html+=section('帽檐')+(a.armor.helmet==='none'?slide('伸出宽度','a.brim',0,2.5,.05)+
-    (a.brim?slide('上下位置','a.brimHeight',0,9,.1)+slide('帽冠高度','a.capHeight',0,9,.1)+color('帽子颜色','a.hatColor'):''):note('移除头盔后可以为皮肤加帽檐。'));
+   const helmet=a.armor.helmet!=='none';
+   html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
+   if(helmet?a.helmetBand:a.brim)html+=slide('上下位置','a.brimHeight',0,9,.1)+
+    slide(helmet?'饰带宽度':'帽檐厚度','a.brimDepth',.1,2,.01)+(helmet?'':slide('帽冠高度','a.capHeight',0,9,.1))+
+    color(helmet?'饰带颜色':'帽子颜色','a.hatColor');
    html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
    if(a.cape!=='none'&&!a.elytra){
+    if(a.cape==='solid')html+=color('披风颜色','a.capeColor');
     if(a.cape==='number')html+=textField('数字或字母','a.capeText',2)+color('披风底色','a.capeColor')+color('号码颜色','a.capeInk');
-    html+=slide('披风飘起 (°)','a.capeLift',0,110)+slide('左右摆动 (°)','a.capeSwing',-70,70);
+    html+=slide('披风飘起 (°)','a.capeLift',0,110)+slide('左右摆动 (°)','a.capeSwing',-70,70)+slide('随风弯曲 (%)','a.capeCurve',0,100);
    }
    html+=toggle('鞘翅','a.elytra')+(a.elytra?slide('展开程度 (%)','a.wingSpread',0,100):'');
    html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armors)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
@@ -286,6 +290,10 @@ A.choices=()=>{
    if(a.skin.startsWith('file-'))html+=`<button class="current-skin" data-action="preview-skin" title="预览不带装备的皮肤">${thumb('skinface',a.skin,48,48)}<span class="cut">${esc(a.player||'本机皮肤')}<small>${a.slim?'细手臂':'经典'} · 预览皮肤</small></span>${icon('next')}</button>`;
    if(a.armorOnly)html+=toggle('隐身 · 只显示装备','a.armorOnly')+note('关闭后显示玩家皮肤。');
    html+=toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer');
+   if(a.outer&&!a.armorOnly){
+    html+=select('头部外层','a.headOverlay',{skin:'跟随皮肤',none:'隐藏头部外层',...skinList()},'',a.headOverlay||'skin');
+    if(a.headOverlay&&!['skin','none'].includes(a.headOverlay))html+=note('只借用该皮肤的头发或帽子，脸和衣服仍属于当前角色。');
+   }
    if(C.recentSkins.length){
     html+=section('最近获取 · 仅本机',btn('clear-skins','清空','','','flat'))+
      '<div class="recent-skins">'+C.recentSkins.map((v,i)=>`<button data-action="recent-skin" data-val="${i}" title="套用 ${esc(v.name)}">${thumb('recent-face',i,40,40)}<span class="cut">${esc(v.name)}</span></button>`).join('')+'</div>';
@@ -316,7 +324,7 @@ A.handButtons=a=>[['right','右手'],['left','左手']].map(([k,title])=>{
  return `<button class="slot" data-action="hand" data-val="${k}">${custom?thumb('hand-model',k,68,68):thumb('item',key,68,68)}<small>${title}</small><span class="cut">${esc(name)}</span>${icon('next')}</button>`;
 }).join('');
 const transform=(p,w)=>slide('水平位置',p+'.x',-800,2080)+slide('垂直位置',p+'.y',-900,1700)+slide('大小',p+'.'+w,30,1700);
-const shieldPatterns={vanilla:'Vanilla 原版木盾',plain:'纯色',text:'像素字母',crescent:'弦月',bars:'断纹',squares:'棋格',gem:'方形晶核',circle:'圆形',stripe_center:'竖条',stripe_middle:'横条',rhombus:'菱形',creeper:'苦力怕',cross:'斜十字',skull:'头颅',flower:'花朵',mojang:'徽记',gradient:'渐变',globe:'地球',flow:'涡流',
+const shieldPatterns={vanilla:'Vanilla 原版木盾',wood:'原版木纹调色',plain:'纯色',text:'像素字母',crescent:'弦月',bars:'断纹',squares:'棋格',gem:'方形晶核',circle:'圆形',stripe_center:'竖条',stripe_middle:'横条',rhombus:'菱形',creeper:'苦力怕',cross:'斜十字',skull:'头颅',flower:'花朵',mojang:'徽记',gradient:'渐变',globe:'地球',flow:'涡流',
  border:'边框',bricks:'砖纹',curly_border:'波纹边框',diagonal_left:'左斜分',diagonal_right:'右斜分',
  diagonal_up_left:'左上斜分',diagonal_up_right:'右上斜分',gradient_up:'向上渐变',guster:'旋风',
  half_horizontal:'上半',half_horizontal_bottom:'下半',half_vertical:'左半',half_vertical_right:'右半',
@@ -359,7 +367,7 @@ function handControls(a,side){
       slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
     slide('左右偏移',key+'.x',-12,12,.1)+slide('上下偏移',key+'.y',-12,12,.1)+slide('前后偏移',key+'.z',-12,12,.1)+
-    (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(a.shieldPattern==='plain'?'':color('图案颜色','a.shieldInk'))):''):''),
+    (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(['plain','wood'].includes(a.shieldPattern)?'':color('图案颜色','a.shieldInk'))):''):''),
    !!inHand&&side===A.hand,'box');
 }
 function outlinePanel(a){
@@ -428,7 +436,7 @@ A.objectPanel=()=>{
     select('背景风格','duel.style',C.duelStyles,'burst')+'<div class="duel-colors">'+color('左侧','duel.left')+btn('swap-colors','','swap','','flat','互换两侧颜色')+color('右侧','duel.right')+'</div>'+
     slide('分界位置 (%)','duel.center',20,80)+slide('倾斜角 (°)','duel.angle',-38,38)+
     slide('分隔线宽度','duel.width',0,45)+color('分隔线颜色','duel.line')+
-    slide('背景染色 (%)','duel.tint',0,100)+slide('粒子密度 (%)','duel.sparks',0,100)+
+    slide('背景染色 (%)','duel.tint',0,100)+slide('粒子密度 (%)','duel.sparks',0,100)+slide('底部雾气 (%)','duel.haze',0,100)+
     line(btn('swap-players','交换站位','swap'),btn('duel-reset','重置分屏','undo')):''),
    kind==='bg','split');
   if(kind==='bg')html+=duel;
@@ -504,7 +512,7 @@ A.objectPanel=()=>{
      (d.secondTrim==='none'||d.secondTrim==='inherit'&&d.trim==='none'?'':select('右队材质','g.secondTrimColor',{inherit:'跟随主队',...C.trimColors})):'')+
     toggle('队员隐身 · 只显示装备','g.armorOnly')+select('右手','g.item',gearOptions)+select('左手','g.left',gearOptions)+
     ([d.item,d.left].some(k=>k&&k!=='none'&&k!=='item/shield')?select('持物姿势','g.carry',C.carryOptions,'',d.carry||'auto'):'')+
-    ([d.item,d.left].includes('item/shield')?toggle('横向持盾','g.shieldHorizontal')+select('盾面图案','g.shieldPattern',shieldPatterns)+(d.shieldPattern==='vanilla'?'':color('盾面颜色','g.shield')+(d.shieldPattern==='text'?textField('盾面字母或数字','g.shieldText',3):'')+(d.shieldPattern==='plain'?'':color('图案颜色','g.shieldInk')))+slide('盾面亮度 (%)','g.shieldBrightness',35,190)+slide('盾面转角 (°)','g.shieldTurn',-90,90)+toggle('盾牌附魔','g.shieldGlint'):'')+
+    ([d.item,d.left].includes('item/shield')?toggle('横向持盾','g.shieldHorizontal')+select('盾面图案','g.shieldPattern',shieldPatterns)+(d.shieldPattern==='vanilla'?'':color('盾面颜色','g.shield')+(d.shieldPattern==='text'?textField('盾面字母或数字','g.shieldText',3):'')+(['plain','wood'].includes(d.shieldPattern)?'':color('图案颜色','g.shieldInk')))+slide('盾面亮度 (%)','g.shieldBrightness',35,190)+slide('盾面转角 (°)','g.shieldTurn',-90,90)+toggle('盾牌附魔','g.shieldGlint'):'')+
     slide('朝向差异 (°)','g.variation',0,75)+line(btn('army-random','重新分配皮肤','redo')),A.armyTab!=='shape','box');
   html+=details('透视与远近',note('蓝色十字是消失点，拖动蓝线两端可改变最近和最远一排的位置。')+
     slide('消失点 X','g.x',-360,1640)+slide('消失点 Y','g.y',-1200,700)+slide('最远一排','g.top',0,720)+slide('最近一排','g.bottom',0,950)+

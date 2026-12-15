@@ -59,10 +59,74 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    const view=carry=>C.guardActor({...army,carry}).hands.right;
    expect(view('up').roll!==view('low').roll,'grip is applied');
    for(const patch of [{carry:'bad'},{rankScatter:-1},{secondGlintAmount:999}]){
-    const data=C.serialise(s,true);Object.assign(data.project.army,patch);
+    const data=structuredClone(C.serialise(s,true));Object.assign(data.project.army,patch);
     let accepted=false;try{await C.restore(data);accepted=true}catch{}
     expect(!accepted,'invalid crowd field '+JSON.stringify(patch));
    }
+  }
+  {
+   const s=await scene('F056'),[a,b]=s.actors,d=s.duel;
+   pin(a,'rightTip',669,288,12);pin(b,'rightTip',703,225);pin(b,'left',750,503);
+   const [x,y]=C.planMarks(a).rightTip;
+   expect(d.cross==='left'&&x>C.seamX(d,y)+d.width*.5,'F056 left crosses the white line');
+   expect(b.left==='item/shield'&&b.shieldPattern==='wood','F056 tinted wood grain');
+   const g=C.canvas(204,115).getContext('2d',{willReadFrequently:true});g.scale(204/1280,115/720);
+   const render=d=>{
+    g.clearRect(0,0,1280,720);C.drawDuel(g,d);C.duelHaze(g,d);
+    const pixels=g.getImageData(0,0,204,115).data;
+    return pixels.reduce((a,v)=>(Math.imul(a,31)+v)|0,0);
+   };
+   const seen=new Set();
+   for(const style of Object.keys(C.duelStyles)){
+    const opts={...d,style},hash=render(opts);
+    expect(hash&&hash===render(opts),'repeatable split style '+style);seen.add(hash);
+    expect(render({...opts,paintBackground:false})===0,'retain chosen background '+style);
+   }
+   expect(seen.size===5,'five split styles');
+   expect(render({...d,haze:0})!==render(d),'foreground haze');
+  }
+  {
+   const s=await scene('SH006'),[a,b]=s.actors;
+   pin(a,'rightTip',732,252);pin(b,'rightTip',778,486);
+   expect(s.duel.style==='frost'&&b.left.endsWith('_sword'),'SH006 secondary hand');
+  }
+  {
+   const s=await scene('SH030'),[a,b]=s.actors;
+   expect(a.skin==='conexion'&&a.headOverlay==='sharpnessyt'&&b.skin==='sponker','SH030 keep base skin');
+   expect(s.actors.every(a=>a.left==='item/shield')&&b.right==='item/diamond_axe','SH030 shields');
+   pin(a,'rightTip',560,250);pin(b,'right',792,543);pin(b,'rightTip',629,536);
+  }
+  {
+   const s=await scene('T016'),[a,b]=s.actors;
+   expect(b.left==='item/golden_axe'&&b.right==='item/netherite_axe','T016 both axes');
+   expect(s.actors.every(a=>a.cape==='solid'&&a.capeCurve>60&&a.pose==='run'),'T016 both walking with capes');
+   pin(a,'left',502,632);pin(b,'leftTip',918,487);pin(b,'rightTip',724,651);
+   for(const [where,key,val] of [['duel','haze',121],['actor','capeCurve',130],['actor','brimDepth',-1],['actor','headOverlay','bad-overlay']]){
+    const obj=structuredClone(C.serialise(s,true));
+    (where==='duel'?obj.project.duel:obj.project.actors[0])[key]=val;
+    let accepted=false;try{await C.restore(obj);accepted=true}catch{}
+    expect(!accepted,'invalid field '+key);
+   }
+  }
+  {
+   const s=await scene('T005'),[close,far]=s.actors;
+   expect(close.yaw>180&&far.yaw<90&&close.size>far.size*1.7,'T005 over the shoulder');
+   pin(close,'head',936,29);pin(close,'left',540,592);pin(close,'leftTip',81,416);
+   pin(far,'rightTip',76,63);pin(far,'leftTip',458,218);
+   expect(far.left==='item/shield'&&far.shieldPattern==='vanilla','T005 plain shield');
+  }
+  {
+   const s=await scene('T028'),[a,b]=s.actors;
+   pin(a,'right',507,293);pin(a,'rightTip',633,39);pin(b,'right',842,181);pin(b,'rightTip',743,37);
+   expect(a.helmetBand&&a.angles.rl[0]>0&&a.angles.ll[0]<0&&b.angles.ll[0]<0&&b.angles.rl[0]>0,'T028 stride and band');
+   C.setSkin(a,{skin:'alex',slim:true});
+   expect(!a.helmetBand&&a.headOverlay==='skin'&&!a.uniform,'reset skin accessories');
+  }
+  {
+   const s=await scene('T007'),[f,,,fallen]=s.actors;
+   expect(f.left==='item/netherite_spear'&&fallen.pose==='prone','T007 sprint and fallen player');
+   expect(s.labels.filter(d=>d.id==='hardcore').length===3,'T007 three hardcore hearts');
+   pin(f,'left',999,351);pin(f,'leftTip',1180,460);pin(fallen,'head',274,427);
   }
   return {checked,errors};
  });

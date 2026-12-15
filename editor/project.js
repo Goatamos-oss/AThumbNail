@@ -172,12 +172,14 @@ function validate(s){
   if(a.eyeGlow!=null)check(range(a.eyeGlow,0,200));
   if(a.elytra!=null)check(typeof a.elytra==='boolean');
   if(a.autoShadow!=null)check(typeof a.autoShadow==='boolean');
+  if(a.headOverlay!=null)check(['skin','none'].includes(a.headOverlay)||C.skinStyles.some(d=>d.id===a.headOverlay));
+  if(a.helmetBand!=null)check(typeof a.helmetBand==='boolean');
   if(a.armorOnly!=null)check(typeof a.armorOnly==='boolean');
   if(a.uniform!=null)check(typeof a.uniform==='boolean');
-  if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
+  if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='solid'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
   if(a.capeText!=null)check(typeof a.capeText==='string'&&a.capeText.length<=2);
   for(const col of [a.capeColor,a.capeInk,a.hatColor,a.uniformColor])if(col!=null)check(color(col));
-  limits(a,{headScale:[60,180],brim:[0,2.5],brimHeight:[0,9],capHeight:[0,9],capeLift:[0,110],capeSwing:[-70,70],wingSpread:[0,100],depthBlur:[0,22],trail:[0,100],trailLength:[0,120],trailAngle:[0,360],disperse:[0,100],disperseReach:[0,150],pitch:[-180,180],yaw:[-720,720],roll:[-360,360],rotation:[-360,360],perspective:[0,100],lensShift:[-40,40],
+  limits(a,{headScale:[60,180],brim:[0,2.5],brimHeight:[0,9],brimDepth:[.1,2],capHeight:[0,9],capeLift:[0,110],capeSwing:[-70,70],capeCurve:[0,100],wingSpread:[0,100],depthBlur:[0,22],trail:[0,100],trailLength:[0,120],trailAngle:[0,360],disperse:[0,100],disperseReach:[0,150],pitch:[-180,180],yaw:[-720,720],roll:[-360,360],rotation:[-360,360],perspective:[0,100],lensShift:[-40,40],
    rimWidth:[0,40],rimSoft:[0,100],rimWrap:[0,100],rimInner:[0,100],shadow:[0,180],shadowDrop:[0,720],shadowShift:[-640,640],strokeSoft:[0,64],strokeOpacity:[0,100],exposure:[0,300],faceExposure:[15,200],contrast:[40,190],saturation:[0,300],glintAmount:[0,250],glintDetail:[0,100],glintWash:[0,100],trimLight:[0,100]});
   if(a.hands)for(const side of ['right','left']){
    const h=a.hands[side];check(h&&range(h.scale,20,300)&&['x','y','z'].every(k=>range(h[k],-16,16)));

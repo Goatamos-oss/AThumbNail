@@ -112,7 +112,7 @@ function geometry(a){
   const p=f(A),p1=f(B),p2=f(D),p3=p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
-  if(options.side){
+  if(options.side||options.cloth){
    // Compression across the diagonal makes the basis non-orthogonal.
    // Use the actual plane normal for lighting and backface culling.
    const u=p1.map((x,i)=>x-p[i]),v=p2.map((x,i)=>x-p[i]);
@@ -217,16 +217,29 @@ function geometry(a){
   }
   box(part,mid,sz,tex,...base,{base:true,mirror:flip});
   if(a.outer&&(!legacy||part===head)){
-   box(part,mid,sz,tex,...outer,{pad:part===head?.47:.225});
+   // A shot can use a separate hat or hair layer without changing the
+   // player's face, base skin, arm UV or the account shown in the library.
+   if(part===head&&a.headOverlay==='none')return;
+   const hat=part===head&&a.headOverlay&&a.headOverlay!=='skin'&&C.skinInfo(a.headOverlay);
+   const layer=hat?C.presetSkin(hat.id,hat.slim)||tex:tex;
+   box(part,mid,sz,layer,...outer,{pad:part===head?.47:.225});
   }
  }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
+ if(a.helmetBand&&a.armor.helmet!=='none'){
+  const band=C.swatch(a.hatColor),h=a.brimDepth??.52;
+  // Four thin sides leave both ends open, like a ribbon over the shell.
+  for(const side of [-1,1]){
+   box(head,[side*4.81,a.brimHeight,0],[.06,h,9.68],band,0,0,{repeat:true});
+   box(head,[0,a.brimHeight,side*4.81],[9.56,h,.06],band,0,0,{repeat:true});
+  }
+ }
  if(!a.armorOnly&&a.brim>0&&a.armor.helmet==='none'){
   const w=9+2*a.brim;
   const hat=C.swatch(a.hatColor);
   if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
-  box(head,[0,a.brimHeight,0],[w,.52,w],hat,0,0,{repeat:true});
+  box(head,[0,a.brimHeight,0],[w,a.brimDepth??.52,w],hat,0,0,{repeat:true});
  }
  skinBox(rightArm,[0,-4,0],[arm,12,4],[40,16],[40,32]);
  skinBox(leftArm,[0,-4,0],[arm,12,4],legacy?[40,16]:[32,48],[48,48],legacy);
@@ -264,7 +277,31 @@ function geometry(a){
    const mount=a.armor.chest==='none'?-2.38:-2.85;
    const cape=part(body,[0,11.78,mount],[a.capeLift,0,a.capeSwing]);
    const tiles={back:[1,1,10,16],front:[12,1,10,16],top:[1,0,10,1],bottom:[11,0,10,1],right:[11,1,1,16],left:[0,1,1,16]};
-   box(cape,[0,-8,-.5],[10,16,1],cloth,0,0,{tiles});
+   if(!a.capeCurve)box(cape,[0,-8,-.5],[10,16,1],cloth,0,0,{tiles});
+   else{
+    // Build one continuous cloth in body space. Every row is one atlas texel
+    // long, and the two sides share their seam vertices from collar to hem.
+    const wave=a.capeCurve/100,angle=-a.capeSwing*.72;
+    let top=[0,11.78,mount-.16];
+    for(let row=0;row<16;row++){
+     const t=(row+.5)/16;
+     const bend=a.capeLift+wave*(-51*Math.cos(t*Math.PI)+7*Math.sin(2*Math.PI*t));
+     const wind=fn(clamp(bend,5,146),angle,0)([0,-1,0]);
+     const flat=fn(a.capeLift,0,a.capeSwing)([0,-1,0]);
+     const dir=flat.map((v,i)=>v+(wind[i]-v)*wave);
+     const step=dir.map(v=>v/(Math.hypot(...dir)||1));
+     const frame=([x,y,z])=>body(add(top,add(step.map(v=>-y*v),[x,-z*.51*wave,z*(1-.82*wave)])));
+     const strip=(key,A,B,D,n)=>addFace(frame,A,B,D,cloth,
+      [tiles[key][0],1+row,tiles[key][2],1],n,{name:key,cloth:true});
+     strip('front',[-5,0,0],[5,0,0],[-5,-1,0],[0,0,1]);
+     strip('back',[5,0,-1],[-5,0,-1],[5,-1,-1],[0,0,-1]);
+     strip('left',[5,0,0],[5,0,-1],[5,-1,0],[1,0,0]);
+     strip('right',[-5,0,-1],[-5,0,0],[-5,-1,-1],[-1,0,0]);
+     if(row===0)addFace(frame,[-5,0,-1],[5,0,-1],[-5,0,0],cloth,tiles.top,[0,1,0],{name:'top',cloth:true});
+     if(row===15)addFace(frame,[-5,-1,0],[5,-1,0],[-5,-1,-1],cloth,tiles.bottom,[0,-1,0],{name:'bottom',cloth:true});
+     top=add(top,step);
+    }
+   }
   }
  }
  if(a.elytra){
