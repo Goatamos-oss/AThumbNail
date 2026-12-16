@@ -3,7 +3,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('');
  await p.click('[data-action="begin-3d"]');await p.click('[data-action="choose-world"][data-val="orchard"]');
  await p.waitForFunction(()=>{window.f=A.space;return f?.stands.length&&f?.frame?.cam.distance<10&&f.presented===f.seq});
- await p.click('#stand-flip');
+ await p.click('#lens [data-section=orientation] summary');await p.click('#stand-flip');
  const original=await p.evaluate(()=>[JSON.stringify(f.stands),JSON.stringify(f.opt),A.s.name]);
  // The renderer has actually started when we cancel. Slow and fast systems
  // get the same test by issuing the cancel synchronously in the same task.

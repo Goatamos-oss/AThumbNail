@@ -43,10 +43,12 @@ A.particlePanel=(a,d=null)=>{
   return option(title,k,{'':k==='particleTo'?'手动长度':inWorld?'独立放置':'自由摆放',...choices});
  };
  const sequence=seq.length<2?'':`<div class="particle-sheet">
-  ${option('贴图帧','particleTile',{0:'自动 · 跟随时间',...Object.fromEntries(seq.map((_,i)=>[i+1,'第 '+(i+1)+' 帧 / '+seq.length]))})}
-  <div class="tile-strip scroll" aria-label="选中贴图帧">${seq.map((tile,i)=>{
-   const uri=C.texSrc('particle/'+tile)||'';
-   return `<button type="button" data-particle-tile="${i+1}" title="第 ${i+1} 帧 · ${esc(tile)}" aria-pressed="${a.particleTile===i+1}">${uri?' <img alt="" src="'+esc(uri)+'">':''}<small>${i+1}</small></button>`
+  <input type="hidden" ${attr('particleTile')} value="${a.particleTile}">
+  <div class="sheet-title"><span>贴图帧 · ${a.particleTile?'第 '+a.particleTile+' 帧':seq.length+' 帧'}</span>
+   <button type="button" data-particle-auto aria-pressed="${!a.particleTile}" title="跟随画面帧自动切换贴图">自动</button></div>
+  <div class="tile-strip scroll" style="--cols:${Math.min(seq.length,8)}" role="group" aria-label="选中贴图帧">${seq.map((tile,i)=>{
+   const uri=C.particleTilePreview(a,i+1);
+   return `<button type="button" data-particle-tile="${i+1}" aria-label="贴图第 ${i+1} 帧" title="第 ${i+1} 帧 · ${esc(tile)}" aria-pressed="${a.particleTile===i+1}">${uri?' <img alt="" src="'+esc(uri)+'">':''}<small>${i+1}</small></button>`
   }).join('')}</div></div>`;
  const scene=field('path','发射位置与目标',pos('particleFrom','跟随对象')+
   (a.particleFrom?option('发射部位','particleAnchor',C.fxPoints):'')+
@@ -54,17 +56,22 @@ A.particlePanel=(a,d=null)=>{
   (inWorld&&a.particleShape==='ray'&&a.particleTo?option('近距离间隔','particleFit',{auto:'自动减少重叠',fixed:'按指定数量'}):'')+
   A.note(line?'绑定后，轨迹会随两个对象移动。取消绑定可恢复手动摆放。':'想连到另一个对象？将分布改成射线或轨迹。'),'move');
  const single=a.particleShape==='single';
+ const shading=option('着色','particleTone',C.particleTones)+
+  (a.particleTone==='custom'?col('起始颜色','particleColor')+col('结束颜色','particleEnd'):
+   a.particleTone==='raw'?'':id==='note'?slide('音高','particleNote'):
+   id==='dust_color_transition'?col('起始颜色','particleColor')+col('结束颜色','particleEnd'):
+   C.particleParamColor(id)?col('基础色','particleColor'):'');
  const look=field('style','分布与颜色',
   option('分布','particleShape',C.particleShapes)+
   (C.debrisSources[id]?option('取样贴图','particleBlock',Object.fromEntries(C.particleAssets.filter(k=>C.tex(k)).map(k=>[k,C.resourceName(k)]))):'')+
   (single?'':slide('数量','particleCount'))+(single&&!inWorld?A.range('颗粒宽度','o.width',10,2100,a.width):slide('颗粒大小','particleSize',.01))+
   (single?'':slide('扩散范围','particleSpread',.05))+
   (line&&!a.particleTo?slide('轨迹长度','particleLength',.1):'')+
-  slide('发光 (%)','particleGlow')+col('起始颜色','particleColor')+col('结束颜色','particleEnd')+
+  slide('发光 (%)','particleGlow')+
   (!single?slide('随机种子','particleSeed')+A.note('固定种子，预览与导出使用同一组位置。'):''),'sun');
  return (!C.particleReady(id)?A.note('当前版本缺少该粒子，请切换到 Vanilla 26.3。'):'')+
   field('time','动画与定格',slide('画面帧','particleFrame',1,a.particleDuration)+
-   A.frameStrip('particleFrame',1,a.particleDuration,a.particleRate)+sequence+
+   A.frameStrip('particleFrame',1,a.particleDuration,a.particleRate)+shading+sequence+
    A.note('播放用于预览，点「定格」保留当前帧。')+
    `<span class="particle-ref" title="${particleGroup} · ${esc(C.particleCategory(a))}">minecraft:${id}</span>`,'clock')+
   look+scene+field('motion','运动与时长',slide('总帧数','particleDuration')+slide('帧率 (FPS)','particleRate')+
@@ -85,12 +92,17 @@ A.addAttachedParticle=id=>{
  if(d)d.staging.attachParticle(layer);else A.addLabel(layer);
 };
 document.addEventListener('click',e=>{
- const button=e.target.closest('[data-particle-tile]');if(!button)return;
- const sheet=button.closest('.particle-sheet'),select=sheet.querySelector('select');
- const next=button.dataset.particleTile,offset=sheet.querySelector('.tile-strip').scrollLeft;
+ const button=e.target.closest('[data-particle-tile],[data-particle-auto]');if(!button)return;
+ const sheet=button.closest('.particle-sheet'),select=sheet.querySelector('input');
+ const next=button.dataset.particleTile||'0',offset=sheet.querySelector('.tile-strip').scrollTop;
  select.value=select.value===next?'0':next;
  select.dispatchEvent(new Event('change',{bubbles:true}));
  const strip=(A.space?A.$('lens'):A.$('properties')).querySelector('.tile-strip');
- if(strip)strip.scrollLeft=offset;
+ if(strip){
+  strip.scrollTop=offset;
+  const input=strip.closest('.particle-sheet').querySelector('input');
+  const selector=input.value==='0'?'[data-particle-auto]':'[data-particle-tile="'+input.value+'"]';
+  strip.closest('.particle-sheet').querySelector(selector)?.focus({preventScroll:true});
+ }
 });
 })();

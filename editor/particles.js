@@ -14,14 +14,14 @@ const randomTiles=/(_leaves$|^enchant$|^sneeze$|^splash$|^rain$|^fishing$|^snowf
 const defaultTiles={geyser:'geyser_base',noxious_gas_cloud:'noxious_gas'};
 // Bound deserialization as well as the sliders. A document cannot request
 // unrestricted geometry, read an arbitrary atlas path or install an emitter.
-C.particleLimits={particleCount:[1,128],particleSeed:[0,9999],particleSize:[.03,8],particleSpread:[0,16],
+C.particleLimits={particleCount:[1,128],particleNote:[0,24],particleSeed:[0,9999],particleSize:[.03,8],particleSpread:[0,16],
  particleLength:[.1,64],particleLift:[-16,16],particleFrame:[1,240],particleDuration:[1,240],particleRate:[1,60],
  particleTile:[0,128],particleSpin:[-720,720],particleStagger:[0,100],particleGlow:[0,100],particlePath:[-24,24],
  particleGravity:[-16,16],particleFade:[0,100],modelYaw:[-360,360],modelPitch:[-180,180],modelRoll:[-360,360]};
-const integers=new Set(['particleCount','particleSeed','particleFrame','particleDuration','particleRate','particleTile']);
+const integers=new Set(['particleNote','particleCount','particleSeed','particleFrame','particleDuration','particleRate','particleTile']);
 C.particleValid=d=>C.isParticle(d)&&Object.hasOwn(C.particleShapes,d.particleShape)&&
  Object.entries(C.particleLimits).every(([k,[lo,hi]])=>Number.isFinite(d[k])&&d[k]>=lo&&d[k]<=hi&&(!integers.has(k)||Number.isInteger(d[k])))&&
- d.particleFrame<=d.particleDuration&&['auto','fixed'].includes(d.particleFit)&&[d.particleColor,d.particleEnd].every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x))&&
+ Object.hasOwn(C.particleTones,d.particleTone)&&d.particleFrame<=d.particleDuration&&['auto','fixed'].includes(d.particleFit)&&[d.particleColor,d.particleEnd].every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x))&&
  [d.particleFrom,d.particleTo].every(x=>typeof x==='string'&&/^[\w.-]{0,100}$/.test(x))&&
  [d.particleAnchor,d.particleGoal].every(k=>Object.hasOwn(C.fxPoints,k))&&!d.particleVector&&
  (d.particleBlock===''||C.particleAssets.includes(d.particleBlock))&&
@@ -54,9 +54,8 @@ function sample(id,d,m){
  if(!d.particleTile&&defaultTiles[id]&&m.y<.22)key='particle/'+C.particleFrames(defaultTiles[id])[0];
  if(id==='elder_guardian')key='ghost';
  const fragment=source&&id!=='block_marker'?Math.floor(m.noise*31)+1:0;
- const tint=d.particleColor===d.particleEnd?d.particleColor:
-  C.mix(d.particleColor,d.particleEnd,Math.round((id==='totem_of_undying'?m.noise:m.age)*16)/16);
- const alpha=Math.round(m.alpha*24)/24;
+ const tint=C.particleShade(id,d,m);
+ const alpha=Math.round(m.alpha*C.particleShadeAlpha(id,d,m)*24)/24;
  const cacheKey=[key,fragment,tint,d.particleGlow,alpha].join('|');
  if(tiles.has(cacheKey))return tiles.get(cacheKey);
  let raw;
@@ -93,6 +92,13 @@ function sample(id,d,m){
  tiles.set(cacheKey,tile);
  return tile;
 }
+C.particleTilePreview=(d,k)=>{
+ reset();
+ const m={age:(k-1)/Math.max(1,C.particleFrames(C.particleKey(d)).length-1),noise:.58,alpha:1,y:1};
+ const tile=sample(C.particleKey(d),{...d,particleGlow:0,particleTile:k},m);
+ if(!tile)return '';
+ return tile.url??=tile.image.toDataURL();
+};
 // The fixed seed is independent of the chosen frame, layer order and scale.
 // Motion is a pure function of the tick, so scrubbing back is lossless.
 C.moteLayout=d=>{
@@ -193,7 +199,7 @@ function aperture(d){
 C.particleImage=(d,width)=>{
  reset();
  const box=aperture(d),scale=Math.min(clamp(Math.ceil(width),36,3200)/box.w,3200/box.h,Math.sqrt(5000000/(box.w*box.h)));
- const key=JSON.stringify([Math.round(scale*box.w),Math.round(scale*box.h),d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleColor,d.particleEnd,d.particleShape,d.particleBlock]);
+ const key=JSON.stringify([Math.round(scale*box.w),Math.round(scale*box.h),d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleShape,d.particleFit,d.particleBlock]);
  if(sheets.has(key))return sheets.get(key);
  const out=C.canvas(box.w*scale,box.h*scale),g=out.getContext('2d');g.imageSmoothingEnabled=false;
  for(const m of C.moteLayout(d).sort((a,b)=>a.z-b.z)){

@@ -515,7 +515,7 @@ C.setupStaging=(d,restore,opts)=>{
  };
  function changeSelection(key,keys=key?[key]:[],tool=''){
   closeTeams();
-  if(key!==id){expanded.clear();const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
+  if(key!==id){expanded.clear();d.particleFolds={};const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
   mode=tool||(id&&!stand()?'place':'select');view.style.cursor='';
   controls();showTrack();status(hint());
@@ -831,6 +831,28 @@ C.setupStaging=(d,restore,opts)=>{
  function group(key,name,content){
   return `<details class="stage-group" data-section="${key}" ${expanded.has(key)?'open':''}><summary>${name}</summary>${content}</details>`;
  }
+ function objectBar(a,p,options){
+  // The outliner already selects placed subjects. Keep the picker available
+  // for waiting subjects, other dimensions and a collapsed outliner.
+  const ready=p&&options.every(x=>stand(getID(x))?.dim===C.sceneDimension(d.data));
+  const button=(key,glyph,name)=>`<button type="button" id="stand-${key}" title="${name}" aria-label="${name}">${A.icon(glyph)}</button>`;
+  const names=options.map(x=>`<option value="${esc(getID(x))}" ${id===getID(x)?'selected':''}>${esc(title(x))}${stand(getID(x))?'':' · 待放置'}</option>`);
+  const detach=d.newIDs.includes(id);
+  const key=a?C.sceneTitle(d,a):'';
+  return `<div class="stand-object${ready?' all-placed':''}">
+   ${ready?`<strong class="cut" title="${esc(key)}">${esc(key)}</strong>`:''}
+   <select id="stand-person" aria-label="布景对象" title="切换布景对象">${id?'':'<option value="">选择对象</option>'}${names.join('')}</select>
+   ${a?.uid?'':button('new','plus','新增玩家')}
+   ${a?button('copy','copy','复制放置'):''}
+   ${a&&(p||detach)?button('detach',detach?'trash':'undo',detach?'从场景移除':'移回 2D 画布'):''}
+  </div>`;
+ }
+ function framing(){
+  return group('framing','快速构图',
+   '<div class="stage-compose"><button id="stand-third" title="主体居左，右侧留白">靠左</button><button id="stand-frame" title="将主体居中">居中</button><button id="stand-right" title="主体居右，左侧留白">靠右</button></div>'+
+   '<div class="line stage-shots"><button id="stand-full">全身</button><button id="stand-medium">半身</button><button id="stand-close">特写</button></div>'+
+   (prior?'<button id="stand-back" class="wide" title="返回选构图前的机位">还原机位</button>':''));
+ }
  function grip(a,maker){
   if(!a||a.uid)return '';
   return ['right','left'].map(side=>{
@@ -919,6 +941,8 @@ C.setupStaging=(d,restore,opts)=>{
   show(maker){
    if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;
+   const particle=C.isParticle(a),character=a&&(!mob||Object.hasOwn(C.mobs,a.id));
+   const facing=character?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':'';
    if(selection.length>1){
     $('lens').innerHTML='<section class="stand-pane"><div class="stand-title"><b>已选择 '+selection.length+' 个对象</b></div>'+
      A.line('<button id="stand-copy">复制</button>','<button id="stand-duplicate">创建副本</button>')+
@@ -930,17 +954,14 @@ C.setupStaging=(d,restore,opts)=>{
     last='';paint();return;
    }
    $('lens').innerHTML=`<section class="stand-pane">
-    <div class="stand-title"><b>${mode==='pose'?'调整动作':mode==='place'?'选择落点':'场景对象'}</b><small>${d.stands.length} 个已定位</small></div>
-    <label>当前对象<select id="stand-person" aria-label="布景对象">${id?'':'<option value="">未选择</option>'}${options.map(a=>`<option value="${esc(getID(a))}" ${id===getID(a)?'selected':''}>${esc(title(a))}${stand(getID(a))?' · 已放置':''}</option>`).join('')||'<option>点地面添加人物</option>'}</select></label>
-    <div class="line"><button id="stand-new">${A.icon('plus')} 新增玩家</button>${a?'<button id="stand-copy" title="再放置一个同款对象">复制放置</button>':''}</div>
+    ${objectBar(a,p,options)}
     <div id="stand-point"></div>
     ${outfit(a)}
-    ${p?'<div class="stage-compose"><span>构图</span><button id="stand-third" title="主体居左，右侧留白">靠左</button><button id="stand-frame" title="将主体居中">居中</button><button id="stand-right" title="主体居右，左侧留白">靠右</button></div>'+
-      '<div class="line stage-shots"><button id="stand-full">全身</button><button id="stand-medium">半身</button><button id="stand-close">特写</button>'+(prior?'<button id="stand-back" title="返回选构图前的机位">还原</button>':'')+'</div>':''}
-    ${p?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':''}
     ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.poses),a.pose)+
      '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>':''}
-    ${p?group('orientation','朝向与倾斜',
+    ${particle?styling(a,maker):''}
+    ${p&&character?framing():''}
+    ${p&&!(particle&&a.particleTo)?group('orientation',particle?'发射方向':'朝向与倾斜',facing+
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
       (mob&&Object.hasOwn(C.mobs,a.id)?Object.entries(C.creatureDials).map(([k,[title,lo,hi]])=>maker(title,'stand-mob-'+k,lo,hi,a[k]||0)).join(''):
@@ -956,7 +977,7 @@ C.setupStaging=(d,restore,opts)=>{
       A.frameStrip('deathFrame',1,20)+choice('死亡泛红','deathRed',{yes:'开启',no:'关闭'},a.deathRed===false?'no':'yes')+
       (a.deathRed===false?'':choice('盔甲','deathArmor',{no:'保持原色',yes:'同步泛红'},a.deathArmor?'yes':'no')+(!a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42):''))+
       (p?A.btn('attached-particle','添加死亡白烟','sun','poof','wide'):''):'')):''}
-    ${a&&!mob?group('appearance','皮肤与盔甲',styling(a,maker)):styling(a,maker)}
+    ${particle?'':a&&!mob?group('appearance','皮肤与盔甲',styling(a,maker)):styling(a,maker)}
     ${p?grip(a,maker)+group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
@@ -965,7 +986,6 @@ C.setupStaging=(d,restore,opts)=>{
        ['right','left'].map(side=>maker((side==='right'?'右':'左')+'臂粗细 (%)','stand-width-'+side,70,160,a.hands[side].armWidth??100)+
         maker((side==='right'?'右':'左')+'臂扭转 (°)','stand-twist-'+side,-90,90,a.hands[side].twist||0)).join('')+
        '<button id="stand-normal" class="wide">恢复标准比例</button>')):''}
-    ${a&&(p||d.newIDs.includes(id))?'<button class="wide" id="stand-detach">'+(d.newIDs.includes(id)?'从场景移除':'移回 2D 画布')+'</button>':''}
     <p class="caption">${p?.on?'已站在方块上。拖动到地面可分开。':''}${hint()}</p>
    </section>`;
    for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{

@@ -647,7 +647,7 @@ A.stopFinder=(keepSpace=false)=>{
  if(keepSpace){finder?.nav?.release();return}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
+ const f=finder;f.outliner?.close();A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
  clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
  finder=null;f.seq++;f.photos++;
  f.preview?.stop();f.motionCast?.reset();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();

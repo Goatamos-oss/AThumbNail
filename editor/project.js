@@ -344,6 +344,11 @@ function validate(s){
 C.restore=async data=>{
  check(['athumbnail','cutecube-cover'].includes(data?.format)&&data.version===1&&data.project,'请选择 AThumbNail 工程文件 .athumb');
  const s=structuredClone(data.project);
+ // Early particle drafts stored a manual tint only. Leave all modified palettes intact.
+ if(Array.isArray(s.labels))for(const l of s.labels)if(l&&C.isParticle(l)){
+  if(l.particleTone===undefined)l.particleTone=l.particleColor==='#ffffff'&&l.particleEnd==='#ffffff'?'vanilla':'custom';
+  if(l.particleNote===undefined)l.particleNote=6;
+ }
  validate(s);
  // Retired procedural scenes still carry the original full-size raster.
  // Keep it as a normal background without offering an invalid camera.

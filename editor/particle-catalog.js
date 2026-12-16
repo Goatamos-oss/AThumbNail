@@ -156,7 +156,8 @@ C.particleAssets=[...new Set([...Object.values(source),
 C.particleFrames=(id,custom=C.pack?.custom)=>custom?.particleFrames?.[id]||custom?.particleFrames?.[emit[id]]||frames[emit[id]||id]||[];
 C.debrisSources=source;
 const hues={
- dust:'#ff1506',dust_color_transition:'#42fcff',damage_indicator:'#ffffff',ash:'#292932',white_ash:'#c4c3bb',
+ crit:'#c3baaf',enchanted_hit:'#3b95af',
+ dust:'#ff0000',dust_color_transition:'#42fcff',damage_indicator:'#ffffff',ash:'#292932',white_ash:'#c4c3bb',
  cloud:'#f6f5ef',smoke:'#494448',large_smoke:'#323136',white_smoke:'#efeee4',dust_plume:'#c8ad8b',falling_dust:'#e2d4a7',
  happy_villager:'#35ff39',composter:'#62ff62',sneeze:'#97df52',splash:'#78adff',rain:'#82adff',dolphin:'#7daadf',
  totem_of_undying:'#70ff38',portal:'#ad46fc',reverse_portal:'#b143ff',dragon_breath:'#e31aef',witch:'#b222f2',glow:'#47e9b4',
@@ -201,7 +202,7 @@ C.particleDefaults=id=>{
  if(/sonic|flame|soul|sculk|spark|totem|dragon|glow|lava|firework|flash|end_rod|firefly|trail|portal/.test(id))glow=30;
  // Choose a legible still without shortening the sheet. Several 4-tick
  // animations contain >4 tiles. The tile selector still exposes every one.
- const lifetimes={heart:16,note:6,sweep_attack:4,bubble_pop:4,elder_guardian:30,shriek:30,geyser:20,
+ const lifetimes={crit:7,enchanted_hit:7,heart:16,note:6,sweep_attack:4,bubble_pop:4,elder_guardian:30,shriek:30,geyser:20,
   noxious_gas_cloud:20,explosion_emitter:8,sonic_boom:16};
  if(lifetimes[id]){duration=lifetimes[id];frame=Math.max(1,Math.ceil(duration*.4))}
  if(id==='sonic_boom'){frame=10;size=1.5;spread=0;glow=42}
@@ -225,7 +226,8 @@ C.particleDefaults=id=>{
  return {width:['ray','stream'].includes(shape)?600:multi?380:172,modelYaw:0,modelPitch:0,modelRoll:0,
   particleShape:shape,particleFit:id==='sonic_boom'?'auto':'fixed',particleCount:count,particleSeed:47,particleSize:size,particleSpread:spread,particleLength:6,particleLift:0,
   particleFrame:frame,particleDuration:duration,particleRate:20,particleTile:0,particleSpin:0,particleStagger:id==='sonic_boom'?22:multi?65:0,particleGlow:glow,
-  particleColor:color(id),particleEnd:id==='totem_of_undying'?'#ffe843':id==='dust_color_transition'?'#f00cff':color(id),
+  particleTone:'vanilla',particleNote:6,
+  particleColor:color(id),particleEnd:id==='crit'?'#c3925d':id==='enchanted_hit'?'#3b755d':id==='totem_of_undying'?'#ffe843':id==='dust_color_transition'?'#f00cff':color(id),
   particleBlock:source[id]||'',particleFrom:'',particleTo:'',particleAnchor:'center',particleGoal:'center',particlePath:0,particleGravity:0,particleFade:0};
 };
 })();

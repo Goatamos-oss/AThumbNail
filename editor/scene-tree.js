@@ -29,7 +29,7 @@ A.mountOutliner=(d,controls)=>{
   add=root.querySelector('.tree-add'),edit=root.querySelector('.tree-edit'),bar=root.querySelector('.tree-buttons'),
   toggle=root.querySelector('[data-tree-action=toggle]');
  const fold=new Set(['shots']);
- let expanded=true,batch=[],marker='',groups=[],last='';
+ let expanded=true,batch=[],marker='',groups=[],last='',manage=false;
  try{expanded=localStorage.getItem(packKey)!=='closed'}catch{}
  const status=t=>$('find-status').textContent=t;
  const dim=()=>C.sceneDimension(d.data);
@@ -85,10 +85,10 @@ A.mountOutliner=(d,controls)=>{
   const entries=rows(),keys=new Set(entries.map(o=>o.key)); // current dimension only
   const selection=current().filter(k=>keys.has(k)),sel=selection.join('|');
   const switching=sel!==marker;
-  if(switching){batch=[];marker=sel;edit.hidden=true}
+  if(switching){batch=[];marker=sel;edit.hidden=true;manage=false}
   batch=batch.filter(k=>keys.has(k));
   for(const k of d.solo)if(!keys.has(k))d.solo.delete(k);
-  pane.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));
+  pane.hidden=!expanded;root.classList.toggle('expanded',expanded);toggle.setAttribute('aria-expanded',String(expanded));
   const selected=batch.length?batch:selection;
   const chosen=entries.filter(o=>selected.includes(o.key));
   root.querySelector('header small').textContent=d.solo.size?'隔离 '+d.solo.size:entries.length+' 项';
@@ -112,22 +112,31 @@ A.mountOutliner=(d,controls)=>{
   scroll.innerHTML=heading+camerasHTML(q)+[...list].map(([k,g])=>section(g.label,k,g.items.map(x=>rowHTML(x,selected.includes(x.key))).join(''),g.items.map(x=>x.key))).join('')+
    (q&&!list.size?'<small>没有匹配的场景对象</small>':'');
   scroll.scrollTop=top;
-  if(switching&&selection.length){
-   const focused=[...scroll.querySelectorAll('[data-tree-id]')].find(n=>n.dataset.treeId===selection.at(-1));
-   if(focused?.offsetHeight){
-    const box=scroll.getBoundingClientRect(),item=focused.getBoundingClientRect();
-    if(item.top<box.top+30)scroll.scrollTop-=box.top+30-item.top;
-    else if(item.bottom>box.bottom)scroll.scrollTop+=item.bottom-box.bottom+3;
-   }
-  }
+  if(switching&&selection.length)reveal();
   for(const n of scroll.querySelectorAll('details'))n.ontoggle=()=>{if(!filter.value&&n.isConnected)fold[n.open?'delete':'add'](n.dataset.branch)};
   const one=selected.length===1;
-  bar.innerHTML=(selected.length?button('solo','单独显示 · 仅影响布景','单显',same(selected,[...d.solo]))+
-   button('keep','始终渲染 · 保留墙体遮挡','常显',chosen.every(x=>checked(x,'keep')))+
-   button('group','新建分组或移入现有分组','分组')+(one?small('rename','重命名','pen'):`<small>${selected.length} 项</small>`)+
-   small('locate','定位对象 (F)','focus'):'')+(d.solo.size?button('unsolo','退出单独显示','全部显示'):'');
+  bar.innerHTML=(selected.length?
+   button('locate','定位对象 (F)',icon('focus')+'定位')+
+   (d.solo.size?button('unsolo','退出单独显示','全部显示',true):button('solo','单独显示 · 仅影响布景','单独显示',false))+
+   button('manage','分组、重命名与始终渲染','管理'+icon('down'),null,'aria-expanded="'+manage+'" aria-controls="tree-actions"')+
+   '<div class="tree-actions" id="tree-actions" '+(manage?'':'hidden')+'>'+
+   button('keep','始终渲染 · 保留墙体遮挡','始终渲染',chosen.every(x=>checked(x,'keep')))+
+   button('group','新建分组或移入现有分组','分组')+
+   (one?button('rename','重命名','重命名'):'<small>已选 '+selected.length+' 项</small>')+'</div>':
+   d.solo.size?button('unsolo','退出单独显示','全部显示',true):'');
   bar.hidden=!bar.innerHTML;
  }
+ function reveal(){
+  if(!expanded||root.hidden)return;
+  const focused=scroll.querySelector('.tree-row.is-selected');
+  if(!focused?.offsetHeight)return;
+  const box=scroll.getBoundingClientRect(),item=focused.getBoundingClientRect();
+  const top=box.top+scroll.querySelector('.tree-meta').offsetHeight;
+  if(item.top<top)scroll.scrollTop-=top-item.top;
+  else if(item.bottom>box.bottom)scroll.scrollTop+=item.bottom-box.bottom+3;
+ }
+ const viewport=new ResizeObserver(reveal);
+ viewport.observe(scroll);
  function show(open=true){
   expanded=open;
   try{localStorage.setItem(packKey,open?'open':'closed')}catch{}
@@ -220,6 +229,7 @@ A.mountOutliner=(d,controls)=>{
   const selected=batch.length?batch:current().filter(k=>ids().includes(k));
   const targets=key&&!selected.includes(key)?[key]:selected;
   if(act==='toggle'){show(!expanded);return}
+  if(act==='manage'){manage=!manage;sync(true);bar.querySelector('[data-tree-action=manage]')?.focus({preventScroll:true});return}
   if(act==='add'){
    show();add.hidden=!add.hidden;
    add.innerHTML=['玩家','生物','人群','方块','道具','粒子','摄像机'].map((name,i)=>button('insert',name,name,null,'data-insert="'+['player','mob','team','block','item','particle','camera'][i]+'"')).join('');
@@ -246,7 +256,7 @@ A.mountOutliner=(d,controls)=>{
    if(e.detail===2){editor('rename',[key]);return}
    select(e.shiftKey||e.ctrlKey||e.metaKey?selected.includes(key)?selected.filter(k=>k!==key):[...selected,key]:[key]);
   }else if(act==='locate')locate();
-  else if(act==='group'||act==='rename')editor(act,targets);
+  else if(act==='group'||act==='rename'){manage=false;sync(true);editor(act,targets)}
   else if(act==='solo'||act==='unsolo'){
    d.solo=act==='unsolo'||same(targets,[...d.solo])?new Set():new Set(targets);
    d.render();sync(true);
@@ -259,6 +269,6 @@ A.mountOutliner=(d,controls)=>{
   if(output)status('点「输出」控制全部机位，点「机位」只改当前输出。');
  }
  sync();
- return {open,sync,locate};
+ return {open,sync,locate,close:()=>viewport.disconnect()};
 };
 })();

@@ -95,6 +95,16 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const view=await p.locator('#worldview').boundingBox();
  await p.mouse.click(view.x+view.width*.28,view.y+view.height*.76);await ready();
  await p.click('#lens [data-clip=particleFrame] [data-frame-step="1"]');
+ const tidy=await p.evaluate(()=>['stand-new','stand-full','stand-close','stand-flip','stand-face','stand-medium']
+   .every(k=>!document.getElementById(k))&&!document.getElementById('stand-person').offsetHeight);
+ assert(tidy,'Selected particles should not show another subject picker or player controls');
+ const grid=p.locator('#lens .particle-sheet .tile-strip');
+ assert.equal(await grid.locator('button').count(),16);
+ assert(await grid.evaluate(el=>el.scrollHeight<=el.clientHeight+2&&el.scrollWidth<=el.clientWidth+2));
+ await grid.locator('[data-particle-tile="16"]').click();await ready();
+ assert.equal(await p.evaluate(()=>f.draft.labels.find(a=>a.uid===f.staging.id()).particleTile),16);
+ await p.click('#lens [data-particle-auto]');await ready();
+ assert.equal(await p.evaluate(()=>f.draft.labels.find(a=>a.uid===f.staging.id()).particleTile),0);
  await p.click('#lens [data-section=particles-path] summary');
  await p.selectOption('[data-setting=particleTo]','hero');
  await p.selectOption('[data-setting=particleGoal]','face');await ready();

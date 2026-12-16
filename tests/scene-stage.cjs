@@ -37,7 +37,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
   assert.equal(await p.evaluate(()=>f.quality.width(true)/f.quality.width(false)),fraction);
  }
  const orig=await p.evaluate(()=>structuredClone(f.stands[0]));
- await p.click('#stand-flip');assert.equal(await p.evaluate(()=>f.stands[0].heading),Number(((orig.heading+180)%360).toFixed(8)));
+ await p.click('#lens [data-section=orientation] summary');await p.click('#stand-flip');assert.equal(await p.evaluate(()=>f.stands[0].heading),Number(((orig.heading+180)%360).toFixed(8)));
  await p.keyboard.press('Control+z');await ready();assert.equal(await p.evaluate(()=>f.stands[0].heading),orig.heading);
  await p.keyboard.press('Control+Shift+z');await ready();assert.equal(await p.evaluate(()=>f.stands[0].heading),Number(((orig.heading+180)%360).toFixed(8)));
  await p.click('#stand-face');

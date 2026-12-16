@@ -11,7 +11,7 @@ await p.click('#camera-add');await p.click('[data-action="finder-pane"][data-val
 await shot(p,'tree-main');
 await p.click('[data-shelf="mob"]');await p.click('[data-add="mob-pig"]');const point=await p.locator('#worldview').boundingBox();
 await p.mouse.click(point.x+point.width*.72,point.y+point.height*.81);await ready();
-await p.click('#scene-tree [data-tree-action=rename]');await p.fill('.tree-edit input','飞天猪');await p.keyboard.press('Enter');await ready();await shot(p,'tree-pig');
+await p.click('#scene-tree [data-tree-action=manage]');await p.click('#scene-tree [data-tree-action=rename]');await p.fill('.tree-edit input','飞天猪');await p.keyboard.press('Enter');await ready();await shot(p,'tree-pig');
 
  const pig=await p.evaluate(()=>f.staging.id());
  const button=(k,id='')=>p.locator((id?'[data-tree-id="'+id+'"] ':'#scene-tree ')+'[data-tree-action="'+k+'"]').first();
@@ -21,7 +21,7 @@ await p.click('#scene-tree [data-tree-action=rename]');await p.fill('.tree-edit 
  const click=async(k,id)=>{await button(k,id).click();await ready()};
  assert.deepEqual(await hit(),both);
  await entry('hero').click({modifiers:['Shift']});assert.deepEqual(await p.evaluate(()=>f.staging.ids().sort()),both);
- await button('group').click();await p.fill('.tree-edit input','前排');await p.keyboard.press('Enter');await ready();
+ await button('manage').click();await button('group').click();await p.fill('.tree-edit input','前排');await p.keyboard.press('Enter');await ready();
  assert.equal(await p.locator('[data-branch="group:前排"] [data-tree-id]').count(),2);
  await click('locked','hero');
  await entry('hero').click();assert(await p.locator('#stand-flip').isDisabled());
@@ -32,7 +32,7 @@ await p.click('#scene-tree [data-tree-action=rename]');await p.fill('.tree-edit 
  assert.deepEqual(await p.evaluate(()=>f.cameras.output().delivery&&C.sceneFlags(f.cameras.output()).solo||[]),[]);
  await click('unsolo');assert.deepEqual(await hit(),both);
  await click('editor','hero');assert.deepEqual(await hit(),[pig]);
- await entry(pig).click();await click('keep');assert(await p.evaluate(id=>f.objects[id].keep,pig));
+ await entry(pig).click();await button('manage').click();await click('keep');assert(await p.evaluate(id=>f.objects[id].keep,pig));
  await click('editor','hero');await click('output',pig);assert.deepEqual(await hit(),both);
  const first=await p.evaluate(()=>f.cameras.active());
  await click('shot','hero');await p.click('#camera-add');await ready();

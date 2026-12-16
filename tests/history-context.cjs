@@ -27,9 +27,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.stands.length&&f?.frame?.cam.distance<10&&f.presented===f.seq&&!f.frame.live});
  await ready();
  const base=await p.evaluate(()=>f.stands[0].heading);
- await p.click('#stand-flip');await ready();
+ await p.click('#lens [data-section=orientation] summary');await p.click('#stand-flip');await ready();
  await p.evaluate(()=>{f.history.flush();f.opt.angle+=17;f.render();f.history.flush()});
- await p.click('#lens details[data-section="orientation"] summary');
  await p.click('[data-stage-tool=pose]');
  await ready();
  const ui3d=()=>p.evaluate(()=>[f.staging.id(),f.staging.mode(),f.pane,f.opt.angle,

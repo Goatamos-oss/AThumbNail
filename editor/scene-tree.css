@@ -40,3 +40,22 @@
 .scene-tree input[type=search]{margin:6px 5px 0;width:calc(100% - 10px);font-size:12px}
 #space-editor .scene-tree:not([hidden])~#lens .stand-title{display:none}
 @media (max-height:760px){.tree-scroll{max-height:140px}}
+/* A single row replaces the repeated selector, insertion strip and detach toolbar. */
+#space-editor .stand-object{display:flex;align-items:center;gap:3px;min-width:0;padding:0 0 6px;border-bottom:1px solid var(--line);margin-bottom:7px}
+#space-editor .stand-object strong{display:none;flex:1;min-width:0;font-size:13px;padding-left:3px}
+#space-editor .stand-object #stand-person{margin-right:auto;flex:1;min-width:0;max-width:100%;height:30px;padding:0 6px}
+#space-editor .scene-tree.expanded:not([hidden])~#lens .stand-object.all-placed strong{display:block}
+#space-editor .scene-tree.expanded:not([hidden])~#lens .stand-object.all-placed #stand-person{display:none}
+#space-editor .stand-object button{color:var(--muted);height:29px;min-width:29px;width:29px;padding:4px;background:transparent;border:1px solid transparent}
+#space-editor .stand-object button:is(:hover,:focus-visible){color:var(--accent);border-color:var(--line);background:var(--hover)}
+#space-editor .stand-object #stand-detach:hover{color:#e76c6c}
+#space-editor .stand-object svg{width:15px;height:15px}
+#space-editor .stand-pane .stage-group{margin-top:6px}
+#space-editor .stand-pane .stage-group summary{padding:8px 0}
+#space-editor .scene-tree .tree-buttons{padding:3px 5px;gap:0}
+#space-editor .tree-buttons>button{flex:1;border:0;border-radius:4px;font-size:12px;min-height:27px}
+#space-editor .tree-buttons>button:not(:hover):not([aria-pressed=true]){background:transparent;color:var(--muted)}
+#space-editor .tree-buttons>button[aria-expanded=true] svg{transform:rotate(180deg)}
+.tree-actions{display:flex;align-items:center;flex-basis:100%;gap:4px;padding:4px 0 1px}
+.tree-actions button{flex:1}
+.tree-actions small{padding:0 4px}

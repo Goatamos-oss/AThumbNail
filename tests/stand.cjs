@@ -20,13 +20,15 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await check(1);
  await p.selectOption('[data-setting=blockCut]','lower');
  const old=await check(.5);
- await p.locator('[data-entry]').first().click();await p.click('#stand-frame');await ready();
+ await p.locator('[data-entry]').first().click();if(!await p.isVisible('#stand-frame'))await p.click('#lens [data-section=framing] summary');
+ await p.click('#stand-frame');await ready();
  await shot(p,'on-stone');
  await move(.576,.92);await p.mouse.down();await move(.20,.82);await p.mouse.up();
  const next=await check(.5);
  assert.notDeepEqual(old,next);
  await p.selectOption('[data-setting=blockCut]','upper');await check(1);
- await p.locator('[data-entry]').first().click();await p.click('#stand-frame');await ready();
+ await p.locator('[data-entry]').first().click();if(!await p.isVisible('#stand-frame'))await p.click('#lens [data-section=framing] summary');
+ await p.click('#stand-frame');await ready();
  await shot(p,'on-upper');
  await p.selectOption('#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
