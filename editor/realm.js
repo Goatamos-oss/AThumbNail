@@ -17,7 +17,7 @@ C.environmentRealm=d=>{
  const explicit=d.sky?.realm;
  if(explicit&&explicit!=='auto')return explicit;
  const dim=d.data?.place?.dim;
- return dim==='minecraft:the_nether'?'nether':dim==='minecraft:the_end'?'end':'overworld';
+ return dim==='minecraft:the_nether'?'nether':dim==='minecraft:the_end'?'end':d.data?.defaultRealm||'overworld';
 };
 C.realmNames=d=>({...C.realms,auto:'自动 · '+C.realms[C.environmentRealm({data:d.data})]});
 C.realmLight=(d,l)=>{

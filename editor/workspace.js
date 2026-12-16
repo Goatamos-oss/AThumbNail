@@ -102,16 +102,22 @@ function launch(initial=false){
 A.startScreen=()=>launch(true);
 function chooseScene(fresh=false,pane='stage',focus='',tool=''){
  const carry=fresh?null:A.s;
- const initial=tool==='buildings'?'buildings':'nature';
+ const initial=tool==='buildings'?'buildings':tool==='examples'?'examples':'nature';
  const menu=(rows,group)=>`<div class="source-scenes" data-world-group="${group}" ${group===initial?'':'hidden'}>
   ${rows.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">${s.building&&C.local.photos[s.id]?
     `<img loading="lazy" src="${C.local.photos[s.id]}" alt="">`:thumb('scene',s.id,308,173)}
    <span>${esc(s.name)}</span></button>`).join('')}</div>`;
  A.modal('3D 布景 · 选择世界',
   `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入 Java 存档 ZIP <small>在本机读取附近区块</small>${icon('next')}</button>
-   ${carry?'<p class="caption">当前背景是平面图片。选一个可转动的世界，已有角色可重新放置。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
-   <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box']],initial)}</div>
-   ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}</div>`,
+   ${carry?'<p class="caption">在新地形中重新放置已有角色。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
+   <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box'],['examples','维度示例','sun']],initial)}</div>
+   ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}
+   <div class="source-examples" data-world-group="examples" ${initial==='examples'?'':'hidden'}>
+    ${C.realmExamples.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">
+     <span class="realm-image"><img loading="lazy" src="assets/${esc(s.id)}.webp" alt=""></span>
+     <b>${esc(s.name)}</b><small>${esc(s.detail)}</small></button>`).join('')}
+    <p class="caption">${fresh?'地形、角色与光影已就位。打开后可自由移动镜头，选中任一对象即可编辑。':'保留当前画布图层，仅载入示例地形和环境光。'}</p>
+   </div></div>`,
   btn('close','取消'),760);
  $('world-source').intent={fresh,pane,focus,tool};
 }
@@ -128,6 +134,7 @@ A.layoutActions={
  'begin-3d':()=>{const r=ratio();chooseScene(true);$('world-source').intent.platformRatio=r},
  space:()=>A.openSpace(),
  'buildings-3d':()=>chooseScene(false,'stage','','buildings'),
+ 'examples-3d':()=>chooseScene(false,'stage','','examples'),
  'stage-object':()=>A.openSpace('stage',A.selection),
  'world-group':key=>{
   const root=$('world-source');if(!root)return;

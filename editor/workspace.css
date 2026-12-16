@@ -42,6 +42,15 @@
  .source-scenes[data-world-group=buildings]{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .source-switch .bar button{flex:1}
+.source-examples{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.source-examples button{min-width:0;padding:7px 7px 13px;flex-direction:column;align-items:stretch;text-align:left;gap:5px}
+.source-examples .realm-image{display:block;aspect-ratio:16/9;border-radius:5px;margin-bottom:5px;background:#141724;overflow:hidden}
+.source-examples img{display:block;width:100%;height:100%;object-fit:cover}
+.source-examples :is(b,small){margin:0 6px}
+.source-examples b{font-size:14px}
+.source-examples small{font-size:12px;color:#b3c4de;white-space:normal}
+.source-examples .caption{grid-column:1/-1;margin:1px}
+@media(max-width:600px){.source-examples{grid-template-columns:1fr}}
 body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
 #space-editor{display:flex;flex:1;flex-direction:column;min-height:0;--mint:#73efdb;--sky:#97abff;background:#0f131d}
 .space-top{display:flex;align-items:center;gap:12px;min-height:60px;padding:5px 15px;background:#161b25;border-bottom:1px solid #313846}

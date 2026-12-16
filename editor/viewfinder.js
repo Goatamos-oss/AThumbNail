@@ -122,7 +122,7 @@ function mapForScene(scene){
  for(let i=0;i<top.length;i++)for(let j=h-1;j>=0;j--){
   if(B[i+j*w*d]){top[i]=B[i+j*w*d];heights[i]=j+1;break}
  }
- return {world:scene.world,top,heights,origin:[0,0,0],highest:h,lowest:0,focus:scene.focus?[Math.round(scene.focus[0]),Math.round(scene.focus[2])]:[128,60]};
+ return {world:scene.world,defaultRealm:scene.realm,top,heights,origin:[0,0,0],highest:h,lowest:0,focus:scene.focus?[Math.round(scene.focus[0]),Math.round(scene.focus[2])]:[128,60]};
 }
 function camera(opt,d=finder){
  const cam=C.orbitCamera(opt);
@@ -475,6 +475,7 @@ function showFinder(d,restore=null){
  d.objects=structuredClone(restore?.objects||{});d.solo=new Set();
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
  C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
+ const example=!restore&&d.scene?.realm?C.setupRealmExample(d):null;
  d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
  const title=d.scene?C.sceneById[d.id].name:d.data.title;
  const regions=p?d.source.locations.filter(loc=>loc.regionDim):[];
@@ -550,7 +551,7 @@ function showFinder(d,restore=null){
   if(!pic||finder!==d||d.loading)return null;
   return C.renderStands(scene,pic,cam,light,$('match-light').checked?lamp:null);
  }});
- d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
+ d.staging=C.setupStaging(d,restore||example,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.outliner=A.mountOutliner(d,showControls);
  d.renderPanel=A.mountRenderPanel(d);

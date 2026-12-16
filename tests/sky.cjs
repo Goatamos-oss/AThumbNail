@@ -25,7 +25,8 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
   const ray=s=>C.raycast(v,cam,280,158,lighting(s));
   const hash=bytes=>{let k=17;for(const b of bytes)k=Math.imul(k^b,0x1000193);return k};
   const checksum=s=>hash(ray(s));
-  const moons=Object.keys(env).filter(k=>!['sun','rain','snow','clouds'].includes(k));
+  const moons=['full_moon','waning_gibbous','third_quarter','waning_crescent','new_moon','waxing_crescent','first_quarter','waxing_gibbous'];
+  if(!moons.every(id=>env[id]?.p?.length))throw Error('Missing moon phase');
   const scope={body:'moon',cloud:'off',stars:0};
   const weather=['clear','rain','storm','overcast','snow'].map(weather=>checksum({weather}));
   const phases=moons.map(moon=>checksum({...scope,moon}));
