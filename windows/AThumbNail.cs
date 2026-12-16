@@ -20,8 +20,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.7.0")]
-[assembly: AssemblyFileVersion("0.6.7.0")]
+[assembly: AssemblyVersion("0.6.8.0")]
+[assembly: AssemblyFileVersion("0.6.8.0")]
 
 internal static class Program {
     internal const string Title = "AThumbNail · 视频封面（测试版）";
@@ -59,6 +59,7 @@ internal static class Program {
     }
     [STAThread]
     private static void Main(string[] args) {
+        ReleaseFile.ConfigureTransport();
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -258,7 +259,7 @@ internal sealed class Window : Form {
                 } catch (Exception) { task.Cancel(); }
             });
             try {
-                var data = await Task.Run(() => file.Fetch(task.Token, progress));
+                var data = await Task.Run(() => file.Fetch(task.Token, file.IsRecord ? null : progress));
                 if (task.IsCancellationRequested || IsDisposed || closing || !Library.IsEditor(core.Source)) {
                     data.Dispose();
                     throw new OperationCanceledException();
@@ -266,7 +267,8 @@ internal sealed class Window : Form {
                 // The renderer verifies the SHA-256 in the release record
                 // before it offers this in-memory stream as a download.
                 e.Response = core.Environment.CreateWebResourceResponse(data, 200, "OK",
-                    "Content-Type: application/octet-stream\r\nContent-Length: " + data.Length +
+                    (file.IsRecord ? "Content-Type: application/json\r\nX-AThumbNail-Version: " + file.RecordVersion :
+                     "Content-Type: application/octet-stream") + "\r\nContent-Length: " + data.Length +
                     "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
             } catch (Exception) {
                 if (!IsDisposed && !closing) {

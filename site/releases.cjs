@@ -3,6 +3,15 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.8':{
+  date:'2026-12-17',title:["三个维度，更新下载修复","Three dimensions and an update fix"],
+  items:[
+   ["打开「维度示例」试拍末地和下界。保留同一机位，比较天空、雾气和熔岩照在盔甲上的颜色。","Try the End and Nether examples. Keep the camera still to compare skies, fog and lava light on armor.","sun","三个维度","Three dimensions"],
+   ["按 Ctrl+K 找受击变红、死亡倒地和监守者音波。2D 和 3D 都能逐帧挑选。","Press Ctrl+K for hit tint, falling poses and the Warden’s sonic boom. Choose a frame in either workspace.","glint","动作与粒子","Poses and particles"],
+   ["给场景对象分组、锁定和定位。为每台摄像机选择要拍进去的角色、生物和队伍。","Group, lock and locate objects. Choose which characters, mobs and formations each camera sees.","helm","3D 布景","3D staging"],
+   ["修复 Windows 更新下载连接失败，增加备用清单。旧版若无法检查或下载，可直接下载本版。","Fixed Windows update downloads and added a backup release manifest. If an older build cannot update, download this version directly.","heart","检查更新","Windows updates"]
+  ]
+ },
  '0.6.7':{
   date:'2026-12-17',title:["同一个机位，切换三个维度","One camera, three dimensions"],
   items:[

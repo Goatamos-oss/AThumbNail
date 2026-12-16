@@ -12,15 +12,35 @@ internal sealed class ReleaseFile {
     internal readonly Uri Url;
     internal readonly int Size;
     const int MaxBytes = 240 * 1024 * 1024;
+    const string Repo = "https://github.com/Goatamos-oss/AThumbNail/releases/";
+    const string VersionPattern = @"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}";
+    internal const int RecordLimit = 32768;
+    internal readonly bool IsRecord;
+    internal string RecordVersion { get; private set; }
+
+    // The single-file csc build has no app.config. Without this opt-in
+    // Framework can select the pre-4.6 transport defaults even on a new OS.
+    // Apply before the first request. Keep normal certificate validation.
+    internal static void ConfigureTransport() {
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
+    }
+    private ReleaseFile(string ticket) {
+        Ticket = ticket;
+        IsRecord = true;
+        Size = RecordLimit;
+        Url = new Uri(Repo + "latest/download/release.json");
+    }
     private ReleaseFile(string ticket, string version, int size) {
         Ticket = ticket;
         Size = size;
-        Url = new Uri("https://github.com/Goatamos-oss/AThumbNail/releases/download/v" + version +
+        Url = new Uri(Repo + "download/v" + version +
             "/AThumbNail-" + version + "-win-x64.exe");
     }
     internal static ReleaseFile Parse(string path) {
         if (path == null || path.Length > 72) return null;
-        Match key = Regex.Match(path, @"\A([a-f0-9]{32})/((?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2})/([1-9][0-9]{0,8})\z");
+        if (Regex.IsMatch(path, @"\A[a-f0-9]{32}/latest\z")) return new ReleaseFile(path.Substring(0, 32));
+        Match key = Regex.Match(path, @"\A([a-f0-9]{32})/(" + VersionPattern + @")/([1-9][0-9]{0,8})\z");
         int size;
         if (!key.Success || !Int32.TryParse(key.Groups[3].Value, out size) || size > MaxBytes) return null;
         return new ReleaseFile(key.Groups[1].Value, key.Groups[2].Value, size);
@@ -33,6 +53,18 @@ internal sealed class ReleaseFile {
             (target.Host != "release-assets.githubusercontent.com" && target.Host != "objects.githubusercontent.com"))
             throw new InvalidDataException();
         return target;
+    }
+    internal Uri Redirect(int hop, string location) {
+        // The stable URL first selects a public tag. Only the exact project,
+        // three-part version and fixed JSON file can be selected here.
+        if (IsRecord && hop == 0) {
+            Match tag = Regex.Match(location ?? "", @"\A" + Regex.Escape(Repo) +
+                "download/v(" + VersionPattern + @")/release\.json\z");
+            if (!tag.Success) throw new InvalidDataException();
+            RecordVersion = tag.Groups[1].Value;
+            return new Uri(location);
+        }
+        return Asset(location);
     }
     internal MemoryStream Read(Stream src, CancellationToken cancel, IProgress<int> progress) {
         var chunk = new byte[65536];
@@ -51,7 +83,7 @@ internal sealed class ReleaseFile {
                     reported = count;
                 }
             }
-            if (count != Size) throw new InvalidDataException();
+            if (IsRecord ? count == 0 : count != Size) throw new InvalidDataException();
             output.Position = 0;
             return output;
         } catch { output.Dispose(); throw; }
@@ -72,10 +104,11 @@ internal sealed class ReleaseFile {
             using (var res = (HttpWebResponse)req.GetResponse()) {
                 int code = (int)res.StatusCode;
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                    url = Asset(res.Headers["Location"]);
+                    url = Redirect(hop, res.Headers["Location"]);
                     continue;
                 }
-                if (code != 200 || (res.ContentLength >= 0 && res.ContentLength != Size))
+                if (code != 200 || (IsRecord && RecordVersion == null) || res.ContentLength > Size ||
+                    (!IsRecord && res.ContentLength >= 0 && res.ContentLength != Size))
                     throw new InvalidDataException();
                 using (var src = res.GetResponseStream()) return Read(src, cancel, progress);
             }

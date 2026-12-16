@@ -10,7 +10,7 @@ function manifest(v,gh,digest=hash){
 }
 require('./editor-page.cjs')(async({p,open,origin})=>{
  const server='https://amosgame.com/athumbnail/',api='https://api.github.com/repos/Goatamos-oss/AThumbNail/releases/latest';
- let github=manifest(newer,true),site=manifest(installed,false),binary='valid',count=0;
+ let github=manifest(newer,true),site=manifest(installed,false),binary='valid',count=0,record=null,versionTag=newer,records=0;
  await p.addInitScript(()=>{
   window.delivered=[];
   const listeners=new Set();
@@ -38,6 +38,18 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
   const body=last==='hash'?Buffer.alloc(payload.length):last==='length'?payload.subarray(1):payload;
   await route.fulfill({body,headers:{'content-length':String(body.length)}}).catch(()=>{});
  });
+ await p.route(origin+'/local/update/*/latest',async route=>{
+  const req=route.request(),id=req.url().split('/').at(-2);
+  assert.match(id,/^[a-f0-9]{32}$/);
+  assert.equal(req.headers()['x-athumbnail-local'],'update');
+  records++;
+  if(!record)return answer(route,null);
+  if(record==='stall'){
+   await new Promise(done=>setTimeout(done,400));
+   return route.abort().catch(()=>{});
+  }
+  return route.fulfill({headers:{'x-athumbnail-version':versionTag},json:record});
+ });
  await open('T005');
  const check=()=>p.evaluate(async()=>{
   window.updateCtrl=new AbortController();
@@ -51,7 +63,8 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
   }catch(e){return e.name+': '+e.message}
  });
  const size=await p.evaluate(()=>receivers());
- const result=await check();
+ github.body='# Version notes\n\nHello, new release\n\n## Details\n\nMore details';
+ const result=await check();assert.equal(result.notes,'Hello, new release');assert.equal(records,0);
  assert.equal(result.version,newer);assert.equal(result.from,'github','stale mirror equal to installed version');
  assert.deepEqual(await fetch(),[[4],payload.toString()]);
  assert.equal(await p.evaluate(()=>receivers()),size);
@@ -73,5 +86,28 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
  site=null;
  await assert.rejects(check,/版本信息/);
  assert.equal(count,5);
+ // Keep the editor offline. Replay a stale mirror, anonymous rate limit
+ // and the separate fixed release metadata path in the Windows host.
+ await p.route(api,r=>r.fulfill({status:403,headers,json:{message:'rate-limited'}}));
+ site=manifest('0.0.1',false);record=manifest(newer,false);
+ await p.evaluate(()=>window.stopAtFour=false);binary='valid';
+ const fallback=await check();
+ assert.equal(fallback.from,'github');assert.equal(fallback.version,newer);assert(fallback.newer);
+ assert.deepEqual(await fetch(),[[4],payload.toString()]);
+ assert.equal(count,6);assert.equal(await p.evaluate(()=>receivers()),size);
+ site=manifest(newer,false);assert.equal((await check()).backup,true);
+ site=manifest(newer,false,'f'.repeat(64));await assert.rejects(check,/校验值不一致/);
+ site=null;versionTag='3.0.1';await assert.rejects(check,/版本信息/);
+ versionTag=newer;record.project='different';await assert.rejects(check,/版本信息/);
+ record=manifest(newer,false);record.notes='x'.repeat(32769);await assert.rejects(check,/版本信息/);
+ record=manifest(newer,false);assert.equal((await check()).single,true);
+ record=manifest('0.0.1',false);versionTag='0.0.1';site=record;await assert.rejects(check,/早于/);
+ const before=records;
+ record='stall';const pending=p.waitForRequest(origin+'/local/update/*/latest');
+ const work=check().then(()=>'',err=>err.message);await pending;
+ await p.evaluate(()=>updateCtrl.abort());
+ assert.match(await work,/abort/i);assert(records>before);
+ assert.equal(await p.evaluate(()=>delivered.filter(s=>s.startsWith('update:cancel:')).length),2);
+ console.log('PASS public tag fallback, limited API, mismatched tag, size, stale versions and cancellation');
  console.log('PASS matching manifests, stale/offline mirror, constrained Windows transfer, progress, digest, length and cancellation');
 });

@@ -115,8 +115,42 @@ public static class WindowsChecks {
         } catch (Exception e) { Console.Error.WriteLine(e); return 1; }
     }
     static void Releases() {
+        ReleaseFile.ConfigureTransport();
+        bool legacy;
+        Check(AppContext.TryGetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto",out legacy) && !legacy &&
+              AppContext.TryGetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions",out legacy) && !legacy,
+              "use system transport settings");
         string ticket = new string('a',32);
+        var record = ReleaseFile.Parse(ticket + "/latest");
+        string repo = "https://github.com/Goatamos-oss/AThumbNail/releases/";
+        Check(record != null && record.IsRecord && record.Url.AbsoluteUri == repo + "latest/download/release.json", "release record");
+        Check(ReleaseFile.Parse(ticket + "/latest/") == null && ReleaseFile.Parse(ticket + "/latest?x") == null, "record parameters");
+        foreach (var path in new [] {
+            "https://example.org/Goatamos-oss/AThumbNail/releases/download/v0.6.7/release.json",
+            repo + "download/v00.6.7/release.json",repo + "download/v0.6.7/release.txt",
+            repo + "download/v0.6.7/release.json?x",repo + "download/v0.6.7/release.json#y",
+            repo + "download/latest/release.json",repo + "download/v0.6.7/../release.json"
+        }) {
+            try { record.Redirect(0,path); throw new Exception("bad tag redirect"); }
+            catch (InvalidDataException) { }
+        }
+        string target = repo + "download/v0.6.7/release.json";
+        Check(record.Redirect(0,target).AbsoluteUri == target && record.RecordVersion == "0.6.7","tag redirect");
+        try { record.Redirect(1,target); throw new Exception("repeated tag redirect"); }
+        catch (InvalidDataException) { }
+        foreach (var n in new [] { 0, ReleaseFile.RecordLimit + 1 }) {
+            using (var input = new MemoryStream(new byte[n])) {
+                try { record.Read(input,CancellationToken.None,null); throw new Exception("record length"); }
+                catch (InvalidDataException) { }
+            }
+        }
+        using (var input = new MemoryStream(new byte[217]))
+        using (var data = record.Read(input,CancellationToken.None,null))
+            Check(data.Length == 217 && data.Position == 0,"bounded update record");
+        Console.WriteLine("PASS fixed release metadata route, exact tag, bounded record and transport configuration");
         var file = ReleaseFile.Parse(ticket + "/0.6.2/3");
+        try { file.Redirect(0,target); throw new Exception("tag redirect for EXE"); }
+        catch (InvalidDataException) { }
         Check(file != null && file.Ticket == ticket && file.Size == 3, "update file");
         Check(file.Url.AbsoluteUri == "https://github.com/Goatamos-oss/AThumbNail/releases/download/v0.6.2/AThumbNail-0.6.2-win-x64.exe", "fixed route");
         foreach (var text in new [] { "0.5.4/0", "0.5.4/251658241", "00.2.0/4", "0.2.1/03", "0.2.0/2/x", "0.5.4/1?file=other", "0.3/9" })

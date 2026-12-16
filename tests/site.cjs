@@ -65,7 +65,10 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
- if(version==='0.6.7')assert.match(await announce.innerText(),/下界和末地/);
+ if(version==='0.6.8'){
+  assert.match(await announce.innerText(),/末地和下界/);assert.match(await announce.innerText(),/备用清单/);
+  assert.equal(await page.locator('#release-0-6-7 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.7');
+ }
  assert.equal(await announce.locator('.news-meta span').textContent(),'v'+version);
  assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
  assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));

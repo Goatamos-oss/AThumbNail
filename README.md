@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 

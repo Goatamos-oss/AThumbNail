@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.6.7';
+C.version='0.6.8';
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';
@@ -27,7 +27,11 @@ function manifest(info,from='website'){
  const bytes=gh?asset?.size:asset?.bytes;
  const sha256=(gh?String(asset?.digest||'').replace(/^sha256:/,''):String(asset?.sha256||'')).toLowerCase();
  if((!gh&&asset?.file!==file)||!Number.isSafeInteger(bytes)||bytes<1||bytes>maxSize||!/^[a-f0-9]{64}$/.test(sha256))throw Error('缺少有效的 Windows 版本或校验值');
- return {file,bytes,sha256,version:v,newer,from,notes:String(gh?info.body||'':info.notes||'').slice(0,700)};
+ let notes=String(gh?info.body||'':info.notes||'').trim();
+ // GitHub returns the full Markdown changelog. Use the summary paragraph
+ // in the compact dialog, just like the website's release.json.
+ if(gh)notes=notes.replace(/^#[^\r\n]*\r?\n+/,'').split(/\r?\n\s*\r?\n/)[0].trim();
+ return {file,bytes,sha256,version:v,newer,from,notes:notes.slice(0,700)};
 }
 async function read(url,signal,limit,onBytes,redirect='error'){
  const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect});
@@ -48,6 +52,32 @@ async function read(url,signal,limit,onBytes,redirect='error'){
  }finally{reader.releaseLock()}
  return new Blob(parts);
 }
+function updateBridge(){
+ return location.origin==='https://editor.athumbnail.invalid'&&window.chrome?.webview;
+}
+// Public API calls can exhaust an anonymous network quota. The desktop
+// host can also read the release record attached to the latest public tag.
+// The host checks the redirect path and the editor verifies the tag again.
+async function githubRecord(signal){
+ const bridge=updateBridge();
+ if(!bridge?.postMessage)return null;
+ const id=crypto.randomUUID().replaceAll('-','');
+ const cancel=()=>bridge.postMessage('update:cancel:'+id);
+ signal.throwIfAborted();
+ signal.addEventListener('abort',cancel,{once:true});
+ try{
+  const res=await fetch('/local/update/'+id+'/latest',{
+   method:'GET',headers:{'X-AThumbNail-Local':'update'},signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'
+  });
+  const size=Number(res.headers.get('content-length')),tag=res.headers.get('x-athumbnail-version');
+  if(!res.ok||!Number.isInteger(size)||size<1||size>32768||!version.test(tag))throw Error('发布清单异常');
+  const data=await res.blob();
+  if(data.size!==size)throw Error('发布清单不完整');
+  const info=manifest(JSON.parse(await data.text()));
+  if(tag!==info.version)throw Error('发布清单与标签不一致');
+  return {...info,from:'github'};
+ }finally{signal.removeEventListener('abort',cancel)}
+}
 async function lookup(signal){
  // During a rollout the mirror may be exactly the installed version while
  // GitHub already has a newer build. Query both and compare only valid data.
@@ -57,6 +87,7 @@ async function lookup(signal){
   signal.addEventListener('abort',stop,{once:true});
   const timeout=setTimeout(stop,7500);
   try{
+   if(from==='record')return await githubRecord(ctrl.signal);
    const data=await read(url,ctrl.signal,1024*1024);
    return manifest(JSON.parse(await data.text()),from);
   }catch(error){
@@ -64,10 +95,12 @@ async function lookup(signal){
    return null;
   }finally{clearTimeout(timeout);signal.removeEventListener('abort',stop)}
  }
- const [site,gh]=await Promise.all([check('website',channel+'release.json'),check('github',api)]);
+ const [site,gh]=await Promise.all([check('website',channel+'release.json'),
+  check('github',api).then(info=>info||check('record'))]);
  signal.throwIfAborted();
  if(site&&gh){
   const diff=compare(gh.version,site.version);
+  if(compare(gh.version,C.version)<0&&compare(site.version,C.version)<0)throw Error('两个更新源均早于当前版本，请稍后重试。');
   if(diff)return diff>0?gh:site;
   if(gh.bytes!==site.bytes||gh.sha256!==site.sha256)throw Error('官网和 GitHub 的同版校验值不一致。请稍后重试。');
   return {...site,backup:true};
@@ -77,7 +110,7 @@ async function lookup(signal){
  throw Error('无法取得可信的新版本信息。检查网络连接后重试，也可以打开 GitHub 发布页。');
 }
 async function githubBinary(info,signal,onBytes){
- const bridge=location.origin==='https://editor.athumbnail.invalid'&&window.chrome?.webview;
+ const bridge=updateBridge();
  if(!bridge?.postMessage||!bridge?.addEventListener){
   return read(repo+'/releases/download/v'+info.version+'/'+info.file,signal,info.bytes,onBytes,'follow');
  }

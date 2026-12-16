@@ -136,6 +136,12 @@ python -m pip install pyfakefs==6.3.2
 python -B tests/deploy-site.py
 ```
 
+### 桌面版更新的两条来源
+
+`node tests/updates.cjs` 用本地响应覆盖官网滞后、GitHub 接口限流、发布清单回退、取消、截断和哈希冲突。`npm run test:windows` 检查桌面端路径和响应边界。正式版还要用独立的 WebView2 配置各试一次官网、GitHub 下载，核对选择保存位置后的文件摘要。
+
+GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一份文件。应用按 [GitHub 指定的最新版资源地址](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)读取备用清单，核对跳转的版本号、清单和安装包。已发布的版本保持文件与摘要不变。Windows 单文件程序在第一次联网前配置当前进程，沿用 [Microsoft 的 .NET Framework TLS 配置建议](https://learn.microsoft.com/en-us/dotnet/framework/network-programming/tls#configure-security-via-appcontext-switches-for-net-framework-462-or-later-versions)。
+
 ## 发布和验证
 
 - 在对应的 Git 提交上创建版本标签和 GitHub Release。仅上传本次生成的 EXE、同名 `.sha256`、`release.json` 和经过检查的公开站点包。逐项核对远端文件大小及摘要后再发布。
