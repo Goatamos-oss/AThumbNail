@@ -85,7 +85,7 @@ void main(){
  vec2 xy=vec2(dot(v.xy,bank),dot(v.xy,vec2(-bank.y,bank.x)));
  vec2 clip=vec2(xy.x,-xy.y)*lens.z+v.z*lens.xy;
  gl_Position=vec4(clip/vec2(640.,360.)-v.z,v.z-.08,v.z);
- if(root.z<.1||32.*at.w*lens.z>2400.*root.z||32.*at.w*lens.z<root.z)gl_Position=vec4(0.,0.,2.,1.);
+ // Clip triangles in homogeneous space. Never discard geometry by its foot.
 }`;
  const fragment=`#version 300 es
 precision highp float;

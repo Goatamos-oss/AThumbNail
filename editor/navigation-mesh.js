@@ -139,7 +139,7 @@ function cameraBasis(cam){
  function root(o){
   const x=o.pos[0]-ox,y=o.pos[1]-oy,z=o.pos[2]-oz,d=s*x+c*z;
   const X=sign*(c*x-s*z),Y=sp*d+cp*y,Z=cp*d-sp*y;
-  if(Z<.1||o.scale*32*f<Z||o.scale*32*f>2400*Z)return;
+  if(Z+o.radius<=.04)return;
   return [X,Y,Z];
  }
  function axes(o){
@@ -157,19 +157,20 @@ function boxes(subjects,camera){
  for(const o of subjects){
   const base=root(o);if(!base)continue;
   const [hx,vy,depth]=base,b=axes(o),{lo,hi}=o.mesh,u=o.scale;
-  const r=-o.rotation*rad,c=Math.cos(r),s=Math.sin(r);
+  const r=depth>.1?-o.rotation*rad:0,c=Math.cos(r),s=Math.sin(r);
+  const tx=r?hx/depth:0,ty=r?vy/depth:0;
   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
   for(let i=0;i<8;i++){
    const x=(i&1?lo:hi)[0]*u,y=(i&2?lo:hi)[1]*u,z=(i&4?lo:hi)[2]*u;
    const component=j=>b[0][j]*x+b[1][j]*y+b[2][j]*z;
-   const h=depth-component(2);
-   if(h<.04)continue;
-   const a=(hx+component(0))/h-hx/depth,t=(vy+component(1))/h-vy/depth;
-   const X=hx/depth+c*a-s*t,Y=vy/depth+s*a+c*t;
+   const h=Math.max(.04,depth-component(2));
+   const a=(hx+component(0))/h-tx,t=(vy+component(1))/h-ty;
+   const X=tx+c*a-s*t,Y=ty+s*a+c*t;
    const sx=cx+(X*co+Y*si)*f,sy=cy-(Y*co-X*si)*f;
    left=Math.min(left,sx);right=Math.max(right,sx);top=Math.min(top,sy);bottom=Math.max(bottom,sy);
   }
   if(left>1280||right<0||top>720||bottom<0)continue;
+  if(depth<=o.radius){left=Math.max(0,left);right=Math.min(1280,right);top=Math.max(0,top);bottom=Math.min(720,bottom)}
   out.push({uid:o.p.id,kind:o.kind,x:(left+right)*.5,y:(top+bottom)*.5,w:right-left,h:bottom-top,angle:0,z:depth});
  }
  return out.sort((a,b)=>b.z-a.z);
@@ -214,7 +215,7 @@ function bindPicker({subjects,members,data},camera,pic){
    const [X,Y,Z]=at,r=o.radius;
    if(Z-r>best)continue;
    let u=co*ax-si*ay,v=si*ax+co*ay;
-   if(o.rotation){
+   if(o.rotation&&Z>.1){
     const a=o.rotation*rad,c=Math.cos(a),s=Math.sin(a),dx=u-X/Z,dy=v-Y/Z;
     u=X/Z+dx*c-dy*s;v=Y/Z+dx*s+dy*c;
    }

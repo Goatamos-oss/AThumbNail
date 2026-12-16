@@ -648,7 +648,7 @@ async function main(){
   assert.equal(await get(()=>JSON.stringify([A.s.actors,A.s.labels])),snapshot);
   await click('templates');await click('apply-template','SH030');
   const colors=await get(()=>[A.s.duel.left,A.s.duel.right]);
-  await page.click('#properties details[data-id="PVP 分屏"]>summary');
+  await page.click('#properties details[data-id="分屏构图"]>summary');
   await click('swap-colors');assert.deepEqual(await get(()=>[A.s.duel.left,A.s.duel.right]),colors.reverse());
   await click('swap-players');assert.equal(await get(()=>A.s.actors[0].lane),'right');
   await click('undo');assert.equal(await get(()=>A.s.actors[0].lane),'left');

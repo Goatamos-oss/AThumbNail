@@ -128,18 +128,54 @@ function crop(b){
  return {scale,sy,x:x+clamp(b.dx,x,-x)-b.blur*2,y:y+clamp(b.dy,y,-y)-b.blur*2};
 }
 C.stageHeading=(cam,yaw)=>C.turn(180+cam.yaw-(cam.java?-1:1)*yaw);
-C.stageProjection=(b,p)=>{
+// The anchor can be behind the eye while a wing, a limb or a held
+// object is still in front of it. Cull a conservative pose envelope
+// against planes, not the 2D projection of the foot.
+const radii=new Map();
+function radiusOf(a){
+ if(!a)return 1.8; // crowd / handles without a rig
+ if(!a.uid&&!a.angles&&!a.hands)return 2;
+ const model=C.navigationSubject(a);
+ if(!model)return 3;
+ const key=C.rigGeneration()+'|'+C.actorKey({...model,yaw:0,pitch:0,roll:0,sceneLens:null},32,null);
+ if(radii.has(key))return radii.get(key);
+ const {origin,faces}=C.navigationModel(model);
+ let r=0;
+ for(const f of faces)for(const p of [f.p,f.p1,f.p2,f.p3])r=Math.max(r,Math.hypot(...minus(p,origin)));
+ if(radii.size>=192)radii.delete(radii.keys().next().value);
+ const radius=Math.max(1.05,r/32+.12);
+ radii.set(key,radius);return radius;
+}
+C.stageProjection=(b,p,a)=>{
  const view=b.view,{cam,origin}=view;
  const pos=minus(p.at,origin);
  pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
  const q=C.projectPoint(cam,pos),unit=p.height/32,c=crop(b);
- const x=c.x+q.x*c.scale,y=c.y+q.y*c.sy;
- const size=p.height*cam.f*c.scale/q.forward;
- const sign=cam.java?-1:1;
- const yaw=C.turn(sign*(180+cam.yaw-p.heading));
- const hidden=view.dimension!==p.dim||q.forward<=.1||size>2400||size<1||Math.abs(x)>4095||Math.abs(y)>4095||
-    x< -size*1.5||x>1280+size*1.5||y< -size||y>720+size*1.8;
- const sceneLens={unit,horizontal:q.horizontal,vertical:q.vertical,forward:q.forward};
+ const {horizontal,vertical,forward}=q;
+ const f=cam.f*c.scale,bank=(cam.bank||0)*deg,co=Math.cos(bank),si=Math.sin(bank);
+ const u=horizontal*co+vertical*si,v=vertical*co-horizontal*si;
+ const cx=c.x+cam.shift[0]*c.scale,cy=c.y+cam.shift[1]*c.sy;
+ // A positive virtual film distance conditions the projection without
+ // changing a vertex's true depth or the principal point.
+ const reference=Math.max(.04,forward,p.height*f/2320,Math.max(Math.abs(u),Math.abs(v))*f/2800);
+ const x=cx+u*f/reference,y=cy-v*cam.f*c.sy/reference;
+ const size=p.height*f/reference;
+ const sign=cam.java?-1:1,yaw=C.turn(sign*(180+cam.yaw-p.heading));
+ let hidden=view.dimension!==p.dim;
+ if(!hidden&&(forward<=.04||x<0||x>1280||y<0||y>720)){
+  const R=p.height*(p.id&&!a?5:radiusOf(a));
+  const outside=(dist,edge)=>dist*f>edge*forward+R*Math.hypot(f,edge);
+  hidden=forward+R<=.04||outside(-u,cx)||outside(u,1280-cx)||outside(v,cy)||outside(-v,720-cy);
+ }
+ const sceneLens={unit,horizontal,vertical,forward};
+ if(reference!==forward)sceneLens.reference=reference;
+ if(size>360||reference!==forward||a?.id==='mob-ender-dragon'){
+  // Visible film rectangle in the local (unbanked) image, with a rim margin.
+  const r=((a?.rotation??a?.angle??0)+(cam.bank||0))*deg,cs=Math.cos(r),sn=Math.sin(r);
+  const dx=640-x,dy=360-y,w=Math.abs(640*cs)+Math.abs(360*sn)+14,h=Math.abs(640*sn)+Math.abs(360*cs)+14;
+  const X=dx*cs+dy*sn,Y=dy*cs-dx*sn,k=32/size;
+  sceneLens.viewport=[(X-w)*k,(Y-h)*k,(X+w)*k,(Y+h)*k];
+ }
  return {x,y,size,yaw,pitch:clamp(cam.pitch+(p.tilt||0),-180,180),sceneLens,hidden};
 };
 C.subjectId=a=>a.uid||a.id;
@@ -305,7 +341,7 @@ C.syncStands=s=>{
   const a=lookup.get(p.id);
   if(!a||a.bind||!C.placedStand(b,a))return false;
   const yaw=a.uid?a[orient(a)[0]]:a.yaw;
-  if(Number.isFinite(yaw)&&!C.stageProjection(b,p).hidden){
+  if(Number.isFinite(yaw)&&!C.stageProjection(b,p,a).hidden){
    const cam=b.view.cam;
    p.heading=C.stageHeading(cam,yaw);
    const pitch=a.uid?a[orient(a)[1]]:a.pitch;
@@ -324,7 +360,8 @@ C.applyStands=(s,cropping=false)=>{
  for(const a of C.stageSubjects(s)){
   const p=b.view.stage.find(p=>p.id===C.subjectId(a));
   if(!p||cropping&&!C.placedStand(b,a))continue;
-  const {x,y,yaw,pitch,size,hidden}=C.stageProjection(b,p);
+  const q=C.stageProjection(b,p,a),{yaw,pitch,hidden}=q;
+  const x=clamp(q.x,-4095,4095),y=clamp(q.y,-4095,4095),size=clamp(q.size,1,2400);
   if(!hidden){
    if(a.uid){
     const [h,v]=orient(a),ratio=(C.byLabel[a.id]?.width||200)/435;
@@ -372,7 +409,7 @@ C.sceneActors=(s,solo)=>{
  if(!b.view?.stage?.length)return s.actors;
  return C.stageSubjects(s).flatMap(a=>{
   const p=C.placedStand(b,a);if(!p)return a.uid?[]:a;
-  const q=C.stageProjection(b,p);
+  const q=C.stageProjection(b,p,a);
   if(q.hidden)return solo&&!a.uid?a:[];
   const actor=a.uid?renderProxy(a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
   if(!actor)return [];

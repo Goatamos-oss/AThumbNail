@@ -117,6 +117,19 @@ function gloss(t,u,v,phase){
  return t.v[a+b*t.w]*.64+t.v[c+d*t.w]*.36;
 }
 
+// A quad cut by the near plane has no finite projected parallelogram.
+// Invert its homogeneous basis instead. The two UVs and reciprocal
+// depth are affine across scanlines before the perspective divide.
+function cutBasis(q,c){
+ const {sx,sy,F,f}=c;
+ const row=p=>[(p[0]-sx)*f,(sy-p[1])*f,F-p[2]];
+ const O=row(q.p),U=row(q.p1).map((v,i)=>v-O[i]),V=row(q.p2).map((v,i)=>v-O[i]);
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const d=cross(U,V),s=cross(V,O),t=cross(O,U);
+ const det=d[0]*O[0]+d[1]*O[1]+d[2]*O[2];
+ if(Math.abs(det)<1e-12)return null;
+ return [d,s,t].map(row=>row.map(n=>n/det));
+}
 C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const inverted=q.hand&&a[q.hand]?.endsWith('_spear');
  const tip=q.hand&&q.glint&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].tip||0)*.01:0;
@@ -127,11 +140,20 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
- const du=F?(F-z0)/(F-z1):1,dv=F?(F-z0)/(F-z2):1;
+ const clip=proj.clip;
+ let cut=null;
+ if(clip){
+  const nearZ=clip.F-clip.near;
+  if(Math.min(q.p[2],q.p1[2],q.p2[2],q.p3[2])>=nearZ)return;
+  if(Math.max(q.p[2],q.p1[2],q.p2[2],q.p3[2])>=nearZ){
+   cut=cutBasis(q,clip);if(!cut)return;
+  }
+ }
+ const du=F||clip?(F-z0)/(F-z1):1,dv=F||clip?(F-z0)/(F-z2):1;
  const det=ax*by-ay*bx;
- if(Math.abs(det)<.0001)return;
- const x0i=Math.max(0,Math.floor(Math.min(x0,x1,x2,x3))),x1i=Math.min(w,Math.ceil(Math.max(x0,x1,x2,x3)));
- const y0i=Math.max(0,Math.floor(Math.min(y0,y1,y2,y3))),y1i=Math.min(h,Math.ceil(Math.max(y0,y1,y2,y3)));
+ if(!cut&&Math.abs(det)<.0001)return;
+ const x0i=cut?0:Math.max(0,Math.floor(Math.min(x0,x1,x2,x3))),x1i=cut?w:Math.min(w,Math.ceil(Math.max(x0,x1,x2,x3)));
+ const y0i=cut?0:Math.max(0,Math.floor(Math.min(y0,y1,y2,y3))),y1i=cut?h:Math.min(h,Math.ceil(Math.max(y0,y1,y2,y3)));
  const {ambient,direct,highlight,ld}=light.albedoOnly?albedoOnly:lightSurface(q,light,a);
  const [tu,tv,tw,th]=q.uv,src=q.src,tex=src.p;
  const m=q.repeat?1:src.width/(q.atlas||64);
@@ -173,10 +195,18 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
   const py=j+.5-y0,px=x0i+.5-x0;
   let ss=(px*by-py*bx)/det,tt=(py*ax-px*ay)/det;
   for(let i=x0i,k=j*w+x0i;i<x1i;i++,k++,ss+=ds,tt+=dt){
-   if(ss<-.00002||tt<-.00002)continue;
-   // Perspective-correct interpolation of UV, depth and light coordinates.
-   const inv=1/(1+ss*(du-1)+tt*(dv-1));
-   const s=ss*du*inv,t=tt*dv*inv;
+   let s,t;
+   if(cut){
+    const px=i+.5-clip.cx,py=j+.5-clip.cy;
+    const weight=px*cut[0][0]+py*cut[0][1]+cut[0][2];
+    if(weight<=0||weight*clip.near>1)continue;
+    s=(px*cut[1][0]+py*cut[1][1]+cut[1][2])/weight;
+    t=(px*cut[2][0]+py*cut[2][1]+cut[2][2])/weight;
+   }else{
+    if(ss<-.00002||tt<-.00002)continue;
+    const inv=1/(1+ss*(du-1)+tt*(dv-1));
+    s=ss*du*inv;t=tt*dv*inv;
+   }
    if(s<-.00001||s>1.00001||t<-.00001||t>1.00001)continue;
    const z=z0+s*axz+t*bxz;
    if(z<=zBuf[k])continue;

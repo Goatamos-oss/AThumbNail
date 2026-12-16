@@ -365,19 +365,19 @@ function camera(a,data){
   const mean=fn=>support.reduce((s,v)=>s+fn(v),0)/support.length;
   const z=mean(p=>ct*p[2]-st*p[1]);
   const origin=[mean(p=>p[0]),low*ct-z*st,low*st+z*ct];
-  const d=forward/unit,F=d+origin[2],sx=origin[0]-horizontal/unit,sy=origin[1]-vertical/unit;
+  const near=.04/unit,d=(q.reference??forward)/unit,F=forward/unit+origin[2],sx=origin[0]-horizontal/unit,sy=origin[1]-vertical/unit;
   const project=([x,y,z])=>{
-   const k=d/Math.max(1.35,F-z);
+   const k=d/Math.max(near,F-z);
    return [(x-sx)*k+sx,(y-sy)*k+sy,z];
   };
   const visible=q=>q.n[0]*(sx-q.p[0])+q.n[1]*(sy-q.p[1])+q.n[2]*(F-q.p[2])>.00001&&
-    Math.max(q.p[2],q.p1[2],q.p2[2],q.p3[2])<F-1.35;
+    Math.min(q.p[2],q.p1[2],q.p2[2],q.p3[2])<F-near;
   const axes={};
   for(const hand of Object.keys(data.axes)){
-   const r=d/Math.max(1.35,F-data.anchors[hand][2]);
+   const r=d/Math.max(near,F-data.anchors[hand][2]);
    axes[hand]=data.axes[hand].map(([x,y])=>[x*r,y*r]);
   }
-  return {project,visible,soles:data.soles.map(points=>points.map(project)),low:origin[1],cx:origin[0],axes,F,scene:{sx,sy,F,unit,origin}};
+  return {project,visible,soles:data.soles.map(points=>points.map(project)),low:origin[1],cx:origin[0],axes,F,scene:{sx,sy,F,unit,origin,d,near}};
  }
  const strength=a.unit?0:clamp(a.perspective||0,0,100);
  const F=strength?data.all.reduce((d,v)=>Math.max(d,v[2]+22),5100/strength):0;
@@ -498,6 +498,10 @@ function raster(C,params,data,lens){
  const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
+ if(lens.scene){
+  const {sx,sy,F,near,d}=lens.scene;
+  proj.clip={sx,sy,F,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
+ }
  const map=!a.unit&&!light.vanilla&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
  // Look through the visor at an angle and the inside of the helmet
  // becomes visible behind the cheek. Keep the atlas cutouts and depth
@@ -639,13 +643,29 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   for(const v of screen){x=Math.min(x,v[0]);X=Math.max(X,v[0]);y=Math.min(y,v[1]);Y=Math.max(Y,v[1])}
   sc=Math.min(sc,5400/Math.max(1,X-x,Y-y),Math.sqrt(13500000/Math.max(1,(X-x)*(Y-y))));
  }
+ let xs=screen.map(p=>p[0]),ys=screen.map(p=>-p[1]);
  if(lens.scene){
-  const extent=screen.reduce((v,p)=>Math.max(v,Math.abs(p[0]-lens.cx),Math.abs(p[1]-lens.low)),1);
-  sc=Math.min(sc,Math.min(2048,size*2.8)/extent);
+  const vp=a.sceneLens.viewport;
+  if(vp){
+   const [x0,y0,x1,y1]=vp;
+   let left=lens.cx+x0,right=lens.cx+x1,top=y0-lens.low,bottom=y1-lens.low;
+   if(!data.all.some(v=>lens.F-v[2]<=lens.scene.near)){
+    left=Math.max(left,Math.min(...xs));right=Math.min(right,Math.max(...xs));
+    top=Math.max(top,Math.min(...ys));bottom=Math.min(bottom,Math.max(...ys));
+   }
+   // An offscreen caster can still shade scenery. Retain a small,
+   // transparent raster and its light-space map in this case.
+   if(right<left||bottom<top){right=left+1;bottom=top+1}
+   xs=[left,right];ys=[top,bottom];
+   const w=Math.max(1,right-left),h=Math.max(1,bottom-top);
+   sc=Math.min(sc,5400/Math.max(w,h),Math.sqrt(11500000/(w*h)));
+  }else{
+   const extent=screen.reduce((v,p)=>Math.max(v,Math.abs(p[0]-lens.cx),Math.abs(p[1]-lens.low)),1);
+   sc=Math.min(sc,Math.min(2048,size*2.8)/extent);
+  }
  }
- const xs=screen.map(p=>p[0]*sc),ys=screen.map(p=>-p[1]*sc);
- const l=Math.floor(Math.min(...xs))-3,u=Math.floor(Math.min(...ys))-3;
- const w=Math.ceil(Math.max(...xs))-l+3,h=Math.ceil(Math.max(...ys))-u+3;
+ const l=Math.floor(Math.min(...xs)*sc)-3,u=Math.floor(Math.min(...ys)*sc)-3;
+ const w=Math.ceil(Math.max(...xs)*sc)-l+3,h=Math.ceil(Math.max(...ys)*sc)-u+3;
  if(w*h>22000000||w>8100||h>8100)throw Error('角色过大，请先减小角色或道具尺寸');
  const eyes=a.mob==='mob-phantom'&&a.eyeLight>0;
  const lit=!!(eyes||!a.unit&&(a.eyeLit&&a.eyeGlow||Object.values(a.hands).some(d=>d.glint&&d.halo)));
