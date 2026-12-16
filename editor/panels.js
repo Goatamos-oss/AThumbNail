@@ -494,6 +494,9 @@ A.objectPanel=()=>{
    html+=armorControls(a,trim);
   }
   html+=posing?pose+heading:heading+pose;
+  html+=details('受击变红',toggle('受击变红','a.hurt')+
+   (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+
+    toggle('盔甲同步变红','a.hurtArmor')+note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):''),false,'user');
   html+=details('站位与透视',
    (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
    (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):

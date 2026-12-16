@@ -28,8 +28,12 @@ function atlasBuilder(previous){
   if(x+w>stride){y+=line;line=x=0}
   if(y+h>limit||vertices.length>2600000)throw Error('Preview mesh budget');
   sheets.push({x,y,w,h,pixels});
+  // Pack a constant per-face reaction beside the material code. The
+  // instance stride and depth geometry remain unchanged.
+  const flash=a.mob==='cave-mob'&&a.mobState==='flash';
+  const hurt=a.mob&&(flash||a.mobState==='hurt')?C.clamp((a.mobTint??58)/100):C.hurtMix(a,f);
+  const type=(a.stageBlock?2:f.luminous?3:f.slot==='helmet'?4:f.metal?1:0)+hurt*.25+(flash?8:0);
   const corner=(p,u,v)=>{
-   const type=a.stageBlock?2:f.luminous?3:f.slot==='helmet'?4:f.metal?1:0;
    vertices.push(p[0],p[1],p[2],...f.n,x+u*w,y+v*h,type);
   };
   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
@@ -185,7 +189,7 @@ function pickMesh(data,mesh,eye,ray,limit){
   const dx=eye[0]-v[k],dy=eye[1]-v[k+1],dz=eye[2]-v[k+2];
   const dot=(x,y,z)=>v[k+3]*x+v[k+4]*y+v[k+5]*z;
   const f=dot(...ray);
-  if(Math.abs(f)<1e-9||f>=0&&v[k+8]!==4)continue;
+  if(Math.abs(f)<1e-9||f>=0&&Math.floor(v[k+8])!==4)continue;
   const t=-dot(dx,dy,dz)/f;
   if(t<.04||t>=best)continue;
   const x=dx+t*ray[0],y=dy+t*ray[1],z=dz+t*ray[2];

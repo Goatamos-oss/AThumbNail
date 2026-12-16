@@ -116,7 +116,7 @@ void main(){
   color=vec4(.035,.038,.083,falloff*opacity*shadowAmount);
   return;
  }
- float facing=dot(n,toward),kind=floor(uv.z+.5);
+ float facing=dot(n,toward),kind=mod(floor(uv.z+.5),8.);
  if(facing<=0.&&kind!=4.)discard;
  vec4 src=texture(actors,uv.xy/vec2(textureSize(actors,0)));
  if(src.a<.045)discard;
@@ -140,7 +140,7 @@ void main(){
   k*=(.12+.88*day)*(.26+.74*h);
   sky=mix(sky,vec3(1.,.73,.44),glow);
  }
- float metal=step(.5,uv.z)*float(kind!=2.&&kind!=3.);
+ float metal=step(.5,kind)*float(kind!=2.&&kind!=3.);
  vec3 gain=amb*sky+k*tint*max(0.,direct)*(1.-metal*.06);
  float bounce=extra.x+(world.z>0.?clamp(-dir.z*camera.w+dir.y*camera.y,0.,1.)*.155*(.5+.5*day):0.);
  gain+=bounce*clamp(1.04*dir.x*n.x-.13*n.y+.58*n.z,0.,1.)*(.72+.28*tint);
@@ -151,6 +151,8 @@ void main(){
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
  if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
  if(kind==3.)rgb=max(src.rgb,rgb);
+  float reaction=clamp((uv.z-floor(uv.z+.5))*4.,0.,1.);
+  rgb=mix(rgb,uv.z>7.5?vec3(1.):vec3(1.,0.,0.),reaction);
  float fog=clamp(1.-exp(-max(toward.z-7.,0.)*world.x*.0085),0.,.87);
  color=vec4(mix(rgb,air,fog),src.a*opacity);
 }`;

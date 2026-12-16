@@ -130,7 +130,15 @@ function cutBasis(q,c){
  if(Math.abs(det)<1e-12)return null;
  return [d,s,t].map(row=>row.map(n=>n/det));
 }
+// Freeze one of ten damage ticks without recolouring held items. The
+// overlay is evaluated only on a visible face, never on transparent texels.
+C.hurtMix=(a,q)=>{
+ if(!a.hurt||a.mob||q.prop||q.hand||q.slot&&a.hurtArmor===false)return 0;
+ const frame=clamp(a.hurtFrame||0,0,9);
+ return clamp((a.hurtStrength??42)/100)*(1-(frame/10)**1.6);
+};
 C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
+ const hurt=light.albedoOnly?0:C.hurtMix(a,q);
  const inverted=q.hand&&a[q.hand]?.endsWith('_spear');
  const tip=q.hand&&q.glint&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].tip||0)*.01:0;
  // Optional two-colour treatment uses the item's actual UVs. Its bright
@@ -225,7 +233,9 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
       const albedo=lum+(tex[idx+ch]-lum)*sat;
       let val=(albedo*(ambient[ch]+direct[ch])+highlight[ch])*strength;
       if(underHelmet)val+=(light.fill[ch]*.023-val)*underHelmet;
-      buf[o+ch]=contrast===1?val:96+(val-96)*contrast;
+      if(contrast!==1)val=96+(val-96)*contrast;
+      if(hurt)val+=((ch?0:255)-val)*hurt;
+      buf[o+ch]=val;
      }
      previous=idx;copy=o;
     }
@@ -345,6 +355,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     // Per-character contrast keeps the plate and other actors intact.
     if(contrast!==1)val=96+(val-96)*contrast;
     val*=footShade;
+    if(hurt)val+=((ch?0:255)-val)*hurt;
     buf[target+ch]=buf[target+ch]*(1-opacity)+opacity*val;
    }
    buf[target+3]=Math.max(buf[target+3],alpha);zBuf[k]=z;

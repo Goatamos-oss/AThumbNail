@@ -798,6 +798,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
   else if(k==='armorOnly')a.armorOnly=v==='yes';
+  else if(k==='hurt'||k==='hurtArmor')a[k]=v==='yes';
   else if(k==='suit'){if(v)a.armor=C.armorSet(v)}
   else a[k]=v;
   stack();controls();draw();
@@ -855,6 +856,9 @@ C.setupStaging=(d,restore,opts)=>{
       (!mob?maker('身体倾斜 (°)','stand-roll',-90,90,a.roll||0,.1)+
        maker('画面旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
        '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
+    ${a&&!mob?group('hurt','受击变红',choice('受击变红','hurt',{no:'关闭',yes:'开启'},a.hurt?'yes':'no')+
+     (a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42)+maker('受击帧','stand-hurtFrame',0,9,a.hurtFrame||0)+
+      choice('盔甲','hurtArmor',{yes:'同步变红',no:'保持原色'},a.hurtArmor===false?'no':'yes')+A.note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):'')):''}
     ${a&&!mob?group('appearance','皮肤与盔甲',styling(a)):styling(a)}
     ${p?grip(a,maker)+group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
@@ -901,6 +905,8 @@ C.setupStaging=(d,restore,opts)=>{
    const a=subject();
    const hand=/^stand-hand-(right|left)-(scale|pitch|yaw|roll|x|y|z)$/.exec(k);
    if(hand&&a?.hands){const h=a.hands[hand[1]];h[hand[2]]=v;h.auto=false;return}
+   if(k==='stand-hurtStrength')a.hurtStrength=v;
+   if(k==='stand-hurtFrame')a.hurtFrame=v;
    if(k==='stand-roll')a.roll=v;
    if(k==='stand-rotation')a.rotation=v;
    if(k==='stand-head')a.headScale=v;
