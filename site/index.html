@@ -15,10 +15,10 @@
  <link rel="icon" type="image/svg+xml" href="icon.svg">
  <link rel="preload" href="layers/7.webp" as="image">
  <link rel="preload" href="art/valley.webp" as="image">
- <link rel="stylesheet" href="styles.css">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-recap">
  <script src="gallery.js" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js" defer></script>
+ <script src="app.js?v={{VERSION}}-recap" defer></script>
  <script src="playground.js" defer></script>
 </head>
 <body>
@@ -89,6 +89,7 @@
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span data-en="No login to edit">编辑免登录</span></p>
     <div class="byline">
      <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的哔哩哔哩</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+     <a class="news-link recap-home" href="#recap"><span data-en="Visual notes">九图看更新</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
      <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
    </div>
@@ -236,6 +237,19 @@
     <div class="news-foot"><a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/issues"><span data-en="Suggest a feature">提建议</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><small data-en="No release date yet">上线时间待定</small></div>
    </article>
   </div>
+  <section id="recap" aria-labelledby="recap-title">
+   <div class="recap-header">
+    <div>
+     <small class="mono">v0.5.6 — v0.6.3</small>
+     <h3 id="recap-title" data-en="Nine illustrated release notes">九张图看完更新</h3>
+    </div>
+    <a class="recap-download" href="recap/AThumbNail-0.5.6-0.6.3.zip" download><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get all 9">打包下载</span><small class="mono">ZIP · {{RECAP_SIZE}} MiB</small></a>
+   </div>
+   <div class="recap-strip">
+    {{RECAP}}
+   </div>
+   <p data-en="Select a poster to enlarge it. Swipe or use the arrow keys to turn pages. Posters are in Chinese.">点开看大图，左右滑动或用方向键翻页。</p>
+  </section>
   <details id="history">
    <summary><svg class="disc-mark" aria-hidden="true" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="5"/><path d="M5.5 14A8.5 8.5 0 0 1 14 5.5M22.5 14a8.5 8.5 0 0 1-8.5 8.5"/></svg><span data-en="Version history">历史版本</span><small class="mono">{{PAST_COUNT}}</small></summary>
    <div class="news-archive">
@@ -290,6 +304,23 @@
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
 </footer>
+<dialog id="reader" aria-labelledby="pageTitle">
+ <div class="modal-bar">
+  <span id="pageIndex" class="mono"></span><strong id="pageTitle" aria-live="polite"></strong>
+  <button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button>
+ </div>
+ <div id="sheetStage">
+  <img id="sheet" width="1440" height="1920" alt="" draggable="false">
+  <span id="sheetError" hidden data-en="Could not load the poster. Open the image below to retry.">大图暂时没加载出来，可点下方「查看原图」重试。</span>
+ </div>
+ <p id="englishCaption"></p>
+ <div class="reader-tools">
+  <button type="button" id="readerPrev" aria-label="上一张" data-label="Previous poster"><svg class="flip"><use href="#i-next"/></svg></button>
+  <a id="sheetOpen" target="_blank" rel="noopener" data-en="Open image">查看原图</a>
+  <a id="sheetSave" download><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Save">保存这张</span></a>
+  <button type="button" id="readerNext" aria-label="下一张" data-label="Next poster"><svg><use href="#i-next"/></svg></button>
+ </div>
+</dialog>
 <dialog id="preview" aria-labelledby="preview-title">
  <div class="modal-bar"><h3 id="preview-title"></h3><button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button></div>
  <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>

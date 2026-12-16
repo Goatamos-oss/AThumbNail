@@ -116,6 +116,8 @@ def publish(opts):
         assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
                   'scenes.js','playground.js','art/valley.webp','art/wordmark.svg',
                   'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'}
+        assets.add('recap/AThumbNail-0.5.6-0.6.3.zip')
+        assets.update('recap/%s%02d.jpg' % (prefix, i) for i in range(1, 10) for prefix in ('', 'thumb-'))
         assets.update('layers/%s.webp' % i for i in range(8))
         for scene, count in [('P001',2), ('F017',1), ('S001',1), ('T046',3)]:
             parts = ['hero','hero-lit']
@@ -163,7 +165,8 @@ def publish(opts):
         require(probe('/athumbnail/')==(site/'index.html').read_bytes(), 'Landing page check failed')
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
         if not opts.downloads_only:
-            for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png'):
+            for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
+                         'recap/01.jpg','recap/thumb-09.jpg','recap/AThumbNail-0.5.6-0.6.3.zip'):
                 require(probe('/athumbnail/'+name)==(site/name).read_bytes(), 'Asset check failed ' + name)
     print('Prior release:',prev.name,'New release:',root.name,flush=True)
     require(current.resolve()==prev, 'A concurrent release replaced current')

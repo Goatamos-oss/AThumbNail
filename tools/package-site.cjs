@@ -51,7 +51,7 @@ async function build(){
  out('icon.svg',read('editor/icon.svg'));
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
- const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const data={...require('./site-recap.cjs')(out),...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });

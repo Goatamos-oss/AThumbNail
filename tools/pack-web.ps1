@@ -1,7 +1,7 @@
 # Stage only this version's public site. The build tree may contain earlier
 # downloads, templates made with personal packs and private comparison sheets.
 [CmdletBinding()]
-param()
+param([switch]$Recap)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $web = Join-Path $root 'dist/amosgame'
@@ -21,6 +21,8 @@ if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $release.window
 $parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.png','release.json',
     'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','art/valley.webp','art/wordmark.svg','scenes.js',
     'playground.js',"downloads/$exe","downloads/$exe.sha256")
+$parts += 'recap/AThumbNail-0.5.6-0.6.3.zip'
+foreach ($i in 1..9) { $parts += "recap/0$i.jpg", "recap/thumb-0$i.jpg" }
 foreach ($i in 0..7) { $parts += "layers/$i.webp" }
 $gallery = (Get-Content -LiteralPath (Join-Path $site 'gallery.js') -Raw -Encoding utf8) -replace '^window\.athGallery=','' -replace ';\s*$','' | ConvertFrom-Json
 if ($gallery.Count -ne 50) { throw 'Expected 50 published templates' }
@@ -44,7 +46,8 @@ foreach ($name in $entries) {
     $item = Get-Item -LiteralPath (Join-Path $web $name)
     if (!$item.Length -or $item.LinkType) { throw "Unexpected asset $name" }
 }
-$archive = Join-Path $root "dist/AThumbNail-$v-amosgame.tar.gz"
+$suffix = if ($Recap) { 'recap' } else { 'amosgame' }
+$archive = Join-Path $root "dist/AThumbNail-$v-$suffix.tar.gz"
 $source = Join-Path $root 'site'
 & tar.exe -czf $archive -C $web @entries -C $source home-link.html home-link.css -C $PSScriptRoot deploy-amos.py
 if ($LASTEXITCODE) { throw 'Failed to pack site' }

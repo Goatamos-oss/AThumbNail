@@ -171,6 +171,69 @@ async function preview(page){
  }
  console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 26 viewport/language combinations passed');
 }
+async function checkRecap(browser,url){
+ const phone=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce',acceptDownloads:true});
+ phone.on('pageerror',e=>errors.push(e.message));
+ try{
+  await phone.goto(new URL('#recap',url).href);
+  const links=phone.locator('.recap-strip a');
+  await phone.locator('#recap').scrollIntoViewIfNeeded();
+  assert.equal(await links.count(),9);
+  const saved=phone.waitForEvent('download');
+  await phone.locator('.recap-download').tap();
+  const zip=await saved;
+  const {unzipSync}=require('../editor/vendor/fflate-0.8.2.js');
+  const rel='recap/AThumbNail-0.5.6-0.6.3.zip';
+  assert.equal(zip.url(),new URL(rel,url).href);
+  assert.equal(zip.suggestedFilename(),path.basename(rel));
+  const response=await phone.request.get(zip.url(),{timeout:90000});
+  assert.equal(response.status(),200);
+  const bytes=await response.body(),files=unzipSync(bytes);
+  assert.equal(sha(bytes),sha(fs.readFileSync(path.join(dir,'dist/amosgame/athumbnail',rel))));
+  // Browsers may cancel local archive downloads, as with the Windows build.
+  const stop=await zip.failure();
+  if(stop){
+   assert.equal(stop,'canceled');
+   console.warn('Browser canceled the ZIP save. Verified the archive URL, digest and contents over HTTP.');
+  }else{
+   assert.equal(sha(fs.readFileSync(await zip.path())),sha(bytes));
+   await zip.delete();
+  }
+  assert.equal(Object.keys(files).length,9);
+  for(let i=1;i<=9;i++){
+   const el=links.nth(i-1);
+   assert.equal(await el.getAttribute('href'),'recap/0'+i+'.jpg');
+   await el.scrollIntoViewIfNeeded();
+   assert.deepEqual(await el.locator('img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[360,480]);
+   assert.equal(sha(files['AThumbNail-0'+i+'.jpg']),sha(fs.readFileSync(path.join(dir,'site/recap/0'+i+'.jpg'))));
+  }
+  await links.first().tap();
+  const sheet=phone.locator('#sheet');
+  const page=async i=>{
+   await phone.waitForFunction(n=>document.getElementById('sheet').src.endsWith('/0'+n+'.jpg'),i);
+   assert.deepEqual(await sheet.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1440,1920]);
+   assert.equal(await phone.locator('#sheetSave').getAttribute('download'),'AThumbNail-0'+i+'.jpg');
+  };
+  await page(1);
+  await phone.locator('#readerPrev').tap();await page(9);
+  await phone.keyboard.press('ArrowRight');await page(1);
+  const dev=await phone.context().newCDPSession(phone);
+  const r=await sheet.boundingBox(),y=Math.floor(r.y+r.height/2);
+  for(const [type,x] of [['touchStart',270],['touchMove',213],['touchMove',148],['touchEnd',0]])
+   await dev.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+  await page(2);
+  await dev.detach();
+  const single=phone.waitForEvent('download');
+  await phone.locator('#sheetSave').click();
+  const image=await single;
+  assert.equal(sha(fs.readFileSync(await image.path())),sha(files['AThumbNail-02.jpg']));
+  await image.delete();
+  for(let i=3;i<=9;i++){await phone.locator('#readerNext').click();await page(i)}
+  await phone.keyboard.press('Escape');
+  assert.equal(await phone.locator('#reader').isVisible(),false);
+  console.log('All nine posters, mobile swiping, keyboard navigation and downloads verified');
+ }finally{await phone.close()}
+}
 async function main(){
  const url=await start();
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
@@ -185,6 +248,7 @@ async function main(){
   await interaction.pointer(page);
   await interaction.touch(b,url,errors);
   await preview(page);
+  await checkRecap(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
    for(const route of ['/game/','/elasticity/','/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);

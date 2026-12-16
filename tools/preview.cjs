@@ -3,7 +3,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const site=process.argv.includes('--site');
 const base=path.resolve(__dirname,site?'../dist/amosgame':'../editor');
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',webp:'image/webp',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',txt:'text/plain; charset=utf-8',sha256:'text/plain'};
+const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',webp:'image/webp',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',zip:'application/zip',txt:'text/plain; charset=utf-8',sha256:'text/plain'};
 const server=http.createServer((req,res)=>{
  const fail=code=>{res.writeHead(code);res.end()};
  if(!['GET','HEAD'].includes(req.method))return fail(405);
