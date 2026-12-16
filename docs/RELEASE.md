@@ -50,6 +50,20 @@ npm run bench:3d -- --large --studio --billow --display --full-only
 
 [0.6.4 的对照数据](benchmarks/preview-0.6.4.csv) 收录了三组场景在两种运行环境中的完整分辨率结果。每组比较 0.6.3 和 0.6.4，每版各两轮。`frames` 是输入期间完成的画布合成次数，`distinct_yaws` 是按三位小数统计的不同水平角度数。`settled_ms` 从输入结束计到最终静止帧完成，包含等待停手的时间。Chrome 使用无头模式，WebView2 在独立屏幕外窗口加载各版 EXE 内的编辑器资源。上面的命令复现 Chrome 的测试路径。
 
+### 复测 0.6.7 的数据
+
+[0.6.7 的 51 组记录](benchmarks/preview-0.6.7.csv) 包括三版 Windows 内嵌编辑器和两版 Chrome 场景，每种组合三次。要运行 Chrome 组，可在此版本仓库中用提交 `e21531c` 作为 0.6.5 编辑器基线。需要保留这条提交的历史。测试环境为独立浏览器配置。
+
+```powershell
+$env:ATH_BENCH_ROUNDS='3'
+npm run bench:3d -- --large --studio --study --full-only --display --compare=e21531c
+npm run bench:3d -- --large --studio --crowd=24 --full-only --display --compare=e21531c
+npm run bench:3d -- --large --studio --crowd=1600 --full-only --display --compare=e21531c
+Remove-Item Env:ATH_BENCH_ROUNDS
+```
+
+所有记录都要求在完整分辨率下使用 GPU，镜头恢复后保持该分辨率，并至少记录到 80 个不同的方向。`gpu_compositions` 是 GPU 合成次数。`display_events` 和 `swaps` 来自 Chromium 的呈现和提交事件，两者可能包含重复画面。WebView2 未录制这些事件，相应字段留空。`initial_visible_members` 记录起始机位的人群计数，移动中会随视角变化。
+
 ### 维度与实体受光
 
 `node tests/realm-examples.cjs` 打开两套内置布景，验证改尾部姿势、移除成员、撤销、存读、重新取景及保留当前角色。在素材或默认机位调整后才需要重新生成以下图片。使用干净的测试配置，检查画面没有私人资源。
