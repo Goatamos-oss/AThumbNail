@@ -116,7 +116,9 @@ A.autosave=()=>{
   }catch{if(seq===version)saved('按 Ctrl+S 保存工程')}
  },480);
 };
-const snap=A.snapshot=()=>({state:copy(A.s),pack:{version:C.pack.version,custom:C.pack.custom},selection:A.selection,picks:A.picks.slice(),actor:A.currentActor,step:A.step,tab:A.tab,trimPart:A.trimPart,hand:A.hand,bgGroup:A.bgGroup,right:A.right,fx:A.fx,fxActive:A.fxActive});
+const snap=A.snapshot=()=>({state:copy(A.s),pack:{version:C.pack.version,custom:C.pack.custom},
+ // Hints only for deleted objects that cannot keep the current selection.
+ selection:A.selection,picks:A.picks.slice(),actor:A.currentActor,fx:A.fx,fxActive:A.fxActive});
 function record(prev){
  A.protectStands(A.s);syncAims();C.syncStands(A.s);
  if(prev.pack.version===C.pack.version&&prev.pack.custom===C.pack.custom&&JSON.stringify(prev.state)===JSON.stringify(A.s))return false;
@@ -194,6 +196,25 @@ A.replace=async(state,save=false,prior=null)=>{
   A.refresh();
  }finally{replacing=false}
 };
+function restoreContext(previous,last){
+ const s=A.s,exists=id=>id==='bg'||id==='army'||s.actors.some(a=>a.id===id)||s.labels.some(a=>a.uid===id);
+ const fallback=exists(last.selection)?last.selection:s.actors[0]?.id||'bg';
+ if(!exists(A.selection)){
+  A.selection=fallback;A.picks=(last.picks||[]).filter(exists);
+  A.stopMask();pickAim();A.layerOrder.stop();
+ }else A.picks=A.picks.filter(exists);
+ const actor=s.actors.find(a=>a.id===A.selection)||s.actors.find(a=>a.id===A.currentActor)
+  ||s.actors.find(a=>a.id===last.actor)||s.actors[0];
+ A.currentActor=actor?.id||'';
+ if(A.aimPick&&(actor?.id!==A.aimPick||actor?.facing!=='point'))pickAim();
+ if(A.maskTool?.mode==='edit'&&!A.selected().obj.mask)A.stopMask();
+ if(A.fxActive&&!s.fx.some(f=>f.uid===A.fx)||!A.fxActive&&last.fxActive&&!previous.fx.some(f=>f.uid===last.fx)){
+  A.fx=last.fx;A.fxActive=!!last.fxActive;
+ }
+ if(!s.fx.some(f=>f.uid===A.fx)){A.fx=s.fx[0]?.uid||'';A.fxActive=false}
+ // Rebind disclosure memory to the replacement data, only for matching IDs.
+ A.rebindPanels(previous,s);
+}
 async function history(back){
  if(replacing)return;
  const src=back?undo:redo,target=back?redo:undo,last=src.at(-1);
@@ -204,11 +225,13 @@ async function history(back){
   if(swap){await C.selectPack(last.pack.version,last.pack.custom);A.sceneThumbs.clear()}
   const [bg]=await Promise.all([C.loadBackdrop(last.state),C.prepareActors(last.state)]);
   target.push(prev);src.pop();
-  A.s=last.state;A.background=bg;defaults(true);
-  A.step=last.step;A.tab=last.tab;A.selection=last.selection;A.picks=last.picks||[];A.currentActor=last.actor;A.fx=last.fx;A.fxActive=!!last.fxActive;A.right=last.right;
-  A.trimPart=last.trimPart;A.hand=last.hand;A.bgGroup=last.bgGroup;
+  const previous=A.s,selected=A.selection;
+  const keep=A.keepDesk($('properties'),$('choices'),$('track'));
+  A.s=last.state;A.background=bg;restoreContext(previous,last);
   A.cancelComparison();original=false;
-  A.refresh();A.autosave();
+  A.refresh(true);
+  if(selected===A.selection)keep();
+  A.autosave();
  }catch(e){
   if(swap){await C.selectPack(prev.pack.version,prev.pack.custom);await C.prepareActors(prev.state)}
   throw e;
@@ -665,6 +688,7 @@ function dispatch(action,arg=''){
  try{
   completeEdit();
   const handler=actions[action];if(!handler)return;
+  if(action==='undo'||action==='redo'){handler().catch(A.warn);return}
   if(action!=='sample-depth')A.layerOrder.stop();
   if(action.startsWith('mask-')){editView();pickAim();fold('properties')}
   else if(!['zoom-in','zoom-out','fit','maximize','guides','properties','fold-left','fold-right'].includes(action)){
@@ -935,6 +959,9 @@ document.addEventListener('keydown',e=>{
   const step=e.shiftKey?10:1;
   reveal.value=String(+reveal.value+(['arrowleft','arrowdown'].includes(key)?-step:step));
   showComparison();e.preventDefault();return;
+ }
+ if(!drag&&cmd&&['z','y'].includes(key)&&e.target.matches('input[type=range],input[type=checkbox],input[type=color],input[type=number][data-field],select[data-field]')){
+  e.preventDefault();dispatch(key==='z'&&!e.shiftKey?'undo':'redo');return;
  }
  if(editing||e.target.matches('input')&&!['delete','backspace'].includes(key))return;
  if(!drag&&A.directPose?.keys2D(e))return;

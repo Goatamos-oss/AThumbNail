@@ -788,9 +788,18 @@ C.setupStaging=(d,restore,opts)=>{
   team:()=>teams.active()?teams.selected():null,openTeams,
   addLayer:layer=>create(layer),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
-  select(v,keys,team){
-   if(team){category='team';teams.selectId(team);browse()}else closeTeams();
-   id=v||'';selection=keys||[id].filter(Boolean);hover=null;last='';mode=id&&!stand()?'place':'select';showTrack()},
+  select(v,keys,team,hadTeams){
+   if(category==='team'){
+    const exists=d.teams.some(t=>t.id===teams.selected());
+    if(!exists||team&&!hadTeams.has(team))teams.resume(team);
+   }
+   const ids=new Set(visible(d).map(getID)),stay=ids.has(id);
+   selection=(stay?selection:keys||[]).filter(k=>ids.has(k));
+   if(!stay)id=ids.has(v)?v:selection[0]||'';
+   if(id&&!selection.includes(id))selection.push(id);
+   if(!stay||mode==='pose'&&!posed()||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
+   hover=null;last='';showTrack()
+  },
   show(maker){
    if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;

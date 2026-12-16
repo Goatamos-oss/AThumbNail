@@ -550,14 +550,21 @@ function showFinder(d,restore=null){
  };
  showControls();
  d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+  const keep=A.keepDesk(document.querySelector('.space-inspector'),$('space-shelf'),$('space-track'));
+  const current=d.cameras.save(),hadTeams=new Set(d.teams.map(g=>g.id));
   for(const k of ['platformRatio','cropPosition','renderWidth'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
-  d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.picking=false;d.focus=C.newFocus(t.focus);
-  d.opt=t.opt;d.pane=t.pane;d.stands=t.stage;d.teams=t.teams||[];d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;d.selected=t.selected;
-  d.extend=t.cam.extend!==false;$('world-output').value=t.width;$('match-light').checked=t.match;
-  d.cameras.load(t.cameraRig,false);d.cameras.grid();
-  d.staging.select(t.focusActor,s.selectedIDs,s.selectedTeam);showControls();d.render();lightRefresh(d);
+  d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.focus=C.newFocus(t.focus);
+  d.stands=t.stage;d.teams=t.teams||[];d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;
+  d.extend=t.extend;$('world-output').value=t.width;$('match-light').checked=t.match;
+  const rig=t.cameraRig;
+  const piloting=current?.editing&&rig?.items.find(k=>k.id===current.editing&&k.id===rig.active&&!k.locked);
+  if(current?.editing&&!piloting){d.opt=current.main.opt;d.selected=current.main.selected}
+  if(piloting){rig.editing=piloting.id;rig.main={...current.main,extend:t.extend,focus:t.focus}}
+  d.cameras.load(rig,!!piloting);d.cameras.grid();
+  d.staging.select(s.focusActor,s.selectedIDs,s.selectedTeam,hadTeams);
+  showControls();d.render();lightRefresh(d);keep();
  });
  // Let the first camera take priority over the other angle thumbnails.
  preview(undefined,true).then(()=>{

@@ -87,7 +87,7 @@ A.mobStudio=()=>{
  const action=key=>root.querySelector('[data-rig="'+key+'"]'),alert=(note,ok=false)=>{msg.className=ok?'atelier-hint saved':'error';msg.textContent=note};
  const surface=C.poseViewport.create(canvas,ui,source,onViewport,e=>alert(e.message||'无法预览这个动作'));
  const values=()=>C.mobBoneValues(draft,ui.joint,ui.move);
- const capture=()=>({pose:structuredClone(draft),joint:ui.joint,move:ui.move,chosen});
+ const capture=()=>({pose:structuredClone(draft),chosen});
  function begin(){pending??=capture()}
  function end(cancel=false){
   const before=pending;pending=null;if(!before)return;
@@ -95,7 +95,8 @@ A.mobStudio=()=>{
   if(JSON.stringify(before.pose)!==JSON.stringify(draft)){undo.push(before);if(undo.length>80)undo.shift();redo.length=0}
  }
  function restore(record){
-  draft=record.pose;ui.joint=record.joint;ui.move=record.move;chosen=record.chosen;refresh();
+  const keep=A.keepDesk(root.querySelector('.atelier-inspector'));
+  draft=record.pose;chosen=record.chosen;refresh();keep();
  }
  function edit(fn,rebuild=false){
   begin();fn();end();

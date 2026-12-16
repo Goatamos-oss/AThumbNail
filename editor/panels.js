@@ -696,6 +696,49 @@ A.lookPanel=()=>{
 // Store disclosure choices on this editor session only. Undo, a different
 // object and a changed tool must never re-open every panel at once.
 const panelState=new WeakMap();
+// Remember transient view state across a synchronous inspector rebuild.
+// Do not serialize DOM state or apply old disclosures to newly chosen objects.
+A.keepDesk=(...roots)=>{
+ const scrolls=[],groups=[];
+ const focus=document.activeElement;
+ let ref;
+ for(const root of roots.filter(Boolean)){
+  const identify=n=>n.id||n.dataset.section||n.dataset.teamPanel||n.dataset.id||n.className;
+  const read=(selector,fn)=>{
+   const list=[...root.querySelectorAll(selector)];
+   for(const [i,n] of list.entries())fn(n,()=>{
+    const entries=root.querySelectorAll(selector),id=identify(n);
+    return identify(entries[i]||{dataset:{}})===id?entries[i]:id?[...entries].find(a=>identify(a)===id):null;
+   });
+  };
+  const remember=(el,find)=>{const {scrollTop,scrollLeft}=el;scrolls.push(()=>find()?.scrollTo({left:scrollLeft,top:scrollTop,behavior:'instant'}))};
+  remember(root,()=>root);
+  read('.scroll,.fx-layers,.shelf-grid,.rig-parts',remember);
+  read('details',(n,get)=>{const opened=n.open;groups.push(()=>{const el=get();if(el&&el.open!==opened)el.open=opened})});
+  if(root.contains(focus)&&focus.matches('input,select,button,textarea')){
+   const attr=['data-field','data-camera','data-setting','data-team-setting','id'].find(k=>focus.hasAttribute(k));
+   if(attr){
+    const selector=focus.localName+'['+attr+'="'+CSS.escape(focus.getAttribute(attr))+'"]';
+    const ix=[...root.querySelectorAll(selector)].indexOf(focus);
+    ref=()=>root.querySelectorAll(selector)[ix];
+   }
+  }
+ }
+ return ()=>{
+  for(const set of groups)set();
+  if(ref&&(!focus.isConnected&&document.activeElement===document.body||document.activeElement===focus))ref()?.focus({preventScroll:true});
+  for(const set of scrolls)set();
+ };
+};
+A.rebindPanels=(prev,next)=>{
+ const bind=(a,b)=>{if(a&&b&&panelState.has(a))panelState.set(b,panelState.get(a))};
+ bind(prev,next);
+ for(const k of ['background','light','army'])bind(prev[k],next[k]);
+ for(const [list,id] of [['actors','id'],['labels','uid']]){
+  const old=new Map(prev[list].map(v=>[v[id],v]));
+  for(const obj of next[list])bind(old.get(obj[id]),obj);
+ }
+};
 let lastPanel=null;
 const groupName=d=>d.dataset.id?.replace(/^(右手|左手|叠加效果) · .+$/,'$1');
 A.inspector=(keep=false)=>{

@@ -253,23 +253,33 @@ A.spaceHistory=(d,capture,restore)=>{
   // A pending placement is a preview. Store the object and its first
   // position as one undo step, so Undo never leaves a hidden copy armed.
   if(current>=0&&d.staging?.mode()==='place'&&d.staging.ids().some(id=>d.newIDs.includes(id)&&!d.stands.some(p=>p.id===id)))return;
-  const data=capture(),now=JSON.stringify(data);
-  // Selection changes are not scene edits and must keep redo intact.
-  const key=JSON.stringify({...data,selectedIDs:undefined,selectedTeam:undefined,view:{...data.view,focusActor:undefined,pane:undefined}});
-  if(key===history[current]?.key){history[current].now=now;return}
-  history.splice(current+1);history.push({key,now});
+  const data=capture(),v=data.view,rig=v.cameraRig;
+  // Orbit, fly, selection and panel changes must not consume undo slots
+  // or invalidate redo. Piloting a saved camera edits the camera itself.
+  const {cam,light,applied,focusActor,pane,opt,selected,...scene}=v;
+  scene.stage=v.stage.map(({daylight,brightness,...position})=>position);
+  scene.cameraRig=rig&&{items:rig.items,active:rig.active};
+  scene.extend=rig?.editing?rig.main.extend:cam.extend!==false;
+  if(rig?.editing)scene.focus=rig.main.focus;
+  const {selectedIDs,selectedTeam,...project}=data;
+  const key=JSON.stringify({...project,view:scene});
+  const selection={focusActor,selectedIDs,selectedTeam};
+  if(key===history[current]?.key){history[current].selection=selection;return}
+  history.splice(current+1);history.push({key,selection});
   if(history.length>50)history.shift();
   current=history.length-1;render();
  };
  const schedule=()=>{if(locked||d.loading)return;clearTimeout(timeout);timeout=setTimeout(flush,250)};
- const reset=()=>{history=[];current=-1;flush();initial=history[0]?.key};
+ const eye=()=>JSON.stringify(d.opt);
+ let startEye='';
+ const reset=()=>{history=[];current=-1;flush();initial=history[0]?.key;startEye=eye()};
  function go(delta){
   if(d.loading||d.staging?.busy?.())return;
   flush();const state=history[current+delta];if(!state)return;
   current+=delta;locked=true;d.nav.release();
-  try{restore(JSON.parse(state.now));render()}finally{locked=false}
+  try{restore({...JSON.parse(state.key),...state.selection});render()}finally{locked=false}
  }
- reset();return {schedule,flush,reset,go,dirty:()=>history[current]?.key!==initial,close:()=>clearTimeout(timeout)};
+ reset();return {schedule,flush,reset,go,dirty:()=>history[current]?.key!==initial||eye()!==startEye,close:()=>clearTimeout(timeout)};
 };
 document.addEventListener('keydown',e=>{
  const d=A.space;
@@ -279,10 +289,10 @@ document.addEventListener('keydown',e=>{
  if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
  if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}
- if(e.target.closest?.('input,select,textarea,[contenteditable]'))return;
  if(cmd&&['z','y'].includes(key)){
+  if(e.target.closest?.('input:is([type="search"],[type="text"],[type="url"],:not([type])),textarea,[contenteditable]'))return;
   e.preventDefault();d.history.go(key==='z'&&!e.shiftKey?-1:1);
- }else if(key==='delete'||key==='backspace'){
+ }else if(!e.target.closest?.('input,select,textarea,[contenteditable]')&&(key==='delete'||key==='backspace')){
   e.preventDefault();d.staging.remove();
  }
 });

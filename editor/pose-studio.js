@@ -80,7 +80,7 @@ function studio(){
  const error=err=>{msg.textContent=err.message||'无法绘制人物，请尝试还原动作';msg.className='error'};
  const surface=C.poseViewport.create(canvas,ui,source,onViewport,error);
  let previousPreset='';
- const record=()=>({draft:structuredClone(draft),view:{...ui.view},preset:field.value,joint:ui.joint,move:ui.move,axis:ui.axis});
+ const record=()=>({draft:structuredClone(draft),preset:field.value});
  const begin=()=>{pending??=record()};
  function finish(cancel=false){
   const item=pending;pending=null;if(!item)return;
@@ -90,7 +90,7 @@ function studio(){
   }
  }
  function restore(r){
-  draft=r.draft;ui.view=r.view;field.value=previousPreset=r.preset;ui.joint=r.joint;ui.move=r.move;ui.axis=r.axis;surface.render();sync();
+  draft=r.draft;field.value=previousPreset=r.preset;surface.render();sync();
  }
  function edit(fn){
   begin();fn();finish();surface.render();sync();

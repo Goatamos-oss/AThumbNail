@@ -434,7 +434,8 @@ C.setupTeamStudio=(d,api)=>{
  });
  on(view,'dblclick',e=>{if(active())e.stopImmediatePropagation()});
  return {
-  active,selectId,resetMode,palette,show,paint,remove,hint,busy:()=>!!stroke,selected:()=>selected,
+  active,selectId,resetMode,palette,show,paint,remove,hint,
+  resume(id){selected=id||'';hover=null;pending=null;current()},busy:()=>!!stroke,selected:()=>selected,
   close(){if(schedule)cancelAnimationFrame(schedule);stroke=null},
   key(e){
    const k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
