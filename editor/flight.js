@@ -40,6 +40,69 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  }
  const focus=()=>view.focus({preventScroll:true});
  const keys=C.flightBindings(d,{release,focus,signal});
+ // Speed is a local input preference. It must not move the camera, alter
+ // focus or trigger an undo record until a movement key is actually used.
+ const $=id=>document.getElementById(id);
+ const rates=[.2,.3,.5,.7,1,1.4,2,3,4,5,7,9,11,14,17,20,24,28,34,40,48];
+ const dial=$('fly-rate'),menu=$('rate-menu'),slider=$('rate-input');
+ let lastScroll=-Infinity,rest=0,flashTimer=0;
+ function openRate(on){
+  menu.hidden=!on;dial.setAttribute('aria-expanded',String(on));
+ }
+ function syncSpeed(){
+  const {speed,wheelSpeed}=keys.camera;
+  $('fly-controls').hidden=lighting();
+  if(lighting())openRate(false);
+  const label=speed+' 格/秒',text=wheelSpeed?'飞行时滚轮调速，Alt + 滚轮缩放':'飞行时滚轮缩放，Alt + 滚轮调速';
+  dial.title='移动速度 '+label+' · '+text;
+  dial.setAttribute('aria-label','移动速度 '+label);
+  $('rate-now').textContent=label;
+  $('rate-value').value=label;
+  $('rate-help').textContent=text+'。按住微调键可进一步减速。';
+  slider.value=String(rates.reduce((j,n,i)=>Math.abs(n-speed)<Math.abs(rates[j]-speed)?i:j,0));
+  slider.setAttribute('aria-valuetext',label);
+  for(const btn of menu.querySelectorAll('[data-rate]'))btn.setAttribute('aria-pressed',String(+btn.dataset.rate===speed));
+  const hints=$('camera-keys');
+  let tip=hints.querySelector('.wheel-hint');
+  if(!tip){tip=document.createElement('span');tip.className='wheel-hint';hints.appendChild(tip)}
+  tip.innerHTML='<kbd>滚轮</kbd> '+(d.opt.fly&&wheelSpeed?'调速':'缩放');
+  tip.title=text;
+ }
+ function setSpeed(n){
+  keys.setSpeed(n);syncSpeed();
+  dial.classList.add('rate-changed');clearTimeout(flashTimer);
+  flashTimer=setTimeout(()=>dial.classList.remove('rate-changed'),750);
+ }
+ function speedWheel(e,direct=false){
+  if(d.loading||lighting()||keys.open||!e.deltaY||!direct&&(!d.opt.fly||!!e.altKey===keys.camera.wheelSpeed))return false;
+  e.preventDefault();
+  // A mouse detent takes one step. Trackpads also respond immediately
+  // on a new gesture but accumulate their smaller pixel deltas.
+  const dir=Math.sign(e.deltaY),fresh=e.timeStamp-lastScroll>180||rest*dir<0;
+  lastScroll=e.timeStamp;
+  if(fresh||e.deltaMode||Math.abs(e.deltaY)>=50)rest=0;
+  else{
+   rest+=e.deltaY;if(Math.abs(rest)<50)return true;rest=0;
+  }
+  const n=keys.camera.speed;
+  setSpeed(dir<0?rates.find(v=>v>n)??rates.at(-1):rates.findLast(v=>v<n)??rates[0]);
+  return true;
+ }
+ slider.max=String(rates.length-1);
+ listen(dial,'click',()=>{if(!d.loading){openRate(menu.hidden);if(menu.hidden)focus()}});
+ listen(slider,'input',()=>setSpeed(rates[slider.valueAsNumber]));
+ listen(menu,'click',e=>{
+  const preset=e.target.closest('[data-rate]');if(!preset)return;
+  setSpeed(+preset.dataset.rate);openRate(false);focus();
+ });
+ for(const el of [dial,menu])listen(el,'wheel',e=>speedWheel(e,true),{passive:false});
+ listen(document,'pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!dial.contains(e.target))openRate(false)},{capture:true});
+ listen(window,'keydown',e=>{
+  if(menu.hidden||e.code!=='Escape')return;
+  e.preventDefault();e.stopImmediatePropagation();openRate(false);focus();
+ },{capture:true});
+ signal.addEventListener('abort',()=>clearTimeout(flashTimer),{once:true});
+ syncSpeed();
  function flying(on){
   const opt=d.opt;
   if(on===!!opt.fly)return;
@@ -162,6 +225,6 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
- return {release,slow,get wheel(){return keys.motion.wheel/100},close(){release();events.abort()}};
+ return {release,slow,speedWheel,syncSpeed,get wheel(){return keys.motion.wheel/100},close(){release();events.abort()}};
 };
 })();

@@ -66,7 +66,7 @@ function diagram(){
   lines.push(`<line x1="${x}" y1="${y}" x2="${X}" y2="${Y}" stroke="${color}" stroke-opacity="${opacity}" stroke-dasharray="${dots}" vector-effect="non-scaling-stroke"/>`);
  };
  const point=(kind,x,y,label,ic,opts={})=>{
-  const color=pinColors[kind]||'#c2d9ff',margin=opts.corner?5:16;
+  const color=pinColors[kind==='world-stand'?'stand':kind]||'#c2d9ff',margin=opts.corner?5:16;
   const rawX=x*w/1280,rawY=y*h/720;
   const proxy=rawX<left||rawX>right||rawY<top||rawY>bottom;
   // Resize handles stay attached to the exact corners. Guides for lighting
@@ -166,7 +166,16 @@ A.drawControls=(hover,hide=false)=>{
  A.directPose?.paint2D(hide);
  extra.innerHTML='';
  overlay.hidden=!on||pose;
+ if(A.layerOrder.sampling()){
+  outline.hidden=overlay.hidden=true;
+  $('cursor-tip').textContent='点击表面取距离 · Shift 放到表面前方 · Esc 取消';return;
+ }
  if(pose){outline.hidden=true;return}
+ if(on&&A.canvasStand.active()){
+  const ids=new Set(A.chosen()),d=diagram();
+  extra.innerHTML=A.frame.boxes.filter(b=>ids.has(b.uid)).map(b=>A.markupBox(b,'')).join('');
+  outline.hidden=true;A.canvasStand.guides(d);d.finish();return;
+ }
  if(on&&A.many()){
   const ids=new Set(A.chosen());
   extra.innerHTML=A.frame.boxes.filter(b=>ids.has(b.uid)).map(b=>A.markupBox(b,A.positionLocked(b.uid)?'fixed':'')).join('');
@@ -185,8 +194,16 @@ A.drawControls=(hover,hide=false)=>{
   d.line(...centerOfLight(),x,y,pinColors.light,.88,'4 5');
   d.point('light',x,y,A.s.light.source==='point'?'主光源':'平行光','sun',{name:true,cls:'lamp'});
   tip='拖太阳调整主光';
+ }else if(A.selection==='bg'&&A.s.duel?.enabled){
+  const lines=C.splitLines(A.s.duel),index=A.splitIndex();
+  for(const [i,split] of lines.entries()){
+   const current=i===index,suffix=i?'-'+i:'';
+   d.point('split-center'+suffix,C.seamX(split,360),360,lines.length>1?'线 '+(i+1):'分界位置','move',{name:true});
+   if(current)d.point('split-angle'+suffix,C.seamX(split,114),114,'角度','redo',{name:true});
+  }
+  tip='中点移动分隔线 · 上方圆点旋转 · Shift 吸附';
  }else if(A.pinned(A.selection)){
-  tip='3D 站位已锁定 · 按 P 调整动作';
+  tip='按 G 移动 3D 站位 · 按 P 调整动作';
  }else if(A.locked(A.selection)){
   tip='已锁定画布操作 · L 解锁';
  }else if(army&&A.s.army.show){
@@ -222,6 +239,11 @@ A.startControl=(op,x,y,before,proxy=false)=>{
   const mask=A.maskDrag(op,x,y);return mask?{...base,...mask}:null;
  }
  if(op==='light'){const p=A.lightPin();return {...base,initial:proxy?[x,y,p[2]]:p}}
+ if(op.startsWith('split-')&&A.s.duel?.enabled){
+  const [,tool,n]=op.split('-'),index=Number(n)||0,split=C.splitLines(A.s.duel)[index];if(!split)return null;
+  if(index!==A.splitIndex())A.chooseSplit(index);
+  return {...base,op:'split-'+tool,index,initial:[split.center,split.angle]};
+ }
  if(A.right!=='look'&&A.positionLocked(A.selection))return null;
  if(op==='vanish')return {...base,initial:proxy?[x,y]:[v.x,v.y]};
  if(op==='aim'){
@@ -254,7 +276,13 @@ A.moveControl=(d,x,y,e)=>{
  const v=A.s.army,l=A.s.light,dx=x-d.startX,dy=y-d.startY;
  const t=d.target,[u,w,z]=d.initial||[0,0,0],op=d.op;
  if(op.startsWith('mask-')){A.moveMaskPoint(d,dx,dy);return}
- if(op==='stand'){
+ if(op==='split-center'){
+  const center=u+dx/12.8;
+  C.moveSplit(A.s.duel,d.index,'center',Math.round(e.shiftKey?center/5:Math.abs(center-50)<1?50:center)*(e.shiftKey?5:1));
+ }else if(op==='split-angle'){
+  const angle=Math.atan2(246*Math.tan(w*rad)+dx,Math.max(2,246-dy))/rad;
+  C.moveSplit(A.s.duel,d.index,'angle',Math.round(angle/(e.shiftKey?5:1))*(e.shiftKey?5:1));
+ }else if(op==='stand'){
   const [U,V]=C.platformStandAt(t,d.box,u+dx,w+dy,e.shiftKey);
   C.movePlatformStand(t,A.s,U,V,d.box.middle);
  }else if(op==='light')A.placeLight(clamp(u+dx,0,1280),clamp(w+dy,0,720),z);

@@ -52,6 +52,7 @@ function icon(g,id,x,y,w,enchanted){
  paint(tile[1].image,.5,.22,-.5,.22,0,0,'#ffffff19');
  g.restore();
 }
+C.gameBlockIcon=icon;
 function bag(d,bar,word){
  const cols=bar?9:d.cols||9,rows=bar?1:d.rows,scale=4;
  const tile=bar?20:18,head=bar?1:16,w=cols*tile+(bar?2:14),h=head+rows*tile+(bar?1:7);

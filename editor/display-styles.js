@@ -3,6 +3,19 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A;
+const domains={XPV:'竞技对战',XHC:'极限生存',XBD:'建筑改造',XRS:'红石机械',XMD:'模组材质'};
+const studyName=p=>p.ref==='USER'?'你的示例':p.ref;
+C.studyLayers=(p,words=[])=>[
+ ...p.bands.map(([x,y,w,h,fill,r=0])=>C.labelLayer('caption-band',{x:(x+w/2)*4,y:(y+h/2)*4,width:w*4,
+  aspect:w/h,border:Math.round(100*r/h),color:fill.length<6?'#'+Array.from(fill.slice(1,4),c=>c+c).join(''):fill,opacity:fill.length===5?Math.round(parseInt(fill[4],16)/15*100):100})),
+ ...p.lines.map((line,i)=>C.studyLabel(line,words[i]))
+];
+const studyMeta=p=>C.ideaIndex.find(row=>row[0]===p.ref);
+function studyColor(p){
+ const colors=studyMeta(p)?.[7];if(!colors)return ['#101320','#100e13'];
+ return [colors[0],colors[1]];
+}
+C.studyPreview=(canvas,p,words=[])=>draw(canvas,C.studyLayers(p,words),[],studyColor(p));
 const packs=[
  {name:'绿幕方砖',desc:'三行像素标题 · 轻微左倾',bg:['#00ef09','#03bb10'],
   lines:[['brick','GREEN',310,234,610,-6],['brick','SCREEN',349,359,707,-6],['brick','PACK',344,465,402,-6,{color:'#fff6ff',bottom:'#efbef9',sideColor:'#815787'}]]},
@@ -34,21 +47,30 @@ function draw(canvas,labels,fx=[],bg=['#242f48','#111624']){
 }
 A.openLooks=ref=>{
  const s=A.s,sel=A.selected(),picked=sel.kind==='label'&&C.byLabel[sel.obj.id]?.type==='title'&&!A.locked(sel.obj.uid)?sel.obj:null;
- const recommended=ref?.style||'prism';
- const keys=Object.keys(C.depthRecipes).sort((a,b)=>(b===recommended)-(a===recommended));
+ const match=C.titleMatches?.[ref?.ref];
+ const chosen=C.studyById[ref?.ref]||C.studyById[match?.[0]];
+ const recommended=chosen?.lines[chosen.main][0]||'prism';
+ const keys=[...new Set(C.typeStudies.flatMap(p=>p.lines.map(l=>l[0])))].sort((a,b)=>(b===recommended)-(a===recommended));
+ const studies=C.typeStudies.slice().sort((a,b)=>(b===chosen)-(a===chosen));
  const styles=C.fx.filter(f=>f.family==='studio');
  const tile=(type,id,name,desc='')=>`<button type="button" data-look="${type}" data-which="${id}"><canvas width="416" height="234"></canvas><b>${esc(name)}</b>${desc?`<small>${esc(desc)}</small>`:''}</button>`;
  A.modal('标题与光效',`<div id="looks">
   <div class="looks-nav">
-   <button data-page="type" aria-pressed="true">${icon('type')}立体标题</button>
-   <button data-page="pack">${icon('layers')}示例组合</button>
+   <button data-page="study" aria-pressed="true">${icon('layers')}封面排版 · ${studies.length}</button>
+   <button data-page="type">${icon('type')}单行字效</button>
+   <button data-page="pack">带光效组合</button>
    <button data-page="fx">${icon('sun')}光效与标注</button>
   </div>
-  <section data-pages="type">
+  <section data-pages="study">
+   <div class="study-filters"><button data-family="" aria-pressed="true">全部</button>${Object.entries(domains).map(([id,t])=>`<button data-family="${id}">${t}</button>`).join('')}</div>
+   <div class="looks-grid study-cards">${studies.map(p=>tile('study',p.ref,p.name,(p===chosen?'推荐 · ':'')+studyName(p)+' · '+(studyMeta(p)?.[1]||'示例 3')+' · '+p.lines.length+' 段')).join('')}</div>
+   <div id="study-edit" hidden></div>
+  </section>
+  <section data-pages="type" hidden>
    <div class="looks-entry"><input id="look-text" maxlength="48" aria-label="试写标题" placeholder="输入标题，实时预览所有样式" value="${esc(picked?.text||'')}">
     ${picked?'<label><input type="checkbox" id="look-replace" checked> 修改选中标题</label>':''}
    </div>
-   ${ref?`<div class="looks-palette"><span>${esc(ref.ref)} · ${esc(ref.layout)}</span><button data-ink="" aria-pressed="true">原色</button>${ref.colors.map(c=>`<button style="background:${c}" data-ink="${c}" title="${c}" aria-label="${c}"></button>`).join('')}</div>`:''}
+   ${ref?`<div class="looks-palette"><span>${esc(ref.ref)} · ${esc(ref.layout)}</span><button data-ink="" aria-pressed="true">原色</button>${match?'<button data-ink="auto">提取字色</button>':''}${ref.colors.map(c=>`<button style="background:${c}" data-ink="${c}" title="${c}" aria-label="${c}"></button>`).join('')}</div>`:''}
    <div class="looks-grid">${keys.map(key=>tile('type',key,C.titleStyles[key])).join('')}</div>
   </section>
   <section data-pages="pack" hidden>
@@ -57,11 +79,32 @@ A.openLooks=ref=>{
    <p>底色仅用于预览。文字和光效分层添加，保留现有背景及人物，支持一次撤销。</p>
   </section>
   <section data-pages="fx" hidden><div class="looks-grid fx">${styles.map(f=>tile('fx',f.id,f.name)).join('')}</div></section>
- </div>`,`<small class="looks-note">点卡片应用到画布，右侧可继续调整</small><span class="fill"></span>`+btn('close','取消'),880);
- const root=$('looks'),input=$('look-text');let ink='',pending=0;
+ </div>`,`<small class="looks-note">选排版后可逐行改字。单行字效直接应用到画布。</small><span class="fill"></span>`+btn('close','取消'),930);
+ const root=$('looks'),input=$('look-text'),cards=root.querySelector('.study-cards'),edit=$('study-edit'),filters=root.querySelector('.study-filters');
+ let ink='',pending=0,activeStudy=null;
+ const words=()=>Array.from(edit.querySelectorAll('input'),i=>i.value.replace(/[<>]/g,'').trim());
+ function renderStudy(){
+  if(activeStudy)C.studyPreview(edit.querySelector('canvas'),activeStudy,words());
+ }
+ function detail(p){
+  activeStudy=p;cards.hidden=filters.hidden=!!p;edit.hidden=!p;
+  if(!p)return;
+  const meta=studyMeta(p);
+  edit.innerHTML=`<div class="study-sample"><canvas width="768" height="432"></canvas><p>${esc(studyName(p))} · ${esc(meta?.[1]||'示例 3')}　${meta?`<a href="https://www.youtube.com/watch?v=${meta[2]}" target="_blank" rel="noreferrer">查看来源 ↗</a>`:''}</p>
+   <p>预览底色取自参考配色。应用时保留工程背景，每段文字可独立调整。</p></div><div class="study-copy"><b>${esc(p.name)}</b>
+   ${p.lines.map(([key,text],i)=>`<label>${i+1} · ${esc(C.titleStyles[key])}<input type="text" maxlength="48" value="${esc(text)}"></label>`).join('')}
+   <button class="primary" data-add-study>添加到画布</button><button data-back-study>返回排版库</button></div>`;
+  edit.oninput=()=>{cancelAnimationFrame(pending);pending=requestAnimationFrame(renderStudy)};
+  renderStudy();$('modal-body').scrollTop=0;
+ }
+ const observer=new IntersectionObserver(entries=>{for(const item of entries)if(item.isIntersecting){
+  const el=item.target;observer.unobserve(el);if(el.isConnected)C.studyPreview(el.querySelector('canvas'),C.studyById[el.dataset.which]);
+ }},{rootMargin:'240px'});
+ for(const el of cards.children)observer.observe(el);
  function recipe(key){
   const cfg=C.titleRecipe(key,input.value.replace(/[<>]/g,'').trim());
-  if(ink){cfg.color=C.mix(ink,'#ffffff',.76);cfg.bottom=ink;cfg.sideColor=C.shade(ink,.38)}
+  if(ink==='auto'&&match){cfg.color=match[1];cfg.bottom=match[2];cfg.sideColor=C.shade(match[2],.38)}
+  else if(ink){cfg.color=C.mix(ink,'#ffffff',.76);cfg.bottom=ink;cfg.sideColor=C.shade(ink,.38)}
   return cfg;
  }
  function refresh(){
@@ -87,7 +130,8 @@ A.openLooks=ref=>{
  }
  function apply(kind,key){
   const added=[],fx=[];let lamp=null,replaced=null;
-  if(kind==='type'){
+  if(kind==='study')added.push(...C.studyLayers(activeStudy,words()));
+  else if(kind==='type'){
    const props=recipe(key);
    if(picked&&$('look-replace')?.checked)replaced=props;
    else{
@@ -108,7 +152,7 @@ A.openLooks=ref=>{
   if(added.length+s.labels.length>120||fx.length+s.fx.length>C.effectLimit){A.toast('图层已满，请先移除部分元素或光效');return}
   A.close();A.directPose.off2D();
   A.change(()=>{
-   if(replaced)Object.assign(picked,replaced);
+   if(replaced){delete picked.aspect;Object.assign(picked,replaced)}
    if(lamp)light(s,lamp);
    s.labels.push(...added);s.fx.push(...fx);
    if(added.length||replaced){
@@ -124,7 +168,14 @@ A.openLooks=ref=>{
  input.oninput=()=>{cancelAnimationFrame(pending);pending=requestAnimationFrame(refresh)};
  root.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.page){
+  if(b.hasAttribute('data-family')){
+   for(const el of filters.children)el.setAttribute('aria-pressed',String(el===b));
+   for(const el of cards.children)el.hidden=!el.dataset.which.startsWith(b.dataset.family);
+   cards.scrollTop=0;
+  }else if(b.dataset.look==='study')detail(C.studyById[b.dataset.which]);
+  else if(b.hasAttribute('data-back-study'))detail(null);
+  else if(b.hasAttribute('data-add-study'))apply('study');
+  else if(b.dataset.page){
    for(const t of root.querySelectorAll('[data-page]'))t.setAttribute('aria-pressed',t===b);
    for(const t of root.querySelectorAll('[data-pages]'))t.hidden=t.dataset.pages!==b.dataset.page;
    previews(b.dataset.page);
@@ -133,7 +184,7 @@ A.openLooks=ref=>{
    refresh();
   }else if(b.dataset.look)apply(b.dataset.look,b.dataset.which);
  };
- A.disposePanel=()=>cancelAnimationFrame(pending);
- refresh();input.focus();input.select();
+ A.disposePanel=()=>{observer.disconnect();cancelAnimationFrame(pending)};
+ if(picked&&!ref)root.querySelector('[data-page=type]').click();
 };
 })();

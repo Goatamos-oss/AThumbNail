@@ -102,8 +102,13 @@ function validate(s){
  check(s.renderWidth==null||C.renderWidths.includes(s.renderWidth),'工程的分辨率无效');
  check(Array.isArray(s.actors)&&s.actors.length<=32&&Array.isArray(s.labels)&&s.labels.length<=120&&Array.isArray(s.fx)&&s.fx.length<=C.effectLimit);
  const safeID=k=>typeof k==='string'&&/^[\w-]{1,52}$/.test(k);
- const color=k=>typeof k==='string'&&/^#[0-9a-f]{6}$/i.test(k);
  const range=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
+ for(const obj of [...s.actors,...s.labels,...s.fx])if(obj?.occlusion!=null){
+  const o=obj.occlusion;
+  check(o.kind==='back'||o.kind==='under'&&safeID(o.id)&&o.id!==C.subjectId(obj)||
+   o.kind==='depth'&&range(o.z,.01,4096),'图层遮挡参数无效');
+ }
+ const color=k=>typeof k==='string'&&/^#[0-9a-f]{6}$/i.test(k);
  const rect=q=>range(q.x,-4096,4096)&&range(q.y,-4096,4096);
  const limits=(obj,checks)=>{
   for(const [k,[lo,hi]] of Object.entries(checks))if(obj[k]!=null)check(range(obj[k],lo,hi));
@@ -162,7 +167,7 @@ function validate(s){
  for(const a of s.actors){
   id(a.id);check(a.sceneLens==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null);
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
-  if(a.lane)check(['left','right'].includes(a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
+  if(a.lane)check(C.splitSideValid(s.duel,a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
   check(a.armor&&Object.keys(C.gearSlots).every(k=>typeof a.armor[k]==='string'));
   if(a.disperseSide!=null)check(['left','right'].includes(a.disperseSide));
@@ -210,6 +215,9 @@ function validate(s){
   for(const [key,v] of Object.entries(a.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  }
  for(const l of [...s.labels,...s.fx]){
+  if(C.byLabel[l.id]?.type==='game-ui')C.gameUI.check(l,check,range,color);
+  else check(l.gui==null,'界面配置与图层不匹配');
+  if(l.lane!=null)check(typeof l.lane==='string'&&C.splitSideValid(s.duel,l.lane));
   id(l.uid);check(rect(l)&&range(l.width,1,3600)&&range(l.opacity,0,100)&&range(l.angle,-360,360));
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
@@ -232,7 +240,9 @@ function validate(s){
     if(l.badgeColor!=null)check(color(l.badgeColor));
     for(const k of ['shine','pixelBold'])if(l[k]!=null)check(typeof l[k]==='boolean');
    }
+   if(l.id==='caption-band')check(range(l.aspect,1,36));
    if(C.byLabel[l.id]?.type==='title'){
+    if(l.aspect!=null)check(range(l.aspect,.1,40),'字形比例无效');
     if(l.style!=null)check(Object.hasOwn(C.titleStyles,l.style)&&typeof l.style==='string');
     if(l.bottom!=null)check(color(l.bottom));
     if(l.sideColor!=null)check(color(l.sideColor));
@@ -244,7 +254,6 @@ function validate(s){
     C.checkGeometry(l.cuboids);
     check(range(l.modelYaw,0,360)&&range(l.modelPitch,-90,90)&&range(l.modelRoll,-180,180));
    }
-   if(l.lane!=null)check(['','left','right'].includes(l.lane));
    if(l.id==='resource-icon'&&l.solid!=null){
     check(typeof l.solid==='boolean');
     if(l.blockCut!=null)check(C.isStageBlock(l)&&Object.hasOwn(C.blockCuts,l.blockCut));

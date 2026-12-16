@@ -11,7 +11,7 @@ C.depthRecipes={
  polar:['冰蓝霓光','TIER ONE','#ffffff','#54e9ff','#0b1748','#154ab2',2,14,15,-5,62,1],
  arcade:['紫晶切面','VICTORY','#fff4ff','#e079ff','#250a59','#8018e9',2,13,12,-5,62,0]
 };
-C.depthFonts={auto:'按字效自动选择',brick:'方砖像素 · 英数',heavy:'极粗黑体',yahei:'微软雅黑',hei:'黑体',impact:'Impact 紧凑',round:'幼圆',song:'宋体',kai:'楷体'};
+C.depthFonts={auto:'按字效自动选择',brick:'方砖像素 · 中英',heavy:'极粗黑体',yahei:'微软雅黑',hei:'黑体',impact:'Impact 紧凑',round:'幼圆',song:'宋体',kai:'楷体'};
 C.titleRecipe=(style,text)=>{
  const [name,sample,color,bottom,edge,sideColor,border,depth,vanish,lean,drop,fringe]=C.depthRecipes[style];
  return {style,text:text||sample,color,bottom,edge,sideColor,border,depth,vanish,lean,drop,fringe,titleFont:'auto'};
@@ -33,10 +33,24 @@ const alphabet={
 };
 function glyphs(text){
  const chars=[...text.toUpperCase()];
- if(!chars.every(c=>alphabet[c]))return null;
  const p=new Path2D();let x=0;
  for(const ch of chars){
   if(ch===' '){x+=45;continue}
+  if(!alphabet[ch]){
+   const glyph=C.bitmapGlyph(ch);
+   if(!glyph)return null;
+   const {bits,rows}=glyph,cell=98/16;
+   for(let y=0;y<16;y++){
+    let from=-1;
+    for(let i=0;i<=bits;i++){
+     if(i<bits&&(rows[y]&(1<<(bits-1-i)))){if(from<0)from=i}
+     else if(from>=0){
+      p.rect(x+from*cell,y*cell,(i-from)*cell+1.6,cell+.85);from=-1;
+     }
+    }
+   }
+   x+=bits*cell+9;continue;
+  }
   for(let y=0;y<7;y++){
    const row=parseInt(alphabet[ch].slice(y*2,y*2+2),16);
    let start=-1;
@@ -50,6 +64,7 @@ function glyphs(text){
  return {p,w:Math.max(21,x-9),h:98};
 }
 const typeface={
+ deng:'DengXian,"Microsoft YaHei",sans-serif',
  heavy:'"Arial Black","Microsoft YaHei",SimHei,sans-serif',
  impact:'Impact,"Arial Black","Microsoft YaHei",sans-serif',
  hei:'SimHei,"Microsoft YaHei",sans-serif',yahei:'"Microsoft YaHei",sans-serif',
@@ -57,15 +72,18 @@ const typeface={
 };
 function shape(d){
  const text=String(d.text||' ').slice(0,48);
- const face=d.titleFont&&d.titleFont!=='auto'?d.titleFont:d.style==='brick'?'brick':'heavy';
+ const material=C.titleMaterials?.[d.style];
+ const face=d.titleFont&&d.titleFont!=='auto'?d.titleFont:material?.face||(d.style==='brick'?'brick':'heavy');
  const block=face==='brick'&&glyphs(text);
  if(block)return {...block,weight:0};
  const c=C.canvas(1),g=c.getContext('2d');
- const font='900 124px '+(typeface[face]||typeface.heavy);g.font=font;
- if('letterSpacing' in g)g.letterSpacing=d.style==='prism'?'3px':'1px';
+ const family=material?.font&&(!d.titleFont||d.titleFont==='auto')?'"Cover-'+material.font+'","Noto Sans SC","Microsoft YaHei",sans-serif':typeface[face]||typeface.heavy;
+ const font=(material?.boldness||900)+' 124px '+family;g.font=font;
+ const tracking=material?.tracking??(d.style==='prism'?3:1);
+ if('letterSpacing' in g)g.letterSpacing=tracking+'px';
  const m=g.measureText(text);
  const weight=face==='heavy'||face==='brick'?(/[\u3400-\u9fff]/.test(text)?2:2.1):1.2;
- return {font,weight,text,left:m.actualBoundingBoxLeft,top:m.actualBoundingBoxAscent,
+ return {font,weight:material?.weight??weight,tracking,text,left:m.actualBoundingBoxLeft,top:m.actualBoundingBoxAscent,
   w:Math.max(18,m.actualBoundingBoxLeft+m.actualBoundingBoxRight),
   h:Math.max(20,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)};
 }
@@ -75,7 +93,10 @@ const tint=(matte,colour)=>{
 };
 C.depthTitle=(input,size)=>{
  const d={...C.titleRecipe(input.style),...input},v=shape(d);
- const b=d.border,z=d.depth,rgb=d.fringe,skew=d.lean*.01,pad=b+v.weight+Math.max(rgb*1.6,3)+4;
+ const m=C.titleMaterials?.[d.style],squeeze=m?.width||1;
+ v.w*=squeeze;
+ const b=d.border,z=d.depth,rgb=d.fringe,skew=d.lean*.01,pad=b+v.weight+Math.max(rgb*1.6,3)+4+
+  (m?.glow?10:0)+(m?.rim?3:0)+Math.abs(m?.slip||0);
  const drop=d.drop/100,spread=drop*13;
  const w=v.w+2*(pad+spread)+Math.abs(skew)*v.h,h=v.h+2*(pad+spread)+z+drop*5;
  const k=Math.min(size/w,3584/h,Math.sqrt(6400000/(w*h)));
@@ -83,13 +104,13 @@ C.depthTitle=(input,size)=>{
  const y=(pad+spread)*k,center=width*.5;
  function mask(stroke=0){
   const canvas=C.canvas(width,height),g=canvas.getContext('2d');
-  g.translate(center-v.w*k/2-skew*v.h*k/2,y);g.transform(k,0,skew*k,k,0,0);
+  g.translate(center-v.w*k/2-skew*v.h*k/2,y);g.transform(k*squeeze,0,skew*k,k,0,0);
   g.fillStyle=g.strokeStyle='#fff';g.lineJoin=v.p?'miter':'round';g.miterLimit=2;
   g.lineWidth=2*(v.weight+stroke);
   if(v.p){if(stroke>0)g.stroke(v.p);g.fill(v.p)}
   else{
    g.font=v.font;
-   if('letterSpacing' in g)g.letterSpacing=d.style==='prism'?'3px':'1px';
+   if('letterSpacing' in g)g.letterSpacing=v.tracking+'px';
    if(v.weight+stroke>0)g.strokeText(v.text,v.left,v.top);g.fillText(v.text,v.left,v.top);
   }
   return canvas;
@@ -98,7 +119,7 @@ C.depthTitle=(input,size)=>{
  const outline=tint(outer,d.edge),side=tint(base,d.sideColor);
  const draw=(src,t,offset=0)=>{
   const ratio=1-d.vanish*.01*t;
-  g.drawImage(src,center*(1-ratio)+offset,z*k*t,width*ratio,height);
+  g.drawImage(src,center*(1-ratio)+offset+(m?.slip||0)*k*t,z*k*t,width*ratio,height);
  };
  if(drop){
   g.save();g.shadowColor='rgba(0,0,0,'+Math.min(.98,drop*1.45)+')';g.shadowBlur=Math.max(1,spread*k);
@@ -111,27 +132,43 @@ C.depthTitle=(input,size)=>{
    g.globalAlpha=.7;draw(side,n/steps);g.globalAlpha=1;
   }
  }
+ if(m?.glow){
+  g.save();g.shadowColor=m.glow;g.shadowBlur=Math.max(1,k*12);
+  draw(outer,0);draw(outer,0);g.restore();
+ }
+ if(m?.rim)draw(tint(mask(b+2.6),m.rim),0);
  if(rgb){
   const dx=Math.max(.5,k*rgb);
   draw(tint(outer,'#ff3049'),0,-dx);draw(tint(outer,'#00cfff'),0,dx);
  }
  draw(outline,0);
- const front=g.createLinearGradient(0,y,0,y+v.h*k);
- front.addColorStop(0,d.color);
- if(d.style==='polar'||d.style==='arcade'){
-  front.addColorStop(.47,C.mix(d.color,d.bottom,.25));front.addColorStop(.485,C.mix(d.color,d.bottom,.64));
-  front.addColorStop(.98,d.bottom);front.addColorStop(1,d.color);
- }else{
-  front.addColorStop(.32,C.mix(d.color,d.bottom,.18));front.addColorStop(1,d.bottom);
+ const front=m?C.typeGradient(g,d,m,y,v.h*k,width):g.createLinearGradient(0,y,0,y+v.h*k);
+ if(!m){
+  front.addColorStop(0,d.color);
+  if(d.style==='polar'||d.style==='arcade'){
+   front.addColorStop(.47,C.mix(d.color,d.bottom,.25));front.addColorStop(.485,C.mix(d.color,d.bottom,.64));
+   front.addColorStop(.98,d.bottom);front.addColorStop(1,d.color);
+  }else{
+   front.addColorStop(.32,C.mix(d.color,d.bottom,.18));front.addColorStop(1,d.bottom);
+  }
  }
- const face=tint(base,front);g.drawImage(face,0,0);
+ const face=tint(base,front);
+ g.drawImage(face,0,0);
+ if(m?.pattern==='hollow'&&!v.p)draw(tint(mask(-v.weight),C.shade(d.edge,.52)),0);
  function lip(dy,col,opacity){
   const c=tint(base,col),ctx=c.getContext('2d');
   ctx.globalCompositeOperation='destination-out';ctx.drawImage(base,0,dy);
   g.globalAlpha=opacity;g.drawImage(c,0,0);g.globalAlpha=1;
  }
- lip(Math.max(.65,1.5*k),'#fff',.62);
- lip(-Math.max(.65,1.35*k),d.edge,.34);
+ if(!m||m.lip){
+  lip(Math.max(.65,(m?.lip||1.5)*k),'#fff',.62);
+  lip(-Math.max(.65,(m?.lip||1.35)*k),d.edge,.34);
+ }
+ if(d.aspect){
+  const fitted=C.canvas(canvas.width,Math.max(2,Math.min(3584,Math.round(canvas.width/d.aspect))));
+  const ctx=fitted.getContext('2d');ctx.imageSmoothingQuality='high';
+  ctx.drawImage(canvas,0,0,fitted.width,fitted.height);return fitted;
+ }
  return canvas;
 };
 })();

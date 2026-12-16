@@ -88,6 +88,7 @@ function editView(){
 A.refresh=(keep=false)=>{
  if(!A.s)return;
  A.directPose?.sync();
+ $('canvas-tools').querySelector('[data-action=canvas-split]').setAttribute('aria-pressed',String(!!A.s.duel?.enabled));
  C.platformGuide(surface,A.s);
  if(A.worldData?.frames?.has(A.s.background.file))A.worldData.file=A.s.background.file;
  const scroll=$('choices').scrollTop;
@@ -175,8 +176,8 @@ function goto(step,tab){
  if(step==='templates')select(A.actor()?.id||'bg',false);
  fold('library');page.classList.remove('no-left');A.refresh(false);
 }
-function defaults(){
- pickAim();A.picks=[];A.directPose?.off2D();
+function defaults(keepTool=false){
+ pickAim();A.picks=[];if(!keepTool)A.canvasStand.off();A.layerOrder.stop();A.directPose?.off2D();
  A.query='';A.category='';A.fx=A.s.fx[0]?.uid||'';A.effectType='glow';A.tab='skin';
  A.fxActive=false;A.directPick=false;A.hand='right';A.armyTab='shape';A.trimPart='all';A.currentActor=A.s.actors[0]?.id||'';A.selection=A.currentActor||'bg';A.right='object';A.step='templates';A.joint='head';A.page=48;
  zoom=1;offset=[0,0];original=clean=mini=false;fold('library');
@@ -203,7 +204,7 @@ async function history(back){
   if(swap){await C.selectPack(last.pack.version,last.pack.custom);A.sceneThumbs.clear()}
   const [bg]=await Promise.all([C.loadBackdrop(last.state),C.prepareActors(last.state)]);
   target.push(prev);src.pop();
-  A.s=last.state;A.background=bg;defaults();
+  A.s=last.state;A.background=bg;defaults(true);
   A.step=last.step;A.tab=last.tab;A.selection=last.selection;A.picks=last.picks||[];A.currentActor=last.actor;A.fx=last.fx;A.fxActive=!!last.fxActive;A.right=last.right;
   A.trimPart=last.trimPart;A.hand=last.hand;A.bgGroup=last.bgGroup;
   A.cancelComparison();original=false;
@@ -423,13 +424,19 @@ function reset(){
   }
  },false);
 }
-const changeOrder=dir=>A.change(()=>{
+const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
  const items=A.s.labels,index=items.findIndex(e=>e.uid===A.selection),to=index+dir;
  if(index>=0&&to>=0&&to<items.length)[items[index],items[to]]=[items[to],items[index]];
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
- 'canvas-select':()=>{editView();A.directPose.off2D();A.redraw();stage.focus({preventScroll:true})},
+ 'canvas-select':()=>{editView();A.canvasStand.off();A.directPose.off2D();A.refresh(true);stage.focus({preventScroll:true})},
+ 'canvas-stand':()=>{editView();A.canvasStand.toggle();if(A.canvasStand.active()){page.classList.remove('no-right');fold('properties')}},
+ 'stand-mode':key=>A.canvasStand.mode(key),
+ 'layer-order':key=>{editView();A.layerOrder.set(key)},
+ 'sample-depth':()=>{editView();A.layerOrder.start()},
+ 'canvas-split':()=>{editView();page.classList.remove('no-right');fold('properties');A.openSplit()},
+ 'edit-gui':()=>A.editGameUI(),
  'canvas-pose':()=>{editView();if(A.mobTarget())return A.mobStudio();A.directPose.toggle2D()},
  'open-looks':()=>A.openLooks(),
  'pixel-open':()=>A.pixels(), 'pixel-edit':()=>A.pixels(A.selected().obj),
@@ -658,6 +665,7 @@ function dispatch(action,arg=''){
  try{
   completeEdit();
   const handler=actions[action];if(!handler)return;
+  if(action!=='sample-depth')A.layerOrder.stop();
   if(action.startsWith('mask-')){editView();pickAim();fold('properties')}
   else if(!['zoom-in','zoom-out','fit','maximize','guides','properties','fold-left','fold-right'].includes(action)){
    if(A.maskTool){A.stopMask();A.inspector(true);A.redraw()}
@@ -691,6 +699,7 @@ function field(el,finishing=false){
  }
  if(el.type==='text')v=v.replace(/[<>]/g,'');
  if(obj?.playerName&&k==='text')obj.width=C.clamp(v.length*43,177,452);
+ if(key==='o.style'||key==='o.text')delete obj.aspect;
  if(key==='o.style'&&Object.hasOwn(C.depthRecipes,v))Object.assign(obj,C.titleRecipe(v,obj.text));
  if(key==='a.yaw'){pickAim();A.actor().facing='fixed'}
  if(key==='f.bind'&&obj.bind!==v){
@@ -706,6 +715,7 @@ function field(el,finishing=false){
  if(key==='o.bind'&&obj.bind!==v&&obj.id==='platform'){
   C.linkPlatform(obj,A.s,v);A.showGuides=true;
  }else if(key==='o.bind'&&obj.bind!==v){
+  if(v&&obj.behind&&!obj.occlusion&&A.layerOrder.applies(obj))obj.occlusion={kind:'back'};
   const src=C.resolvedLabel(obj,A.frame.anchors)||obj;
   const point=A.frame.anchors.get(v)?.head||[0,0];
   obj.x=Math.round(src.x-point[0]);obj.y=Math.round(src.y-point[1]);
@@ -720,6 +730,10 @@ function field(el,finishing=false){
   const a=A.actor(),part=key.split('.')[1];a.angles[part]=[...obj];a.angles[part][k]=v;
  }else if((k==='trim'||k==='trimColor')&&key.startsWith('a.')){
   C.setTrim(A.actor(),obj===A.actor()?'all':key.split('.')[2],k,v);
+ }else if(key.startsWith('duel.')&&(k==='center'||k==='angle')){
+  C.moveSplit(A.s.duel,C.splitLines(A.s.duel).indexOf(obj),k,v);
+  if(finishing||el.type==='range')el.value=obj[k];
+  A.synchronise(el,obj[k]);
  }else obj[k]=v;
  if(['b.zoom','b.dx','b.dy','b.blur'].includes(key))C.applyStands(A.s,true);
  if(obj.id==='platform'&&['width','azimuth','convergence','tilt','rise'].includes(k))delete obj.blockScale;
@@ -731,6 +745,7 @@ function field(el,finishing=false){
  if(key.startsWith('l.')){A.s.light.id='custom';A.fxActive=false}
  if(key.startsWith('f.'))A.fxActive=true;
  if(key==='g.show')delete obj.overflow;
+ if(key==='duel.enabled')$('canvas-tools').querySelector('[data-action=canvas-split]').setAttribute('aria-pressed',String(v));
  if(key==='g.pose'){obj.angles={};obj.offsets=copy(C.poseById[obj.pose]?.offsets||{})}
  if(key==='g.skin'){
   if(v==='mixed')obj.skin=obj.skins[0];
@@ -786,6 +801,20 @@ surface.onpointerdown=event=>{
  if(event.button===1){drag={pan:true,x:event.clientX,y:event.clientY,ox:offset[0],oy:offset[1]};surface.setPointerCapture(event.pointerId);event.preventDefault();return}
  completeEdit();
  const [x,y]=xy(event),operation=event.target.closest('[data-drag]')?.dataset.drag;
+ if(A.layerOrder.sample(x,y,event.shiftKey)){event.preventDefault();return}
+ if(A.canvasStand.active()){
+  const hit=operation==='world-stand'?{uid:A.selection}:A.canvasStand.hit(x,y);
+  event.preventDefault();
+  if(!hit){
+   if(zoom>1){drag={pan:true,x:event.clientX,y:event.clientY,ox:offset[0],oy:offset[1]};surface.setPointerCapture(event.pointerId)}
+   return;
+  }
+  if(!operation&&(event.shiftKey||event.ctrlKey||event.metaKey)){A.togglePick(hit.uid);return}
+  if(!A.chosen().includes(hit.uid)){select(hit.uid);A.directPick=true;A.refresh(false)}
+  const gesture=A.canvasStand.begin(hit.uid,x,y);if(!gesture)return;
+  drag={before:snap(),stand:gesture,pointer:event.pointerId};
+  hover=null;surface.style.cursor='grabbing';surface.setPointerCapture(event.pointerId);return;
+ }
  if(!operation&&A.maskClick(x,y)){event.preventDefault();return}
  if(A.aimPick&&!A.locked(A.selection)&&A.aimPick===A.selection&&A.actor()?.facing==='point'){
   pickAim();
@@ -799,7 +828,7 @@ surface.onpointerdown=event=>{
  if(operation){
   drag=A.startControl(operation,x,y,snap(),event.target.closest('[data-drag]').hasAttribute('data-proxy'));if(!drag)return;
   hover=null;surface.style.cursor='grabbing';
- }else if(fx&&C.pickAt([{x:fx.x,y:fx.y,w:fx.width,h:fx.width/C.fxById[fx.id].ratio,angle:fx.angle}],x,y)){
+ }else if(fx&&(!A.s.duel?.enabled||!fx.lane||C.laneAt(A.s.duel,x,y)===fx.lane)&&C.pickAt([{x:fx.x,y:fx.y,w:fx.width,h:fx.width/C.fxById[fx.id].ratio,angle:fx.angle}],x,y)){
   drag=A.startControl('slide',x,y,snap());
  }else{
   const hit=pickMovable(x,y);
@@ -824,6 +853,7 @@ surface.onpointermove=e=>{
  if(!A.frame||mini||original||clean)return;
  const [x,y]=xy(e);
  if(drag&&surface.hasPointerCapture(e.pointerId)){
+  if(drag.stand){A.canvasStand.move(drag.stand,x,y);return}
   if(drag.marquee){if(Math.hypot(x-drag.startX,y-drag.startY)>4)drag.marquee.draw(x,y);return}
   if(drag.group){A.translateSet(drag.group,...A.snapMove(drag,x-drag.startX,y-drag.startY,e.altKey));A.redraw();return}
   if(drag.pan){offset=[drag.ox+e.clientX-drag.x,drag.oy+e.clientY-drag.y];layout();updateOutline(null);return}
@@ -842,6 +872,8 @@ surface.onpointermove=e=>{
   if(point){delete A.s.background.keptFeet?.[item.id];item.onPillar=!!C.plateByRef[A.s.background.ref]?.clip}
   A.redraw();return;
  }
+ if(A.layerOrder.sampling())return;
+ if(A.canvasStand.active()){surface.style.cursor=A.canvasStand.hit(x,y)?'grab':zoom>1?'grab':'default';return}
  if(A.maskMove(x,y)){updateOutline(null);return}
  const hit=pickMovable(x,y);
  hover=hit?.uid||null;surface.style.cursor=hit&&A.positionLocked(hit.uid)?'pointer':hit||zoom>1?'grab':'default';updateOutline(hover);
@@ -858,6 +890,7 @@ function stopDrag(e){
   return;
  }
  if(e?.type==='pointercancel'){A.s=last.before.state;A.refresh(true);return}
+ if(last.stand&&!last.stand.moved){A.refresh(true);return}
  if(last.platform)C.linkPlatform(last.platform,A.s,last.target.id);
  record(last.before);
  A.refresh(true);if(isMobile())fold('properties');
@@ -865,11 +898,12 @@ function stopDrag(e){
 surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=stopDrag;
 surface.onpointerleave=()=>{if(!drag){hover=null;updateOutline(null)}};
 surface.ondblclick=e=>{
- if(!A.frame||mini||original||A.maskTool||e.target.closest('[data-drag]'))return;
+ if(!A.frame||mini||original||A.maskTool||A.canvasStand.active()||e.target.closest('[data-drag]'))return;
  const hit=pickMovable(...xy(e));
  if(hit?.kind==='label'&&A.s.labels.some(d=>d.uid===hit.uid&&Object.hasOwn(C.mobs,d.id))){select(hit.uid);A.mobStudio();return}
  if(hit?.kind==='actor'){select(hit.uid);goto('actors','pose');if(!A.directPose.enabled2D())A.directPose.toggle2D()}
  else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.pixelArt){select(hit.uid);dispatch('pixel-edit')}
+ else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.gui){select(hit.uid);A.refresh(false);dispatch('edit-gui')}
  else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.text!=null){
   select(hit.uid);A.refresh(false);
   const input=$('properties').querySelector('input[data-field="o.text"]');
@@ -887,6 +921,14 @@ document.addEventListener('keydown',e=>{
  if(key==='enter'&&e.target.id==='variant-name'){if(!e.repeat)dispatch('save-variant');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='doc-name'){dispatch('rename-ok');e.preventDefault();return}
  if(A.space||$('modal').open||!A.s||!$('busy').hidden)return;
+ if(A.layerOrder.sampling()&&key==='escape'){e.preventDefault();A.layerOrder.stop();return}
+ if(drag?.stand){
+  if(key==='escape'){
+   const ptr=drag.pointer;stopDrag({type:'pointercancel'});
+   if(surface.hasPointerCapture(ptr))surface.releasePointerCapture(ptr);
+  }
+  e.preventDefault();return;
+ }
  if(cmd&&key==='s'){e.preventDefault();dispatch('save-project');return}
  if(original&&key==='escape'){e.preventDefault();dispatch('compare');$('compare').focus({preventScroll:true});return}
  if(original&&key.startsWith('arrow')&&!editing){
@@ -899,6 +941,11 @@ document.addEventListener('keydown',e=>{
  if(A.directPose?.busy2D()){e.preventDefault();return}
  if(A.maskKeys(key,cmd)){e.preventDefault();return}
  if(drag)return;
+ if(!cmd&&!e.altKey&&!e.repeat&&key==='g'&&A.canvasStand.available()){e.preventDefault();dispatch('canvas-stand');return}
+ if(A.canvasStand.active()&&!cmd&&!e.altKey){
+  if(key==='escape'){e.preventDefault();dispatch('canvas-select');return}
+  if(!original&&!mini&&!clean&&A.canvasStand.nudge(key,e.shiftKey)){e.preventDefault();return}
+ }
  if(!original&&!mini&&!clean&&cmd&&!e.altKey&&['a','c','v','x'].includes(key)){
   e.preventDefault();if(e.repeat)return;
   if(key==='a')A.selectAll();
@@ -951,7 +998,7 @@ new ResizeObserver(()=>{layout();updateOutline(hover)}).observe(stage);
 async function start(version=C.local.defaultVersion){
  A.busy('正在准备 Vanilla '+version+' 和玩家皮肤，首次使用需要联网…');
  try{
-  await Promise.all([C.selectPack(version),C.loadRecentSkins()]);
+  await Promise.all([C.selectPack(version),C.loadRecentSkins(),C.coverFontsReady]);
   const hash=location.hash.slice(1),requested=Object.hasOwn(C.layoutAliases,hash)?C.layoutAliases[hash]:Object.hasOwn(C.templateById,hash)?hash:'';
   let draft=null;
   try{draft=await C.draft()}catch{/* Use project files if browser storage is disabled. */}

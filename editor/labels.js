@@ -116,6 +116,9 @@ for(const [id,name,ref,color,form] of [
 ])entry(guide,'mark',id,name,ref,{color,form,width:id==='split'?186:206,border:id==='split'?20:10});
 for(const a of M.arrows)entry(guide,'arrow',a.id,a.name,a.ref,{arrow:a,width:C.clamp(a.w,132,455),color:a.color,edge:edge[a.edge[0]],border:+a.edge.slice(1),shadow:a.edge[0]==='s'});
 const groupHud=(id,name,path,width,ref='')=>entry(hud,'sprite',id,name,ref,{path:C.hud+path,width});
+for(const [id,f] of Object.entries(C.gameUI?.specs||{})){
+ entry(hud,'game-ui',id,f.name,'',{width:f.width,...(f.kind==='button'?{y:120}:{})});
+}
 groupHud('aim','准星','crosshair',106,'');
 groupHud('selected','物品栏选中框','hotbar_selection',170,'');
 groupHud('hotbar','九格快捷栏','hotbar',841,'');
@@ -135,6 +138,7 @@ entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',sl
 for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-frame','空岛边界',650],['red-mushroom','红色蘑菇',86]])entry('场景道具','prop',id,name,'',id==='floating-crystal'?{width,crystalYaw:12,crystalPitch:9,crystalPhase:26,exposure:114}:{width});
 for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});
 C.labels=list;C.byLabel=Object.fromEntries(list.map(v=>[v.id,v]));
+C.byLabel['caption-band']={id:'caption-band',name:'标题衬底',type:'mark',group:titles,width:500,opacity:100,angle:0,color:'#ffffff',border:0,aspect:6};
 // Raw icons keep the local pack key. No texture is copied into an .athumb.
 C.byLabel['atlas-model']={id:'atlas-model',name:'工坊模型',type:'model',group:'场景道具',width:275,angle:0,color:'#ffffff',opacity:100,modelYaw:328,modelPitch:22,modelRoll:0};
 C.byLabel['resource-icon']={id:'resource-icon',name:'物品图标',type:'resource',group:'物品与方块',resource:'item/diamond',solid:false,modelYaw:328,modelPitch:17,modelRoll:0,width:200,angle:0,color:'#ffffff',opacity:100};
@@ -163,11 +167,11 @@ C.addStatusIcons=names=>{
 C.labelLayer=(id,props={})=>{
  const {name,group,type,arrow,ref,...copy}=C.byLabel[id];
  return {uid:C.uid(),x:640,y:type==='name'?115:type==='bar'?108:type==='title'?115:360,
-  visible:true,bind:'',flip:false,behind:false,...copy,...props};
+  visible:true,bind:'',flip:false,behind:false,...copy,...(type==='game-ui'?{gui:C.gameUI.initial(id)}:{}),...props};
 };
 const cache=new Map(),glyphs=new Map();let area=0;
 function glyph(ch){
- const font=C.tex('font/ascii');if(!font||!/^[\x20-\x7e]$/.test(ch))return null;
+ const font=C.tex('font/ascii');if(!font||!/^[\x20-\x7e]$/.test(ch))return C.bitmapGlyph(ch);
  const key=C.pack.key+ch;
  if(glyphs.has(key))return glyphs.get(key);
  const code=ch.charCodeAt(0),s=font.width/16,x=(code%16)*s,y=(code>>4)*s;
@@ -177,7 +181,8 @@ function glyph(ch){
  for(let i=0;i<64;i++)if(p[i*4+3]>64)width=Math.max(width,i%8+1);
  const info={tile,width:ch===' '?3:width||5};glyphs.set(key,info);return info;
 }
-C.nameFonts={pixel:'原版像素',yahei:'微软雅黑',hei:'黑体',deng:'等线',song:'宋体',kai:'楷体',you:'幼圆',block:'粗方体'};
+C.pixelGlyph=glyph;
+C.nameFonts={pixel:'原版像素 · 中英',yahei:'微软雅黑',hei:'黑体',deng:'等线',song:'宋体',kai:'楷体',you:'幼圆',block:'粗方体'};
 const families={yahei:'"Microsoft YaHei"',hei:'SimHei',deng:'DengXian',song:'SimSun',kai:'KaiTi',you:'YouYuan',block:'"Arial Black",SimHei'};
 function nameCard(layer,units){
  const c=C.canvas(1),g=c.getContext('2d');
@@ -233,13 +238,14 @@ function word(layer){
    if(badge&&pass)continue;
    const top=(layer.bg?1:0)+pass,color=pass?C.shade(col,.22):col;
    if(m){
-    const t=C.canvas(8),ctx=t.getContext('2d');ctx.drawImage(m.tile,0,0);ctx.globalCompositeOperation='source-in';
-    ctx.fillStyle=color;ctx.fillRect(0,0,8,8);
+    const t=C.canvas(m.tile.width,m.tile.height),ctx=t.getContext('2d');ctx.drawImage(m.tile,0,0);ctx.globalCompositeOperation='source-in';
+    ctx.fillStyle=color;ctx.fillRect(0,0,t.width,t.height);
     g.save();
     if(badge){g.translate(0,1);g.scale(1,.83)}
     if(layer.shine){g.shadowBlur=9;g.shadowColor='#fff'}
-    g.drawImage(t,x+pass,top,8,8);
-    if(layer.pixelBold)g.drawImage(t,x+pass+.65,top,8,8);
+    const span=8*t.width/t.height;
+    g.drawImage(t,x+pass,top,span,8);
+    if(layer.pixelBold)g.drawImage(t,x+pass+(m.bits?1/6:.65),top,span,8);
     g.restore();
    }else{
     g.fillStyle=color;g.font='bold 8px "Microsoft YaHei",sans-serif';g.textBaseline='top';g.fillText(ch,x+pass,top,8);
@@ -341,6 +347,10 @@ function displayTitle(d,sz){
  ink.addColorStop(1,base);g.fillStyle=ink;g.fillText(text,x,y);return c;
 }
 function asset(d,f,sz){
+ if(d.id==='caption-band'){
+  const c=C.canvas(sz,Math.max(1,Math.round(sz/C.clamp(d.aspect||6,1,36)))),g=c.getContext('2d');
+  g.fillStyle=d.color;g.beginPath();g.roundRect(0,0,c.width,c.height,c.height*d.border/100);g.fill();return c;
+ }
  const sprite=key=>C.tex(key)?.image;
  if(['inventory','prop'].includes(f.type))return C.overlayAsset(d,word);
  if(f.type==='name')return word(d);
@@ -417,13 +427,14 @@ function asset(d,f,sz){
 }
 C.labelImage=(d,width=384,light)=>{
  const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
+ if(f.type==='game-ui')return C.gameUI.image(d);
  if(d.id==='atlas-model')return C.atlasImage(d,width,light);
  if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.resourceIcon(d.resource);
  if(d.id==='platform')return C.platformImage(d,width);
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}

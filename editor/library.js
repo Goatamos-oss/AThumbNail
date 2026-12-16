@@ -17,7 +17,7 @@ const aliases={
  数字与段位:'数字 段位 等级 排名 级别 score level number rank',
  爱心与血量:'生命 心心 血条 红心 血量 爱心 生命值 hp hearts health aixin xinxin xueliang',
  箭头与标注:'标记 指示 聚焦 注释 arrow jiantou',
- 游戏界面:'物品栏 游戏ui 准星 hud gui game',
+ 游戏界面:'物品栏 游戏ui 准星 hud gui game 原版界面',
  生物:'实体 怪物 动物 mob mobs shengwu',
  状态图标:'状态 buff 药水 effect potion status',
  场景道具:'场景 建筑 道具',
@@ -25,6 +25,10 @@ const aliases={
  [blockGroup]:'方块 材质 贴图 block blocks texture fangkuai'
 };
 const keywords={
+ 'gui-craft':'工作台 合成表 合成界面 crafting bench gongzuotai','gui-anvil':'铁砧 重命名 anvil tiezhen',
+ 'gui-biome':'生物群系 选项 按钮 问号 biome','gui-difficulty':'和平 简单 普通 困难 难度按钮 difficulty nandu',
+ 'gui-main':'开始界面 标题画面 主菜单 menu','gui-pause':'退出游戏 暂停游戏 返回菜单 esc menu',
+ 'gui-chest':'箱子 容器 chest','gui-tooltip':'物品 名称 信息 提示 说明 tooltip',
  player:'玩家名 半透明 名牌 昵称 头顶',talk:'对白 说话 bubble',hardcore:'极限模式 爱心 心心 hardcore jixian',
  'mob-creeper':'苦力怕 爬行者 绿皮 kulipa creeper', 'mob-enderman':'末影人 小黑 enderman',
  'mob-happy-ghast':'乐魂 快乐恶魂 happy ghast le hun','mob-phantom':'幻翼 huanyi phantom',
@@ -129,6 +133,7 @@ function vault(origin){
  if(origin?.startsWith('ref:')){group=typeGroup;sub='';query=origin.slice(4)}
  if(origin?.startsWith('query:')){group=sub='';query=origin.slice(6,81)}
  if(origin==='fonts'){group=typeGroup;sub='';query=''}
+ if(origin==='game-ui'){group='游戏界面';sub='';query='';dimension='2d'}
  if(!['small','medium','large'].includes(size))size='medium';
  if(!['grid','dark','light'].includes(matte))matte='grid';
  const sizes={small:'小图',medium:'中图',large:'大图'};

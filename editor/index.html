@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
+<link rel="stylesheet" href="editor-ui.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -56,7 +57,12 @@
 <script defer src="draw-effects.js"></script>
 <script defer src="platform.js"></script>
 <script defer src="overlays.js"></script>
+<script defer src="vendor/unifont-16.0.04.js"></script>
+<script defer src="pixel-font.js"></script>
+<script defer src="game-ui.js"></script>
 <script defer src="title-depth.js"></script>
+<script defer src="vendor/cover-fonts.js"></script>
+<script defer src="title-materials.js"></script>
 <script defer src="labels.js"></script>
 <script defer src="crowd.js"></script>
 <script defer src="catalog.js"></script>
@@ -68,6 +74,7 @@
 <script defer src="crowd-scene.js"></script>
 <script defer src="crowd-workers.js"></script>
 <script defer src="crowd-render.js"></script>
+<script defer src="layer-depth.js"></script>
 <script defer src="compose.js"></script>
 <script defer src="cast.js"></script>
 <script defer src="templates.js"></script>
@@ -110,6 +117,7 @@
 <script defer src="library.js"></script>
 <script defer src="assets/ideas.js"></script>
 <script defer src="assets/inspirations.js"></script>
+<script defer src="assets/title-matches.js"></script>
 <script defer src="ideas.js"></script>
 <script defer src="pen.js"></script>
 <script defer src="advanced.js"></script>
@@ -122,9 +130,13 @@
 <script defer src="workshop-ui.js"></script>
 <script defer src="find-tool.js"></script>
 <script defer src="editing.js"></script>
+<script defer src="canvas-stage.js"></script>
+<script defer src="layer-order.js"></script>
 <script defer src="direct-pose.js"></script>
 <script defer src="pixel-editor.js"></script>
 <script defer src="display-styles.js"></script>
+<script defer src="game-ui-editor.js"></script>
+<script defer src="appearance.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
@@ -139,6 +151,7 @@
   <button data-action="workshop"><i data-icon="users"></i>创意工坊</button>
  </nav>
  <div class="fill"></div>
+ <button type="button" id="appearance" class="flat" title="切换界面风格"><i data-icon="paint"></i><span>外观</span></button>
  <span class="localflag">免费开源</span><button data-action="update" class="flat update-check"><i data-icon="redo"></i>检查更新</button>
  <button class="icon" title="使用说明" data-action="help" aria-label="使用说明"><i data-icon="info"></i></button>
 </header>
@@ -168,7 +181,9 @@
     <button class="icon" id="expand-left" data-action="fold-left" aria-label="展开左栏" title="展开左栏"><i data-icon="next"></i></button>
     <div class="edit-strip" id="canvas-tools" role="group" aria-label="画布工具">
      <button data-action="canvas-select" aria-pressed="true" title="选择与框选 (V)"><i data-icon="cursor"></i>选择</button>
+     <button hidden data-action="canvas-stand" aria-pressed="false" title="在画布上调整 3D 站位 (G)"><i data-icon="feet"></i>站位</button>
      <button data-action="canvas-pose" aria-pressed="false" title="在预览中拖关节摆动作 (P)"><i data-icon="bone"></i>动作</button>
+     <button data-action="canvas-split" aria-pressed="false" title="开启分屏或编辑分屏设置"><i data-icon="split"></i>分屏</button>
      <button data-action="open-looks" title="标题、元素与光效"><i data-icon="type"></i><span>字效</span></button>
      <button data-action="pixel-open" title="绘制像素对象 (B)"><i data-icon="pixel"></i><span>像素画</span></button>
     </div><span class="fill"></span>

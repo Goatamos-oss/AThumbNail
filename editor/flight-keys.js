@@ -28,7 +28,7 @@ function read(){
 // These are per-device input preferences, never camera/project values.
 const prefKey='athumbnail.finder.motion.v1';
 const tuning={
- camera:{sensitivity:['转向灵敏度',10,250,100,'%'],speed:['飞行速度',1,48,14,' 格/秒'],wheel:['滚轮缩放',10,250,100,'%']},
+ camera:{sensitivity:['转向灵敏度',10,250,100,'%'],speed:['飞行速度',.2,48,14,' 格/秒'],wheel:['滚轮缩放',10,250,100,'%']},
  light:{sensitivity:['转光灵敏度',10,250,100,'%'],speed:['键盘转光速度',10,250,100,'%'],wheel:['滚轮曝光',10,250,100,'%']}
 };
 function preferences(){
@@ -37,9 +37,11 @@ function preferences(){
  const result={};
  for(const mode of Object.keys(tuning)){
   const row=result[mode]={invert:saved?.[mode]?.invert===true};
+  if(mode==='camera')row.wheelSpeed=saved?.camera?.wheelSpeed!==false;
   for(const [k,[,min,max,initial]] of Object.entries(tuning[mode])){
    const v=saved?.[mode]?.[k];
-   row[k]=Number.isInteger(v)&&v>=min&&v<=max?v:initial;
+   const decimal=mode==='camera'&&k==='speed';
+   row[k]=(decimal?Number.isFinite(v):Number.isInteger(v))&&v>=min&&v<=max?Math.round(v*10)/10:initial;
   }
  }
  return result;
@@ -56,7 +58,18 @@ C.flightBindings=(d,{release,focus,signal})=>{
  const $=id=>document.getElementById(id);
  const current=()=>d.pane==='light'?'light':'camera';
  let maps=session||read(),motion=motionSession||preferences(),dialog=null;
- const show=()=>{for(const mode in maps)$(mode+'-keys').innerHTML=hints(mode,maps[mode])};
+ const show=()=>{
+  for(const mode in maps)$(mode+'-keys').innerHTML=hints(mode,maps[mode]);
+  d.nav?.syncSpeed();
+ };
+ function setSpeed(speed){
+  if(!Number.isFinite(speed)||dialog||d.loading)return;
+  const [,min,max]=tuning.camera.speed;
+  speed=C.clamp(Math.round(speed*10)/10,min,max);
+  if(speed===motion.camera.speed)return;
+  motion.camera.speed=speed;motionSession=motion;
+  try{localStorage.setItem(prefKey,JSON.stringify(motion))}catch{/* Keep this session's speed. */}
+ }
  function edit(){
   if(d.loading||dialog)return;
   release();
@@ -83,14 +96,16 @@ C.flightBindings=(d,{release,focus,signal})=>{
    box.querySelector('[data-layout="arrows"]').setAttribute('aria-pressed',String(m.forward==='ArrowUp'&&m.back==='ArrowDown'&&m.left==='ArrowLeft'&&m.right==='ArrowRight'));
    const input=draft[mode];
    $('flight-tuning').innerHTML=Object.entries(tuning[mode]).map(([key,[name,min,max,,unit]])=>
-    `<label><span>${name}</span><input type="range" min="${min}" max="${max}" id="flight-${key}" aria-label="${name}" data-motion="${key}" value="${input[key]}"><output for="flight-${key}">${input[key]}${unit}</output></label>`
-   ).join('')+`<label class="flight-invert"><input type="checkbox" id="flight-invert" ${input.invert?'checked':''}>反转鼠标上下方向</label>`;
+    `<label><span>${name}</span><input type="range" min="${min}" max="${max}" step="${mode==='camera'&&key==='speed'?0.1:1}" id="flight-${key}" aria-label="${name}" data-motion="${key}" value="${input[key]}"><output for="flight-${key}">${input[key]}${unit}</output></label>`
+   ).join('')+`<label class="flight-invert"><input type="checkbox" id="flight-invert" ${input.invert?'checked':''}>反转鼠标上下方向</label>`+
+    (mode==='camera'?`<label class="flight-invert"><input type="checkbox" id="wheel-speed" ${input.wheelSpeed?'checked':''}>飞行时滚轮调速 · Alt + 滚轮切换为缩放</label>`:'');
    $('flight-tuning').oninput=e=>{
     const key=e.target.dataset.motion;
     if(key){
      input[key]=e.target.valueAsNumber;
      e.target.nextElementSibling.value=input[key]+tuning[mode][key][4];
     }else if(e.target.id==='flight-invert')input.invert=e.target.checked;
+    else if(e.target.id==='wheel-speed')input.wheelSpeed=e.target.checked;
    };
    $('flight-bindings').innerHTML=Object.entries(names[mode]).map(([k,text])=>
     `<button type="button" data-bind="${k}" aria-pressed="${pending===k}"><span>${text}</span><kbd>${pending===k?'请按键':label(m[k])}</kbd></button>`).join('');
@@ -118,6 +133,7 @@ C.flightBindings=(d,{release,focus,signal})=>{
    if(layout){
     if(layout==='reset'){
      next[mode]={...defaults[mode]};draft[mode].invert=false;
+     if(mode==='camera')draft.camera.wheelSpeed=true;
      for(const [k,row] of Object.entries(tuning[mode]))draft[mode][k]=row[3];
     }
     if(layout==='game')next.camera={...defaults.camera,down:'Shift',fine:'Control'};
@@ -152,6 +168,8 @@ C.flightBindings=(d,{release,focus,signal})=>{
  $('flight-config').addEventListener('click',edit,{signal});
  signal.addEventListener('abort',()=>{if(dialog){dialog.close();dialog.remove();dialog=null}},{once:true});
  return {
+  setSpeed,
+  get camera(){return motion.camera},
   get motion(){return motion[current()]},
   get open(){return !!dialog},
   action:k=>{const m=maps[current()];return Object.keys(m).find(a=>m[a]===code(k))},

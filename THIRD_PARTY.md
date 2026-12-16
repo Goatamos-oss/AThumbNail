@@ -2,6 +2,10 @@
 
 [MIT](LICENSE) 适用于项目贡献者编写的代码。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
 
+## 中文点阵字体
+
+编辑器离线使用 [GNU Unifont 16.0.04](https://unifoundry.com/pub/unifont/unifont-16.0.04/font-builds/unifont-16.0.04.hex.gz) 的原始压缩字形。字体依据 [SIL Open Font License 1.1](editor/vendor/unifont-LICENSE.txt) 分发，版权声明及许可全文随程序提供。英文字母与数字仍可使用已选资源包的字形。
+
 ## 平面参考与模板
 
 50 个构图的名称、作者、视频地址与原图 SHA-256 见[选图表](docs/REFERENCES.md)。项目不附带这 50 张原封面。编辑器根据选图拆分人物、装备、场景、光照与前景。模板卡片和网页中的预览图由编辑器渲染。部分背景以公开缩略图为输入进行生成式去除和补画，记录见[背景说明](docs/BACKGROUNDS.md)。这些参考画面与预览图不提供单独的 CC0 或商业使用授权。请根据用途确认素材许可，或替换为自己的背景、人物和资源包。
@@ -45,6 +49,10 @@ Hoplite 是第三方服务器。T046 的[原视频简介](https://www.youtube.co
 - [fflate 0.8.2](https://github.com/101arrowz/fflate) 的浏览器组件随编辑器发布，采用 [MIT 许可](editor/vendor/fflate-LICENSE.txt)。
 - Windows 版本使用 [Microsoft.Web.WebView2 1.0.4370.26](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) 的托管组件和 x64 加载器。SDK 的许可随可执行文件嵌入为 `WebView2-LICENSE.txt`。系统 WebView2 运行时由 Microsoft 单独提供。
 - [Playwright Core](https://github.com/microsoft/playwright) 仅供开发与测试使用。发行包不包含 Node.js、Playwright 和 Chromium。
+
+## 封面排版字体
+
+内置字形来自 [Google Fonts](https://github.com/google/fonts/tree/main/ofl)，包括 Montserrat、Anton、Lilita One、Outfit、Russo One、Barlow Condensed Black 和 Bangers。字体文件未经改动，以 gzip 压缩后打包在 vendor/cover-fonts.js。各项目的版权声明和 SIL Open Font License 随包提供。参考编号对应原视频，仅用作字形、颜色和排版研究。
 
 ## 联网范围
 

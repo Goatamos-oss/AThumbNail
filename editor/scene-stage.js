@@ -343,7 +343,7 @@ function renderProxy(d,q){
  const a=Object.hasOwn(C.mobs,d.id)?C.mobActor(d):C.blankActor();
  if(!a)return null;
  const [yaw,pitch]=orient(d);
- Object.assign(a,q,{id:d.uid,stageLabel:true,stageAlpha:d.opacity,visible:d.visible,rotation:d.angle||0,mirror:!!d.flip,
+ Object.assign(a,q,{id:d.uid,stageLabel:true,stageAlpha:d.opacity,visible:d.visible,lane:d.lane,rotation:d.angle||0,mirror:!!d.flip,
   mask:d.mask,depthBlur:d.depthBlur||0,exposure:d.exposure??100,pose:'calm',rim:10,yaw:d[yaw]??q.yaw,pitch:d[pitch]??q.pitch});
  if(d.id==='atlas-model'){
   Object.assign(a,{right:d.file,modelOnly:true,roll:d.modelRoll});

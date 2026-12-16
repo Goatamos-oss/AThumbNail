@@ -106,7 +106,7 @@ function browse(){
    ${d.title?`<strong class="idea-name">${esc(d.title)}</strong>`:''}
    <div class="idea-tags">${[d.domain,d.layout,...d.features.split(' ')].filter(Boolean).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>
    ${editable?`<button id="idea-use" class="primary wide">${C.splitStudies.some(t=>t.id===id)?'套用分屏构图':'套用模板'} · ${esc(title||id)}</button>`:d.domain?`<div class="idea-colors" aria-label="参考配色">${d.colors.map(c=>`<button style="--chip:${c}" data-color="${c}" title="复制 ${c}" aria-label="复制 ${c}"></button>`).join('')}</div>
-    ${A.openLooks?`<button id="idea-style" class="wide">${icon('type')}参考配色做标题</button>`:''}
+    ${A.openLooks?`<button id="idea-style" class="wide">${icon('type')}${C.studyById?.[id]?'编辑同款标题':C.titleMatches?.[id]?'查看相近排版':'参考配色做标题'} · ${esc(C.studyById?.[C.titleMatches?.[id]?.[0]]?.name||'字效')}</button>`:''}
     <small class="idea-hint">文字位置与色彩由软件估算，仅供参考。原图不会加入画布。</small>`:A.note('这张图仅供构图参考。')}
    ${d.names.length?`<button class="wide" id="idea-type">${icon('type')}查看同款像素字体</button>`:''}
    <a href="https://www.youtube.com/watch?v=${d.video}" rel="noopener noreferrer" class="external" target="_blank">打开 YouTube 原视频 ↗</a>`;

@@ -25,7 +25,7 @@ C.prepareActors=state=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
  }));
  const needRidges=state.ref==='J004'||(b?.kind==='plate'&&b.ref==='J005'&&b.snow!=null);
- return Promise.all([items,...cloth,needRidges&&C.prepareRidges()]);
+ return Promise.all([items,...cloth,needRidges&&C.prepareRidges(),C.gameUI&&C.prepareItems(C.gameUI.items(state.labels||[]))]);
 };
 C.loadBackdrop=async state=>{
  const b=state.background;
@@ -359,10 +359,15 @@ C.releaseFx=(f,points)=>{
  delete f.pair;delete f.pairAnchor;delete f.align;
 };
 const clampFx=n=>C.clamp(Math.round(n),-4096,4096);
-function effects(g,layers,behind,k,anchors){
- for(const layer of layers)if(layer.visible&&layer.behind===behind){
+function drawEffect(g,pos,k,duel){
+ const side=duel?.enabled&&pos.lane;
+ if(side){g.save();C.clipLane(g,duel,side)}
+ try{C.renderLayer(g,pos,pos.x,pos.y,k)}finally{if(side)g.restore()}
+}
+function effects(g,layers,behind,k,anchors,duel){
+ for(const layer of layers)if(layer.visible&&!layer.occlusion&&layer.behind===behind){
   const pos=C.resolvedFx(layer,anchors);
-  if(pos)C.renderLayer(g,pos,pos.x,pos.y,k);
+  if(pos)drawEffect(g,pos,k,duel);
  }
 }
 C.resolvedLabel=(layer,actors)=>{
@@ -524,6 +529,23 @@ C.actorDrawOrder=(a,b)=>{
 let lastFormation=null;
 // Resolve the lighting and sampling scale once for each independent actor.
 // Preview and export use identical jobs. Only scheduling differs.
+// Keep the renderer's support-before-passenger order. Inserting a layer
+// just before its target preserves normal alpha blending, outlines and
+// shadows. The async renderer must yield actors in this very same order.
+function stackOrder(jobs,overlays=[]){
+ if(!overlays.length&&!jobs.some(job=>!job.a.sceneLens&&job.a.occlusion))return jobs;
+ const spatial=jobs.filter(job=>job.a.sceneLens);
+ const index=new Map(spatial.map((job,i)=>[job.a.id,i]));
+ const rank=job=>{
+  if(job.a?.sceneLens)return index.get(job.a.id);
+  const o=(job.a||job.label||job.fx).occlusion;
+  if(o?.kind==='back')return -1;
+  if(o?.kind==='under')return (index.get(o.id)??0)-.5;
+  if(o?.kind==='depth')return spatial.length+1/(1+o.z);
+  return spatial.length+2;
+ };
+ return [...jobs,...overlays].sort((a,b)=>rank(a)-rank(b));
+}
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const jobs=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
@@ -545,9 +567,9 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  });
  // Keep the exact same order in the compositing generator and export queue.
  const cross=!solo&&state.duel?.enabled&&state.duel.cross;
- if(!cross||cross==='none')return jobs;
+ if(!cross||cross==='none')return solo?jobs:stackOrder(jobs);
  for(const job of jobs)job.over=!!job.side&&(cross==='both'||cross===job.side);
- return jobs.filter(job=>!job.over).concat(jobs.filter(job=>job.over));
+ return stackOrder(jobs.filter(job=>!job.over).concat(jobs.filter(job=>job.over)));
 };
 const drawOne=job=>C.actorRender(job.a,job.height,job.light,job.interactive);
 C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)=>{
@@ -565,7 +587,24 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const sorted=jobs.map(job=>job.a);
  const underPlatform=a=>!a.sceneLens&&a.layer2d==='under';
  const lastUnder=sorted.findLast(underPlatform);
- const labels=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
+ const free=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
+ const labels=free.filter(d=>!d.occlusion||d.id==='platform');
+ const overlays=solo?[]:[...state.fx.filter(f=>f.visible&&f.occlusion).map(fx=>({fx})),
+  ...free.filter(d=>d.visible&&d.occlusion&&d.id!=='platform').map(label=>({label}))];
+ const schedule=solo?jobs:stackOrder(jobs,overlays);
+ const depth=!solo&&schedule.some(t=>!t.a?.sceneLens&&(t.a||t.fx||t.label).occlusion?.kind==='depth')?C.layerDepth(b,width,h):null;
+ const earlyMarks=new Map();
+ function marks(layer){
+  for(const id of [layer.bind,layer.pair]){
+   if(!id)continue;
+   if(anchors.has(id)){earlyMarks.set(id,anchors.get(id));continue}
+   if(!earlyMarks.has(id)){
+    const a=sorted.find(v=>v.id===id&&!v.stageLabel);
+    if(a)earlyMarks.set(id,C.planMarks(a,b.keptFeet?.[id]));
+   }
+  }
+  return earlyMarks;
+ }
  const receivers=new Set(sorted.filter(a=>a.stageBlock).map(a=>a.id));
  const spatial=jobs.filter(j=>j.a.sceneLens).length;
  let focus=!solo&&C.focusPlan(b.view,state.look);
@@ -626,15 +665,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    fade.addColorStop(0,'#01030a');fade.addColorStop(.55,'#01030a44');fade.addColorStop(1,'#01030a00');
    g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
-  const behindMarks=new Map();
-  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind){
-   for(const id of [fx.bind,fx.pair]){
-    if(!id||behindMarks.has(id))continue;
-    const a=sorted.find(v=>v.id===id&&!v.stageLabel);
-    if(a)behindMarks.set(id,C.planMarks(a,b.keptFeet?.[id]));
-   }
-  }
-  effects(g,state.fx,true,k,behindMarks);
+  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind&&!fx.occlusion)marks(fx);
+  effects(g,state.fx,true,k,earlyMarks,state.duel);
   for(const d of labels)if(d.visible){
    if(d.id==='platform'){
     const owner=d.bind&&state.actors.find(a=>a.id===d.bind&&a.visible);
@@ -663,10 +695,28 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  if(teams)C.drawWorldTeams(g,b,l,k,occupied,interactive,sharedPixels);
  let lineDrawn=false;
- for(const job of jobs){
-  const {a}=job,side=job.over?null:job.side;
+ if(teams&&depth)depth.teams(occupied);
+ for(const job of schedule){
+  const {a,label,fx}=job,side=job.over?null:job.side;
   if(!lineDrawn&&job.over){C.duelSeam(g,state.duel,k);lineDrawn=true}
-  if(focus&&!a.sceneLens)finishDepth();
+  const order=!solo&&!a?.sceneLens?(a||label||fx).occlusion:null;
+  if(focus&&!a?.sceneLens&&order?.kind!=='back'&&order?.kind!=='under')finishDepth();
+  const cut=depth&&order?.kind==='depth';
+  if(cut){g.save();depth.clip(g,order.z)}
+  if(label||fx){
+   if(label){
+    const layer=C.resolvedLabel(label,marks(label));
+    if(layer){
+     const before=boxes.length;paintLabel(layer);
+     if(cut&&boxes.length>before)boxes.at(-1).plane=order.z;
+    }
+   }else{
+    const pos=C.resolvedFx(fx,marks(fx));
+    if(pos)drawEffect(g,pos,k,state.duel);
+   }
+   if(cut)g.restore();
+   continue;
+  }
   let sprite=yield job;
   const kept=b.keptFeet?.[a.id];
   const support=!underPlatform(a)&&platforms.findLast(p=>standingOn(p,a));
@@ -679,6 +729,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(occupied){occupied.index++;if(a.id===focus?.id)occupied.focus=occupied.index;if(a.stageBlock)occupied.lastBlock=occupied.index}
    sprite=C.stageSurface(sprite,b,a,x,y,scale,occupied);
    if(sprite.hidden)continue;
+   depth?.record(sprite,a,x,y,scale);
   }
   const outline=Math.ceil(a.outline*scale);
   const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
@@ -719,12 +770,16 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
   if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(cut){
+   if(track)boxes.at(-1).plane=order.z;
+   g.restore();
+  }
   for(const args of foreground.get(a)||[])boxes.push(C.drawPlatform(g,...args));
  }
  if(!solo){
   finishDepth();
   if(state.duel?.enabled)C.duelHaze(g,state.duel);
-  effects(g,state.fx,false,k,anchors);
+  effects(g,state.fx,false,k,anchors,state.duel);
   if(state.duel?.enabled&&!lineDrawn)C.duelSeam(g,state.duel,k);
   for(const [amount,y,extent] of [[l.lowerFade,720,-211]])if(amount>0){
    g.save();
@@ -770,12 +825,14 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   }
   g.restore();
  }
- return {boxes,anchors};
+ if(depth&&track)for(const box of boxes)if(box.plane)box.depthAt=depth.at;
+ return {boxes,anchors,depthAt:depth?.at};
 }
 C.drawCoverLayers=compose;
 C.pickAt=(boxes,x,y)=>{
  for(let i=boxes.length-1;i>=0;i--){
   const b=boxes[i],a=-(b.angle||0)*Math.PI/180;
+  if(b.depthAt&&b.plane){const z=b.depthAt(x,y);if(z>0&&z<b.plane)continue}
   let u=Math.cos(a)*(x-b.x)-Math.sin(a)*(y-b.y);
   let v=Math.sin(a)*(x-b.x)+Math.cos(a)*(y-b.y);
   if(b.duel&&C.laneAt(b.duel,x,y)!==b.lane)continue;

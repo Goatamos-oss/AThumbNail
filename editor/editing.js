@@ -28,7 +28,7 @@ A.guardFields=panel=>{
  if(A.right!=='object'||!A.pinned(A.selection))return;
  for(const input of panel.querySelectorAll('[data-field]')){
   if(!/^(a\.(x|y|size|rotation)|o\.(x|y|width|bind|angle|blockCut|solid))$/.test(input.dataset.field))continue;
-  input.disabled=true;input.title='站位已锁定，请在 3D 布景调整或移回 2D';
+  input.disabled=true;input.title='由 3D 镜头投影，按 G 在画布调整站位';
  }
 };
 A.setPicks=(ids,changeStep=false)=>{
@@ -53,8 +53,9 @@ A.groupPanel=()=>{
    (A.positionLocked(k)?icon('lock'):'')+A.act('unpick','close','取消选中',k)+'</div>';
  }).join('');
  return '<div class="object-head"><b>已选 '+keys.length+' 项</b><span class="fill"></span>'+btn('clear-picks','取消选择','','','flat')+'</div>'+
+  A.canvasStand.panel()+
   A.line(btn('copy-layers','复制','copy'),btn('duplicate','创建副本','layers'),btn('remove','删除','trash'))+
-  A.note(n?'有 '+n+' 项已锁定。移动和删除时将保留它们。':'直接拖动选中对象，或用方向键微调。按住 Shift 点击可增减选择。')+
+  A.note(A.canvasStand.active()?'以最后选中的对象为基准，整组保持相对距离。':n?'有 '+n+' 项受保护。普通移动和删除时将保留它们。':'直接拖动选中对象，或用方向键微调。按住 Shift 点击可增减选择。')+
   '<div class="multi-actions">'+[['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐']].map(([k,t])=>btn('align-picks',t,'',k)).join('')+'</div>'+
   A.section('所选图层')+list;
 };
@@ -143,6 +144,11 @@ A.materialize=(s,packet,three=false)=>{
   v.visible=true;
  }
  for(const a of labels)if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
+ for(const v of [...actors,...labels]){
+  const o=v.occlusion;
+  if(three)delete v.occlusion;
+  else if(o?.kind==='under'&&mapping.has(o.id)&&!s.background.view?.stage?.some(p=>p.id===o.id))v.occlusion={kind:'back'};
+ }
  const stands=clone(packet.stands.filter(p=>mapping.has(p.id)));
  for(const p of stands){
   p.id=mapping.get(p.id);delete p.pin;

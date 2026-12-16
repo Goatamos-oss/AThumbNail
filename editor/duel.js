@@ -4,23 +4,73 @@
 'use strict';
 const C=window.CoverStudio;
 C.defaultDuel=()=>({enabled:true,paintBackground:true,cross:'none',style:'burst',left:'#ff2911',right:'#a529ff',line:'#0c0713',width:17,center:50,angle:15,tint:87,sparks:62,haze:0});
+// Keep the first divider in its original fields so a two-pane project has
+// exactly its old appearance. Every extra divider has a colour on its left.
+C.splitLimit=8;
+C.splitLines=d=>[d,...(d.dividers||[])];
+C.splitSides=d=>['left',...(d.dividers||[]).map((_,i)=>'pane'+(i+1)),'right'];
+C.splitTone=(d,side)=>side==='left'||side==='right'?d[side]:d.dividers?.[+side.slice(4)-1]?.tone||d.left;
+C.splitSideValid=(d,v)=>!v||v==='left'||v==='right'||!!d?.dividers?.length&&C.splitSides(d).includes(v);
+C.sideBounds=(d,i,y=360)=>{
+ const lines=C.splitLines(d);
+ return [i?C.seamX(lines[i-1],y):0,i<lines.length?C.seamX(lines[i],y):1280];
+};
+// Stop neighbouring lines crossing at either end, even when angled in
+// opposite directions. Dragging one line never moves the other lines.
+C.moveSplit=(d,i,key,value)=>{
+ const lines=C.splitLines(d),line=lines[i],multi=lines.length>1;
+ if(!line)return;
+ if(!multi){line[key]=C.clamp(value,key==='center'?20:-38,key==='center'?80:38);return}
+ const previous=lines[i-1],next=lines[i+1],x=line.center*12.8,dy=360*Math.tan(line.angle*Math.PI/180);
+ const room=y=>[previous?C.seamX(previous,y)+34:12,next?C.seamX(next,y)-34:1268];
+ const [l,r]=room(0),[L,R]=room(720);
+ if(key==='center'){
+  const low=Math.max(4,Math.ceil(Math.max(l-dy,L+dy)/1.28)/10),high=Math.min(96,Math.floor(Math.min(r-dy,R+dy)/1.28)/10);
+  if(low<=high)line.center=C.clamp(value,low,high);
+ }else{
+  const low=Math.max(-38,Math.ceil(Math.atan2(Math.max(l-x,x-R),360)*1800/Math.PI)/10);
+  const high=Math.min(38,Math.floor(Math.atan2(Math.min(r-x,x-L),360)*1800/Math.PI)/10);
+  if(low<=high)line.angle=C.clamp(value,low,high);
+ }
+};
+C.spaceSplits=d=>{
+ const lines=C.splitLines(d),n=lines.length+1;
+ for(const [i,line] of lines.entries())line.center=Math.round(1000*(1+i)/n)/10;
+ const angles=lines.map(l=>l.angle);
+ for(const line of lines)line.angle=0;
+ for(const [i,angle] of angles.entries())C.moveSplit(d,i,'angle',angle);
+};
 C.checkDuel=(d,check,range,color)=>{
- if(d.cross!=null)check(['none','both','left','right'].includes(d.cross),'分屏遮挡参数无效');
+ if(d.dividers!=null)check(Array.isArray(d.dividers)&&d.dividers.length<=C.splitLimit-2,'分隔线数量无效');
+ if(d.cross!=null)check(d.cross==='none'||d.cross==='both'||!!d.cross&&C.splitSideValid(d,d.cross),'分屏遮挡参数无效');
  if(d.style!=null)check(Object.hasOwn(C.duelStyles,d.style),'分屏风格无效');
  if(d.haze!=null)check(range(d.haze,0,100),'分屏雾量无效');
  if(d.paintBackground!=null)check(typeof d.paintBackground==='boolean','分屏背景参数无效');
  check(typeof d.enabled==='boolean'&&[d.left,d.right,d.line].every(color),'请检查分屏颜色');
- for(const [k,l,h] of [['width',0,45],['center',20,80],['angle',-38,38],['tint',0,100],['sparks',0,100]])check(range(d[k],l,h),'分屏参数超出范围');
+ for(const [k,l,h] of [['tint',0,100],['sparks',0,100]])check(range(d[k],l,h),'分屏参数超出范围');
+ const multi=!!d.dividers?.length,lines=C.splitLines(d);
+ for(const [i,line] of lines.entries()){
+  check(line&&color(line.line)&&(!i||color(line.tone))&&range(line.width,0,45)&&range(line.angle,-38,38)&&range(line.center,multi?4:20,multi?96:80),'分隔线参数超出范围');
+  if(multi)for(const y of [0,720]){
+   const x=C.seamX(line,y);
+   check(x>=0&&x<=1280&&(!i||x>C.seamX(lines[i-1],y)),'相邻分隔线不能交叉');
+  }
+ }
 };
 C.duelStyles={burst:'放射光束',embers:'熔焰与红雾',frost:'冰火风暴',storm:'闪电与赤霄',nebula:'金紫星云',glacier:'赤晶与冰川',hall:'赤焰殿堂'};
 C.seamX=(d,y)=>d.center*12.8+(360-y)*Math.tan(d.angle*Math.PI/180);
-C.laneAt=(d,x,y)=>x<C.seamX(d,y)?'left':'right';
+C.laneAt=(d,x,y)=>{
+ if(x<C.seamX(d,y))return 'left';
+ for(let i=0;i<(d.dividers?.length||0);i++)if(x<C.seamX(d.dividers[i],y))return 'pane'+(i+1);
+ return 'right';
+};
 C.clipLane=(g,d,side)=>{
- const x=side==='left'?0:1280;
- g.beginPath();g.moveTo(x,0);g.lineTo(C.seamX(d,0),0);g.lineTo(C.seamX(d,720),720);g.lineTo(x,720);g.closePath();g.clip();
+ const i=C.splitSides(d).indexOf(side);if(i<0)return;
+ const [l,r]=C.sideBounds(d,i,0),[L,R]=C.sideBounds(d,i,720);
+ g.beginPath();g.moveTo(l,0);g.lineTo(r,0);g.lineTo(R,720);g.lineTo(L,720);g.closePath();g.clip();
 };
 C.laneLight=(d,side,l,a)=>{
- const blend=d.tint/100,tint=d[side],src=C.lightFor(l,a);
+ const blend=d.tint/100,tint=C.splitTone(d,side),src=C.lightFor(l,a);
  const color=C.rgb(tint);
  src.tint=src.tint.map((v,i)=>v+(color[i]-v)*.51*blend);
  src.fill=src.fill.map((v,i)=>v+(color[i]-v)*.72*blend);
@@ -33,7 +83,7 @@ function halo(g,x,y,r,color,opacity){
  g.fillStyle=gradient;g.fillRect(x-r,y-r,2*r,2*r);
 }
 function sparks(g,d,side,center,accent){
- const rnd=C.random(side==='left'?1891:804),tint=d[side];
+ const rnd=C.random(side==='left'?1891:804),tint=C.splitTone(d,side);
  g.globalCompositeOperation='lighter';
  for(let j=0;j<Math.floor(d.sparks*1.64);j++){
   const x=center+(rnd()-.5)*900,y=rnd()*726,r=2+rnd()**4*17,sign=side==='left'?-1:1;
@@ -199,9 +249,10 @@ function arena(g,d,left,start,end){
  }
  g.restore();
 }
-function weather(g,d,side,mid){
- const {style}=d,left=side==='left',a=C.seamX(d,0),b=C.seamX(d,720),tint=d[side];
- const start=left?0:Math.max(0,Math.min(a,b)),end=left?Math.min(1280,Math.max(a,b)):1280;
+function weather(g,d,side,mid,i){
+ const {style}=d,left=side==='left',tint=C.splitTone(d,side);
+ const [l,r]=C.sideBounds(d,i,0),[L,R]=C.sideBounds(d,i,720);
+ const start=Math.max(0,Math.min(l,L)),end=Math.min(1280,Math.max(r,R));
  g.globalAlpha=Math.min(1,d.tint/65);
  g.imageSmoothingEnabled=true;
  g.drawImage(smoke(style,left,tint),start,0,end-start,720);
@@ -253,12 +304,12 @@ function weather(g,d,side,mid){
 }
 C.drawDuel=(g,d)=>{
  if(d.paintBackground===false)return;
- for(const side of ['left','right']){
-  const left=side==='left',tint=d[side],amount=d.tint/100;
-  const mid=left?d.center*6.4:640+d.center*6.4,bright=C.mix(tint,'#fff8ef',.54);
+ for(const [i,side] of C.splitSides(d).entries()){
+  const left=side==='left',tint=C.splitTone(d,side),amount=d.tint/100;
+  const [l,r]=C.sideBounds(d,i),mid=(l+r)*.5,bright=C.mix(tint,'#fff8ef',.54);
   g.save();C.clipLane(g,d,side);
   if(d.style&&d.style!=='burst'&&Object.hasOwn(C.duelStyles,d.style)){
-   weather(g,d,side,mid);g.restore();continue;
+   weather(g,d,side,mid,i);g.restore();continue;
   }
   g.globalAlpha=amount;g.globalCompositeOperation='color';g.fillStyle=tint;g.fillRect(0,0,1280,720);
   g.globalCompositeOperation='source-over';
@@ -283,9 +334,9 @@ C.drawDuel=(g,d)=>{
 C.duelHaze=(g,d)=>{
  if(!d.haze||d.paintBackground===false)return;
  const weight=d.haze/100;
- for(const side of ['left','right']){
+ for(const [index,side] of C.splitSides(d).entries()){
   const left=side==='left',red=d.style==='embers',storm=d.style==='storm';
-  const color=d[side],ink=red&&left?C.mix(color,'#ffba22',.4):C.mix(color,'#270e28',storm?.62:.19);
+  const color=C.splitTone(d,side),ink=red&&left?C.mix(color,'#ffba22',.4):C.mix(color,'#270e28',storm?.62:.19);
   const level=red&&!left?1:storm&&left?.84:.47;
   const fade=g.createLinearGradient(0,733,0,448);
   fade.addColorStop(0,ink);fade.addColorStop(.41,ink+'ae');fade.addColorStop(.84,ink+'1a');fade.addColorStop(1,ink+'00');
@@ -307,13 +358,18 @@ C.duelHaze=(g,d)=>{
   }
   g.globalAlpha=weight*(storm?.53:.84);
   for(let i=0;i<61;i++){
-   const x=(left?0:640)+rnd()*640,y=649+110*rnd(),r=24+112*rnd();
+   const [l,rim]=C.sideBounds(d,index,665);
+   const x=d.dividers?.length?l+rnd()*(rim-l):(left?0:640)+rnd()*640,y=649+110*rnd(),r=24+112*rnd();
    halo(g,x,y,r,color,.046+rnd()*.097);
   }
   g.restore();
  }
 };
 C.duelSeam=(g,d)=>{
+ const sides=C.splitSides(d);
+ for(const [i,line] of C.splitLines(d).entries())drawSeam(g,{...line,tint:d.tint,style:d.style,left:C.splitTone(d,sides[i]),right:C.splitTone(d,sides[i+1])});
+};
+function drawSeam(g,d){
  if(!d.width)return;
  g.save();g.lineWidth=d.width;g.strokeStyle=d.line;
  const seam=(width,tint,offset=0)=>{

@@ -132,7 +132,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  refreshStyles();
  const candidate=selectPack(version,custom);
  const always=candidate.names.filter(n=>C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
- await Promise.all([...always,'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ await Promise.all([...always,...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
  C.addStatusIcons?.(candidate.names);
@@ -292,13 +292,17 @@ C.fileString=blob=>new Promise((done,fail)=>{
 });
 C.packFromZip=async file=>{
  const match=/(?:^|\/)assets\/minecraft\/textures\/((?:block|item|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:bed|chest|signs(?:\/hanging)?|creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
- const contents=await C.zipEntries(file,name=>match.test(name));
+ const textureKey=name=>{
+  const path=name.match(match)?.[1]||name.match(/(?:^|\/)assets\/minecraft\/textures\/(gui\/[a-z0-9_\/]+)\.png$/i)?.[1];
+  return path&&(match.test(name)||C.gameTexture?.(path.toLowerCase()))?path.toLowerCase():null;
+ };
+ const contents=await C.zipEntries(file,name=>!!textureKey(name));
  const assets=Object.create(null);
  let total=0;
  if(!contents.length)throw Error('资源包中找不到 assets/minecraft/textures 下的 Java 版贴图');
  if(contents.length>5800)throw Error('贴图超过 5,800 项，请精简材质包');
  for(const {name,read} of contents){
-  const key=C.vanilla.textureKey(name.match(match)[1].toLowerCase()),arr=await read();total+=arr.length;
+  const key=C.vanilla.textureKey(textureKey(name)),arr=await read();total+=arr.length;
   if(arr.length>4194304||total>96*1024*1024)throw Error('材质包过大，请使用较小的贴图');
   const d=new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
   if(arr.length<24||d.getUint32(0)!==0x89504e47||d.getUint32(4)!==0x0d0a1a0a||d.getUint32(16)*d.getUint32(20)>4194304)throw Error('存在无效或过大的贴图 '+key);

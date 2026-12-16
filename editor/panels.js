@@ -194,7 +194,7 @@ A.library=()=>{
   html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker']],A.elementMode)+
    btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search(three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query)+
    line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
-   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):'');
+   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide'));
  }
  $('filter').innerHTML=html;A.choices();
 };
@@ -411,6 +411,24 @@ A.syncPlatformSize=d=>{
  for(const b of root.querySelectorAll('.bar button'))b.setAttribute('aria-pressed',b.dataset.val===d.span+'x'+d.depth);
  const width=root.querySelector('[data-field="o.width"]');width.value=d.width;A.synchronise(width,d.width);
 };
+function laneOptions(d){
+ return d.dividers?.length?Object.fromEntries(C.splitSides(d).map((side,i)=>[side,'第 '+(i+1)+' 屏'])):{left:'只在左侧',right:'只在右侧'};
+}
+function splitTools(u){
+ const n=C.splitSides(u).length,i=A.splitIndex(),p=i?'duel.dividers.'+(i-1):'duel',last=i===n-2;
+ const left=i?p+'.tone':'duel.left',right=last?'duel.right':'duel.dividers.'+i+'.tone';
+ const label=idx=>n===2?(idx?'右侧':'左侧'):'屏 '+(idx+1);
+ const available=A.s.actors.filter(a=>a.visible&&!A.positionLocked(a.id)).length;
+ return '<div class="split-rows">'+
+  line(n<C.splitLimit?btn('split-add','添加分隔线','plus'):'',btn('split-even','等分 '+n+' 屏','split'))+
+  (n>2?'<div class="split-numbers" role="group" aria-label="选择分隔线">'+C.splitLines(u).map((_,j)=>btn('split-select',String(j+1),'',String(j),i===j?'chosen':'','分隔线 '+(j+1))).join('')+btn('split-remove','','trash','','flat','删除选中分隔线并合并两屏')+'</div>':'')+
+  slide((n>2?'线 '+(i+1)+' · ':'')+'分界位置 (%)',p+'.center',n>2?4:20,n>2?96:80,n>2?.1:1)+slide('倾斜角 (°)',p+'.angle',-38,38,n>2?.1:1)+
+  slide('分隔线宽度',p+'.width',0,45)+color('分隔线颜色',p+'.line')+
+  '<div class="duel-colors">'+color(label(i),left)+btn('swap-colors','','swap','','flat','互换两侧颜色')+color(label(i+1),right)+'</div>'+
+  line(btn('split-pair',(available<n?'补齐并排布':'左右排布')+(n>2?n+' 人':'双人'),'users'),btn('swap-players','交换站位','swap'))+
+  note('拖动分隔点可调位置和角度。选中人物、图片或文字后，在「分屏显示」里指定所在画面。')+
+  '</div>';
+}
 A.objectPanel=()=>{
  const {obj:d,kind,name}=A.selected(),a=A.actor(),s=A.s,p=C.plateByRef[s.background.ref];
  let html=`<div class="object-head"><b class="cut">${esc(name)}</b><div class="fill"></div>`;
@@ -419,25 +437,30 @@ A.objectPanel=()=>{
  if(['label','actor'].includes(kind))html+=act('duplicate','copy','复制')+act('toggle',d.visible?'eye':'hide','显示或隐藏',A.selection)+act('remove','trash','删除');
  html+='</div>';
  if(locked)html+=note('已锁定画布操作。仍可在右侧调整参数，按 L 解锁。');
+ if(kind==='actor'||kind==='label')html+=A.layerOrder.panel(d,kind==='actor'?'a':'o');
+ if(s.duel?.enabled&&(kind==='actor'||kind==='label'&&d.id!=='platform')){
+  html+=select('分屏显示',kind==='actor'?'a.lane':'o.lane',{'':'整幅',...laneOptions(s.duel)},'');
+ }
+ if(!s.duel&&kind==='bg')html+=btn('canvas-split','开启左右分屏','split','','wide');
  if(kind==='actor'||kind==='label'&&C.spatialLabel(d)){
   const anchored=C.placedStand(s.background,d);
-  html+=line(btn('stage-object',anchored?'调整 3D 站位':'放进 3D 场景','box'),anchored?btn('release-object','移回 2D','layers'):'');
-  if(anchored)html+='<div class="pin-note">'+icon('lock')+'<span><b>3D 站位已锁定</b>　仍可改动作和外观。要自由拖动，请先移回 2D。</span></div>';
+  if(anchored)html+=A.canvasStand.panel();
+  html+=line(btn('stage-object',anchored?'进入 3D 布景':'放进 3D 场景','box'),anchored?btn('release-object','移回 2D','layers'):'');
+  if(anchored&&!A.canvasStand.active())html+='<div class="pin-note">'+icon('lock')+'<span><b>3D 站位已锁定</b>　按 G 调整站位，按 P 摆动作。移回 2D 后会解除与场景的关联。</span></div>';
  }
  let duel='';
  if(s.duel&&['actor','bg'].includes(kind)){
   const u=s.duel,actors=s.actors.filter(v=>v.lane).sort((a,b)=>a.lane.localeCompare(b.lane));
-  duel=details('PVP 分屏',
-   (actors.length?line(...actors.slice(0,2).map(v=>btn('select',v.lane==='left'?'左侧人物':'右侧人物','user',v.id,v===d?'chosen':''))):'')+
+  duel=details('分屏构图',
+   (actors.length&&!u.dividers?.length?line(...actors.slice(0,2).map(v=>btn('select',v.lane==='left'?'左侧人物':'右侧人物','user',v.id,v===d?'chosen':''))):'')+
    (kind==='actor'&&A.badge()?textField('玩家名','badge.text',16):'')+
    toggle('启用分屏','duel.enabled')+
-   (u.enabled?select('跨过分隔线','duel.cross',{none:'都不跨线',left:'左侧人物',right:'右侧人物',both:'双方人物'},'none')+
+   (u.enabled?splitTools(u)+
+    select('跨过分隔线','duel.cross',{none:'都不跨线',...(u.dividers?.length?laneOptions(u):{left:'左侧人物',right:'右侧人物'}),both:'全部人物'},'none')+
     ctrl('分屏背景',`<input type="checkbox" data-field="duel.paintBackground" ${u.paintBackground!==false?'checked':''}>`)+
-    select('背景风格','duel.style',C.duelStyles,'burst')+'<div class="duel-colors">'+color('左侧','duel.left')+btn('swap-colors','','swap','','flat','互换两侧颜色')+color('右侧','duel.right')+'</div>'+
-    slide('分界位置 (%)','duel.center',20,80)+slide('倾斜角 (°)','duel.angle',-38,38)+
-    slide('分隔线宽度','duel.width',0,45)+color('分隔线颜色','duel.line')+
+    select('背景风格','duel.style',C.duelStyles,'burst')+
     slide('背景染色 (%)','duel.tint',0,100)+slide('粒子密度 (%)','duel.sparks',0,100)+slide('底部雾气 (%)','duel.haze',0,100)+
-    line(btn('swap-players','交换站位','swap'),btn('duel-reset','重置分屏','undo')):''),
+    btn('duel-reset','重置分屏','undo','','wide'):''),
    kind==='bg','split');
   if(kind==='bg')html+=duel;
  }
@@ -473,7 +496,7 @@ A.objectPanel=()=>{
   html+=posing?pose+heading:heading+pose;
   html+=details('站位与透视',
    (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
-   (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。可点上方「调整 3D 站位」重新取景。'):
+   (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):
     slide('近大远小','a.perspective',0,100)+(a.perspective?slide('镜头横移','a.lensShift',-32,32):''))+
    slide('人物高度','a.size',55,1550)+slide('头部大小 (%)','a.headScale',60,180)+slide('水平位置','a.x',-480,1760)+slide('脚底高度坐标','a.y',-200,1600)+
    slide('画布旋转 (°)','a.rotation',-180,180)+textField('名称','a.name',24),false,'move');
@@ -552,6 +575,17 @@ A.objectPanel=()=>{
   html+=A.maskPanel(d);
   const f=C.byLabel[d.id],editable=f?.type;
   let prop='';
+  if(editable==='game-ui'){
+   html+=btn('edit-gui',d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
+   if(d.gui.slots.length)prop+=note('双击画布里的界面，可以点选格子放入物品。')+
+    (d.id==='gui-hotbar'?slide('选中槽位','o.gui.progress',1,9):textField('界面标题','o.gui.title',48)+toggle('显示下方背包','o.gui.bag'));
+   else if(C.gameUI.specs[d.id].kind==='button'){
+    prop+=textField('按钮文字','o.gui.rows.0.text',48)+color('文字颜色','o.gui.rows.0.ink')+
+     textField('强调文字','o.gui.rows.0.em',48)+color('强调颜色','o.gui.rows.0.accent')+
+     select('按钮状态','o.gui.rows.0.state',C.gameUI.buttons)+slide('按钮宽度','o.gui.barWidth',64,340);
+   }else prop+=textField('界面标题','o.gui.title',48);
+   prop+=slide('字号 (%)','o.gui.size',50,180)+toggle('文字阴影','o.gui.shadow');
+  }
   if(d.id==='file'&&d.pixelArt)prop+=btn('pixel-edit','编辑像素画','pixel','','wide');
   if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
   if(editable==='name')prop+=select('名牌字体','o.nameFont',C.nameFonts,'pixel');
@@ -568,7 +602,6 @@ A.objectPanel=()=>{
    if(d.style&&d.style!=='classic')prop+=color('渐变底色','o.bottom',d.color)+slide('立体厚度','o.depth',0,24);
   }
   if(d.bracket)prop+=color('方括号','o.bracket');
-  if(s.duel?.enabled)prop+=select('分屏显示','o.lane',{'':'整幅',left:'只在左侧',right:'只在右侧'},'');
   if(d.id==='resource-icon')prop+=toggle('立体模型','o.solid');
   if(d.solid&&C.isStageBlock(d))prop+=select('方块形状','o.blockCut',C.blockCuts,'full');
   if(d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
@@ -616,7 +649,7 @@ A.objectPanel=()=>{
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
   if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
   html+=details('摆放',select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))})+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
-   (!d.bind?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+line(btn('move-back','下移一层'),btn('move-front','上移一层')),editable!=='mob','layers');
+   (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }
@@ -650,11 +683,12 @@ A.lookPanel=()=>{
  html+=details('叠加效果 · '+s.fx.length,
    '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
    (layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
-   color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(C.fxById[layer.id].tiles?
+   (s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+
+   A.layerOrder.panel(layer,'f')+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(C.fxById[layer.id].tiles?
      select('粒子分布','f.distribution',{cloud:'散布',ring:'环形',trail:'轨迹'})+slide('粒子数量','f.amount',1,850)+
      slide('单颗大小 (%)','f.particleSize',10,400)+slide('随机种子','f.seed',0,999):
      layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
-    fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+toggle('放在人物身后','f.behind'):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
+    fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+(A.layerOrder.applies(layer)?'':toggle('放在人物身后','f.behind')):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
    bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','天气'],['air','氛围'],['motion','动感'],['studio','封面']],A.effectType)+
    groupTiles(C.fx.filter(f=>f.family===A.effectType).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
  return html;
@@ -682,6 +716,7 @@ A.inspector=(keep=false)=>{
  lastPanel={map,key,fx:A.fx,hand:A.hand};
  $('right-switch').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(A.right===btn.dataset.action)));
  panel.innerHTML=lighting?A.lookPanel():group?A.groupPanel():A.objectPanel();
+ A.canvasStand.readout();
  A.guardFields(panel);
  const groups=Array.from(panel.querySelectorAll(':scope > details'));
  const shown=active==null?groups.find(g=>g.open):groups.find(g=>groupName(g)===active);
@@ -708,9 +743,18 @@ A.track=()=>{
  const items=[chip('bg','bg','背景')];
  $('add-army').hidden=s.army.show;
  if(s.army.show||A.selection==='army')items.push(chip('army','army','人群',true,s.army.show));
- for(const a of s.actors)items.push(chip(a.id,'actor',a.name,true,a.visible));
- for(const l of s.labels)items.push(chip(l.uid,'current-label',C.elementName(l)||'图片',true,l.visible));
- row.innerHTML=items.join('');$('layer-count').textContent=A.many()?'已选 '+selected.size:items.length+' 项';row.scrollLeft=scroll;
+ const layers=A.layerOrder.ordered(),spatial=!!s.background.view?.stage?.length;
+ const first=items.length;
+ for(const a of layers)items.push(a.uid?chip(a.uid,'current-label',C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.name,true,a.visible));
+ row.innerHTML=items.join('');$('layer-count').textContent=A.many()?'已选 '+selected.size:items.length+' 项'+(spatial?' · 左后右前':'');row.scrollLeft=scroll;
+ if(spatial)layers.forEach((obj,i)=>{
+  const el=row.children[i+first],button=el.querySelector('[data-action=select]'),id=C.subjectId(obj);
+  if(A.pinned(id)){button.title+=' · 3D 站位，按 G 移动';return}
+  if(!A.layerOrder.applies(obj)||locked.has(id))return;
+  button.draggable=true;button.title+=' · 拖到 3D 对象左侧放到它后面，右侧放到它前面';
+  const badge=A.layerOrder.badge(obj);
+  if(badge){const tag=document.createElement('small');tag.textContent=badge;el.classList.add('has-order');el.insertBefore(tag,button.nextSibling)}
+ });
  const picked=row.querySelector('[data-action="select"][data-val="'+CSS.escape(A.selection)+'"]')?.parentElement;
  if(picked&&picked.offsetWidth){const a=picked.getBoundingClientRect(),b=row.getBoundingClientRect();
   if(a.right>b.right)row.scrollLeft+=a.right-b.right;else if(a.left<b.left)row.scrollLeft+=a.left-b.left;

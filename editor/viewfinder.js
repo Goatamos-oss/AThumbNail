@@ -227,6 +227,7 @@ function showControls(){
  d.staging.paint();
  d.cameras?.settings();
  mode.hidden=light;
+ d.nav?.syncSpeed();
  $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
  $('camera-keys').hidden=light;$('light-keys').hidden=!light;
  $('worldview').classList.toggle('lighting',light);
@@ -485,7 +486,16 @@ function showFinder(d,restore=null){
    <span id="focus-point" hidden aria-hidden="true"></span>
    <span id="world-light" hidden aria-hidden="true"></span>
    <span id="view-origin" hidden></span>
-   <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
+   <div id="fly-controls">
+    <button type="button" id="fly-rate" aria-expanded="false" aria-controls="rate-menu"><span>速度</span><b id="rate-now"></b>▾</button>
+    <button type="button" id="fly-mode" aria-pressed="false" title="切换自由飞行和环绕取景">${icon('camera')}<span>自由飞行</span></button>
+    <section id="rate-menu" hidden aria-label="飞行速度">
+     <div class="row"><b>飞行速度</b><span class="fill"></span><output id="rate-value" for="rate-input"></output></div>
+     <input id="rate-input" aria-label="调整飞行速度" type="range" min="0" step="1">
+     <div class="rate-presets"><button type="button" data-rate="1.4">室内 0.1×</button><button type="button" data-rate="14">默认 1×</button><button type="button" data-rate="28">快速 2×</button></div>
+     <small id="rate-help"></small>
+    </section>
+   </div>
   </div>
   <div id="shots">${names.map((n,i)=>`<button data-action="shot" data-val="${i}"><canvas id="shot-${i}" width="304" height="171"></canvas><span>${n}</span></button>`).join('')}</div>
   <div id="weather"></div>
@@ -528,7 +538,8 @@ function showFinder(d,restore=null){
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
-  e.preventDefault();if(d.loading)return;
+  e.preventDefault();if(d.loading||!e.deltaY)return;
+  if(d.nav.speedWheel(e))return;
   const delta=Math.sign(e.deltaY)*(d.nav.slow(e)?1:3)*(d.nav.wheel??1);
   if(d.pane==='light'){
    d.tune.power=C.clamp(d.tune.power-delta,45,175);motion(d);return;
@@ -681,7 +692,9 @@ async function finishView(downloadOnly){
  $('space-editor').append(progress);progress.showModal();
  d.loading=true;$('save-view').disabled=$('accept-view').disabled=true;
  try{
-  const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:C.captureZ(view,draft.look)});
+  // Preserve terrain depth for 2D compositing, even in a scene without
+  // any characters or a focus effect. A direct PNG needs no extra map.
+  const pic=await renderer.render(data.world,view.cam,view.width,{...view.light,captureDepth:downloadOnly!==true||C.captureZ(view,draft.look)});
   if(cancelled||finder!==d)return;
   if(!pic)throw Error('未能完成渲染，请减小分辨率后重试');
   if(downloadOnly===true){
@@ -706,6 +719,7 @@ async function finishView(downloadOnly){
   if(cancelled||finder!==d)return;
   progress.close();A.close();
   const b=await A.setBackground(file,info,false,null,syncLight,[],draft);
+  A.canvasStand.remember(b,scene?data:null);
   if(!scene){
    const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};

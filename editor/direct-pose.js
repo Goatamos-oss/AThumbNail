@@ -174,9 +174,11 @@ for(const k of ['pointerup','pointercancel','lostpointercapture'])surface.addEve
 function sync(){
  if(active&&!current())active=false;
  for(const k of ['select','pose'])$('canvas-tools').querySelector('[data-action="canvas-'+k+'"]').setAttribute('aria-pressed',String(k==='pose'?active:!active));
+ A.canvasStand.sync();
 }
 function off2D(){active=false;surface.style.cursor='';sync();editor.paint(true)}
 function toggle2D(){
+ A.canvasStand.off();
  if(active){off2D();A.redraw();return}
  const objs=A.s.actors.filter(a=>a.visible&&!A.locked(a.id)&&A.frame?.boxes.some(b=>b.uid===a.id));
  const a=objs.find(a=>a.id===A.selection)||objs.find(a=>a.id===A.currentActor)||objs[0];
