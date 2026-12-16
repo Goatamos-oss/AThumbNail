@@ -690,6 +690,7 @@ function dispatch(action,arg=''){
  try{
   completeEdit();
   const handler=actions[action];if(!handler)return;
+  if(action==='find-tool'){handler(arg);return}
   if(action==='undo'||action==='redo'){handler().catch(A.warn);return}
   if(action!=='sample-depth')A.layerOrder.stop();
   if(action.startsWith('mask-')){editView();pickAim();fold('properties')}

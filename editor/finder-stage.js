@@ -606,31 +606,60 @@ C.setupStaging=(d,restore,opts)=>{
   if(key||!teams.selected())teams.selectId(key);
   browse();controls();showTrack();status(teams.hint());view.focus({preventScroll:true});
  }
- let mobGroup='',particleGroup='';
+ let mobGroup='',particleGroup='',blockGroup='',itemGroup='',limits={},priorQuery='';
  function browse(){
   $('space-categories').innerHTML=`<div class="bar">${Object.entries(groups).map(([key,[name]])=>`<button data-shelf="${key}" aria-pressed="${category===key}">${name}</button>`).join('')}</div>`;
   if(category==='team'){teams.palette();return}
-  const q=$('space-search').value.toLowerCase().trim();
-  const data={
-   player:C.skinStyles.map(s=>[s.id,s.name,'pick-skin']),
-   mob:C.mobFilter(category==='mob'?mobGroup:'',q).filter(C.mobAvailable).map(key=>[key,C.mobs[key][0],'label']),
-   particle:category==='particle'||q?C.particleRows(category==='particle'?particleGroup:'',q).map(el=>[el.id,el.name,'label']):[],
-   block:C.spatialChoices().map(key=>[key,C.resourceName(key),'platform-block',key.slice(6)]),
-   item:[['floating-crystal','末地水晶','label'],...C.paletteItems.filter(k=>k.startsWith('item/')).map(k=>[k,C.resourceName(k),'item'])]
+  const q=$('space-search').value.trim(),stamp=category+'|'+q;
+  if(stamp!==priorQuery){limits={};priorQuery=stamp}
+  const data={},catalog=C.searchLibrary();
+  const facet={item:itemGroup,block:blockGroup};
+  const resources=(key,ids)=>{
+   const filter=q?'':facet[key];
+   const rows=ids.map(C.searchResource).filter(d=>!filter||C.assetFacet(d)===filter);
+   return C.findElements(rows,q).map(d=>[d.id,d.name,key==='block'?'platform-block':'item',key==='block'?d.id.slice(6):null]);
   };
-  const section=(key,rows)=>A.section(groups[key][0]+' · '+rows.length)+`<div class="shelf-grid">${rows.slice(0,key==='particle'?160:key==='mob'?120:key==='item'?96:80).map(([val,name,type,pic])=>
-   `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="放入场景 · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
-   (rows.length>(key==='particle'?160:key==='mob'?120:key==='item'?96:80)?A.note('输入物品名或 ID 可搜索全部。'):'');
-  let html='';
-  for(const [key,arr] of Object.entries(data)){
-   if(!q&&key!==category)continue;
-   const rows=q&&key!=='mob'&&key!=='particle'?arr.filter(([val,name])=>(val+' '+name).toLowerCase().includes(q)):arr;
-   if(rows.length)html+=section(key,rows);
+  if(q||category==='player')data.player=C.findNamed(C.skinStyles,q).map(s=>[s.id,s.name,'pick-skin']);
+  if(q||category==='mob')data.mob=C.mobFilter(q?'':mobGroup,q).filter(C.mobAvailable).map(k=>[k,C.mobs[k][0],'label']);
+  if(q||category==='particle')data.particle=C.particleRows(q?'':particleGroup,q).map(el=>[el.id,el.name,'label']);
+  if(q||category==='block')data.block=resources('block',C.spatialChoices());
+  if(q||category==='item'){
+   data.item=resources('item',C.paletteItems.filter(k=>k.startsWith('item/')));
+   const crystal=catalog.byId.get('floating-crystal');
+   if(!itemGroup||q)if(crystal&&C.findElements([crystal],q).length)data.item.unshift([crystal.id,crystal.name,'label']);
   }
-  const picker=category==='particle'?A.particleFilter(particleGroup):category==='mob'?'<label class="mob-cat">分类<select aria-label="生物分类" id="space-mob-group">'+Object.entries({'':'全部生物',...C.mobGroups}).map(([k,title])=>`<option value="${k}" ${k===mobGroup?'selected':''}>${title}</option>`).join('')+'</select></label>':'';
-  shelf.innerHTML=picker+(html||A.blank('换一个名称或 ID 试试'));
-  if(category==='particle')$('space-particle-group').onchange=e=>{particleGroup=e.target.value;browse()};
-  else if(picker)$('space-mob-group').onchange=e=>{mobGroup=e.target.value;browse()};
+  const section=(key,rows)=>{
+   const n=limits[key]||({particle:160,mob:120}[key]||72);
+   return A.section(groups[key][0]+' · '+rows.length)+`<div class="shelf-grid">${rows.slice(0,n).map(([val,name,type,pic])=>
+    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="放入场景 · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
+    (rows.length>n?`<button class="wide shelf-next" type="button" data-shelf-more="${key}">显示更多${groups[key][0]} · 还有 ${rows.length-n} 项</button>`:'');
+  };
+  const sections=Object.entries(data).filter(([,a])=>a.length);
+  if(q){
+   const score=([key,rows])=>{
+    const [id,name]=rows[0],t=C.searchKey(q);
+    return (t===C.searchKey(name)||t===C.searchKey(id.replace(/^(mob-|particle-|block\/|item\/)/,''))?100:0)+(key===category?1:0);
+   };
+   sections.sort((a,b)=>score(b)-score(a));
+  }
+  const html=sections.map(([k,rows])=>section(k,rows)).join('');
+  const asset=category==='item'||category==='block',title=groups[category][0];
+  let picker='';
+  if(q)picker=`<button type="button" data-shelf-clear class="wide shelf-clear">跨分类搜索 · 清除${A.icon('close')}</button>`;
+  else if(category==='particle')picker=A.particleFilter(particleGroup);
+  else if(asset||category==='mob'){
+   const opts=asset?Object.fromEntries(C.facetOptions(category==='item'?'物品图标':'方块贴图').map(k=>[k,k||'全部'+title])):{'':'全部生物',...C.mobGroups};
+   picker=`<label class="mob-cat">分类<select aria-label="${title}分类" id="space-${category}-group">${A.option(opts,asset?facet[category]:mobGroup)}</select></label>`;
+  }
+  shelf.innerHTML=picker+(html||A.blank('换个名称、拼音或英文 ID 试试'));
+  const select=shelf.querySelector('.mob-cat select');
+  if(select)select.onchange=()=>{
+   if(category==='particle')particleGroup=select.value;
+   if(category==='mob')mobGroup=select.value;
+   if(category==='item')itemGroup=select.value;
+   if(category==='block')blockGroup=select.value;
+   limits={};browse();
+  };
   shelf.scrollTop=0;A.previews(shelf);
  }
  on($('space-categories'),'click',e=>{
@@ -641,6 +670,11 @@ C.setupStaging=(d,restore,opts)=>{
  });
  on($('space-search'),'input',browse);
  on(shelf,'click',e=>{
+  if(e.target.closest('[data-shelf-clear]')){$('space-search').value='';browse();$('space-search').focus();return}
+  const more=e.target.closest('[data-shelf-more]')?.dataset.shelfMore;
+  if(more){
+   const last=shelf.scrollTop;limits[more]=(limits[more]||72)+72;browse();shelf.scrollTop=last;return;
+  }
   const tile=e.target.closest('[data-add]');if(!tile||!canEdit())return;
   const {kind,add:key}=tile.dataset,run=++selectionRun;
   if(kind==='player'){add(key);return}
@@ -841,7 +875,7 @@ C.setupStaging=(d,restore,opts)=>{
   team:()=>teams.active()?teams.selected():null,openTeams,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
-  addLayer:layer=>create(layer),
+  addLayer:layer=>create(layer),addPlayer:add,
   attachParticle(layer){
    const p=stand();
    if(!p||!canEdit()||!create(layer))return;

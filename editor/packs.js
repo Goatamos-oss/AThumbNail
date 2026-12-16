@@ -75,7 +75,7 @@ const handTiles=new Map();
 C.handBlock=k=>handTiles.get(k==='cube'?'block/grass_block':C.packPath(k));
 C.defaultItems=['diamond_sword','netherite_sword','diamond_pickaxe','mace','golden_apple','ender_pearl','totem_of_undying','diamond','lantern','enchanted_book','trident','shield','nether_star','amethyst_shard','emerald','end_crystal','firework_rocket','spyglass','map','iron_axe','torch','dragon_breath','bow','golden_sword','gold_ingot','iron_sword','ender_eye','netherite_axe','diamond_axe','netherite_shovel','netherite_helmet','netherite_chestplate','netherite_leggings','netherite_boots'];
 const aliases={'item/torch':'block/torch','item/soul_torch':'block/soul_torch','item/redstone_torch':'block/redstone_torch','item/crossbow':'item/crossbow_standby',gem:'item/diamond',apple:'item/golden_apple',compass:'item/compass_16',book:'item/enchanted_book',map:'item/map',lantern:'item/lantern',torch:'block/torch',orb:'item/ender_pearl',ice:'block/blue_ice',crystal:'block/amethyst_block',cube:'block/grass_block_side'};
-C.resourceName=k=>C.isLocalModel?.(k)?C.modelName(k):k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||k.split('/').pop().replaceAll('_',' ');
+C.resourceName=k=>C.isLocalModel?.(k)?C.modelName(k):k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||C.textureLabel?.(k.split('/').pop())||k.split('/').pop().replaceAll('_',' ');
 let active,serial=0;
 const decodes=new Map(),overlaid=new Map();
 function selectPack(version,custom){

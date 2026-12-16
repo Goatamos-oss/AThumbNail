@@ -5,7 +5,9 @@
 const C=window.CoverStudio,A=C.app,{$,esc,icon,btn}=A;
 A.focusSpaceTool=key=>{
  if(!A.space)return;
- if(key==='team')A.space.staging.openTeams();
+ if(key==='render'||key==='output')A.space.renderPanel?.show(key==='output'?'output':'preview');
+ else if(key==='outliner')A.space.outliner?.open();
+ else if(key==='team')A.space.staging.openTeams();
  else if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
  else if(key==='quality')$('preview-quality').focus();
@@ -113,59 +115,164 @@ function shortcuts(d){
   if(A.desktop)add('工程','桌面与打开方式','screen','快捷方式与工程文件关联','默认打开方式 桌面图标 文件关联','desktop');
   add('工程','检查更新','redo','查看版本与下载选项','升级 版本 下载 update','update');
  }
+ const reveal=(field,section)=>()=>{
+  let target;
+  if(d){
+   const a=d.draft.actors.find(a=>a.id===d.staging.id())||d.draft.actors.find(a=>d.stands.some(p=>p.id===a.id&&p.dim===C.sceneDimension(d.data)));
+   if(!a)return shelf('player')();
+   d.staging.choose(a.id);
+   target=$('lens').querySelector('[data-section="'+section+'"] summary');
+  }else{
+   if(!A.actor())return A.run('actor-tab','skin');
+   A.run('select',A.actor().id);
+   $('editor').classList.remove('no-right');
+   target=$('properties').querySelector('[data-field="a.'+field+'"]')?.closest('details')?.querySelector('summary');
+  }
+  if(!target)return;
+  target.parentElement.open=true;
+  target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
+ };
+ const stageTool=key=>()=>d?A.focusSpaceTool(key):A.openSpace('stage','',key);
+ add('角色','受击变红','heart','玩家 → 受击帧与强度','受伤 掉血 红闪 红色 伤害 变色 hurt damage hit hong shouji',reveal('hurt','hurt'));
+ add('角色','死亡倒地','move','玩家 → 选择方向、播放或定格','死亡动画 死亡姿势 倒下 横躺 倒地帧 躺下 death fall siwang',reveal('dying','death'));
+ add('素材','原版粒子','sun','监守者音波 · 图腾 · 选帧与轨迹','粒子效果 粒子动画 游戏粒子 发射器 选择帧 动画帧 轨迹 跟随 particles particle lizi',d?shelf('particle'):()=>{A.run('step','elements');A.run('element-mode','particle')});
+ add('布景','场景对象管理器','layers','3D 布景 → 场景对象','大纲视图 物体列表 重命名 批量 锁定 隔离 单独显示 始终渲染 隐藏 参与渲染 摄像机可见性 outliner',stageTool('outliner'));
+ add('布景','渲染设置','tune','3D 右上角 · 实时预览','性能优先 均衡模式 质量优先 距离 受光 遮挡 接触阴影 雾化 render',stageTool('render'));
+ add('布景','摄像机输出设置','camera','3D 右上角 · 摄像机输出','输出质量 最终渲染 场景效果 透明遮挡 投影 分辨率 export render output',stageTool('output'));
+ if(d){
+  add('角色','装备与手持物品','box','布景 → 皮肤与盔甲','左右手 道具 护甲 皮肤 手持 装备 armor item',reveal('skin','appearance'));
+  add('布景','定位选中对象','cursor','将视角移向当前选择 · F','查找玩家 看清 聚焦 找回 居中 跳转 focus',()=>d.staging.frame());
+ }
  return list;
 }
-function launch(){
+function launch(options={}){
  const scene=A.space;
- if(!A.s||scene?.loading||!$('busy').hidden||document.querySelector('dialog[open]'))return;
+ if(!A.s||scene?.loading||scene?.staging.busy()||!$('busy').hidden||document.querySelector('dialog[open]'))return;
  scene?.nav.release();
- const all=shortcuts(scene);
- A.modal('找功能',`<div id="tool-search">
-  <label class="tool-input">${icon('search')}<input type="text" autocomplete="off" id="tool-query" aria-label="搜索功能" maxlength="75" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="tool-list" placeholder="${scene?'搜半砖、换天、键位、性能…':'搜动作、字体、蒙版、存档…'}"><kbd>Esc</kbd></label>
-  <div id="tool-groups" aria-label="功能分类">${['全部',...new Set(all.map(x=>x.group))].map(g=>`<button type="button" data-tools="${g}">${g}</button>`).join('')}</div>
-  <div class="tool-summary" role="status" aria-live="polite"></div>
-  <div id="tool-list" role="listbox" aria-label="匹配的功能" class="scroll"></div>
- </div>`,`<small class="tool-foot">↑ ↓ 选择　Enter 打开　Esc 返回</small><span class="fill"></span>`+btn('close','取消'),630);
- const root=$('tool-search'),input=$('tool-query'),list=$('tool-list'),groups=$('tool-groups');
- let group='全部',results=[],active=0;
+ const tools=shortcuts(scene),kinds={'all':'全部',...A.searchKinds};
+ const mode=scene?'3D 布景':'2D 画布';
+ const all=A.searchCatalog(scene,tools);
+ const primary=Object.hasOwn(kinds,options.kind)?options.kind:'all';
+ A.modal('全局搜索 · '+mode,`<div id="tool-search">
+  <label class="tool-input">${icon('search')}<input type="search" spellcheck="false" autocomplete="off" id="tool-query" aria-label="搜索功能、对象和素材" maxlength="75" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="tool-list" placeholder="搜索素材、功能、图层… 支持拼音、首字母和英文 ID"><kbd>Esc</kbd></label>
+  <div class="tool-layout">
+   <nav class="tool-kind scroll" aria-label="搜索范围">${Object.entries(kinds).map(([id,name])=>`<button type="button" data-kind-filter="${id}"><span>${name}</span><small></small></button>`).join('')}</nav>
+   <div class="tool-results">
+    <div id="tool-groups" aria-label="功能分类">${['全部',...new Set(tools.map(x=>x.group))].map(g=>`<button type="button" data-tools="${g}">${g}</button>`).join('')}</div>
+    <div class="tool-summary" role="status" aria-live="polite"></div>
+    <div id="tool-list" role="listbox" aria-label="搜索结果" class="scroll"></div>
+   </div>
+  </div>
+ </div>`,`<small class="tool-foot">↑ ↓ 选择　Enter 打开　Esc 返回</small><span class="fill"></span><div id="tool-extra"></div>`+btn('close','取消'),816);
+ const root=$('tool-search'),input=$('tool-query'),list=$('tool-list'),groups=$('tool-groups'),tabs=root.querySelector('.tool-kind');
+ const extra=$('tool-extra'),foot=document.querySelector('.tool-foot'),summary=root.querySelector('.tool-summary');
+ let kind=primary,group='全部',results=[],active=-1,total=[],prev=null,first=-1,batch=0;
+ const rowH=54;
+ const row=(o,i)=>{
+  const thumb=o.photo?`<img alt="" loading="lazy" src="${esc(o.photo)}">`:o.preview?A.thumb(...o.preview,82,74):icon(o.glyph);
+  return `<div id="tool-${i}" role="option" data-command="${i}" data-result-kind="${o.kind}" data-result-id="${esc(o.id||'')}" aria-posinset="${i+1}" aria-setsize="${results.length}" aria-selected="${active===i}">
+    <div class="tool-thumb">${thumb}</div><span><b class="cut">${esc(o.name)}</b><small class="cut">${esc(o.hint||'')}</small></span><small class="tool-bucket">${esc(o.group)}</small>
+    ${o.equip?`<div class="tool-hands" aria-hidden="true"><small data-pick-hand="left">左手</small><small data-pick-hand="right">右手</small></div>`:''}<small class="tool-verb">${o.verb}</small>${icon('next')}</div>`;
+ };
+ function paint(force=false){
+  const n=results.length;
+  if(!n)return;
+  // Keep the list bounded even when a texture pack has thousands of items.
+  const start=Math.max(0,Math.floor(list.scrollTop/rowH)-6);
+  if(start===first&&!force)return;
+  first=start;
+  const end=Math.min(n,first+Math.max(24,Math.ceil(list.clientHeight/rowH)+12));
+  list.innerHTML=`<div role="presentation" style="height:${first*rowH}px"></div>`+
+   results.slice(first,end).map((v,i)=>row(v,i+first)).join('')+`<div role="presentation" style="height:${(n-end)*rowH}px"></div>`;
+  if(active>=first&&active<end)input.setAttribute('aria-activedescendant','tool-'+active);
+  else input.removeAttribute('aria-activedescendant');
+  clearTimeout(batch);batch=setTimeout(()=>{if(root.isConnected)A.previews(list)},65);
+ }
+ function actions(){
+  const o=results[active];
+  const hand=name=>`<button type="button" data-hold="${name}" title="放到「${esc(o.equip.name)}」的${name==='right'?'右':'左'}手">${name==='right'?'右':'左'}手持有</button>`;
+  extra.innerHTML=(o?.solid?'<button type="button" data-hold="solid">添加立体模型</button>':'')+(o?.equip?hand('right')+hand('left'):'');
+  foot.hidden=!!extra.firstChild;
+ }
  function select(i){
-  list.children[active]?.setAttribute('aria-selected','false');
+  $('tool-'+active)?.setAttribute('aria-selected','false');
   active=i;
-  const row=list.children[i];
-  if(!row){input.removeAttribute('aria-activedescendant');return}
-  row.setAttribute('aria-selected','true');input.setAttribute('aria-activedescendant',row.id);
-  row.scrollIntoView({block:'nearest'});
+  if(!results[i]){input.removeAttribute('aria-activedescendant');actions();return}
+  if(i*rowH<list.scrollTop)list.scrollTop=i*rowH;
+  else if((i+1)*rowH>list.scrollTop+list.clientHeight)list.scrollTop=(i+1)*rowH-list.clientHeight;
+  paint();
+  $('tool-'+i)?.setAttribute('aria-selected','true');
+  input.setAttribute('aria-activedescendant','tool-'+i);actions();
  }
  function refresh(){
   const query=input.value.trim();
-  for(const b of groups.children)b.setAttribute('aria-pressed',String(b.dataset.tools===group));
-  results=C.findEntries(all.filter(x=>group==='全部'||x.group===group),query,x=>x.terms);
-  const n=results.length;
-  root.querySelector('.tool-summary').textContent=n?(!query&&group==='全部'?'常用功能优先 · '+(scene?'3D 布景':'2D 画布'):`找到 ${n} 个功能`):'没找到对应功能，试试更短的词';
-  if(query&&!scene&&(group==='全部'||group==='素材')){
-   results.push({name:'在素材库搜「'+query+'」',group:'素材',glyph:'search',hint:'查找名称、英文 ID 或拼音',exec:()=>A.run('vault','query:'+query)});
+  if(query!==prev){
+   total=query?C.findEntries(all,query,x=>x.terms).concat(A.ideaHits(query)):all;
+   prev=query;
   }
-  list.innerHTML=results.map(({name,hint,group,glyph},i)=>`<div id="tool-${i}" role="option" data-command="${i}" aria-selected="false">
-   ${icon(glyph)}<span><b class="cut">${esc(name)}</b><small class="cut">${esc(hint)}</small></span><small>${group}</small>${icon('next')}</div>`).join('');
-  list.scrollTop=0;select(0);
+  const counts={};
+  for(const x of total)counts[x.kind]=(counts[x.kind]||0)+1;
+  if(!query)counts.ideas=C.ideaIndex.length;
+  for(const b of tabs.children){
+   const key=b.dataset.kindFilter;
+   b.setAttribute('aria-pressed',String(key===kind));
+   b.lastChild.textContent=key==='all'?'':counts[key]||'0';
+  }
+  groups.hidden=kind!=='commands'&&(kind!=='all'||!!query);
+  for(const b of groups.children)b.setAttribute('aria-pressed',String(b.dataset.tools===group));
+  results=kind==='all'?(query?total:total.filter(x=>x.kind==='commands')):
+   kind==='ideas'&&!query?A.ideaHits(''):total.filter(x=>x.kind===kind);
+  if(group!=='全部')results=results.filter(r=>r.group===group);
+  const n=results.length;
+  summary.textContent=!query&&kind==='all'?'常用功能 · 输入关键词搜索全部分类':
+   n?`${kinds[kind]} · ${n.toLocaleString('zh-CN')} 项`:'没有匹配的结果';
+  if(query&&!scene&&(kind==='all'||kind==='commands'&&group==='素材'))results=results.concat({
+   name:'在素材库搜「'+query+'」',kind:'commands',group:'素材库',glyph:'search',verb:'浏览',hint:'大屏查看、收藏或导出单个素材',
+   exec:()=>A.run('vault','query:'+query)
+  });
+  list.scrollTop=0;first=-1;active=-1;
+  if(results.length)select(0);
+  else{
+   list.innerHTML=`<div class="tool-empty">${icon('search')}<p>试试更短的词或英文 ID</p><button type="button" data-reset-scope>${kind!=='all'&&total.length?'搜索全部分类':'清空搜索'}</button></div>`;
+   select(-1);
+  }
  }
- function choose(i){
+ function choose(i,sub){
   const result=results[i];
   if(!result||A.space!==scene)return;
+  const use=sub==='solid'?result.solid:sub&&result.equip?()=>A.prepareHand(sub,result.id):result.exec;
   A.close();
-  try{Promise.resolve(result.exec()).catch(A.warn)}catch(e){A.warn(e)}
+  try{Promise.resolve(use()).catch(A.warn)}catch(e){A.warn(e)}
  }
- groups.onclick=e=>{const g=e.target.dataset.tools;if(g){group=g;refresh();input.focus()}};
- list.onclick=e=>{const row=e.target.closest('[data-command]');if(row)choose(+row.dataset.command)};
- input.oninput=refresh;
+ tabs.onclick=e=>{
+  const tab=e.target.closest('[data-kind-filter]');if(!tab)return;
+  kind=tab.dataset.kindFilter;group='全部';refresh();input.focus();
+ };
+ groups.onclick=e=>{const g=e.target.dataset.tools;if(g){kind='commands';group=g;refresh();input.focus()}};
+ list.onscroll=()=>paint();
+ list.onclick=e=>{
+  if(e.target.closest('[data-reset-scope]')){
+   if(!total.length||kind==='all')input.value='';
+   kind='all';group='全部';refresh();input.focus();return;
+  }
+  const r=e.target.closest('[data-command]');if(r)choose(+r.dataset.command,e.target.closest('[data-pick-hand]')?.dataset.pickHand);
+ };
+ extra.onclick=e=>{const sub=e.target.closest('[data-hold]')?.dataset.hold;if(sub)choose(active,sub)};
+ input.oninput=e=>{if(!e.isComposing)refresh()};
+ input.oncompositionend=refresh;
  input.onkeydown=e=>{
-  if(e.isComposing||e.keyCode===229||!results.length)return;
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();A.close();return}
+  if(!results.length)return;
   if(e.key==='Enter'){e.preventDefault();if(!e.repeat)choose(active)}
   if(['ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault();select((active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length);
   }
  };
+ input.value=options.query||'';
+ A.disposePanel=()=>{clearTimeout(batch);list.onscroll=null};
  refresh();input.focus();
+ if(primary!=='all')tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 A.findActions={'find-tool':launch};
 document.addEventListener('keydown',e=>{

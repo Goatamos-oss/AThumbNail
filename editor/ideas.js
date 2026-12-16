@@ -36,7 +36,14 @@ const ranked=items.slice().sort((a,b)=>{
  return (i<0?100:i)-(j<0?100:j)||b.newer-a.newer||+a.ref.slice(-3)- +b.ref.slice(-3);
 });
 const choices=(attr,label)=>({'':label,...Object.fromEntries([...new Set(items.map(d=>d[attr]))].sort().map(k=>[k,k]))});
-function browse(){
+C.searchReferences=query=>{
+ const words=query.trim().split(/\s+/).map(normalize).filter(Boolean);
+ if(!words.length)return ranked;
+ const direct=words.length===1&&byRef.get(words[0].toUpperCase());
+ if(direct)return [direct];
+ return ranked.filter(t=>words.every(word=>t.key.includes(word)));
+};
+function browse(ref){
  A.modal('封面参考库 · '+items.length.toLocaleString('zh-CN')+' 张',`<div id="ideas">
   <div class="idea-controls">${search('搜标题、作者、编号、配色或构图','','idea-q')}
    <select aria-label="频道" id="idea-author">${option(choices('author','所有频道'),'')}</select>
@@ -165,7 +172,10 @@ function browse(){
  $('idea-q').oninput=()=>{clearTimeout(pending);pending=setTimeout(refresh,90)};
  $('idea-author').onchange=$('idea-layout').onchange=refresh;
  A.disposePanel=()=>{clearTimeout(pending);visible.disconnect();release()};
- refresh();$('idea-q').focus();
+ if(byRef.has(ref)){$('idea-q').value=ref;selection=ref}
+ refresh();
+ if(byRef.has(ref))grid.querySelector('button[aria-pressed="true"]')?.focus();
+ else $('idea-q').focus();
 }
 A.ideaActions={ideas:browse};
 })();

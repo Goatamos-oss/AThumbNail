@@ -25,7 +25,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(pixels.red>1000&&pixels.fade<pixels.red*.1&&pixels.per<pixels.red&&pixels.shape===0&&pixels.failed&&pixels.enabled&&pixels.prop===0);
  await shot(p,'hit-red-2d');
  await p.keyboard.press('Control+z');await p.waitForFunction(()=>!A.actor().hurt);
- 
+
  await p.evaluate(()=>A.run('begin-3d'));
  await p.click('[data-action="choose-world"][data-val="orchard"]');
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame?.pic&&!f.frame.live&&

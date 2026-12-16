@@ -35,59 +35,55 @@ const keywords={
  'mob-happy-ghast':'乐魂 快乐恶魂 happy ghast le hun','mob-phantom':'幻翼 huanyi phantom',
  platform:'脚下 站台 脚底 站脚平台 地面 平台 立足 落脚 zhanjiao pingtai'
 };
-const clean=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s_\-·./#]+/g,'');
+const clean=C.searchKey;
+// Use identifiers rather than translated names for material filters. A pack
+// may change the names or add textures without changing the UI vocabulary.
+const itemFacets=[
+ ['装备与工具',/_(helmet|chestplate|leggings|boots|sword|axe|pickaxe|hoe|shovel|spear|armor|harness)$|^(elytra|trident|shield|mace|bow|crossbow|arrow|totem|shears|flint_and_steel|fishing_rod|brush|spyglass|compass|clock|lead|saddle|bundle|spectral_arrow|tipped_arrow|recovery_compass|goat_horn|carrot_on_a_stick|warped_fungus_on_a_stick)/],
+ ['食物与药水',/(?:^|_)(apple|carrot|potato|beef|porkchop|chicken|rabbit|mutton|salmon|cod|pufferfish|tropical_fish|cake|honey_bottle|milk_bucket|bread|cookie|melon_slice|beetroot|stew|soup|berries|chorus_fruit|spider_eye|pie|potion|bottle|popped_chorus_fruit|rotten_flesh|dried_kelp|honeycomb)(?:_|$)/],
+ ['生物与召唤',/spawn_egg$|_bucket$|^egg$|_egg$|^name_tag$|scute/],
+ ['载具与装饰',/music_disc|boat|raft|minecart|painting|_sign$|dye$|banner_pattern|pottery_sherd|armor_trim|smithing_template|firework|decorated_pot/],
+ ['材料与其他',null]
+];
+const blockFacets=[
+ ['自然地形',/grass_block|dirt|gravel|^sand$|^red_sand$|sandstone|clay$|tuff|netherrack|deepslate$|^stone$|^end_stone$|basalt|soul_sand|soul_soil|obsidian|^mud$|^snow|packed_ice|^ice$|blue_ice|bedrock|amethyst|cobblestone|andesite|granite|diorite|^water|^lava|podzol|mycelium|^calcite|dripstone/],
+ ['树木与植物',/sapling|leaves|stem|log|wood$|roots|moss|azalea|bush|flower|tulip|grass|fern|poppy|dandelion|orchid|bamboo|cactus|vine|lily|crop|kelp|wheat|carrot|potato|beetroot|mushroom|melon|pumpkin|cocoa|petal|vines|coral|fungus/],
+ ['建筑材料',/planks|bricks?|stair|slab|quartz|pillar|tiles?|glass|wool|carpet|terracotta|concrete|fence|door|purpur|polished|prismarine|resin|bars|wall|chiseled|copper/],
+ ['矿石与金属',/_ore|(?:iron|gold|emerald|diamond|lapis|coal|netherite|raw_.*)_block/],
+ ['照明与红石',/torch|lamp|light|lantern|glowstone|fire|redstone|piston|lever|rail|hopper|power|sensor|repeater|comparator|observer|tnt|candle|beacon|magma/],
+ ['功能与其他',null]
+];
+function facet(d){
+ if(fonts(d))return fontKind(d);
+ if(d.type==='particle')return C.particleCategory(d);
+ if(d.type==='mob')return C.mobGroups[C.mobGroup[d.id]];
+ if(d.type!=='resource')return '';
+ const kinds=d.id.startsWith('item/')?itemFacets:blockFacets,id=d.id.split('/').at(-1);
+ return kinds.find(([,re])=>!re||re.test(id))[0];
+}
+C.assetFacet=facet;
+C.facetOptions=group=>{
+ const choices=group===itemGroup?itemFacets:group===blockGroup?blockFacets:null;
+ if(choices)return ['',...choices.map(([name])=>name)];
+ if(group===typeGroup)return ['','玩家名牌','像素对白','数字与段位'];
+ if(group==='原版粒子')return Object.keys(C.particleOptions());
+ if(group==='生物')return ['',...Object.values(C.mobGroups)];
+ return [];
+};
 const tokens=new WeakMap();
 function terms(d){
  if(tokens.has(d))return tokens.get(d);
- const sub=fonts(d)?fontKind(d):'';
+ const sub=d.type==='mob'&&C.mobGroup[d.id]==='boss'?'首领 boss':facet(d);
  const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,aliases[d.group],aliases[sub],keywords[d.id],d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
   d.type==='name'?'像素字体':d.type==='arrow'?'箭头':'',
   d.icon==='hardcore'?'极限模式 hardcore jixian':null,d.id.includes('diamond')?'钻石 钻 zuanshi':null,
   d.id.includes('netherite')?'下界合金 xiajiehejin':null,d.name.includes('玩家')?'玩家 wanjia':null];
  const labels=[...new Set(extra.filter(Boolean).flatMap(t=>[clean(t),...t.split(/[\s_\/-]/).map(clean)]).filter(Boolean))];
- const val={title:clean(d.name),labels,all:clean(d.name)+labels.join('')};
+ const val=C.searchTerms(d.name,labels,d.id.replace(/^(particle-|mob-|item\/|block\/)/,''));
  tokens.set(d,val);return val;
 }
-// One insertion, deletion, substitution or swapped adjacent pair. Avoid a
-// full edit-distance matrix on every keystroke for large resource packs.
-function near(a,b){
- if(a.length<4||Math.abs(a.length-b.length)>1)return false;
- let i=0;while(i<a.length&&a[i]===b[i])i++;
- if(a.length===b.length)return a.slice(i+1)===b.slice(i+1)||
-  (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
- return a.length>b.length?a.slice(i+1)===b.slice(i):b.slice(i+1)===a.slice(i);
-}
-function rank({title,labels,all},q){
- if(title===q)return 110;
- if(title.startsWith(q))return 85;
- if(title.includes(q))return 70;
- if(labels.includes(q))return 62;
- if(labels.some(s=>s.includes(q)))return 48;
- if(q.length>=2&&q.length<=18){
-  let i=0;for(const c of title)if(c===q[i])i++;
-  if(i===q.length)return 43;
-  if(near(q,title)||labels.some(s=>near(q,s)))return 32;
-  // Short mixed Chinese searches like “极限心” or “红箭头”.
-  if(/^[\u3400-\u9fff]{2,7}$/.test(q)&&[...q].every(c=>all.includes(c)))return 21;
- }
- return 0;
-}
-C.findEntries=(list,query,describe)=>{
- const parts=String(query||'').trim().slice(0,75).split(/\s+/).map(clean).filter(Boolean);
- if(!parts.length)return list;
- const hits=[];
- for(const d of list){
-  const t=describe(d);let sum=0;
-  for(const part of parts){const score=rank(t,part);if(!score){sum=0;break}sum+=score}
-  if(sum)hits.push({d,sum});
- }
- return hits.sort((a,b)=>b.sum-a.sum).map(v=>v.d);
-};
 C.findElements=(list,query)=>C.findEntries(list,query,terms);
-C.searchTerms=(name,labels)=>{
- const title=clean(name),words=labels.split(/\s+/).map(clean).filter(Boolean);
- return {title,labels:words,all:title+words.join('')};
-};
+C.assetTerms=terms;
 const pref='athumbnail.vault.';
 function get(key,fallback){
  try{const v=JSON.parse(localStorage.getItem(pref+key));if(Array.isArray(v)&&v.every(t=>typeof t==='string'))return v.slice(0,1800)}catch{}
@@ -98,7 +94,9 @@ const starred=new Set(get('stars',[]));
 let recent=get('recent',[]);
 A.rememberElement=key=>{recent=[key,...recent.filter(x=>x!==key)].slice(0,48);save('recent',recent)};
 const glyphs={[typeGroup]:'type',[titleGroup]:'paint',爱心与血量:'heart',箭头与标注:'move',生物:'users',场景道具:'mountain',游戏界面:'screen',状态图标:'sun',[itemGroup]:'sticker',[blockGroup]:'box'};
+let cached;
 function collection(){
+ if(cached?.pack===C.pack&&cached.items===C.paletteItems&&cached.labelCount===C.labels.length)return cached;
  const seen=new Set(),resources=[];
  for(const key of [...C.paletteItems,...C.pack.names.filter(k=>k.startsWith('block/'))]){
   if(seen.has(key)||!C.resourcePattern.test(key))continue;
@@ -107,7 +105,7 @@ function collection(){
  }
  const popular=['player','hardcore','pointer-red','platform','talk','double-life','mob-happy-ghast','focus-life','rank','font-metal','mob-enderman','floating-crystal','font-impact','font-island','font-ice','font-print','font-mono'];
  const entries=[...popular.map (k=>C.byLabel[k]).filter(Boolean),...C.labels.filter(d=>!popular.includes(d.id)),...resources].filter(C.availableLabel);
- return {entries,byId:new Map(entries.map(d=>[d.id,d]))};
+ return cached={pack:C.pack,labelCount:C.labels.length,items:C.paletteItems,entries,byId:new Map(entries.map(d=>[d.id,d]))};
 }
 // Older template layers keep their exact original look. In the browser each
 // title preset has a distinct treatment even with identical trial copy.
@@ -117,6 +115,29 @@ const titleLooks={
  immortal:{style:'island',color:'#ffffff',bottom:'#d5dfea',edge:'#12161b',depth:12,border:12},
  unknown:{style:'metal',color:'#fff3fd',bottom:'#ef6bff',edge:'#4f1d80',depth:6,border:8}
 };
+C.searchLibrary=collection;
+C.searchResource=id=>{
+ const {byId}=collection();
+ if(!byId.has(id))byId.set(id,{id,name:C.resourceName(id),group:id.startsWith('item/')?itemGroup:blockGroup,type:'resource'});
+ return byId.get(id);
+};
+// Yield between chunks so opening an old project is never blocked by
+// indexing two thousand texture names on the first Ctrl+K.
+let warm;
+C.prepareSearch=()=>{
+ if(!C.pack||warm===C.pack)return;
+ const pack=warm=C.pack;
+ let i=0;
+ const idle=window.requestIdleCallback||((fn)=>setTimeout(()=>fn({timeRemaining:()=>5}),16));
+ function batch(time){
+  if(warm!==pack||C.pack!==pack||!C.paletteItems)return;
+  const {entries}=collection();
+  for(let n=0;i<entries.length&&n<96&&time.timeRemaining()>1;n++,i++)terms(entries[i]);
+  if(i<entries.length)idle(batch);
+ }
+ idle(batch);
+};
+C.defaultTitle=id=>({...titleLooks[id]});
 const memo={group:'',sub:'',key:'',query:'',size:get('size',['medium'])[0],matte:get('matte',['grid'])[0]};
 function vault(origin){
  const {entries,byId}=collection();
@@ -142,7 +163,7 @@ function vault(origin){
  A.modal('素材库',`<div class="vault" id="vault">
   <aside class="vault-nav scroll" id="vault-nav" aria-label="素材分类"></aside>
   <section class="vault-main">
-   <div class="vault-tools">${search('搜索名称、关键词或英文 ID',query,'vault-search')}
+   <div class="vault-tools">${search('搜索名称、拼音、首字母或 ID',query,'vault-search')}
    <div class="bar" aria-label="卡片大小">${Object.entries(sizes).map(([v,n])=>`<button data-size="${v}">${n}</button>`).join('')}</div></div>
    <div id="vault-sub" class="vault-sub"></div>
    <label id="vault-try" hidden>${icon('type')}<input type="text" maxlength="48" id="vault-sample" aria-label="试写文字" placeholder="试写一段文字，在所有样式上同时预览"><button class="flat" data-cleartext>还原示例</button></label>
@@ -218,7 +239,7 @@ function vault(origin){
   const img=C.canvas(610,510);img.ariaLabel=d.name;peek.append(img);
   render(img,d).catch(e=>{if(preview===load){failed(img);$('vault-status').textContent=e.message}});
   $('vault-info').innerHTML=`<div><b>${esc(d.name)}</b>${favorite(d,true)}</div>
-   <small>${esc(d.group)}${fonts(d)?' · '+fontKind(d):''}</small>
+   <small>${esc(d.group)}${facet(d)?' · '+esc(facet(d)):''}</small>
    ${source?`<a class="vault-origin" href="https://www.youtube.com/watch?v=${source[1]}" target="_blank" rel="noopener noreferrer">参考封面 · ${esc(d.ref)} · ${esc(source[0])} ↗</a>`:''}
    <p>${esc(fonts(d)?'添加后可以修改文字、颜色和大小。':d.type==='resource'?d.id:d.type==='mob'?'添加后可以调整生物的姿势和视角。':d.id==='platform'?'自动对齐选中人物的脚底，支持更换方块。':'添加后可以调整位置、大小和角度。')}</p>`;
  }
@@ -245,10 +266,10 @@ function vault(origin){
  function refresh(){
   const pool=group==='star'? entries.filter(isStar):group==='recent'?recent.map(id=>byId.get(id)).filter(Boolean):group?entries.filter(d=>d.group===group):entries;
   const found=C.findElements(pool.filter(matches),query);
-  const particles=group==='原版粒子',slices=particles?Object.keys(C.particleOptions()):['','玩家名牌','像素对白','数字与段位'];
-  if(group!==typeGroup&&!particles||!slices.includes(sub))sub='';
-  results=sub?found.filter(d=>(particles?C.particleCategory(d):fontKind(d))===sub):found;
-  const tabs=group===typeGroup||particles?slices.map(v=>`<button data-sub="${v}" aria-pressed="${sub===v}">${v||'全部'}</button>`).join(''):`<strong>${esc(query?'搜索结果':categories.find(v=>v[0]===group)?.[1]||'全部素材')}</strong>`;
+  const slices=C.facetOptions(group);
+  if(!slices.includes(sub))sub='';
+  results=sub?found.filter(d=>facet(d)===sub):found;
+  const tabs=slices.length?slices.map(v=>`<button data-sub="${v}" aria-pressed="${sub===v}">${v||'全部'}</button>`).join(''):`<strong>${esc(query?'搜索结果':categories.find(v=>v[0]===group)?.[1]||'全部素材')}</strong>`;
   $('vault-sub').innerHTML=tabs+`<small>${results.length} 项</small>`;
   $('vault-try').hidden=!(group===typeGroup||results.some(fonts)&&(sample.value||results.every(fonts)));
   if(!results.some(d=>d.id===key))key=results[0]?.id||'';

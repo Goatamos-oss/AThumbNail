@@ -125,9 +125,11 @@ C.expandMobs=(mobs,looks,tiles)=>{
 C.mobAvailable=id=>!!(C.mobs[id]&&C.tex('entity/'+C.mobs[id][1]));
 C.availableLabel=d=>d.type==='particle'?C.particleReady(C.particleKey(d)):d.type!=='mob'||C.mobAvailable(d.id);
 C.mobFilter=(group='',query='')=>{
+ const ids=Object.keys(species).filter(id=>!group||C.mobGroup[id]===group);
+ if(!query)return ids;
+ if(C.findElements&&C.byLabel)return C.findElements(ids.map(id=>C.byLabel[id]),query).map(d=>d.id);
  const q=query.trim().toLowerCase().replace(/^minecraft:/,'').replace(/[\s_-]+/g,'');
- return Object.keys(species).filter(id=>(!group||C.mobGroup[id]===group)&&
-  (!q||(species[id]+C.mobs[id][0]+C.mobGroups[C.mobGroup[id]]).replace(/[\s_-]+/g,'').includes(q)));
+ return ids.filter(id=>(species[id]+C.mobs[id][0]+C.mobGroups[C.mobGroup[id]]).replace(/[\s_-]+/g,'').includes(q));
 };
 // Java's pre-26 atlas names also occur in custom packs.
 const aliases={

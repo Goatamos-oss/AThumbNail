@@ -46,6 +46,8 @@ Hoplite 是第三方服务器。T046 的[原视频简介](https://www.youtube.co
 
 ## 软件
 
+- 本地拼音索引取自 [Unicode 17.0 Unihan](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip) 的 `kMandarin`。转换方式见 `tools/index-readings.py`，随包附上 [Unicode License v3](editor/vendor/Unicode-LICENSE.txt)。
+
 - [fflate 0.8.2](https://github.com/101arrowz/fflate) 的浏览器组件随编辑器发布，采用 [MIT 许可](editor/vendor/fflate-LICENSE.txt)。
 - Windows 版本使用 [Microsoft.Web.WebView2 1.0.4370.26](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) 的托管组件和 x64 加载器。SDK 的许可随可执行文件嵌入为 `WebView2-LICENSE.txt`。系统 WebView2 运行时由 Microsoft 单独提供。
 - [Playwright Core](https://github.com/microsoft/playwright) 仅供开发与测试使用。发行包不包含 Node.js、Playwright 和 Chromium。

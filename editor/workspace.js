@@ -156,7 +156,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>
   </nav>
   <span class="world-title cut" id="space-name">${esc(title)}</span><span class="fill"></span>
-  <button class="find-tool" title="找功能 (Ctrl+K)" aria-label="找功能" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>找功能</span><kbd>Ctrl K</kbd></button>
+  <button class="find-tool" title="全局搜索 (Ctrl+K)" aria-label="全局搜索" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>全局搜索</span><kbd>Ctrl K</kbd></button>
   <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
   <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
   <button data-action="project-settings" class="frame-settings" title="工程设置 · 修改画幅与导出分辨率">${icon('tune')}<span>工程设置</span><b>16:9</b></button>
@@ -166,7 +166,7 @@ A.mountSpace=(d,title,content,footer)=>{
  <div class="space-body">
   <aside class="space-library panel"><div class="cap">${icon('plus')}<strong>放入场景</strong></div>
    <div id="space-categories"></div>
-   <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="搜玩家皮肤、生物、方块" aria-label="搜索 3D 素材"></div>
+   <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="跨分类搜名称、拼音或 ID" aria-label="搜索 3D 素材"></div>
    <div id="space-shelf" class="scroll"></div>
    <button data-action="mod-library" class="space-mod">${icon('box')} 导入模组模型 <small>JAR</small></button>
    <div id="space-current"></div>

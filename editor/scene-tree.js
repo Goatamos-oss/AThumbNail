@@ -70,7 +70,7 @@ A.mountOutliner=(d,controls)=>{
   return `<details data-branch="${esc(code)}" ${fold.has(code)&&!filter.value?'':'open'}><summary><span class="cut">${esc(title)}</span>${groupKeys.length?button('branch','选中整组',groupKeys.length+' 项',null,'data-index="'+i+'"'):''}</summary>${children}</details>`;
  }
  function camerasHTML(q){
-  const list=[{id:'',name:'主视角'},...cams()].filter(k=>!q||('机位 摄像机 camera '+k.name).toLowerCase().includes(q));
+  const list=[{id:'',name:'主视角'},...cams()].filter(k=>C.matches(k.name,'机位 摄像机 camera',q));
   return section('摄像机','shots',list.map(k=>{
    const sel=active()===k.id;
    return `<div class="tree-row shot-row" data-tree-camera="${esc(k.id)}">
@@ -103,7 +103,7 @@ A.mountOutliner=(d,controls)=>{
   for(const x of entries){
    const g=rule(d,x.key).group;
    const label=g||viewNames[x.kind],id=g?'group:'+g:x.kind;
-   if(q&&!(label+' '+x.name+' '+x.key+' '+viewNames[x.kind]+' '+(x.a?.resource||x.a?.id||'')).toLowerCase().includes(q))continue;
+   if(!C.matches(x.name,[label,x.key,viewNames[x.kind],x.a?.resource,x.a?.id,x.a?.skin,C.byLabel[x.a?.id]?.name].filter(Boolean).join(' '),q))continue;
    if(!list.has(id))list.set(id,{label,items:[]});
    list.get(id).items.push(x);
   }

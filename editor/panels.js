@@ -133,7 +133,6 @@ const poseGroups=groupList(C.poses,'全部动作'),poses=Object.fromEntries(C.po
 const armors={none:'不穿',...C.armors,tint:'自定义色'};
 const gearOptions={none:'空手',...Object.fromEntries(C.defaultItems.map(key=>['item/'+key,C.resourceName('item/'+key)]))};
 const skinList=()=>Object.fromEntries(C.skinStyles.map(v=>[v.id,v.name]));
-const match=(d,q)=>!q||[d.id,d.ref,d.name,d.group,d.creator,d.title,d.area,d.path,d.keywords].join(' ').toLowerCase().includes(q);
 const groupTiles=(tiles,three=false)=>`<div class="tilegrid ${three?'three':''}">${tiles.join('')}</div>`;
 A.groupTiles=groupTiles;A.poses=poses;A.gearOptions=gearOptions;
 
@@ -167,6 +166,7 @@ function trimLibrary(a){
 }
 
 A.library=()=>{
+ C.prepareSearch();
  const s=A.s,st=A.step,plate=A.bgGroup==='plates';
  $('steps').innerHTML=steps.map(([key,name,ic])=>`<button data-action="step" data-val="${key}" aria-pressed="${st===key}">${icon(ic)}${name}</button>`).join('');
  const next=({templates:'换背景',backgrounds:'调整人物',actors:'加元素',elements:'光影效果'})[st];
@@ -203,7 +203,7 @@ A.library=()=>{
 A.choices=()=>{
  A.cancelPlayer?.();
  const q=A.query.toLowerCase().trim(),s=A.s,st=A.step;
- const filtered=arr=>arr.filter(d=>match(d,q)&&(!A.category||A.category==='*'||A.category===d.group));
+ const filtered=arr=>C.findNamed(arr.filter(d=>!A.category||A.category==='*'||A.category===d.group),q);
  const target=$('choices');let html='';
  if(st==='templates'){
   const arr=filtered(C.templateOptions).filter(t=>!A.favoritesOnly||A.favorites.has(t.id));

@@ -46,16 +46,31 @@ A.pick=(accept,run,opts={})=>{
  input.click();
 };
 const activePlayer=()=>A.space?A.space.draft.actors.find(a=>a.id===A.space.staging.id()):A.actor();
+A.prepareHand=async(side,key,panel)=>{
+ const scene=A.space,a=activePlayer(),gem=key==='amethyst',pack=C.pack;
+ if(!a||!['left','right'].includes(side))return;
+ if(gem)key='item/mace';
+ await C.prepareItems([key]);
+ if(panel&&!panel.isConnected||scene!==A.space||scene?.loading||pack!==C.pack||a!==activePlayer())return;
+ const apply=()=>{
+  if(a[side]!==key)C.equipHand(a,side,key);
+  if(key==='item/mace')a.hands[side].amethyst3d=gem;
+ };
+ if(panel)A.close();
+ if(scene){scene.history.flush();apply();scene.staging.update();scene.history.flush()}
+ else{A.hand=side;A.change(apply,false)}
+};
 function itemPicker(key){
  if(!activePlayer())return A.toast('先选中玩家。');
  pickerRole=key;
- A.modal(key==='right'?'右手持有':'左手持有',search('搜中文名或物品 ID，例如 钻石','', 'item-q')+
+ A.modal(key==='right'?'右手持有':'左手持有',search('搜名称、拼音或英文 ID，例如 钻石','', 'item-q')+
   `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+(A.space?btn('mod-library','导入模组模型','box'):btn('import-item','导入 PNG','export',key)+btn('local-models','本地模型','box',key))+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
 }
 function updateItems(){
  const query=$('item-q').value.toLowerCase().trim(),fav=C.defaultItems.map(k=>'item/'+k);
- const items=[...new Set([...fav.filter(k=>C.texSrc(k)||k==='item/shield'),...C.paletteItems])].filter(k=>(k+' '+C.resourceName(k)).toLowerCase().includes(query));
+ const pool=[...new Set([...fav.filter(k=>C.texSrc(k)||k==='item/shield'),...C.paletteItems])];
+ const items=C.findElements(pool.map(C.searchResource),query).map(d=>d.id);
  const actor=activePlayer(),gem='紫晶重锤',wrapper=$('item-choice');
  const current=actor?.[pickerRole]==='item/mace'&&actor.hands[pickerRole].amethyst3d?'amethyst':actor?.[pickerRole];
  if((gem+' amethyst mace 立体模型').includes(query))items.splice(query?0:2,0,'amethyst');
@@ -370,20 +385,7 @@ A.dialogActions={
  },
  'rename-ok':()=>{const name=cleanText($('doc-name').value);if(!name)throw Error('请输入名称');A.close();A.change(()=>A.s.name=name)},
  hand:key=>{itemMax=64;itemPicker(key)},
- 'choose-item':async key=>{
-  const scene=A.space,a=activePlayer(),side=pickerRole,gem=key==='amethyst',panel=$('item-choice');
-  if(!a||!panel)return;
-  if(gem)key='item/mace';
-  await C.prepareItems([key]);
-  if(!panel.isConnected||scene!==A.space||a!==activePlayer())return;
-  const apply=()=>{
-   if(a[side]!==key)C.equipHand(a,side,key);
-   if(key==='item/mace')a.hands[side].amethyst3d=gem;
-  };
-  A.close();
-  if(scene){scene.history.flush();apply();scene.staging.update();scene.history.flush()}
-  else{A.hand=side;A.change(apply,false)}
- },
+ 'choose-item':key=>$('item-choice')&&A.prepareHand(pickerRole,key,$('item-choice')),
  'more-items':()=>{itemMax+=88;updateItems()},
  'import-item':key=>{
   const side=key||A.hand||'right',a=A.actor();
