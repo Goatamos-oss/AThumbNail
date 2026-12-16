@@ -59,6 +59,12 @@ async function build(){
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
  out('icon.svg',read('editor/icon.svg'));
+ for(const name of ['void-crossing','ember-ridge'])for(const sky of ['overworld','nether','end']){
+  const asset='realms/'+name+'-'+sky+'.webp';
+  const data=fs.readFileSync(path.join(repo,'site',asset));
+  if(data.toString('ascii',8,12)!=='WEBP'||data.length<4000)throw Error('Invalid dimension preview: '+asset);
+  out(asset,data);
+ }
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
  const data={...require('./site-recap.cjs')(out),...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};

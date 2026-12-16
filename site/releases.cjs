@@ -3,6 +3,29 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.7':{
+  date:'2026-12-17',title:["同一个机位，切换三个维度","One camera, three dimensions"],
+  items:[
+   ["打开「维度示例」，切换主世界、下界和末地。队伍与生物会受到熔岩的暖光，远处逐渐融进雾里。","Open a dimension example and switch between the Overworld, Nether and End. Nearby lava casts a warm glow. Distant mobs fade into the fog.","sun","维度与受光","World lighting"],
+   ["选中玩家，逐帧预览受击和倒地。变红强度、倾倒方向和盔甲颜色可以分开调。","Step through a hit or a fall. Choose a side and a tint, or keep the armor in its original colors.","heart","玩家动作","Player reactions"],
+   ["在 2D 和 3D 中选帧。暴击粒子逐帧变色，监守者音波能跟随目标。","Pick a frame in 2D or 3D. Critical hits change color with age. A sonic boom can track a moving target.","glint","原版粒子","Particle frames"],
+   ["按 Ctrl+K 搜功能、对象和素材。在 3D 里分组、锁定，给每台摄像机选不同的对象。预览和导出可分开调。","Use Ctrl+K to find tools, objects and assets. Group or lock objects, set visibility per camera, and tune preview and output separately.","helm","3D 布景","3D staging"]
+  ]
+ },
+ '0.6.6':{
+  included:'0.6.7',title:["场景对象、粒子与动作定格","Scene objects, particles and still poses"],
+  items:[
+   ["按对象分组、定位或锁定，分别设置预览和摄像机输出。转动视角时保留画面里的龙翼。","Group, locate or lock objects. Configure previews and camera output separately. Keep visible wings in frame while moving."],
+   ["给受击、倒地和粒子挑选帧。Ctrl+K 搜索功能和素材，撤销后能接着调整当前参数。","Pick a frame for a hit, a fall or a particle effect. Find tools with Ctrl+K and keep the controls open after undoing."]
+  ]
+ },
+ '0.6.5':{
+  included:'0.6.7',title:["画布站位、图层遮挡与游戏界面","Canvas placement, depth and game UI"],
+  items:[
+   ["选中已有 3D 站位的角色，按 G 可以在画布贴地移动、平移或升降。可让场景挡住名牌和其他图层。","Select a staged character and press G to follow terrain, slide or lift them from the canvas. Place tags and layers behind scenery."],
+   ["编辑游戏按钮和物品栏，套用 42 组参考标题排版。在 3D 里滚动滚轮调整飞行速度。","Customize game buttons and inventories, try 42 title layouts based on references, and scroll to adjust flight speed in 3D."]
+  ]
+ },
  '0.6.4':{
   date:'2026-12-16',title:["转动镜头更流畅，12 张对决模板重调","Smoother camera moves and 12 revised duels"],
   items:[

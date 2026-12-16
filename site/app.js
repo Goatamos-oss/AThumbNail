@@ -324,7 +324,7 @@
   ['DO005','参考库里的红蓝对决。右侧换成冰川背景，两边都为名牌留出空间。','An extra study from References. Ice fills the right side and the nameplates have room on both sides.','红蓝换边','Fire and Ice'],
   ['DO017','参考库里的冷焰与水晶。左侧换成红色殿堂，右侧水晶退到人物后方。','An extra study from References. A red hall frames the left, with crystals behind the player on the right.','冷焰与水晶','Cold Fire and Crystals']
  ];
- const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage'),release=document.body.dataset.release;
+ const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage'),release=duel.querySelector('[data-cut="0"]').textContent;
  let duelIndex=0,duelRequest=0;
  const canCompare=typeof duel.showModal==='function';
  function splitAt(value){
@@ -384,6 +384,56 @@
   };
   window.addEventListener('hashchange',revealDuels);
   revealDuels();
+ }
+ // Load only a requested still. Discard late decodes after rapid switches,
+ // keeping the last good frame visible when the connection is slow.
+ const realms=$('realmReader'),realmLink=$('dimensions');
+ if(typeof realms.showModal==='function'){
+  const places=all('[data-location]'),skies=all('[data-realm]');
+  let place=places[0],sky=skies[2],request=0;
+  const choose=async()=>{
+   const frame=$('realmFrame'),spinner=$('realmLoading'),error=$('realmError');
+   const pass=++request,scene=place.dataset.location,realm=sky.dataset.realm;
+   for(const b of [...places,...skies])b.setAttribute('aria-pressed',String(b===sky||b===place));
+   frame.setAttribute('aria-busy','true');error.hidden=true;
+   const timer=setTimeout(()=>{if(request===pass)spinner.hidden=false},180);
+   const next=new Image(1280,720);
+   next.src='realms/'+scene+'-'+realm+'.webp';
+   try {
+    await next.decode();
+    if(pass!==request)return;
+    next.alt=place.lastElementChild.textContent+' · '+sky.lastElementChild.textContent;
+    next.id='realmShot';$('realmShot').replaceWith(next);
+    const text={
+     overworld:tr('方块云下，远景隐入淡蓝色的雾气。','Notice the block clouds and the cool haze in the distance.'),
+     nether:tr('日月与云隐去，暖色的地形渐入红雾。','No sun, moon or clouds. The foreground is warmer and the far side fades into red mist.'),
+     end:tr('云层隐去，紫色天光勾出角色的轮廓。','The End sky replaces the clouds. Violet light falls on the characters and creatures.')
+    };
+    $('realmNote').textContent=text[realm];
+   }catch{
+    if(pass===request)error.hidden=false;
+   }finally{
+    clearTimeout(timer);
+    if(pass===request){spinner.hidden=true;frame.setAttribute('aria-busy','false')}
+   }
+  };
+  for(const b of places)b.onclick=()=>{place=b;choose()};
+  for(const b of skies)b.onclick=()=>{sky=b;choose()};
+  $('realmRetry').onclick=choose;
+  const openWorld=()=>{
+   if(!realms.open)realms.showModal();
+   realms.scrollTop=0;choose();
+  };
+  realmLink.hidden=false;
+  realmLink.onclick=e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();openWorld();
+  };
+  const reveal=()=>{
+   if(location.hash!=='#dimensions'||realms.open)return;
+   realmLink.scrollIntoView({block:'center'});realmLink.focus({preventScroll:true});openWorld();
+  };
+  window.addEventListener('hashchange',reveal);reveal();
  }
  for(const dialog of all('dialog')){
   dialog.querySelector('.close').onclick=()=>dialog.close();

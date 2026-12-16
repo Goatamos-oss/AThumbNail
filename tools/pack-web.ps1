@@ -23,6 +23,9 @@ $parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.pn
     'playground.js',"downloads/$exe","downloads/$exe.sha256")
 foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T034','MP011','DO005','DO017')) { $parts += "duels/$id.webp" }
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
+foreach ($id in @('void-crossing','ember-ridge')) {
+    foreach ($sky in @('overworld','nether','end')) { $parts += "realms/$id-$sky.webp" }
+}
 $parts += 'recap/AThumbNail-0.5.6-0.6.3.zip'
 foreach ($i in 1..9) { $parts += "recap/0$i.jpg", "recap/thumb-0$i.jpg" }
 foreach ($i in 0..7) { $parts += "layers/$i.webp" }

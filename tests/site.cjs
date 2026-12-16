@@ -65,6 +65,7 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
+ if(version==='0.6.7')assert.match(await announce.innerText(),/下界和末地/);
  assert.equal(await announce.locator('.news-meta span').textContent(),'v'+version);
  assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
  assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));
@@ -171,6 +172,49 @@ async function preview(page){
  }
  console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 26 viewport/language combinations passed');
 }
+async function checkRealms(browser,url){
+ const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+ p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(24000);
+ const folder=process.env.ATH_QA_DIR;
+ try{
+  await p.goto(new URL('#dimensions',url).href);
+  const dialog=p.locator('#realmReader[open]');
+  await dialog.waitFor();
+  async function check(scene,realm){
+   const file='realms/'+scene+'-'+realm+'.webp';
+   await p.waitForFunction(path=>{
+    const img=document.getElementById('realmShot');
+    return document.getElementById('realmFrame').getAttribute('aria-busy')==='false'&&img?.naturalWidth===1280&&img.naturalHeight===720&&img.src.endsWith(path);
+   },file);
+   assert.equal(await dialog.locator('[data-location][aria-pressed=true]').getAttribute('data-location'),scene);
+   assert.equal(await dialog.locator('[data-realm][aria-pressed=true]').getAttribute('data-realm'),realm);
+   const res=await p.request.get(new URL(file,url).href);
+   assert.equal(res.status(),200,file);
+   assert.equal(sha(await res.body()),sha(fs.readFileSync(path.join(dir,'site',file))));
+  }
+  await check('void-crossing','end');
+  if(folder)await dialog.screenshot({path:path.join(folder,'dimensions-mobile.png')});
+  for(const scene of ['void-crossing','ember-ridge']){
+   await dialog.locator('[data-location="'+scene+'"]').tap();
+   for(const realm of ['overworld','nether','end']){
+    await dialog.locator('[data-realm="'+realm+'"]').tap();await check(scene,realm);
+   }
+  }
+  await p.keyboard.press('Escape');await p.locator('#lang').tap();
+  await p.locator('#dimensions').tap();await dialog.waitFor();
+  await p.evaluate(()=>{for(const b of document.querySelectorAll('[data-realm]'))b.click()});
+  await check('ember-ridge','end');assert.match(await p.locator('#realmNote').innerText(),/The End/);
+  for(const width of [320,440,920,1440]){
+   await p.setViewportSize({width,height:825});
+   assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth),'dimension viewer spills at '+width);
+  }
+  await dialog.locator('[data-realm=nether]').click();await check('ember-ridge','nether');
+  if(folder)await dialog.screenshot({path:path.join(folder,'dimensions-wide.png')});
+  await dialog.locator('.close').click();await dialog.waitFor({state:'hidden'});
+  console.log('Six desktop renders, direct link, mobile actions, rapid switches, English and Chinese dimension gallery verified');
+ }finally{await p.close()}
+}
 async function checkDuels(browser,url){
  const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});
  page.setDefaultTimeout(17000);
@@ -182,6 +226,8 @@ async function checkDuels(browser,url){
   const ids=[];
   for(let i=1;i<=12;i++){
    await dialog.locator('#duelStage[aria-busy=false]').waitFor();
+   assert.equal(await dialog.locator('[data-cut="0"]').innerText(),'0.6.4');
+   assert.match(await dialog.locator('#duelAfter').getAttribute('alt'),/^0\.6\.4 /);
    const id=(await dialog.locator('#duelTitle').textContent()).split(' ')[0];
    ids.push(id);
    assert.ok(/^([A-Z]{1,2})\d{3}$/.test(id),id);
@@ -306,6 +352,7 @@ async function main(){
   await interaction.pointer(page);
   await interaction.touch(b,url,errors);
   await preview(page);
+  await checkRealms(b,url);
   await checkDuels(b,url);
   await checkRecap(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){

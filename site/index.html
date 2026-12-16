@@ -201,10 +201,16 @@
     <ul class="news-items">
      {{NOTES}}
     </ul>
-    <a id="pvp" href="#pvp" class="duel-trigger" hidden aria-haspopup="dialog">
-     <svg aria-hidden="true" class="px"><use href="#p-duel"/></svg>
-     <span data-en="Compare 12 layouts">新旧构图对照</span><small class="mono">×12</small><svg aria-hidden="true"><use href="#i-next"/></svg>
+    <div class="release-actions">
+    <a id="dimensions" href="#dimensions" class="duel-trigger" hidden aria-haspopup="dialog">
+     <svg aria-hidden="true" class="px"><use href="#p-sun"/></svg>
+     <span data-en="Try switching skies">试试切换维度</span><svg aria-hidden="true"><use href="#i-next"/></svg>
     </a>
+    <a id="pvp" href="#pvp" hidden aria-haspopup="dialog">
+     <svg aria-hidden="true" class="px"><use href="#p-duel"/></svg>
+     <span data-en="12 layouts in v0.6.4">0.6.4 构图对照</span><small class="mono">×12</small><svg aria-hidden="true"><use href="#i-next"/></svg>
+    </a>
+    </div>
     <div class="news-foot">
      <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get v{{VERSION}}">下载 v{{VERSION}}</span></a>
      <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
@@ -308,6 +314,30 @@
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
 </footer>
+<dialog id="realmReader" aria-labelledby="realmTitle">
+ <div class="modal-bar">
+  <strong id="realmTitle" data-en="One camera, three dimensions">同一镜头，三个维度</strong>
+  <button class="close" type="button" aria-label="关闭" data-label="Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+ </div>
+ <div class="location-row" role="group" aria-label="场景" data-label="Scene">
+  <button data-location="void-crossing" type="button" aria-pressed="true"><span class="mono">01</span><span data-en="Void Crossing">虚空长桥</span></button>
+  <button data-location="ember-ridge" type="button" aria-pressed="false"><span class="mono">02</span><span data-en="Ember Ridge">熔岩山脊</span></button>
+ </div>
+ <div id="realmFrame" aria-busy="false">
+  <img id="realmShot" alt="" width="1280" height="720">
+  <span id="realmLoading" class="mono" hidden data-en="Loading…">画面读取中…</span>
+  <div class="duel-message" id="realmError" role="alert" hidden><span data-en="Could not load this view.">画面加载失败</span><button type="button" id="realmRetry" data-en="Try again">重试</button></div>
+ </div>
+ <div class="realm-controls">
+  <div class="sky-row" role="group" aria-label="环境维度" data-label="Dimension">
+   <button type="button" data-realm="overworld" aria-pressed="false"><i></i><span data-en="Overworld">主世界</span></button>
+   <button type="button" data-realm="nether" aria-pressed="false"><i></i><span data-en="Nether">下界</span></button>
+   <button type="button" data-realm="end" aria-pressed="true"><i></i><span data-en="The End">末地</span></button>
+  </div>
+  <p id="realmNote" aria-live="polite"></p>
+  <p class="realm-path" data-en="Rendered in AThumbNail · New project → 3D stage → Dimension examples">软件实机渲染 · 新建工程 → 3D 布景 → 维度示例</p>
+ </div>
+</dialog>
 <dialog id="duelReader" aria-labelledby="duelTitle">
  <div class="modal-bar">
   <span class="mono" id="duelCounter"></span><strong id="duelTitle"></strong>
@@ -326,7 +356,7 @@
    <div role="group" aria-label="对照方式" data-label="Compare versions">
     <button type="button" data-cut="100" aria-pressed="false">0.6.3</button>
     <button type="button" data-cut="50" aria-pressed="true" data-en="Split">左右对照</button>
-    <button type="button" data-cut="0" aria-pressed="false">{{VERSION}}</button>
+    <button type="button" data-cut="0" aria-pressed="false">0.6.4</button>
    </div>
    <button type="button" id="duelNext" aria-label="下一幅构图" data-label="Next layout"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
   </div>
