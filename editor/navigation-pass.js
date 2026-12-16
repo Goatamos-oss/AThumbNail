@@ -50,6 +50,12 @@ void main(){
  if(style.x>=0.&&dot(toFoot.xz,toFoot.xz)>.000001)face+=atan(-toFoot.x,-toFoot.z)-style.x;
  float yaw=lens.w*(pi+camera.x-face);
  vec3 root=view(toFoot);
+ // Only team members that opt into the preview distance have a cutoff.
+ // It includes model padding and also applies to picking and shadows.
+ bool team=brightness.w==0.;
+ if(team&&brightness.z>0.&&root.z>brightness.z){
+  gl_Position=vec4(2.,0.,0.,1.);return;
+ }
  bool mote=tex.z==5.;
  vec3 local=mote?turn(point-normal,yaw)+normal:turn(point,yaw);
  vec3 v=root+vec3(local.xy,-local.z)*at.w;
@@ -58,8 +64,8 @@ void main(){
  info=vec4(style.w,brightness.xy,style.z);
  if(contact){
   vec2 q=vec2((gl_VertexID==1||gl_VertexID==3)?1.:-1.,gl_VertexID>=2?1.:-1.);
-  bool vanilla=world.y>0.,team=brightness.w==0.;
-  float lift=brightness.z;
+  bool vanilla=world.y>0.;
+  float lift=team?0.:brightness.z;
   float radius=team?7.68:vanilla?brightness.w:8.3;
   uv=vec3(q,team?0.:vanilla?1.:2.);
   v=view(toFoot+vec3(q.x*radius*at.w,.006-lift,q.y*radius*at.w));

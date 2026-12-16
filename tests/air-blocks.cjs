@@ -45,15 +45,22 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(await p.evaluate(()=>{
   const el=document.querySelector('#stand-markers');
   const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
-  let green=0,yellow=0;
+  let green=0,standing=0;
   for(let i=0;i<data.length;i+=4)if(data[i+3]>96){
    if(data[i]<158&&data[i+1]>230&&data[i+2]>193)green++;
-   if(data[i]>225&&data[i+1]>170&&data[i+2]<196)yellow++;
+   if(data[i]>210&&data[i+1]>230&&data[i+2]>245)standing++;
   }
-  return !el.hidden&&green>25&&yellow>25;
- }),'Missing adjacent block outline or selection marker');
+  return !el.hidden&&green>25&&standing>25;
+ }),'Missing adjacent block outline or existing block face');
  await tap(x,y);
  await ready();await shot(p,'neighbour-result');
+ assert(await p.evaluate(()=>{
+  const el=document.querySelector('#stand-markers');
+  const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+  let yellow=0;
+  for(let i=0;i<data.length;i+=4)if(data[i+3]>96&&data[i]>225&&data[i+1]>170&&data[i+2]<196)yellow++;
+  return yellow>25;
+ }),'Missing active selection after placement');
  assert.equal(await p.evaluate(()=>f.stands.length),3);
  const [b1,b2]=await p.evaluate(()=>f.stands.slice(1));assert.deepEqual(b2.at,[b1.at[0],b1.at[1],b1.at[2]-1]);
  await p.keyboard.press('Control+z');await p.waitForFunction(()=>f.stands.length===2);await ready();

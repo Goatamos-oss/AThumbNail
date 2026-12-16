@@ -131,17 +131,18 @@ function build(previous,cast,view){
   if(!t.visible||t.dim!==view.dimension||!t.points.length||!C.sceneVisible(view,t.id))continue;
   const follow=t.follow==='camera',target=follow?null:C.teamTarget(t,view);
   const options=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0});
-  const variants=new Map();
+  // A formation reuses the otherwise unused lift slot for its far
+  // cutoff, so moving the camera never rebuilds all 1,600 instances.
+  const variants=new Map(),cutoff=C.teamCutoff(view,t);
   for(const [index,p] of t.points.entries()){
-   if(!C.inStageRange(view,t.id,p,t.height,true))continue;
    const style=C.memberLook(t,p,target),key=style.skin+'|'+style.mirror;
    if(!variants.has(key)){
     const a=C.guardActor({...options,mirror:style.mirror},style.skin,0,0);
     variants.set(key,atlas.model(a));
    }
    const mesh=variants.get(key),pos=world(p);
-   group(mesh,pos,t.height,style.heading,0,0,0,follow?t.heading:false,1,.68,p[4]??15,p[5]??0,1);
-   members.push({mesh,pos,scale:t.height/32,heading:style.heading,follow:follow?t.heading:false,
+   group(mesh,pos,t.height,style.heading,0,0,0,follow?t.heading:false,1,.68,p[4]??15,p[5]??0,1,cutoff);
+   members.push({mesh,pos,cutoff,scale:t.height/32,heading:style.heading,follow:follow?t.heading:false,
     tilt:0,roll:0,radius:mesh.radius*t.height/32,hit:{id:t.id,index}});
   }
  }
@@ -257,7 +258,7 @@ function bindPicker({subjects,members,data},camera,pic,useDepth){
   for(const list of [subjects,members])for(const o of list){
    const at=root(o);if(!at)continue;
    const [X,Y,Z]=at,r=o.radius;
-   if(Z-r>best)continue;
+   if(Z-r>best||o.cutoff&&Z>o.cutoff)continue;
    let u=co*ax-si*ay,v=si*ax+co*ay;
    if(o.rotation&&Z>.1){
     const a=o.rotation*rad,c=Math.cos(a),s=Math.sin(a),dx=u-X/Z,dy=v-Y/Z;
@@ -292,7 +293,7 @@ C.navigationCast=d=>{
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();
   const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams,
-    v.teams?.map(t=>C.sceneVisible(v,t.id)),v.render?.distance&&v.render?.keepPeople===false&&v.teams?.length?[cam.pos,cam.yaw,cam.pitch,v.render.distance,v.objects]:null]);
+    v.teams?.map(t=>[C.sceneVisible(v,t.id),C.teamCutoff(v,t)])]);
   if(signature!==key||world!==d.data.world||lut!==table){
    const previous=revision===generation?cache:null;
    key=signature;world=d.data.world;table=lut;serial++;revision=generation;

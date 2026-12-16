@@ -91,7 +91,7 @@ function preset(d){
   altitude:d.weather==='sunset'?13:d.weather==='night'?22:Math.round(Math.asin(C.clamp(sun[1],0,1))/deg),
   fog:Math.round(100*(style.haze??.35)),power:100,shadows:100};
 }
-function sceneLight(d,live=false){
+function sceneLight(d,live=false,cam=camera(d.opt,d)){
  const {azimuth,altitude,fog,power,shadows}=d.tune;
  const x=azimuth*deg,h=altitude*deg,cos=Math.cos(h);
  const cycle=d.tune.time==null?null:C.timeLight(d.tune.time);
@@ -99,7 +99,7 @@ function sceneLight(d,live=false){
  // when the automatic orbit is just crossing the horizon.
  if(cycle&&(cycle.altitude!==altitude||cycle.azimuth!==azimuth))cycle.directFade=1;
  return C.renderLight(d,C.terrainFinish(d,{...d.lights[d.weather],...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
-  shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true}),live);
+  shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true}),live,cam);
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
 // by the character renderer. Only apply it when the user enables sync.
@@ -332,7 +332,7 @@ async function preview(width,live=false){
  const status=$('find-status');
  if(!live||request===1)status.textContent='更新预览…';
  const t=performance.now();
- const cam=camera(d.opt),light=sceneLight(d,live),lamp=actorLight(d,cam,light);
+ const cam=camera(d.opt),light=sceneLight(d,live,cam),lamp=actorLight(d,cam,light);
  d.preview.prepare(d.data.world,cam,light);
  const gpu=d.preview.active,matched=$('match-light').checked?lamp:null;
  const motion=gpu&&live?d.motionCast.plan(cam,light,matched):null;
@@ -410,7 +410,8 @@ async function photos(){
  const d=finder;if(!d||d.loading)return;
  const session=++d.photos;
  for(let i=0;i<d.suggestions.length;i++){
-  const pic=await d.tiles.render(d.data.world,camera(d.suggestions[i]),304,sceneLight(d));
+  const cam=camera(d.suggestions[i]);
+  const pic=await d.tiles.render(d.data.world,cam,304,sceneLight(d,false,cam));
   if(session!==d.photos||d!==finder)return;
   if(pic)$('shot-'+i).getContext('2d').drawImage(pic,0,0,304,171);
  }

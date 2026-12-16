@@ -36,11 +36,11 @@ C.validRenderProfile=v=>v==null||!!v&&typeof v==='object'&&!Array.isArray(v)&&['
  Object.keys(v).every(k=>k==='quality'||Object.hasOwn(fx,k)&&typeof v[k]==='boolean');
 C.defaultOutput=output;
 C.renderPrefs=(d,save=false)=>d.delivery||save?d.outputProfile:d.previewProfile;
-C.renderLight=(d,light,live=false)=>{
+C.renderLight=(d,light,live=false,cam)=>{
  const profile=C.renderPrefs(d);
  if(!profile)return light;
  if(!profile.fog)light.haze=0;
- if(!d.delivery&&profile.distance)light.far=profile.distance;
+ if(!d.delivery&&profile.distance)light.far=C.occlusionRange(d,cam);
  if(d.delivery&&profile.quality==='standard')light.quick=true;
  if(live&&profile.mode==='fast'){
   light.shafts=0;light.smooth=0;light.shadow*=.55;
@@ -79,7 +79,8 @@ A.mountRenderPanel=d=>{
    ${selector('移动分辨率','moving',{auto:'自动',full:'100%',three:'75%',half:'50%',quarter:'25%'},moving.value)}
    ${selector('静止分辨率','still',{100:'100%',75:'75%',50:'50%'},p.still)}
    ${selector('渲染距离','distance',limits,p.distance)}
-   ${toggle('keepPeople','保留全部人物',p.keepPeople,'即使在渲染距离以外也显示人物和人群。不会穿透墙体。')}`:
+   ${p.distance&&p.depth?'<small>遇到远处的保留人物或常显对象，会延长距离以保留遮挡。</small>':''}
+   ${toggle('keepPeople','保留全部人物',p.keepPeople,'保留远处的人物和人群，同时保留遮挡他们的地形。')}`:
    `${selector('渲染质量','quality',{high:'高质量',standard:'标准 · 快速'},opts.quality)}
    ${selector('输出分辨率','resolution',{1280:'720p',1920:'1080p',3840:'4K'},$('world-output').value)}
    <button data-rp="objects" type="button" class="wide">${icon('layers')} 管理输出对象</button>`}
