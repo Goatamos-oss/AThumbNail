@@ -70,9 +70,9 @@ function paint(){
    const s={...A.s,actors:[],army:{...A.s.army,show:false},labels:[],fx:[],light:{...A.s.light,vignette:0,bloom:0,contrast:100,saturation:100}};
    A.frame=C.drawCover(photo,s,A.background);
   }else{
-   const live=!!(drag&&!drag.pan||fieldEdit?.live||A.directPose?.busy2D());
+   const live=!!(drag&&!drag.pan||fieldEdit?.live||A.previewClip||A.directPose?.busy2D());
    const width=live?Math.min(896,Math.max(576,Math.round(surface.clientWidth/16)*16)):1280;
-   A.frame=C.castPreview(photo,A.maskPreview(A.s),A.background,width,live,A.redraw,A.warn);
+   A.frame=C.castPreview(photo,A.sampleScene(A.maskPreview(A.s)),A.background,width,live,A.redraw,A.warn);
    if(A.frame.pending){
     refining=true;
     notice('人物精绘 '+(A.frame.total-A.frame.pending)+' / '+A.frame.total+' · 可继续编辑');

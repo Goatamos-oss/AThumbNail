@@ -297,3 +297,8 @@
 .mood-line small{color:#8ee2d8}
 .mood-library>small{color:#a8bbd4;line-height:1.6}
 .mood-line button:first-child{justify-content:flex-start}
+.frame-strip{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:5px;margin:5px 0 10px}
+.frame-strip button{height:31px;min-width:0;padding:0 5px;font-size:12px;font-variant-numeric:tabular-nums}
+.frame-strip button[data-frame-step]{font-size:20px}
+.frame-strip button[data-frame-play]{color:#89eed2;border-color:#307369;background:#14343a}
+.frame-strip button[data-frame-play]:hover{background:#215159}

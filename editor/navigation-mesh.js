@@ -242,7 +242,7 @@ C.navigationCast=d=>{
   const l=C.lookLight({background:{view:v},look,light:{...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight}});
   const focus=C.focusPlan(v,look),lut=C.previewTable(look);
   const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)&&C.stageIncluded(v,a,p)))
-    .map(a=>a.gazeTarget?C.lookMob(a,v,v.stage.find(p=>p.id===a.uid)):a);
+    .map(a=>a.gazeTarget?C.lookMob(a,v,v.stage.find(p=>p.id===a.uid)):C.sampleActor(d,a));
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();

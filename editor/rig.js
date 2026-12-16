@@ -15,6 +15,7 @@ const fn=(x=0,y=0,z=0)=>{
 // Lying down is a 3D body rotation before yaw and camera transforms.
 // Grip angles follow the same basis as the limbs.
 function restRotation(a){
+ if(a.dying&&!a.mob)return fn(0,0,C.deathAngle(a.deathFrame,a.deathSide));
  const setup=C.poseById[a.pose]?.recumbent;
  if(!setup)return null;
  const fall=fn(setup[0]),turn=fn(0,setup[1]);
@@ -319,7 +320,8 @@ function geometry(a){
  }
  // For a recumbent figure find downward-facing surfaces across the whole
  // rig. Evaluate the normals before camera pitch. Props never prop up the body.
- const soles=rest?faces.filter(q=>(q.base||q.slot)&&unview(q.n)[1]<-.18)
+ const surfaces=rest?faces.filter(q=>(q.base||q.slot)&&unview(q.n)[1]<-.18):null;
+ const soles=surfaces?.length?surfaces
     .map(q=>[q.p,q.p1,q.p3,q.p2]):[rl,ll].map(bone=>{
   const pad=a.armor.boots&&a.armor.boots!=='none'?.64:a.outer&&!legacy?.225:0;
   const e=2+pad;
@@ -351,7 +353,7 @@ function geometry(a){
  const all=faces.flatMap(v=>[v.p,v.p1,v.p2,v.p3]);
  // Even an entirely empty outfit must have finite projection bounds.
  if(!all.length)all.push(...soles.flat(),head([0,8,0]));
- return {view,unview,recumbent:!!rest,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
+ return {view,unview,recumbent:!!rest,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
 // Pinhole projection, in model units. A virtual film plane through the
 // pelvis keeps the scale near the reference value as the lens is changed.
@@ -365,8 +367,10 @@ function camera(a,data){
   for(const p of feet)low=Math.min(low,ct*p[1]+st*p[2]);
   const support=feet.filter(p=>ct*p[1]+st*p[2]<low+2.25);
   const mean=fn=>support.reduce((s,v)=>s+fn(v),0)/support.length;
-  const z=mean(p=>ct*p[2]-st*p[1]);
-  const origin=[mean(p=>p[0]),low*ct-z*st,low*st+z*ct];
+  // Falling is a rotation around the planted feet. Keep their horizontal
+  // pivot fixed even when an arm becomes the new supporting surface.
+  const pivot=data.fallPivot,z=pivot?ct*pivot[2]-st*pivot[1]:mean(p=>ct*p[2]-st*p[1]);
+  const origin=[pivot?pivot[0]:mean(p=>p[0]),low*ct-z*st,low*st+z*ct];
   const near=.04/unit,d=(q.reference??forward)/unit,F=forward/unit+origin[2],sx=origin[0]-horizontal/unit,sy=origin[1]-vertical/unit;
   const project=([x,y,z])=>{
    const k=d/Math.max(near,F-z);
@@ -392,7 +396,7 @@ function camera(a,data){
  const soles=data.soles.map(points=>points.map(project));
  const low=Math.min(...soles.flat().map(p=>p[1]));
  const support=soles.filter(group=>Math.min(...group.map(p=>p[1]))-low<3.4).flat();
- const xs=support.map(p=>p[0]),cx=(Math.min(...xs)+Math.max(...xs))/2;
+ const xs=support.map(p=>p[0]),cx=data.fallPivot?project(data.fallPivot)[0]:(Math.min(...xs)+Math.max(...xs))/2;
  const axes={};
  for(const hand of Object.keys(data.axes)){
   // Inverse Jacobian at a fixed camera depth. UI drag distances stay in

@@ -171,7 +171,9 @@ function validate(s){
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
   check(a.armor&&Object.keys(C.gearSlots).every(k=>typeof a.armor[k]==='string'));
   if(a.disperseSide!=null)check(['left','right'].includes(a.disperseSide));
-  for(const k of ['hurt','hurtArmor'])if(a[k]!=null)check(typeof a[k]==='boolean','受击开关无效');
+  if(a.deathFrame!=null)check(Number.isInteger(a.deathFrame)&&range(a.deathFrame,1,20),'倒地帧无效');
+  if(a.deathSide!=null)check(['left','right'].includes(a.deathSide),'倒地方向无效');
+  for(const k of ['hurt','hurtArmor','dying','deathRed','deathArmor'])if(a[k]!=null)check(typeof a[k]==='boolean','受击开关无效');
   if(a.hurtStrength!=null)check(range(a.hurtStrength,0,100),'受击强度无效');
   if(a.hurtFrame!=null)check(Number.isInteger(a.hurtFrame)&&range(a.hurtFrame,0,9),'受击帧无效');
   if(a.eyeLit!=null)check(typeof a.eyeLit==='boolean');

@@ -133,7 +133,9 @@ function cutBasis(q,c){
 // Freeze one of ten damage ticks without recolouring held items. The
 // overlay is evaluated only on a visible face, never on transparent texels.
 C.hurtMix=(a,q)=>{
- if(!a.hurt||a.mob||q.prop||q.hand||q.slot&&a.hurtArmor===false)return 0;
+ if(a.mob||q.prop||q.hand)return 0;
+ if(a.dying&&a.deathRed!==false&&(!q.slot||a.deathArmor))return clamp((a.hurtStrength??42)/100);
+ if(!a.hurt||q.slot&&a.hurtArmor===false)return 0;
  const frame=clamp(a.hurtFrame||0,0,9);
  return clamp((a.hurtStrength??42)/100)*(1-(frame/10)**1.6);
 };

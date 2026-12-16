@@ -495,8 +495,12 @@ A.objectPanel=()=>{
   }
   html+=posing?pose+heading:heading+pose;
   html+=details('受击变红',toggle('受击变红','a.hurt')+
-   (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+
+   (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+A.frameStrip('hurtFrame',0,9)+
     toggle('盔甲同步变红','a.hurtArmor')+note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):''),false,'user');
+  html+=details('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
+   select('倒地方向','a.deathSide',{right:'向右倒',left:'向左倒'})+slide('倒地帧','a.deathFrame',1,20)+A.frameStrip('deathFrame',1,20)+
+   toggle('死亡泛红','a.deathRed')+(a.deathRed?toggle('盔甲同步泛红','a.deathArmor')+(!a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100):''):'')+
+   note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。'):''),false,'user');
   html+=details('站位与透视',
    (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
    (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):

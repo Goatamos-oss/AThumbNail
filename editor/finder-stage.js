@@ -68,7 +68,7 @@ function standState(d,pic,cam,light,personLight,live){
  const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live,teamPicking:d.frame?.pic===pic};
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
  const shown=new Set(d.stands.map(p=>p.id));
- const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...a}));
+ const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...C.sampleActor(d,a)}));
  const s={background:b,look:d.draft.look,actors:placed(d.draft.actors),army:{show:false},light:l,fx:[],labels:placed(d.draft.labels)};
  C.applyStands(s);
  return s;
@@ -814,7 +814,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
   else if(k==='armorOnly')a.armorOnly=v==='yes';
-  else if(k==='hurt'||k==='hurtArmor'||k==='mobCast')a[k]=v==='yes';
+  else if(['hurt','hurtArmor','mobCast','dying','deathRed','deathArmor'].includes(k))a[k]=v==='yes';
   else if(k==='suit'){if(v)a.armor=C.armorSet(v)}
   else a[k]=v;
   stack();controls();draw();
@@ -828,6 +828,7 @@ C.setupStaging=(d,restore,opts)=>{
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
   addLayer:layer=>create(layer),
+  sample:on=>on?opts.live():draw(),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
   select(v,keys,team,hadTeams){
    if(category==='team'){
@@ -874,8 +875,12 @@ C.setupStaging=(d,restore,opts)=>{
        maker('画面旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
        '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
     ${a&&!mob?group('hurt','受击变红',choice('受击变红','hurt',{no:'关闭',yes:'开启'},a.hurt?'yes':'no')+
-     (a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42)+maker('受击帧','stand-hurtFrame',0,9,a.hurtFrame||0)+
+     (a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42)+maker('受击帧','stand-hurtFrame',0,9,a.hurtFrame||0)+A.frameStrip('hurtFrame',0,9)+
       choice('盔甲','hurtArmor',{yes:'同步变红',no:'保持原色'},a.hurtArmor===false?'no':'yes')+A.note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):'')):''}
+    ${a&&!mob?group('death','死亡倒地',choice('死亡倒地','dying',{no:'关闭',yes:'开启'},a.dying?'yes':'no')+
+     (a.dying?choice('倒地方向','deathSide',{right:'向右倒',left:'向左倒'},a.deathSide)+maker('倒地帧','stand-deathFrame',1,20,a.deathFrame||2)+
+      A.frameStrip('deathFrame',1,20)+choice('死亡泛红','deathRed',{yes:'开启',no:'关闭'},a.deathRed===false?'no':'yes')+
+      (a.deathRed===false?'':choice('盔甲','deathArmor',{no:'保持原色',yes:'同步泛红'},a.deathArmor?'yes':'no')+(!a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42):'')):'')):''}
     ${a&&!mob?group('appearance','皮肤与盔甲',styling(a,maker)):styling(a,maker)}
     ${p?grip(a,maker)+group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
@@ -929,6 +934,7 @@ C.setupStaging=(d,restore,opts)=>{
     if(Object.hasOwn(C.mobDefaults,key)&&typeof C.mobDefaults[key]==='number')a[key]=v;
     return;
    }
+   if(k==='stand-deathFrame')a.deathFrame=v;
    if(k==='stand-hurtStrength')a.hurtStrength=v;
    if(k==='stand-hurtFrame')a.hurtFrame=v;
    if(k==='stand-roll')a.roll=v;
