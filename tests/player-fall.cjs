@@ -50,6 +50,8 @@ await p.click('[data-action="choose-world"][data-val="orchard"]');
  assert(changed);
  await p.selectOption('#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length);
+ assert.equal(await p.evaluate(()=>A.selection),'hero');
+ await p.waitForSelector('#properties [data-id="死亡倒地"][open] [data-clip=deathFrame]');
  const frame=await p.evaluate(async()=>{
   const a=(await C.restore(C.serialise(A.s,true))).actors[0];return [a.dying,a.deathFrame,a.deathSide,a.deathArmor];
  });

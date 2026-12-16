@@ -520,6 +520,8 @@ function showFinder(d,restore=null){
   $('world-radius').onchange=()=>relocate('radius').catch(A.warn);
  }
  const view=$('worldview');
+ const remember=e=>{const section=e.target.closest('[data-section]');if(section)d.recentSection=section.dataset.section};
+ $('lens').addEventListener('focusin',remember);$('lens').addEventListener('pointerdown',remember);
  d.render=()=>preview().catch(A.warn);
  // Ask the compositor to present the opaque view without an extra
  // synchronisation frame. Browsers that don't support it keep normal 2D.
@@ -685,6 +687,19 @@ function finalDraft(d){
  s.actors=s.actors.filter(keep);s.labels=s.labels.filter(keep);
  return s;
 }
+// Only a selection which belongs to this shot can be handed to the canvas.
+// Keep these hints out of the serialized world, especially after isolation.
+function canvasSelection(d,view,draft){
+ if(d.pane!=='stage'||d.staging.team())return null;
+ const visible=new Set(C.stageSubjects(draft).filter(a=>a.visible).map(C.subjectId));
+ const ids=d.staging.ids().filter(k=>visible.has(k)&&C.sceneVisible(view,k)&&view.stage.some(p=>p.id===k&&p.dim===view.dimension));
+ if(!ids.length)return null;
+ const opened=Array.from($('lens').querySelectorAll('.stage-group[open]'),g=>g.dataset.section);
+ const last=opened.includes(d.recentSection)?d.recentSection:opened.at(-1);
+ const section=({death:'死亡倒地',hurt:'受击变红',orientation:'朝向',
+  'particles-time':'动画与定格','particles-path':'发射位置与目标','particles-style':'分布与颜色'})[last];
+ return {ids,section};
+}
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
  d.nav.release();stopMotion(d);d.history.flush();
@@ -731,14 +746,19 @@ async function finishView(downloadOnly){
   }
   const file=await C.registerImage(pic.toDataURL('image/png'));
   if(cancelled||finder!==d)return;
+  const desk=canvasSelection(d,view,draft);
   progress.close();A.close();
-  const b=await A.setBackground(file,info,false,null,syncLight,[],draft);
+  const b=await A.setBackground(file,info,false,null,syncLight,[],draft,desk);
   A.canvasStand.remember(b,scene?data:null);
   if(!scene){
    const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
   }
   A.inspector();
+  if(desk?.section&&desk.ids.length===1){
+   const group=[...$('properties').querySelectorAll('details[data-id]')].find(el=>el.dataset.id===desk.section);
+   if(group){group.open=true;group.querySelector('summary').scrollIntoView({block:'center'})}
+  }
  }finally{
   renderer.stop();progress.close();progress.remove();
   if(finder===d){

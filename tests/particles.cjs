@@ -111,6 +111,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await shot(p,'particles-stage');
  await p.selectOption('#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length);
+ assert(await p.evaluate(()=>C.isParticle(A.selected().obj)));
+ await p.waitForSelector('#properties [data-section="particles-path"][open] [data-field="o.particleTo"]');
  const back=await p.evaluate(async id=>{
   const s=await C.restore(C.serialise(A.s,true)),l=s.labels.find(o=>o.uid===id);
   const box=C.drawCover(C.canvas(760,427),s,C.images.get(s.background.file),760);

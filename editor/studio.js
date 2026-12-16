@@ -308,7 +308,7 @@ function dragStands(actor,x,y,disable){
  if(!overlay.hidden)$('cursor-tip').textContent=platform?'松手站上平台 · Alt 取消吸附':nearest?'已吸附脚底 · Alt 可自由移动':'对准圆点吸附脚底';
  return nearest?{pt:nearest,platform}:null;
 }
-A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additions=[],draft=null)=>{
+A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additions=[],draft=null,desk=null)=>{
  const id=typeof image==='string'?image:await C.registerImage(image.toDataURL('image/png'));
  const before=prior||snap(),s=draft||A.s;
  A.s=s;
@@ -319,7 +319,10 @@ A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additi
  C.applyStands(s,preserve);
  if(syncLight)Object.assign(s.light,syncLight);
  if(!preserve){
-  setStep('backgrounds');select('bg',false);
+  if(desk?.ids.length){
+   A.setPicks(desk.ids,true);
+   if(A.selected().kind==='actor'&&A.tab==='mob')A.tab='skin';
+  }else{setStep('backgrounds');select('bg',false)}
   if(['scene','world'].includes(info.kind))A.bgGroup='scenes';
  }
  commit(before,preserve);return s.background;
