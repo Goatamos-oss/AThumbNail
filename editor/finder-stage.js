@@ -61,7 +61,7 @@ C.sceneDraft=(d,cam,light,save=false)=>({
  ...C.sceneFlags(d,save),
  embers:C.localEmitters(d,save),
  targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
- cam,light,render:C.renderPrefs(d),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
+ cam,light,render:C.renderPrefs(d,save),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
 function standState(d,pic,cam,light,personLight,live){
@@ -379,38 +379,56 @@ C.setupStaging=(d,restore,opts)=>{
   return false;
  }
 
+ // The selection layer has its own surface. Replacing an SVG tree every
+ // camera tick makes Chromium invalidate and rasterize the editor UI, and
+ // can make the worker wait on the compositor even with an empty world.
+ const ink=markers.getContext('2d');
  function marker(point,c,selected,hit=false){
-  if(point.dim!==C.sceneDimension(d.data))return '';
+  if(point.dim!==C.sceneDimension(d.data))return;
   if(hit&&C.isStageBlock(subject())){
    const corners=C.blockOutline(blockParameters(point.at)).map(v=>project(v,c));
-   let path='';
+   ink.beginPath();
    for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){
     const a=corners[i],b=corners[i|bit];
-    if(a.forward>.025&&b.forward>.025)path+=`M${a.x},${a.y}L${b.x},${b.y}`;
+    if(a.forward>.025&&b.forward>.025){ink.moveTo(a.x,a.y);ink.lineTo(b.x,b.y)}
    }
-   return `<path d="${path}" fill="none" stroke="#13252b" stroke-width="4.5"/><path d="${path}" fill="none" stroke="#86ffdf" stroke-width="2"/>`;
+   ink.strokeStyle='#13252b';ink.lineWidth=4.5;ink.stroke();
+   ink.strokeStyle='#86ffdf';ink.lineWidth=2;ink.stroke();return;
   }
   const [x,y,z]=point.at;
   const positions=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([u,v])=>project([x+u,y+.012,z+v],c));
-  if(positions.some(p=>p.forward<.025))return '';
-  const data=positions.map(p=>p.x.toFixed(2)+','+p.y.toFixed(2)).join(' ');
+  if(positions.some(p=>p.forward<.025))return;
   const tint=hit?'#88ffe5':selected?'#ffd486':'#e6f0ff';
-  const q=project(point.at,c),r=project([x,y+(point.raise||0),z],c);
-  return `<polygon points="${data}" stroke="${tint}" stroke-width="2.6" fill="${tint}" fill-opacity="${hit?.28:.1}"/><circle cx="${q.x}" cy="${q.y}" r="5" fill="${tint}" stroke="#101727" stroke-width="2"/>`+
-   (selected&&point.raise&&r.forward>.025?`<line x1="${q.x}" y1="${q.y}" x2="${r.x}" y2="${r.y}" stroke="${tint}" stroke-dasharray="5 5" stroke-width="2"/>`:'');
+  const q=project(point.at,c);
+  ink.beginPath();for(const p of positions)ink.lineTo(p.x,p.y);ink.closePath();
+  ink.fillStyle=tint;ink.globalAlpha=hit?.28:.1;ink.fill();ink.globalAlpha=1;
+  ink.strokeStyle=tint;ink.lineWidth=2.6;ink.stroke();
+  ink.beginPath();ink.arc(q.x,q.y,5,0,Math.PI*2);ink.fill();ink.strokeStyle='#101727';ink.lineWidth=2;ink.stroke();
+  if(selected&&point.raise){
+   const r=project([x,y+point.raise,z],c);
+   if(r.forward>.025){
+    ink.beginPath();ink.moveTo(q.x,q.y);ink.lineTo(r.x,r.y);ink.strokeStyle=tint;
+    ink.setLineDash([5,5]);ink.stroke();ink.setLineDash([]);
+   }
+  }
  }
  function paint(){
   toolbar();pose.paint();handles.paint();
-  if(teams.active()){teams.paint();return}
-  const active=d.pane==='stage'&&mode!=='pose';markers.hidden=!active;
-  if(!active){if(last||markers.firstChild)markers.replaceChildren();last='';hover=null;return}
-  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,d.stands.map(p=>[p.at,p.raise,isShown(p.id)]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h])]);
+  if(teams.active()){last='';teams.paint();return}
+  const active=d.pane==='stage'&&mode!=='pose';
+  if(markers.hidden===active)markers.hidden=!active;
+  if(!active){last='';hover=null;return}
+  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,markers.width,d.stands.map(p=>[p.at,p.raise,isShown(p.id)]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h,b.angle])]);
   if(last===key)return;last=key;
-  const outline=(d.hitBoxes||[]).filter(b=>selection.includes(b.uid)).map(b=>{
-   const x=b.x-b.w/2-5,y=b.y-b.h/2-5;
-   return '<rect x="'+x+'" y="'+y+'" width="'+(b.w+10)+'" height="'+(b.h+10)+'" rx="4" transform="rotate('+(b.angle||0)+' '+b.x+' '+b.y+')" stroke="'+(b.uid===id?'#ffe2a2':'#75ebd7')+'" stroke-opacity=".9" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"/>';
-  }).join('');
-  markers.innerHTML=d.stands.filter(p=>isShown(p.id)).map(p=>marker(p,c,selection.includes(p.id))).join('')+(hover?marker(hover,c,false,true):'')+outline;
+  ink.setTransform(markers.width/1280,0,0,markers.height/720,0,0);
+  ink.clearRect(0,0,1280,720);
+  for(const point of d.stands)if(isShown(point.id))marker(point,c,selection.includes(point.id));
+  if(hover)marker(hover,c,false,true);
+  for(const b of d.hitBoxes||[])if(selection.includes(b.uid)){
+   ink.save();ink.translate(b.x,b.y);ink.rotate((b.angle||0)*Math.PI/180);
+   ink.strokeStyle=b.uid===id?'#ffe2a2':'#75ebd7';ink.lineWidth=1.65;ink.globalAlpha=.9;
+   ink.beginPath();ink.roundRect(-b.w/2-5,-b.h/2-5,b.w+10,b.h+10,4);ink.stroke();ink.restore();
+  }
   const el=$('stand-point'),p=stand();
   if(el){
    const q=p?project(p.at,c):null;
@@ -596,7 +614,7 @@ C.setupStaging=(d,restore,opts)=>{
  const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
  function closeTeams(){
   if(category!=='team')return;
-  category='player';teams.resetMode();last='';markers.replaceChildren();browse();
+  category='player';teams.resetMode();last='';browse();
  }
  function openTeams(key){
   if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy())return;

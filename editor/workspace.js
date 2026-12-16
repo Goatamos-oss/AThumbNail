@@ -211,8 +211,12 @@ A.mountSpace=(d,title,content,footer)=>{
  // Thumbnails remain real camera presets. They don't contain edit overlays.
  $('shots').before(Object.assign(document.createElement('div'),{id:'space-shot-info',textContent:'推荐机位'}));
  const dest=$('map-area');dest.after($('space-shot-info'),$('shots'));
- const resize=new ResizeObserver(()=>{
-  if(d!==A.space||d.loading)return;
+ const resize=new ResizeObserver(([entry])=>{
+  if(d!==A.space)return;
+  // Keep handles sharp even if the moving scene uses half resolution.
+  const overlay=$('stand-markers'),w=C.clamp(Math.ceil(entry.contentRect.width*(devicePixelRatio||1)/16)*16,1280,2560);
+  if(overlay.width!==w){overlay.width=w;overlay.height=w*9/16;if(d.frame&&!d.loading)d.staging.paint()}
+  if(d.loading)return;
   clearTimeout(d.resize);
   d.resize=setTimeout(()=>{if(A.space===d&&d.frame&&d.frame.pic.width!==d.quality.width(false))d.render()},140);
  });
@@ -257,7 +261,7 @@ A.spaceHistory=(d,capture,restore)=>{
   const data=capture(),v=data.view,rig=v.cameraRig;
   // Orbit, fly, selection and panel changes must not consume undo slots
   // or invalidate redo. Piloting a saved camera edits the camera itself.
-  const {cam,light,applied,focusActor,pane,opt,selected,...scene}=v;
+  const {cam,light,applied,embers,focusActor,pane,opt,selected,...scene}=v;
   scene.stage=v.stage.map(({daylight,brightness,...position})=>position);
   scene.cameraRig=rig&&{items:rig.items,active:rig.active};
   scene.extend=rig?.editing?rig.main.extend:cam.extend!==false;

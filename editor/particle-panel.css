@@ -13,5 +13,5 @@
 #lens .particle-group .ctrl{display:flex;align-items:center;justify-content:space-between}
 #lens .particle-group .ctrl input[type=color]{max-width:64px}
 #space-categories .bar button{padding-inline:3px;min-width:0}
-#vault-sub:has([data-sub="幽匿与监守者"]){overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;white-space:nowrap}
-#vault-sub:has([data-sub="幽匿与监守者"]) *{flex-shrink:0}
+#vault-sub.vault-particles{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;white-space:nowrap}
+#vault-sub.vault-particles>*{flex-shrink:0}

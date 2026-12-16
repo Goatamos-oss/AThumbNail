@@ -157,9 +157,11 @@ C.setupCameras=(d,initial,{controls,preview})=>{
  function position(){
   const cam=C.orbitCamera(optics().opt);
   for(let i=0;i<3;i++){
-   const el=$('lens-pos-'+i);if(el&&el!==document.activeElement)el.value=+(cam.pos[i]+d.data.origin[i]).toFixed(3);
+   const el=$('lens-pos-'+i),value=+(cam.pos[i]+d.data.origin[i]).toFixed(3);
+   if(el&&el!==document.activeElement&&el.valueAsNumber!==value)el.value=value;
   }
-  if($('lens-mm'))$('lens-mm').textContent=+(cam.f*36/1280).toFixed(1)+' mm';
+  const mm=$('lens-mm'),value=+(cam.f*36/1280).toFixed(1)+' mm';
+  if(mm&&mm.textContent!==value)mm.textContent=value;
  }
  function lens(){
   const blk=document.createElement('section');blk.className='rig-optics';
@@ -237,24 +239,32 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   else command(b.dataset.rig);
  }
  body.addEventListener('click',click);
+ let pinKey='';
  function paint(live=false){
   if(stopped||!d.frame)return;
   position();const k=chosen();
-  markers.innerHTML='';markers.hidden=!guide||d.picking||!!editing||d.pane==='light'||d.pane==='sky';
-  if(!markers.hidden&&items.length){
-   const parts=[];
-   for(const t of items){
-    if(t.dim!==dim()||t.hidden)continue;
-    const cam=C.orbitCamera(current(t).opt),q=C.projectPoint(d.frame.cam,cam.pos);
-    if(q.forward<.15||q.x<0||q.x>1280||q.y<0||q.y>720)continue;
+  const hidden=!guide||d.picking||!!editing||d.pane==='light'||d.pane==='sky'||!items.length;
+  if(hidden!==markers.hasAttribute('hidden'))markers.toggleAttribute('hidden',hidden);
+  if(!hidden){
+   // Keep the interactive SVG nodes alive across frames. Rebuilding them
+   // on pointer-down could lose a click as the preview refines.
+   const key=JSON.stringify([k?.id,items.map(t=>[t.id,t.name])]);
+   if(pinKey!==key){
+    markers.innerHTML=items.map(t=>`<g stroke="${t===k?'#62f4cd':'#acbfff'}" stroke-width="2.4"><path fill="none"/>
+     <g data-shot-id="${esc(t.id)}"><title>${esc(t.name)} · 设为输出机位</title>
+      <rect x="-18" y="-13" width="36" height="26" rx="5" fill="#101c33"/><circle r="8" fill="#244c6a"/>
+      <text stroke="#081221" stroke-width="5" paint-order="stroke" text-anchor="middle" y="-22" fill="white" font-size="19">${esc(t.name)}</text></g></g>`).join('');
+    pinKey=key;
+   }
+   for(const [i,t] of items.entries()){
+    const node=markers.children[i],cam=C.orbitCamera(current(t).opt),q=C.projectPoint(d.frame.cam,cam.pos);
+    if(t.dim!==dim()||t.hidden||q.forward<.15||q.x<0||q.x>1280||q.y<0||q.y>720){node.style.display='none';continue}
+    node.style.display='';
     const vertices=[[0,0],[1280,0],[1280,720],[0,720]].map(([x,y])=>C.projectPoint(d.frame.cam,C.unprojectPoint(cam,x,y,.65)));
     const path=vertices.every(u=>u.forward>.1)?vertices.map(u=>'M'+q.x+','+q.y+' L'+u.x+','+u.y).join(' ')+ ' M'+vertices.map(u=>u.x+','+u.y).join(' L')+' Z':'';
-    parts.push(`<g stroke="${t===k?'#62f4cd':'#acbfff'}" stroke-width="2.4"><path fill="none" d="${path}"/>
-      <g transform="translate(${q.x} ${q.y})" data-shot-id="${t.id}"><title>${esc(t.name)} · 设为输出机位</title>
-      <rect x="-18" y="-13" width="36" height="26" rx="5" fill="#101c33"/><circle r="8" fill="#244c6a"/>
-      <text stroke="#081221" stroke-width="5" paint-order="stroke" text-anchor="middle" y="-22" fill="white" font-size="19">${esc(t.name)}</text></g></g>`);
+    node.firstElementChild.setAttribute('d',path);
+    node.lastElementChild.setAttribute('transform',`translate(${q.x} ${q.y})`);
    }
-   markers.innerHTML=parts.join('');
   }
   if(!k||monitor.hidden||live)return;
   const token=JSON.stringify([k,d.outputProfile,d.objects,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);

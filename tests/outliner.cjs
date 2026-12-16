@@ -45,7 +45,12 @@ await p.click('#scene-tree [data-tree-action=rename]');await p.fill('.tree-edit 
  await p.selectOption('#camera-active',first);await ready();assert.deepEqual(await visible(),[]);
  await p.selectOption('#camera-active',second);await ready();
  await p.click('[data-action="finder-pane"][data-val="stage"]');
- await entry('hero').click();await p.evaluate(()=>{f.opt.distance=50});
+ await entry('hero').click();await p.evaluate(async()=>{f.opt.distance=50;await f.render()});await ready();
+ assert(await p.evaluate(()=>{
+  const pins=document.querySelector('#camera-pins'),first=pins.querySelector('[data-shot-id]');
+  f.cameras.paint(true);
+  return !pins.hasAttribute('hidden')&&first?.isConnected&&first.hasAttribute('transform')&&pins.querySelectorAll('[data-shot-id]').length===2;
+ }),'Camera gizmos follow the view without losing their click target');
  await p.keyboard.press('f');await ready();assert(await p.evaluate(()=>f.opt.distance<15));
  await click('editor','hero');await shot(p,'outliner');
  await p.selectOption('#world-output','1280');await p.click('#accept-view');

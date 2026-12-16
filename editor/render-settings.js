@@ -35,7 +35,7 @@ function read(){
 C.validRenderProfile=v=>v==null||!!v&&typeof v==='object'&&!Array.isArray(v)&&['high','standard'].includes(v.quality)&&
  Object.keys(v).every(k=>k==='quality'||Object.hasOwn(fx,k)&&typeof v[k]==='boolean');
 C.defaultOutput=output;
-C.renderPrefs=d=>d.delivery?d.outputProfile:d.previewProfile;
+C.renderPrefs=(d,save=false)=>d.delivery||save?d.outputProfile:d.previewProfile;
 C.renderLight=(d,light,live=false)=>{
  const profile=C.renderPrefs(d);
  if(!profile)return light;

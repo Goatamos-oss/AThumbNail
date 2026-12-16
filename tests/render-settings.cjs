@@ -31,6 +31,18 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return [kept,culled,pinned,Math.max(...f.frame.pic.depth.filter((_,i)=>i%6===0)),v.light.haze];
  });
  assert.deepEqual(test.slice(0,3),[true,false,true]);assert(test[3]<=16);assert.equal(test[4],0);
+ // Hide a light for only one camera. It must not leak into the saved 2D
+ // composition or follow the editor's lighting switches.
+ const lights=await p.evaluate(()=>{
+  const a=C.labelLayer('resource-icon',{resource:'block/glowstone',solid:true});
+  const s={...f,stands:[{...f.stands[0],id:a.uid}],draft:{...f.draft,labels:[a]},
+   objects:{[a.uid]:{except:['cam-a']}},previewProfile:{...f.previewProfile,environment:true},
+   cameras:{active:()=>'cam-a'}};
+  const power=(edit={},save=false)=>C.sceneDraft({...s,...edit},f.frame.cam,f.frame.light,save).embers?.[0]?.[3]||0;
+  return [power(),power({},true),power({delivery:true,outputID:'cam-a'}),power({delivery:true,outputID:'cam-b'}),
+   power({previewProfile:{environment:false},outputID:'cam-b'},true),power({outputProfile:{environment:false},outputID:'cam-b'},true)];
+ });
+ assert.deepEqual(lights,[.68,0,0,.68,.68,0]);
  await shot(p,'render-settings');
  await p.click('[data-rp=output]');await p.selectOption('[data-render=quality]','standard');
  assert.equal((await opts()).output.quality,'standard');await p.keyboard.press('Control+z');await ready();

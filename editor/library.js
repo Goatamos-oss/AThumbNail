@@ -270,6 +270,7 @@ function vault(origin){
   if(!slices.includes(sub))sub='';
   results=sub?found.filter(d=>facet(d)===sub):found;
   const tabs=slices.length?slices.map(v=>`<button data-sub="${v}" aria-pressed="${sub===v}">${v||'全部'}</button>`).join(''):`<strong>${esc(query?'搜索结果':categories.find(v=>v[0]===group)?.[1]||'全部素材')}</strong>`;
+  $('vault-sub').classList.toggle('vault-particles',group==='原版粒子');
   $('vault-sub').innerHTML=tabs+`<small>${results.length} 项</small>`;
   $('vault-try').hidden=!(group===typeGroup||results.some(fonts)&&(sample.value||results.every(fonts)));
   if(!results.some(d=>d.id===key))key=results[0]?.id||'';

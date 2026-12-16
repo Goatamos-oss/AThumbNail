@@ -62,9 +62,12 @@ function nearby(p,bins,origin,radius){
 }
 C.localEmitters=(d,save)=>{
  const {world,origin}=d.data;
- if(!world||!d.stands?.length||C.renderPrefs(d)?.environment===false)return;
+ if(!world||!d.stands?.length||C.renderPrefs(d,save)?.environment===false)return;
  const bins=collect(world),labels=d.draft?.labels||[];
  const sources=new Map(),flags=C.sceneFlags(d,save);
+ // A captured frame uses the shot's exclusions even if the editor sees
+ // the prop. sceneFlags omits transient fields from the persisted view.
+ if(save)flags.outputID=d.outputID??d.cameras?.active()??'';
  for(const p of d.stands){
   if(p.dim!==C.sceneDimension(d.data)||!C.sceneVisible(flags,p.id))continue;
   const a=labels.find(a=>a.uid===p.id);

@@ -221,7 +221,6 @@ function showControls(){
  $('space-instruction').textContent=d.picking?'左键点选对焦 · Esc 取消':light?'右键转光 · 滚轮调曝光':staging?'左键放置 · 右键转动镜头':'左键环绕 · 右键转动镜头';
  $('shots').hidden=$('space-shot-info').hidden=d.pane!=='camera';
  d.history?.schedule();
- $('stand-markers').style.display=staging?'block':'none';
  $('worldview').classList.toggle('placing',staging);
  $('map-area').hidden=staging||d.pane==='sky';
  d.staging.paint();
@@ -484,7 +483,7 @@ function showFinder(d,restore=null){
  A.mountSpace(d,title,`<div class="finder"><div>
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
-   <svg id="stand-markers" viewBox="0 0 1280 720" aria-hidden="true"></svg>
+   <canvas id="stand-markers" width="1280" height="720" aria-hidden="true" hidden></canvas>
    <span id="focus-point" hidden aria-hidden="true"></span>
    <span id="world-light" hidden aria-hidden="true"></span>
    <span id="view-origin" hidden></span>
@@ -589,7 +588,7 @@ function viewSettings(d){
  const cam=camera(d.opt,d),light=sceneLight(d);
  return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
   style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
-  ...C.sceneDraft(d,cam,light,true),render:d.outputProfile,focusActor:d.staging.id(),
+  ...C.sceneDraft(d,cam,light,true),focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
 }
 async function relocate(mode){
