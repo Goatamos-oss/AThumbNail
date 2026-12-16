@@ -91,15 +91,15 @@ function preset(d){
   altitude:d.weather==='sunset'?13:d.weather==='night'?22:Math.round(Math.asin(C.clamp(sun[1],0,1))/deg),
   fog:Math.round(100*(style.haze??.35)),power:100,shadows:100};
 }
-function sceneLight(d){
+function sceneLight(d,live=false){
  const {azimuth,altitude,fog,power,shadows}=d.tune;
  const x=azimuth*deg,h=altitude*deg,cos=Math.cos(h);
  const cycle=d.tune.time==null?null:C.timeLight(d.tune.time);
  // A manually moved light or a framed sun should remain visible even
  // when the automatic orbit is just crossing the horizon.
  if(cycle&&(cycle.altitude!==altitude||cycle.azimuth!==azimuth))cycle.directFade=1;
- return C.terrainFinish(d,{...d.lights[d.weather],...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
-  shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true});
+ return C.renderLight(d,C.terrainFinish(d,{...d.lights[d.weather],...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
+  shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true}),live);
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
 // by the character renderer. Only apply it when the user enables sync.
@@ -332,7 +332,7 @@ async function preview(width,live=false){
  const status=$('find-status');
  if(!live||request===1)status.textContent='更新预览…';
  const t=performance.now();
- const cam=camera(d.opt),light=sceneLight(d),lamp=actorLight(d,cam,light);
+ const cam=camera(d.opt),light=sceneLight(d,live),lamp=actorLight(d,cam,light);
  d.preview.prepare(d.data.world,cam,light);
  const gpu=d.preview.active,matched=$('match-light').checked?lamp:null;
  const motion=gpu&&live?d.motionCast.plan(cam,light,matched):null;
@@ -468,6 +468,7 @@ function showFinder(d,restore=null){
  d.weather=Object.hasOwn(d.lights,restore?.weather)?restore.weather:Object.keys(d.lights)[0];
  d.baseAngle=d.suggestions[0].angle;d.pane=intent.pane||(['light','stage','sky'].includes(restore?.pane)?restore.pane:'camera');
  d.teams=structuredClone(restore?.teams||[]);
+ d.objects=structuredClone(restore?.objects||{});d.solo=new Set();
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
  C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
  d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
@@ -522,6 +523,7 @@ function showFinder(d,restore=null){
  // Ask the compositor to present the opaque view without an extra
  // synchronisation frame. Browsers that don't support it keep normal 2D.
  view.getContext('2d',{alpha:false,desynchronized:true});
+ C.initRenderProfiles(d,restore);
  d.quality=C.previewQuality(view,$('preview-quality'),$('preview-tier'));
  d.cast=C.stageCast(d);d.motionCast=C.navigationCast(d);
  d.preview=C.navigationPreview(d,$('preview-backend'),d.render);
@@ -536,6 +538,8 @@ function showFinder(d,restore=null){
  }});
  d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
+ d.renderPanel=A.mountRenderPanel(d);
+ $('world-output').onchange=()=>{d.history?.schedule();d.renderPanel.sync()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
   e.preventDefault();if(d.loading||!e.deltaY)return;
@@ -555,6 +559,7 @@ function showFinder(d,restore=null){
   for(const k of ['platformRatio','cropPosition','renderWidth'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
+  d.outputProfile=t.render||C.defaultOutput();d.objects=t.objects||{};
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.focus=C.newFocus(t.focus);
   d.stands=t.stage;d.teams=t.teams||[];d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;
   d.extend=t.extend;$('world-output').value=t.width;$('match-light').checked=t.match;
@@ -562,7 +567,7 @@ function showFinder(d,restore=null){
   const piloting=current?.editing&&rig?.items.find(k=>k.id===current.editing&&k.id===rig.active&&!k.locked);
   if(current?.editing&&!piloting){d.opt=current.main.opt;d.selected=current.main.selected}
   if(piloting){rig.editing=piloting.id;rig.main={...current.main,extend:t.extend,focus:t.focus}}
-  d.cameras.load(rig,!!piloting);d.cameras.grid();
+  d.cameras.load(rig,!!piloting);d.cameras.grid();d.renderPanel.sync();
   d.staging.select(s.focusActor,s.selectedIDs,s.selectedTeam,hadTeams);
   showControls();d.render();lightRefresh(d);keep();
  });
@@ -582,7 +587,7 @@ function viewSettings(d){
  const cam=camera(d.opt,d),light=sceneLight(d);
  return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
   style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
-  ...C.sceneDraft(d,cam,light),focusActor:d.staging.id(),
+  ...C.sceneDraft(d,cam,light,true),render:d.outputProfile,focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
 }
 async function relocate(mode){

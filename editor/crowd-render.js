@@ -45,12 +45,13 @@ function visibleMembers(b,k,live,l){
  const v=b.view,{cam,origin}=v,entries=[],s=cam.java?-1:1;
  const lamp=clipLight(l,v,live);
  for(const t of v.teams){
-  if(!t.visible||t.dim!==v.dimension||!t.points.length)continue;
+  if(!t.visible||t.dim!==v.dimension||!t.points.length||!C.sceneVisible(v,t.id))continue;
   const target=C.teamTarget(t,v),recipe=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0});
   const tag=JSON.stringify([C.pack?.key,C.teamLook(t),lamp]);
   const group={recipe,tag,lamp,t,prepared:b.teamSprites};
   for(let index=0;index<t.points.length;index++){
-   const p=t.points[index],look=C.memberLook(t,p,target);
+   const p=t.points[index];if(!C.inStageRange(v,t.id,p,t.height,true))continue;
+   const look=C.memberLook(t,p,target);
    const q=C.stageProjection(b,{at:p.slice(0,3),height:t.height,dim:t.dim,heading:look.heading});
    if(q.hidden)continue;
    const x=p[0]-origin[0]-cam.pos[0],z=p[2]-origin[2]-cam.pos[2];

@@ -224,7 +224,7 @@ function gpuWorker(buildTile,makePass){
   flag('indirect',!!l.ambientTint);flag('night',night);flag('vanilla',vanilla);
   set('direct',l.shadow??1,l.diffuse??.69,l.style==='studio'?.083:l.soft?.19:.09,l.smooth??1);
   set('grading',l.exposure??1,l.base??.57,l.haze??.36,l.daylight??(night?.39:l.light?.[2]<.8?.84:1));
-  set('water',l.waterOpacity??1,l.waterGloss||0,Math.max(world.w,world.d,cam.distance||0)*1.6,0);
+  set('water',l.waterOpacity??1,l.waterGloss||0,Math.max(world.w,world.d,cam.distance||0)*1.6,l.far||0);
   set('horizon',plane?plane.height:0,plane?plane.id:0);
   set('glow',...(l.glow||[0,0,0,0]));set('hotspot',...(l.focus||[900,192]));
   const s=l.atmosphere,origin=s.origin||[0,0,0],mist=l.cloudCover||0;
@@ -352,7 +352,7 @@ C.navigationGPU=()=>{
    let pic;
    if(m.bitmap){
     pic={bitmap:m.bitmap,width:m.w,height:m.h,accelerated:true,boxes:active.motion.boxes};
-    C.navigationDepth(pic,source,active.cam);
+    C.navigationDepth(pic,source,active.cam,active.lighting.far);
     active.motion.pick?.(pic);
    }else{
     pic=C.canvas(m.w,m.h);

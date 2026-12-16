@@ -379,7 +379,7 @@ void main(){
  vec3 glass=vec3(0.);
  int count=size.x+size.y+size.z+6;
  for(int steps=0;steps<count;steps++){
-  if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,size)))break;
+  if((water.w>0.&&t>water.w)||any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,size)))break;
   int roof=int(texelFetch(columns,q.xz,0).r);
   if(q.y>roof+1){
    vec2 sub=vec2(q.xz&7);
@@ -460,6 +460,7 @@ void main(){
    tex=img<0?vec4(-1.):tile(img,vec2(fract(uv.x),1.-fract(uv.y)),t,dir.y);
   }
  }
+ if(water.w>0.&&t>water.w)id=0;
  // Write depth during the colour traversal. The camera plane is at .04
  // blocks in both programs, with a small terrain bias at ground contact.
  gl_FragDepth=displayFrame&&id!=0?1.-.04/max(.04,t+max(.012,.001*t)):1.;

@@ -100,11 +100,12 @@ function build(previous,cast,view){
    heading:p.heading,tilt:p.tilt||0,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
  }
  for(const t of view.teams||[]){
-  if(!t.visible||t.dim!==view.dimension||!t.points.length)continue;
+  if(!t.visible||t.dim!==view.dimension||!t.points.length||!C.sceneVisible(view,t.id))continue;
   const follow=t.follow==='camera',target=follow?null:C.teamTarget(t,view);
   const options=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0});
   const variants=new Map();
   for(const [index,p] of t.points.entries()){
+   if(!C.inStageRange(view,t.id,p,t.height,true))continue;
    const style=C.memberLook(t,p,target),key=style.skin+'|'+style.mirror;
    if(!variants.has(key)){
     const a=C.guardActor({...options,mirror:style.mirror},style.skin,0,0);
@@ -200,7 +201,7 @@ function pickMesh(data,mesh,eye,ray,limit){
  }
  return best;
 }
-function bindPicker({subjects,members,data},camera,pic){
+function bindPicker({subjects,members,data},camera,pic,useDepth){
  const {root,axes,co,si,f,cx,cy}=camera;
  let prevX,prevY,hit;
  function sample(x,y){
@@ -208,7 +209,7 @@ function bindPicker({subjects,members,data},camera,pic){
   prevX=x;prevY=y;hit=null;
   if(x<0||y<0||x>=1280||y>=720)return null;
   const terrain=C.pixelDepth(pic,Math.floor(x*pic.width/1280),Math.floor(y*pic.height/720));
-  let best=terrain>0?terrain+Math.max(.012,.001*terrain):Infinity;
+  let best=useDepth&&terrain>0?terrain+Math.max(.012,.001*terrain):Infinity;
   const ax=(x-cx)/f,ay=(cy-y)/f;
   for(const list of [subjects,members])for(const o of list){
    const at=root(o);if(!at)continue;
@@ -235,11 +236,12 @@ C.navigationCast=d=>{
   const v=C.sceneDraft(d,cam,light),look=d.draft.look;
   const l=C.lookLight({background:{view:v},look,light:{...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight}});
   const focus=C.focusPlan(v,look),lut=C.previewTable(look);
-  const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)));
+  const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)&&C.stageIncluded(v,a,p)));
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();
-  const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams]);
+  const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams,
+    v.teams?.map(t=>C.sceneVisible(v,t.id)),v.render?.distance&&v.render?.keepPeople===false&&v.teams?.length?[cam.pos,cam.yaw,cam.pitch,v.render.distance,v.objects]:null]);
   if(signature!==key||world!==d.data.world||lut!==table){
    const previous=revision===generation?cache:null;
    key=signature;world=d.data.world;table=lut;serial++;revision=generation;
@@ -254,8 +256,9 @@ C.navigationCast=d=>{
   }
   if(!cache)return;
   const lamp=C.lightFor(l),scene=cache,camera=cameraBasis(cam);
-  return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic),
-   appearance:{lamp,focus,profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight,shadows:l.shadowMode==='cast'?cache.shadows:null,
+  return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic,v.render?.depth!==false),
+   appearance:{lamp,focus,profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
+    shadows:v.render?.cast!==false&&l.shadowMode==='cast'?cache.shadows:null,
     shade:C.rgb(l.shadowColor||'#100e21'),contact:(l.contact??70)/100,shadow:l.shadowMode==='none'?0:l.shadow/100,
     grade:[l.contrast/100,l.saturation/100,l.vignette/100,l.bloom/135],
     fade:[l.upperFade/100,l.lowerFade/100]}};

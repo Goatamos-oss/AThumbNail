@@ -425,9 +425,10 @@ void main(){
   }
   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
   flag('caster',false);
-  if(shadow>0){
+  if(shadow>0&&a.contacts!==false){
    flag('contact',true);gl.depthMask(false);batch(true);gl.depthMask(true);
   }
+  if(a.depth===false){gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT)}
   flag('contact',false);batch(false);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);
   return cast;

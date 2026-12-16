@@ -9,6 +9,8 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
+ if(view?.objects!=null&&!C.validSceneObjects(view.objects)||view?.working||view?.solo||view?.outputID!=null)return false;
+ if(view?.render!=null&&!C.validRenderProfile(view.render))return false;
  if(view?.teams!=null&&(!C.validWorldTeams(view.teams)||!Array.isArray(view.stage)))return false;
  if(view?.cameraRig!=null&&!C.validCameraRig?.(view.cameraRig))return false;
  if(view?.cam?.bank!=null&&!ranges(view.cam.bank,-180,180)||view?.opt?.bank!=null&&!ranges(view.opt.bank,-180,180))return false;
@@ -409,6 +411,7 @@ C.sceneActors=(s,solo)=>{
  if(!b.view?.stage?.length)return s.actors;
  return C.stageSubjects(s).flatMap(a=>{
   const p=C.placedStand(b,a);if(!p)return a.uid?[]:a;
+  if(!C.stageIncluded(b.view,a,p))return [];
   const q=C.stageProjection(b,p,a);
   if(q.hidden)return solo&&!a.uid?a:[];
   const actor=a.uid?renderProxy(a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
@@ -580,7 +583,7 @@ C.stageLamp=(lamp,cam)=>{
  return {...lamp,dir:[x,y*Math.cos(p)-z*Math.sin(p),y*Math.sin(p)+z*Math.cos(p)]};
 };
 C.localStageLight=(lamp,v,id)=>{
- const light=v.light;if(!light||v.match===false)return lamp;
+ const light=v.light;if(!light||v.match===false||v.render?.environment===false)return lamp;
  const stand=v.stage.find(p=>p.id===id),sun=stand?.daylight??1;
  const [sky,block]=stand?.brightness||[15,0];
  const q=sky/15,warm=(block/15)**2*.95;
@@ -611,7 +614,7 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
  const {w,h,surface,scene:{F,unit}}=sprite,view=b.view,c=crop(b);
  const pixels=new ImageData(w,h),out=pixels.data;
  const source=new Uint32Array(sprite.alpha.buffer,sprite.alpha.byteOffset,w*h),pixel=new Uint32Array(out.buffer);
- const haze=clamp(view.light?.haze??.35,0,1.3),air=view.light?.air||[206,226,254];
+ const haze=view.render?.fog===false?0:clamp(view.light?.haze??.35,0,1.3),air=view.light?.air||[206,226,254];
  const col=(x-c.x)*map.width/(1280*c.scale),row=(y-c.y)*map.height/(720*c.sy);
  const u=map.width/(1280*c.scale*scale),v=map.height/(720*c.sy*scale);
  const angle=(a.rotation||0)*deg,co=Math.cos(angle),si=Math.sin(angle);
@@ -627,7 +630,7 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
    const py=angle?Math.floor((wy-c.y)*map.height/(720*c.sy)):line,z=(F-surface[k])*unit;
    if(px>=0&&px<map.width&&py>=0&&py<map.height){
     const dist=map.depth[py*map.width+px];
-    if(dist>0&&dist+Math.max(.012,.001*z)<z)continue;
+    if(view.render?.depth!==false&&dist>0&&dist+Math.max(.012,.001*z)<z)continue;
    }
    if(occupied){
     const u=Math.floor(wx*occupied.k),v=Math.floor(wy*occupied.k);
@@ -657,9 +660,10 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
 // light-space silhouette, and shade only receiving surfaces. This keeps a
 // shadow on the stair below a foot and off intervening walls and sky.
 C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
- const map=depthOf(b),m=sprite.sceneShadow;
+ const map=depthOf(b),m=sprite.sceneShadow,prefs=b.view.render||{};
+ if(prefs.cast===false&&prefs.contact===false)return;
  const vanilla=b.view.light?.style==='vanilla'&&b.view.match!==false;
- if(!map||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
+ if(!map||vanilla&&prefs.contact===false||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
  const c=crop(b),{shift,f,pitch}=b.view.cam,{sx,sy,F,unit,origin}=sprite.scene;
  const sc=Math.min(res,map.width/(1280*c.scale),(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
  const r=a.size*(vanilla?.5:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
@@ -668,12 +672,12 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const el=C.canvas(w,h),ctx=el.getContext('2d'),pic=ctx.createImageData(w,h),out=pic.data;
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21'),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
  const roll=(b.view.cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
- const strength=clamp(l.shadow*a.shadow/10000,0,1.4),contact=(l.contact??70)/100;
+ const strength=clamp(l.shadow*a.shadow/10000,0,1.4),contact=prefs.contact===false?0:(l.contact??70)/100;
  const {depth,w:W,h:H,I,J,dir}=m||{};
  const size=vanilla?(a.mob?8.2:7.8):5;
  const anchor=b.view.stage.find(p=>p.id===a.id);
  const elevation=anchor?.raise||0;
- const daylight=l.shadowMode==='contact'?0:l.source==='point'||b.view.match===false?1:anchor?.daylight??1;
+ const daylight=prefs.cast===false||l.shadowMode==='contact'?0:l.source==='point'||b.view.match===false?1:anchor?.daylight??1;
  for(let j=0;j<h;j++){
   const v=(ty+(j+.5)/sc-c.y)/c.sy,my=Math.floor(v*map.height/720);if(my<0||my>=map.height)continue;
   const vy=(shift[1]-v)/f;

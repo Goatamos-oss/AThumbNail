@@ -113,7 +113,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
   }
   V.sunMap=a;V.sunKey=shadowKey;V.sunFloor=floor;
  }
- const plane=cam.extend===false?null:V.plane;
+ const plane=cam.extend===false?null:V.plane,far=lighting.far||Infinity;
  const sunMap=V.sunMap,oh=1280/w,ov=720/h,limit=X+Y+Z+6;
  // Estimate the pixel footprint in texels, including foreshortened faces.
  // Blend successive levels only when the surface is receding. Single rays
@@ -169,7 +169,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
    let id=0,axis=ux>=uy&&ux>=uz?0:uy>=uz?1:2,ptr=x+z*X+y*stride;
    let albedo=null,leaf=0;
    let transmission=1,glassR=0,glassG=0,glassB=0,prev=0;
-   for(let steps=0;steps<limit&&x>=0&&y>=0&&z>=0&&x<X&&y<ceiling&&z<Z;steps++){
+   for(let steps=0;steps<limit&&t<=far&&x>=0&&y>=0&&z>=0&&x<X&&y<ceiling&&z<Z;steps++){
     if(cap){
      const roof=cap[(z>>3)*wide+(x>>3)];
      if(y>roof+1){
@@ -296,6 +296,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
      }
     }
    }
+   if(t>far)id=0;
    // t is forward camera depth, not distance along a unit ray. Preserve
    // it only for a view that needs picking or character occlusion.
    if(surface)surface[k>>2]=id?t:0;
@@ -468,9 +469,9 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
 C.raycast=raycast;
 // A click arriving between a hardware frame and its still needs one
 // precise terrain sample, not a blocking readback of the entire screen.
-C.navigationDepth=(pic,world,cam)=>{
+C.navigationDepth=(pic,world,cam,far)=>{
  const {width,height}=pic,[cx,cy]=cam.shift||[640,360];
- const depth=new Float32Array(1),lighting={style:'vanilla',quick:true};
+ const depth=new Float32Array(1),lighting={style:'vanilla',quick:true,far};
  let last=-1;
  pic.sampleDepth=(col,row)=>{
   const i=col+row*width;

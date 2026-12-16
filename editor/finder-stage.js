@@ -3,8 +3,8 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc}=A;
 const qualityKey='athumbnail.viewfinder.quality';
-const levels={auto:'自动',full:'完整',half:'1/2',quarter:'1/4'};
-const factors={full:1,half:.5,quarter:.25};
+const levels={auto:'自动',full:'完整',three:'3/4',half:'1/2',quarter:'1/4'};
+const factors={full:1,three:.75,half:.5,quarter:.25};
 C.previewQuality=(el,select,readout)=>{
  const cores=navigator.hardwareConcurrency||4,memory=navigator.deviceMemory||0;
  const tier=cores<=2||memory&&memory<=2?2:cores<8||memory&&memory<6?1:0;
@@ -14,22 +14,24 @@ C.previewQuality=(el,select,readout)=>{
  try{const value=localStorage.getItem(qualityKey);if(Object.hasOwn(levels,value))requested=value}catch{}
  select.innerHTML=A.option(levels,requested);
  const factor=()=>factors[requested]||steps[auto];
- const width=live=>live?Math.round(full()*factor()):full();
+ let still=100;
+ const width=live=>Math.round(full()*(live?factor():still/100));
  const describe=()=>{
   const label=requested==='auto'?names[auto]:'';
   if(label!==readout.textContent)readout.textContent=label;
-  const help='移动时 '+width(true)+' px · 静止 '+full()+' px · '+cores+' 个逻辑处理器'+(memory?' · 可用内存分档 '+memory+' GB':'')+
+  const help='移动时 '+width(true)+' px · 静止 '+width(false)+' px · '+cores+' 个逻辑处理器'+(memory?' · 可用内存分档 '+memory+' GB':'')+
    (average?' · 最近帧耗时 '+Math.round(average)+' ms':'')+'。仅在本机测量，不影响导出。';
   if(readout.title!==help)readout.title=select.title=help;
  };
- select.onchange=()=>{
-  requested=Object.hasOwn(levels,select.value)?select.value:'auto';
+ function moving(value){
+  requested=Object.hasOwn(levels,value)?value:'auto';select.value=requested;
   slow=fast=average=0;
   try{localStorage.setItem(qualityKey,requested)}catch{}
-  describe();el.focus({preventScroll:true});
- };
+  describe();
+ }
+ select.onchange=()=>{moving(select.value);el.focus({preventScroll:true})};
  describe();
- return {width,backend(accelerated){
+ return {width,moving,still:n=>{still=n;describe()},backend(accelerated){
   if(gpu===accelerated)return;
   gpu=accelerated;
   // A cold CPU preview must not queue a full-size ray trace on the first
@@ -55,8 +57,9 @@ const title=a=>a.uid?C.elementName(a):a.name;
 const getID=C.subjectId;
 const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name)}</span>
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
-C.sceneDraft=(d,cam,light)=>({
- cam,light,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.standLight(d.data,p),daylight:C.standSun(d.data,p,light)})),
+C.sceneDraft=(d,cam,light,save=false)=>({
+ ...C.sceneFlags(d,save),
+ cam,light,render:C.renderPrefs(d),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
 function standState(d,pic,cam,light,personLight,live){

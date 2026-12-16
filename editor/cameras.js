@@ -57,7 +57,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   last='';
  }
  function output(){
-  write();const k=chosen();return k?{...d,...current(k)}:d;
+  write();const k=chosen();return {...d,...(k?current(k):{}),delivery:true,outputID:k?.id||''};
  }
  // Inspector inputs always describe the destination shown in the header.
  // Moving around in the working view must not edit its focus by accident.
@@ -254,7 +254,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    markers.innerHTML=parts.join('');
   }
   if(!k||monitor.hidden||live)return;
-  const token=JSON.stringify([k,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
+  const token=JSON.stringify([k,d.outputProfile,d.objects,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
   if(token===last)return;
   last=token;const id=++serial;
   clearTimeout(delay);delay=setTimeout(async()=>{

@@ -188,6 +188,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <button id="stage-snap" title="切换整格与自由摆放 (N) · 按住 Shift 临时切换">${icon('magnet')}<span>整格</span></button>
   <span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
+  <button type="button" id="render-open" aria-label="渲染设置" aria-controls="render-panel" aria-expanded="false">${icon('tune')}<span>渲染设置</span></button>
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
   <button class="icon" id="space-grid" title="显示或隐藏构图辅助线" aria-label="显示构图辅助" aria-pressed="false">${icon('grid')}</button>
   <button class="flat composition-menu" data-action="composition-guide" title="辅助线和时长安全区">构图</button>
@@ -218,7 +219,7 @@ A.mountSpace=(d,title,content,footer)=>{
  resize.observe(viewport);d.observer=resize;
 };
 A.unmountSpace=d=>{
- d.observer?.disconnect();clearTimeout(d.resize);d.history?.close();
+ d.renderPanel?.close();d.observer?.disconnect();clearTimeout(d.resize);d.history?.close();
  if(A.space!==d)return;
  A.space=null;space.hidden=true;space.replaceChildren();document.body.classList.remove('in-space');
  document.title=A.s.name+' · AThumbNail（测试版）';
