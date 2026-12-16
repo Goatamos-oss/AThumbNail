@@ -50,6 +50,26 @@ npm run bench:3d -- --large --studio --billow --display --full-only
 
 [0.6.4 的对照数据](benchmarks/preview-0.6.4.csv) 收录了三组场景在两种运行环境中的完整分辨率结果。每组比较 0.6.3 和 0.6.4，每版各两轮。`frames` 是输入期间完成的画布合成次数，`distinct_yaws` 是按三位小数统计的不同水平角度数。`settled_ms` 从输入结束计到最终静止帧完成，包含等待停手的时间。Chrome 使用无头模式，WebView2 在独立屏幕外窗口加载各版 EXE 内的编辑器资源。上面的命令复现 Chrome 的测试路径。
 
+### 维度与实体受光
+
+`node tests/realm-examples.cjs` 打开两套内置布景，验证改尾部姿势、移除成员、撤销、存读、重新取景及保留当前角色。在素材或默认机位调整后才需要重新生成以下图片。使用干净的测试配置，检查画面没有私人资源。
+
+```powershell
+$env:ATH_WRITE_REALM_CARDS='1'
+node tests/realm-examples.cjs
+Remove-Item Env:ATH_WRITE_REALM_CARDS
+node tools/website-realms.cjs
+```
+
+检查 `editor/assets` 的两张场景卡，以及 `site/realms` 的六张同机位实拍。依次切换三种天空时，玩家的站位、龙翼与柱子相交的位置、颗粒分布和画面裁切应保持一致。随后重新构建编辑器和站点。
+
+```powershell
+$env:ATH_BENCH_ROUNDS='3'
+npm run bench:3d -- --large --studio --example=void-crossing --full-only
+npm run bench:3d -- --large --studio --example=ember-ridge --full-only
+Remove-Item Env:ATH_BENCH_ROUNDS
+```
+
 ### 复现导出测试
 
 运行 `node tests/cast.cjs` 检查 P001 双人特写。首次导出应绘制两个人物，第二次应直接复用两张缓存。1920 × 1080 成片须与串行绘制逐像素一致。F047 的 25 人须保持可单独编辑。两张模板的 4K 导出都能中止。运行 `node tests/studio.cjs` 检查两张 1080p JPEG 的大小上限、ZIP 解压与中途停止。取消后检查原工程、选择和材质包未改变。
@@ -92,6 +112,15 @@ pwsh.exe -NoProfile -File tools/pack-web.ps1
 1. 确认 `dist/release.json` 里的文件名、文件长度和 SHA-256 都对应本次 EXE。构建后改过程序或打包内容时重新构建并核对内嵌资源与部署压缩包。
 2. 用独立的测试配置启动 EXE，检查首次获取素材、重启、保存和打开工程、PNG 导出与多方案 ZIP。手动载入本机模型，测试撤销、恢复原版、重新打开和缺包提醒。
 3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、语言、更新公告、历史版本和下载链接。页面示例使用当前版编辑器的 1512 × 932 实拍，更新时检查人群、生物等六个工作区。
+
+### 离线测试站点切换和回退
+
+打包站点后，可以在准备好的 Python 3 虚拟环境中运行以下命令。测试使用内存中的 Linux 文件系统和模拟探针，不需要服务器访问权限。先模拟下载到旧图片，确认入口恢复到上一版，再检查正常切换是否保留旧安装包、主页其他入口及 CuteCube。
+
+```powershell
+python -m pip install pyfakefs==6.3.2
+python -B tests/deploy-site.py
+```
 
 ## 发布和验证
 

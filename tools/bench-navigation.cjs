@@ -12,7 +12,9 @@ const count=Number(process.argv.find(k=>k.startsWith('--crowd='))?.slice(8)??(pr
 if(!Number.isInteger(count)||count<0||count>1600)throw Error('Expected --crowd=0..1600');
 const crowd=!!count,billow=process.argv.includes('--billow');
 if(study&&crowd)throw Error('The full formation uses the orchard fixture.');
-const large=process.argv.includes('--large'),enhanced=process.argv.includes('--studio');
+const example=process.argv.find(k=>k.startsWith('--example='))?.slice(10);
+if(example&&(!['void-crossing','ember-ridge'].includes(example)||study||crowd||billow))throw Error('Use --example=void-crossing or --example=ember-ridge on its own.');
+const large=process.argv.includes('--large'),enhanced=!!example||process.argv.includes('--studio');
 const benchmark=process.argv.slice(2).find(x=>x.startsWith('--compare='))?.slice(10);
 const root=path.resolve(__dirname,'..');
 const rounds=Math.max(1,Math.min(6,Number(process.env.ATH_BENCH_ROUNDS)||2));
@@ -68,7 +70,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  p.setDefaultTimeout(60000);
  if(large)await p.setViewportSize({width:1920,height:1080});
  const before=benchmark?sourceAt(benchmark):null;
- const report={scene:study?'block-study':'orchard',browser:process.env.CHROME_CHANNEL||'chrome',cpu,enhanced,crowd,billow,runs:[]};
+ const report={scene:example||(study?'block-study':'orchard'),browser:process.env.CHROME_CHANNEL||'chrome',cpu,enhanced,crowd,billow,runs:[]};
  if(before)await p.route(origin+'/editor/*',route=>{
   const file=new URL(route.request().url()).pathname;
   if(!before.has(file))return route.fallback();
@@ -111,14 +113,18 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
   },cpu);
   await p.locator('[data-action="begin-3d"]:visible').first().click();
   if(study)await loadStudy();
-  else{
+  else if(example){
+   await p.click('[data-action="world-group"][data-val="examples"]');
+   await p.click('[data-action="choose-world"][data-val="'+example+'"]');
+   await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.light.realm);
+  }else{
    await p.click('[data-action="choose-world"][data-val="orchard"]');
    await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);
   }
   await ready();
   await p.waitForFunction(()=>document.querySelector('#preview-backend')?.dataset.state!=='starting');
   const readyMs=Date.now()-startTime;
-  if(enhanced){
+  if(enhanced&&!example){
    await p.click('[data-action="finder-pane"][data-val="light"]');
    await p.click('[data-action="light-style"][data-val="studio"]');
    await p.click('[data-action="finder-pane"][data-val="stage"]');
@@ -213,7 +219,8 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
   const info=await start(),result={tag,info,trials:[]};
   report.runs.push(result);
   console.log(info);
-  assert.equal(info.actors,study?3:1);
+  assert.equal(info.actors,study?3:example==='void-crossing'?6:example?4:1);
+  if(example==='ember-ridge')assert(info.members===81&&info.drawn?.visible>0,'Expected the ridge formation');
   if(crowd)assert.ok(info.drawn?.visible>0&&info.members===count,'Missing rendered crowd');
   if(cpu)assert.equal(info.backend,'cpu');
   if(benchmark&&tag===version){
@@ -232,7 +239,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  }
  const folder=path.join(root,'dist','proof',version);
  fs.mkdirSync(folder,{recursive:true});
- const name='navigation'+(study?'-study':'')+(cpu?'-cpu':'')+(large?'-large':'')+(enhanced?'-studio':'')+(crowd?'-crowd'+count:'')+(billow?'-billow':'')+'.json';
+ const name='navigation'+(study?'-study':example?'-'+example:'')+(cpu?'-cpu':'')+(large?'-large':'')+(enhanced?'-studio':'')+(crowd?'-crowd'+count:'')+(billow?'-billow':'')+'.json';
  fs.writeFileSync(path.join(folder,name),JSON.stringify(report,null,2)+'\n');
 });
 function summary(row){

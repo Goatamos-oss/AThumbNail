@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.4.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -11,14 +11,28 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 ## 开始制作
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
-2. 新建时选「2D 画布」或「3D 布景」。两边都有 **找功能**，按 Ctrl+K 搜「换天」「半砖」「动作」「字体」「蒙版」「对焦」「导入光影」「显卡加速」即可打开。
+2. 新建时选「2D 画布」或「3D 布景」。两边都有 **全局搜索**。按 Ctrl+K 搜「受击变红」「死亡倒地」「音波」「半砖」或模板编号，切换分类可以只看功能、已添加的对象或素材。支持英文 ID、拼音和模糊搜索。
 3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「选模板 → 封面参考库」里找到。扩展索引有 2,814 条。先选好背景时，点「保留背景」套用构图。只想增加人物和元素时，选「叠加前景」。原图仅作对照，点「原封面」可拖动分隔线比较。
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。
 5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个角色动作和 91 个生物条目（Vanilla 26.2 / 26.3）。支持玩家名查询、皮肤 PNG、镜像、双手道具、披风、鞘翅、盔甲和纹饰。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
-6. 「素材库」支持 2D 和 3D 分类、拼音和模糊搜索。可以同时试写 24 种像素字，或加名牌、生命值、站脚平台与箭头。选平台可按格改长宽，拖动站脚点移动人物，按住 Shift 对齐格子中心。主光、阴影、泛光和粒子在「光影效果」中单独调整。部分效果可以跟随一只手或两个物件的中点。「进阶设置」提供钢笔蒙版、镂空与羽化。
+6. 「素材库」支持 2D 和 3D 分类、拼音和模糊搜索。可以同时试写 24 种像素字，或加名牌、生命值、站脚平台与箭头。选平台可按格改长宽，拖动站脚点移动人物，按住 Shift 对齐格子中心。主光、阴影、泛光可在「光影效果」中单独调整。「原版粒子」可以在 2D 和 3D 中直接选帧、设轨迹和绑定目标。部分效果可以跟随一只手或两个物件的中点。「进阶设置」提供钢笔蒙版、镂空与羽化。
 7. 在「我的方案」中保存可编辑版本，拖动分隔线比较，勾选多张可导出 ZIP。Ctrl+S 另存 `.athumb` 工程。导出封面支持 720p 到 4K 的 PNG、JPG、WebP，后两种可以限制每张的文件大小。也可以单独导出背景，或把人物、人群、元素保存成透明 PNG。
 
 [查看 3D 布景](docs/guide/scene.png) · [人群布阵](docs/guide/crowd.png) · [动作编排](docs/guide/pose.png) · [生物动作](docs/guide/mob.png) · [像素字体](docs/guide/vault.png)
+
+### 下界和末地怎么拍
+
+- 从「新建工程 → 3D 布景 → 维度示例」打开末地的虚空长桥或下界的熔岩山脊。两组示例可直接移动镜头、编辑对象，无需自己的 ZIP。在已有工程按 Ctrl+K 搜「维度示例地形」可单独取用地形。
+- 只想换气氛，在 3D 视口下方选「维度 → 下界」或「末地」。选择末地时可以调天空亮度，支持末地闪光纹理的版本还可以把闪光移到画面中。在右侧「天空」选下界群系，调雾、角色染色和方块反光。开启「同步角色受光」和「环境受光」，队伍与大型生物会根据所在位置分别采样。选回「自动」跟随存档。
+- 想用存档里真实的下界或末地建筑，在含有多个维度的 ZIP 中切换「摄像机 → 存档维度」。回到画布后可「重新取景」。保留源 ZIP，方便以后换镜头或调整环境。
+
+[用同一镜头比较三种天空和生物受光](docs/LOOKS.md#三个维度的天空与受光)
+
+### 抓住一个瞬间
+
+- 选中玩家，按 Ctrl+K 搜「死亡倒地」。点播放，再点一次定格。第 2～3 帧适合表现刚刚失去平衡的瞬间。关闭「盔甲同步泛红」可以保留装备颜色。单独的「受击变红」有 10 个衰减帧。
+- 选中监守者，点「添加音波攻击」。在「发射位置与目标」选择另一个角色，再到「动画与定格」选一帧。可以单独指定 16 张音波纹理中的一张。「原版着色」按粒子类型和帧数上色，也可选「自定义渐变」或「贴图原色」。
+- 预览只用于挑选画面。工程记录定格参数，导出静态图。粒子按本机 Java 版本读取，部分轨迹和复合发射器由编辑器近似模拟。详见 [0.6.7 说明](docs/releases/0.6.7.md)。
 
 ### 一张多人封面怎么做
 
@@ -63,13 +77,15 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 
 **取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。镜头灵敏度、移动速度和滚轮速度都能调。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。在画面下方选择移动预览的清晰度。自动模式会按这台电脑的实际绘制速度调整，也可以锁定完整、1/2 或 1/4。
 
+**布景与输出**　右上角「渲染设置」分为「实时预览」和「摄像机输出」。预览默认均衡，只在本机生效。输出使用工程内的参数。右侧「场景对象」可以分别切换编辑器与输出可见性、分组、锁定或隔离对象。按 F 定位选中对象。常显对象仍受墙体遮挡，预览会为此保留所需的地形。
+
 **显卡加速**　默认开启自动选择。第一次打开世界时，可以先用 CPU 取景。看到「GPU 加速」后再转动镜头，显卡会在支持的场景中一起绘制地形、角色和人群。遇到不兼容、资源超限或显卡中断，会回到 CPU。想手动关闭时按 Ctrl+K，搜「显卡加速」并选「仅 CPU」。移动中的光照、景深、材质细节和阴影采用近似效果。使用局部点光、角色蒙版或消散效果时，可能切换到兼容预览。停下后恢复完整预览，PNG 和工程使用精绘结果。
 
 **对焦**　点实时画面上方的「对焦」，点角色跟焦，或点方块锁定空间位置。「取景 → 景深」可以调虚化强度，也可以手动输入距离。默认保持全清晰，光影包明确启用景深时可跟随包内设置。2D 前景文字保持清晰。
 
 **导入光影**　点「光影 → 导入光影」，可试用本地光影 ZIP、同名 `.zip.txt` 中支持的设置或独立的三维 `.cube` 调色表。左右拖动对照，调节强度后应用。ZIP 的效果由编辑器近似渲染，无法运行完整的 Iris 或 OptiFine 管线。见[图解与限制](docs/LOOKS.md)。
 
-**站位与遮挡**　布景会保留角色与方块的空间关系。手工添加的方块可以在「方块形状」里选整块、下半砖或上半砖。启用邻格放置后可点已有方块的表面继续搭建。再选人物点击顶面，拖动方块时人物会跟随。悬空物体的地面投影在视野外时，可以直接拖物体。在 2D 画布里手动移动或缩放已定位的角色会解除站位，其他角色可继续跟随机位。
+**站位与遮挡**　布景会保留角色与方块的空间关系。手工添加的方块可以在「方块形状」里选整块、下半砖或上半砖。启用邻格放置后可点已有方块的表面继续搭建。再选人物点击顶面，拖动方块时人物会跟随。悬空物体的地面投影在视野外时，可以直接拖物体。回到 2D 画布后，选中已定位的角色按 G，可选择「贴地」「等距平移」或「升降」来调整 3D 站位。
 
 多人模板会先显示可编辑预览，随后在后台精绘。人物可以单独编辑，导出封面时使用完整画质，进度窗口内可以停止导出。
 
@@ -115,6 +131,8 @@ npm run test:site
 - `editor/references.js` 记录样本，`templates.js`、`staging.js` 和 `night.js` 设置场景。
 - `editor/rig.js`、`held.js`、`mobs.js`、`mob-models.js`、`lighting.js` 和 `compose.js` 处理人物、道具、阴影与图层。
 - `editor/model-pack.js`、`mod-import.js` 和 `model-controls.js` 解析本地模型并管理模板匹配。
+- `editor/search-base.js` 和 `search-catalog.js` 管理离线搜索。`particle-catalog.js`、`particles.js` 和 `particle-stage.js` 共用材质帧索引和发射参数。
+- `editor/scene-tree.js`、`scene-visibility.js` 和 `render-settings.js` 控制布景与输出。
 - `editor/workspace.js`、`scene-stage.js`、`finder-stage.js` 处理 3D 站位、镜头投影与逐像素遮挡。
 - `editor/pose-studio.js`、`pose-viewport.js`、`mob-studio.js` 和 `mob-rig.js` 实现角色与生物的动作编排。`advanced.js` 和 `pen.js` 提供钢笔蒙版。
 - `editor/workshop-data.js`、`workshop-use.js` 和 `workshop-ui.js` 负责工坊数据验证与套用。
