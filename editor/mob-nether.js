@@ -27,7 +27,7 @@ C.mobAssemblers.push(r=>{
   const neck=chain(5,24,1);chain(12,-36,-1);
   const skull=head([0,0,11],[roar?-12:19,0,0],neck);
   put(skull,[0,0,2],[16,16,16],112,30);
-  if(eyes)put(skull,[0,0,2],[16,16,16],112,30,{image:eyes,pad:.08,luminous:90});
+  if(eyes&&r.a.eyeLight>0)put(skull,[0,0,2],[16,16,16],112,30,{image:eyes,pad:.08,luminous:r.a.eyeLight});
   put(skull,[0,-1.5,16],[12,5,16],176,44);
   put(node('jaw',[0,-4,8],[roar?29+wave*13:6,0,0],skull),[0,-2,8],[12,4,16],176,65);
   for(const x of sides){

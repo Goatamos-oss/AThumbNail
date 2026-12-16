@@ -88,22 +88,27 @@ function build(){
  };
  for(const [x,z,h] of [[49,72,7],[53,80,6],[78,76,7],[35,77,6],[45,84,7],[75,84,6],[93,72,7],[80,51,6],[45,51,8],[57,46,6],[97,94,7],[43,48,7],[39,55,7],[68,79,6],[58,77,7]])tree(x,z,h);
  for(let x=8;x<120;x+=8)tree(x,106+x%5,5+x%4);
+ return encode({blocks});
+}
+// Small deterministic region fixtures for the preview and render tests.
+function encode({blocks,name='Block Study',position=[64,66.1,57],pitch=18,nether=false,end=false,ground='grass_block'}){
  const now=new Date(2025,0,1);
  const str=s=>[s.length>>8,s.length&255,...Buffer.from(s)];
  const num=(n,k)=>{const b=Buffer.alloc(k);if(k===4)b.writeFloatBE(n);else b.writeDoubleBE(n);return b};
  const integer=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
  const start=[10,0,0];
  const level=gzipSync(Uint8Array.from([...start,10,...str('Data'),
-  8,...str('LevelName'),...str('Block Study'),10,...str('Player'),
-  9,...str('Pos'),6,...integer(3),...num(64,8),...num(66.1,8),...num(57,8),
-  9,...str('Rotation'),5,...integer(2),...num(0,4),...num(18,4),0,0,0]),{mtime:0});
+  8,...str('LevelName'),...str(name),10,...str('Player'),
+  ...(nether||end?[8,...str('Dimension'),...str(end?'minecraft:the_end':'minecraft:the_nether')]:[]),
+  9,...str('Pos'),6,...integer(3),...position.flatMap(v=>Array.from(num(v,8))),
+  9,...str('Rotation'),5,...integer(2),...num(0,4),...num(pitch,4),0,0,0]),{mtime:0});
  const header=Buffer.alloc(8192),chunks=[header];
  let offset=2;
  for(let z=0;z<8;z++)for(let x=0;x<8;x++){
   const palette=new Map(),ids=[];
   for(let j=0;j<4096;j++){
    const u=(j&15)+16*x,v=(j>>4&15)+16*z,y=j>>8;
-   const name=blocks.get(u+128*(v+y*128))||(y?'air':'grass_block');
+   const name=blocks.get(u+128*(v+y*128))||(y?'air':ground);
    if(!palette.has(name))palette.set(name,palette.size);
    ids.push(palette.get(name));
   }
@@ -135,9 +140,11 @@ function build(){
   const chunk=Buffer.alloc(n*4096);chunk.writeUInt32BE(compressed.length+1);chunk[4]=2;
   chunk.set(compressed,5);chunks.push(chunk);offset+=n;
  }
- return zipSync({'Block-Study/level.dat':level,'Block-Study/region/r.0.0.mca':Buffer.concat(chunks)},{level:6,mtime:now});
+ const root=name.replaceAll(' ','-')+'/';
+ return zipSync({[root+'level.dat']:level,[root+(end?'DIM1/':nether?'DIM-1/':'')+'region/r.0.0.mca']:Buffer.concat(chunks)},{level:6,mtime:now});
 }
 module.exports=build;
+module.exports.encode=encode;
 if(require.main===module){
  const dir=path.resolve(__dirname,'../dist');
  fs.mkdirSync(dir,{recursive:true});

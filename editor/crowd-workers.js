@@ -4,7 +4,19 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-function rasterWorker(){
+// Use exactly the same colour math in parallel strips and final output.
+// Ground bounce falls off from boots to helmet before atmospheric fog.
+function shadePixel(dst,m,src,o,f,R,G,B,heat,altitude){
+ if(heat){
+  const glow=heat*Math.max(.18,Math.min(1,1-.82*altitude));
+  R+=(src[o]*.54+78.3)*glow*(1-src[o]/255);
+  G+=(src[o+1]*.21+23.2)*glow*(1-src[o+1]/255);
+  B+=(src[o+2]*.05+4.8)*glow*(1-src[o+2]/255);
+ }
+ dst[m]=src[o]*f+R;dst[m+1]=src[o+1]*f+G;dst[m+2]=src[o+2]*f+B;dst[m+3]=255;
+}
+C.shadeMember=shadePixel;
+function rasterWorker(shade){
  'use strict';
  const cache=new Map();
  self.onmessage=({data:m})=>{
@@ -24,7 +36,7 @@ function rasterWorker(){
    const y0=a[o+2],y1=a[o+3],x=a[o+4],y=a[o+5];
    const ia=a[o+6],ib=a[o+7],id=a[o+8],ie=a[o+9];
    const rx=a[o+10],ry=a[o+11],rz=a[o+12],base=a[o+13];
-   const f=a[o+14],R=a[o+15],G=a[o+16],B=a[o+17],member=a[o+19];
+   const f=a[o+14],R=a[o+15],G=a[o+16],B=a[o+17],member=a[o+19],heat=a[o+20],unit=a[o+21];
    const {w:fw,h:fh,feet:[fx,fy],surface,alpha:src}=tiles[a[o+18]];
    // Restart at the global left edge, as in the single-threaded sampler.
    // Keep the same subpixel phase at strip boundaries.
@@ -39,7 +51,7 @@ function rasterWorker(){
      const depth=base+(u-fx)*rx+(v-fy)*ry-surface[index]*rz;
      if(!(depth>0)||z[n]&&z[n]<=depth)continue;
      const dst=n*4;
-     dest[dst]=src[t]*f+R;dest[dst+1]=src[t+1]*f+G;dest[dst+2]=src[t+2]*f+B;dest[dst+3]=255;
+     shade(dest,dst,src,t,f,R,G,B,heat,(fy-v)*unit);
      z[n]=depth;pick[n]=member;
     }
    }
@@ -58,7 +70,7 @@ C.teamLanes=()=>{
   lanes.length=0;
  }
  function lane(){
-  const url=URL.createObjectURL(new Blob(['(',rasterWorker.toString(),')()'],{type:'text/javascript'}));
+  const url=URL.createObjectURL(new Blob(['(',rasterWorker.toString(),')(',shadePixel.toString(),')'],{type:'text/javascript'}));
   let worker;
   try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
   const l={worker,ids:new Set(),buffer:null,resolve:null};
@@ -108,7 +120,7 @@ C.resolveTeamStrips=(strips,rgba,terrain,occupied,pick,seen)=>{
    for(let n=j*w+lo,end=j*w+hi;n<end;n++,t++){
     const d=depth[t];
     if(!d)continue;
-    const ground=terrain[n];
+    const ground=terrain?terrain[n]:0;
     if(ground>0&&ground+Math.max(.013,.001*d)<d)continue;
     dst[n]=src[t];z[n]=d;owner[n]=255;
     if(pick)pick[n]=member[t];

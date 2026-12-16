@@ -80,8 +80,6 @@ function frameInfo(data,focus){
 }
 function environment(d){
  if(d.scene)return {default:{...d.scene.light,name:'原场景'}};
- if(d.data.place?.dim==='minecraft:the_nether')return {nether:{name:'下界',cloud:false,noDisc:true,sky:[65,12,18],air:[161,44,22],light:[1.22,.82,.69],sun:[.6,.36,-.72],haze:.98,base:.7}};
- if(d.data.place?.dim==='minecraft:the_end')return {end:{name:'末地',cloud:false,noDisc:true,night:true,sky:[19,8,30],air:[69,44,89],light:[1,.8,1.1],sun:[-.3,.69,.67],haze:.48,base:.55}};
  return {};
 }
 function preset(d){
@@ -94,11 +92,12 @@ function preset(d){
 function sceneLight(d,live=false,cam=camera(d.opt,d)){
  const {azimuth,altitude,fog,power,shadows}=d.tune;
  const x=azimuth*deg,h=altitude*deg,cos=Math.cos(h);
- const cycle=d.tune.time==null?null:C.timeLight(d.tune.time);
+ const outdoor=C.environmentRealm(d)==='overworld';
+ const cycle=!outdoor||d.tune.time==null?null:C.timeLight(d.tune.time);
  // A manually moved light or a framed sun should remain visible even
  // when the automatic orbit is just crossing the horizon.
  if(cycle&&(cycle.altitude!==altitude||cycle.azimuth!==azimuth))cycle.directFade=1;
- return C.renderLight(d,C.terrainFinish(d,{...d.lights[d.weather],...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
+ return C.renderLight(d,C.terrainFinish(d,{...(outdoor?d.lights[d.weather]:{light:[1,1,1],base:.57}),...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
   shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true}),live,cam);
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
@@ -160,7 +159,7 @@ function lightGuide(d,cam){
  marker.style.top=(50+dy*scale/7.2)+'%';
  marker.style.setProperty('--bearing',Math.atan2(dy,dx)+'rad');
  readout.hidden=false;
- readout.textContent=(d.lights[d.weather].night?'月光':'主光')+' · 方位 '+azimuth.toFixed(1)+'°　高度 '+altitude.toFixed(1)+'°'+
+ readout.textContent=(C.environmentRealm(d)==='overworld'&&d.lights[d.weather].night?'月光':'主光')+' · 方位 '+azimuth.toFixed(1)+'°　高度 '+altitude.toFixed(1)+'°'+
   (depth<=.08?'　镜头后方':outside?'　画外':'');
 }
 function updateMap(){
@@ -267,6 +266,10 @@ function showControls(){
   if(d.pane==='sky')C.skyPanel(d,maker,()=>{showControls();d.render();lightRefresh(d)});
   if(d.pane==='light')updateMap();
   lightRefresh(d);d.history?.flush();
+ },(key,value)=>{
+  if(d.loading)return;
+  d.history?.flush();d.sky[key]=value;showControls();d.render();lightRefresh(d);d.history?.flush();
+  $(key==='realm'?'realm-select':'nether-type')?.focus({preventScroll:true});
  });
  for(const el of $('shots').querySelectorAll('button'))el.setAttribute('aria-pressed',String(+el.dataset.val===d.selected));
  updateMap();
@@ -474,10 +477,13 @@ function showFinder(d,restore=null){
  C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
  d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
  const title=d.scene?C.sceneById[d.id].name:d.data.title;
+ const regions=p?d.source.locations.filter(loc=>loc.regionDim):[];
+ const dimensions=Object.fromEntries(regions.map(loc=>[loc.regionDim,C.dimensionName(loc.regionDim)]));
+ const sourcePicker=regions.length>1?`<label class="world-source">存档维度<select id="world-dimension" aria-label="存档维度" title="读取这个维度实际保存的区块">${A.option(dimensions,p.dim)}</select></label>`:'';
  const locations=p?Object.fromEntries(d.source.locations.map(loc=>[loc.key,loc.name])):{};
  if(p?.kind==='manual')locations.manual='手动定位';
  const coordinates=p?
-  `<div class="locate-source"><select id="world-place" aria-label="定位来源">${A.option(locations,p.key)}</select>
+  sourcePicker+`<div class="locate-source"><select id="world-place" aria-label="定位来源">${A.option(locations,p.key)}</select>
   <select id="world-radius" aria-label="读取区块范围">${A.option({4:'8 × 8 区块',6:'12 × 12 区块',8:'16 × 16 区块'},d.data.radius)}</select></div>
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
@@ -516,6 +522,11 @@ function showFinder(d,restore=null){
  $('map').onclick=pickInMap;
  $('retry-blocks').onclick=()=>updateModelDetail(d,true).catch(A.warn);
  if(p){
+  if($('world-dimension'))$('world-dimension').onchange=e=>{
+   const region=regions.find(loc=>loc.regionDim===e.target.value);
+   if(!region||d.loading)return;
+   $('world-place').value=region.key;relocate('place').catch(A.warn);
+  };
   $('world-place').onchange=()=>relocate('place').catch(A.warn);
   $('world-radius').onchange=()=>relocate('radius').catch(A.warn);
  }
@@ -601,6 +612,7 @@ async function relocate(mode){
  const report=message=>{if(d===finder)$('find-status').textContent=message};
  const lock=value=>{
   d.loading=value;
+  if($('world-dimension'))$('world-dimension').disabled=value;
   $('accept-view').disabled=$('save-view').disabled=$('world-place').disabled=$('world-radius').disabled=value;
  };
  try{
@@ -630,12 +642,13 @@ async function relocate(mode){
     const main=frameInfo(data,data.focus)[0];
     view.cameraRig={...view.cameraRig,main:{opt:main,focus:C.newFocus(),origin:data.origin,dim:C.sceneDimension(data),selected:0,extend:d.extend},active:'',editing:''};
    }
-   if(place.dim!==previous.dim){delete view.weather;delete view.tune}
+   if(place.dim!==previous.dim){delete view.weather;delete view.tune;view.sky.realm='auto'}
   }
   showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
  }catch(e){
   if(d===finder){
-   lock(false);$('world-place').value=previous.key;$('world-radius').value=before.radius;
+   lock(false);if($('world-dimension'))$('world-dimension').value=previous.dim;
+   $('world-place').value=previous.key;$('world-radius').value=before.radius;
    report(describe(d));updateModelDetail(d).catch(A.warn);throw e;
   }
  }
@@ -884,7 +897,7 @@ A.viewActions={
  },
  'light-default':()=>{
   const d=finder;if(!d)return;
-  const time=d.tune.time;d.tune=preset(d);if(time!=null)C.setTime(d,time);
+  const time=d.tune.time;if(C.environmentRealm(d)!=='overworld')d.sky.realmFog=85;d.tune=preset(d);if(time!=null)C.setTime(d,time);
   C.applyLightStyle(d,d.style==='legacy'?'studio':d.style);showControls();preview().catch(A.warn);photos().catch(A.warn);
  },
  weather:key=>{

@@ -636,7 +636,7 @@ A.objectPanel=()=>{
      else prop+=select('护目镜','o.goggles',{raised:'抬起',lowered:'放下'});
     }
    }
-   if(d.id==='mob-phantom')prop+=slide('眼睛发光 (%)','o.eyeLight',0,180);
+   if(Object.hasOwn(C.eyeLayers,d.id))prop+=slide('眼睛发光 (%)','o.eyeLight',0,180);
    prop+=select('生物状态','o.mobState',C.mobStates(d.id));
    if(d.mobState!=='idle')prop+=slide(d.mobState==='flash'?'闪白强度 (%)':'受伤泛红 (%)','o.mobTint',0,100);
    const moves=C.mobMoves(d.id);

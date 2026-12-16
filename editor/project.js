@@ -133,10 +133,19 @@ function validate(s){
    worldCoords.add(k.origin);worldCoords.add(k.focus?.at);
   }
  }
+ // Light samples are bounded by an exact grid or cast size. Exempt only
+ // those validated numeric payloads from the short text-field limit.
+ const grids=new Set();
+ if(Array.isArray(view?.stage))for(const p of view.stage)if(p?.grid!=null){
+  check(C.validLightGrid(p.grid),'局部受光数据无效');
+  grids.add(p.grid);worldCoords.add(p.grid.at);
+ }
+ if(view?.teamLight!=null)check(C.validTeamLight(view),'人群受光数据无效');
  function guard(obj,depth=0){
   check(depth<=9);
   for(const [k,v] of Object.entries(obj)){
    check(!['__proto__','prototype','constructor'].includes(k));
+   if(typeof v==='string'&&(obj===view?.teamLight||k==='values'&&grids.has(obj)))continue;
    if(typeof v==='string')check(v.length<=260&&!v.includes('<')&&!v.includes('>'),'字段过长或包含不支持的符号');
    else if(typeof v==='number')check(worldCoords.has(obj)?range(v,-6e7,6e7):range(v,-100000,100000));
    else if(v&&typeof v==='object')guard(v,depth+1);
@@ -284,7 +293,7 @@ function validate(s){
      if(l.riderArmor!=null)check(l.riderArmor==='none'||Object.hasOwn(C.armors,l.riderArmor));
      limits(l,{riderScale:[35,100]});
     }
-    if(l.id==='mob-phantom')limits(l,{eyeLight:[0,180]});
+    if(Object.hasOwn(C.eyeLayers,l.id))limits(l,{eyeLight:[0,180]});
     limits(l,{mobYaw:[0,360],mobPitch:[-75,75],headTurn:[-95,95],headNod:[-65,65],phase:[0,100],mobTint:[0,100],exposure:[20,200],depthBlur:[0,16],softShadow:[0,100]});
     limits(l,{mobGlow:[0,200],mobLight:[0,160],...Object.fromEntries(Object.entries(C.mobFields).map(([k,[,min,max]])=>[k,[min,max]]))});
     if(l.mobCast!=null)check(typeof l.mobCast==='boolean');

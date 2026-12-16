@@ -27,8 +27,11 @@ uniform ivec3 bounds;
 uniform vec3 eye, sun, air, sky, tint, bounce, torch;
 uniform vec4 camera, lens, grading, direct, water, glow;
 uniform vec4 climate, cloudBank, disc, skyOffset;
+uniform vec4 endDome;
 uniform vec3 weatherOrigin;
-uniform vec2 horizon, pixel, hotspot;
+uniform float blockBounce;
+uniform vec4 horizon; // ground Y and material, fog start, ambient minimum
+uniform vec2 pixel, hotspot;
 uniform ivec3 special;
 uniform int celestial, rainTile, waterTile, cloudStyle, ceiling;
 uniform bool vanilla, night, indirect, cloudMap, flow, snow;
@@ -174,8 +177,34 @@ vec3 cloudVolume(vec3 dir,float d,float start,float end,float radius,float dp,ve
  col*=mix(vec3(.26,.34,.49),vec3(1.),skyOffset.w);
  return mix(rgb,mix(col,air,sat(.025+scale*1.11)),fade);
 }
+vec3 voidSky(vec3 dir,vec3 rgb){
+ if(endDome.x>=0.){
+  vec3 a=abs(dir);
+  float m=max(a.x,max(a.y,a.z));
+  vec2 face=a.y==m?vec2(dir.x,dir.y>0.?-dir.z:dir.z):
+   a.z==m?vec2(dir.x,dir.z>0.?dir.y:-dir.y):vec2(dir.x>0.?dir.y:-dir.y,dir.z);
+  vec4 tex=pixelAt(meta(int(endDome.x)),fract(8.*face/m));
+  rgb=mix(rgb,tex.rgb*(40./255.),tex.a/255.);
+ }
+ rgb*=endDome.y;
+ float dp=dot(dir,sun);
+ if(dp>0.&&endDome.w>0.&&endDome.z>=0.){
+  float r=max(.000001,length(sun.xz));
+  vec2 uv=vec2(dot(dir.xz,vec2(sun.z,-sun.x))/r,sun.y*dot(dir.xz,sun.xz)/r-dir.y*r)/(1.55*dp)+.5;
+  if(all(greaterThanEqual(uv,vec2(0)))&&all(lessThan(uv,vec2(1)))){
+   vec4 flash=pixelAt(meta(int(endDome.z)),uv);
+   rgb+=flash.rgb*flash.a/255.*endDome.w;
+  }
+ }
+ return rgb;
+}
 vec3 atmosphere(vec3 dir){
  float d=length(dir),e=dir.y/d,rain=climate.w;
+ if(horizon.w>0.){
+  float back=max(0.,dot(dir.xz,sun.xz)/d);
+  vec3 base=mix(sky,air,pow(1.-.91*abs(e),1.52)*(1.+back*back*.42));
+  return endDome.y>=0.?voidSky(dir,base):base;
+ }
  vec3 rgb=mix(sky,air,pow(1.-sat(dir.y*2.91+.14),1.7));
  if(night&&e>.01&&disc.y>0.){
   float star=hash3(ivec3(floor(dir/d*329.)));
@@ -307,7 +336,7 @@ float beam(ivec3 q){
 }
 vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,bool plant){
  vec4 mat=meta(id*3+2);
- bool emissive=mat.a>0.;
+ bool emissive=mat.a>0.&&mat.a!=3.;
  float u=axis==0?rel.z:rel.x,v=axis==1?rel.z:rel.y;
  ivec3 normal=ivec3(0);if(!plant)normal[axis]=-stepDir[axis];
  ivec3 front=q+normal;
@@ -332,21 +361,22 @@ vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,
    skyLight=max(skyLight,float(back&15)/15.);
    local=max(local,float(back>>4)/15.);
   }
-  float daylight=(.065+.935*skyLight/(4.-3.*skyLight))*grading.w;
+  float daylight=max(horizon.w,(.065+.935*skyLight/(4.-3.*skyLight))*grading.w);
   float warmth=local*local*.95;
   lamp=warmth>daylight&&!emissive;
   factor=value*(.38+.62*ao)*(emissive?1.:max(daylight,warmth));
  }
  float haze=grading.z;
  float extra=horizon.y>0.?max(0.,t-water.z)*.019:0.;
- float fog=clamp((1.-exp(-max(0.,t-7.)*haze*.0085-extra))*(emissive?.34:1.),0.,horizon.y>0.?1.:.87);
+ float fog=clamp((1.-exp(-max(0.,t-horizon.z)*haze*.0085-extra))*(emissive?.34:1.),0.,horizon.y>0.?1.:.87);
  if(fadeWidth>0.&&haze>0.&&t>12.&&inside(q)){
   float f=sat((float(texelFetch(columns,q.xz,0).a)-1.)/fadeWidth);
   fog+=(1.-fog)*(1.-f*f*(3.-2.*f))*sat((t-12.)/17.)*sat(haze*4.);
  }
  vec3 base=tex.a<0.?mat.rgb:tex.rgb;
  vec3 rgb=mix(base*factor*(emissive?vec3(1.):lamp?vec3(1.,.94,.84):tint),air,fog);
- if(indirect&&!emissive)rgb+=base*grading.y*ao*fall*(1.-fog)*(bounce*(1.-(1.-skyLight)*.61)-tint);
+ if(mat.a==3.)rgb+=.68*sat((base.r-89.)/141.)*(1.-fog)*blockBounce*(vec3(.64,.68,0.)*base+vec3(72.,21.,4.));
+ if(indirect&&!emissive)rgb+=base*grading.y*ao*fall*(1.-fog)*(bounce*(1.-(1.-max(horizon.w,skyLight))*.61)-tint);
  if(valid&&!emissive&&!vanilla)rgb+=base*local*local*.98*ao*(1.-fog)*(1.-.45*diffuse*(1.-shadow))*torch;
  return rgb;
 }

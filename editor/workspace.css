@@ -270,3 +270,34 @@ button.find-tool:hover{background:#2d3e57;border-color:#687da0}
 #tool-list .tool-hands small{padding:2px 7px;color:#b9dbf8;border-radius:5px;background:#1a2331}
 #tool-list .tool-hands small:hover{color:white;background:#395d8f}
 @media(max-width:560px){#tool-list [role=option]:hover .tool-hands{display:none}}
+#weather .realm-choice,#weather .realm-night{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px}
+#weather .realm-choice{flex:none;color:var(--muted)}
+#weather :is(.realm-choice,.realm-night)>*{white-space:nowrap;flex-shrink:0}
+#weather :is(.realm-choice,.realm-night) select{width:auto;flex-shrink:1}
+#weather .realm-night{flex:1;justify-content:space-between;min-height:32px;padding:0 2px 0 8px;border-radius:6px;background:linear-gradient(90deg,#421b20,#702b1b 47%,#36181d);color:#ffdcc6;border:1px solid #8c483e}
+#weather .realm-night.end{background:linear-gradient(90deg,#22182f,#523157,#251d3a);color:#edd1ff;border-color:#634376}
+#weather .realm-night.nether:is([data-biome=valley],[data-biome=warped]){background:linear-gradient(90deg,#163536,#1b5e60,#142c39);color:#acf5e9;border-color:#2a7378}
+#weather .realm-night.nether[data-biome=basalt]{background:#453c3e;border-color:#6d5e60;color:#f5e6e1}
+#weather .realm-night.nether[data-biome=crimson]{background:#541225;border-color:#9d3a5d;color:#ffddd4}
+#weather .realm-night small{font-size:11px;opacity:.84}
+#weather :is(.realm-choice,.realm-night) :is(button,select){min-height:26px;height:29px;min-width:0;padding:3px 5px;font-size:12px}
+#weather .realm-night :is(button,select){color:inherit;border-color:transparent;background:#0002}
+#weather .realm-night :is(button,select):hover{background:#fff2}
+#weather .realm-night option{background:#211d27;color:#eee}
+
+@container clock (max-width:740px){
+ #weather .realm-choice span{display:none}
+ #weather .realm-choice select{max-width:96px}
+ .time-presets button{padding:4px}
+}
+@container clock (max-width:620px){
+ .time-presets button:not([data-val=default]){display:none}
+ #weather .realm-night small{display:none}
+}
+@container clock (max-width:450px){
+ #weather .realm-choice select{max-width:86px}
+ .time-presets{display:none}
+ #weather .realm-night{padding-left:2px}
+}
+.world-source{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:var(--muted)}
+.world-source select{flex:1;min-width:0}

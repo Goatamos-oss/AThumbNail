@@ -60,9 +60,11 @@ C.mobMoves=id=>{
  return C.mobPoses;
 };
 C.mobStates=id=>id==='cave-mob'?{idle:'正常',hurt:'受伤',flash:'爆炸前闪白'}:{idle:'正常',hurt:'受伤'};
+C.eyeLayers={'mob-enderman':80,'mob-ender-dragon':90,'mob-spider':80,'mob-breeze':80,'mob-phantom':90};
 C.flightDefaults={
+ ...Object.fromEntries(Object.entries(C.eyeLayers).map(([id,eyeLight])=>[id,{eyeLight}])),
  'mob-happy-ghast':{harness:'blue',goggles:'lowered',riders:0,riderSkin:'steve',riderArmor:'diamond',riderScale:58,mobPitch:2,mobYaw:346},
- 'mob-phantom':{eyeLight:90,mobPose:'stride',phase:53,mobPitch:7,mobYaw:8}
+ 'mob-phantom':{eyeLight:C.eyeLayers['mob-phantom'],mobPose:'stride',phase:53,mobPitch:7,mobYaw:8}
 };
 C.mobDefaults={...Object.fromEntries(Object.entries(C.mobFields).map(([k,v])=>[k,v[3]])),mobGlow:0,mobLight:100,mobCast:true,gazeTarget:'',mobLook:'classic',mobState:'idle',mobTint:58,mobYaw:26,mobPitch:9,headTurn:0,headNod:0,mobPose:'idle',phase:18,exposure:101,depthBlur:0,softShadow:0};
 C.mobActor=d=>{
@@ -197,7 +199,7 @@ C.mobGeometry=(a,view,part,emitBox,passengers,anchors={},probe)=>{
    // The open area below the eyes is filled by the separate jaw layer.
    cube(head,roar?[0,1.7,0]:center,size,0,16,{pad:.016});
    const eyes=C.tex('entity/enderman/enderman_eyes');
-   if(eyes)box(head,center,size,eyes,0,0,{pad:.035});
+   if(eyes&&a.eyeLight>0)box(head,center,size,eyes,0,0,{pad:.035,luminous:a.eyeLight});
   }else if(id==='mob-zombie')cube(head,center,size,32,0,{pad:.4});
   cube(root,[0,len+6,0],[8,12,4],tall?32:16,16);
   for(const x of [-1,1]){

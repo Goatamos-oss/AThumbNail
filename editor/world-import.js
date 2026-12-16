@@ -578,7 +578,7 @@ async function worldLocations(files,prefix,available,signal){
  }
  records.sort((a,b)=>Number(b.id===owner)-Number(a.id===owner)||(byDate?(b.file.modified||0)-(a.file.modified||0):0));
  const places=[];
- const add=(name,get)=>places.push({key:String(places.length),name,get});
+ const add=(name,get,regionDim)=>places.push({key:String(places.length),name,get,regionDim});
  if(player)add('单人玩家',async()=>player);
  const seen=new Set(player&&owner?[owner]:[]);
  for(const {id,file} of records){
@@ -591,7 +591,7 @@ async function worldLocations(files,prefix,available,signal){
  const x=vec?.[0]??meta.SpawnX,z=vec?.[2]??meta.SpawnZ,dim=dimension(spawn?.dimension);
  const hasSpawn=inWorld(x)&&inWorld(z)&&available.has(dim);
  if(hasSpawn)add('世界出生点',async()=>({x,z,dim,kind:'spawn'}));
- for(const dim of available.keys())add(C.dimensionName(dim)+' · 已生成区域',async()=>({dim,kind:'region'}));
+ for(const dim of available.keys())add(C.dimensionName(dim)+' · 已生成区域',async()=>({dim,kind:'region'}),dim);
  let notice='',initial;
  for(const place of places){
   const point=await place.get();
@@ -815,9 +815,10 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   const place=spot.kind==='player'&&!playerLoaded?{...spot,kind:'region',notice:'玩家区块无法读取，已显示附近地形'}:{...spot};
   const result=terrain(v,origin,point,{chunks:total,reused,failed,title,radius,place});
   if(playerLoaded||place.kind!=='region'&&result.heights[point[0]+point[1]*span])result.focus=point;
+  C.netherInterior(result);
   return result;
  }
- return {title,regions:piecesFor(start.dim).map(r=>({x:r.x,z:r.z})),locations:places.map(({key,name})=>({key,name})),position,start,x:start.x,z:start.z,sample};
+ return {title,regions:piecesFor(start.dim).map(r=>({x:r.x,z:r.z})),locations:places.map(({key,name,regionDim})=>regionDim?{key,name,regionDim}:{key,name}),position,start,x:start.x,z:start.z,sample};
 };
 // A schematic is a bounded building. Framing a roof block as though it were a
 // landscape feature often places the initial camera on that same roof.
@@ -885,7 +886,72 @@ C.playerView=data=>{
  return {eye:true,at:[p.x-x,p.y+p.eye-y,p.z-z],angle:((-p.yaw%360)+540)%360-180,elevation:p.pitch,
   distance:0,side:0,shiftY:360,f:360/Math.tan(35*Math.PI/180)};
 };
+// A Nether roof is a ceiling, not usually a useful subject. Keep the full
+// volume for flying and lighting, but use open spans for the map and automatic
+// shots. Existing player views and reconnections remain authoritative.
+C.netherInterior=data=>{
+ if(data.place?.dim!=='minecraft:the_nether'||data.place.kind==='player'&&data.place.y>=127)return;
+ const {world:v,origin:[,oy],heights}=data,{width:w,depth:d,height:h,cells}=v,N=w*d;
+ const roof=127-oy;
+ if(roof<4||roof>=h)return;
+ let columns=0,covered=0;
+ for(let i=0;i<N;i++)if(heights[i]){columns++;if(cells[roof*N+i])covered++}
+ // Skyblock maps and open custom worlds can have builds at this altitude.
+ if(!covered||covered<columns*.6)return;
+ const level=new Uint16Array(N),ceiling=new Uint16Array(N),surface=new Uint16Array(N);
+ const preferred=(data.place.y??59)-oy;
+ let best=-Infinity,focus,count=0;
+ for(let col=0;col<N;col++){
+  if(!heights[col])continue;
+  let span=-Infinity,top=-1;
+  for(let y=roof;y>=0;y--){
+   const material=cells[col+y*N];if(!material)continue;
+   const gap=top-y-1;
+   if(gap>=3){
+    const score=Math.min(22,gap)*2-Math.abs(y+2-preferred)*.38;
+    if(score>span){
+     span=score;level[col]=y+1;ceiling[col]=top;surface[col]=material;
+    }
+   }
+   top=y;
+  }
+  if(!level[col])continue;
+  count++;
+  const x=col%w,z=Math.floor(col/w),dist=Math.hypot(x-data.focus[0],z-data.focus[1]);
+  const score=Math.min(12,ceiling[col]-level[col])*.45-dist-Math.max(0,5-(data.edge?.[col]??5));
+  if(score>best){focus=[x,z];best=score}
+ }
+ if(count<4)return;
+ data.interior={ceiling};data.heights=level;data.top=surface;data.focus=focus;
+};
+function interiorView(data,point,style){
+ const {world:v,heights,interior:{ceiling}}=data,{width:w,depth:d,height:h,cells}=v;
+ const [x,z]=point.map(Math.floor),i=x+w*z;
+ if(!heights[i])return null;
+ const room=ceiling[i]-heights[i],at=[x+.5,heights[i]+Math.min(room*.43,1.55),z+.5];
+ let best=-Infinity,shot;
+ const clear=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<w&&z<d&&y<h&&!cells[Math.floor(x)+w*(Math.floor(z)+d*Math.floor(y))];
+ const target=[15,22,12][style],incline=[8,36,3][style];
+ // Follow the complete line of sight. An empty endpoint on the other
+ // side of a pillar is not a usable camera position.
+ for(let k=0;k<16;k++)for(const elevation of [incline,Math.min(4,incline),0]){
+  const angle=k*22.5-180,a=angle*Math.PI/180,b=elevation*Math.PI/180;
+  const sx=Math.sin(a)*Math.cos(b),sy=Math.sin(b),sz=Math.cos(a)*Math.cos(b);
+  let distance=0;
+  for(let t=.25;t<=target;t+=.25){
+   const u=at[0]-sx*t,y=at[1]+sy*t,l=at[2]-sz*t;
+   if(!clear(u,y,l)||!clear(u,y+.26,l)||!clear(u,y-.26,l))break;
+   if(clear(u+.3,y,l)&&clear(u-.3,y,l)&&clear(u,y,l+.3)&&clear(u,y,l-.3))distance=t;
+  }
+  const score=distance*(elevation===incline?1.8:1)-Math.abs(incline-elevation)*.035;
+  if(score>best){
+   best=score;shot={at,angle,elevation,distance,side:style===2?150:0,f:style===1?865:920};
+  }
+ }
+ return shot.distance>=1?shot:{...shot,distance:0,eye:true,shiftY:360};
+}
 C.frameWorld=(data,point=data.focus,style=0)=>{
+ if(data.interior){const shot=interiorView(data,point,style);if(shot)return shot}
  if(data.bounds)return buildingView(data,point,style);
  const {world:v,heights,highest}=data;
  const [x,z]=point.map(Math.floor),W=v.width,D=v.depth;

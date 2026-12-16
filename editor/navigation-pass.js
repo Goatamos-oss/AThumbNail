@@ -13,6 +13,8 @@ layout(location=3) in vec4 at;
 layout(location=4) in vec4 angles;
 layout(location=5) in vec4 style;
 layout(location=6) in vec4 brightness;
+layout(location=7) in vec4 gridOrigin;
+layout(location=8) in vec4 gridAtlas;
 uniform vec3 eye;
 uniform vec4 camera,lens;
 uniform vec2 bank;
@@ -25,6 +27,9 @@ out vec3 uv;
 out vec3 n;
 out vec3 toward;
 out vec4 info;
+out vec2 groundLight;
+out vec3 gridUVW;
+flat out vec4 gridTile;
 out float opacity;
 const float pi=3.14159265;
 vec2 rot(vec2 xy,float r){
@@ -61,15 +66,17 @@ void main(){
  vec3 v=root+vec3(local.xy,-local.z)*at.w;
  n=mote?vec3(0.,0.,1.):turn(normal,yaw);
  uv=tex;opacity=style.y;
- info=vec4(style.w,brightness.xy,style.z);
+ float castWeight=team?.68:style.z;
+ info=vec4(style.w,brightness.x,team?1.:brightness.y,castWeight);
+ groundLight=team?vec2(brightness.y,style.z*clamp(1.-.82*point.y/32.,.18,1.)):vec2(1.,-1.);
  if(contact){
   vec2 q=vec2((gl_VertexID==1||gl_VertexID==3)?1.:-1.,gl_VertexID>=2?1.:-1.);
   bool vanilla=world.y>0.;
   float lift=team?0.:brightness.z;
-  float radius=team?7.68:vanilla?brightness.w:8.3;
+  float radius=team?7.68:vanilla||response.x>=0.?brightness.w:8.3;
   uv=vec3(q,team?0.:vanilla?1.:2.);
   v=view(toFoot+vec3(q.x*radius*at.w,.006-lift,q.y*radius*at.w));
-  opacity=style.z*style.y;
+  opacity=castWeight*style.y;
   if(!team){
    if(vanilla)opacity*=max(0.,1.-lift/2.5);
    else if(lift>.65*at.w)opacity=0.;
@@ -89,6 +96,13 @@ void main(){
   opacity=at.w*(response.z>0.?170.:32.)/shadowOrigin.w;
   return;
  }
+ gridTile=gridAtlas;gridUVW=vec3(0.);
+ if(gridTile.w>0.){
+  vec3 worldPos=v;
+  worldPos.yz=rot(worldPos.yz,camera.z);
+  worldPos.xz=rot(vec2(v.x*lens.w,worldPos.z),-camera.x);
+  gridUVW=(worldPos+eye-gridOrigin.xyz)*gridOrigin.w;
+ }
  toward=vec3(-v.xy,v.z);
  vec2 xy=vec2(dot(v.xy,bank),dot(v.xy,vec2(-bank.y,bank.x)));
  vec2 clip=vec2(xy.x,-xy.y)*lens.z+v.z*lens.xy;
@@ -99,10 +113,15 @@ void main(){
 precision highp float;
 in vec3 uv,n,toward;
 in vec4 info;
+in vec2 groundLight;
+in vec3 gridUVW;
+flat in vec4 gridTile;
+uniform highp sampler3D irradiance;
 in float opacity;
 uniform highp sampler2D actors;
 uniform vec3 air,dir,tint,fill,blockTint;
 uniform vec4 power,world,camera;
+uniform vec3 fogRange;
 uniform vec2 extra;
 uniform vec3 response;
 uniform vec4 heaters[8];
@@ -123,7 +142,7 @@ void main(){
  if(contact){
   float r=dot(uv.xy,uv.xy);
   if(r>=1.||opacity<=0.)discard;
-  float falloff=uv.z<.5?(1.-r):uv.z<1.5?.62*pow(1.-r,.55):exp(-3.13*r)*contactPower*.89;
+  float falloff=uv.z<.5?(1.-r):uv.z<1.5?(.62+max(0.,1.-3.*r)*.25)*pow(1.-r,.55):exp(-3.13*r)*contactPower*.89;
   color=vec4(.035,.038,.083,falloff*opacity*shadowAmount);
   return;
  }
@@ -138,7 +157,7 @@ void main(){
  float light=1.,blockLevel=1.;
  bool vanilla=world.y>0.;
  if(vanilla){
-  float level=max((.065+.935*h/(4.-3.*h))*world.y,warm);
+  float level=max((.065+.935*h/(4.-3.*h))*world.y,max(fogRange.y,warm));
   blockLevel=level*world.w;
   light=level/world.y;
  }
@@ -146,7 +165,8 @@ void main(){
  vec3 sky=mix(vec3(1.),fill,power.z);
  float k=power.y*light;
  if(world.z>0.){
-  float glow=warm*(1.-h*.65);
+  float glow=gridTile.w==0.&&groundLight.y<0.?warm*(1.-h*.65):0.;
+  h=max(h,fogRange.y);
   amb=amb*(.48+.52*h)+glow*.52;
   k*=(.12+.88*day)*(.26+.74*h);
   sky=mix(sky,vec3(1.,.73,.44),glow);
@@ -159,10 +179,22 @@ void main(){
  float spec=pow(max(dot(n,normalize(dir+vec3(0.,0.,1.00001))),0.),9.);
  vec3 rgb=src.rgb*gain+(k*power.w*spec*(.035+.33*metal))*tint;
  rgb+=metal*fill*power.w*.18*pow(max(0.,1.-n.z),3.);
+ if(kind==0.&&fogRange.y>0.&&world.z>0.){
+  float above=clamp(.34+.67*(n.y*camera.w+n.z*camera.y),0.,1.),grazing=1.-abs(n.z);
+  rgb+=fill*extra.y*(.25*above+.57*grazing*grazing*(.32+.68*above));
+ }
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
  if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
- if(kind==3.)rgb=max(src.rgb,rgb);
- if(heatersCount>0&&kind!=3.){
+ // Roll off added light as a surface approaches white; saved block
+ // light already contributes to the diffuse term.
+ vec3 ember=(rgb*vec3(.54,.21,.05)+vec3(.307,.091,.019))*max(vec3(0.),1.-rgb)*fogRange.z*(1.-.45*warm);
+ if(groundLight.y>=0.){
+  rgb=rgb*groundLight.x+groundLight.y*ember;
+ }else if(gridTile.w>0.){
+  vec3 xyz=gridTile.xyz+clamp(gridUVW,vec3(0.),vec3(gridTile.w))+.5;
+  vec2 local=texture(irradiance,xyz/vec3(textureSize(irradiance,0))).rg;
+  rgb=rgb*(1.-local.r)+local.g*ember;
+ }else if(gridTile.w==0.&&heatersCount>0&&kind!=3.){
   float heat=0.;
   for(int i=0;i<8;i++){
    if(i>=heatersCount)break;
@@ -172,11 +204,13 @@ void main(){
   }
   rgb+=(src.rgb*.78+vec3(.2196))*min(1.4,heat)*vec3(1.,.32,.07);
  }
- if(response.x>=0.)rgb=rgb*response.x+(src.rgb*1.35+vec3(.085))*response.y;
+ // Emissive layers keep their texture brightness even at zero diffuse gain.
+ if(kind==3.)rgb=src.rgb;
+ if(response.x>=0.)rgb=rgb*(kind==3.?1.:response.x)+(src.rgb*1.35+vec3(.085))*response.y;
   float reaction=clamp((uv.z-floor(uv.z+.5))*4.,0.,1.);
   rgb=mix(rgb,uv.z>7.5?vec3(1.):vec3(1.,0.,0.),reaction);
  if(kind==5.)rgb=src.rgb;
- float fog=clamp(1.-exp(-max(toward.z-7.,0.)*world.x*.0085),0.,.87);
+ float fog=clamp(1.-exp(-max(toward.z-fogRange.x,0.)*world.x*.0085),0.,.87);
  color=vec4(mix(rgb,air,fog),src.a*opacity);
 }`;
  const fullscreen=`#version 300 es
@@ -321,6 +355,25 @@ void main(){
   gl.texImage3D(gl.TEXTURE_3D,0,gl.RGB16F,n,n,n,0,gl.RGB,gl.FLOAT,table?.data||null);
   post.bind();post.set('domainMin',...(table?.min||[0,0,0]));post.set('domainMax',...(table?.max||[1,1,1]));
  }
+ const lightGrid=gl.createTexture(),anchors=gl.createBuffer();
+ let hasFields=false;
+ gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_3D,lightGrid);
+ for(const k of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_3D,k,gl.LINEAR);
+ for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,k,gl.CLAMP_TO_EDGE);
+ gl.texImage3D(gl.TEXTURE_3D,0,gl.RG8,1,1,1,0,gl.RG,gl.UNSIGNED_BYTE,null);
+ function uploadFields(fields){
+  hasFields=!!fields;
+  if(hasFields){
+   gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_3D,lightGrid);
+   gl.texImage3D(gl.TEXTURE_3D,0,gl.RG8,fields.w,fields.h,fields.d,0,gl.RG,gl.UNSIGNED_BYTE,fields.texels);
+   gl.bindBuffer(gl.ARRAY_BUFFER,anchors);
+   gl.bufferData(gl.ARRAY_BUFFER,fields.attributes,gl.DYNAMIC_DRAW);
+  }
+  for(let i=7;i<=8;i++){
+   if(hasFields){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1)}
+   else{gl.disableVertexAttribArray(i);gl.vertexAttrib4f(i,0,0,0,0)}
+  }
+ }
  const verts=gl.createBuffer(),instances=gl.createBuffer(),vao=gl.createVertexArray();
  let width=0,height=0,groups=[],ready=false;
  function validate(){
@@ -351,7 +404,7 @@ void main(){
  function refresh(data){
   groups=data.groups;
   if(Object.hasOwn(data,'table'))uploadTable(data.table);
-  gl.bindVertexArray(vao);
+  gl.bindVertexArray(vao);uploadFields(data.fields);
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);gl.bufferData(gl.ARRAY_BUFFER,data.instances,gl.DYNAMIC_DRAW);
   if(!data.vertices)return;
   gl.bindBuffer(gl.ARRAY_BUFFER,verts);gl.bufferData(gl.ARRAY_BUFFER,data.vertices,gl.STATIC_DRAW);
@@ -411,12 +464,18 @@ void main(){
    }
    const copies=primaryOnly?primary:n;
    if(!copies)continue;
-   if(!contact)mesh.set('response',material?.[0]??-1,material?.[1]||0,material?.[2]||0);
+   mesh.set('response',material?.[0]??-1,material?.[1]||0,material?.[2]||0);
    // Preserve receiver coverage under translucent surfaces. Directional
    // shading already accounts for most self-shadow on a character.
    if(!primaryOnly&&!contact&&receive!==solid){
     receive=solid;
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,solid?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
+   }
+   if(hasFields){
+    gl.bindBuffer(gl.ARRAY_BUFFER,anchors);
+    gl.vertexAttribPointer(7,4,gl.FLOAT,false,32,offset*2);
+    gl.vertexAttribPointer(8,4,gl.FLOAT,false,32,offset*2+16);
+    gl.bindBuffer(gl.ARRAY_BUFFER,instances);
    }
    for(let i=0;i<4;i++)gl.vertexAttribPointer(3+i,4,gl.FLOAT,false,64,(offset+i*4)*4);
    if(contact)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,copies);
@@ -444,7 +503,9 @@ void main(){
   set('air',...colour(l.air||[206,226,254]));
   set('blockTint',...(l.light||[1,1,1]));
   const vanilla=match&&l.style==='vanilla';
+  set('fogRange',l.fogStart??7,l.skyFloor||0,l.groundHeat??.62);
   set('world',l.haze??.35,vanilla?l.daylight??(l.night?.39:1):0,Number(match&&l.style==='studio'),l.exposure||1);
+  gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_3D,lightGrid);flag('irradiance',13);
   flag('heatersCount',a.embers?.length||0);
    if(a.embers)for(let i=0;i<a.embers.length;i++)set('heaters['+i+']',...a.embers[i]);
    set('shadowAmount',shadow);set('contactPower',a.contact);flag('actors',12);

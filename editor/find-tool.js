@@ -41,7 +41,7 @@ function shortcuts(d){
  add('角色','生物骨骼与动作','bone','选择生物后打开 3D 动作编排','动物 骨架 怪物 翅膀 触手 尾巴 关节 预设 保存动作 mob bones creature',()=>A.mobTarget()?A.mobStudio():d?shelf('mob')():A.run('actor-tab','mob'));
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
  add('布景','绘制 3D 人群','users','地面画笔 · 路线 · 方阵 · 围圈 · 单独编辑队员','军队 士兵 部队 阵容 队伍 画笔 包围 散布 朝向队员 3d人群 crowd renqun',()=>d?d.staging.openTeams():A.openSpace('stage','','team'));
- add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
+ add('布景','天空与天气','sun',d?'天空 · 云层、日月与降水':'3D 布景 → 天空','维度 环境 切换维度 主世界 下界 地狱 末地 末地闪光 末地天幕 星空亮度 末地天空 end_flash end_sky DIM1 下界荒地 绯红森林 诡异森林 灵魂沙峡谷 环境雾 nether dimension overworld end 换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
  if(!d){
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');

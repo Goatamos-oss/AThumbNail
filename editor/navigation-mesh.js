@@ -66,7 +66,7 @@ function atlasBuilder(previous){
    if(!old)throw layoutChanged;
    const mesh={...old,rows:[]};models.set(key,mesh);return mesh;
   }
-  const {origin,faces}=C.navigationModel(a);
+  const {origin,faces,groundRadius}=C.navigationModel(a);
   const start=vertices.length/9,lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
   for(const f of faces){
    const before=vertices.length;
@@ -82,7 +82,7 @@ function atlasBuilder(previous){
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
   const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01,Number(a.mob==='mob-ender-dragon')]:null;
-  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,receive,motes:!!a.motes};
+  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,groundRadius,receive,motes:!!a.motes};
   models.set(key,mesh);
   return mesh;
  }
@@ -90,16 +90,16 @@ function atlasBuilder(previous){
   const h=previous?.data.h||Math.max(y+line,1),pixels=previous?.data.pixels||new Uint8Array(stride*h*4);
   for(const s of sheets)for(let j=0;j<s.h;j++)
    pixels.set(s.pixels.subarray(j*s.w*4,(j+1)*s.w*4),((s.y+j)*stride+s.x)*4);
-  const groups=[];
+  const groups=[],fields=[];
   for(const {start,count,rows,receive,motes} of models.values()){
    if(count&&rows.length){
     const team=rows.findIndex(r=>r[15]===0);
     groups.push({start,count,receive,motes,offset:instances.length,n:rows.length,solid:rows[0][15]<0,primary:team===-1?rows.length:team});
-    for(const row of rows)instances.push(...row);
+    for(const row of rows){instances.push(...row);fields.push(row.grid)}
    }
   }
   groups.sort((a,b)=>+a.motes-+b.motes);
-  return {pixels,w:stride,h,vertices:previous?.data.vertices||new Float32Array(vertices),groups,instances:new Float32Array(instances)};
+  return {pixels,w:stride,h,vertices:previous?.data.vertices||new Float32Array(vertices),groups,fields:C.lightGridAtlas(fields),instances:new Float32Array(instances)};
  }
  return {model,finish,models};
 }
@@ -123,14 +123,15 @@ function build(previous,cast,view){
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
   const [sky,block]=p.brightness||[15,0];
   group(mesh,pos,p.height,p.heading,p.tilt||0,a.roll||0,a.rotation||0,false,
-   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes?-1:a.mob?8.2:7.8);
+   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes?-1:mesh.groundRadius||7.8);
+  if(view.match!==false&&view.render?.environment!==false)mesh.rows.at(-1).grid=p.grid;
   subjects.push({mesh,pos,p,kind:a.stageLabel?'label':'actor',rotation:a.rotation||0,scale:p.height/32,
    heading:p.heading,tilt:p.tilt||0,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
  }
  for(const t of view.teams||[]){
   if(!t.visible||t.dim!==view.dimension||!t.points.length||!C.sceneVisible(view,t.id))continue;
   const follow=t.follow==='camera',target=follow?null:C.teamTarget(t,view);
-  const options=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0});
+  const options=C.teamRecipe(t,view);
   // A formation reuses the otherwise unused lift slot for its far
   // cutoff, so moving the camera never rebuilds all 1,600 instances.
   const variants=new Map(),cutoff=C.teamCutoff(view,t);
@@ -141,7 +142,10 @@ function build(previous,cast,view){
     variants.set(key,atlas.model(a));
    }
    const mesh=variants.get(key),pos=world(p);
-   group(mesh,pos,t.height,style.heading,0,0,0,follow?t.heading:false,1,.68,p[4]??15,p[5]??0,1,cutoff);
+   // Team members share a fixed contact opacity. Use that instance slot
+   // for terrain heat and the direct-light slot for local occlusion.
+   const [ambient,heat]=C.memberIrradiance(view,t,index);
+   group(mesh,pos,t.height,style.heading,0,0,0,follow?t.heading:false,1,heat,p[4]??15,p[5]??0,ambient,cutoff);
    members.push({mesh,pos,cutoff,scale:t.height/32,heading:style.heading,follow:follow?t.heading:false,
     tilt:0,roll:0,radius:mesh.radius*t.height/32,hit:{id:t.id,index}});
   }
@@ -292,7 +296,7 @@ C.navigationCast=d=>{
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();
-  const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams,
+  const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams,v.teamLight,v.match,v.render?.environment,
     v.teams?.map(t=>[C.sceneVisible(v,t.id),C.teamCutoff(v,t)])]);
   if(signature!==key||world!==d.data.world||lut!==table){
    const previous=revision===generation?cache:null;

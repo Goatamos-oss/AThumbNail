@@ -88,9 +88,13 @@ C.memberLook=(t,p,target)=>{
  const skin=t.skins[s%t.skins.length];
  return {skin,mirror:t.shiftPose?!!(s&65536):t.mirror,heading:C.turn(yaw)};
 };
+// 2D crowd artwork deliberately pushes diamond saturation. In a staged
+// shot, a member and the same actor standing next to them share albedo.
+C.teamRecipe=(t,v)=>Object.assign(C.newCrowd(),C.teamLook(t),
+ {cast:0,sceneTone:v.match!==false&&v.render?.environment!==false});
 C.memberActor=(t,p,view,yaw,pitch)=>{
  const style=C.memberLook(t,p,C.teamTarget(t,view));
- const recipe=Object.assign(C.newCrowd(),C.teamLook(t),{mirror:style.mirror,cast:0});
+ const recipe={...C.teamRecipe(t,view),mirror:style.mirror};
  return C.guardActor(recipe,style.skin,yaw,pitch);
 };
 // Limit flood fill to reachable surfaces. A column may have a bridge
@@ -100,7 +104,7 @@ function blocked(v){
  let mask=tagged.get(v);
  if(!mask){
   mask=[];
-  for(const [k,id] of Object.entries(v.ids))if(/(?:^|:|_)(?:water|lava|fire|cactus|leaves|fence|wall|bars|pane|magma_block|powder_snow|sweet_berry_bush|campfire)(?:$|[~@#\[])/.test(k)||/@(?:wall|fence|pane|lamp|door|chain)/.test(k))mask[id]=true;
+  for(const [k,id] of Object.entries(v.ids))if(/(?:^|:|_)(?:water|lava|fire|cactus|leaves|fence|wall|bars|pane|powder_snow|sweet_berry_bush|campfire)(?:$|[~@#\[])/.test(k)||/@(?:wall|fence|pane|lamp|door|chain)/.test(k))mask[id]=true;
   tagged.set(v,mask);
  }
  return mask;

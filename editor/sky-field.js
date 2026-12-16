@@ -4,6 +4,48 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
+// Structures and stripped-down ZIPs sometimes contain no BlockLight at all.
+// Estimate warm block illumination once, never overriding a saved light map.
+// Two opposing sweeps spread it through open cells, including around corners.
+// Only visit the elevations reached by a source. No queue per bright voxel.
+C.estimateBlockLight=async v=>{
+ if(v.blockLight)return v.blockLight;
+ const {cells,palette,models,transparent,width:w,depth:d,height:h,ids}=v,S=w*d;
+ const emit=new Uint8Array(palette.length),solid=new Uint8Array(palette.length);
+ for(const [key,id] of Object.entries(ids)){
+  const name=key.split('@')[0].replace(/^(?:minecraft|mc):/,'');
+  if(name==='magma'||name==='magma_block')emit[id]=3;
+  else if(name==='redstone_torch'&&!key.includes('lit=false'))emit[id]=7;
+  else if(/^(?:torch|wall_torch)$/.test(name))emit[id]=14;
+  else if(/^(?:lamp|fire|lava|lava_still|glowstone|shroomlight|campfire|lantern|jack_o_lantern)$/.test(name)&&!key.includes('lit=false'))emit[id]=15;
+  else if(id&&!transparent[id]&&(!models[id]||models[id]===5))solid[id]=1;
+ }
+ if(!emit.some(Boolean))return null;
+ let tick=performance.now(),lo=cells.length,hi=-1;
+ const yieldFrame=async()=>{await new Promise(r=>setTimeout(r,0));tick=performance.now()};
+ for(let i=0;i<cells.length;i++){
+  if(emit[cells[i]]){if(i<lo)lo=i;hi=i}
+  if(!(i&524287)&&performance.now()-tick>12)await yieldFrame();
+ }
+ if(hi<0)return null;
+ lo=Math.max(0,Math.floor(lo/S)-14)*S;
+ hi=Math.min(h,Math.floor(hi/S)+15)*S;
+ const light=new Uint8Array(cells.length),passes=hi-lo>5000000?2:4;
+ for(let pass=0;pass<passes;pass++){
+  const step=pass%2?-1:1;
+  let changed=false,index=step>0?lo:hi-1;
+  for(let y=0;y<hi-lo;y+=S){
+   for(let z=0;z<d;z++)for(let x=0;x<w;x++,index+=step){
+    const id=cells[index];if(solid[id])continue;
+    const value=emit[id]||Math.max(0,x?light[index-step]-1:0,z?light[index-step*w]-1:0,y?light[index-step*S]-1:0);
+    if(value>light[index]){light[index]=value;changed=true}
+   }
+   if(performance.now()-tick>12)await yieldFrame();
+  }
+  if(!changed)break;
+ }
+ return light;
+};
 C.estimateSky=async world=>{
  const {width:w,depth:d,cells,ids,palette,canopy,models,transparent,geometry}=world;
  if(world.skyLight||!canopy)return null;

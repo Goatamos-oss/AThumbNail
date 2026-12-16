@@ -162,7 +162,7 @@ C.extraMobGeometry=({a,root,id,clock,swing,gaze,joint,cube,part,box,passengers,s
  }else if(id==='mob-spider'){
   const head=joint([0,8,3],gaze,'head'),eyes=C.tex('entity/spider/spider_eyes');
   cube(head,[0,0,3],[8,8,8],32,4);
-  if(eyes)box(head,[0,0,3],[8,8,8],eyes,32,4,{pad:.025});
+  if(eyes&&a.eyeLight>0)box(head,[0,0,3],[8,8,8],eyes,32,4,{pad:.025,luminous:a.eyeLight});
   cube(root,[0,8,0],[6,6,6],0,0);
   cube(joint([0,8,-2],[0,0,0],'abdomen'),[0,0,-5],[10,8,10],0,12);
   for(const x of sides)for(let i=0;i<4;i++){

@@ -9,23 +9,31 @@ const clouds={volume:'方块云',billow:'体积云',soft:'柔云',flat:'平面�
 const bodies={auto:'跟随时段',sun:'太阳',moon:'月亮',off:'隐藏'};
 const bounds={height:[-128,512],thickness:[1,24],cloudDepth:[4,128],cell:[4,48],coverage:[0,100],opacity:[0,100],east:[-2048,2048],south:[-2048,2048],
  disc:[15,350],stars:[0,100],amount:[0,100]};
+const realmSliders=[['realmFog',130],['realmTint',100],['realmHeat',150],['endSky',200],['endFlash',100]];
 C.newSky=(d,prior={})=>{
- const normal=d.data.place?.dim==='minecraft:overworld'||!d.data.place;
- const sky={weather:'clear',cloud:normal?'volume':'off',height:d.data.place?192:84,thickness:4,cloudDepth:44,cell:12,coverage:50,opacity:82,
-  east:0,south:0,body:normal?'auto':'off',moon:'full_moon',disc:100,stars:70,amount:68};
+ // Keep the user's daylight settings dormant while a different sky is active.
+ const sky={realm:'auto',realmFog:85,realmTint:46,realmHeat:62,endSky:100,endFlash:0,netherType:'wastes',weather:'clear',cloud:'volume',height:d.data.place?192:84,thickness:4,cloudDepth:44,cell:12,coverage:50,opacity:82,
+  east:0,south:0,body:'auto',moon:'full_moon',disc:100,stars:70,amount:68};
  for(const [key,[lo,hi]] of Object.entries(bounds))if(Number.isFinite(prior?.[key]))sky[key]=C.clamp(prior[key],lo,hi);
  for(const [k,items] of Object.entries({weather,cloud:clouds,body:bodies,moon:moons}))if(Object.hasOwn(items,prior?.[k]))sky[k]=prior[k];
+ for(const [k,items] of [['realm',C.realms],['netherType',C.netherTypes]]){
+  if(typeof prior?.[k]==='string'&&Object.hasOwn(items,prior[k]))sky[k]=prior[k];
+ }
+ for(const [k,hi] of realmSliders)if(Number.isFinite(prior?.[k]))sky[k]=C.clamp(prior[k],0,hi);
  if(prior?.lookClouds===false)sky.lookClouds=false;
  return sky;
 };
 C.validSky=s=>{
  if(s===undefined)return true;
  if(!s||typeof s!=='object'||Array.isArray(s)||s.lookClouds!=null&&typeof s.lookClouds!=='boolean')return false;
+ if(s.realm!==undefined&&(typeof s.realm!=='string'||!Object.hasOwn(C.realms,s.realm))||
+  s.netherType!==undefined&&(typeof s.netherType!=='string'||!Object.hasOwn(C.netherTypes,s.netherType))||
+  realmSliders.some(([k,hi])=>s[k]!==undefined&&(!Number.isFinite(s[k])||s[k]<0||s[k]>hi)))return false;
  return Object.entries(bounds).every(([k,[lo,hi]])=>k==='cloudDepth'&&s[k]===undefined||Number.isFinite(s[k])&&s[k]>=lo&&s[k]<=hi)&&
   Object.entries({weather,cloud:clouds,body:bodies,moon:moons}).every(([k,v])=>typeof s[k]==='string'&&Object.hasOwn(v,s[k]));
 };
 C.environmentTiles=async()=>{
- const keys=['clouds','snow','rain','celestial/sun',...Object.keys(moons).map(k=>'celestial/moon/'+k)];
+ const keys=['clouds','snow','rain','celestial/sun','end_sky','celestial/end_flash',...Object.keys(moons).map(k=>'celestial/moon/'+k)];
  const out={};
  await Promise.all(keys.map(async path=>{
   const tile=await C.loadTexture('environment/'+path);
@@ -51,7 +59,22 @@ C.skyPanel=(d,maker,commit)=>{
  const effective=follows?C.measureLook(d.draft.look,d.weather==='night',d.weather==='sunset'):null;
  const billow=s.cloud==='billow'||effective?.cloudStyle===3&&s.cloud==='volume';
  const visible=s.body==='moon'||s.body==='auto'&&d.lights[d.weather].night;
- $('lens').innerHTML=panel('天气',sel('weather','天气',weather)+
+ const realm=C.environmentRealm(d),place=d.data.place,alt=realm!=='overworld';
+ const heading=panel('场景环境',sel('realm','维度',C.realmNames(d))+
+  (realm==='nether'?sel('netherType','下界群系',C.netherTypes):'')+
+  (alt?maker('雾浓度 (%)','sky-realmFog',0,130,s.realmFog):'')+
+  C.app.note(alt?'保留地形与站位。此维度无日月、降水和主世界云层。':'只调整天空与环境光，保留场景内的对象。')+
+  (place&&$('world-dimension')?btn('finder-pane','切换存档维度','box','camera','wide'):''));
+ $('lens').innerHTML=heading+(alt?
+  (realm==='end'?panel('末地天幕',maker('天空亮度 (%)','sky-endSky',0,200,s.endSky)+
+   (d.data.world.environment?.end_flash?maker('末地闪光 (%)','sky-endFlash',0,100,s.endFlash)+
+    line(btn('sky-frame','将闪光移入画面','focus'))+C.app.note('闪光跟随光源方位和高度。它是当前画面的一次定格。'):'')+
+   (!d.data.world.environment?.end_sky?C.app.note('当前材质缺少末地天空纹理，使用深紫渐变。'):'')):'')+
+  panel('环境光',maker('角色染色 (%)','sky-realmTint',0,100,s.realmTint)+
+   maker('方块反光 (%)','sky-realmHeat',0,150,s.realmHeat)+maker('光源方位 (°)','azimuth',-180,180,d.tune.azimuth,.1)+
+   maker('光源高度 (°)','altitude',5,88,d.tune.altitude,.1)+maker('曝光 (%)','power',45,175,d.tune.power)+
+   line(btn('finder-pane','调光影','sun','light'),btn('sky-reset','重置天空','undo'))):
+  panel('天气',sel('weather','天气',weather)+
     (['rain','snow','storm'].includes(s.weather)?slide('amount','强度 (%)'):''))+
   panel('云层',sel('cloud','云样式',packClouds?{pack:'跟随光影包',...clouds}:clouds,follows?'pack':s.cloud)+(s.cloud!=='off'?
    slide('height','云底高度 Y')+(billow?slide('cloudDepth','云层厚度 (格)'):s.cloud!=='flat'?slide('thickness','厚度 (格)'):'')+slide('coverage','云量 (%)')+
@@ -62,13 +85,13 @@ C.skyPanel=(d,maker,commit)=>{
     maker('方位 (°)','azimuth',-180,180,d.tune.azimuth,.1)+maker('高度 (°)','altitude',5,88,d.tune.altitude,.1)+
     line(btn('sky-frame','移入画面','focus'),btn('finder-pane','调光影','sun','light')))+
    (d.lights[d.weather].night?slide('stars','星光 (%)'):''))+
-  line(btn('sky-reset','重置天空','undo'));
+  line(btn('sky-reset','重置天空','undo')));
  for(const el of $('lens').querySelectorAll('[data-sky]'))el.onchange=()=>{
   if(el.dataset.sky==='cloud'&&packClouds){
    if(el.value==='pack'){s.cloud='volume';delete s.lookClouds;commit();return}
    s.lookClouds=false;
   }
-  s[el.dataset.sky]=el.value;commit();
+  d.history?.flush();s[el.dataset.sky]=el.value;commit();
  };
  const more=$('lens').querySelector('.cloud-move');if(more)more.ontoggle=()=>{if(more.isConnected)d.cloudMove=more.open};
 };
@@ -93,9 +116,15 @@ C.frameSun=d=>{
  }
  if(!Number.isFinite(best)){C.app.toast('这台机位看不到足够的天空，先抬高视角。');return}
  d.tune.azimuth=angle;d.tune.altitude=pitch;
+ if(C.environmentRealm(d)==='end'&&!d.sky.endFlash)d.sky.endFlash=65;
 };
 C.cloudClimate=(d,light)=>{
  if(!d.sky)return light;
+ if(C.environmentRealm(d)!=='overworld'){
+  light.noDisc=true;
+  light.atmosphere={...d.sky,origin:[...d.data.origin],weather:'clear',body:'off',cloud:'off',stars:0,amount:0};
+  return light;
+ }
  const sky=d.sky,wet=sky.weather!=='clear';
  const normal=d.weather==='default'||d.weather==='day';
  if(light.daylight!=null){
@@ -248,7 +277,39 @@ C.createSky=(V,cam,l,hash,buildTile=C.cloudTile)=>{
   }
   result[0]=r;result[1]=g;result[2]=b;return result;
  }
+ // Project the installed pack's End sky onto six world-aligned faces.
+ // Each face spans sixteen repeats. It is independent of both camera
+ // translation and the Overworld's clock. Only the flash faces the light.
+ const voidTile=env.end_sky,flash=env.end_flash;
+ const shade=(s.endSky??100)/100,burst=(s.endFlash??0)/100;
+ function voidSky(x,y,z,r,g,b){
+  if(voidTile){
+   const ax=Math.abs(x),ay=Math.abs(y),az=Math.abs(z),m=Math.max(ax,ay,az);
+   let u,v;
+   if(ay===m){u=x;v=y>0?-z:z}
+   else if(az===m){u=x;v=z>0?y:-y}
+   else{u=x>0?y:-y;v=z}
+   u=8*u/m;v=8*v/m;
+   const {p,w,h}=voidTile;
+   const i=4*(Math.floor((v-Math.floor(v))*h)*w+Math.floor((u-Math.floor(u))*w));
+   const a=p[i+3]/255,k=a*40/255;
+   r=r*(1-a)+k*p[i];g=g*(1-a)+k*p[i+1];b=b*(1-a)+k*p[i+2];
+  }
+  r*=shade;g*=shade;b*=shade;
+  if(burst&&flash){
+   const dp=x*sun[0]+y*sun[1]+z*sun[2];
+   if(dp>0){
+    const u=.5+(x*ux+z*uz)/(1.55*dp),v=.5-(x*px+y*py+z*pz)/(1.55*dp);
+    if(u>=0&&v>=0&&u<1&&v<1){
+     const {p,w,h}=flash,i=4*(Math.floor(v*h)*w+Math.floor(u*w)),k=p[i+3]/255*burst;
+     r+=p[i]*k;g+=p[i+1]*k;b+=p[i+2]*k;
+    }
+   }
+  }
+  result[0]=r;result[1]=g;result[2]=b;return result;
+ }
  function sky(dx,dy,dz,r,g,b){
+  if(l.realm==='end')return voidSky(dx,dy,dz,r,g,b);
   const dist=Math.hypot(dx,dy,dz),elevation=dy/dist;
   if(bank){
    const t=smooth(clamp(1-elevation*1.55));

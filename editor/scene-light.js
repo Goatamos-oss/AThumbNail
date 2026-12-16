@@ -59,9 +59,10 @@ C.terrainFinish=(d,l)=>{
   l.diffuse=d.finish.key*.0106*(l.daylight??1)*(.35+.65*(l.directFade??1));
   l.smooth=d.finish.occlusion/50;
  }
- return C.lookTerrain(d,C.cloudClimate(d,l));
+ return C.realmLight(d,C.lookTerrain(d,C.cloudClimate(d,l)));
 };
 C.finishLamp=(d,base,l)=>{
+ if(l.realm)return C.realmLamp(d,base,l);
  if(d.style==='legacy')return base;
  const night=l.night,dim=l.exposure||1;
  const sun=l.daylight==null?(night?0:1):C.clamp((l.daylight-.36)/.64,0,1);
@@ -134,7 +135,7 @@ C.lightPanel=(d,maker)=>{
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
    note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
-  maker('曝光 (%)','power',45,175,t.power)+maker(full?'投影强度 (%)':'脚底阴影 (%)','shadows',0,150,t.shadows)+maker('雾浓度 (%)','fog',0,130,t.fog)+
+  maker('曝光 (%)','power',45,175,t.power)+maker(full?'投影强度 (%)':'脚底阴影 (%)','shadows',0,150,t.shadows)+(C.environmentRealm(d)==='overworld'?maker('雾浓度 (%)','fog',0,130,t.fog):maker('雾浓度 (%)','sky-realmFog',0,130,d.sky.realmFog))+
   (full&&d.style==='studio'?
    trim('主光 (%)','key')+trim('环境光 (%)','ambient')+trim('反射补光 (%)','bounce')+
    `<details class="scene-more" open><summary>调色与泛光</summary>${trim('饱和度 (%)','saturation')+trim('对比度 (%)','contrast')+trim('泛光 (%)','bloom')+trim('暗角 (%)','vignette')}</details>

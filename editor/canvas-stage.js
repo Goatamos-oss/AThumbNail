@@ -135,12 +135,15 @@ function apply(g,delta,hit=null,lift=false){
   }
  }
  C.restack(draft,C.stageSubjects(A.s));
+ const grid=data&&C.stageIrradiance({data,draft:A.s,stands:draft,teams:b.view.teams||[],objects:b.view.objects,outputProfile:b.view.render,outputID:b.view.cameraRig?.active},true);
  for(const p of draft)if(members.has(p.id)){
   if(!p.at.every(n=>Number.isFinite(n)&&Math.abs(n)<=6e7)||C.stageProjection(b,p).hidden)return false;
   // Each update starts at pointerdown. The live 2D coordinates, however,
   // belong to the previous pointermove. Regenerate the projection guard.
   delete p.pin;
+  delete p.grid;
   if(data){
+   if(b.view.render?.environment!==false)p.grid=grid(p);
    p.brightness=C.standLight(data,p);
    p.daylight=C.standSun(data,p,b.view.light);
   }

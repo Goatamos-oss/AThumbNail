@@ -20,7 +20,7 @@ C.makeVolume=(width=224,depth=240,height=112)=>{
   if(ids[key])return ids[key];
   const base=key.split('@')[0];
   const s=mats[base]||(/^#[\da-f]{6}$/i.test(key)?key:mats.stone);
-  const emit=({lamp:1,fire:1,lava:1,magic:1,light:1,sun:1,gate:2,aqua:1,rose:1})[base]||(/(?:lantern|_light|glowstone|lava|froglight|shroomlight|portal|fire)$/.test(base)?1:0);
+  const emit=({lamp:1,fire:1,lava:1,magma:3,'mc:magma_block':3,magic:1,light:1,sun:1,gate:2,aqua:1,rose:1})[base]||(/(?:lantern|_light|glowstone|lava|froglight|shroomlight|portal|fire)$/.test(base)?1:0);
   if(palette.length>=65535)return ids.stone||1;
   ids[key]=palette.length;palette.push([...C.rgb(s),emit]);return ids[key];
  };
@@ -303,7 +303,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
    if(!id&&lighting.transparentSky&&transmission===1)continue;
    let r,g,b,shine=0;
    if(id){
-    const c=P[id],emit=c[3],xx=ox+dx*t-x,yy=oy+dy*t-y,zz=oz+dz*t-z;
+    const c=P[id],magma=c[3]===3,emit=magma?0:c[3],xx=ox+dx*t-x,yy=oy+dy*t-y,zz=oz+dz*t-z;
     const u=axis===0?zz:xx,v=axis===1?zz:yy;
     const ax=axis===0?-sx:0,ay=leaf?0:axis===1?-sy:0,az=axis===2?-sz:0,increment=ax+ay*stride+az*X;
     const direct=leaf?clamp(dir[1]*.8+.16):clamp(ax*dir[0]+ay*dir[1]+az*dir[2]);
@@ -356,7 +356,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
      }
      const intensity=lighting.daylight??(night?.39:lighting.light?.[2]<.8?.84:1);
      const q=v/15;
-     const daylight=(.065+.935*q/(4-3*q))*intensity;
+     const daylight=Math.max(lighting.skyFloor||0,(.065+.935*q/(4-3*q))*intensity);
      const nearLight=local/15;
      const warm=nearLight*nearLight*.95;
      lamp=warm>daylight&&!emit;
@@ -364,7 +364,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
     }
     const lit=emit?0:1;
     const groundHaze=plane?Math.max(0,t-Math.max(X,Z,cam.distance||0)*1.6)*.019:0;
-    let fog=clamp((1-Math.exp(-Math.max(0,t-7)*haze*.0085-groundHaze))*(emit?.34:1),0,plane?1:.87);
+    let fog=clamp((1-Math.exp(-Math.max(0,t-(lighting.fogStart??7))*haze*.0085-groundHaze))*(emit?.34:1),0,plane?1:.87);
     if(V.edge&&haze>0&&t>12){
      const k=clamp((V.edge[x+z*X]-1)/V.fadeWidth),ease=k*k*(3-2*k);
      fog+=(1-fog)*(1-ease)*clamp((t-12)/17)*clamp(haze*4);
@@ -373,12 +373,18 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
     r=base[0]*m*(lit&&!lamp?light[0]:1)*(1-fog)+air[0]*fog;
     g=base[1]*m*(lamp?.94:lit?light[1]:1)*(1-fog)+air[1]*fog;
     b=base[2]*m*(lamp?.84:lit?light[2]:1)*(1-fog)+air[2]*fog;
+    if(magma){
+     // Light the cracks, not the whole cube. Keep the dark sides and
+     // screen-space material detail even in a zero-skylight chamber.
+     const hot=.68*clamp((base[0]-89)/141)*(1-fog)*(lighting.groundHeat??.62);
+     r+=hot*(base[0]*.64+72);g+=hot*(base[1]*.68+21);b+=hot*4;
+    }
     if(indirect&&!emit){
      // Split the sky bounce and direct light instead of colouring all
      // shadowed walls with the sun. Stored skylight darkens interiors.
      const sky=inside&&skyLight?skyAt(outside)/15:1;
      const hemi=ambient*ao*falloff*(1-fog);
-     const occlusion=1-(1-sky)*.61;
+     const occlusion=1-(1-Math.max(sky,lighting.skyFloor||0))*.61;
      r+=base[0]*hemi*(indirect[0]*occlusion-light[0]);
      g+=base[1]*hemi*(indirect[1]*occlusion-light[1]);
      b+=base[2]*hemi*(indirect[2]*occlusion-light[2]);
@@ -391,7 +397,11 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
      r+=base[0]*warm*(torch?torch[0]:1);g+=base[1]*warm*(torch?torch[1]:.72);b+=base[2]*warm*(torch?torch[2]:.44);
     }
    }else{
-    const high=clamp(dy*2.91+.14),a=(1-high)**1.7;
+    let a;
+    if(lighting.realm){
+     const d=Math.sqrt(dx*dx+dy*dy+dz*dz),back=Math.max(0,(dx*dir[0]+dz*dir[2])/d);
+     a=(1-.91*Math.abs(dy)/d)**1.52*(1+back*back*.42);
+    }else a=(1-clamp(dy*2.91+.14))**1.7;
     r=sky[0]*(1-a)+air[0]*a;g=sky[1]*(1-a)+air[1]*a;b=sky[2]*(1-a)+air[2]*a;
     if(environment){const p=environment.sky(dx,dy,dz,r,g,b);r=p[0];g=p[1];b=p[2]}
     else{

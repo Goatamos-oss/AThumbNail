@@ -103,7 +103,7 @@ function keyFor(name){
  const key=vanilla.textureKey(name.slice(prefix.length,-4));
  if(C.gameTexture?.(key))return key;
  if(/^entity\/(?:chest|bed|signs(?:\/hanging)?)\/[a-z0-9_]+$/.test(key))return key;
- if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|celestial\/(?:sun|moon\/[a-z_]+))$/.test(key))return key;
+ if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|end_sky|celestial\/(?:sun|end_flash|moon\/[a-z_]+))$/.test(key))return key;
  if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
  return /^(?:block|item|gui\/sprites\/hud(?:\/heart)?|entity\/(?:equipment\/humanoid(?:_leggings)?|player\/(?:wide|slim)|shield)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?)|mob_effect|particle)\/[a-z0-9_]+$/.test(key)?key:null;
 }

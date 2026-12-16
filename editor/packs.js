@@ -534,6 +534,7 @@ C.prepareVolume=async V=>{
   }
  }
  V.estimatedSky=await C.estimateSky(V);
+ if(!V.blockLight)V.blockLight=await C.estimateBlockLight(V);
  if(active.key!==selected)return C.prepareVolume(V);
  V.shadeCanopy=shade;V.environment=environment;V.packKey=selected;
  return V;

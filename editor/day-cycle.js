@@ -74,12 +74,20 @@ function dial(cv){
   pixel(x-2/w,3,4,4,'#eaf3ff');pixel(x,3,1,2,'#b5c6e6');pixel(x-1/w,6,1,1,'#b5c6e6');
  }
 }
-C.mountClock=(d,live,commit)=>{
+C.mountClock=(d,live,commit,changeRealm)=>{
  const {$,esc}=C.app,host=$('weather');
+ const bar=C.realmBar(d),day=C.environmentRealm(d)==='overworld';
+ const bindRealm=()=>{
+  const realm=$('realm-select'),biome=$('nether-type');
+  realm.onchange=()=>changeRealm('realm',realm.value);
+  if(biome)biome.onchange=()=>changeRealm('netherType',biome.value);
+ };
+ if(!day){host.innerHTML=bar;bindRealm();return}
  const items=Object.entries(d.lights).filter(([k])=>!(k in presets)).map(([k,v])=>[k,v.name]).concat(Object.entries(names));
- host.innerHTML=`<div class="time-presets">${items.map(([k,name])=>`<button type="button" data-action="weather" data-val="${k}" title="${esc(name)}${presets[k]!=null?' · '+stamp(presets[k]):''}">${esc(name)}</button>`).join('')}</div>
+ host.innerHTML=bar+`<div class="time-presets">${items.map(([k,name])=>`<button type="button" data-action="weather" data-val="${k}" title="${esc(name)}${presets[k]!=null?' · '+stamp(presets[k]):''}">${esc(name)}</button>`).join('')}</div>
   <div class="day-dial"><canvas aria-hidden="true"></canvas><input id="day-minute" type="range" min="0" max="1439" step="1" aria-label="场景时间" title="拖动改变时刻 · 方向键微调一分钟"></div>
   <input id="day-time" type="text" maxlength="5" autocomplete="off" spellcheck="false" aria-label="场景时刻，24 小时制" title="输入时分，如 16:30 · 上下键微调 · Shift 每次一小时">`;
+ bindRealm();
  const range=$('day-minute'),input=$('day-time'),cv=host.querySelector('canvas');
  const minute=()=>d.tune.time??presets[d.weather]??720;
  const update=()=>{

@@ -50,7 +50,7 @@ C.mobAssemblers.push(r=>{
   const skull=head([0,20+rise,0],[burst?17:0,0,0]);
   for(const [mid,sz,u,v] of [[[0,4,0],[8,8,8],0,0],[[0,3.5,2.2],[10,3,4],4,24]]){
    put(skull,mid,sz,u,v);
-   if(eyes)put(skull,mid,sz,u,v,{image:eyes,pad:.018,luminous:80});
+   if(eyes&&r.a.eyeLight>0)put(skull,mid,sz,u,v,{image:eyes,pad:.018,luminous:r.a.eyeLight});
   }
   for(let i=0;i<3;i++){
    const angle=clock+i*2*Math.PI/3,dist=burst?7:5;

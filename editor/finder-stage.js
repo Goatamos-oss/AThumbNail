@@ -57,13 +57,16 @@ const visible=d=>C.stageSubjects(d.draft).filter(a=>a.visible);
 const getID=C.subjectId;
 const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name)}</span>
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
-C.sceneDraft=(d,cam,light,save=false)=>({
+C.sceneDraft=(d,cam,light,save=false)=>{
+ const grid=C.stageIrradiance(d,save),render=C.renderPrefs(d,save);
+ return {
  ...C.sceneFlags(d,save),
- embers:C.localEmitters(d,save),
+ embers:C.localEmitters(d,save),teamLight:C.teamIrradiance(d,save),
  targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
- cam,light,render:C.renderPrefs(d,save),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
+ cam,light,render,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,grid:grid(p),brightness:render?.environment===false?[15,0]:C.standLight(d.data,p),daylight:render?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
-});
+ };
+};
 function standState(d,pic,cam,light,personLight,live){
  const view=C.sceneDraft(d,cam,light);
  const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live,teamPicking:d.frame?.pic===pic};
@@ -876,7 +879,7 @@ C.setupStaging=(d,restore,opts)=>{
   }
   if(Object.hasOwn(C.mobs,a.id)){
    const looks=C.mobLooks(a.id),p=stand(),head=C.mobHasHead(a.id,a.mobPose);
-   const slider=(key,name,min,max)=>maker(name,'stand-mob-'+key,min,max,a[key]??C.mobDefaults[key]);
+   const slider=(key,name,min,max)=>maker(name,'stand-mob-'+key,min,max,a[key]??C.flightDefaults[a.id]?.[key]??C.mobDefaults[key]);
    const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slider(k,title,lo,hi)).join('');
    const target=choice('看向','gazeTarget',C.gazeChoices(d,a),a.gazeTarget||'');
    return '<div class="line stage-actions">'+(p?'<button type="button" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
@@ -891,6 +894,7 @@ C.setupStaging=(d,restore,opts)=>{
     group('mob-light','状态与受光',choice('状态','mobState',C.mobStates(a.id),a.mobState)+
      (a.mobState!=='idle'?slider('mobTint','变色强度 (%)',0,100):'')+
      slider('exposure','亮度 (%)',20,200)+slider('mobLight','受光 (%)',0,160)+slider('mobGlow','自发光 (%)',0,200)+
+     (Object.hasOwn(C.eyeLayers,a.id)?slider('eyeLight','眼睛发光 (%)',0,180):'')+
      choice('参与投影','mobCast',{yes:'开启',no:'关闭'},a.mobCast===false?'no':'yes'));
   }
   return '';
@@ -1030,7 +1034,8 @@ C.setupStaging=(d,restore,opts)=>{
    if(k.startsWith('stand-mob-')&&a?.uid&&Object.hasOwn(C.mobs,a.id)){
     const key=k.slice(10);
     if(locked(id)&&Object.hasOwn(C.creatureDials,key))return;
-    if(Object.hasOwn(C.mobDefaults,key)&&typeof C.mobDefaults[key]==='number')a[key]=v;
+    if(key==='eyeLight'&&Object.hasOwn(C.eyeLayers,a.id))a.eyeLight=C.clamp(v,0,180);
+    else if(Object.hasOwn(C.mobDefaults,key)&&typeof C.mobDefaults[key]==='number')a[key]=v;
     return;
    }
    if(C.isParticle(a)&&k.startsWith('stand-particle')){

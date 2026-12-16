@@ -210,8 +210,8 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
   a.angles={...a.angles,head:[pitch-(v.lookUp??13),yaw,roll]};
  }
  const deep=v.armor==='netherite'&&v.glint;
- if(v.armor==='diamond')Object.assign(a,v.shape==='audience'?{saturation:111,exposure:104}:{saturation:138,exposure:111});
- if(deep)Object.assign(a,v.armorOnly?
+ if(v.armor==='diamond'&&!v.sceneTone)Object.assign(a,v.shape==='audience'?{saturation:111,exposure:104}:{saturation:138,exposure:111});
+ if(deep&&!v.sceneTone)Object.assign(a,v.armorOnly?
   {glintColor:'#8338fc',glintDetail:31,glintWash:55}:{glintColor:'#822aff',unitDye:true});
  if(v.shape==='terrace'&&v.armor==='diamond')Object.assign(a,{exposure:88,saturation:111,contrast:106});
  if(v.shape==='clash'){

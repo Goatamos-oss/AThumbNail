@@ -261,8 +261,8 @@ A.spaceHistory=(d,capture,restore)=>{
   const data=capture(),v=data.view,rig=v.cameraRig;
   // Orbit, fly, selection and panel changes must not consume undo slots
   // or invalidate redo. Piloting a saved camera edits the camera itself.
-  const {cam,light,applied,embers,focusActor,pane,opt,selected,...scene}=v;
-  scene.stage=v.stage.map(({daylight,brightness,...position})=>position);
+  const {cam,light,applied,embers,teamLight,focusActor,pane,opt,selected,...scene}=v;
+  scene.stage=v.stage.map(({daylight,brightness,grid,...position})=>position);
   scene.cameraRig=rig&&{items:rig.items,active:rig.active};
   scene.extend=rig?.editing?rig.main.extend:cam.extend!==false;
   if(rig?.editing)scene.focus=rig.main.focus;

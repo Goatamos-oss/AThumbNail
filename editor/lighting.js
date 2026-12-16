@@ -93,6 +93,15 @@ function lightSurface(q,light,actor){
  const fresnel=Math.pow(1-n[2],3);
  const bright=light.intensity*light.specular*(q.metal?92:q.prop?22:9)*spec;
  const highlight=tint.map((t,i)=>t/255*bright+(q.metal?fill[i]*fresnel*light.specular*.18:0));
+ // In the End and Nether a dark nonmetal surface otherwise disappears
+ // even when it faces a bright sky. Add a broad, grazing-angle reflection
+ // in world space. It remains on the visible face, behind normal occluders.
+ if(light.skyAxes&&!q.metal&&!actor.stageBlock&&!q.luminous){
+  const above=clamp(.34+.67*(n[1]*light.skyAxes[0]+n[2]*light.skyAxes[1]));
+  const grazing=(1-Math.abs(n[2]))**2;
+  const gain=light.skyReflection*(.25*above+.57*grazing*(.32+.68*above));
+  for(let i=0;i<3;i++)highlight[i]+=gain*fill[i];
+ }
  return {ambient,direct,highlight,ld};
 }
 // Bake the character's own colours and UV effects into the navigation
@@ -374,7 +383,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     }
     if(q.luminous)val=albedo*q.luminous*.0125;
     if(warmth)val+=(albedo*.78+56)*warmth*(ch===0?1:ch===1?.32:.07);
-    if(litMob)val=val*mobGain+(albedo*1.35+21.7)*mobEmission;
+    if(litMob)val=val*(q.luminous?1:mobGain)+(albedo*1.35+21.7)*mobEmission;
     if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
     // Per-character contrast keeps the plate and other actors intact.
     if(contrast!==1)val=96+(val-96)*contrast;

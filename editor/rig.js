@@ -174,7 +174,18 @@ function geometry(a){
    };
    sole=view([centre(0),y,centre(2)]);
   }
-  return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors};
+  // Size the receiver from the low part of the posed mesh. Large horns,
+  // raised wings and outstretched arms should not inflate a foot shadow.
+  let groundRadius;
+  if(a.mob){
+   let r=0;
+   for(const v of all){
+    const [x,h,z]=unview(v),dy=h-y;
+    if(dy<6)r=Math.max(r,Math.hypot(x,z)*(1-dy*.105));
+   }
+   groundRadius=a.mob==='mob-ender-dragon'?14:Math.max(2.6,Math.min(24,r*1.08+1.35));
+  }
+  return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors,groundRadius};
  };
  if(a.stageBlock){
   const tiles=C.handBlock(a.stageBlock),main=C.tex(a.stageBlock);
@@ -625,7 +636,7 @@ C.planMarks=(a,drop=0)=>{
 C.navigationModel=actor=>{
  const a={...actor,yaw:0,pitch:0,roll:0,sceneLens:{horizontal:0,vertical:0,forward:16,unit:1/16}};
  const mesh=geometry(a),{origin}=camera(a,mesh).scene;
- return {faces:mesh.faces,origin,anchors:mesh.anchors};
+ return {faces:mesh.faces,origin,anchors:mesh.anchors,groundRadius:mesh.groundRadius};
 };
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
 // Used on explicit camera framing only. Include all attachments, including
@@ -725,6 +736,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   }
   if(lens.scene){
    sprite.scene=lens.scene;sprite.surface=depth;sprite.sceneShadow=map;
+   if(data.groundRadius)sprite.groundRadius=data.groundRadius;
   }else if(!a.unit&&!light.skipProjection){
    sprite.ground=C.projectGround(data,lens,light,sc,map);
    sprite.ground.offsetY+=low-lens.low;

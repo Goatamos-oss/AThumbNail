@@ -14,6 +14,7 @@ C.validStage=view=>{
    Array.isArray(row)&&row.length===4&&row.every((n,i)=>i===3?ranges(n,0,2):ranges(n,-6e7,6e7)))))return false;
  if(view?.render!=null&&!C.validRenderProfile(view.render))return false;
  if(view?.teams!=null&&(!C.validWorldTeams(view.teams)||!Array.isArray(view.stage)))return false;
+ if(view?.teamLight!=null&&!C.validTeamLight(view))return false;
  if(view?.cameraRig!=null&&!C.validCameraRig?.(view.cameraRig))return false;
  if(view?.cam?.bank!=null&&!ranges(view.cam.bank,-180,180)||view?.opt?.bank!=null&&!ranges(view.opt.bank,-180,180))return false;
  if(view&&(!C.validFocus(view.focus)||!C.validSky(view.sky)||view.style!=null&&!['studio','vanilla','legacy'].includes(view.style)))return false;
@@ -35,7 +36,8 @@ C.validStage=view=>{
  const l=view.light;
  if(l?.atmosphere?.origin!=null&&!array(l.atmosphere.origin))return false;
  if(l!=null&&(l.air!=null&&!array(l.air,3,255)||l.light!=null&&!array(l.light,3,10)||
-    l.haze!=null&&!ranges(l.haze,0,3)||l.exposure!=null&&!ranges(l.exposure,0,4)))return false;
+    l.realm!=null&&!['nether','end'].includes(l.realm)||l.skyFloor!=null&&!ranges(l.skyFloor,0,1)||
+    l.groundHeat!=null&&!ranges(l.groundHeat,0,1.5)||l.fogStart!=null&&!ranges(l.fogStart,0,96)||l.haze!=null&&!ranges(l.haze,0,3)||l.exposure!=null&&!ranges(l.exposure,0,4)))return false;
  const {cam,stage,origin}=view;
  return Array.isArray(stage)&&stage.length<=32&&array(origin)&&array(cam?.pos)&&array(cam.shift,2,8192)&&
   ranges(cam.f,60,6500)&&ranges(cam.yaw,-720,720)&&ranges(cam.pitch,-90,90)&&
@@ -45,6 +47,7 @@ C.validStage=view=>{
    (p.offset==null||array(p.offset,2,16))&&
    (p.on==null||typeof p.on==='string'&&p.on!==p.id&&p.on.length<=100)&&
    (p.cut==null||Object.hasOwn(C.blockCuts,p.cut))&&
+   (p.grid==null||C.validLightGrid(p.grid))&&
    (p.daylight==null||ranges(p.daylight,0,1))&&
    (p.brightness==null||array(p.brightness,2,15)&&p.brightness.every(x=>x>=0))&&
    (!p.pin||array(p.pin,3,4096)));
@@ -596,13 +599,13 @@ C.stageLamp=(lamp,cam)=>{
 };
 C.localStageLight=(lamp,v,id)=>{
  const light=v.light;if(!light||v.match===false||v.render?.environment===false)return lamp;
- if(id&&v.embers?.length)lamp={...lamp,embers:C.eyeLights(v)};
  const stand=v.stage.find(p=>p.id===id),sun=stand?.daylight??1;
+ if(id&&stand?.grid===undefined&&v.embers?.length)lamp={...lamp,embers:C.eyeLights(v)};
  const [sky,block]=stand?.brightness||[15,0];
  const q=sky/15,warm=(block/15)**2*.95;
  const daylight=light.daylight??(light.night?.39:light.light?.[2]<.8?.84:1);
  if(light.style==='vanilla'){
-  const radiance=(.065+.935*q/(4-3*q))*daylight;
+  const radiance=Math.max(light.skyFloor||0,(.065+.935*q/(4-3*q))*daylight);
   const value=Math.max(radiance,warm);
   const level=value*(light.exposure||1),gain=value/(light.daylight??(light.night?.39:1));
   const lit=warm>radiance;
@@ -611,15 +614,20 @@ C.localStageLight=(lamp,v,id)=>{
    cool:lit?.55:lamp.cool,ambient:lamp.ambient*gain,intensity:lamp.intensity*gain};
  }
  if(light.style!=='studio')return lamp;
+ if(light.realm&&lamp.skyReflection){
+  const pitch=v.cam.pitch*deg;
+  lamp={...lamp,skyAxes:[Math.cos(pitch),Math.sin(pitch)]};
+ }
  const backlit=clamp(-lamp.dir[2]);
  if(!lamp.point){
   const glow=(light.packShadow!=null?.52:.23)*backlit*(.22+sun*.78)*(light.night?.42:1);
   lamp={...lamp,intensity:lamp.intensity*(.12+.88*sun),bounce:lamp.bounce+.155*backlit*(.5+.5*sun),edgeGlow:glow};
  }
  if(sky===15&&!block)return lamp;
- const occlusion=1-.52*(1-q),bounce=warm*(1-q*.65);
+ const level=Math.max(q,light.skyFloor||0);
+ const occlusion=1-.52*(1-level),bounce=stand?.grid===undefined?warm*(1-q*.65):0;
  return {...lamp,ambient:lamp.ambient*occlusion+bounce*.52,
-  intensity:lamp.intensity*(.26+q*.74),
+  intensity:lamp.intensity*(.26+level*.74),
   fill:lamp.fill.map((x,i)=>x+([255,187,111][i]-x)*bounce)};
 };
 C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
@@ -627,10 +635,12 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
  const {w,h,surface,scene:{F,unit}}=sprite,view=b.view,c=crop(b);
  const pixels=new ImageData(w,h),out=pixels.data;
  const source=new Uint32Array(sprite.alpha.buffer,sprite.alpha.byteOffset,w*h),pixel=new Uint32Array(out.buffer);
- const haze=view.render?.fog===false?0:clamp(view.light?.haze??.35,0,1.3),air=view.light?.air||[206,226,254];
+ const haze=view.render?.fog===false?0:clamp(view.light?.haze??.35,0,3),fogStart=view.light?.fogStart??7,air=view.light?.air||[206,226,254];
  const col=(x-c.x)*map.width/(1280*c.scale),row=(y-c.y)*map.height/(720*c.sy);
  const u=map.width/(1280*c.scale*scale),v=map.height/(720*c.sy*scale);
  const angle=(a.rotation||0)*deg,co=Math.cos(angle),si=Math.sin(angle);
+ const slot=view.match!==false&&view.render?.environment!==false&&view.stage.find(p=>p.id===a.id),grid=slot?.grid;
+ const sample=grid&&C.gridSampler(grid,view.cam,c),power=(view.light?.groundHeat??.62)*(a.mobLight??100)/100*(1-.4275*((slot?.brightness?.[1]||0)/15)**2);
  let total=0,kept=0,fogged=false;
  for(let j=0;j<h;j++){
   const line=Math.floor(row+(j+.5)*v);
@@ -657,10 +667,15 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
    }
    // Most staged figures are within seven blocks. Match the zero-fog
    // branch exactly and copy four channels together after depth testing.
-   if(z<=7||!haze){pixel[k]=source[k];kept++;continue}
+   if(!sample&&(z<=fogStart||!haze)){pixel[k]=source[k];kept++;continue}
    fogged=true;
-   const fog=clamp(1-Math.exp(-(z-7)*haze*.0085),0,.87);
-   for(let ch=0;ch<3;ch++)out[o+ch]=sprite.alpha[o+ch]*(1-fog)+air[ch]*fog;
+   const fog=!haze||z<=fogStart?0:clamp(1-Math.exp(-(z-fogStart)*haze*.0085),0,.87);
+   const lamps=sample?sample(wx,wy,z):null,visibility=1-(lamps?.[0]||0),warmth=(lamps?.[1]||0)*power;
+   for(let ch=0;ch<3;ch++){
+    const src=sprite.alpha[o+ch];
+    const glow=warmth*(1-src/255)*(ch===0?src*.54+78.3:ch===1?src*.21+23.2:src*.05+4.8);
+    out[o+ch]=(src*visibility+glow)*(1-fog)+air[ch]*fog;
+   }
    out[o+3]=sprite.alpha[o+3];kept++;
   }
  }
@@ -744,7 +759,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21'),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
  const roll=(b.view.cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
  const {depth,w:W,h:H,I,J,dir}=m||{};
- const size=vanilla?(a.mob?8.2:7.8):5;
+ const size=sprite.groundRadius||(vanilla?7.8:8.3);
  for(let j=0;j<h;j++){
   const v=(ty+(j+.5)/sc-c.y)/c.sy,my=Math.floor(v*map.height/720);if(my<0||my>=map.height)continue;
   const vy=(shift[1]-v)/f;
@@ -767,13 +782,13 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
    let factor=0;
    if(Math.abs(height)<.65){
     const dist=dx*dx+dz*dz;
-    if(dist<100)factor=contact*Math.exp(-dist/22)*.95;
+    if(dist<size*size)factor=contact*Math.exp(-3.13*dist/(size*size))*.95;
    }
    if(vanilla){
     const floor=height+elevation/unit,dist=(dx*dx+dz*dz)/(size*size);
     if(floor>.5||floor< -6||dist>1||elevation>2.5)continue;
     const opacity=(1-dist)**.55*(1-elevation/2.5)*strength;
-    out[k]=7;out[k+1]=8;out[k+2]=14;out[k+3]=opacity*158;continue;
+    out[k]=7;out[k+1]=8;out[k+2]=14;out[k+3]=opacity*(158+Math.max(0,1-3*dist)*64);continue;
    }
    const q=(x*I[0]+y*I[1]+z*I[2]-m.l)*m.f-.5,r=(x*J[0]+y*J[1]+z*J[2]-m.t)*m.f-.5;
    if(daylight&&q>=0&&q<W-1&&r>=0&&r<H-1){
