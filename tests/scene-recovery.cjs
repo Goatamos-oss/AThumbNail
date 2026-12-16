@@ -25,6 +25,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal(await p.evaluate(()=>{C.makeRayWorker=window.workerFactory;return f===A.space&&!f.loading}),true);
  await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&A.frame?.boxes.length);
+ assert.equal(await p.evaluate(()=>A.selection),'hero');
+ // The selected 3D subject stays active on the canvas. Choose the background to edit framing.
+ await p.evaluate(()=>A.run('select','bg'));
  const fields=async values=>p.evaluate(values=>{
   for(const [k,v] of Object.entries(values)){
    const el=document.querySelector('input[data-field="b.'+k+'"][type=range]');

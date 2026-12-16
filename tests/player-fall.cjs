@@ -12,7 +12,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  });
  assert(freeze[1]>=1&&freeze[1]<=20);
  assert.deepEqual(freeze,[3,freeze[1],freeze[1],freeze[1],true]);
- const animation=await p.evaluate(()=>{
+ const animation=await p.evaluate(async()=>{
+  await C.prepareItems(['item/diamond_pickaxe']);
+  if(!C.tex('item/diamond_pickaxe'))throw Error('Missing hand texture');
   const a=Object.assign(C.blankActor(),{x:521,y:674,size:437,yaw:8,pitch:4,armor:C.armorSet('iron'),right:'item/diamond_pickaxe',pose:'calm',dying:true});
   const snapshots=[1,2,3,4,7,9,13,14,20].map(f=>{
    a.deathFrame=f;const m=C.navigationModel(a),s=C.actorRender(a,400);
@@ -32,7 +34,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(new Set(snapshots.map(q=>q.grip.join(','))).size>5);assert(opposite<0&&snapshots[7].head>0);
  assert(invalid&&skin>0&&!prop&&!gear);
  await p.evaluate(()=>A.run('begin-3d'));
-await p.click('[data-action="choose-world"][data-val="orchard"]');
+ await p.click('[data-action="choose-world"][data-val="orchard"]');
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame?.pic&&!f.frame.live&&
   f.presented===f.seq&&!f.inFlight&&!f.loading});
  await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);await ready();
