@@ -414,8 +414,11 @@ C.sceneActors=(s,solo)=>{
   if(!C.stageIncluded(b.view,a,p))return [];
   const q=C.stageProjection(b,p,a);
   if(q.hidden)return solo&&!a.uid?a:[];
-  const actor=a.uid?renderProxy(a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
+  const actor=a.uid?renderProxy(a.gazeTarget?C.lookMob(a,b.view,p):a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
   if(!actor)return [];
+  // Authored label angles describe the last 2D crop. The world heading
+  // and camera projection win for a still, including a turn beyond 75°.
+  if(a.uid){actor.yaw=q.yaw;actor.pitch=q.pitch}
   if(b.view.cam.bank)actor.rotation=(actor.rotation||0)+b.view.cam.bank;
   return actor;
  });

@@ -26,7 +26,15 @@ C.validMobBones=bones=>{
  return Object.entries(bones).every(([key,d])=>/^[a-z][a-zA-Z0-9]{0,23}$/.test(key)&&!Object.hasOwn(Object.prototype,key)&&!/[a-z]/i.test(C.mobBoneTitle(key))&&
   Array.isArray(d)&&(d.length===3||d.length===6)&&d.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i<3?180:16)));
 };
-C.mobPoseFields=['mobPose','phase','headNod','headTurn','mobBones'];
+// Broad pose controls are additive over the selected motion and under
+// individual joint edits. A saved pose does not capture a scene target.
+C.dragonDials={wingSpread:['双翼展开 (%)',0,100,100],wingLift:['双翼抬起 (°)',-65,65,0],
+ neckCurl:['颈部左右弯曲 (°)',-110,110,0],neckPitch:['颈部上下弯曲 (°)',-85,85,0],
+ tailCurl:['尾巴左右弯曲 (°)',-145,145,0],tailPitch:['尾巴上下弯曲 (°)',-95,95,0]};
+C.creatureDials={bodyPitch:['身体俯仰 (°)',-90,90,0],mobRoll:['身体翻滚 (°)',-180,180,0]};
+C.mobFields={...C.creatureDials,...C.dragonDials};
+C.mobPoseFields=['mobPose','phase','headNod','headTurn','mobBones',...Object.keys(C.mobFields)];
+C.dragonBase=-40;
 const zero=[0,0,0];
 C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
  const mods=a.mobBones||{},markers=a.mobHandles||probe?new Map():null;
@@ -52,7 +60,7 @@ C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
      return vector(frames[axis](v)).map((n,i)=>n+pivot[i]);
     };
     const tip=node([0,key==='body'?p[1]+1:0,key==='body'?3:1.7]);
-    probe.joints[key]={center:pivot,tip,ring,basis,anchor:parent(p),parent:ancestor};
+    probe.joints[key]={center:pivot,tip,ring,basis,rotation:rot,anchor:parent(p),parent:ancestor};
    }
   }else if(markers&&markers.has(parent))markers.set(node,markers.get(parent));
   return node;
@@ -60,7 +68,8 @@ C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
  // The body pivots through the torso. Child coordinates remain in their
  // original frame, including attachments such as the ghast passengers.
  const c=C.mobCenter(a.mob),pivot=[0,c,0];
- const global=C.mobBodyPose(a);
+ const global=C.mobBodyPose(a).slice();
+ global[0]+=a.bodyPitch||0;global[2]+=a.mobRoll||0;
  const root=make('body',view,pivot,global,[0,-c,0]);
  const joint=(p,angle=zero,key,parent=root)=>make(key,parent,p,angle);
  const branch=(parent,p,angle=zero,key)=>make(key,parent,p,angle);

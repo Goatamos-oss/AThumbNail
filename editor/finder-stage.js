@@ -59,6 +59,7 @@ const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
 C.sceneDraft=(d,cam,light,save=false)=>({
  ...C.sceneFlags(d,save),
+ targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
  cam,light,render:C.renderPrefs(d),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
 });
@@ -229,7 +230,10 @@ C.setupStaging=(d,restore,opts)=>{
   live:()=>opts.live(),done:()=>{controls();draw();d.history.flush()},
   exit:()=>setTool('select')
  });
- const hint=()=>teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
+ const creature=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)?{a:subject(),p:stand()}:null;
+ const handles=C.creatureHandles(d,{view,active:creature,locked:()=>locked(id),live:opts.live,
+  done:()=>{controls();draw();d.history.flush()},exit:()=>setTool('select')});
+ const hint=()=>creature()?'拖动关节圆点或画面下方的按钮 · Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
   mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · 拖动一起移动 · Ctrl+D 创建副本':
   '左键选择或框选 · Shift 加选 · 右键转动镜头';
@@ -254,13 +258,13 @@ C.setupStaging=(d,restore,opts)=>{
   view.classList.toggle('selecting',active&&mode==='select');
   if(active)$('space-instruction').textContent=mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
  }
- function setTool(tool){
-  if(!canEdit()||grab||pose.busy()||teams.busy())return;
+ function setTool(tool,direct=false){
+  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy())return;
   if(tool==='team'){openTeams();return}
   if(tool==='place'&&blocked()){explain();return}
   closeTeams();
-  if(tool==='pose'&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)){A.run('pose-studio');return}
-  if(tool==='pose'&&(!subject()||subject().uid||!stand())){status('先选择已放置的人物');return}
+  if(tool==='pose'&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)){if(!direct||!stand()){A.run('pose-studio');return}}
+  if(tool==='pose'&&(!subject()||subject().uid&&!direct||!stand())){status('先选择已放置的人物');return}
   if(tool==='select'&&mode==='place'&&!stand()&&d.newIDs.includes(id)){
    remove();return;
   }
@@ -339,8 +343,8 @@ C.setupStaging=(d,restore,opts)=>{
   if(teams.active())return teams.key(e);
   if(e.altKey||d.pane!=='stage')return false;
   const handled=()=>{e.preventDefault();return true};
-  if(grab||pose.busy()){
-   if(key==='escape'){pose.cancel();finishGrab(null,true)}
+  if(grab||pose.busy()||handles.busy()){
+   if(key==='escape'){pose.cancel();handles.cancel();finishGrab(null,true)}
    return handled();
   }
   if(cmd&&['c','v','x','a','d'].includes(key)){
@@ -395,7 +399,7 @@ C.setupStaging=(d,restore,opts)=>{
    (selected&&point.raise&&r.forward>.025?`<line x1="${q.x}" y1="${q.y}" x2="${r.x}" y2="${r.y}" stroke="${tint}" stroke-dasharray="5 5" stroke-width="2"/>`:'');
  }
  function paint(){
-  toolbar();pose.paint();
+  toolbar();pose.paint();handles.paint();
   if(teams.active()){teams.paint();return}
   const active=d.pane==='stage'&&mode!=='pose';markers.hidden=!active;
   if(!active){if(last||markers.firstChild)markers.replaceChildren();last='';hover=null;return}
@@ -502,7 +506,7 @@ C.setupStaging=(d,restore,opts)=>{
  const canEdit=()=>!d.loading&&A.space===d;
  function remove(){
   if(teams.active())return teams.remove();
-  if(!id||!canEdit()||grab||pose.busy())return;
+  if(!id||!canEdit()||grab||pose.busy()||handles.busy())return;
   if(blocked()){explain();return}
   d.history?.flush();
   const keys=new Set(selection),pending=new Set(d.newIDs.filter(k=>keys.has(k)));
@@ -587,7 +591,7 @@ C.setupStaging=(d,restore,opts)=>{
   category='player';teams.resetMode();last='';markers.replaceChildren();browse();
  }
  function openTeams(key){
-  if(!canEdit()||grab||pose.busy()||teams.busy())return;
+  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy())return;
   if(mode==='place'&&d.newIDs.includes(id)&&!stand())remove();
   d.nav.release();d.history.flush();d.pane='stage';category='team';mode='select';hover=null;last='';
   $('space-search').value='';
@@ -776,7 +780,7 @@ C.setupStaging=(d,restore,opts)=>{
     `<button class="wide" id="stand-hand-reset-${side}">恢复自动握持</button>`);
   }).join('');
  }
- function styling(a){
+ function styling(a,maker){
   if(!a)return '';
   if(!a.uid)return choice('皮肤','skin',{[a.skin]:a.player||'当前皮肤',...skins()},a.skin)+
    choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
@@ -785,10 +789,22 @@ C.setupStaging=(d,restore,opts)=>{
    return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('点地面或方块表面放置相邻方块。用「复制放置」继续搭建。站在方块上的角色会一起移动。');
   }
   if(Object.hasOwn(C.mobs,a.id)){
-   const looks=C.mobLooks(a.id);
-   return '<button type="button" class="wide rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+' 3D 动作编排</button>'+
+   const looks=C.mobLooks(a.id),p=stand(),head=C.mobHasHead(a.id,a.mobPose);
+   const slider=(key,name,min,max)=>maker(name,'stand-mob-'+key,min,max,a[key]??C.mobDefaults[key]);
+   const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slider(k,title,lo,hi)).join('');
+   const target=choice('看向','gazeTarget',C.gazeChoices(d,a),a.gazeTarget||'');
+   return '<div class="line stage-actions">'+(p?'<button type="button" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
+    '<button type="button" class="rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+' 骨骼编排</button></div>'+
     (Object.keys(looks).length>1?choice('外观','mobLook',looks,a.mobLook):'')+
-    choice('动作','mobPose',C.mobMoves(a.id),a.mobPose)+choice('状态','mobState',C.mobStates(a.id),a.mobState);
+    choice('动作','mobPose',C.mobMoves(a.id),a.mobPose)+
+    ((C.phaseControls(a.mobPose)||a.id==='mob-ender-dragon')?slider('phase','动作进度 (%)',0,100):'')+
+    (head?group('mob-head','头部与视线',(p?target:'')+(p&&a.gazeTarget?A.note('跟随目标。改回手动可以单独转头。'):
+     slider('headTurn','转头 (°)',-95,95)+slider('headNod','抬头与低头 (°)',-65,65))):'')+
+    (a.id==='mob-ender-dragon'?group('mob-pose','双翼、颈部和尾巴',dials(C.dragonDials)):'')+
+    group('mob-light','状态与受光',choice('状态','mobState',C.mobStates(a.id),a.mobState)+
+     (a.mobState!=='idle'?slider('mobTint','变色强度 (%)',0,100):'')+
+     slider('exposure','亮度 (%)',20,200)+slider('mobLight','受光 (%)',0,160)+slider('mobGlow','自发光 (%)',0,200)+
+     choice('参与投影','mobCast',{yes:'开启',no:'关闭'},a.mobCast===false?'no':'yes'));
   }
   return '';
  }
@@ -798,7 +814,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
   else if(k==='armorOnly')a.armorOnly=v==='yes';
-  else if(k==='hurt'||k==='hurtArmor')a[k]=v==='yes';
+  else if(k==='hurt'||k==='hurtArmor'||k==='mobCast')a[k]=v==='yes';
   else if(k==='suit'){if(v)a.armor=C.armorSet(v)}
   else a[k]=v;
   stack();controls();draw();
@@ -807,9 +823,9 @@ C.setupStaging=(d,restore,opts)=>{
  browse();showTrack();
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
-  busy:()=>!!grab||pose.busy()||teams.busy(),close(){teams.close();pose.destroy();controller.abort()},id:()=>id,
+  busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy(),close(){teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   team:()=>teams.active()?teams.selected():null,openTeams,
-  choose:changeSelection,refreshTree:showTrack,frame:()=>frame(0,'full'),
+  choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
   addLayer:layer=>create(layer),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
@@ -822,7 +838,7 @@ C.setupStaging=(d,restore,opts)=>{
    selection=(stay?selection:keys||[]).filter(k=>ids.has(k));
    if(!stay)id=ids.has(v)?v:selection[0]||'';
    if(id&&!selection.includes(id))selection.push(id);
-   if(!stay||mode==='pose'&&!posed()||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
+   if(!stay||mode==='pose'&&!posed()&&!creature()||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
    hover=null;last='';showTrack()
   },
   show(maker){
@@ -852,14 +868,15 @@ C.setupStaging=(d,restore,opts)=>{
     ${p?group('orientation','朝向与倾斜',
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
-      maker('俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(cam().pitch+(p.tilt||0),mob?-75:-180,mob?75:180),.1)+
+      (mob&&Object.hasOwn(C.mobs,a.id)?Object.entries(C.creatureDials).map(([k,[title,lo,hi]])=>maker(title,'stand-mob-'+k,lo,hi,a[k]||0)).join(''):
+       maker('俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(cam().pitch+(p.tilt||0),mob?-75:-180,mob?75:180),.1))+
       (!mob?maker('身体倾斜 (°)','stand-roll',-90,90,a.roll||0,.1)+
        maker('画面旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
        '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
     ${a&&!mob?group('hurt','受击变红',choice('受击变红','hurt',{no:'关闭',yes:'开启'},a.hurt?'yes':'no')+
      (a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42)+maker('受击帧','stand-hurtFrame',0,9,a.hurtFrame||0)+
       choice('盔甲','hurtArmor',{yes:'同步变红',no:'保持原色'},a.hurtArmor===false?'no':'yes')+A.note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):'')):''}
-    ${a&&!mob?group('appearance','皮肤与盔甲',styling(a)):styling(a)}
+    ${a&&!mob?group('appearance','皮肤与盔甲',styling(a,maker)):styling(a,maker)}
     ${p?grip(a,maker)+group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
@@ -877,6 +894,7 @@ C.setupStaging=(d,restore,opts)=>{
    for(const side of ['right','left'])click('stand-hand-reset-'+side,()=>C.fitHand(a,side));
    $('stand-person').onchange=e=>changeSelection(e.target.value);
    click('stand-new',()=>add());
+   if($('mob-direct'))$('mob-direct').onclick=()=>setTool(mode==='pose'?'select':'pose',true);
    click('stand-copy',()=>{
     const copy=structuredClone(a);
     if(a.uid)copy.uid=C.uid();else{copy.id='actor-'+C.uid();copy.name=copy.name.slice(0,48)+' 副本'}
@@ -905,6 +923,12 @@ C.setupStaging=(d,restore,opts)=>{
    const a=subject();
    const hand=/^stand-hand-(right|left)-(scale|pitch|yaw|roll|x|y|z)$/.exec(k);
    if(hand&&a?.hands){const h=a.hands[hand[1]];h[hand[2]]=v;h.auto=false;return}
+   if(k.startsWith('stand-mob-')&&a?.uid&&Object.hasOwn(C.mobs,a.id)){
+    const key=k.slice(10);
+    if(locked(id)&&Object.hasOwn(C.creatureDials,key))return;
+    if(Object.hasOwn(C.mobDefaults,key)&&typeof C.mobDefaults[key]==='number')a[key]=v;
+    return;
+   }
    if(k==='stand-hurtStrength')a.hurtStrength=v;
    if(k==='stand-hurtFrame')a.hurtFrame=v;
    if(k==='stand-roll')a.roll=v;

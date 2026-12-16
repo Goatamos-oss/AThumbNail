@@ -283,6 +283,9 @@ function validate(s){
     }
     if(l.id==='mob-phantom')limits(l,{eyeLight:[0,180]});
     limits(l,{mobYaw:[0,360],mobPitch:[-75,75],headTurn:[-95,95],headNod:[-65,65],phase:[0,100],mobTint:[0,100],exposure:[20,200],depthBlur:[0,16],softShadow:[0,100]});
+    limits(l,{mobGlow:[0,200],mobLight:[0,160],...Object.fromEntries(Object.entries(C.mobFields).map(([k,[,min,max]])=>[k,[min,max]]))});
+    if(l.mobCast!=null)check(typeof l.mobCast==='boolean');
+    if(l.gazeTarget!=null)check(typeof l.gazeTarget==='string'&&/^[\w.-]{0,100}$/.test(l.gazeTarget));
     if(l.mobBones!=null)check(C.validMobBones(l.mobBones));
     if(l.mobState!=null)check(Object.hasOwn(C.mobStates(l.id),l.mobState));
     if(l.mobPose!=null)check(Object.hasOwn(C.mobPoses,l.mobPose)||Object.hasOwn(C.mobMoves(l.id),l.mobPose));

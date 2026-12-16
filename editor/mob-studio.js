@@ -20,7 +20,7 @@ function local(id){
   const values=JSON.parse(localStorage.getItem(storage(id))||'[]');
   if(Array.isArray(values))return values.filter(v=>v&&typeof v.name==='string'&&v.name.length<=30&&v.data&&
    Object.hasOwn(C.mobMoves(id),v.data.mobPose)&&inRange(v.data.phase,0,100)&&inRange(v.data.headNod,-65,65)&&
-   inRange(v.data.headTurn,-95,95)&&C.validMobBones(v.data.mobBones)).slice(0,32).map(v=>({name:v.name,data:fields(v.data)}));
+   inRange(v.data.headTurn,-95,95)&&Object.entries(C.mobFields).every(([k,[,lo,hi]])=>v.data[k]==null||inRange(v.data[k],lo,hi))&&C.validMobBones(v.data.mobBones)).slice(0,32).map(v=>({name:v.name,data:fields(v.data)}));
  }catch{}
  return [];
 }
@@ -147,7 +147,7 @@ A.mobStudio=()=>{
   }
   action('undo').disabled=!undo.length;action('redo').disabled=!redo.length;
   action('forget').hidden=!chosen;
-  action('mirror').disabled=!Object.keys(draft.mobBones).length&&!draft.headTurn;
+  action('mirror').disabled=!Object.keys(draft.mobBones).length&&!draft.headTurn&&!draft.neckCurl&&!draft.tailCurl&&!draft.mobRoll;
   view();
  }
  function showPart(){
@@ -241,6 +241,7 @@ A.mobStudio=()=>{
   }
   if(key==='mirror'){
    edit(()=>{draft.mobBones=C.mirrorJoints(draft.mobBones);draft.headTurn=-draft.headTurn;
+    for(const k of ['neckCurl','tailCurl','mobRoll'])draft[k]=-draft[k];
     const k=C.bonePair(ui.joint);if(joints.includes(k))ui.joint=k;
    });return;
   }

@@ -633,10 +633,19 @@ A.objectPanel=()=>{
    if(d.mobState!=='idle')prop+=slide(d.mobState==='flash'?'闪白强度 (%)':'受伤泛红 (%)','o.mobTint',0,100);
    const moves=C.mobMoves(d.id);
    prop+=select('动作','o.mobPose',moves);
-   if(['mob-blaze','mob-wither','mob-breeze'].includes(d.id)||C.phaseControls(d.mobPose))prop+=slide('动作进度 (%)','o.phase',0,100);
+   if(['mob-blaze','mob-wither','mob-breeze','mob-ender-dragon'].includes(d.id)||C.phaseControls(d.mobPose))prop+=slide('动作进度 (%)','o.phase',0,100);
    prop+=slide('身体朝向 (°)','o.mobYaw',0,360)+slide('镜头俯仰 (°)','o.mobPitch',-75,75);
-   if(C.mobHasHead(d.id,d.mobPose))prop+=slide('转头 (°)','o.headTurn',-95,95)+slide('抬头与低头 (°)','o.headNod',-65,65);
-   prop+=slide('亮度 (%)','o.exposure',20,200)+slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100);
+   const pinned=A.pinned(d.uid),view=s.background.view;
+   const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slide(title,'o.'+k,lo,hi)).join('');
+   prop+=dials(C.creatureDials);
+   if(C.mobHasHead(d.id,d.mobPose)){
+    if(pinned&&view)prop+=select('看向','o.gazeTarget',C.gazeChoices({...view,actors:s.actors},d));
+    if(!pinned||!d.gazeTarget)prop+=slide('转头 (°)','o.headTurn',-95,95)+slide('抬头与低头 (°)','o.headNod',-65,65);
+   }
+   html+=details('生物动作与外观',prop,true,'bone');prop='';
+   if(d.id==='mob-ender-dragon')html+=details('双翼、颈部和尾巴',dials(C.dragonDials),false,'move');
+   html+=details('生物受光与投影',slide('亮度 (%)','o.exposure',20,200)+slide('受光 (%)','o.mobLight',0,160)+slide('自发光 (%)','o.mobGlow',0,200)+
+    (pinned?toggle('参与投影','o.mobCast'):'')+slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100),false,'sun');
   }
   if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
   if(['title','mark','arrow'].includes(editable)){

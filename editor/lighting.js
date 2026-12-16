@@ -139,6 +139,7 @@ C.hurtMix=(a,q)=>{
 };
 C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const hurt=light.albedoOnly?0:C.hurtMix(a,q);
+ const litMob=a.mob&&!light.albedoOnly,mobGain=(a.mobLight??100)*.01,mobEmission=(a.mobGlow||0)*.01;
  const inverted=q.hand&&a[q.hand]?.endsWith('_spear');
  const tip=q.hand&&q.glint&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].tip||0)*.01:0;
  // Optional two-colour treatment uses the item's actual UVs. Its bright
@@ -351,6 +352,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
      val+=edge*edge*a.hands[q.hand].tip*(.75+.5*clamp(ld));
     }
     if(q.luminous)val=albedo*q.luminous*.0125;
+    if(litMob)val=val*mobGain+(albedo*1.35+21.7)*mobEmission;
     if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
     // Per-character contrast keeps the plate and other actors intact.
     if(contrast!==1)val=96+(val-96)*contrast;

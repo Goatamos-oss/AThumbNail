@@ -161,7 +161,9 @@ function geometry(a){
   for(const v of all)y=Math.min(y,unview(v)[1]);
   // Mobs are modelled around the centre line of the torso. Imported
   // geometry and item atlases may instead have an offset origin.
-  let sole=root([0,y,0]);
+  // The wing tips, neck and tail may dip under the feet. In flight
+  // the dragon's torso must not jump upwards with every wing stroke.
+  let sole=root([0,a.mob==='mob-ender-dragon'?C.dragonBase:y,0]);
   if(!a.mob){
    const points=all.map(unview),centre=k=>{
     let min=Infinity,max=-Infinity;

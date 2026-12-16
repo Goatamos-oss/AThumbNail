@@ -95,7 +95,7 @@ in float opacity;
 uniform highp sampler2D actors;
 uniform vec3 air,dir,tint,fill,blockTint;
 uniform vec4 power,world,camera;
-uniform vec2 extra;
+uniform vec2 extra,response;
 uniform bool contact;
 uniform bool caster;
 uniform float shadowAmount,contactPower;
@@ -151,6 +151,7 @@ void main(){
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
  if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
  if(kind==3.)rgb=max(src.rgb,rgb);
+ if(response.x>=0.)rgb=rgb*response.x+(src.rgb*1.35+vec3(.085))*response.y;
   float reaction=clamp((uv.z-floor(uv.z+.5))*4.,0.,1.);
   rgb=mix(rgb,uv.z>7.5?vec3(1.):vec3(1.,0.,0.),reaction);
  float fog=clamp(1.-exp(-max(toward.z-7.,0.)*world.x*.0085),0.,.87);
@@ -381,9 +382,10 @@ void main(){
  }
  function batch(contact,primaryOnly=false){
   let receive=true;
-  for(const {offset,start,count,n,solid,primary} of groups){
+  for(const {offset,start,count,n,solid,primary,receive:material} of groups){
    const copies=primaryOnly?primary:n;
    if(!copies)continue;
+   if(!primaryOnly&&!contact)mesh.set('response',material?.[0]??-1,material?.[1]||0);
    // Preserve receiver coverage under translucent surfaces. Directional
    // shading already accounts for most self-shadow on a character.
    if(!primaryOnly&&!contact&&receive!==solid){

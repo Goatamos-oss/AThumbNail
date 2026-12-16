@@ -59,7 +59,8 @@ function atlasBuilder(previous){
    }
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
-  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius};
+  const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01]:null;
+   const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,receive};
   models.set(key,mesh);
   return mesh;
  }
@@ -68,10 +69,10 @@ function atlasBuilder(previous){
   for(const s of sheets)for(let j=0;j<s.h;j++)
    pixels.set(s.pixels.subarray(j*s.w*4,(j+1)*s.w*4),((s.y+j)*stride+s.x)*4);
   const groups=[];
-  for(const {start,count,rows} of models.values()){
+  for(const {start,count,rows,receive} of models.values()){
    if(count&&rows.length){
     const team=rows.findIndex(r=>r[15]===0);
-    groups.push({start,count,offset:instances.length,n:rows.length,solid:rows[0][15]<0,primary:team===-1?rows.length:team});
+    groups.push({start,count,receive,offset:instances.length,n:rows.length,solid:rows[0][15]<0,primary:team===-1?rows.length:team});
     for(const row of rows)instances.push(...row);
    }
   }
@@ -240,7 +241,8 @@ C.navigationCast=d=>{
   const v=C.sceneDraft(d,cam,light),look=d.draft.look;
   const l=C.lookLight({background:{view:v},look,light:{...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight}});
   const focus=C.focusPlan(v,look),lut=C.previewTable(look);
-  const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)&&C.stageIncluded(v,a,p)));
+  const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)&&C.stageIncluded(v,a,p)))
+    .map(a=>a.gazeTarget?C.lookMob(a,v,v.stage.find(p=>p.id===a.uid)):a);
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();

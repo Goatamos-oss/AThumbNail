@@ -64,7 +64,7 @@ C.flightDefaults={
  'mob-happy-ghast':{harness:'blue',goggles:'lowered',riders:0,riderSkin:'steve',riderArmor:'diamond',riderScale:58,mobPitch:2,mobYaw:346},
  'mob-phantom':{eyeLight:90,mobPose:'stride',phase:53,mobPitch:7,mobYaw:8}
 };
-C.mobDefaults={mobLook:'classic',mobState:'idle',mobTint:58,mobYaw:26,mobPitch:9,headTurn:0,headNod:0,mobPose:'idle',phase:18,exposure:101,depthBlur:0,softShadow:0};
+C.mobDefaults={...Object.fromEntries(Object.entries(C.mobFields).map(([k,v])=>[k,v[3]])),mobGlow:0,mobLight:100,mobCast:true,gazeTarget:'',mobLook:'classic',mobState:'idle',mobTint:58,mobYaw:26,mobPitch:9,headTurn:0,headNod:0,mobPose:'idle',phase:18,exposure:101,depthBlur:0,softShadow:0};
 C.mobActor=d=>{
  const entry=C.mobs[d.id];
  if(!entry||!C.tex('entity/'+entry[1]))return null;
@@ -72,6 +72,8 @@ C.mobActor=d=>{
  const actor=Object.assign(C.blankActor(),{
   mob:d.id,mobLook:v.mobLook,mobBones:v.mobBones,mobState:v.mobState,mobTint:v.mobTint,pose:'calm',headTurn:v.headTurn,headNod:v.headNod,mobPose:v.mobPose,phase:v.phase,
   ...Object.fromEntries(Object.keys(C.flightDefaults[d.id]||{}).map(k=>[k,v[k]])),
+  ...Object.fromEntries(Object.keys(C.mobFields).map(k=>[k,v[k]])),
+  mobGlow:v.mobGlow,mobLight:v.mobLight,...(v.mobCast===false?{shadow:0}:{}),
   yaw:v.mobYaw,pitch:v.mobPitch,exposure:v.exposure,rim:12,rimWidth:2,perspective:0
  });
  return actor;
