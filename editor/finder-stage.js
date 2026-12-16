@@ -217,10 +217,14 @@ C.setupStaging=(d,restore,opts)=>{
   mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · 拖动一起移动 · Ctrl+D 创建副本':
   '左键选择或框选 · Shift 加选 · 右键转动镜头';
+ let previousToolbar='';
  function toolbar(){
   const active=d.pane==='stage';
   const actor=subject(),canPose=actor&&(!actor.uid&&stand()||actor.uid&&Object.hasOwn(C.mobs,actor.id));
   if(!canPose&&mode==='pose')mode='select';
+  const next=[active,mode,!!canPose,!!actor?.uid,snap,C.isStageBlock(actor)].join('|');
+  if(next===previousToolbar)return;
+  previousToolbar=next;
   for(const b of tools.querySelectorAll('button')){
    b.setAttribute('aria-pressed',String(active&&b.dataset.stageTool===mode));
    if(b.dataset.stageTool==='pose'){
@@ -388,7 +392,8 @@ C.setupStaging=(d,restore,opts)=>{
   if(el){
    const q=p?project(p.at,c):null;
    const away=q&&(p.dim!==C.sceneDimension(d.data)||q.forward<.1||q.x<0||q.x>1280||q.y<0||q.y>720);
-   el.textContent=hover?'落点　'+label(hover):p?(away?'脚底在画外 · ':'')+label(p):mode==='place'?'点击地面放置':'从左侧挑选素材，或在预览里框选';
+   const text=hover?'落点　'+label(hover):p?(away?'脚底在画外 · ':'')+label(p):mode==='place'?'点击地面放置':'从左侧挑选素材，或在预览里框选';
+   if(el.textContent!==text)el.textContent=text;
   }
  }
  // A suspended object may be visible while its ground marker is behind

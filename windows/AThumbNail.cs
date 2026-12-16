@@ -20,8 +20,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.3.0")]
-[assembly: AssemblyFileVersion("0.6.3.0")]
+[assembly: AssemblyVersion("0.6.4.0")]
+[assembly: AssemblyFileVersion("0.6.4.0")]
 
 internal static class Program {
     internal const string Title = "AThumbNail · 视频封面（测试版）";

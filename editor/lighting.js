@@ -95,6 +95,9 @@ function lightSurface(q,light,actor){
  const highlight=tint.map((t,i)=>t/255*bright+(q.metal?fill[i]*fresnel*light.specular*.18:0));
  return {ambient,direct,highlight,ld};
 }
+// Bake the character's own colours and UV effects into the navigation
+// atlas just once. Directional illumination is applied on the GPU.
+const albedoOnly={ambient:[1,1,1],direct:[0,0,0],highlight:[0,0,0],ld:0};
 const glintMaps=new WeakMap();
 function glossMap(tex){
  if(!tex)return null;
@@ -129,7 +132,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  if(Math.abs(det)<.0001)return;
  const x0i=Math.max(0,Math.floor(Math.min(x0,x1,x2,x3))),x1i=Math.min(w,Math.ceil(Math.max(x0,x1,x2,x3)));
  const y0i=Math.max(0,Math.floor(Math.min(y0,y1,y2,y3))),y1i=Math.min(h,Math.ceil(Math.max(y0,y1,y2,y3)));
- const {ambient,direct,highlight,ld}=lightSurface(q,light,a);
+ const {ambient,direct,highlight,ld}=light.albedoOnly?albedoOnly:lightSurface(q,light,a);
  const [tu,tv,tw,th]=q.uv,src=q.src,tex=src.p;
  const m=q.repeat?1:src.width/(q.atlas||64);
  const ds=by/det,dt=-ay/det,axz=z1-z0,bxz=z2-z0;

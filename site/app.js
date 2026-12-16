@@ -88,6 +88,7 @@
   $('detail').textContent=en?item.title:item.reason;
   $('video').href=item.url;
   $('tryIt').hidden=!demos.has(item.id);
+  $('showChanges').hidden=!canCompare||!comparisons.some(c=>c[0]===item.id);
   $('preview').scrollTop=0;
   if(!$('preview').open)$('preview').showModal();
  }
@@ -308,6 +309,82 @@
   const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
   if(Math.abs(dx)>43&&Math.abs(dx)>Math.abs(dy)*1.5)readPoster(pageIndex+(dx<0?1:-1));
  },{passive:true});
+ // Both sides are editable-template renders. No YouTube artwork is requested.
+ const comparisons=[
+  ['F056','FlameFrags 的剑尖越过白线。ClownPierce 的盾面向前倾，和手臂分开。','FlameFrags crosses the white divider. ClownPierce’s shield tilts forward, clear of the arm.'],
+  ['SH006','顺着剑光看中线。两侧的亮部收窄，双手和披风更清楚。','The glow follows the diagonal. Narrower highlights leave the hands and capes visible.'],
+  ['SH030','看左侧的盾和右侧的斧头。闪电移到后景，减少对脸部的遮挡。','Check the shield on the left and the axe on the right. Lightning now sits behind the faces.'],
+  ['T016','两人向前迈步。披风跟着姿势展开，右侧的 Swight 手持双斧。','Both players step forward with their capes trailing. Swight carries an axe in each hand.'],
+  ['P001','两侧角色在上方交锋，后面的两支队伍沿道路向中间冲。','The close-up meets above two formations charging toward the center of the road.'],
+  ['T005','看白衣角色伸向画面左侧的手臂。近景放大，身后角色露出盾面。','Follow the white sleeve to the left. The foreground reaches out and the shield stays in view.'],
+  ['T028','跟着抬起的腿看向腾空角色。两人的步幅和金苹果的朝向都重新调整过。','Look at the leading leg in midair. Both strides and the angle of the golden apple have changed.'],
+  ['T034','水晶悬在黑曜石上方。右侧人物腾空，影子留在草地上。','The crystal hangs above the obsidian. The jumping player’s shadow stays on the grass.'],
+  ['T031','同一个俯视角度，两人背对镜头。看手臂宽度和脚下擂台的透视。','Both players face away from the high camera. Check their sleeves and footing on the platform.'],
+  ['MP011','留意两支长矛交叉的地方。青色矛尖在前，紫色矛尖在后。','At the crossing point, the cyan tip now overlaps the purple one.'],
+  ['DO005','参考库里的红蓝对决。右侧换成冰川背景，两边都为名牌留出空间。','An extra study from References. Ice fills the right side and the nameplates have room on both sides.','红蓝换边','Fire and Ice'],
+  ['DO017','参考库里的冷焰与水晶。左侧换成红色殿堂，右侧水晶退到人物后方。','An extra study from References. A red hall frames the left, with crystals behind the player on the right.','冷焰与水晶','Cold Fire and Crystals']
+ ];
+ const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage'),release=document.body.dataset.release;
+ let duelIndex=0,duelRequest=0;
+ const canCompare=typeof duel.showModal==='function';
+ function splitAt(value){
+  split.value=value;
+  stageBox.toggleAttribute('data-full',value===0||value===100);
+  stageBox.style.setProperty('--split',value+'%');
+  split.setAttribute('aria-valuetext','0.6.3 · '+value+'%, '+release+' · '+(100-value)+'%');
+  for(const b of all('[data-cut]'))b.setAttribute('aria-pressed',String(+b.dataset.cut===(value===0||value===100?value:50)));
+ }
+ function openComparison(pos){
+  const total=comparisons.length;
+  duelIndex=(pos+total)%total;
+  const [id,zh,eng,name,enName]=comparisons[duelIndex],main=lookup.get(id);
+  const label=main?title(main):tr(name,enName);
+  $('duelCounter').textContent=String(duelIndex+1).padStart(2,'0')+' / '+total;
+  $('duelTitle').textContent=id+' · '+label;
+  $('duelNote').textContent=tr(zh,eng);
+  $('duelError').hidden=true;
+  const turn=++duelRequest;
+  stageBox.setAttribute('aria-busy','true');
+  splitAt(50);
+  const old=$('duelBefore'),next=$('duelAfter');
+  old.alt='0.6.3 · '+label;next.alt=release+' · '+label;
+  old.src='duels/'+id+'.webp';
+  next.src=main?'gallery/'+id+'.webp':'duels/'+id+'-new.webp';
+  Promise.all([old.decode(),next.decode()]).catch(()=>{
+   if(turn===duelRequest)$('duelError').hidden=false;
+  }).finally(()=>{
+   if(turn===duelRequest)stageBox.setAttribute('aria-busy','false');
+  });
+  if(!duel.open)duel.showModal();
+  duel.scrollTop=0;
+ }
+ split.oninput=()=>splitAt(Number(split.value));
+ for(const b of all('[data-cut]'))b.onclick=()=>splitAt(+b.dataset.cut);
+ $('duelPrev').onclick=()=>openComparison(duelIndex-1);
+ $('duelNext').onclick=()=>openComparison(duelIndex+1);
+ $('duelRetry').onclick=()=>openComparison(duelIndex);
+ duel.addEventListener('keydown',e=>{
+  if(e.target===split||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();openComparison(duelIndex+(e.key==='ArrowLeft'?-1:1));
+  }
+ });
+ $('showChanges').onclick=()=>openComparison(comparisons.findIndex(c=>c[0]===results[current].id));
+ if(canCompare){
+  const link=$('pvp');
+  link.hidden=false;
+  link.onclick=e=>{
+   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();openComparison(0);
+  };
+  const revealDuels=()=>{
+   if(location.hash==='#pvp'&&!duel.open){
+    link.scrollIntoView({block:'center'});link.focus({preventScroll:true});openComparison(0);
+   }
+  };
+  window.addEventListener('hashchange',revealDuels);
+  revealDuels();
+ }
  for(const dialog of all('dialog')){
   dialog.querySelector('.close').onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{

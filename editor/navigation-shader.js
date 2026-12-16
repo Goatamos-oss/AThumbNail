@@ -13,6 +13,7 @@ precision highp usampler3D;
 precision highp usampler2D;
 layout(location=0) out vec4 colour;
 uniform float rows;
+uniform bool displayFrame,movingSun;
 uniform vec2 bank;
 
 uniform usampler3D cells;
@@ -289,6 +290,21 @@ bool boxes(ivec4 kind,vec3 offset,vec3 dir,float stop,inout float t,inout int ax
  if(visible){axis=face;t=first;}
  return visible;
 }
+// Follow the same discrete column offsets as the cached shadow volume.
+// While the sun is rotating only trace visible receivers. Rebuilding and
+// uploading every underground voxel per cursor move can stall large worlds.
+float beam(ivec3 q){
+ vec2 slope=sun.xz/max(.15,sun.y);
+ ivec2 base=q.xz-ivec2(floor(float(q.y)*slope));
+ int stop=min(ceiling-q.y,123);
+ for(int k=1;k<stop;k++){
+  int y=q.y+k;
+  ivec2 at=base+ivec2(floor(float(y)*slope));
+  if(any(lessThan(at,ivec2(0)))||any(greaterThanEqual(at,bounds.xz)))break;
+  if(solid(ivec3(at.x,y,at.y)))return float(246-2*k)/255.;
+ }
+ return 0.;
+}
 vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,bool plant){
  vec4 mat=meta(id*3+2);
  bool emissive=mat.a>0.;
@@ -301,7 +317,7 @@ vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,
  bool a=solid(front+(axis==0?ivec3(0,0,du):ivec3(du,0,0)));
  bool b=solid(front+(axis==1?ivec3(0,0,dv):ivec3(0,dv,0)));
  float ao=plant?1.:clamp(1.-((a?abs(u-.5)*.48:0.)+(b?abs(v-.5)*.48:0.))*direct.w,.24,1.);
- float shadow=vanilla||!valid||front.y>=ceiling?0.:sat(texelFetch(shade,front.xzy,0).r*direct.x);
+ float shadow=vanilla||!valid||front.y>=ceiling?0.:sat((movingSun?beam(front):texelFetch(shade,front.xzy,0).r)*direct.x);
  float fall=tex.a<0.?1.+(hash3(q)-.5)*.115:1.;
  if(any(equal(special,ivec3(id))))fall+=.19+sin(float(q.x+q.z)*.66)*.12;
  float factor=emissive?(mat.a==2.?1.75:1.16):fall*ao*(grading.y+(axis==1?.14:axis==0?-.025:.018)+diffuse*direct.y*(1.-shadow)-shadow*direct.z);
@@ -337,7 +353,7 @@ vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,
 void main(){
  // Use one colour attachment. Some drivers recompile the entire ray
  // traversal synchronously on first use of multiple draw buffers.
- bool depthOnly=gl_FragCoord.y>rows;
+ bool depthOnly=!displayFrame&&gl_FragCoord.y>rows;
  vec2 pos=vec2(gl_FragCoord.x,depthOnly?gl_FragCoord.y-rows:gl_FragCoord.y)*pixel;
  vec2 planeUV=vec2(pos.x-lens.x,lens.y-pos.y)/lens.z;
  float up=dot(planeUV,bank.yx),across=lens.w*dot(planeUV,vec2(bank.x,-bank.y));
@@ -444,6 +460,9 @@ void main(){
    tex=img<0?vec4(-1.):tile(img,vec2(fract(uv.x),1.-fract(uv.y)),t,dir.y);
   }
  }
+ // Write depth during the colour traversal. The camera plane is at .04
+ // blocks in both programs, with a small terrain bias at ground contact.
+ gl_FragDepth=displayFrame&&id!=0?1.-.04/max(.04,t+max(.012,.001*t)):1.;
  if(depthOnly){
   uint z=floatBitsToUint(id==0?0.:t);
   colour=vec4(uvec4(z,z>>8,z>>16,z>>24)&255u)/255.;

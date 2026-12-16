@@ -3,9 +3,9 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-function gpuWorker(buildTile){
+function gpuWorker(buildTile,makePass){
  'use strict';
- let gl,program,target,fbW=0,fbH=0,resources,world,stopped=false;
+ let gl,program,pass,buffer,target,shadeTimer,fbW=0,fbH=0,resources,world,stopped=false;
  const slots=new Map(),locations=new Map();
  const fail=error=>{
   if(stopped)return;
@@ -28,10 +28,11 @@ function gpuWorker(buildTile){
   const v=shader(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}');
   const f=shader(gl.FRAGMENT_SHADER,fragment);
   program=gl.createProgram();gl.attachShader(program,v);gl.attachShader(program,f);gl.linkProgram(program);
+  pass=makePass(gl,screen);
   function linked(){
    if(stopped)return;
    try{
-    if(ext&&!gl.getProgramParameter(program,ext.COMPLETION_STATUS_KHR)){setTimeout(linked,18);return}
+    if(ext&&[program,...pass.programs].some(p=>!gl.getProgramParameter(p,ext.COMPLETION_STATUS_KHR))){setTimeout(linked,18);return}
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getShaderInfoLog(f)||gl.getProgramInfoLog(program)||'Could not compile');
     gl.useProgram(program);gl.deleteShader(v);gl.deleteShader(f);gl.disable(gl.DITHER);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.PACK_ALIGNMENT,1);
@@ -192,12 +193,27 @@ function gpuWorker(buildTile){
   }else tex('shade',gl.R8,gl.RED,gl.UNSIGNED_BYTE,w,d,map,ceiling);
   world.sunKey=key;
  }
- function configure(cam,l,w,h){
+ function configure(cam,l,w,h,moving){
   const {env}=world;
   const a=cam.yaw*Math.PI/180,b=cam.pitch*Math.PI/180;
   const sun=l.sun||[-.53,.66,-.4],vanilla=l.style==='vanilla',night=!!l.night;
   const plane=cam.extend!==false&&world.plane;
-  if(!vanilla)sunlight(sun);
+  // Keep the static volume for camera-only movement. Never synchronously
+  // rebuild it on every step of a sun drag.
+  const dynamic=!vanilla&&moving&&world.sunKey!==sun.join('/');
+  flag('movingSun',dynamic);
+  if(dynamic){
+   const state=world;
+   clearTimeout(shadeTimer);
+   shadeTimer=setTimeout(()=>{
+    if(!stopped&&state===world)try{
+     gl.useProgram(program);sunlight(sun);
+    }catch(error){fail(error)}
+   },240);
+  }else{
+   clearTimeout(shadeTimer);
+   if(!vanilla)sunlight(sun);
+  }
   set('pixel',1280/w,720/h);set('rows',h);
   const roll=(cam.bank||0)*Math.PI/180;set('bank',Math.cos(roll),Math.sin(roll));
   set('camera',Math.sin(a),Math.cos(a),Math.sin(b),Math.cos(b));
@@ -235,11 +251,10 @@ function gpuWorker(buildTile){
   set('disc',s.body==='off'?0:(moon?.42:.52)*s.disc*.01,s.stars*(l.starAmount??1),moon?18:s.cloud==='billow'&&s.opacity&&s.coverage+mist?81:54,l.discAmount??1);
  }
  function buffers(w,h){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,buffer??=gl.createFramebuffer());
+  gl.viewport(0,0,w,h);
   if(fbW===w&&fbH===h)return;
-  if(!target){
-   gl.bindFramebuffer(gl.FRAMEBUFFER,gl.createFramebuffer());
-   target=gl.createTexture();;
-  }
+  if(!target)target=gl.createTexture();
   gl.activeTexture(gl.TEXTURE0+slots.size);
   gl.bindTexture(gl.TEXTURE_2D,target);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
@@ -248,12 +263,19 @@ function gpuWorker(buildTile){
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,target,0);
   gl.bindTexture(gl.TEXTURE_2D,null);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Preview framebuffer incomplete');
-  gl.viewport(0,0,w,h);fbW=w;fbH=h;
+  fbW=w;fbH=h;
  }
  function paint(m){
   const {cam,lighting,w}=m,h=Math.round(w*9/16);
-  buffers(w,2*h);configure(cam,lighting,w,h);
+  gl.useProgram(program);flag('displayFrame',!!m.appearance);
+  if(m.appearance)pass.buffer(w,h);else buffers(w,2*h);
+  configure(cam,lighting,w,h,!!m.appearance);
   gl.drawArrays(gl.TRIANGLES,0,3);
+  if(m.appearance){
+   const bitmap=pass.display(m);
+   if(m.models)check();
+   return {id:m.id,w,h,bitmap};
+  }
   // Top half is RGBA, bottom half contains lossless float depth bits.
   // Read once, transfer once. No vertical flip or world buffer transfer.
   const bytes=new Uint8Array(w*h*8);
@@ -266,14 +288,14 @@ function gpuWorker(buildTile){
   try{
    if(m.fragment){start(m.fragment);return}
    if(m.world){
-    upload(m.world);
+    gl.useProgram(program);upload(m.world);
     // Complete shader and resource initialization on the worker before
     // the camera is allowed to rely on hardware rendering.
     paint({...m,w:96});
     self.postMessage({prepared:m.epoch});
    }else{
     const out=paint(m);
-    self.postMessage(out,[out.pixels]);
+    self.postMessage(out,[out.bitmap||out.pixels]);
    }
   }catch(e){fail(e)}
  };
@@ -282,10 +304,10 @@ function gpuWorker(buildTile){
 // or a lost context fall back to the regular renderer without losing a pose.
 C.navigationGPU=()=>{
  let worker=null,compiled=false,failed='',source=null,pack='',epoch=0,ready=0;
- let init=null,active=null,queued=null,timeout=0,sequence=0;
+ let init=null,active=null,queued=null,timeout=0,sequence=0,sent=0,geometry=null,table=null;
  const clear=()=>{
   clearTimeout(timeout);active?.resolve(null);queued?.resolve(null);init?.resolve(false);
-  active=queued=init=source=null;ready=0;
+  active=queued=init=source=geometry=table=null;ready=sent=0;
  };
  function disable(message){
   failed=message||'GPU unavailable';worker?.terminate();worker=null;clear();
@@ -306,8 +328,16 @@ C.navigationGPU=()=>{
  }
  function send(job){
   active=job;guard(2400);
-  const {id,cam,w,lighting}=job;
-  try{worker.postMessage({id,cam,w,lighting})}catch(e){disable(e.message)}
+  const {id,cam,w,lighting,motion}=job;
+  const models=motion&&motion.serial!==sent?{...motion.data}:null;
+  if(models){
+   if(geometry===models.vertices){delete models.vertices;delete models.pixels}
+   if(table===models.table)delete models.table;
+  }
+  try{
+   worker.postMessage({id,cam,w,lighting,appearance:motion?.appearance,models});
+   if(models){sent=motion.serial;geometry=motion.data.vertices;table=motion.data.table}
+  }catch(e){disable(e.message)}
  }
  function receive({data:m}){
   if(m.failure){disable(m.failure);return}
@@ -316,13 +346,20 @@ C.navigationGPU=()=>{
    if(m.prepared===epoch&&init){clearTimeout(timeout);ready=epoch;init.resolve(true);init=null}
    return;
   }
-  if(!active||active.id!==m.id)return;
+  if(!active||active.id!==m.id){m.bitmap?.close();return}
   try{
    clearTimeout(timeout);
-   const pic=C.canvas(m.w,m.h),g=pic.getContext('2d',{willReadFrequently:true});
-   pic.framePixels=new ImageData(new Uint8ClampedArray(m.pixels,0,m.w*m.h*4),m.w,m.h);
-   g.putImageData(pic.framePixels,0,0);
-   pic.depth=new Float32Array(m.pixels,m.w*m.h*4);
+   let pic;
+   if(m.bitmap){
+    pic={bitmap:m.bitmap,width:m.w,height:m.h,accelerated:true,boxes:active.motion.boxes};
+    C.navigationDepth(pic,source,active.cam);
+    active.motion.pick?.(pic);
+   }else{
+    pic=C.canvas(m.w,m.h);
+    pic.framePixels=new ImageData(new Uint8ClampedArray(m.pixels,0,m.w*m.h*4),m.w,m.h);
+    pic.getContext('2d',{willReadFrequently:true}).putImageData(pic.framePixels,0,0);
+    pic.depth=new Float32Array(m.pixels,m.w*m.h*4);
+   }
    active.resolve(pic);active=null;
    if(queued){const next=queued;queued=null;send(next)}
   }catch(e){disable(e.message)}
@@ -342,7 +379,7 @@ C.navigationGPU=()=>{
   init={promise,resolve,cam,lighting};guard(30000);
   try{
    if(!worker){
-    const script='('+gpuWorker.toString()+')('+String(C.cloudTile)+')';
+    const script='('+gpuWorker.toString()+')('+String(C.cloudTile)+','+String(C.navigationPass)+')';
     const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     worker.onmessage=receive;
@@ -353,10 +390,10 @@ C.navigationGPU=()=>{
   }catch(e){disable(e.message)}
   return promise;
  }
- function render(v,cam,w,lighting){
+ function render(v,cam,w,lighting,motion){
   if(!available(v)||!lighting.atmosphere||!lighting.quick||w>1280||w<16)return Promise.resolve(null);
   return new Promise(resolve=>{
-   const job={cam,lighting,w,resolve,id:++sequence};
+   const job={cam,lighting,w,resolve,id:++sequence,motion};
    if(active){queued?.resolve(null);queued=job}else send(job);
   });
  }
@@ -402,10 +439,10 @@ C.navigationPreview=(d,select,refresh)=>{
  return {
   prepare,stop,
   get active(){return ready},
-  async render(world,cam,width,lighting){
+  async render(world,cam,width,lighting,motion){
    const task=gpu;
    if(ready&&task&&lighting.quick&&lighting.atmosphere){
-    const pic=await task.render(world,cam,width,lighting);
+    const pic=await task.render(world,cam,width,lighting,motion);
     if(pic)return pic;
     if(task!==gpu||source!==world)return null;
     if(task.reason)update();

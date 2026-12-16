@@ -62,8 +62,8 @@ C.unprojectPoint=(cam,x,y,z)=>{
 };
 C.sceneDimension=data=>data.place?.dim||'local';
 C.sceneSupport=(pic,cam,data,x,y,clearance=1.84,free=false)=>{
- if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=pic.depth[row*pic.width+col];
+ if(!pic?.depth&&!pic?.sampleDepth||x<0||y<0||x>=1280||y>=720)return null;
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=C.pixelDepth(pic,col,row);
  if(!(z>.04&&z<4096))return null;
  const hit=C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,z+.00045);
  const [i,j,k]=hit.map(Math.floor),v=data.world;
@@ -180,8 +180,8 @@ function attachFace(base,next,face){
 // Resolve the closest face before using the terrain behind it. A side
 // face blocks the brush too, so a hidden row cannot be painted by accident.
 C.teamSurface=(pic,cam,data,x,y,stands,height)=>{
- if(!pic?.depth||x<0||x>=1280||y<0||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),depth=pic.depth[row*pic.width+col];
+ if(!pic?.depth&&!pic?.sampleDepth||x<0||x>=1280||y<0||y>=720)return null;
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),depth=C.pixelDepth(pic,col,row);
  const ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos),pos=plus(cam.pos,data.origin);
  let limit=depth>.04?depth+.002:Infinity,onBlock;
  for(const p of stands){
@@ -222,8 +222,8 @@ C.blockNeighbour=(cam,origin,x,y,p,next)=>{
  return attachFace(base,next,face);
 };
 C.worldNeighbour=(pic,cam,data,x,y,next)=>{
- if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=pic.depth[row*pic.width+col];
+ if(!pic?.depth&&!pic?.sampleDepth||x<0||y<0||x>=1280||y>=720)return null;
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=C.pixelDepth(pic,col,row);
  if(!(z>.04&&z<4096))return null;
  const ray=minus(C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,1),cam.pos);
  const cell=cam.pos.map((n,i)=>Math.floor(n+ray[i]*(z+.00045)));
@@ -360,6 +360,7 @@ function renderProxy(d,q){
  }
  return a;
 }
+C.navigationSubject=d=>d.uid?renderProxy(d,{}):d;
 C.solidResourceImage=(d,width,light=C.defaultLight)=>{
  const a=renderProxy(d,{yaw:d.modelYaw??328,pitch:d.modelPitch??17});
  if(!a)return C.resourceIcon(d.resource);

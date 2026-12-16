@@ -5,6 +5,8 @@
 const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const version=require('../package.json').version;
+const display=process.argv.includes('--display');
+const modes=process.argv.includes('--full-only')?['full']:['full','auto','half'];
 const study=process.argv.includes('--study'),cpu=process.argv.includes('--cpu');
 const count=Number(process.argv.find(k=>k.startsWith('--crowd='))?.slice(8)??(process.argv.includes('--crowd')?1600:0));
 if(!Number.isInteger(count)||count<0||count>1600)throw Error('Expected --crowd=0..1600');
@@ -26,6 +28,41 @@ function sourceAt(name){
   if(/^editor\/[\w.-]+\.(html|css|js)$/.test(file))assets.set('/'+file,git('show',ref+':'+file));
  }
  return assets;
+}
+// The presentation trace is optional because WebView/Chromium builds differ
+// in the trace events they expose. Count browser display submissions separately
+// from canvas updates. Neither is a measurement of a monitor's scan-out.
+async function traceFrames(page){
+ const cdp=await page.context().newCDPSession(page);
+ const displayed=[],submitted=[],dropped=[];
+ let start,end;
+ cdp.on('Tracing.dataCollected',({value})=>{
+  for(const e of value){
+   if(e.name==='ath-nav-start')start=e.ts;
+   if(e.name==='ath-nav-end')end=e.ts;
+   if(e.name==='Display::FrameDisplayed'&&e.ph==='I')displayed.push(e.ts);
+   if(e.name==='Display::DrawAndSwap'&&e.ph==='X')submitted.push(e.ts);
+   if(e.name==='DroppedFrame'&&e.ph==='I')dropped.push(e.ts);
+  }
+ });
+ await cdp.send('Tracing.start',{categories:'blink.user_timing,benchmark,viz,disabled-by-default-devtools.timeline.frame',
+  options:'record-as-much-as-possible',transferMode:'ReportEvents'});
+ return async()=>{
+  try{
+   const endEvent=new Promise(done=>cdp.once('Tracing.tracingComplete',done));
+   await cdp.send('Tracing.end');
+   const {dataLossOccurred}=await endEvent;
+   if(dataLossOccurred||!(end>start))throw Error('Incomplete presentation trace');
+   const within=ts=>ts>=start&&ts<end;
+   const times=displayed.filter(within).sort((a,b)=>a-b);
+   const swaps=submitted.filter(within).length;
+   const delta=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);
+   const fps=n=>Math.round(n*1e7/(end-start))/10;
+   return {displayed:times.length,displayFPS:times.length?fps(times.length):null,
+    swaps,swapFPS:fps(swaps),dropped:dropped.filter(within).length,
+    displayP95:delta.length?Math.round(delta[Math.floor(delta.length*.95)]/100)/10:null};
+  }finally{await cdp.detach()}
+ };
 }
 require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
  p.setDefaultTimeout(60000);
@@ -112,7 +149,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
   await p.waitForTimeout(450);
   return p.evaluate(readyMs=>{
    const view=document.getElementById('worldview'),q=window.bench={view,frames:[],active:false};
-   const record=src=>{if(q.active)q.frames.push([performance.now()-q.start,src.width,A.space.frame.cam.yaw,!!A.space.frame.live])};
+   const record=src=>{if(q.active)q.frames.push([performance.now()-q.start,src.width,A.space.frame.cam.yaw,!!A.space.frame.live,!!src.accelerated])};
    if(C.presentView){
     const present=C.presentView;
     C.presentView=(dest,src,...args)=>{present(dest,src,...args);if(dest===view)record(src)};
@@ -132,6 +169,7 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
   await p.selectOption('#preview-quality',mode);
   const b=await p.locator('#worldview').boundingBox();
   await p.mouse.move(b.x+b.width*.5,b.y+b.height*.5);
+  const trace=display?await traceFrames(p):null;
   await p.mouse.down({button:'right'});
   try{
    await p.evaluate(async()=>{
@@ -140,11 +178,11 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
     const send=(dx,dy)=>q.view.dispatchEvent(new PointerEvent('pointermove',{
      pointerId:q.pointer,isPrimary:true,buttons:2,button:-1,pointerType:'mouse',
      clientX:q.x+dx,clientY:q.y+dy,bubbles:true,cancelable:true}));
-    q.frames=[];q.active=true;q.start=performance.now();
+    q.frames=[];q.active=true;q.start=performance.now();performance.mark('ath-nav-start');
     await new Promise(resolve=>{
      const frame=()=>{
       const t=performance.now()-q.start;
-      if(t>=3200){send(0,0);q.stop=performance.now()-q.start;resolve();return}
+      if(t>=3200){send(0,0);performance.mark('ath-nav-end');q.stop=performance.now()-q.start;resolve();return}
       const phase=t/3200*2*Math.PI;
       send(67*Math.sin(phase),25*Math.sin(2*phase));
       requestAnimationFrame(frame);
@@ -153,8 +191,9 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
     });
    });
   }finally{await p.mouse.up({button:'right'})}
+  const screen=trace?await trace():null;
   await p.waitForTimeout(195);await ready();
-  return p.evaluate(mode=>{
+  const trial=await p.evaluate(mode=>{
    const q=window.bench;q.active=false;
    if(!q.frames.length||q.frames.at(-1)[3]||q.frames.at(-1)[0]<q.stop)throw Error('No final still frame was composited');
    const frames=q.frames.filter(x=>x[0]<q.stop);
@@ -163,10 +202,11 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
    for(const [,w,yaw] of frames){widths[w]=(widths[w]||0)+1;angles.add(yaw.toFixed(3))}
    const round=x=>Math.round(x*10)/10;
    const at=p=>round(intervals[Math.floor((intervals.length-1)*p)]||0);
-   return {mode,frames:frames.length,angles:angles.size,widths,duration:round(q.stop),fps:round(frames.length*1000/q.stop),
+   return {mode,accelerated:frames.filter(f=>f[4]).length,frames:frames.length,angles:angles.size,widths,duration:round(q.stop),fps:round(frames.length*1000/q.stop),
     medianMs:at(.5),p95Ms:at(.95),longestMs:at(1),restored:A.space.frame.pic.width,
     finalMs:round(q.frames.at(-1)[0]-q.stop)};
   },mode);
+  return {...trial,...screen};
  }
  for(const tag of before?[benchmark,version]:[version]){
   if(tag===version&&before)await p.unroute(origin+'/editor/*');
@@ -181,12 +221,13 @@ require('../tests/editor-page.cjs')(async({p,open,assert,origin})=>{
    assert.equal(info.width,report.runs[0].info.width,'different viewport');
    assert.equal(info.yaw,report.runs[0].info.yaw,'different camera');
   }
-  for(let i=0;i<rounds;i++)for(const mode of ['full','auto','half']){
+  for(let i=0;i<rounds;i++)for(const mode of modes){
    const row=await run(mode);result.trials.push(row);
    assert.ok(row.angles>=2,'not enough camera movement');
    assert.equal(row.restored,info.width);
    if(mode==='full')assert.deepEqual(Object.keys(row.widths),[String(info.width)]);
    console.log(summary(row));
+   if(row.displayFPS)console.log('Browser display',row.displayFPS+' fps','swap',row.swapFPS+' fps','p95',row.displayP95+' ms','GPU composites',row.accelerated+'/'+row.frames);
   }
  }
  const folder=path.join(root,'dist','proof',version);

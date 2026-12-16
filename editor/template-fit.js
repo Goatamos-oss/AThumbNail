@@ -5,7 +5,12 @@
 const C=window.CoverStudio,create=C.template;
 C.template=request=>{
  const s=create(request),edit=C.layoutAdjustments[s.ref];
- if(!edit)return s;
+ if(!edit){
+  // Extra studies are available from the reference library without a
+  // generated layout entry. Their hand-adjusted poses still apply.
+  C.reviewTemplate(s);
+  return s;
+ }
  for(const [key,props] of Object.entries(edit)){
   if(key==='fx'){
    for(const [id,x,y,width,color,opacity,angle=0,behind=false] of props){

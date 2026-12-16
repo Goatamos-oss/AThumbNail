@@ -37,6 +37,13 @@ async function pointer(page){
  assert.ok((await selected.boundingBox()).width<start.width);
  await page.keyboard.press('Home');
  assert.ok(await page.locator('#scene').isVisible());
+ await page.keyboard.press('ArrowLeft');
+ assert.ok(await page.locator('#artwork').isVisible());
+ await page.keyboard.press('ArrowRight');
+ assert.ok(await page.locator('#scene').isVisible());
+ const playerIndex=await selected.getAttribute('data-index');
+ assert.equal(await save(page,'P001'),before);
+ await page.locator('.player[data-index="'+playerIndex+'"]').focus();
  await page.keyboard.press('Shift+ArrowRight');
  const after=await save(page,'P001');
  assert.notEqual(before,after);

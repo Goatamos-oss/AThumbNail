@@ -37,6 +37,19 @@ npm run test:windows
 
 本机有旧版本提交且两版使用同一套场景资源时，可以运行 `npm run bench:3d -- --compare=52286ad` 与 v0.5.5 对照。脚本从本地 Git 读取旧版入口与变更的脚本和样式，保留当前工作区。比较相同像素宽度，另看自动模式各宽度的帧数分布。测试记录浏览器内的合成速度，显示器刷新率与真实存档规模都会影响体感。
 
+运行 `node tests/navigation-motion.cjs` 校验移动时的角色像素、24 名队员在三个视角下的选取、地面深度、光照变化、调色表、景深和兼容回退。发布测试设置 `ATH_REQUIRE_GPU=1`。
+
+对比本次预览管线可使用以下命令。测试在空闲桌面上逐条执行。保留两轮独立结果，查看报告中的 `widths`、`drawn`、`angles` 与 `accelerated`，确认分辨率、可见人数、镜头变化及实际经过显卡合成的帧数。使用 `--display` 时，Chromium 另外记录呈现事件，可能包含重复画面。显示器实际显示帧数还受刷新率和平台合成器限制。输入结束后直至静止帧完成的总时长包含编辑器等待用户停手的时间。
+
+```powershell
+npm run bench:3d -- --large --studio --study --display --compare=v0.6.3
+npm run bench:3d -- --large --studio --crowd=24 --display --compare=v0.6.3
+npm run bench:3d -- --large --studio --crowd=1600 --display --full-only --compare=v0.6.3
+npm run bench:3d -- --large --studio --billow --display --full-only
+```
+
+[0.6.4 的对照数据](benchmarks/preview-0.6.4.csv) 收录了三组场景在两种运行环境中的完整分辨率结果。每组比较 0.6.3 和 0.6.4，每版各两轮。`frames` 是输入期间完成的画布合成次数，`distinct_yaws` 是按三位小数统计的不同水平角度数。`settled_ms` 从输入结束计到最终静止帧完成，包含等待停手的时间。Chrome 使用无头模式，WebView2 在独立屏幕外窗口加载各版 EXE 内的编辑器资源。上面的命令复现 Chrome 的测试路径。
+
 ### 复现导出测试
 
 运行 `node tests/cast.cjs` 检查 P001 双人特写。首次导出应绘制两个人物，第二次应直接复用两张缓存。1920 × 1080 成片须与串行绘制逐像素一致。F047 的 25 人须保持可单独编辑。两张模板的 4K 导出都能中止。运行 `node tests/studio.cjs` 检查两张 1080p JPEG 的大小上限、ZIP 解压与中途停止。取消后检查原工程、选择和材质包未改变。

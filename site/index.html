@@ -21,7 +21,7 @@
  <script src="app.js?v={{VERSION}}-recap" defer></script>
  <script src="playground.js" defer></script>
 </head>
-<body>
+<body data-release="{{VERSION}}">
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
  <symbol id="i-bili" viewBox="0 0 24 24"><path d="m6 3 3 3m9-3-3 3"/><rect x="2" y="6" width="20" height="15" rx="4"/><path d="M8 12v3m8-3v3" stroke-width="2.6"/></symbol>
  <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
@@ -201,6 +201,10 @@
     <ul class="news-items">
      {{NOTES}}
     </ul>
+    <a id="pvp" href="#pvp" class="duel-trigger" hidden aria-haspopup="dialog">
+     <svg aria-hidden="true" class="px"><use href="#p-duel"/></svg>
+     <span data-en="Compare 12 layouts">新旧构图对照</span><small class="mono">×12</small><svg aria-hidden="true"><use href="#i-next"/></svg>
+    </a>
     <div class="news-foot">
      <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get v{{VERSION}}">下载 v{{VERSION}}</span></a>
      <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
@@ -304,6 +308,31 @@
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
 </footer>
+<dialog id="duelReader" aria-labelledby="duelTitle">
+ <div class="modal-bar">
+  <span class="mono" id="duelCounter"></span><strong id="duelTitle"></strong>
+  <button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+ </div>
+ <div id="duelStage" aria-busy="false">
+  <img id="duelAfter" alt="" width="640" height="360" draggable="false">
+  <img id="duelBefore" alt="" width="640" height="360" draggable="false">
+  <div class="cut" aria-hidden="true"><span><svg class="flip"><use href="#i-next"/></svg><svg><use href="#i-next"/></svg></span></div>
+  <input id="duelRange" type="range" min="0" max="100" value="50" aria-label="左右拖动比较两个版本" data-label="Drag to compare versions" aria-describedby="duelNote">
+  <div class="duel-message" hidden id="duelError" role="alert"><span data-en="Could not load the preview.">预览加载失败</span><button type="button" id="duelRetry" data-en="Retry">再试一次</button></div>
+ </div>
+ <div class="duelFooter">
+  <div class="compare-controls">
+   <button type="button" id="duelPrev" aria-label="上一幅构图" data-label="Previous layout"><svg aria-hidden="true" class="flip"><use href="#i-next"/></svg></button>
+   <div role="group" aria-label="对照方式" data-label="Compare versions">
+    <button type="button" data-cut="100" aria-pressed="false">0.6.3</button>
+    <button type="button" data-cut="50" aria-pressed="true" data-en="Split">左右对照</button>
+    <button type="button" data-cut="0" aria-pressed="false">{{VERSION}}</button>
+   </div>
+   <button type="button" id="duelNext" aria-label="下一幅构图" data-label="Next layout"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+  </div>
+  <p id="duelNote" aria-live="polite"></p>
+ </div>
+</dialog>
 <dialog id="reader" aria-labelledby="pageTitle">
  <div class="modal-bar">
   <span id="pageIndex" class="mono"></span><strong id="pageTitle" aria-live="polite"></strong>
@@ -325,7 +354,7 @@
  <div class="modal-bar"><h3 id="preview-title"></h3><button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button></div>
  <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>
  <div class="modal-info">
-  <p class="mono" id="source"></p><p id="detail"></p>
+  <div class="source-line"><p class="mono" id="source"></p><button type="button" id="showChanges" aria-haspopup="dialog" hidden data-en="Compare changes">对照旧版</button></div><p id="detail"></p>
   <div class="modal-actions"><button type="button" id="tryIt" hidden class="btn mini" data-en="Try this scene">试试这个场景</button><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
   <button type="button" id="prev" aria-label="上一个模板" data-label="Previous"><svg class="flip"><use href="#i-next"/></svg></button>
   <button type="button" id="next" aria-label="下一个模板" data-label="Next"><svg><use href="#i-next"/></svg></button></div>

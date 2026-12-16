@@ -143,10 +143,10 @@ C.focusIndicator=d=>{
 };
 C.pickFocus=(d,x,y)=>{
  const {cam,pic}=d.frame||{};
- if(!pic?.depth||x<0||y<0||x>=1280||y>=720)return false;
+ if(!pic?.depth&&!pic?.sampleDepth||x<0||y<0||x>=1280||y>=720)return false;
  const hit=C.pickAt(d.hitBoxes||[],x,y);
  const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720);
- const z=pic.depth[row*pic.width+col];
+ const z=C.pixelDepth(pic,col,row);
  const f=C.newFocus({amount:d.focus.amount||42});
  if(hit&&d.stands.some(p=>p.id===hit.uid)){
   f.mode='subject';f.id=hit.uid;

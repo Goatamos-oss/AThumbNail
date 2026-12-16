@@ -153,8 +153,10 @@
    F017:[185,1095,588,715,.62,1.18],
    T046:[125,1155,560,716,.58,1.32]
   }[id];
-  d.x=clamp(Math.round(x+d.x),minX,maxX)-x;
-  d.y=clamp(Math.round(y+d.y),minY,maxY)-y;
+  // Pivots can be fractional. Round the offset so Home and inverse
+  // keyboard movements restore the exact original pose and poster.
+  d.x=clamp(Math.round(d.x),Math.ceil(minX-x),Math.floor(maxX-x));
+  d.y=clamp(Math.round(d.y),Math.ceil(minY-y),Math.floor(maxY-y));
   d.scale=clamp(Math.round(d.scale*100)/100,minS,maxS);
  }
  function paint(){

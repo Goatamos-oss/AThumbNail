@@ -203,8 +203,10 @@ C.storeTable=(id,size,table)=>{
  const min=floats.subarray(0,3),max=floats.subarray(3,6),data=floats.subarray(6);
  check(validTable(size,min,max,data),'调色表有无效的颜色值');
  const axis=[0,1,2].map(i=>Float64Array.from({length:256},(_,v)=>clamp((v/255-min[i])/(max[i]-min[i]),0,1)*(size-1)));
- tables.set(id,{data,size,axis});
+ tables.set(id,{data,size,axis,preview:{data,size,min,max}});
 };
+// Only validated numerical samples cross into the preview worker.
+C.previewTable=look=>look?.kind==='cube'&&look.amount?tables.get(look.file)?.preview:null;
 C.dropTable=id=>tables.delete(id);
 C.lookupCube=(g,width,height,look)=>{
  const lut=tables.get(look.file);if(!lut)throw Error('没有找到工程的调色表');

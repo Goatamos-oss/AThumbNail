@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.3.md) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.4.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -63,7 +63,7 @@ T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender
 
 **取景与调光**　按住右键拖动转头，WASD 平移，空格上升，Ctrl 下降，Shift 微调。习惯 Shift 下降时可在「键位设置」切换。镜头灵敏度、移动速度和滚轮速度都能调。光影页右键转光，AD 调方位，WS 调高度，滚轮调曝光。在画面下方选择移动预览的清晰度。自动模式会按这台电脑的实际绘制速度调整，也可以锁定完整、1/2 或 1/4。
 
-**显卡加速**　默认开启自动选择。第一次打开世界时可直接用 CPU 取景，显示「GPU 加速」后移动镜头会用显卡绘制地形。遇到不兼容、资源超限或显卡中断，会回到 CPU。想手动关闭时按 Ctrl+K，搜「显卡加速」并选「仅 CPU」。移动中的水面、阴影和泛光可能会有轻微变化。停下后恢复完整预览，PNG 和工程使用精绘结果。
+**显卡加速**　默认开启自动选择。第一次打开世界时，可以先用 CPU 取景。看到「GPU 加速」后再转动镜头，显卡会在支持的场景中一起绘制地形、角色和人群。遇到不兼容、资源超限或显卡中断，会回到 CPU。想手动关闭时按 Ctrl+K，搜「显卡加速」并选「仅 CPU」。移动中的光照、景深、材质细节和阴影采用近似效果。使用局部点光、角色蒙版或消散效果时，可能切换到兼容预览。停下后恢复完整预览，PNG 和工程使用精绘结果。
 
 **对焦**　点实时画面上方的「对焦」，点角色跟焦，或点方块锁定空间位置。「取景 → 景深」可以调虚化强度，也可以手动输入距离。默认保持全清晰，光影包明确启用景深时可跟随包内设置。2D 前景文字保持清晰。
 
@@ -118,7 +118,7 @@ npm run test:site
 - `editor/workspace.js`、`scene-stage.js`、`finder-stage.js` 处理 3D 站位、镜头投影与逐像素遮挡。
 - `editor/pose-studio.js`、`pose-viewport.js`、`mob-studio.js` 和 `mob-rig.js` 实现角色与生物的动作编排。`advanced.js` 和 `pen.js` 提供钢笔蒙版。
 - `editor/workshop-data.js`、`workshop-use.js` 和 `workshop-ui.js` 负责工坊数据验证与套用。
-- `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。`navigation-renderer.js` 和 `navigation-shader.js` 负责移动时的显卡预览。
+- `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。`navigation-renderer.js` 和 `navigation-shader.js` 负责移动时的地形预览，`navigation-mesh.js` 和 `navigation-pass.js` 负责角色、深度与后期合成。
 - `editor/variants.js`、`project.js` 和 `export.js` 管理本机方案、工程和批量导出。
 - `editor/updater.js` 只在用户操作时检查新版本。发布清单提供版本号、文件名、字节数与 SHA-256。
 

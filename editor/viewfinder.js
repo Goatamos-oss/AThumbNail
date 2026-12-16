@@ -333,16 +333,21 @@ async function preview(width,live=false){
  const t=performance.now();
  const cam=camera(d.opt),light=sceneLight(d),lamp=actorLight(d,cam,light);
  d.preview.prepare(d.data.world,cam,light);
- const gpu=d.preview.active;
+ const gpu=d.preview.active,matched=$('match-light').checked?lamp:null;
+ const motion=gpu&&live?d.motionCast.plan(cam,light,matched):null;
  const [pic,primed]=await Promise.all([
-  d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true}),
-  request>1?d.cast.prime(width,cam,light,$('match-light').checked?lamp:null,live):null
+  d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},motion),
+  request>1&&!motion?d.cast.prime(width,cam,light,matched,live):null
  ]);
- if(!pic||finder!==d||d.loading||request<=d.presented||request<d.lastStill||!live&&request!==d.seq)return;
+ if(!pic||finder!==d||d.loading||request<=d.presented||request<d.lastStill||!live&&request!==d.seq){pic?.bitmap?.close();return}
  d.presented=request;d.frame={pic,cam,light,lamp,live};
  const el=$('worldview');
  if(el.width!==pic.width||el.height!==pic.height){el.width=pic.width;el.height=pic.height}
- renderPeople(d,live,primed);
+ if(pic.accelerated){
+  d.hitBoxes=pic.boxes;d.teamHits=pic.teamHits||null;
+  C.presentView(el,pic,true);
+  d.staging.paint();C.focusIndicator(d);d.cameras?.paint(true);
+ }else renderPeople(d,live,primed);
  if(live){
   d.quality.record(performance.now()-t,gpu);
   const msg=width<d.quality.width(false)?'移动预览 · 停下后自动精绘':'移动预览 · 完整分辨率';
@@ -352,6 +357,7 @@ async function preview(width,live=false){
 }
 function requestPeople(d){
  if(d.peopleRAF||d.loading||finder!==d)return;
+ if(d.preview.active){motion(d);return}
  d.peopleRAF=requestAnimationFrame(()=>{
   d.peopleRAF=0;if(!d.loading)renderPeople(d,true);
  });
@@ -361,6 +367,10 @@ function renderPeople(d,live=false,primed=null){
  if(d.peopleRAF){cancelAnimationFrame(d.peopleRAF);d.peopleRAF=0}
  if(!live)clearTimeout(d.peopleTimer);
  const {pic,cam,light,lamp}=d.frame;
+ if(pic.accelerated){
+  if(live)motion(d);else d.render();
+  return;
+ }
  const view=$('worldview');
  // Compose a moving frame on the actual viewport. Keep the terrain
  // canvas pristine for picking, and offscreen captures independent.
@@ -499,8 +509,11 @@ function showFinder(d,restore=null){
  }
  const view=$('worldview');
  d.render=()=>preview().catch(A.warn);
+ // Ask the compositor to present the opaque view without an extra
+ // synchronisation frame. Browsers that don't support it keep normal 2D.
+ view.getContext('2d',{alpha:false,desynchronized:true});
  d.quality=C.previewQuality(view,$('preview-quality'),$('preview-tier'));
- d.cast=C.stageCast(d);
+ d.cast=C.stageCast(d);d.motionCast=C.navigationCast(d);
  d.preview=C.navigationPreview(d,$('preview-backend'),d.render);
  d.cameras=C.setupCameras(d,restore?.cameraRig,{controls:showControls,preview:async scene=>{
   const cam=camera(scene.opt,scene),light=sceneLight(scene),lamp=actorLight(scene,cam,light);
@@ -610,7 +623,7 @@ A.stopFinder=(keepSpace=false)=>{
  const f=finder;A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
  clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
  finder=null;f.seq++;f.photos++;
- f.preview?.stop();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();
+ f.preview?.stop();f.motionCast?.reset();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();
 };
 A.camSlider=(el,n)=>{
  const d=finder;if(!d||d.loading)return;
@@ -629,7 +642,9 @@ A.camSlider=(el,n)=>{
   d.history.schedule();
   if(k.startsWith('focus-'))d.focus[k.slice(6)]=n;else d.staging.set(k,n);
   requestPeople(d);clearTimeout(d.peopleTimer);
-  d.peopleTimer=setTimeout(()=>renderPeople(d),130);return}
+  if(!d.preview.active)d.peopleTimer=setTimeout(()=>renderPeople(d),130);
+  return;
+ }
  if(k.startsWith('sky-')){d.sky[k.slice(4)]=n;lightRefresh(d)}
  else if(k.startsWith('finish-')){d.finish[k.slice(7)]=n;d.profile=d.profile==='match'?'':d.profile;lightRefresh(d)}
  else if(k==='height')d.opt.at[1]=n-d.data.origin[1];

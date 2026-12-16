@@ -34,7 +34,7 @@ async function renderDemo(){
 async function build(){
  const info=release(),{version,windows:{file,bytes,sha256}}=info;
  const window={CoverStudio:{local:{plates:[]}},CoverLocal:{}};
- for(const f of ['references.js','assets/cards.js'])vm.runInNewContext(read('editor/'+f),{window});
+ for(const f of ['references.js','assets/cards.js','assets/studies.js'])vm.runInNewContext(read('editor/'+f),{window});
  const {references,templateGroups}=window.CoverStudio;
  if(references.length!==50||new Set(references.map(t=>t.id)).size!==50||templateGroups.length!==5)throw Error('Cannot build incomplete gallery');
  const templates=references.map(({id,creator,title,url,name,reason,group})=>{
@@ -42,6 +42,16 @@ async function build(){
   writeWebP('gallery/'+id+'.webp',window.CoverLocal.cards[id]);
   return {id,creator,title,url,name,reason,category:templateGroups.indexOf(group)};
  });
+ // These are our own v0.6.3 renderer snapshots, not third-party source covers.
+ const duels=['F056','SH006','SH030','T016','T005','T028','T031','P001','T034','MP011','DO005','DO017'];
+ for(const id of duels){
+  const before=fs.readFileSync(path.join(repo,'site','duels',id+'.webp'));
+  const current=window.CoverLocal.cards[id]||window.CoverLocal.studies[id];
+  if(before.toString('ascii',8,12)!=='WEBP'||!current||before.equals(Buffer.from(current.split(',')[1],'base64')))
+   throw Error('Invalid duel comparison '+id);
+  out('duels/'+id+'.webp',before);
+  if(!window.CoverLocal.cards[id])writeWebP('duels/'+id+'-new.webp',current);
+ }
  out('gallery.js','window.athGallery='+JSON.stringify(templates)+';\n');
  for(const f of ['app.js','styles.css','playground.js'])out(f,read('site/'+f));
  for(const file of fs.readdirSync(path.join(repo,'site','art'))){

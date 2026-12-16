@@ -3,6 +3,14 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.4':{
+  date:'2026-12-16',title:["转动镜头更流畅，12 张对决模板重调","Smoother camera moves and 12 revised duels"],
+  items:[
+   ["移动镜头时，显卡可以一起画出地形、角色和队伍。停下后自动精绘，导出尺寸保持不变。","The GPU can draw terrain, characters and teams together as you move. The full render returns when you stop, and your export size stays the same.","grass","3D 移动预览","3D camera preview"],
+   ["同一队伍可以复用模型。转动镜头后，仍然能点选其中一人，或点半砖继续布景。","Squad members can share a model. After moving the camera, pick one person or click a slab to keep building the scene.","helm","人群与选取","Crowds and selection"],
+   ["重调 10 张主模板和 2 张参考库构图。F056 的剑尖越过中线。双人守擂的站位和两军交锋的前后遮挡也已调整。","10 templates and 2 reference studies have new poses and framing. See the split-screen overlap, the rear view of the arena pair and the foreground in the clash of two armies.","duel","PVP 对决","PvP layouts"]
+  ]
+ },
  '0.6.3':{
   date:'2026-12-16',title:["画出整支队伍，给生物摆动作","Paint a crowd and pose your mobs"],
   items:[

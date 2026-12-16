@@ -171,6 +171,64 @@ async function preview(page){
  }
  console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 26 viewport/language combinations passed');
 }
+async function checkDuels(browser,url){
+ const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});
+ page.setDefaultTimeout(17000);
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.goto(new URL('#pvp',url).href);
+  const dialog=page.locator('#duelReader[open]'),slider=dialog.locator('#duelRange');
+  await dialog.waitFor();
+  const ids=[];
+  for(let i=1;i<=12;i++){
+   await dialog.locator('#duelStage[aria-busy=false]').waitFor();
+   const id=(await dialog.locator('#duelTitle').textContent()).split(' ')[0];
+   ids.push(id);
+   assert.ok(/^([A-Z]{1,2})\d{3}$/.test(id),id);
+   assert.equal(await dialog.locator('#duelCounter').innerText(),String(i).padStart(2,'0')+' / 12');
+   assert.equal(await slider.inputValue(),'50');
+   const diff=await dialog.evaluate(element=>{
+    const ctx=document.createElement('canvas').getContext('2d');
+    const images=['duelBefore','duelAfter'].map(name=>element.querySelector('#'+name));
+    if(images.some(img=>img.naturalWidth!==640||img.naturalHeight!==360))return 0;
+    const samples=images.map(img=>{
+     ctx.drawImage(img,0,0,160,90);return ctx.getImageData(0,0,160,90).data;
+    });
+    return samples[0].filter((n,j)=>Math.abs(n-samples[1][j])>16).length;
+   });
+   assert.ok(diff>800,id+' did not load two distinct renders');
+   if(i===1){
+    const dev=await page.context().newCDPSession(page),box=await slider.boundingBox();
+    const y=Math.floor(box.y+box.height/2);
+    for(const [type,x] of [['touchStart',185],['touchMove',233],['touchMove',316],['touchEnd',0]])
+     await dev.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+    await dev.detach();
+    assert.ok(Number(await slider.inputValue())>70);
+    await slider.focus();await page.keyboard.press('Home');
+    assert.equal(await slider.inputValue(),'0');
+    assert.equal(await dialog.locator('[data-cut="0"]').getAttribute('aria-pressed'),'true');
+    await dialog.locator('[data-cut="100"]').tap();assert.equal(await slider.inputValue(),'100');
+    await dialog.locator('[data-cut="50"]').tap();assert.equal(await slider.inputValue(),'50');
+   }
+   await dialog.locator('#duelNext').tap();
+  }
+  assert.deepEqual(new Set(ids),new Set(["F056","SH006","SH030","T016","T005","T028","T031","P001","T034","MP011","DO005","DO017"]));
+  assert.ok((await dialog.locator('#duelTitle').textContent()).includes(ids[0]));
+  await page.keyboard.press('ArrowLeft');
+  assert.ok((await dialog.locator('#duelTitle').textContent()).includes(ids[11]));
+  await page.keyboard.press('Escape');await page.locator('#lang').tap();
+  await page.locator('.tile[data-id="F056"]').tap();
+  await page.locator('#showChanges').tap();await dialog.waitFor();
+  assert.match(await dialog.locator('#duelNote').textContent(),/FlameFrags/);
+  for(const width of [320,390,900]){
+   await page.setViewportSize({width,height:750});
+   assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth),'comparison spills at '+width);
+  }
+  await dialog.locator('.close').click();
+  assert.equal(await page.locator('#preview').isVisible(),true);
+  console.log('12 old and new renders, shared link, touch, keyboard, languages and gallery comparison verified');
+ }finally{await page.close()}
+}
 async function checkRecap(browser,url){
  const phone=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce',acceptDownloads:true});
  phone.on('pageerror',e=>errors.push(e.message));
@@ -248,6 +306,7 @@ async function main(){
   await interaction.pointer(page);
   await interaction.touch(b,url,errors);
   await preview(page);
+  await checkDuels(b,url);
   await checkRecap(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);

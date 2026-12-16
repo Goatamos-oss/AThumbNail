@@ -466,6 +466,23 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
  return colors;
 }
 C.raycast=raycast;
+// A click arriving between a hardware frame and its still needs one
+// precise terrain sample, not a blocking readback of the entire screen.
+C.navigationDepth=(pic,world,cam)=>{
+ const {width,height}=pic,[cx,cy]=cam.shift||[640,360];
+ const depth=new Float32Array(1),lighting={style:'vanilla',quick:true};
+ let last=-1;
+ pic.sampleDepth=(col,row)=>{
+  const i=col+row*width;
+  if(last!==i){
+   const shift=[cx,cy+360-(row+.5)*720/height];
+   raycast(world,{...cam,shift},width,1,lighting,depth,col,1);
+   last=i;
+  }
+  return depth[0];
+ };
+};
+C.pixelDepth=(pic,col,row)=>pic.sampleDepth?pic.sampleDepth(col,row):pic.depth[row*pic.width+col];
 C.rayImage=(V,cam,w=1280,lighting={})=>{
  const h=Math.round(w*9/16),el=C.canvas(w,h),g=el.getContext('2d');
  const depth=lighting.captureDepth?new Float32Array(w*h):null;

@@ -418,6 +418,12 @@ function bloomField(data,width,height,live){
 // of the entire frame. Blur only the low-frequency bright pass. A still,
 // 2D capture or PNG always receives the exact colour pass below.
 C.presentView=(view,joined,live)=>{
+ if(joined.bitmap){
+  if(view.style.filter)view.style.filter='';
+  try{view.getContext('2d').drawImage(joined.bitmap,0,0)}
+  finally{joined.bitmap.close();joined.bitmap=null}
+  return;
+ }
  const g=joined.getContext('2d'),l=live&&joined.motionGrade;
  const filter=l&&(l.contrast!==100||l.saturation!==100)?'contrast('+l.contrast+'%) saturate('+l.saturation+'%)':'';
  if(view.style.filter!==filter)view.style.filter=filter;
@@ -776,6 +782,7 @@ C.pickAt=(boxes,x,y)=>{
   if(b.flip)u=-u;
   v-=u*(b.slant||0);
   if(Math.abs(u)>b.w/2||Math.abs(v)>b.h/2||C.maskedAt(b.mask,x,y))continue;
+  if(b.hitTest&&!b.hitTest(x,y))continue;
   if(b.platform){
    const img=b.image,px=Math.floor((u/b.w+.5)*img.width),py=Math.floor((v/b.h+.5)*img.height);
    if(!img.getContext('2d').getImageData(px,py,1,1).data[3])continue;

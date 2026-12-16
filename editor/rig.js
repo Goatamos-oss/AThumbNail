@@ -421,6 +421,7 @@ C.itemLook=(a,side,volume)=>{
  h.facet=Math.round(((h.facet+turn+270)%180)-90);
 };
 const cache=new Map();let pixelsUsed=0,cacheGeneration=0;
+C.rigGeneration=()=>cacheGeneration;
 C.resetRigCache=()=>{cacheGeneration++;cache.clear();plans.clear();pixelsUsed=0;C.dropCastPreview?.()};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
 // through the chest. Filter on a smaller grid and composite in scene space.
@@ -607,6 +608,13 @@ C.planMarks=(a,drop=0)=>{
   const u=x*sc,v=y*sc+drop;
   return [id,[a.x+u*co-v*si,a.y+u*si+v*co]];
  }));
+};
+// Moving shots use the same articulated skin, equipment, item geometry
+// and support footprint as the full-resolution still renderer.
+C.navigationModel=actor=>{
+ const a={...actor,yaw:0,pitch:0,roll:0,sceneLens:{horizontal:0,vertical:0,forward:16,unit:1/16}};
+ const mesh=geometry(a),{origin}=camera(a,mesh).scene;
+ return {faces:mesh.faces,origin};
 };
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
 // Used on explicit camera framing only. Include all attachments, including
