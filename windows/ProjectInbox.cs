@@ -64,8 +64,9 @@ internal sealed class ProjectPipe : IDisposable {
     readonly string endpoint;
     internal ProjectPipe() : this(Name) { }
     internal ProjectPipe(string instance) { endpoint = instance; }
+    readonly object connectionGate = new object();
     NamedPipeServerStream server;
-    bool closed;
+    volatile bool closed;
     static async Task<byte[]> Read(Stream pipe, int size) {
         byte[] data = new byte[size];
         int offset = 0;
@@ -107,14 +108,22 @@ internal sealed class ProjectPipe : IDisposable {
         while (!closed) {
             bool failed = false;
             try {
-                using (server = new NamedPipeServerStream(endpoint, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous, 1024, 65536, permissions)) {
-                    await server.WaitForConnectionAsync();
-                    var path = Request(server);
+                // Publish the next server atomically with respect to Dispose. The first
+                // reply can reach the client before this task starts listening again.
+                NamedPipeServerStream stream;
+                lock (connectionGate) {
+                    if (closed) return;
+                    server = stream = new NamedPipeServerStream(endpoint, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous, 1024, 65536, permissions);
+                }
+                using (stream) {
+                    await stream.WaitForConnectionAsync();
+                    if (closed) return;
+                    var path = Request(stream);
                     if (await Task.WhenAny(path, Task.Delay(3000)) != path || closed) continue;
                     bool ok = accept(await path);
                     var result = new byte[] { (byte)(ok ? 1 : 0) };
-                    await server.WriteAsync(result, 0, result.Length);
+                    await stream.WriteAsync(result, 0, result.Length);
                 }
             } catch (UnauthorizedAccessException) { return; }
             catch (ObjectDisposedException) { return; }
@@ -123,7 +132,12 @@ internal sealed class ProjectPipe : IDisposable {
         }
     }
     public void Dispose() {
-        closed = true;
-        if (server != null) server.Dispose();
+        NamedPipeServerStream active;
+        lock (connectionGate) {
+            closed = true;
+            active = server;
+            server = null;
+        }
+        if (active != null) active.Dispose();
     }
 }

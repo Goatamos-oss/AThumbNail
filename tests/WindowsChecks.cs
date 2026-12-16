@@ -83,15 +83,22 @@ public static class WindowsChecks {
             Check(rejected, "project size limit");
         }
         // A separate random pipe never targets the user's editor.
-        string endpoint = "ATH-Checks-" + Guid.NewGuid().ToString("N");
-        using (var pipe = new ProjectPipe(endpoint)) {
-            string actual = null;
-            int calls = 0;
-            Task task = pipe.Listen(delegate(string path) { actual = path; calls++; return true; });
-            Check(ProjectPipe.Forward(file, endpoint) && actual == file, "forward file to existing editor");
-            Check(ProjectPipe.Forward(null, endpoint) && actual == null && calls == 2, "activate existing editor");
-            pipe.Dispose();
-            Check(task.Wait(4000), "pipe did not shut down");
+        // Closing just as the next listener is created used to leave an orphaned accept.
+        for (int i = 0; i < 36; i++) {
+            string endpoint = "ATH-Checks-" + Guid.NewGuid().ToString("N");
+            using (var pipe = new ProjectPipe(endpoint)) {
+                string actual = null;
+                int calls = 0;
+                Task task = pipe.Listen(delegate(string path) { actual = path; calls++; return true; });
+                if (i % 3 != 0) {
+                    Check(ProjectPipe.Forward(file, endpoint) && actual == file, "forward file to existing editor");
+                    if (i % 3 == 2) {
+                        Check(ProjectPipe.Forward(null, endpoint) && actual == null && calls == 2, "activate existing editor");
+                    }
+                }
+                pipe.Dispose();
+                Check(task.Wait(4000), "pipe did not shut down, cycle " + i);
+            }
         }
         Console.WriteLine("Project path validation, file size, single-use stream and same-user IPC passed");
     }
