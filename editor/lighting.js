@@ -198,7 +198,8 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  // Plain faces have constant illumination across each source texel.
  // Reuse the previous opaque result along the scanline. Semitransparent
  // skin layers, shadows and position-dependent effects keep the full path.
- const plain=!receives&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
+ const heat=clip&&light.embers?.length&&!q.luminous?light.embers:null;
+ const plain=!heat&&(!litMob||mobGain===1&&!mobEmission)&&!receives&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
   !q.luminous&&!gradient&&!tip&&!(q.slot&&src.trimMask&&a.trimLight);
  let previous=-1,copy=0;
  const underHelmet=q.head&&!q.metal&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
@@ -311,6 +312,19 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    // of a bare skin or an unenchanted piece.
    const trimLight=q.slot&&src.trimMask&&a.trimLight?src.trimMask[idx>>2]*a.trimLight/25500:0;
    const wash=enamel?clamp(enamel*edgeGain*(edgeChest?.9:.19+.83*clamp(Math.abs(height-5)/16))):0;
+   let warmth=0;
+   if(heat){
+    const x=(q.p[0]-clip.sx+(q.p1[0]-q.p[0])*s+(q.p2[0]-q.p[0])*t)*clip.unit;
+    const y=(q.p[1]-clip.sy+(q.p1[1]-q.p[1])*s+(q.p2[1]-q.p[1])*t)*clip.unit;
+    const eyeZ=(z-clip.F)*clip.unit;
+    for(let i=0;i<heat.length;i++){
+     const p=heat[i],X=p[0]-x,Y=p[1]-y,Z=p[2]-eyeZ,r2=X*X+Y*Y+Z*Z;
+     if(r2>=49)continue;
+     const nd=Math.max(0,(X*q.n[0]+Y*q.n[1]+Z*q.n[2])/Math.sqrt(r2+.02));
+     warmth+=p[3]*(1-r2/49)*(.18+.82*nd)/(1+.22*r2);
+    }
+    warmth=Math.min(1.4,warmth);
+   }
    const footShade=a.lowerShade?1-(a.lowerShade*.01)*clamp((14-height)/24):1;
    for(let ch=0;ch<3;ch++){
     const albedo=lum+(tex[idx+ch]-lum)*sat;
@@ -354,6 +368,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
      val+=edge*edge*a.hands[q.hand].tip*(.75+.5*clamp(ld));
     }
     if(q.luminous)val=albedo*q.luminous*.0125;
+    if(warmth)val+=(albedo*.78+56)*warmth*(ch===0?1:ch===1?.32:.07);
     if(litMob)val=val*mobGain+(albedo*1.35+21.7)*mobEmission;
     if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
     // Per-character contrast keeps the plate and other actors intact.

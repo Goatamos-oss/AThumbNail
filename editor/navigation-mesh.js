@@ -59,7 +59,7 @@ function atlasBuilder(previous){
    }
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
-  const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01]:null;
+  const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01,Number(a.mob==='mob-ender-dragon')]:null;
    const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,receive};
   models.set(key,mesh);
   return mesh;
@@ -263,7 +263,7 @@ C.navigationCast=d=>{
   if(!cache)return;
   const lamp=C.lightFor(l),scene=cache,camera=cameraBasis(cam);
   return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic,v.render?.depth!==false),
-   appearance:{lamp,focus,profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
+   appearance:{lamp,focus,embers:C.eyeLights(v),profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
     shadows:v.render?.cast!==false&&l.shadowMode==='cast'?cache.shadows:null,
     shade:C.rgb(l.shadowColor||'#100e21'),contact:(l.contact??70)/100,shadow:l.shadowMode==='none'?0:l.shadow/100,
     grade:[l.contrast/100,l.saturation/100,l.vignette/100,l.bloom/135],

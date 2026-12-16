@@ -622,6 +622,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
  function finishDepth(){
+  if(occupied?.casters)C.receiveStageShadows(g,b,l,occupied);
   if(focus?.amount)C.focusPass(g,width,h,b,focus,occupied,interactive);
   focus=null;
  }

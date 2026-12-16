@@ -4,7 +4,7 @@
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const groups={
- editor:['studio','template-checks','updates','cast','desktop','advanced','library','ideas','characters','pose-studio','mob-rig','mob-studio','limbs','props','frame-settings','foreground','disclosures','history-context','hit-red','player-fall','dragon-scene','follow','find-tool'],
+ editor:['studio','template-checks','updates','cast','desktop','advanced','library','ideas','characters','pose-studio','mob-rig','mob-studio','limbs','props','frame-settings','foreground','disclosures','history-context','hit-red','player-fall','dragon-scene','entity-light','follow','find-tool'],
  world:['world','blocks','slab-scene','details','furniture','model-refresh','flight-keys','lighting','sky','day-cycle','sky-field','stand','air-blocks','team-terrain','team-render','team-scene','composition','scene-stage','scene-recovery','mods','shadow-map','shadow-clip','ray-pool','navigation','navigation-motion','frustum','render-settings','outliner','water','looks','focus'],
  workshop:['workshop','workshop-assets','recipes']
 };

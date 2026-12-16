@@ -506,7 +506,7 @@ function raster(C,params,data,lens){
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
  if(lens.scene){
   const {sx,sy,F,near,d}=lens.scene;
-  proj.clip={sx,sy,F,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
+  proj.clip={sx,sy,F,unit:lens.scene.unit,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
  }
  const map=!a.unit&&!light.vanilla&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
  // Look through the visor at an angle and the inside of the helmet

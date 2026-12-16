@@ -19,6 +19,7 @@ uniform vec2 bank;
 uniform bool contact;
 uniform bool caster;
 uniform vec4 shadowOrigin,world;
+uniform vec3 response;
 uniform vec3 shadowX,shadowY,shadowZ;
 out vec3 uv;
 out vec3 n;
@@ -78,7 +79,7 @@ void main(){
   vec3 t=vec3(v.xy,-v.z)-shadowOrigin.xyz;
   gl_Position=vec4(dot(t,shadowX),dot(t,shadowY),-dot(t,shadowZ),1.);
   info.w*=style.y*(world.z>0.?brightness.y:1.);
-  opacity=at.w*32./shadowOrigin.w;
+  opacity=at.w*(response.z>0.?170.:32.)/shadowOrigin.w;
   return;
  }
  toward=vec3(-v.xy,v.z);
@@ -95,7 +96,10 @@ in float opacity;
 uniform highp sampler2D actors;
 uniform vec3 air,dir,tint,fill,blockTint;
 uniform vec4 power,world,camera;
-uniform vec2 extra,response;
+uniform vec2 extra;
+uniform vec3 response;
+uniform vec4 heaters[8];
+uniform int heatersCount;
 uniform bool contact;
 uniform bool caster;
 uniform float shadowAmount,contactPower;
@@ -151,6 +155,16 @@ void main(){
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
  if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
  if(kind==3.)rgb=max(src.rgb,rgb);
+ if(heatersCount>0&&kind!=3.){
+  float heat=0.;
+  for(int i=0;i<8;i++){
+   if(i>=heatersCount)break;
+   vec3 d=heaters[i].xyz+toward;
+   float r=dot(d,d);
+   if(r<49.)heat+=heaters[i].w*(1.-r/49.)*(.18+.82*max(0.,dot(n,d)*inversesqrt(r+.02)))/(1.+.22*r);
+  }
+  rgb+=(src.rgb*.78+vec3(.2196))*min(1.4,heat)*vec3(1.,.32,.07);
+ }
  if(response.x>=0.)rgb=rgb*response.x+(src.rgb*1.35+vec3(.085))*response.y;
   float reaction=clamp((uv.z-floor(uv.z+.5))*4.,0.,1.);
   rgb=mix(rgb,uv.z>7.5?vec3(1.):vec3(1.,0.,0.),reaction);
@@ -246,7 +260,7 @@ void main(){
    float depth=.04/(1.-z);
    vec2 q=(st*vec2(1280.,720.)-lens.xy)*vec2(1.,-1.)/lens.z;
    vec3 p=vec3(dot(q,vec2(bank.x,-bank.y)),dot(q,bank.yx),-1.)*depth;
-   v=mix(v,ink,min(.8,occlusion(p)*castPower*.784*mix(.18,1.,scene.a)));
+   v=mix(v,ink,min(.8,occlusion(p)*castPower*.784*mix(.52,1.,scene.a)));
   }
  }
  if(grade.w>0.){
@@ -385,7 +399,7 @@ void main(){
   for(const {offset,start,count,n,solid,primary,receive:material} of groups){
    const copies=primaryOnly?primary:n;
    if(!copies)continue;
-   if(!primaryOnly&&!contact)mesh.set('response',material?.[0]??-1,material?.[1]||0);
+   if(!contact)mesh.set('response',material?.[0]??-1,material?.[1]||0,material?.[2]||0);
    // Preserve receiver coverage under translucent surfaces. Directional
    // shading already accounts for most self-shadow on a character.
    if(!primaryOnly&&!contact&&receive!==solid){
@@ -418,7 +432,9 @@ void main(){
   set('blockTint',...(l.light||[1,1,1]));
   const vanilla=match&&l.style==='vanilla';
   set('world',l.haze??.35,vanilla?l.daylight??(l.night?.39:1):0,Number(match&&l.style==='studio'),l.exposure||1);
-  set('shadowAmount',shadow);set('contactPower',a.contact);flag('actors',12);
+  flag('heatersCount',a.embers?.length||0);
+   if(a.embers)for(let i=0;i<a.embers.length;i++)set('heaters['+i+']',...a.embers[i]);
+   set('shadowAmount',shadow);set('contactPower',a.contact);flag('actors',12);
   const cast=!!(a.shadows&&shadow>0&&!vanilla);
   if(cast){
    lightSpace(cam,a.shadows,dir,roll,lens);

@@ -59,6 +59,7 @@ const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
 C.sceneDraft=(d,cam,light,save=false)=>({
  ...C.sceneFlags(d,save),
+ embers:C.localEmitters(d,save),
  targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
  cam,light,render:C.renderPrefs(d),teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,brightness:C.renderPrefs(d)?.environment===false?[15,0]:C.standLight(d.data,p),daylight:C.renderPrefs(d)?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]

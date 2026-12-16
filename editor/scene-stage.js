@@ -10,6 +10,8 @@ const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
  if(view?.objects!=null&&!C.validSceneObjects(view.objects)||view?.working||view?.solo||view?.outputID!=null)return false;
+ if(view?.embers!=null&&(!Array.isArray(view.embers)||view.embers.length>8||!view.embers.every(row=>
+   Array.isArray(row)&&row.length===4&&row.every((n,i)=>i===3?ranges(n,0,2):ranges(n,-6e7,6e7)))))return false;
  if(view?.render!=null&&!C.validRenderProfile(view.render))return false;
  if(view?.teams!=null&&(!C.validWorldTeams(view.teams)||!Array.isArray(view.stage)))return false;
  if(view?.cameraRig!=null&&!C.validCameraRig?.(view.cameraRig))return false;
@@ -587,6 +589,7 @@ C.stageLamp=(lamp,cam)=>{
 };
 C.localStageLight=(lamp,v,id)=>{
  const light=v.light;if(!light||v.match===false||v.render?.environment===false)return lamp;
+ if(id&&v.embers?.length)lamp={...lamp,embers:C.eyeLights(v)};
  const stand=v.stage.find(p=>p.id===id),sun=stand?.daylight??1;
  const [sky,block]=stand?.brightness||[15,0];
  const q=sky/15,warm=(block/15)**2*.95;
@@ -659,6 +662,56 @@ C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
  g.putImageData(pixels,0,0);
  return {...sprite,img:canvas,alpha:out,hidden:!kept,bloom:kept===total?sprite.bloom:null,fragments:null};
 };
+// Receive a cast on the foremost visible entity. A second pass is
+// essential: the wing casting the shade may be drawn before the player.
+// The caster map is the same posed cutout that shadows terrain and roofs.
+C.receiveStageShadows=(g,b,l,buffer)=>{
+ const casters=buffer?.casters;if(!casters?.length)return;
+ buffer.casters=null;
+ const {w,h,k,z,owner,lastBlock}=buffer,{cam}=b.view;
+ const c=crop(b),cx=(c.x+cam.shift[0]*c.scale)*k,cy=(c.y+cam.shift[1]*c.sy)*k;
+ const fx=1/(k*c.scale*cam.f),fy=1/(k*c.sy*cam.f),roll=(cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
+ const [red,green,blue]=C.rgb(l.shadowColor||'#100e21');
+ let left=w,right=0,top=h,bottom=0;
+ for(let j=0,i=0;j<h;j++)for(let x=0;x<w;x++,i++){
+  if(owner[i]<=lastBlock)continue;
+  left=Math.min(left,x);right=Math.max(right,x+1);top=Math.min(top,j);bottom=j+1;
+ }
+ if(right<=left)return;
+ const surface=C.canvas(right-left,bottom-top),ctx=surface.getContext('2d'),img=ctx.createImageData(surface.width,surface.height);
+ let count=0;
+ for(let y=top,o=0;y<bottom;y++){
+  const dy=(cy-y-.5)*fy;
+  for(let x=left,i=y*w+left;x<right;x++,i++,o+=4){
+   if(owner[i]<=lastBlock||z[i]<=0)continue;
+   const dx=(x+.5-cx)*fx,d=z[i],X=(dx*co-dy*si)*d,Y=(dy*co+dx*si)*d;
+   let alpha=0;
+   for(let j=0;j<casters.length;j++){
+    const {index,m,scene,amount}=casters[j];
+    if(owner[i]===index||alpha>=amount)continue;
+    const U=scene.sx+X/scene.unit,V=scene.sy+Y/scene.unit,W=scene.F-d/scene.unit;
+    const q=(U*m.I[0]+V*m.I[1]+W*m.I[2]-m.l)*m.f-.5;
+    if(q<0||q>=m.w-1)continue;
+    const r=(U*m.J[0]+V*m.J[1]+W*m.J[2]-m.t)*m.f-.5;
+    if(r<0||r>=m.h-1)continue;
+    const L=Math.floor(q),T=Math.floor(r),a=q-L,e=r-T,id=T*m.w+L;
+    const t=U*m.dir[0]+V*m.dir[1]+W*m.dir[2]+.08;
+    const shade=((m.depth[id]>t)*(1-a)+(m.depth[id+1]>t)*a)*(1-e)+
+     ((m.depth[id+m.w]>t)*(1-a)+(m.depth[id+m.w+1]>t)*a)*e;
+    alpha=Math.max(alpha,amount*shade);
+   }
+   if(alpha>0){
+    img.data[o]=red;img.data[o+1]=green;img.data[o+2]=blue;img.data[o+3]=Math.min(191,alpha*191);
+    count++;
+   }
+  }
+ }
+ if(count){
+  ctx.putImageData(img,0,0);
+  g.drawImage(surface,left/k,top/k,surface.width/k,surface.height/k);
+ }
+ return count;
+};
 // Reconstruct terrain points from camera depth, test the actor's actual
 // light-space silhouette, and shade only receiving surfaces. This keeps a
 // shadow on the stair below a foot and off intervening walls and sky.
@@ -668,19 +721,23 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const vanilla=b.view.light?.style==='vanilla'&&b.view.match!==false;
  if(!map||vanilla&&prefs.contact===false||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
  const c=crop(b),{shift,f,pitch}=b.view.cam,{sx,sy,F,unit,origin}=sprite.scene;
- const sc=Math.min(res,map.width/(1280*c.scale),(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
- const r=a.size*(vanilla?.5:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
+ const large=a.mob==='mob-ender-dragon'&&!vanilla;
+ const strength=clamp(l.shadow*a.shadow*(a.stageAlpha??100)/1000000,0,1.4),contact=prefs.contact===false?0:(l.contact??70)/100;
+ const anchor=b.view.stage.find(p=>p.id===a.id);
+ const elevation=anchor?.raise||0;
+ const daylight=prefs.cast===false||l.shadowMode==='contact'?0:l.source==='point'||b.view.match===false?1:anchor?.daylight??1;
+ if(occupied&&m&&daylight&&!vanilla){
+  (occupied.casters??=[]).push({index:occupied.index+1,m,scene:sprite.scene,amount:strength*daylight});
+ }
+ const sc=Math.min(res,map.width/(1280*c.scale),large?(b.inMotion?.32:1.2):(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
+ const r=large?2600+Math.abs(a.x)+Math.abs(a.y):a.size*(vanilla?.5:a.dying?2.25:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
  if(lx>=rx||ty>=by)return;
  const w=Math.ceil((rx-lx)*sc),h=Math.ceil((by-ty)*sc);
  const el=C.canvas(w,h),ctx=el.getContext('2d'),pic=ctx.createImageData(w,h),out=pic.data;
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21'),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
  const roll=(b.view.cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
- const strength=clamp(l.shadow*a.shadow/10000,0,1.4),contact=prefs.contact===false?0:(l.contact??70)/100;
  const {depth,w:W,h:H,I,J,dir}=m||{};
  const size=vanilla?(a.mob?8.2:7.8):5;
- const anchor=b.view.stage.find(p=>p.id===a.id);
- const elevation=anchor?.raise||0;
- const daylight=prefs.cast===false||l.shadowMode==='contact'?0:l.source==='point'||b.view.match===false?1:anchor?.daylight??1;
  for(let j=0;j<h;j++){
   const v=(ty+(j+.5)/sc-c.y)/c.sy,my=Math.floor(v*map.height/720);if(my<0||my>=map.height)continue;
   const vy=(shift[1]-v)/f;
@@ -698,7 +755,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
    const t=receiver/unit;if(!t)continue;
    const vx=(u-shift[0])/f,x=sx+(vx*co-vy*si)*t,y=sy+(vy*co+vx*si)*t,z=F-t;
    const oy=y-origin[1],oz=z-origin[2],height=ct*oy+st*oz;
-   if(height>48||height< -55)continue;
+   if(large?height>182||height< -320:height>48||height< -55)continue;
    const dx=x-origin[0],dz=ct*oz-st*oy;
    let factor=0;
    if(Math.abs(height)<.65){
