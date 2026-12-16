@@ -13,8 +13,13 @@ C.objectRule=(d,id)=>d?.objects&&Object.hasOwn(d.objects,id)?d.objects[id]:{};
 C.sceneLocked=(d,id)=>C.objectRule(d,id).locked===true;
 C.sceneFlags=(d,save)=>{
  const editor=!d.delivery&&!save;
+ let objects=d.objects;
+ if(save&&objects){
+  const ids=new Set([...d.stands,...d.teams].map(a=>a.id));
+  objects=Object.fromEntries(Object.entries(objects).filter(([id])=>ids.has(id)));
+ }
  return {
-  objects:d.objects&&Object.keys(d.objects).length?d.objects:undefined,
+  objects:objects&&Object.keys(objects).length?objects:undefined,
   ...(editor?{working:true,solo:d.solo?.size?[...d.solo]:undefined}:!save?{outputID:d.outputID||''}:{})
  };
 };

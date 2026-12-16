@@ -235,6 +235,7 @@ function showControls(){
  mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
  const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(step<.1?2:1),step,'camera');
  $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','摄像机'],['light','光影'],['sky','天空']],d.pane);
+ d.outliner?.sync();
  $('map-title').textContent=light?'点击定光 · 蓝虚线为镜头朝向':'点击地图选择主体';
  if(staging)d.staging.show(maker);
  else if(light){
@@ -538,6 +539,7 @@ function showFinder(d,restore=null){
  }});
  d.staging=C.setupStaging(d,restore,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
+ d.outliner=A.mountOutliner(d,showControls);
  d.renderPanel=A.mountRenderPanel(d);
  $('world-output').onchange=()=>{d.history?.schedule();d.renderPanel.sync()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});

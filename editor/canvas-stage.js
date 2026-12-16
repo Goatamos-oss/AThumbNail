@@ -11,7 +11,7 @@ const foot=p=>plus(p.at,[0,(p.raise||0)+(p.cut==='upper'?p.height*.25:0),0]);
 const pins=()=>A.s?.background?.view?.stage||[];
 const pin=id=>pins().find(p=>p.id===id);
 const subject=id=>C.stageSubjects(A.s).find(a=>C.subjectId(a)===id);
-const enabled=id=>pin(id)&&!A.locked(id)&&subject(id)?.visible;
+const enabled=id=>pin(id)&&!A.locked(id)&&!C.sceneLocked(A.s.background.view,id)&&subject(id)?.visible;
 let active=false,mode='floor',recent=null,message='';
 const available=()=>pins().length>0;
 const dataFor=b=>A.worldData?.frames?.has(b.file)?A.worldData.data:recent?.file===b.file?recent.data:null;
@@ -99,7 +99,7 @@ function begin(id,x,y){
  const b=A.s.background,stage=pins(),keys=new Set(A.chosen());
  if(!keys.has(id)||![...keys].every(enabled)){A.toast('请先显示所选 3D 对象并解除画布锁定');return}
  const members=stage.filter(p=>keys.has(p.id)||keys.has(p.on));
- if(members.some(p=>A.locked(p.id))){A.toast('上方有锁定对象，请先解锁');return}
+ if(members.some(p=>A.locked(p.id)||C.sceneLocked(A.s.background.view,p.id))){A.toast('上方有锁定对象，请先解锁');return}
  // If the clicked object rides on another selected object, move the
  // support. Its passenger will follow once, via restack.
  const clicked=pin(id),root=keys.has(clicked.on)?clicked.on:id;

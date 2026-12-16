@@ -286,6 +286,9 @@ document.addEventListener('keydown',e=>{
  const d=A.space;
  if(!d||d.loading||document.querySelector('dialog[open]')||e.defaultPrevented||e.isComposing)return;
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
+ if(key==='f'&&!cmd&&!e.altKey&&!e.target.closest?.('input,select,textarea,[contenteditable]')){
+  e.preventDefault();if(!e.repeat&&!d.staging.busy())d.outliner.locate();return;
+ }
  if(!e.target.closest?.('input,select,textarea,[contenteditable]')&&d.staging?.key(e))return;
  if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}

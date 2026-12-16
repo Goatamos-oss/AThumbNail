@@ -19,7 +19,7 @@ C.validCameraRig=r=>{
  if(!Array.isArray(r.items)||r.items.length>limit||!validCapture(r.main))return false;
  const ids=new Set();
  for(const k of r.items){
-  if(!validCapture(k)||typeof k.name!=='string'||!k.name.trim()||k.name.length>36||typeof k.locked!=='boolean'||
+  if(!validCapture(k)||typeof k.name!=='string'||!k.name.trim()||k.name.length>36||typeof k.locked!=='boolean'||k.hidden!=null&&typeof k.hidden!=='boolean'||
     typeof k.id!=='string'||!/^cam-[a-z0-9_-]{1,64}$/i.test(k.id)||ids.has(k.id))return false;
   ids.add(k.id);
  }
@@ -195,6 +195,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    const from=act==='copy'&&k?clone(k):editing&&main?clone(main):capture();
    depart();
    const fresh={...from,id:uid(),name:nextName(),locked:false};
+   if(act==='copy')for(const r of Object.values(d.objects||{}))if(r.except?.includes(k.id))r.except.push(fresh.id);
    items.push(fresh);active=fresh.id;mini=true;msg='已将 '+fresh.name+' 设为输出机位';
    if(act==='add'){d.pane='camera';scroll=true}
   }else if(act==='coord'){
@@ -215,7 +216,9 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    }else if(act==='monitor'){d.pane='camera';scroll=true}
    else if(act==='lock'){depart();k.locked=!k.locked}
    else if(act==='remove'&&!k.locked){
-    depart();items=items.filter(v=>v!==k);active=items.find(v=>v.dim===dim())?.id||'';
+    depart();
+    for(const r of Object.values(d.objects||{}))if(r.except)r.except=r.except.filter(v=>v!==k.id);
+    items=items.filter(v=>v!==k);active=items.find(v=>v.dim===dim())?.id||'';
    }else if(act==='rename'){k.name=String(value).replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,36)||k.name}
    else if(act==='update'&&!k.locked&&!editing){Object.assign(k,capture());msg='已更新 '+k.name}
    else if(act==='watch'&&!k.locked)watch(k);
@@ -241,7 +244,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   if(!markers.hidden&&items.length){
    const parts=[];
    for(const t of items){
-    if(t.dim!==dim())continue;
+    if(t.dim!==dim()||t.hidden)continue;
     const cam=C.orbitCamera(current(t).opt),q=C.projectPoint(d.frame.cam,cam.pos);
     if(q.forward<.15||q.x<0||q.x>1280||q.y<0||q.y>720)continue;
     const vertices=[[0,0],[1280,0],[1280,720],[0,720]].map(([x,y])=>C.projectPoint(d.frame.cam,C.unprojectPoint(cam,x,y,.65)));
@@ -269,7 +272,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
  function map(g,u){
   if(!guide)return;
   for(const k of items){
-   if(k.dim!==dim()||k.id===editing)continue;
+   if(k.dim!==dim()||k.hidden||k.id===editing)continue;
    const cam=C.orbitCamera(current(k).opt),[x,,z]=cam.pos,a=cam.yaw*deg,offset=Math.atan(640/cam.f);
    g.save();g.strokeStyle=k.id===active?'#70ffd6':'#ffe993';g.lineWidth=u*1.2;
    g.beginPath();g.moveTo(x,z);g.arc(x,z,u*13,Math.PI/2-a-offset,Math.PI/2-a+offset);g.closePath();g.stroke();
@@ -277,6 +280,15 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   }
  }
  load(initial);
- return {save,load,output,settings,lens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
+ function patch(id,change){
+  const k=items.find(t=>t.id===id);if(!k||stopped||d.loading)return;
+  d.nav.release();d.history.flush();write();
+  if(change.locked&&id===editing)depart();
+  if(typeof change.hidden==='boolean')k.hidden=change.hidden;
+  if(typeof change.locked==='boolean')k.locked=change.locked;
+  if(change.name)k.name=change.name.slice(0,36);
+  last='';controls();d.history.flush();d.render();
+ }
+ return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,patch,save,load,output,settings,lens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
 };
 })();

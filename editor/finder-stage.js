@@ -53,7 +53,7 @@ C.previewQuality=(el,select,readout)=>{
  }};
 };
 const visible=d=>C.stageSubjects(d.draft).filter(a=>a.visible);
-const title=a=>a.uid?C.elementName(a):a.name;
+
 const getID=C.subjectId;
 const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name)}</span>
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
@@ -199,8 +199,21 @@ C.setupStaging=(d,restore,opts)=>{
  let id=d.intent?.focus||restore?.focusActor||A.actor()?.id||'',hover=null,last='',grab=null,prior=null,category='player',selectionRun=0;
  if(!actors.some(a=>getID(a)===id))id=getID(actors[0]||{})||'';
  const markers=$('stand-markers'),shelf=$('space-shelf'),track=$('space-track');
+ const title=a=>C.sceneTitle(d,a);
+ const isShown=k=>C.sceneVisible({objects:d.objects,working:true,solo:d.solo?.size?[...d.solo]:undefined},k);
  const stand=(value=id)=>d.stands.find(p=>p.id===value);
  const subject=()=>visible(d).find(a=>getID(a)===id);
+ function locked(k){
+  if(C.sceneLocked(d,k))return true;
+  // Moving a supporting block must not drag a locked child with it.
+  return d.stands.some(s=>{
+   if(!s.on||!C.sceneLocked(d,s.id))return false;
+   for(let t=s,i=0;t?.on&&i<d.stands.length;i++,t=stand(t.on))if(t.on===k)return true;
+   return false;
+  });
+ }
+ const blocked=()=>selection.some(locked);
+ const explain=()=>status('所选对象或其上方的对象已锁定，可在场景对象中解锁。');
  const project=(pos,c)=>C.projectPoint(c,pos.map((x,i)=>x-d.data.origin[i]));
  const label=p=>p.at.map((n,i)=>'XYZ'[i]+' '+(+n.toFixed(2))).join('　');
  const status=t=>$('find-status').textContent=t;
@@ -244,6 +257,7 @@ C.setupStaging=(d,restore,opts)=>{
  function setTool(tool){
   if(!canEdit()||grab||pose.busy()||teams.busy())return;
   if(tool==='team'){openTeams();return}
+  if(tool==='place'&&blocked()){explain();return}
   closeTeams();
   if(tool==='pose'&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)){A.run('pose-studio');return}
   if(tool==='pose'&&(!subject()||subject().uid||!stand())){status('先选择已放置的人物');return}
@@ -283,6 +297,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function adjust(delta){
   if(!stand())return;
+  if(blocked()){explain();return}
   d.history.flush();shift(delta,structuredClone(d.stands));controls();draw();d.history.flush();status(label(stand()));
  }
  function copyPacket(silent=false){
@@ -384,13 +399,13 @@ C.setupStaging=(d,restore,opts)=>{
   if(teams.active()){teams.paint();return}
   const active=d.pane==='stage'&&mode!=='pose';markers.hidden=!active;
   if(!active){if(last||markers.firstChild)markers.replaceChildren();last='';hover=null;return}
-  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,d.stands.map(p=>[p.at,p.raise]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h])]);
+  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,d.stands.map(p=>[p.at,p.raise,isShown(p.id)]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h])]);
   if(last===key)return;last=key;
   const outline=(d.hitBoxes||[]).filter(b=>selection.includes(b.uid)).map(b=>{
    const x=b.x-b.w/2-5,y=b.y-b.h/2-5;
    return '<rect x="'+x+'" y="'+y+'" width="'+(b.w+10)+'" height="'+(b.h+10)+'" rx="4" transform="rotate('+(b.angle||0)+' '+b.x+' '+b.y+')" stroke="'+(b.uid===id?'#ffe2a2':'#75ebd7')+'" stroke-opacity=".9" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"/>';
   }).join('');
-  markers.innerHTML=d.stands.map(p=>marker(p,c,selection.includes(p.id))).join('')+(hover?marker(hover,c,false,true):'')+outline;
+  markers.innerHTML=d.stands.filter(p=>isShown(p.id)).map(p=>marker(p,c,selection.includes(p.id))).join('')+(hover?marker(hover,c,false,true):'')+outline;
   const el=$('stand-point'),p=stand();
   if(el){
    const q=p?project(p.at,c):null;
@@ -423,6 +438,7 @@ C.setupStaging=(d,restore,opts)=>{
   return {at,dim:base.dim};
  }
  function showTrack(){
+  d.outliner?.sync();
   const list=visible(d);
   track.innerHTML='<small>'+(selection.length>1?'已选 '+selection.length:'场景 '+d.stands.length)+'</small>'+list.map(a=>{
    const key=getID(a),ready=!!stand(key);
@@ -487,6 +503,7 @@ C.setupStaging=(d,restore,opts)=>{
  function remove(){
   if(teams.active())return teams.remove();
   if(!id||!canEdit()||grab||pose.busy())return;
+  if(blocked()){explain();return}
   d.history?.flush();
   const keys=new Set(selection),pending=new Set(d.newIDs.filter(k=>keys.has(k)));
   for(const child of d.stands)if(keys.has(child.on)){
@@ -517,6 +534,7 @@ C.setupStaging=(d,restore,opts)=>{
  function place(hit,dragging=false){
   if(!hit){status('这里没有足够的落脚空间，请点地面或台阶。');return false}
   if(!id&&!add())return false;
+  if(blocked()){explain();return false}
   let p=stand();const a=subject();if(!a)return false;
   if(dragging&&p&&p.dim===hit.dim&&p.on===hit.on&&p.at.every((n,i)=>n===hit.at[i]))return true;
   if(!p){
@@ -687,6 +705,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(found){
    const ids=selection.includes(found.uid)?selection:[found.uid];
    changeSelection(found.uid,ids);
+   if(blocked()){explain();return}
    const anchor=stand(),p=project(anchor.at,d.frame.cam);
    const floating=!!anchor.raise||p.forward<.025||p.x<0||p.x>=1280||p.y<0||p.y>=720;
    const air=floating||e.altKey?airPlane(anchor,xy,d.frame.cam,e.altKey):null;
@@ -789,6 +808,8 @@ C.setupStaging=(d,restore,opts)=>{
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
   busy:()=>!!grab||pose.busy()||teams.busy(),close(){teams.close();pose.destroy();controller.abort()},id:()=>id,
   team:()=>teams.active()?teams.selected():null,openTeams,
+  choose:changeSelection,refreshTree:showTrack,frame:()=>frame(0,'full'),
+  stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
   addLayer:layer=>create(layer),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
   select(v,keys,team,hadTeams){
@@ -867,10 +888,14 @@ C.setupStaging=(d,restore,opts)=>{
    for(const shot of ['full','medium','close'])click('stand-'+shot,()=>frame(null,shot));
    click('stand-back',()=>{d.opt=prior;prior=null;third=0;crop='full';refresh()});
    click('stand-detach',remove);
+   if(locked(id)){
+    for(const node of $('lens').querySelectorAll('[data-section=orientation] :is(input,button),[data-section=transform] :is(input,button),#stand-face,#stand-flip,#stand-detach'))node.disabled=true;
+    $('stand-point').insertAdjacentHTML('beforebegin','<small class="pin-note">变换已锁定</small>');
+   }
    last='';paint();
   },
   set(k,v){
-   const p=stand();if(!p)return;
+   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise)$/.test(k))return;
    if(k==='stand-heading')p.heading=v;
    if(k==='stand-pitch')p.tilt=v-cam().pitch;
    const a=subject();
