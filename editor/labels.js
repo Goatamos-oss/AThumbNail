@@ -137,6 +137,7 @@ entry(hud,'inventory','inventory-grid','物品背包','',{inventory:'wealth',tex
 entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',slot:1,width:990,amount:64});
 for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-frame','空岛边界',650],['red-mushroom','红色蘑菇',86]])entry('场景道具','prop',id,name,'',id==='floating-crystal'?{width,crystalYaw:12,crystalPitch:9,crystalPhase:26,exposure:114}:{width});
 for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});
+for(const [key,p] of Object.entries(C.particleInfo))entry('原版粒子','particle','particle-'+key,p.name,'',C.particleDefaults(key));
 C.labels=list;C.byLabel=Object.fromEntries(list.map(v=>[v.id,v]));
 C.byLabel['caption-band']={id:'caption-band',name:'标题衬底',type:'mark',group:titles,width:500,opacity:100,angle:0,color:'#ffffff',border:0,aspect:6};
 // Raw icons keep the local pack key. No texture is copied into an .athumb.
@@ -432,6 +433,7 @@ C.labelImage=(d,width=384,light)=>{
  if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.resourceIcon(d.resource);
  if(d.id==='platform')return C.platformImage(d,width);
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
+ if(f.type==='particle')return C.particleImage(d,width);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
  const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
@@ -460,9 +462,11 @@ C.paintLabel=(g,d,scale=1,lamp)=>{
   }
   g.drawImage(t,-w/2,-h/2,w,h);g.restore();
  });
- return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask};
+ return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
+  ...(C.isParticle(d)?{cutout:t}:{})};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
+ if(C.isParticle(d)&&scene)d={...C.particleAnchored(d,scene.anchors),particleFrom:'',particleTo:''};
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
  const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));

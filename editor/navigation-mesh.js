@@ -14,7 +14,26 @@ const layoutChanged=Symbol('new rig');
 function atlasBuilder(previous){
  const sheets=[],vertices=[],models=new Map(),instances=[];
  let x=0,y=0,line=0;
+ const sprites=new Map();
  const push=(f,a)=>{
+  if(f.mote){
+   // The same animated tile may be used by 128 billboards. Store it once.
+   const {width:w,height:h,p:pixels}=f.src;
+   if(!sprites.has(f.src)){
+    if(x+w>stride){y+=line;line=x=0}
+    if(y+h>limit)throw Error('Preview particle budget');
+    const texel={x,y,w,h,pixels};
+    sheets.push(texel);sprites.set(f.src,texel);
+    line=Math.max(line,h);x+=w;
+   }
+   const tile=sprites.get(f.src);
+   // Particle vertices store offsets in the normal slot. Only the centre
+   // rotates with the emitter. The quad must still face the moving camera.
+   const corner=(p,u,v)=>vertices.push(...p,p[0]-f.mote[0],p[1]-f.mote[1],0,tile.x+w*u,tile.y+h*v,5);
+   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
+   corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1);
+   return;
+  }
   const m=f.repeat?1:f.src.width/(f.atlas||64);
   const side=n=>C.clamp(Math.ceil(Math.abs(n)*m),1,96);
   const w=side(f.uv[2]),h=f.side?1:side(f.uv[3]);
@@ -55,12 +74,15 @@ function atlasBuilder(previous){
    if(vertices.length===before)continue;
    for(let k=before;k<vertices.length;k+=9)for(let j=0;j<3;j++){
     const p=vertices[k+j]-=origin[j];
-    lo[j]=Math.min(lo[j],p);hi[j]=Math.max(hi[j],p);
+    if(f.mote){
+     const centre=f.mote[j],r=Math.hypot(vertices[k+3],vertices[k+4]);
+     lo[j]=Math.min(lo[j],centre-r);hi[j]=Math.max(hi[j],centre+r);
+    }else{lo[j]=Math.min(lo[j],p);hi[j]=Math.max(hi[j],p)}
    }
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
   const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01,Number(a.mob==='mob-ender-dragon')]:null;
-   const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,receive};
+  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,receive,motes:!!a.motes};
   models.set(key,mesh);
   return mesh;
  }
@@ -69,13 +91,14 @@ function atlasBuilder(previous){
   for(const s of sheets)for(let j=0;j<s.h;j++)
    pixels.set(s.pixels.subarray(j*s.w*4,(j+1)*s.w*4),((s.y+j)*stride+s.x)*4);
   const groups=[];
-  for(const {start,count,rows,receive} of models.values()){
+  for(const {start,count,rows,receive,motes} of models.values()){
    if(count&&rows.length){
     const team=rows.findIndex(r=>r[15]===0);
-    groups.push({start,count,receive,offset:instances.length,n:rows.length,solid:rows[0][15]<0,primary:team===-1?rows.length:team});
+    groups.push({start,count,receive,motes,offset:instances.length,n:rows.length,solid:rows[0][15]<0,primary:team===-1?rows.length:team});
     for(const row of rows)instances.push(...row);
    }
   }
+  groups.sort((a,b)=>+a.motes-+b.motes);
   return {pixels,w:stride,h,vertices:previous?.data.vertices||new Float32Array(vertices),groups,instances:new Float32Array(instances)};
  }
  return {model,finish,models};
@@ -100,7 +123,7 @@ function build(previous,cast,view){
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
   const [sky,block]=p.brightness||[15,0];
   group(mesh,pos,p.height,p.heading,p.tilt||0,a.roll||0,a.rotation||0,false,
-   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly?-1:a.mob?8.2:7.8);
+   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes?-1:a.mob?8.2:7.8);
   subjects.push({mesh,pos,p,kind:a.stageLabel?'label':'actor',rotation:a.rotation||0,scale:p.height/32,
    heading:p.heading,tilt:p.tilt||0,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
  }
@@ -126,13 +149,14 @@ function build(previous,cast,view){
  // contact shadows so 1,600 far-away instances don't dilute nearby detail.
  const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
  for(const {mesh,pos,p} of subjects){
+  if(mesh.motes)continue;
   const extent=p.height/32*mesh.radius;
   for(let i=0;i<3;i++){
    lo[i]=Math.min(lo[i],pos[i]-extent);
    hi[i]=Math.max(hi[i],pos[i]+extent);
   }
  }
- const shadows=subjects.length?[...lo.map((v,i)=>(v+hi[i])*.5),Math.hypot(...lo.map((v,i)=>hi[i]-v))*.5]:null;
+ const shadows=lo[0]<Infinity?[...lo.map((v,i)=>(v+hi[i])*.5),Math.hypot(...lo.map((v,i)=>hi[i]-v))*.5]:null;
  return {data:atlas.finish(),models:atlas.models,subjects,members,shadows};
 }
 // The worker returns a transferable bitmap without a full-size ID/depth
@@ -181,7 +205,21 @@ function boxes(subjects,camera){
  }
  return out.sort((a,b)=>b.z-a.z);
 }
-function pickMesh(data,mesh,eye,ray,limit){
+function pickMesh(data,mesh,eye,ray,limit,axes){
+ if(mesh.motes){
+  // Rebuild camera-facing corners in model space, using the exact GPU
+  // centre and offsets. The resulting local pick ray is unchanged.
+  const src=data.vertices,arr=new Float32Array(mesh.count*9);
+  for(let k=0;k<arr.length;k+=9){
+   const i=k+mesh.start*9,u=src[i+3],v=src[i+4];
+   for(let j=0;j<3;j++){
+    arr[k+j]=src[i+j]-src[i+3+j]+axes[j][0]*u+axes[j][1]*v;
+    arr[k+j+3]=axes[j][2];
+   }
+   arr[k+6]=src[i+6];arr[k+7]=src[i+7];arr[k+8]=5;
+  }
+  return pickMesh({vertices:arr,w:data.w,pixels:data.pixels},{start:0,count:mesh.count},eye,ray,limit);
+ }
  const v=data.vertices;
  // Each face is two triangles of the same affine UV quad. Project the
  // hit onto the two spanning edges, respecting cutout skin/leaf pixels.
@@ -227,7 +265,7 @@ function bindPicker({subjects,members,data},camera,pic,useDepth){
    }
    if(Math.abs(X-u*Z)>r*(1+Math.abs(u))||Math.abs(Y-v*Z)>r*(1+Math.abs(v)))continue;
    const axes3=axes(o),local=(a,b,c)=>axes3.map(row=>(row[0]*a+row[1]*b+row[2]*c)/o.scale);
-   const t=pickMesh(data,o.mesh,local(-X,-Y,Z),local(u,v,-1),best);
+   const t=pickMesh(data,o.mesh,local(-X,-Y,Z),local(u,v,-1),best,axes3);
    if(t<best){best=t;hit=o.hit}
   }
   return hit;
@@ -241,8 +279,15 @@ C.navigationCast=d=>{
   const v=C.sceneDraft(d,cam,light),look=d.draft.look;
   const l=C.lookLight({background:{view:v},look,light:{...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight}});
   const focus=C.focusPlan(v,look),lut=C.previewTable(look);
-  const cast=C.stageSubjects(d.draft).filter(a=>a.visible&&v.stage.some(p=>p.id===C.subjectId(a)&&C.stageIncluded(v,a,p)))
-    .map(a=>a.gazeTarget?C.lookMob(a,v,v.stage.find(p=>p.id===a.uid)):C.sampleActor(d,a));
+  const cast=[];
+  for(const input of C.stageSubjects(d.draft)){
+   if(!input.visible)continue;
+   const i=v.stage.findIndex(p=>p.id===C.subjectId(input));
+   if(i<0)continue;
+   let a=C.sampleActor(d,input);
+   if(C.isParticle(a))({a,p:v.stage[i]}=C.stageEmitter(a,v,v.stage[i],d.draft));
+   if(C.stageIncluded(v,a,v.stage[i]))cast.push(a.gazeTarget?C.lookMob(a,v,v.stage[i]):a);
+  }
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();

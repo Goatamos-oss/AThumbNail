@@ -153,7 +153,7 @@ function select(uid,changeStep=true){
  }else if(sel.kind==='label'){
   if(changeStep){
    if(C.byLabel[sel.obj.id]?.type==='mob'){setStep('actors');A.tab='mob'}
-   else{setStep('elements');A.elementMode=C.isSpatial(sel.obj)?'3d':'2d'}
+   else{setStep('elements');A.elementMode=C.isParticle(sel.obj)?'particle':C.isSpatial(sel.obj)?'3d':'2d'}
   }
  }else{
   A.selection='bg';if(changeStep)setStep('backgrounds');
@@ -370,7 +370,7 @@ A.addLabel=layer=>{
   }
   const inMobs=A.step==='actors'&&A.tab==='mob'&&C.byLabel[layer.id]?.type==='mob';
   A.s.labels.push(layer);
-  if(!inMobs){setStep('elements');A.elementMode=C.isSpatial(layer)?'3d':'2d'}
+  if(!inMobs){setStep('elements');A.elementMode=C.isParticle(layer)?'particle':C.isSpatial(layer)?'3d':'2d'}
   select(layer.uid,false);
  },false);
  page.classList.remove('no-right');fold('properties');
@@ -416,6 +416,7 @@ function deleteObject(){
    const point=C.resolvedLabel(label,A.frame.anchors);
    Object.assign(label,{x:point?.x??640,y:point?.y??120,bind:''});
   }
+  for(const l of s.labels)if(C.isParticle(l)&&(ids.has(l.particleFrom)||ids.has(l.particleTo)))C.releaseParticle(l,A.frame?.anchors);
   for(const f of s.fx)if(ids.has(f.bind)||ids.has(f.pair))C.releaseFx(f,A.frame?.anchors);
   for(const key of ids)delete s.background.keptFeet?.[key];
   s.actors=s.actors.filter(a=>!ids.has(a.id));s.labels=s.labels.filter(d=>!ids.has(d.uid));
@@ -453,6 +454,7 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+ 'attached-particle':A.addAttachedParticle,
  'canvas-select':()=>{editView();A.canvasStand.off();A.directPose.off2D();A.refresh(true);stage.focus({preventScroll:true})},
  'canvas-stand':()=>{editView();A.canvasStand.toggle();if(A.canvasStand.active()){page.classList.remove('no-right');fold('properties')}},
  'stand-mode':key=>A.canvasStand.mode(key),
@@ -758,7 +760,8 @@ function field(el,finishing=false){
   C.moveSplit(A.s.duel,C.splitLines(A.s.duel).indexOf(obj),k,v);
   if(finishing||el.type==='range')el.value=obj[k];
   A.synchronise(el,obj[k]);
- }else obj[k]=v;
+ }else if(C.isParticle(obj)&&k.startsWith('particle'))C.particleEdit(obj,k,k==='particleTile'?+v:v);
+ else obj[k]=v;
  if(['b.zoom','b.dx','b.dy','b.blur'].includes(key))C.applyStands(A.s,true);
  if(obj.id==='platform'&&['width','azimuth','convergence','tilt','rise'].includes(k))delete obj.blockScale;
  if(key.startsWith('a.hands.')){
@@ -799,6 +802,7 @@ document.addEventListener('change',e=>{
  try{
   if(el.dataset.field){field(el,true);completeEdit();return}
   if(el.id==='keep-skin'){A.keepSkin=el.checked;return}
+  if(el.dataset.list==='particle-group'){A.particleGroup=el.value;A.page=48;A.choices()}
   if(el.dataset.list==='mob-group'){A.mobGroup=el.value;A.choices()}
   if(el.dataset.list==='category'){A.category=el.value;A.page=48;A.choices()}
   if(el.dataset.list==='trim-part'){A.trimPart=el.value;A.choices()}

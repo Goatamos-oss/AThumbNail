@@ -221,12 +221,17 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    }
    if(s<-.00001||s>1.00001||t<-.00001||t>1.00001)continue;
    const z=z0+s*axz+t*bxz;
-   if(z<=zBuf[k])continue;
+   if(z<=zBuf[k]&&!q.mote)continue;
    const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(q.side?s:t,.000001,.999999);
    const u=Math.floor(U*m),v=Math.floor(V*m);
    if(u<0||u>=src.width||v<0||v>=src.height)continue;
    const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];
    if(alpha<12)continue;
+   if(q.mote){
+    const o=k*4,prior=buf[o+3]*(1-alpha/255),sum=alpha+prior;
+    for(let ch=0;ch<3;ch++)buf[o+ch]=(tex[idx+ch]*alpha+buf[o+ch]*prior)/sum;
+    buf[o+3]=sum;zBuf[k]=z;continue;
+   }
    if(plain&&alpha===255){
     const o=k*4;
     if(idx===previous){

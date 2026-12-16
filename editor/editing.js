@@ -143,7 +143,14 @@ A.materialize=(s,packet,three=false)=>{
   else{v.id=newKey;v.name=v.name.slice(0,45)+' 副本'}
   v.visible=true;
  }
- for(const a of labels)if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
+ for(const a of labels){
+  if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
+  for(const key of ['particleFrom','particleTo','gazeTarget']){
+   const owner=a[key];if(!owner)continue;
+   if(mapping.has(owner))a[key]=mapping.get(owner);
+   else if(!C.stageSubjects(s).some(o=>C.subjectId(o)===owner)&&!['camera',...((s.background.view?.cameraRig?.items||[]).map(v=>v.id))].includes(owner))a[key]='';
+  }
+ }
  for(const v of [...actors,...labels]){
   const o=v.occlusion;
   if(three)delete v.occlusion;

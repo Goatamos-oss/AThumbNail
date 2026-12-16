@@ -515,6 +515,13 @@ C.setupStaging=(d,restore,opts)=>{
    const base=stand(child.on);delete child.on;delete child.offset;
    if(base)child.at=base.at.slice();
   }
+  for(const a of d.draft.labels){
+   if(keys.has(a.gazeTarget))a.gazeTarget='';
+   if(C.isParticle(a)){
+    if(keys.has(a.particleFrom))a.particleFrom='';
+    if(keys.has(a.particleTo))a.particleTo='';
+   }
+  }
   d.stands=d.stands.filter(p=>!keys.has(p.id));
   d.newIDs=d.newIDs.filter(k=>!pending.has(k));
   d.draft.actors=d.draft.actors.filter(a=>!pending.has(a.id));
@@ -584,7 +591,7 @@ C.setupStaging=(d,restore,opts)=>{
   }else refresh();
  }
  const groups={
-  player:['玩家','user'],mob:['生物','users'],team:['人群','users'],block:['方块','box'],item:['道具','sticker']
+  player:['玩家','user'],mob:['生物','users'],team:['人群','users'],block:['方块','box'],item:['道具','sticker'],particle:['粒子','sun']
  };
  const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
  function closeTeams(){
@@ -599,7 +606,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(key||!teams.selected())teams.selectId(key);
   browse();controls();showTrack();status(teams.hint());view.focus({preventScroll:true});
  }
- let mobGroup='';
+ let mobGroup='',particleGroup='';
  function browse(){
   $('space-categories').innerHTML=`<div class="bar">${Object.entries(groups).map(([key,[name]])=>`<button data-shelf="${key}" aria-pressed="${category===key}">${name}</button>`).join('')}</div>`;
   if(category==='team'){teams.palette();return}
@@ -607,21 +614,24 @@ C.setupStaging=(d,restore,opts)=>{
   const data={
    player:C.skinStyles.map(s=>[s.id,s.name,'pick-skin']),
    mob:C.mobFilter(category==='mob'?mobGroup:'',q).filter(C.mobAvailable).map(key=>[key,C.mobs[key][0],'label']),
+   particle:category==='particle'||q?C.particleRows(category==='particle'?particleGroup:'',q).map(el=>[el.id,el.name,'label']):[],
    block:C.spatialChoices().map(key=>[key,C.resourceName(key),'platform-block',key.slice(6)]),
    item:[['floating-crystal','末地水晶','label'],...C.paletteItems.filter(k=>k.startsWith('item/')).map(k=>[k,C.resourceName(k),'item'])]
   };
-  const section=(key,rows)=>A.section(groups[key][0]+' · '+rows.length)+`<div class="shelf-grid">${rows.slice(0,key==='mob'?120:key==='item'?96:80).map(([val,name,type,pic])=>
+  const section=(key,rows)=>A.section(groups[key][0]+' · '+rows.length)+`<div class="shelf-grid">${rows.slice(0,key==='particle'?160:key==='mob'?120:key==='item'?96:80).map(([val,name,type,pic])=>
    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="放入场景 · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
-   (rows.length>(key==='mob'?120:key==='item'?96:80)?A.note('输入物品名或 ID 可搜索全部。'):'');
+   (rows.length>(key==='particle'?160:key==='mob'?120:key==='item'?96:80)?A.note('输入物品名或 ID 可搜索全部。'):'');
   let html='';
   for(const [key,arr] of Object.entries(data)){
    if(!q&&key!==category)continue;
-   const rows=q&&key!=='mob'?arr.filter(([val,name])=>(val+' '+name).toLowerCase().includes(q)):arr;
+   const rows=q&&key!=='mob'&&key!=='particle'?arr.filter(([val,name])=>(val+' '+name).toLowerCase().includes(q)):arr;
    if(rows.length)html+=section(key,rows);
   }
-  const picker=category==='mob'?'<label class="mob-cat">分类<select aria-label="生物分类" id="space-mob-group">'+Object.entries({'':'全部生物',...C.mobGroups}).map(([k,title])=>`<option value="${k}" ${k===mobGroup?'selected':''}>${title}</option>`).join('')+'</select></label>':'';
+  const picker=category==='particle'?A.particleFilter(particleGroup):category==='mob'?'<label class="mob-cat">分类<select aria-label="生物分类" id="space-mob-group">'+Object.entries({'':'全部生物',...C.mobGroups}).map(([k,title])=>`<option value="${k}" ${k===mobGroup?'selected':''}>${title}</option>`).join('')+'</select></label>':'';
   shelf.innerHTML=picker+(html||A.blank('换一个名称或 ID 试试'));
-  if(picker)$('space-mob-group').onchange=e=>{mobGroup=e.target.value;browse()};shelf.scrollTop=0;A.previews(shelf);
+  if(category==='particle')$('space-particle-group').onchange=e=>{particleGroup=e.target.value;browse()};
+  else if(picker)$('space-mob-group').onchange=e=>{mobGroup=e.target.value;browse()};
+  shelf.scrollTop=0;A.previews(shelf);
  }
  on($('space-categories'),'click',e=>{
   const key=e.target.closest('[data-shelf]')?.dataset.shelf;if(!key)return;
@@ -634,7 +644,7 @@ C.setupStaging=(d,restore,opts)=>{
   const tile=e.target.closest('[data-add]');if(!tile||!canEdit())return;
   const {kind,add:key}=tile.dataset,run=++selectionRun;
   if(kind==='player'){add(key);return}
-  if(kind==='mob'||key==='floating-crystal'){create(C.labelLayer(key));return}
+  if(kind==='mob'||kind==='particle'||key==='floating-crystal'){create(C.labelLayer(key));return}
   C.prepareItems([key]).then(()=>{
    if(canEdit()&&run===selectionRun)create(C.labelLayer('resource-icon',{resource:key,solid:true}));
   }).catch(A.warn);
@@ -783,6 +793,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function styling(a,maker){
   if(!a)return '';
+  if(C.isParticle(a))return A.particlePanel(a,d);
   if(!a.uid)return choice('皮肤','skin',{[a.skin]:a.player||'当前皮肤',...skins()},a.skin)+
    choice('盔甲','suit',{'':'保持搭配',none:'无盔甲',...C.armors},'')+
    choice('隐身','armorOnly',{no:'显示皮肤',yes:'只显示装备'},a.armorOnly?'yes':'no');
@@ -796,6 +807,7 @@ C.setupStaging=(d,restore,opts)=>{
    const target=choice('看向','gazeTarget',C.gazeChoices(d,a),a.gazeTarget||'');
    return '<div class="line stage-actions">'+(p?'<button type="button" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
     '<button type="button" class="rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+' 骨骼编排</button></div>'+
+    (a.id==='mob-warden'&&p?A.btn('attached-particle','添加音波攻击','sun','sonic_boom','wide'):'')+
     (Object.keys(looks).length>1?choice('外观','mobLook',looks,a.mobLook):'')+
     choice('动作','mobPose',C.mobMoves(a.id),a.mobPose)+
     ((C.phaseControls(a.mobPose)||a.id==='mob-ender-dragon')?slider('phase','动作进度 (%)',0,100):'')+
@@ -812,7 +824,8 @@ C.setupStaging=(d,restore,opts)=>{
  function change(e){
   const k=e.target.dataset.setting,v=e.target.value,a=subject();if(!k||!a||!canEdit())return;
   d.history.flush();
-  if(k==='pose')C.changePose(a,v);
+  if(C.isParticle(a)&&k.startsWith('particle'))C.particleEdit(a,k,k==='particleTile'?+v:v);
+  else if(k==='pose')C.changePose(a,v);
   else if(k==='skin')C.setSkin(a,{skin:v,player:'',slim:C.skinSlim(v),outer:true});
   else if(k==='armorOnly')a.armorOnly=v==='yes';
   else if(['hurt','hurtArmor','mobCast','dying','deathRed','deathArmor'].includes(k))a[k]=v==='yes';
@@ -829,6 +842,14 @@ C.setupStaging=(d,restore,opts)=>{
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
   addLayer:layer=>create(layer),
+  attachParticle(layer){
+   const p=stand();
+   if(!p||!canEdit()||!create(layer))return;
+   if(place({dim:p.dim,at:p.at.slice()})){
+    selection=[id];mode='select';controls();showTrack();d.history.flush();
+    status('已跟随角色 · 在「发射位置与目标」里可更改绑定');
+   }
+  },
   sample:on=>on?opts.live():draw(),
   update(){controls();draw();showTrack();d.history.schedule();view.focus()},
   select(v,keys,team,hadTeams){
@@ -881,7 +902,8 @@ C.setupStaging=(d,restore,opts)=>{
     ${a&&!mob?group('death','死亡倒地',choice('死亡倒地','dying',{no:'关闭',yes:'开启'},a.dying?'yes':'no')+
      (a.dying?choice('倒地方向','deathSide',{right:'向右倒',left:'向左倒'},a.deathSide)+maker('倒地帧','stand-deathFrame',1,20,a.deathFrame||2)+
       A.frameStrip('deathFrame',1,20)+choice('死亡泛红','deathRed',{yes:'开启',no:'关闭'},a.deathRed===false?'no':'yes')+
-      (a.deathRed===false?'':choice('盔甲','deathArmor',{no:'保持原色',yes:'同步泛红'},a.deathArmor?'yes':'no')+(!a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42):'')):'')):''}
+      (a.deathRed===false?'':choice('盔甲','deathArmor',{no:'保持原色',yes:'同步泛红'},a.deathArmor?'yes':'no')+(!a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42):''))+
+      (p?A.btn('attached-particle','添加死亡白烟','sun','poof','wide'):''):'')):''}
     ${a&&!mob?group('appearance','皮肤与盔甲',styling(a,maker)):styling(a,maker)}
     ${p?grip(a,maker)+group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
@@ -895,7 +917,10 @@ C.setupStaging=(d,restore,opts)=>{
     <p class="caption">${p?.on?'已站在方块上。拖动到地面可分开。':''}${hint()}</p>
    </section>`;
    for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{
-    if(section.isConnected)expanded[section.open?'add':'delete'](section.dataset.section);
+    if(section.isConnected){
+     if(section.classList.contains('particle-group'))(d.particleFolds??={})[section.dataset.section]=section.open;
+     else expanded[section.open?'add':'delete'](section.dataset.section);
+    }
    };
    for(const side of ['right','left'])click('stand-hand-reset-'+side,()=>C.fitHand(a,side));
    $('stand-person').onchange=e=>changeSelection(e.target.value);
@@ -903,6 +928,7 @@ C.setupStaging=(d,restore,opts)=>{
    if($('mob-direct'))$('mob-direct').onclick=()=>setTool(mode==='pose'?'select':'pose',true);
    click('stand-copy',()=>{
     const copy=structuredClone(a);
+    if(C.isParticle(copy))copy.particleFrom=copy.particleTo='';
     if(a.uid)copy.uid=C.uid();else{copy.id='actor-'+C.uid();copy.name=copy.name.slice(0,48)+' 副本'}
     delete copy.mask;if(create(copy)&&p){copyPreset={id:getID(copy),heading:p.heading,height:p.height,raise:p.raise||0,tilt:p.tilt||0}}
    });
@@ -933,6 +959,14 @@ C.setupStaging=(d,restore,opts)=>{
     const key=k.slice(10);
     if(locked(id)&&Object.hasOwn(C.creatureDials,key))return;
     if(Object.hasOwn(C.mobDefaults,key)&&typeof C.mobDefaults[key]==='number')a[key]=v;
+    return;
+   }
+   if(C.isParticle(a)&&k.startsWith('stand-particle')){
+    const key=k.slice(6);
+    if(Object.hasOwn(C.particleLimits,key)){
+     C.particleEdit(a,key,v);
+     if(key==='particleDuration'||key==='particleRate')A.syncParticleStrip($('lens'),a);
+    }
     return;
    }
    if(k==='stand-deathFrame')a.deathFrame=v;

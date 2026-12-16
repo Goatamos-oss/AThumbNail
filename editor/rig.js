@@ -98,6 +98,7 @@ C.poseRig=(a,measure=false)=>{
  return {joints,root:s.root,world:s.world};
 };
 function geometry(a){
+ if(a.motes)return C.particleMesh(a,fn);
  const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),tex=C.skinTexture(a.skin,a.slim),legacy=tex.width===tex.height*2;
  // Roll the sleeve around the shoulder-to-hand axis. Grip positions do not move.
  // Scale the actual cuboids before projection, including both UV layers and armor.
@@ -508,7 +509,7 @@ function raster(C,params,data,lens){
   const {sx,sy,F,near,d}=lens.scene;
   proj.clip={sx,sy,F,unit:lens.scene.unit,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
  }
- const map=!a.unit&&!light.vanilla&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
+ const map=!a.motes&&!a.unit&&!light.vanilla&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
  // Look through the visor at an angle and the inside of the helmet
  // becomes visible behind the cheek. Keep the atlas cutouts and depth
  // test, so the rim pass cannot light the gap as empty background.
@@ -516,7 +517,7 @@ function raster(C,params,data,lens){
   if(lens.visible(q))C.drawRigFace(q,buf,zBuf,w,h,proj,light,map,a,lens.F,emission);
   else if(q.slot==='helmet')C.drawRigFace({...q,interior:true,glint:a.armorOnly&&q.glint},buf,zBuf,w,h,proj,light,null,a,lens.F,emission);
  }
- C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
+ if(!a.motes)C.ambientOcclusion(buf,zBuf,w,h,sc,light.occlusion);
  const helmet=data.faces.find(q=>q.slot==='helmet');
  let bounds;
  if(helmet&&(a.rim||a.rimWrap)){
@@ -525,7 +526,7 @@ function raster(C,params,data,lens){
   bounds=[Math.max(0,Math.floor(Math.min(...x))),Math.max(0,Math.floor(Math.min(...y))),
     Math.min(w,Math.ceil(Math.max(...x))),Math.min(h,Math.ceil(Math.max(...y)))];
  }
- if(!light.vanilla)C.lightRim(buf,zBuf,w,h,sc,a,light,bounds);
+ if(!a.motes&&!light.vanilla)C.lightRim(buf,zBuf,w,h,sc,a,light,bounds);
  return {buf,emission,map,contacts:data.contacts,depth:a.sceneLens?zBuf:null};
 }
 function pixelsOnly(tex){
@@ -624,7 +625,7 @@ C.planMarks=(a,drop=0)=>{
 C.navigationModel=actor=>{
  const a={...actor,yaw:0,pitch:0,roll:0,sceneLens:{horizontal:0,vertical:0,forward:16,unit:1/16}};
  const mesh=geometry(a),{origin}=camera(a,mesh).scene;
- return {faces:mesh.faces,origin};
+ return {faces:mesh.faces,origin,anchors:mesh.anchors};
 };
 C.actorKey=(a,nominal,light)=>sizeOf(nominal)+'|'+signatureOf(a,light);
 // Used on explicit camera framing only. Include all attachments, including

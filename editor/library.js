@@ -18,6 +18,7 @@ const aliases={
  爱心与血量:'生命 心心 血条 红心 血量 爱心 生命值 hp hearts health aixin xinxin xueliang',
  箭头与标注:'标记 指示 聚焦 注释 arrow jiantou',
  游戏界面:'物品栏 游戏ui 准星 hud gui game 原版界面',
+ 原版粒子:'动画帧 特效 粒子 发射器 particle lizi',
  生物:'实体 怪物 动物 mob mobs shengwu',
  状态图标:'状态 buff 药水 effect potion status',
  场景道具:'场景 建筑 道具',
@@ -39,7 +40,7 @@ const tokens=new WeakMap();
 function terms(d){
  if(tokens.has(d))return tokens.get(d);
  const sub=fonts(d)?fontKind(d):'';
- const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,aliases[d.group],aliases[sub],keywords[d.id],
+ const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,aliases[d.group],aliases[sub],keywords[d.id],d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
   d.type==='name'?'像素字体':d.type==='arrow'?'箭头':'',
   d.icon==='hardcore'?'极限模式 hardcore jixian':null,d.id.includes('diamond')?'钻石 钻 zuanshi':null,
   d.id.includes('netherite')?'下界合金 xiajiehejin':null,d.name.includes('玩家')?'玩家 wanjia':null];
@@ -121,12 +122,13 @@ function vault(origin){
  const {entries,byId}=collection();
  let dimension=origin==='sidebar'?A.elementMode:origin==='solid'?'3d':'all';
  const solid=d=>d.type==='resource'&&(d.id.startsWith('item/')||C.handBlock(d.id));
- const matches=d=>dimension==='all'||(dimension==='3d'?C.isSpatial(d)||solid(d):!C.isSpatial(d));
+ const matches=d=>dimension==='all'||C.isParticle(d)||(dimension==='3d'?C.isSpatial(d)||solid(d):!C.isSpatial(d));
  const groups=[typeGroup,titleGroup,...C.labelGroups.filter(n=>![typeGroup,titleGroup].includes(n)),itemGroup,blockGroup];
  const categories=[['','全部素材','grid'],['star','我的收藏','star'],['recent','最近使用','clock'],...groups.map(k=>[k,k,glyphs[k]||'layers'])];
  let {group,sub,key,query,size,matte}=memo;
+ if(origin==='particles'||origin==='sidebar'&&A.elementMode==='particle'){group='原版粒子';sub=A.particleGroup||'';query=A.query;dimension='all'}
  if(origin==='solid'){group=blockGroup;sub='';query=''}
- if(origin==='sidebar'){
+ if(origin==='sidebar'&&A.elementMode!=='particle'){
   group='';sub='';query='';
   if(A.query||A.category){query=A.query;group=groups.includes(A.category)?A.category:'';sub=''}
  }
@@ -243,10 +245,10 @@ function vault(origin){
  function refresh(){
   const pool=group==='star'? entries.filter(isStar):group==='recent'?recent.map(id=>byId.get(id)).filter(Boolean):group?entries.filter(d=>d.group===group):entries;
   const found=C.findElements(pool.filter(matches),query);
-  const slices=['','玩家名牌','像素对白','数字与段位'];
-  if(group!==typeGroup)sub='';
-  results=sub?found.filter(d=>fontKind(d)===sub):found;
-  const tabs=group===typeGroup?slices.map(v=>`<button data-sub="${v}" aria-pressed="${sub===v}">${v||'全部'}</button>`).join(''):`<strong>${esc(query?'搜索结果':categories.find(v=>v[0]===group)?.[1]||'全部素材')}</strong>`;
+  const particles=group==='原版粒子',slices=particles?Object.keys(C.particleOptions()):['','玩家名牌','像素对白','数字与段位'];
+  if(group!==typeGroup&&!particles||!slices.includes(sub))sub='';
+  results=sub?found.filter(d=>(particles?C.particleCategory(d):fontKind(d))===sub):found;
+  const tabs=group===typeGroup||particles?slices.map(v=>`<button data-sub="${v}" aria-pressed="${sub===v}">${v||'全部'}</button>`).join(''):`<strong>${esc(query?'搜索结果':categories.find(v=>v[0]===group)?.[1]||'全部素材')}</strong>`;
   $('vault-sub').innerHTML=tabs+`<small>${results.length} 项</small>`;
   $('vault-try').hidden=!(group===typeGroup||results.some(fonts)&&(sample.value||results.every(fonts)));
   if(!results.some(d=>d.id===key))key=results[0]?.id||'';

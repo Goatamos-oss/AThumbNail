@@ -78,6 +78,20 @@ C.mobActor=d=>{
  });
  return actor;
 };
+C.mobScreenMarks=d=>{
+ const actor=C.mobActor(d);if(!actor)return {};
+ actor.mobHandles=true;
+ const sprite=C.actorRender(actor,256,{...C.defaultLight,skipProjection:true});
+ const angle=d.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const pos=(pt,fallback)=>{
+  const [x,y]=pt||fallback,u=(x-sprite.w/2)*d.width/sprite.w*(d.flip?-1:1),v=(y-sprite.h/2)*d.width/sprite.w;
+  return [d.x+c*u-s*v,d.y+s*u+c*v];
+ };
+ const joint=name=>sprite.anchors[Object.keys(sprite.anchors).find(k=>k.startsWith('joint:'+name+':'))];
+ const w=sprite.w,h=sprite.h;
+ return {center:pos(joint('body'),[w/2,h*.46]),head:pos(null,[w/2,0]),feet:pos(null,[w/2,h]),
+  face:pos(joint('head'),[w/2,.2*h]),right:pos(joint('rightArm'),[w*.21,h*.45]),left:pos(joint('leftArm'),[w*.79,h*.45])};
+};
 C.mobImage=(d,width,light=C.defaultLight)=>{
  const actor=C.mobActor(d);if(!actor)return null;
  // Tall mobs need fewer samples per model unit. Tiny figures still get

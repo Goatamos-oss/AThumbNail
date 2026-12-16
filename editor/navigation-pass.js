@@ -50,9 +50,10 @@ void main(){
  if(style.x>=0.&&dot(toFoot.xz,toFoot.xz)>.000001)face+=atan(-toFoot.x,-toFoot.z)-style.x;
  float yaw=lens.w*(pi+camera.x-face);
  vec3 root=view(toFoot);
- vec3 local=turn(point,yaw);
+ bool mote=tex.z==5.;
+ vec3 local=mote?turn(point-normal,yaw)+normal:turn(point,yaw);
  vec3 v=root+vec3(local.xy,-local.z)*at.w;
- n=turn(normal,yaw);
+ n=mote?vec3(0.,0.,1.):turn(normal,yaw);
  uv=tex;opacity=style.y;
  info=vec4(style.w,brightness.xy,style.z);
  if(contact){
@@ -168,6 +169,7 @@ void main(){
  if(response.x>=0.)rgb=rgb*response.x+(src.rgb*1.35+vec3(.085))*response.y;
   float reaction=clamp((uv.z-floor(uv.z+.5))*4.,0.,1.);
   rgb=mix(rgb,uv.z>7.5?vec3(1.):vec3(1.,0.,0.),reaction);
+ if(kind==5.)rgb=src.rgb;
  float fog=clamp(1.-exp(-max(toward.z-7.,0.)*world.x*.0085),0.,.87);
  color=vec4(mix(rgb,air,fog),src.a*opacity);
 }`;
@@ -395,8 +397,12 @@ void main(){
   gl.clearColor(0,0,0,0);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
  }
  function batch(contact,primaryOnly=false){
-  let receive=true;
-  for(const {offset,start,count,n,solid,primary,receive:material} of groups){
+  let receive=true,transparent=false;
+  for(const {offset,start,count,n,solid,primary,motes,receive:material} of groups){
+   if(motes){
+    if(contact||primaryOnly)continue;
+    if(!transparent){transparent=true;gl.depthMask(false)}
+   }
    const copies=primaryOnly?primary:n;
    if(!copies)continue;
    if(!contact)mesh.set('response',material?.[0]??-1,material?.[1]||0,material?.[2]||0);
@@ -410,6 +416,7 @@ void main(){
    if(contact)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,copies);
    else gl.drawArraysInstanced(gl.TRIANGLES,start,count,copies);
   }
+  if(transparent)gl.depthMask(true);
  }
  function draw(cam,l,a){
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);

@@ -10,6 +10,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   const raw=A.actor().deathFrame,next=A.previewClip.frame,copy=A.sampleScene(A.s);
   k.click();return [raw,next,copy.actors[0].deathFrame,A.actor().deathFrame,!A.previewClip];
  });
+ assert(freeze[1]>=1&&freeze[1]<=20);
  assert.deepEqual(freeze,[3,freeze[1],freeze[1],freeze[1],true]);
  const animation=await p.evaluate(()=>{
   const a=Object.assign(C.blankActor(),{x:521,y:674,size:437,yaw:8,pitch:4,armor:C.armorSet('iron'),right:'item/diamond_pickaxe',pose:'calm',dying:true});

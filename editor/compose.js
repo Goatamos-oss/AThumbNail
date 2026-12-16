@@ -371,6 +371,7 @@ function effects(g,layers,behind,k,anchors,duel){
  }
 }
 C.resolvedLabel=(layer,actors)=>{
+ if(C.isParticle(layer))return C.particleAnchored(layer,actors);
  if(!layer.bind)return layer;
  const target=actors.get(layer.bind);
  if(!target)return null;
@@ -519,7 +520,7 @@ function motionTrail(g,sprite,a,x,y,scale,fast){
 // camera always use scene depth, even after switching layouts.
 const layerRank=a=>a.layer2d==='under'?-2:a.layer2d==='back'?-1:a.layer2d==='front'?1:0;
 C.actorDrawOrder=(a,b)=>{
- if(a.sceneLens&&b.sceneLens)return !!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward;
+ if(a.sceneLens&&b.sceneLens)return !!a.motes-!!b.motes||!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward;
  if(a.sceneLens||b.sceneLens)return a.sceneLens?-1:1;
  return layerRank(a)-layerRank(b)||a.y-b.y;
 };
@@ -595,12 +596,16 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const depth=!solo&&schedule.some(t=>!t.a?.sceneLens&&(t.a||t.fx||t.label).occlusion?.kind==='depth')?C.layerDepth(b,width,h):null;
  const earlyMarks=new Map();
  function marks(layer){
-  for(const id of [layer.bind,layer.pair]){
+  for(const id of [layer.bind,layer.pair,layer.particleFrom,layer.particleTo]){
    if(!id)continue;
    if(anchors.has(id)){earlyMarks.set(id,anchors.get(id));continue}
    if(!earlyMarks.has(id)){
     const a=sorted.find(v=>v.id===id&&!v.stageLabel);
     if(a)earlyMarks.set(id,C.planMarks(a,b.keptFeet?.[id]));
+    else if(C.isParticle(layer)){
+     const mob=state.labels.find(o=>o.uid===id&&Object.hasOwn(C.mobs,o.id)&&o.visible);
+     if(mob)earlyMarks.set(id,C.mobScreenMarks(mob));
+    }
    }
   }
   return earlyMarks;
@@ -645,7 +650,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
   for(const d of labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
-   paintLabel(d);
+   paintLabel(C.isParticle(d)?C.resolvedLabel(d,marks(d)):d);
   }
   if(state.army.show){
    const tag=JSON.stringify([C.pack?.key,plate?.ref,state.army,C.targetFor(state.army,state.actors)]);
@@ -690,7 +695,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     const box=C.drawPlatform(g,d,origin,k,lighting);
     boxes.push(box);platforms.push(box);
    }else if(d.behind&&!d.behindCrowd&&!d.bind){
-    paintLabel(d);
+    paintLabel(C.isParticle(d)?C.resolvedLabel(d,marks(d)):d);
    }
   }
  }
@@ -821,7 +826,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   if(state.look?.kind==='cube'&&state.look.amount)C.lookupCube(g,width,h,state.look);
   g.save();g.scale(k,k);
   for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
-   const layer=C.resolvedLabel(d,anchors);if(!layer)continue;
+   const layer=C.resolvedLabel(d,C.isParticle(d)?marks(d):anchors);if(!layer)continue;
    paintLabel(layer);
   }
   g.restore();
@@ -841,8 +846,8 @@ C.pickAt=(boxes,x,y)=>{
   v-=u*(b.slant||0);
   if(Math.abs(u)>b.w/2||Math.abs(v)>b.h/2||C.maskedAt(b.mask,x,y))continue;
   if(b.hitTest&&!b.hitTest(x,y))continue;
-  if(b.platform){
-   const img=b.image,px=Math.floor((u/b.w+.5)*img.width),py=Math.floor((v/b.h+.5)*img.height);
+  if(b.platform||b.cutout){
+   const img=b.cutout||b.image,px=Math.floor((u/b.w+.5)*img.width),py=Math.floor((v/b.h+.5)*img.height);
    if(!img.getContext('2d').getImageData(px,py,1,1).data[3])continue;
   }
   if(b.sprite){

@@ -1,0 +1,17 @@
+.particle-group,.particle-sheet{min-width:0;max-width:100%}
+.particle-sheet .tile-strip{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;padding:3px 0 6px;scrollbar-width:thin}
+.particle-sheet button{height:48px;flex:0 0 35px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px;background:#172436;border:1px solid #455369;color:#c5dbf1;line-height:14px}
+.particle-sheet button[aria-pressed=true]{background:#194863;border-color:#80efe8;color:white;box-shadow:inset 0 0 0 1px #63d6d9}
+.particle-sheet button img{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
+.particle-sheet small{font-size:10px;color:inherit}
+.particle-group .particle-ref{display:block;font:11px/1.5 Consolas,monospace;color:var(--muted);word-break:break-all;user-select:text}
+.particle-group select{min-width:0;text-overflow:ellipsis}
+.particle-group .ctrl select{width:100%;max-width:100%}
+.particle-group .stand-pair select{max-width:70%}
+.particle-group .tile-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(32px,1fr));max-height:112px;overflow-y:auto}
+.particle-group .tile-strip button{width:100%;max-width:55px}
+#lens .particle-group .ctrl{display:flex;align-items:center;justify-content:space-between}
+#lens .particle-group .ctrl input[type=color]{max-width:64px}
+#space-categories .bar button{padding-inline:3px;min-width:0}
+#vault-sub:has([data-sub="幽匿与监守者"]){overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;white-space:nowrap}
+#vault-sub:has([data-sub="幽匿与监守者"]) *{flex-shrink:0}

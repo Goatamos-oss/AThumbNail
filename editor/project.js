@@ -165,7 +165,7 @@ function validate(s){
   }
  }
  for(const a of s.actors){
-  id(a.id);check(a.sceneLens==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null);
+  id(a.id);check(a.sceneLens==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null&&a.motes==null);
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
   if(a.lane)check(C.splitSideValid(s.duel,a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
@@ -238,6 +238,7 @@ function validate(s){
   }
   else{
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&typeof l.file==='string'&&l.file.startsWith('file-'),'所选工程的元素版本不可用');
+   if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(C.byLabel[l.id]?.type==='name'){
     if(l.nameFont!=null)check(typeof l.nameFont==='string'&&Object.hasOwn(C.nameFonts,l.nameFont),'名牌字体无效');

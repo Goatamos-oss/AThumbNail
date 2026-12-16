@@ -32,7 +32,8 @@ function stop(t,hold=false){
 function step(now){
  const t=A.previewClip;if(!t)return;
  if(!t.control.isConnected||document.hidden||A.space!==t.space||t.d?.loading){stop(t);return}
- const n=t.first+Math.floor((now-t.start)*t.rate/1000);
+ // The first RAF timestamp can predate the click within the same refresh.
+ const n=t.first+Math.floor(Math.max(0,now-t.start)*t.rate/1000);
  if(n>t.last){stop(t);return}
  if(n!==t.frame){
   t.frame=n;t.play.textContent='定格 · '+n+' / '+t.last;

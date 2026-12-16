@@ -123,7 +123,7 @@ C.expandMobs=(mobs,looks,tiles)=>{
   'fish/tropical_a_pattern_4','fish/tropical_b_pattern_6');
 };
 C.mobAvailable=id=>!!(C.mobs[id]&&C.tex('entity/'+C.mobs[id][1]));
-C.availableLabel=d=>d.type!=='mob'||C.mobAvailable(d.id);
+C.availableLabel=d=>d.type==='particle'?C.particleReady(C.particleKey(d)):d.type!=='mob'||C.mobAvailable(d.id);
 C.mobFilter=(group='',query='')=>{
  const q=query.trim().toLowerCase().replace(/^minecraft:/,'').replace(/[\s_-]+/g,'');
  return Object.keys(species).filter(id=>(!group||C.mobGroup[id]===group)&&

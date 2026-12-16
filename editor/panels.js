@@ -112,7 +112,7 @@ const select=(name,key,options,fallback='',value=read(key)??fallback)=>ctrl(name
 const toggle=(name,key)=>ctrl(name,`<input type="checkbox" data-field="${key}" ${read(key)?'checked':''}>`);
 const color=(name,key,defaultColor='#ffffff')=>ctrl(name,`<input type="color" data-field="${key}" value="${esc(read(key)||defaultColor)}">`);
 const textField=(name,key,max=40)=>ctrl(name,`<input type="text" data-field="${key}" maxlength="${max}" value="${esc(read(key))}">`);
-const pct=(v,min,max)=>C.clamp((v-min)/(max-min))*100+'%';
+const pct=(v,min,max)=>C.clamp((v-min)/(max-min||1))*100+'%';
 function range(name,key,min,max,v,step=1,slot='field'){
  const attr=`min="${min}" max="${max}" step="${step}" value="${v}" data-${slot}="${key}" aria-label="${esc(name)}"`;
  return `<div class="slide"><div class="row"><span>${esc(name)}</span><input type="number" ${attr}></div><input type="range" ${attr} style="--pct:${pct(v,min,max)}"></div>`;
@@ -190,11 +190,13 @@ A.library=()=>{
   if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
  }
  if(st==='elements'){
-  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
-  html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker']],A.elementMode)+
+  const particle=A.elementMode==='particle',three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
+  html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker'],['particle','粒子','sun']],A.elementMode)+
+   (particle?btn('vault','大屏浏览粒子','maximize','particles','wide vault-open')+search('搜监守者、音波、图腾、方块…',A.query)+
+    line(choose('粒子分类',C.particleOptions(),A.particleGroup||'','particle-group'),btn('pack','材质包','paint')):
    btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search(three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query)+
    line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
-   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide'));
+   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide')));
  }
  $('filter').innerHTML=html;A.choices();
 };
@@ -309,8 +311,8 @@ A.choices=()=>{
  if(st==='elements'){
   const hot=['hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
   const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d)),all=three||!!q||!!A.category;
-  const arr=all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
-  html=section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
+  const arr=A.elementMode==='particle'?C.particleRows(A.particleGroup,q):all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
+  html=A.elementMode==='particle'?section(arr.length+' 个粒子 · '+C.pack.version)+note('可直接用在 2D 画布，也能放进 3D 场景。'):section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
   html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
   if(three&&!q&&!A.category)html+=btn('vault','更多立体物品与方块','box','solid','wide');
   if(!arr.length)html+=blank('没找到符合条件的素材，可切换 2D / 3D 分类。');
@@ -500,7 +502,7 @@ A.objectPanel=()=>{
   html+=details('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
    select('倒地方向','a.deathSide',{right:'向右倒',left:'向左倒'})+slide('倒地帧','a.deathFrame',1,20)+A.frameStrip('deathFrame',1,20)+
    toggle('死亡泛红','a.deathRed')+(a.deathRed?toggle('盔甲同步泛红','a.deathArmor')+(!a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100):''):'')+
-   note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。'):''),false,'user');
+   note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。')+btn('attached-particle','添加死亡白烟','sun','poof','wide'):''),false,'user');
   html+=details('站位与透视',
    (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
    (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):
@@ -618,8 +620,10 @@ A.objectPanel=()=>{
    prop+=slide('旋转进度 (°)','o.crystalPhase',0,360)+slide('朝向 (°)','o.crystalYaw',0,360)+
     slide('俯仰 (°)','o.crystalPitch',-90,90)+slide('水晶亮度 (%)','o.exposure',20,200);
   }
+  if(editable==='particle')html+=A.particlePanel(d);
   if(editable==='mob'){
    html+=btn('pose-studio','3D 动作编排','bone','','wide rig-open');
+   if(d.id==='mob-warden')html+=btn('attached-particle','添加音波攻击','sun','sonic_boom','wide');
    if(!C.mobAvailable(d.id))html+=note('此生物需要 Vanilla 26.2 或更新版本。');
    const appearance=C.mobLooks(d.id);
    if(Object.keys(appearance).length>1)prop+=select('外观','o.mobLook',appearance);
@@ -664,7 +668,7 @@ A.objectPanel=()=>{
   if(editable==='meter')prop+=slide('数值','o.amount',0,10,.5);
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
   if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
-  html+=details('摆放',select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))})+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
+  html+=details('摆放',(editable==='particle'?'':select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))}))+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
    (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');

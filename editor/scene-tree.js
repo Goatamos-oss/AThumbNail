@@ -6,7 +6,7 @@ const C=window.CoverStudio,A=C.app,{$,esc,icon}=A;
 const viewNames={players:'人物',creatures:'生物',crowds:'人群',blocks:'方块',props:'道具',particles:'粒子'};
 const packKey='athumbnail.scene.outliner.1';
 const glyph={players:'user',creatures:'bone',crowds:'users',blocks:'box',props:'sticker',particles:'sun'};
-const entryKind=a=>!a.uid?'players':Object.hasOwn(C.mobs,a.id)?'creatures':C.isStageBlock(a)?'blocks':a.id==='mc-particle'?'particles':'props';
+const entryKind=a=>!a.uid?'players':Object.hasOwn(C.mobs,a.id)?'creatures':C.isStageBlock(a)?'blocks':C.isParticle(a)?'particles':'props';
 const button=(act,title,mark,on,extra='')=>`<button type="button" data-tree-action="${act}" aria-label="${title}" title="${title}" ${on==null?'':'aria-pressed="'+on+'"'} ${extra}>${mark}</button>`;
 const small=(act,title,i,on,extra='')=>button(act,title,icon(i),on,'class="tree-icon" '+extra);
 const safe=s=>s.replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,48);
@@ -222,7 +222,7 @@ A.mountOutliner=(d,controls)=>{
   if(act==='toggle'){show(!expanded);return}
   if(act==='add'){
    show();add.hidden=!add.hidden;
-   add.innerHTML=['玩家','生物','人群','方块','道具','摄像机'].map((name,i)=>button('insert',name,name,null,'data-insert="'+['player','mob','team','block','item','camera'][i]+'"')).join('');
+   add.innerHTML=['玩家','生物','人群','方块','道具','粒子','摄像机'].map((name,i)=>button('insert',name,name,null,'data-insert="'+['player','mob','team','block','item','particle','camera'][i]+'"')).join('');
    return;
   }
   if(act==='insert'){

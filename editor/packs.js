@@ -132,7 +132,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  refreshStyles();
  const candidate=selectPack(version,custom);
  const always=candidate.names.filter(n=>C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
- await Promise.all([...always,...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ await Promise.all([...always,...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
  C.addStatusIcons?.(candidate.names);
@@ -296,19 +296,33 @@ C.packFromZip=async file=>{
   const path=name.match(match)?.[1]||name.match(/(?:^|\/)assets\/minecraft\/textures\/(gui\/[a-z0-9_\/]+)\.png$/i)?.[1];
   return path&&(match.test(name)||C.gameTexture?.(path.toLowerCase()))?path.toLowerCase():null;
  };
- const contents=await C.zipEntries(file,name=>!!textureKey(name));
- const assets=Object.create(null);
+ const sequence=name=>{
+  const id=name.match(/(?:^|\/)assets\/minecraft\/particles\/([a-z0-9_]+)\.json$/)?.[1];
+  return id&&Object.hasOwn(C.particleInfo,id)?id:null;
+ };
+ const contents=await C.zipEntries(file,name=>!!textureKey(name)||!!sequence(name));
+ const assets=Object.create(null),particleFrames=Object.create(null);
  let total=0;
  if(!contents.length)throw Error('资源包中找不到 assets/minecraft/textures 下的 Java 版贴图');
  if(contents.length>5800)throw Error('贴图超过 5,800 项，请精简材质包');
- for(const {name,read} of contents){
+ for(const {name,read,size} of contents){
+  const particle=sequence(name);
+  if(particle){
+   if(size>32768||Object.hasOwn(particleFrames,particle))throw Error('粒子定义过大或重复 · '+particle);
+   const data=await read();
+   const sheet=JSON.parse(new TextDecoder().decode(data)).textures;
+   if(!Array.isArray(sheet)||!sheet.length||sheet.length>128||
+    !sheet.every(k=>typeof k==='string'&&/^(?:minecraft:)?[a-z0-9_]{1,96}$/.test(k)))throw Error('粒子序列格式无效 · '+particle);
+   particleFrames[particle]=sheet.map(k=>k.replace(/^minecraft:/,''));
+   continue;
+  }
   const key=C.vanilla.textureKey(textureKey(name)),arr=await read();total+=arr.length;
   if(arr.length>4194304||total>96*1024*1024)throw Error('材质包过大，请使用较小的贴图');
   const d=new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
   if(arr.length<24||d.getUint32(0)!==0x89504e47||d.getUint32(4)!==0x0d0a1a0a||d.getUint32(16)*d.getUint32(20)>4194304)throw Error('存在无效或过大的贴图 '+key);
   assets[key]=await C.fileString(new Blob([arr],{type:'image/png'}));
  }
- return {name:file.name,assets};
+ return {name:file.name,assets,particleFrames};
 };
 
 const names={
