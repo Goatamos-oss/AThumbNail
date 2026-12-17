@@ -257,14 +257,22 @@ vanilla.recipeData=(version,file)=>{
  });
  bookJobs.set(version,task);return task;
 };
-vanilla.importClient=async file=>{
+// The pack picker also accepts ordinary resource JARs. Recognise a
+// supported client by the same length + digest as at first launch.
+vanilla.importClient=async(file,{allowPack=false}={})=>{
  for(const ver of versions){
   const meta=index[ver];
   if(file.size!==meta.size)continue;
   const bytes=new Uint8Array(await file.slice(meta.start,meta.end).arrayBuffer());
   if(!await hashOK(bytes,meta.hash))continue;
-  unpack(bytes,ver);await Promise.all([store(meta.hash,bytes),vanilla.prepareModels(ver,file),vanilla.recipeData(ver,file).catch(()=>null)]);return ver;
+  unpack(bytes,ver);
+  const recipes=vanilla.recipeData(ver,file);
+  // At startup a missing optional recipe range must not prevent opening
+  // existing projects. An explicit import should surface an invalid range.
+  await Promise.all([store(meta.hash,bytes),vanilla.prepareModels(ver,file),allowPack?recipes:recipes.catch(()=>null)]);
+  return ver;
  }
+ if(allowPack)return null;
  throw Error('请选择原版 Java 客户端 26.2、26.3 或 1.21.11 的 JAR 文件。');
 };
 vanilla.missing=()=>players.filter(p=>p.texture==null);

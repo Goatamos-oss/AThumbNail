@@ -134,6 +134,28 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   }finally{window.fetch=orig}
  });
  assert.deepEqual(ignored,{valid:true,stopped:true,consumed:2});
+ // Exercise the pack dialog with another version. Only the verified JSON
+ // and texture ranges are needed. Do not save or load a whole client.
+ await p.evaluate(async()=>{
+  const m=window.VanillaIndex['26.3'],bytes=new Uint8Array(m.size);
+  const url='https://piston-data.mojang.com/v1/objects/'+m.object+'/client.jar';
+  for(const {start,end} of [m,...m.models,...m.recipes]){
+   const r=await fetch(url,{headers:{Range:'bytes='+start+'-'+(end-1)}});
+   bytes.set(new Uint8Array(await r.arrayBuffer()),start);
+  }
+  window.offlineFixture=new File([bytes],'26.3.jar');
+ });
+ const warm=requests;fail=true;
+ await click('pack');await click('import-pack');
+ await p.evaluate(()=>{
+  const files=new DataTransfer(),input=document.getElementById('file');
+  files.items.add(window.offlineFixture);delete window.offlineFixture;
+  input.files=files.files;input.dispatchEvent(new Event('change'));
+ });
+ await p.waitForFunction(()=>C.pack.version==='26.3'&&!C.pack.custom&&document.getElementById('busy').hidden);
+ assert.ok(await p.evaluate(async()=>!!C.vanilla.models('26.3')&&(await C.gameUI.crafting.load('26.3')).recipes.has('tnt')));
+ assert.equal(requests,warm,'client JAR supplies recipes without a network lookup');
+ fail=false;
  const runs=await p.evaluate(async()=>{
   const out=[],G=C.gameUI,R=G.crafting;
   for(const v of C.vanilla.versions){

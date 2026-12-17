@@ -88,7 +88,7 @@ function packDialog(){
   `<div id="pack-info"></div>`+section('我的资源包')+
   (extra?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
   btn('import-pack','导入资源包 ZIP 或客户端 JAR','folder','','wide')+
-  `<div style="margin-top:12px">${note('会应用到方块取景、装备、物品和界面图标。自定义包缺少的贴图会沿用基础包。已生成的 PNG 不会随之变换材质。')}</div>`,
+  `<div style="margin-top:12px">${note('支持的原版客户端 JAR 会切换到对应版本并缓存工作台配方。自定义资源包只替换已有贴图，缺少的沿用基础包。')}</div>`,
   btn('close','取消')+btn('apply-pack',extra?'只用基础包':'应用材质包','check','','primary'),464);
  const info=$('pack-info');
  const select=$('version');
@@ -370,7 +370,11 @@ A.dialogActions={
   const version=$('version').value||C.local.defaultVersion;
   A.pick('.zip,.jar',async([file])=>{
    A.close();A.busy('正在读取资源包…');
-   try{const incoming=await C.packFromZip(file);await switchPack(version,incoming)}finally{A.busy('')}
+   try{
+    const client=/\.jar$/i.test(file.name)&&await C.vanilla.importClient(file,{allowPack:true});
+    if(client)await switchPack(client);
+    else await switchPack(version,await C.packFromZip(file));
+   }finally{A.busy('')}
   });
  },
  'save-project':()=>{

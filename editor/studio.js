@@ -1077,7 +1077,7 @@ function recover(error){
  if(A.s||C.pack?.version){A.warn(error);notice('载入失败，请检查本地缓存和文件路径');return}
  const box=document.createElement('dialog');
  box.style.cssText='max-width:min(430px,91vw);padding:24px;border-radius:14px';
- box.innerHTML='<h2>需要准备 Vanilla 原版材质</h2><p style="margin:16px 0;line-height:1.8">首次打开需从 Mojang 获取约 2.5 MiB 的贴图。也可从电脑选择原版 Java 客户端 JAR，支持 26.2、26.3 和 1.21.11。只读取材质，不运行客户端。</p>'+
+ box.innerHTML='<h2>需要准备 Vanilla 原版材质</h2><p style="margin:16px 0;line-height:1.8">首次打开需从 Mojang 获取约 2.5 MiB 的贴图。也可从电脑选择原版 Java 客户端 JAR，支持 26.2、26.3 和 1.21.11。仅读取材质、方块模型和配方，不运行客户端。</p>'+
  '<p role="alert"></p><div style="display:flex;gap:10px;margin-top:16px"><button type="button">选择本机 JAR</button><button class="primary" type="button">重新连接</button></div><input type="file" accept=".jar" hidden>';
  document.body.append(box);
  const input=box.querySelector('input'),[local,retry]=box.querySelectorAll('button');
