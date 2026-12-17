@@ -37,12 +37,12 @@ C.capeTexture=a=>a.cape==='solid'?C.swatch(a.capeColor||'#822325'):a.cape==='num
 const title=id=>id==='none'?'无披风':id==='solid'?'纯色披风':id==='number'?'自定义号码':id.startsWith('file-')?'本机披风':C.vanilla.capes[id]?.name||'披风';
 C.capeTitle=title;
 const apply=id=>{
- const a=A.actor();if(!a)return;
- A.close();A.change(()=>{a.cape=id;if(id!=='none')a.elytra=false});
+ const a=A.currentPlayer();if(!a)return;
+ A.close();A.editPlayer(a,()=>{a.cape=id;if(id!=='none')a.elytra=false});
 };
 function open(){
- const a=A.actor();if(!a)return;
- const files=[...new Set(A.s.actors.map(q=>q.cape).filter(id=>id?.startsWith('file-')))];
+ const a=A.currentPlayer();if(!a)return;
+ const files=[...new Set((A.space?.draft||A.s).actors.map(q=>q.cape).filter(id=>id?.startsWith('file-')))];
  const ids=['none','solid','number',...files,...Object.keys(C.vanilla.capes)];
  A.modal('选择披风',
   note('预览显示人物背面。选好后可以调飘起角度和左右摆动。鞘翅展开时会收起披风。')+
@@ -74,8 +74,13 @@ function open(){
 A.capeActions={
  capes:open,
  'wear-cape':apply,
- 'cape-file':()=>A.pick('image/png',async([file])=>{
-  if(file)apply(await C.imageFile(file,'cape'));
- })
+ 'cape-file':()=>{
+  const actor=A.currentPlayer();if(!actor)return;
+  A.pick('image/png',async([file])=>{
+   const id=await C.imageFile(file,'cape');
+   if(actor!==A.currentPlayer()){C.discardImage(id);return}
+   apply(id);
+  });
+ }
 };
 })();

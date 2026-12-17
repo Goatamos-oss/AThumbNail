@@ -108,16 +108,24 @@ A.scope=path=>{
 };
 const read=path=>{const [obj,key]=A.scope(path);return obj?.[key]};
 const ctrl=(name,box)=>`<label class="ctrl"><span>${esc(name)}</span>${box}</label>`;
-const select=(name,key,options,fallback='',value=read(key)??fallback)=>ctrl(name,`<select data-field="${key}">${option(options,value)}</select>`);
-const toggle=(name,key)=>ctrl(name,`<input type="checkbox" data-field="${key}" ${read(key)?'checked':''}>`);
-const color=(name,key,defaultColor='#ffffff')=>ctrl(name,`<input type="color" data-field="${key}" value="${esc(read(key)||defaultColor)}">`);
-const textField=(name,key,max=40)=>ctrl(name,`<input type="text" data-field="${key}" maxlength="${max}" value="${esc(read(key))}">`);
+function formFields(valueAt,slot){
+ const select=(name,key,options,fallback='',value=valueAt(key)??fallback)=>ctrl(name,`<select data-${slot}="${key}">${option(options,value)}</select>`);
+ const toggle=(name,key)=>ctrl(name,`<input type="checkbox" data-${slot}="${key}" ${valueAt(key)?'checked':''}>`);
+ const color=(name,key,defaultColor='#ffffff')=>ctrl(name,`<input type="color" data-${slot}="${key}" value="${esc(valueAt(key)||defaultColor)}">`);
+ const textField=(name,key,max=40)=>ctrl(name,`<input type="text" data-${slot}="${key}" maxlength="${max}" value="${esc(valueAt(key))}">`);
+ const slide=(name,key,min,max,step=1)=>range(name,key,min,max,valueAt(key)??min,step,slot);
+ return {select,toggle,color,textField,slide};
+}
+const canvasFields=formFields(read,'field');
+const {select,toggle,color,textField,slide}=canvasFields;
+// Bind the very same controls to the scene's working copy. The 2D
+// editor stays mounted behind it and must never receive these edits.
+const costumeFields=(a,stage)=>stage?formFields(key=>key.split('.').slice(1).reduce((obj,k)=>obj?.[k],a),'wear'):canvasFields;
 const pct=(v,min,max)=>C.clamp((v-min)/(max-min||1))*100+'%';
 function range(name,key,min,max,v,step=1,slot='field'){
  const attr=`min="${min}" max="${max}" step="${step}" value="${v}" data-${slot}="${key}" aria-label="${esc(name)}"`;
  return `<div class="slide"><div class="row"><span>${esc(name)}</span><input type="number" ${attr}></div><input type="range" ${attr} style="--pct:${pct(v,min,max)}"></div>`;
 }
-const slide=(name,key,min,max,step=1)=>range(name,key,min,max,read(key)??min,step);
 A.range=range;A.pct=pct;
 A.synchronise=(el,val)=>{
  const slide=el.closest('.slide');if(!slide)return;
@@ -136,8 +144,94 @@ const skinList=()=>Object.fromEntries(C.skinStyles.map(v=>[v.id,v.name]));
 const groupTiles=(tiles,three=false)=>`<div class="tilegrid ${three?'three':''}">${tiles.join('')}</div>`;
 A.groupTiles=groupTiles;A.poses=poses;A.gearOptions=gearOptions;
 
-function trimLibrary(a){
- const slot=A.trimPart,all=slot==='all',part=all?a:a.trims[slot];
+
+A.currentPlayer=()=>A.space?A.space.draft.actors.find(a=>a.id===A.space.staging?.id()):A.actor();
+A.activeTrimPart=()=>A.space?(A.space.trimPart||'all'):A.trimPart;
+A.editPlayer=(actor,edit,keep=true)=>{
+ if(!actor||actor!==A.currentPlayer())return false;
+ const d=A.space;
+ if(d){
+  if(d.loading)return false;
+  d.history.flush();edit(actor,d.draft);d.staging.update();d.history.flush();
+ }else A.change(()=>edit(actor,A.s),keep);
+ return true;
+};
+A.pickPlayerSkin=(actor,profile,label)=>{
+ A.cancelPlayer?.();
+ return A.editPlayer(actor,(a,state)=>{
+  C.setSkin(a,profile);
+  const badge=state.labels.find(v=>v.bind===a.id&&v.playerName);
+  if(label&&badge){badge.text=label;badge.width=C.clamp(label.length*43,177,452)}
+ });
+};
+function glintControls(a,gear,trim,stage=false){
+ const {select,toggle,slide,color}=costumeFields(a,stage);
+ return details('附魔光泽',toggle('盔甲附魔','a.glint')+color('附魔色','a.glintColor')+
+    select('盔甲光泽范围','a.glintFaces',{all:'全部表面',back:'集中在背面',edges:'背面与胸甲边缘'},'all')+slide('整体强度 (%)','a.glintAmount',0,150)+slide('光泽位置','a.glintPhase',0,100)+slide('光泽纹理 (%)','a.glintDetail',0,100)+
+    (a.glint||Object.values(a.trims).some(t=>t.glint==='on')?slide('盔甲染色 (%)','a.glintWash',0,100):'')+
+    slide('纹饰高光 (%)','a.trimLight',0,100)+
+    (trim?'':color('皮革与自定义色','a.metal')),gear,'sun');
+}
+A.playerPanel=(a,tab,stage=null)=>{
+ const {toggle,select,color,textField,slide}=costumeFields(a,stage);
+ const queryId=stage?'stage-player':'player';
+ const wardrobe=line(btn('closet','我的角色','user'),btn('save-character','保存角色','save'));
+ let html='';
+ if(tab==='trim'){
+  html=trimLibrary(a,stage);
+  if(stage)html+=armorControls(a,true,stage);
+ }else if(tab==='gear'){
+  html=wardrobe;
+  if(!stage)html+=section('手持物品',btn('import-item','导入 PNG','plus','','flat'))+A.modelButton(a)+
+   A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'))+
+   line(btn('actor-tab','调整盔甲纹饰','box','trim'));
+  else html+=section('盔甲与服装');
+  html+=toggle('隐身 · 只显示装备','a.armorOnly')+toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
+  const helmet=a.armor.helmet!=='none';
+  html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
+  if(helmet?a.helmetBand:a.brim)html+=slide('上下位置','a.brimHeight',0,9,.1)+
+   slide(helmet?'饰带宽度':'帽檐厚度','a.brimDepth',.1,2,.01)+(helmet?'':slide('帽冠高度','a.capHeight',0,9,.1))+
+   color(helmet?'饰带颜色':'帽子颜色','a.hatColor');
+  html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
+  if(a.cape!=='none'&&!a.elytra){
+   if(a.cape==='solid')html+=color('披风颜色','a.capeColor');
+   if(a.cape==='number')html+=textField('数字或字母','a.capeText',2)+color('披风底色','a.capeColor')+color('号码颜色','a.capeInk');
+   html+=slide('披风飘起 (°)','a.capeLift',0,110)+slide('左右摆动 (°)','a.capeSwing',-70,70)+slide('随风弯曲 (%)','a.capeCurve',0,100);
+  }
+  html+=toggle('鞘翅','a.elytra')+(a.elytra?slide('展开程度 (%)','a.wingSpread',0,100):'');
+  html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armors)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
+  html+=section('独立部位')+Object.entries(C.gearSlots).map(([k,name])=>select(name,'a.armor.'+k,{...armors,...(a.armor[k].startsWith('file-')?{[a.armor[k]]:'导入贴图'}:{})})).join('');
+  html+=btn('import-armor','导入装备贴图','download','','wide');
+  if(stage)html+=glintControls(a,false,false,stage);
+ }else{
+  html=wardrobe+section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
+   `<div class="nameinput"><input type="text" id="${queryId}" aria-label="Java 版玩家名" aria-describedby="${queryId}-status" placeholder="Java 版玩家名" maxlength="64" autocomplete="off" spellcheck="false" value="${esc(a.player||'')}">${btn('player','获取')}</div>`+
+   `<div class="caption player-status" id="${queryId}-status" role="status" aria-live="polite"></div>`+
+   '<p class="skin-privacy">用 PlayerDB 查玩家名，失败时试 Visage。上传的 PNG 只在本机处理。</p>';
+  if(a.uniform||a.brim)html+=note('更换皮肤会显示新皮肤的衣服和帽子。纯色服装和帽檐可在「装备」中重新开启。');
+  if(a.skin.startsWith('file-'))html+=`<button class="current-skin" data-action="preview-skin" title="预览不带装备的皮肤">${thumb('skinface',a.skin,48,48)}<span class="cut">${esc(a.player||'本机皮肤')}<small>${a.slim?'细手臂':'经典'} · 预览皮肤</small></span>${icon('next')}</button>`;
+  if(a.armorOnly||stage)html+=toggle('隐身 · 只显示装备','a.armorOnly')+(a.armorOnly?note('关闭后显示玩家皮肤。'):'');
+  html+=toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer');
+  if(a.outer&&!a.armorOnly){
+   html+=select('头部外层','a.headOverlay',{skin:'跟随皮肤',none:'隐藏头部外层',...skinList()},'',a.headOverlay||'skin');
+   if(a.headOverlay&&!['skin','none'].includes(a.headOverlay))html+=note('只借用该皮肤的头发或帽子，脸和衣服仍属于当前角色。');
+  }
+  if(C.recentSkins.length){
+   html+=section('最近获取 · 仅本机',btn('clear-skins','清空','','','flat'))+
+    '<div class="recent-skins">'+C.recentSkins.map((v,i)=>`<button data-action="recent-skin" data-val="${i}" title="套用 ${esc(v.name)}">${thumb('recent-face',i,40,40)}<span class="cut">${esc(v.name)}</span></button>`).join('')+'</div>';
+  }
+  const grid=items=>groupTiles(items.map(v=>card('pick-skin',v.id,thumb('pick-skin',v.id,134,150),v.id==='airokun-classic'?'AiroKun · 经典':v.name,v.id===a.skin)),true);
+  const vanilla=C.skinStyles.filter(p=>p.base),accounts=C.skinStyles.filter(p=>!p.base);
+  const missing=C.vanilla.missing();
+  if(missing.length)html+=note('未载入的账号暂用原版角色。'+missing.map(v=>v.name).join('、'))+btn('retry-players','重新获取皮肤','redo','','wide');
+  html+=section('Vanilla 原版 · '+vanilla.length)+grid(vanilla);
+  if(accounts.length)html+=section('玩家皮肤 · '+accounts.length)+note('按 Java 账号核对的皮肤快照。输入玩家名可查找当前皮肤。')+grid(accounts);
+ }
+ return html;
+};
+
+function trimLibrary(a,stage){
+ const slot=stage?(stage.trimPart||'all'):A.trimPart,all=slot==='all',part=all?a:a.trims[slot];
  const current=C.trimFor(a,slot);
  const mixed=k=>all&&Object.keys(a.trims).some(id=>a.armor[id]!=='none'&&C.trimFor(a,id)[k]!==a[k]);
  const uniform=!mixed('trimColor'),custom=current.trimColor.startsWith('#');
@@ -153,10 +247,10 @@ function trimLibrary(a){
   const pic=src?img(src,''):'<i style="background:'+swatch+'"></i>';
   return `<button type="button" data-action="trim-material" data-val="${id}" aria-pressed="${uniform&&current.trimColor===id}" title="${title}" style="--tone:${swatch}">${pic}<span>${title}</span></button>`;
  }).join('');
- const picker=`<label class="trim-tint ${uniform&&custom?'active':''}" title="自选纹饰颜色"><input type="color" data-field="${key}" aria-label="自选纹饰颜色" value="${custom?esc(current.trimColor):'#eb6faf'}"><i></i>自选色</label>`;
+ const picker=`<label class="trim-tint ${uniform&&custom?'active':''}" title="自选纹饰颜色"><input type="color" data-${stage?'wear':'field'}="${key}" aria-label="自选纹饰颜色" value="${custom?esc(current.trimColor):'#eb6faf'}"><i></i>自选色</label>`;
  const patterned=!mixed('trim');
  const active=patterned?C.trimStyles[current.trim]:'混搭';
- return '<div class="trim-slot">应用到'+choose('纹饰部位',{all:'整套盔甲',...C.gearSlots},slot,'trim-part')+reset+'</div>'+
+ return '<div class="trim-slot">应用到'+choose('纹饰部位',{all:'整套盔甲',...C.gearSlots},slot,stage?'stage-trim-part':'trim-part')+reset+'</div>'+
   section('纹饰材质','<b class="trim-current">'+esc(caption)+'</b>')+
   '<div class="trim-materials" role="group" aria-label="纹饰材质">'+choices+picker+'</div>'+
   (!C.tex('trims/color_palettes/trim_palette')?note('请先在材质包中导入带盔甲纹饰的 Java 版贴图。'):
@@ -260,53 +354,7 @@ A.choices=()=>{
    html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+line(mirrorButton(a),btn('plant','站稳','focus'))+
     line(btn('personal-poses','我的动作','folder'),btn('stash-pose','保存动作','plus'))+
     toggle('换动作保留视角','a.keepView')+section(arr.length+' 个可调动作')+groupTiles(arr.map(d=>card('pose',d.id,thumb('pose',d.id,133,157),d.name,a.pose===d.id)),true);
-  }else if(A.tab==='trim'){
-   html=trimLibrary(a);
-  }else if(A.tab==='gear'){
-   html=line(btn('closet','我的角色','user'),btn('save-character','保存角色','save'))+section('手持物品',btn('import-item','导入 PNG','plus','','flat'));
-   html+=A.modelButton(a);
-   html+=A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'));
-   html+=line(btn('actor-tab','调整盔甲纹饰','box','trim'));
-   html+=toggle('隐身 · 只显示装备','a.armorOnly')+toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
-   const helmet=a.armor.helmet!=='none';
-   html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
-   if(helmet?a.helmetBand:a.brim)html+=slide('上下位置','a.brimHeight',0,9,.1)+
-    slide(helmet?'饰带宽度':'帽檐厚度','a.brimDepth',.1,2,.01)+(helmet?'':slide('帽冠高度','a.capHeight',0,9,.1))+
-    color(helmet?'饰带颜色':'帽子颜色','a.hatColor');
-   html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
-   if(a.cape!=='none'&&!a.elytra){
-    if(a.cape==='solid')html+=color('披风颜色','a.capeColor');
-    if(a.cape==='number')html+=textField('数字或字母','a.capeText',2)+color('披风底色','a.capeColor')+color('号码颜色','a.capeInk');
-    html+=slide('披风飘起 (°)','a.capeLift',0,110)+slide('左右摆动 (°)','a.capeSwing',-70,70)+slide('随风弯曲 (%)','a.capeCurve',0,100);
-   }
-   html+=toggle('鞘翅','a.elytra')+(a.elytra?slide('展开程度 (%)','a.wingSpread',0,100):'');
-   html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armors)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
-   html+=section('独立部位')+Object.entries(C.gearSlots).map(([k,name])=>select(name,'a.armor.'+k,{...armors,...(a.armor[k].startsWith('file-')?{[a.armor[k]]:'导入贴图'}:{})})).join('');
-   html+=btn('import-armor','导入装备贴图','download','','wide');
-  }else{
-   html=line(btn('closet','我的角色','user'),btn('save-character','保存角色','save'))+section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
-    `<div class="nameinput"><input type="text" id="player" aria-label="Java 版玩家名" aria-describedby="player-status" placeholder="Java 版玩家名" maxlength="64" autocomplete="off" spellcheck="false" value="${esc(a.player||'')}">${btn('player','获取')}</div>`+
-    '<div class="caption" id="player-status" role="status" aria-live="polite"></div>'+
-    '<p class="skin-privacy">用 PlayerDB 查玩家名，失败时试 Visage。上传的 PNG 只在本机处理。</p>';
-   if(a.uniform||a.brim)html+=note('更换皮肤会显示新皮肤的衣服和帽子。纯色服装和帽檐可在「装备」中重新开启。');
-   if(a.skin.startsWith('file-'))html+=`<button class="current-skin" data-action="preview-skin" title="预览不带装备的皮肤">${thumb('skinface',a.skin,48,48)}<span class="cut">${esc(a.player||'本机皮肤')}<small>${a.slim?'细手臂':'经典'} · 预览皮肤</small></span>${icon('next')}</button>`;
-   if(a.armorOnly)html+=toggle('隐身 · 只显示装备','a.armorOnly')+note('关闭后显示玩家皮肤。');
-   html+=toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer');
-   if(a.outer&&!a.armorOnly){
-    html+=select('头部外层','a.headOverlay',{skin:'跟随皮肤',none:'隐藏头部外层',...skinList()},'',a.headOverlay||'skin');
-    if(a.headOverlay&&!['skin','none'].includes(a.headOverlay))html+=note('只借用该皮肤的头发或帽子，脸和衣服仍属于当前角色。');
-   }
-   if(C.recentSkins.length){
-    html+=section('最近获取 · 仅本机',btn('clear-skins','清空','','','flat'))+
-     '<div class="recent-skins">'+C.recentSkins.map((v,i)=>`<button data-action="recent-skin" data-val="${i}" title="套用 ${esc(v.name)}">${thumb('recent-face',i,40,40)}<span class="cut">${esc(v.name)}</span></button>`).join('')+'</div>';
-   }
-   const grid=items=>groupTiles(items.map(v=>card('pick-skin',v.id,thumb('pick-skin',v.id,134,150),v.id==='airokun-classic'?'AiroKun · 经典':v.name,v.id===a.skin)),true);
-   const vanilla=C.skinStyles.filter(p=>p.base),accounts=C.skinStyles.filter(p=>!p.base);
-   const missing=C.vanilla.missing();
-   if(missing.length)html+=note('未载入的账号暂用原版角色。'+missing.map(v=>v.name).join('、'))+btn('retry-players','重新获取皮肤','redo','','wide');
-   html+=section('Vanilla 原版 · '+vanilla.length)+grid(vanilla);
-   if(accounts.length)html+=section('玩家皮肤 · '+accounts.length)+note('按 Java 账号核对的皮肤快照。输入玩家名可查找当前皮肤。')+grid(accounts);
-  }
+  }else html=A.playerPanel(a,A.tab);
  }
  if(st==='elements'){
   const hot=['hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
@@ -334,7 +382,8 @@ const shieldPatterns={vanilla:'Vanilla 原版木盾',wood:'原版木纹调色',p
  square_top_left:'左上方块',square_top_right:'右上方块',straight_cross:'十字',stripe_bottom:'底边',
  stripe_downleft:'左下斜条',stripe_downright:'右下斜条',stripe_left:'左边',stripe_right:'右边',stripe_top:'顶边',
  triangle_bottom:'底部三角',triangle_top:'顶部三角',triangles_bottom:'底部锯齿',triangles_top:'顶部锯齿'};
-function armorControls(a,more=false){
+function armorControls(a,more=false,stage=null){
+ const {select}=costumeFields(a,stage);
  const materials=key=>({...C.trimColors,...(key?.startsWith('#')?{[key]:'自选色 '+key}:{})});
  let content=select('整套纹饰','a.trim',C.trimStyles,'none')+select('整套材质','a.trimColor',materials(a.trimColor),'redstone');
  if(more){
@@ -346,14 +395,15 @@ function armorControls(a,more=false){
      select(name+'附魔',key+'.glint',{inherit:'跟随整套',on:'开启',off:'关闭'})+'</div>';
    }).join('')+line(btn('trim-reset','全部跟随整套','undo'));
  }else content+=line(btn('actor-tab','按部位试纹饰','box','trim'));
- return details('盔甲纹饰',content,true,'box');
+ return details(stage?'各部位纹饰与附魔':'盔甲纹饰',content,!stage,'box');
 }
-function handControls(a,side){
+A.handControls=handControls;
+function handControls(a,side,stage=null){
+ const {toggle,color,slide,textField,select}=costumeFields(a,stage);
  const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
  const inHand=a.hands[side];
  const active=d!=='none',name=d==='item/mace'&&inHand.amethyst3d?'紫晶重锤':inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
- return details(tag+' · '+name,
-  line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
+ const content=line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
   (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
     slide('物品亮度 (%)',key+'.brightness',30,190)+
     slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!(d==='item/end_crystal'&&inHand.crystal3d)&&!(d==='item/mace'&&inHand.amethyst3d)&&C.extrudedItem(d)?
@@ -369,8 +419,8 @@ function handControls(a,side){
       slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
     slide('左右偏移',key+'.x',-12,12,.1)+slide('上下偏移',key+'.y',-12,12,.1)+slide('前后偏移',key+'.z',-12,12,.1)+
-    (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(['plain','wood'].includes(a.shieldPattern)?'':color('图案颜色','a.shieldInk'))):''):''),
-   !!inHand&&side===A.hand,'box');
+    (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(['plain','wood'].includes(a.shieldPattern)?'':color('图案颜色','a.shieldInk'))):''):'');
+ return stage?content:details(tag+' · '+name,content,!!inHand&&side===A.hand,'box');
 }
 function outlinePanel(a){
  return details('轮廓与融合',
@@ -488,11 +538,7 @@ A.objectPanel=()=>{
    (sleeve?slide('手臂扭转 (°)',sleeve+'.twist',-90,90)+slide('手臂粗细 (%)',sleeve+'.armWidth',70,160):''),posing,'bone');
   if(gear||trim){
    if(gear)html+=bar('active-hand',[['right','右手'],['left','左手']],A.hand)+handControls(a,A.hand);
-   html+=details('附魔光泽',toggle('盔甲附魔','a.glint')+color('附魔色','a.glintColor')+
-    select('盔甲光泽范围','a.glintFaces',{all:'全部表面',back:'集中在背面',edges:'背面与胸甲边缘'},'all')+slide('整体强度 (%)','a.glintAmount',0,150)+slide('光泽位置','a.glintPhase',0,100)+slide('光泽纹理 (%)','a.glintDetail',0,100)+
-    (a.glint||Object.values(a.trims).some(t=>t.glint==='on')?slide('盔甲染色 (%)','a.glintWash',0,100):'')+
-    slide('纹饰高光 (%)','a.trimLight',0,100)+
-    (trim?'':color('皮革与自定义色','a.metal')),gear,'sun');
+   html+=glintControls(a,gear,trim);
    html+=armorControls(a,trim);
   }
   html+=posing?pose+heading:heading+pose;
@@ -736,7 +782,7 @@ A.keepDesk=(...roots)=>{
   read('.scroll,.fx-layers,.shelf-grid,.rig-parts',remember);
   read('details',(n,get)=>{const opened=n.open;groups.push(()=>{const el=get();if(el&&el.open!==opened)el.open=opened})});
   if(root.contains(focus)&&focus.matches('input,select,button,textarea')){
-   const attr=['data-field','data-camera','data-setting','data-team-setting','id'].find(k=>focus.hasAttribute(k));
+   const attr=['data-field','data-wear','data-look-tab','data-camera','data-setting','data-team-setting','id'].find(k=>focus.hasAttribute(k));
    if(attr){
     const selector=focus.localName+'['+attr+'="'+CSS.escape(focus.getAttribute(attr))+'"]';
     const ix=[...root.querySelectorAll(selector)].indexOf(focus);
@@ -832,7 +878,8 @@ function scalePic(g,src,fill=false,smooth=true){
 }
 A.preview=async canvas=>{
  const type=canvas.dataset.preview,key=canvas.dataset.key;
- const s=A.s,a=A.actor(),g=canvas.getContext('2d'),light=C.defaultLight;
+ const scene=canvas.closest('[data-stage-appearance]')?A.space:null;
+ const s=scene?.draft||A.s,a=scene?A.currentPlayer():A.actor(),g=canvas.getContext('2d'),light=C.defaultLight;
  if(!g||!canvas.isConnected)return;
  const w=canvas.width,h=canvas.height;
  g.clearRect(0,0,w,h);
@@ -922,15 +969,16 @@ A.preview=async canvas=>{
   person=C.guardActor(s.army);
  }
  if(type==='trim'){
-  C.setTrim(person,A.trimPart,'trim',key);
+  const slot=scene?(scene.trimPart||'all'):A.trimPart;
+  C.setTrim(person,slot,'trim',key);
   person.right=person.left='none';person.glint=false;person.pose='calm';person.angles={};person.pitch=5;person.yaw=38;person.roll=0;
   person.rotation=0;person.lensShift=0;person.perspective=0;
   for(const p of Object.values(person.trims))p.glint='off';
-  if(A.trimPart!=='all'){
+  if(slot!=='all'){
    // Frame the selected piece instead of shrinking it to a handful of pixels.
    person.unit=true;person.yaw=23;
    const shot=C.actorRender(person,304,{...light,skipProjection:true});
-   const [height,extent]={helmet:[28.4,14],chest:[18.5,19.5],legs:[9,14],boots:[3.5,12]}[A.trimPart];
+   const [height,extent]={helmet:[28.4,14],chest:[18.5,19.5],legs:[9,14],boots:[3.5,12]}[slot];
    const scale=w/(shot.sc*extent),[x,y]=shot.anchors.feet;
    g.drawImage(shot.img,w/2-x*scale,h/2-(y-height*shot.sc)*scale,shot.w*scale,shot.h*scale);
    return;

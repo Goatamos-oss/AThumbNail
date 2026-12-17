@@ -276,7 +276,7 @@ h2 small,#history>summary small{display:inline-block;color:var(--ink);line-heigh
 .ref{margin-left:auto;color:#433448;letter-spacing:.03em;font-size:12px;font-weight:700}
 .more-wrap{display:flex;justify-content:center;margin-top:33px}
 .more-wrap .btn{--stock:var(--mint)}
-.sources-note{text-align:center;margin-top:18px;font-size:13px}
+
 .noresults{padding:54px 0;text-align:center}
 .library noscript a,.noresults button{margin-top:14px;color:var(--teal)}
 .matches{margin:-6px 0 18px;color:var(--muted);font-size:14px}
@@ -573,7 +573,7 @@ dialog::backdrop{background:#100b1bde;backdrop-filter:blur(6px)}
  .card-row span:not(.ref){font-size:12px}
  .star{top:5px;right:5px;width:28px;height:28px}
  .more-wrap{margin-top:26px}
- .sources-note{font-size:12px;line-height:1.7}
+
  .walkthrough p,.faq p,#detail{font-size:14px}
  .workflow,.faq{padding:37px 0}
  .walkthrough ol{margin-top:24px;gap:19px}

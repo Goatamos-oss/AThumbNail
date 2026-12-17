@@ -65,10 +65,13 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
- if(version==='0.6.8'){
-  assert.match(await announce.innerText(),/末地和下界/);assert.match(await announce.innerText(),/备用清单/);
-  assert.equal(await page.locator('#release-0-6-7 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.7');
+ if(version==='0.6.9'){
+  assert.match(await announce.innerText(),/3D 角色换装/);assert.match(await announce.innerText(),/盔甲纹饰/);
+  assert.equal(await page.locator('#release-0-6-8 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.8');
  }
+ assert.ok((await page.locator('.lead').innerText()).length<35);
+ assert.equal(await page.locator('.walkthrough li').count(),3);
+ assert.doesNotMatch(await page.locator('body').textContent(),/画好队伍|九图看更新|交互草图/);
  assert.equal(await announce.locator('.news-meta span').textContent(),'v'+version);
  assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
  assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));
@@ -152,7 +155,7 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/Release notes/);assert.match(await page.locator('.render-sleeve h3').innerText(),/three skies/);
+ assert.match(await announce.innerText(),/Release notes/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Outfit preview/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
@@ -288,13 +291,25 @@ async function checkWinter(browser,url){
   await phone.reload();assert.equal(await snow.getAttribute('aria-pressed'),'true');
   await phone.locator('#updates').scrollIntoViewIfNeeded();
   await phone.waitForFunction(()=>document.querySelector('.cover').classList.contains('winter-still'));
-  for(const realm of ['overworld','end','nether']){
-   const option=phone.locator('[data-proof="'+realm+'"]');
+  const outfits=new Set();
+  for(const key of ['skin','gear','trim']){
+   const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
-   assert(await phone.locator('#proofImage').evaluate(async (el,k)=>{await el.decode();return el.naturalWidth>=1024&&el.src.endsWith('-'+k+'.webp')},realm));
+   const item=phone.locator('#proofImage');
+   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('outfit-'+k+'.webp')},key));
+   const file='art/outfit-'+key+'.webp';
+   const data=await (await phone.request.get(new URL(file,url).href)).body();
+   assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
+   outfits.add(sha(data));
   }
-  await phone.locator('#viewProof').tap();await phone.locator('#realmReader[open]').waitFor();
-  assert.equal(await phone.locator('[data-realm=nether]').getAttribute('aria-pressed'),'true');
+  assert.equal(outfits.size,3);
+  for(const [selector,src] of [['#viewProof','art/outfit-trim.webp'],['#showWardrobe','guide/wardrobe.png']]){
+   await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
+   const full=phone.locator('#full img');
+   assert(await full.evaluate(async (el,file)=>{await el.decode();return el.naturalWidth>=1280&&el.src.endsWith(file)},src));
+   await phone.locator('#full .close').tap();
+  }
+  await phone.locator('#dimensions').tap();await phone.locator('#realmReader[open]').waitFor();
   await phone.locator('#realmReader .close').tap();
   await snow.tap();await phone.emulateMedia({reducedMotion:'no-preference'});await phone.reload();
   assert.equal(await snow.getAttribute('aria-pressed'),'false');assert(await sky.isHidden());
@@ -312,6 +327,7 @@ async function main(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
   await page.goto(url.href);
+  assert.deepEqual(errors,[],'landing page failed to load');
   await verifyDownloads(page,url);
   const interaction=require('./playground.cjs');
   await interaction.pointer(page);

@@ -35,6 +35,34 @@ ROUTES = r'''# AThumbNail begin
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+# The small Amos host has no swap. Never keep the installer and a second
+# copy downloaded from nginx in RAM, or recopy old releases on every deploy.
+def hash_stream(stream, limit):
+    hasher = hashlib.sha256()
+    total = 0
+    while True:
+        block = stream.read(256 * 1024)
+        if not block:
+            return total, hasher.hexdigest()
+        total += len(block)
+        require(total <= limit, 'Download larger than the manifest')
+        hasher.update(block)
+
+def copy_archive(source, destination):
+    # Only immutable, versioned, root-owned downloads can share data.
+    # New content is always installed into a fresh file, never this inode.
+    path = Path(source)
+    mode = path.stat()
+    if (path.parent.name == 'downloads' and mode.st_uid == 0 and
+            mode.st_mode & 0o7777 == 0o644 and path.is_file() and
+            re.fullmatch(r'[\w.-]+-\d+\.\d+\.\d+[\w.-]*\.(?:exe|zip|msi)', path.name)):
+        try:
+            os.link(source, destination)
+            return destination
+        except OSError:
+            pass  # Filesystems without hard links can still use a regular copy.
+    return shutil.copy2(source, destination)
+
 def require(ok, reason):
     if not ok:
         raise RuntimeError(reason)
@@ -101,10 +129,16 @@ def publish(opts):
     require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', v) and meta['project']=='AThumbNail', 'Invalid version')
     file = 'AThumbNail-' + v + '-win-x64.exe'
     require(asset['file']==file, 'Unexpected filename')
-    exe = (payload/file if opts.downloads_only else payload/'downloads'/file).read_bytes()
-    require(len(exe)==asset['bytes'] and digest(exe)==asset['sha256'] and exe[:2]==b'MZ', 'Unexpected Windows binary')
+    exe = payload/file if opts.downloads_only else payload/'downloads'/file
+    require(exe.is_file() and not exe.is_symlink(), 'Expected regular installer file')
+    expected = (asset['bytes'], asset['sha256'])
+    with exe.open('rb') as stream:
+        require(stream.read(2) == b'MZ', 'Invalid installer')
+        stream.seek(0)
+        require(hash_stream(stream, expected[0]) == expected, 'Unexpected Windows binary')
     root = prev.parent / (time.strftime('%Y%m%d-%H%M%S') + '-athumbnail-' + v + '-' + uuid.uuid4().hex[:6])
-    shutil.copytree(prev, root, symlinks=True)
+    print('Staging', root.name, flush=True)
+    shutil.copytree(prev, root, symlinks=True, copy_function=copy_archive)
     site = root/'athumbnail'
     downloads = site/'downloads'
     downloads.mkdir(parents=True, exist_ok=True)
@@ -115,7 +149,8 @@ def publish(opts):
     else:
         assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
                   'scenes.js','playground.js','art/valley.webp','art/wordmark.svg',
-                  'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'}
+                  'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png',
+                  'guide/wardrobe.png', 'art/outfit-skin.webp','art/outfit-gear.webp','art/outfit-trim.webp'}
         comparisons = 'F056 SH006 SH030 T016 T005 T028 T031 P001 T034 MP011 DO005 DO017 DO005-new DO017-new'
         assets.update('duels/' + item + '.webp' for item in comparisons.split())
         assets.update(f'realms/{name}-{sky}.webp' for name in ('void-crossing','ember-ridge')
@@ -152,23 +187,37 @@ def publish(opts):
         for extra in ['index.html.gz','index.html.br']:
             (root/'portal'/extra).unlink(missing_ok=True)
     (site/'release.json').write_bytes(manifest)
-    (downloads/file).write_bytes(exe)
+    # Re-publishing a website for an existing version must leave all
+    # earlier releases intact, even if a download was linked into this tree.
+    installer = downloads/file
+    temp = downloads/(file+'.'+uuid.uuid4().hex)
+    with exe.open('rb') as stream, temp.open('xb') as dest:
+        shutil.copyfileobj(stream, dest, length=256 * 1024)
+    with temp.open('rb') as stream:
+        require(hash_stream(stream, expected[0]) == expected, 'Installer changed while staging')
+    os.replace(temp, installer)
     (downloads/(file+'.sha256')).write_text(asset['sha256']+'  '+file+'\n', encoding='ascii')
     (root/'routes.inc').write_text(routes)
     for f in [site,*site.rglob('*')]:
         require(not f.is_symlink(), 'Unexpected symlink')
-        f.chmod(0o755 if f.is_dir() else 0o644)
+        mode = 0o755 if f.is_dir() else 0o644
+        if f.stat().st_mode & 0o7777 != mode:
+            f.chmod(mode)
+    def curl(url):
+        return ['curl','-fsS','--max-time','30','--noproxy','*',
+                '--resolve','amosgame.com:443:127.0.0.1','https://amosgame.com'+url]
     def probe(url):
-        return subprocess.check_output(['curl','-fsS','--max-time','12','--noproxy','*',
-            '--resolve','amosgame.com:443:127.0.0.1','https://amosgame.com'+url])
+        return subprocess.check_output(curl(url))
     def check():
         require(probe('/athumbnail/release.json')==manifest, 'Manifest check failed')
-        require(digest(probe('/athumbnail/downloads/'+file))==asset['sha256'], 'Download check failed')
+        with subprocess.Popen(curl('/athumbnail/downloads/'+file), stdout=subprocess.PIPE) as child:
+            result = hash_stream(child.stdout, expected[0])
+            require(child.wait() == 0 and result == expected, 'Download check failed')
         require(probe('/athumbnail/')==(site/'index.html').read_bytes(), 'Landing page check failed')
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
         if not opts.downloads_only:
             for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
-                         'app.js','styles.css','art/wordmark.svg',
+                         'app.js','styles.css','art/wordmark.svg','guide/wardrobe.png','art/outfit-trim.webp',
                          'duels/F056.webp','gallery/F056.webp','duels/DO017-new.webp',
                          'realms/void-crossing-end.webp','realms/ember-ridge-nether.webp'):
                 require(probe('/athumbnail/'+name)==(site/name).read_bytes(), 'Asset check failed ' + name)

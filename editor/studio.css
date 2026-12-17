@@ -226,8 +226,8 @@ input[type=range]::-webkit-slider-thumb:hover{background:#90aaff}
 .nameinput{display:flex;gap:5px;margin:8px 0 4px}
 .nameinput button{padding:5px 11px}
 .skin-privacy{font-size:11px;color:var(--muted);line-height:1.55;margin:6px 0}
-#player-status{color:var(--green);line-height:1.55;overflow-wrap:anywhere}
-#player-status.error{color:#ffafb1}
+.player-status{color:var(--green);line-height:1.55;overflow-wrap:anywhere}
+.player-status.error{color:#ffafb1}
 .current-skin{display:flex;justify-content:flex-start;width:100%;text-align:left;padding:7px;margin:7px 0;background:#222b38;border-color:#495977}
 .current-skin span{flex:1}
 .current-skin small{display:block;color:#b8c9ed;margin-top:2px}

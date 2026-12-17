@@ -310,3 +310,25 @@ button.find-tool:hover{background:#2d3e57;border-color:#687da0}
 }
 .world-source{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:var(--muted)}
 .world-source select{flex:1;min-width:0}
+
+/* Use the canvas's actor controls inside the stage, including narrow displays. */
+#lens [data-section=appearance]{scroll-margin-top:59px}
+#lens [data-section=appearance]>summary small{float:right;max-width:45%;line-height:18px;font-weight:400;color:#a7bedb}
+#lens .look-tabs{position:sticky;top:54px;z-index:1;box-shadow:0 -5px #1c2230,0 4px #1c2230;margin:2px 0 10px;background:#101621;border:1px solid #354256}
+#lens .look-tabs button{min-height:27px;padding:4px 7px}
+#lens .look-tabs button[aria-pressed=true]{background:#284461;color:#e2f6ff;box-shadow:none}
+#lens [data-stage-appearance] .section{margin:13px 0 7px}
+#lens .stage-group .ctrl{display:flex;justify-content:space-between;gap:5px;margin:9px 0;min-width:0}
+#lens .stage-group .ctrl>span{flex:none;max-width:52%;line-height:1.45}
+#lens .stage-group .ctrl select{min-width:0;max-width:68%}
+#lens .stage-group .ctrl input[type=text],#lens .nameinput input{flex:1;min-width:0}
+#lens .stage-group input[type=checkbox]{flex:none}
+#lens .stage-group .trim-tint{margin:0;display:grid;gap:2px}
+#lens .stage-group .tilegrid.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#lens .stage-group .tile{min-width:0;max-width:100%}
+#lens .stage-group .tile canvas{max-width:100%;height:auto}
+#lens .stage-group .caption:empty{display:none}
+#lens .stage-group .trim-materials{grid-template-columns:repeat(4,minmax(0,1fr))}
+#lens .stage-group .block{background:#161c28;border:1px solid #364157}
+#lens .stage-group .block>summary{font-weight:500;color:#c9d7f5}
+#lens .stage-group .line button{min-width:0;padding:5px 6px}

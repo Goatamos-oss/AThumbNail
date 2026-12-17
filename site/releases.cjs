@@ -3,13 +3,22 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
- '0.6.8':{
-  date:'2026-12-17',title:["三个维度，更新下载修复","Three dimensions and an update fix"],
+ '0.6.9':{
+  date:'2026-12-17',title:["3D 角色换装","3D player outfits"],
   items:[
-   ["打开「维度示例」试拍末地和下界。保留同一机位，比较天空、雾气和熔岩照在盔甲上的颜色。","Try the End and Nether examples. Keep the camera still to compare skies, fog and lava light on armor.","sun","三个维度","Three dimensions"],
+   ["输入玩家名，或上传 PNG。可单独调整头部外层。","Enter a player name or load a PNG. Adjust the head overlay separately.","helm","皮肤","Skins"],
+   ["直接更换双手物品、盔甲和披风。","Change either hand, armor and capes in the scene.","glint","装备","Equipment"],
+   ["按部位选择图案和材质。","Choose a pattern and material for each armor piece.","sun","盔甲纹饰","Armor trims"],
+   ["保存整套搭配，换人时一键套用。","Save an outfit and reuse it on another player.","heart","我的角色","My characters"]
+  ]
+ },
+ '0.6.8':{
+  date:'2026-12-17',title:["维度布景与更新修复","Three dimensions and an update fix"],
+  items:[
+   ["新增末地和下界示例，切换维度保留机位。","Try the End and Nether examples. Keep the camera still to compare skies, fog and lava light on armor.","sun","三个维度","Three dimensions"],
    ["按 Ctrl+K 找受击变红、死亡倒地和监守者音波。2D 和 3D 都能逐帧挑选。","Press Ctrl+K for hit tint, falling poses and the Warden’s sonic boom. Choose a frame in either workspace.","glint","动作与粒子","Poses and particles"],
    ["给场景对象分组、锁定和定位。为每台摄像机选择要拍进去的角色、生物和队伍。","Group, lock and locate objects. Choose which characters, mobs and formations each camera sees.","helm","3D 布景","3D staging"],
-   ["修复 Windows 更新下载连接失败，增加备用清单。旧版若无法检查或下载，可直接下载本版。","Fixed Windows update downloads and added a backup release manifest. If an older build cannot update, download this version directly.","heart","检查更新","Windows updates"]
+   ["修复 Windows 更新下载失败，增加备用清单。","Fixed Windows update downloads and added a backup release manifest. If an older build cannot update, download this version directly.","heart","检查更新","Windows updates"]
   ]
  },
  '0.6.7':{

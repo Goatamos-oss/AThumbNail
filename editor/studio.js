@@ -517,24 +517,18 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const v=A.s.background.view;
   if(v?.stage)v.stage=v.stage.filter(p=>p.id!==A.selection);
  }),
- 'pick-skin':k=>A.change(()=>{
-  const actor=A.actor();
-  C.setSkin(actor,{skin:k,player:'',slim:C.skinSlim(k),outer:true});
-  const name=C.skinStyles.find(d=>d.id===k)?.name;
-  const badge=A.badge();
-  if(badge&&name){badge.text=name;badge.width=C.clamp(name.length*43,177,452)}
- }),
+ 'pick-skin':k=>A.pickPlayerSkin(A.currentPlayer(),{skin:k,player:'',slim:C.skinSlim(k),outer:true},C.skinStyles.find(d=>d.id===k)?.name),
  'active-hand':side=>{A.hand=side;A.inspector();updateOutline(null);fold('properties')},
- 'item-volume':side=>A.change(()=>C.itemLook(A.actor(),side,true)),
- 'item-vanilla':side=>A.change(()=>C.itemLook(A.actor(),side,false)),
- 'reset-hand':side=>A.change(()=>{
-  const h=C.fitHand(A.actor(),side);
+ 'item-volume':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,true)),
+ 'item-vanilla':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,false)),
+ 'reset-hand':side=>A.editPlayer(A.currentPlayer(),a=>{
+  const h=C.fitHand(a,side);
   Object.assign(h,{depth:100,profileWidth:100,shieldHeight:100,crest:100,edgeLight:0,facet:0,tip:0});
  }),
- 'trim-style':id=>A.change(()=>C.setTrim(A.actor(),A.trimPart,'trim',id)),
- 'trim-material':id=>A.change(()=>C.setTrim(A.actor(),A.trimPart,'trimColor',id)),
- 'trim-follow':()=>A.change(()=>Object.assign(A.actor().trims[A.trimPart],{trim:'inherit',trimColor:'inherit'})),
- 'trim-reset':()=>A.change(()=>{for(const part of Object.values(A.actor().trims))Object.assign(part,{trim:'inherit',trimColor:'inherit',glint:'inherit'})}),
+ 'trim-style':id=>A.editPlayer(A.currentPlayer(),a=>C.setTrim(a,A.activeTrimPart(),'trim',id)),
+ 'trim-material':id=>A.editPlayer(A.currentPlayer(),a=>C.setTrim(a,A.activeTrimPart(),'trimColor',id)),
+ 'trim-follow':()=>A.editPlayer(A.currentPlayer(),a=>Object.assign(a.trims[A.activeTrimPart()],{trim:'inherit',trimColor:'inherit'})),
+ 'trim-reset':()=>A.editPlayer(A.currentPlayer(),a=>{for(const part of Object.values(a.trims))Object.assign(part,{trim:'inherit',trimColor:'inherit',glint:'inherit'})}),
  'actor-facing':()=>A.change(()=>{
   const a=A.actor();pickAim();
   if(a.facing==='point'){a.facing='fixed';return}
@@ -550,8 +544,8 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const a=A.actor();delete a.angles[A.joint];
   if(['ra','la'].includes(A.joint))Object.assign(a.hands[A.joint==='ra'?'right':'left'],{twist:0,armWidth:100});
  }),
- pose:id=>A.change(()=>{const a=A.actor();C.changePose(a,id,true);a.visible=true}),
- suit:key=>A.change(()=>A.actor().armor=C.armorSet(key)),
+ pose:id=>A.editPlayer(A.currentPlayer(),a=>{C.changePose(a,id,true);if(!A.space)a.visible=true}),
+ suit:key=>A.editPlayer(A.currentPlayer(),a=>a.armor=C.armorSet(key)),
  settle:()=>placeInFrame(String(Math.max(0,A.s.actors.indexOf(A.actor())))),
  put:val=>placeInFrame(val),
  army:()=>{
@@ -949,7 +943,7 @@ stage.addEventListener('wheel',e=>{
 document.addEventListener('keydown',e=>{
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),editing=!!e.target.closest('input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea,[contenteditable]');
  if(e.isComposing||e.defaultPrevented)return;
- if(key==='enter'&&e.target.id==='player'){if(!e.repeat&&$('busy').hidden)dispatch('player');e.preventDefault();return}
+ if(key==='enter'&&!e.isComposing&&e.target.id===(A.space?'stage-player':'player')){if(!e.repeat&&$('busy').hidden)dispatch('player');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='variant-name'){if(!e.repeat)dispatch('save-variant');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='doc-name'){dispatch('rename-ok');e.preventDefault();return}
  if(A.space||$('modal').open||!A.s||!$('busy').hidden)return;

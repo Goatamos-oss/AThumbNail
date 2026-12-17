@@ -5,7 +5,7 @@
 ## 版本和素材
 
 - 同步 `package.json`、`package-lock.json`、`editor/updater.js`、Windows 程序集、清单和网站中的版本。将变更写到 `docs/releases/版本号.md`，标题后的第一段用于程序内更新说明，最多 700 个字符。
-- 在 `site/releases.cjs` 追加中英双语标题、摘要和发布日期。只合入后续版本的改动填写 `included`，不为它单独挂下载链接。构建时从 `release.json` 读取主推版本，旧记录自动进入历史。核对官网预告是否仍属于未发布功能。
+- 在 `site/releases.cjs` 追加中英双语标题、摘要和发布日期。只合入后续版本的改动填写 `included`，不为它单独挂下载链接。构建时从 `release.json` 读取主推版本，旧记录自动进入历史。核对换装演示、面板截图和发布版本一致。
 - 检查 [参考图索引](REFERENCES.md) 和 [素材说明](../THIRD_PARTY.md)。原始封面、客户端 JAR、玩家本地资源包和私有校样均留在本机。
 - 在项目根目录安装依赖并运行测试。首次运行需要联网获取并校验纹理和皮肤。测试缓存位于 `dist/test-cache`。已有本机资源时可设置 `ATHUMBNAIL_RESOURCES`，文件命名与校验方式见 [vanilla-cache.cjs](../tools/vanilla-cache.cjs)。
 
@@ -129,7 +129,7 @@ pwsh.exe -NoProfile -File tools/pack-web.ps1
 
 ### 离线测试站点切换和回退
 
-打包站点后，可以在准备好的 Python 3 虚拟环境中运行以下命令。测试使用内存中的 Linux 文件系统和模拟探针，不需要服务器访问权限。先模拟下载到旧图片，确认入口恢复到上一版，再检查正常切换是否保留旧安装包、主页其他入口及 CuteCube。
+打包站点后，可以在准备好的 Python 3 虚拟环境中运行以下命令。测试使用内存中的 Linux 文件系统和模拟探针，不需要服务器访问权限。分别模拟过期图片和损坏的安装包，确认入口恢复到上一版。再检查正常切换是否保留历史安装包、主页其他入口及 CuteCube。
 
 ```powershell
 python -m pip install pyfakefs==6.3.2
@@ -146,6 +146,8 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 - 在对应的 Git 提交上创建版本标签和 GitHub Release。仅上传本次生成的 EXE、同名 `.sha256`、`release.json` 和经过检查的公开站点包。逐项核对远端文件大小及摘要后再发布。
 - `tools/pack-web.ps1` 只打包本次构建的白名单资源、首页入口和 `tools/deploy-amos.py`。勿直接打包整个 `dist`。上线前核对清单和站点包摘要，保留上一版回退入口。
+- 用 `df -h /var/tmp` 确认暂存位置在磁盘上，有充足空间容纳压缩包和解包文件。可用 `mktemp -d /var/tmp/ath-release.XXXXXXXX` 单独建目录。小内存主机的 `/tmp` 可能挂在 tmpfs 上，堆积的压缩包会直接占用内存。
+- 部署时以 256 KiB 为单位校验 EXE。只对符合文件名、属主和权限条件的历史下载建立硬链接。替换本次安装包使用独立文件，保留回滚版本的原始内容。
 - 上线后使用下列命令检查官网，从旧版「检查更新」下载文件并比对摘要，再启动新版本确认更新状态。验证 Amosgame 首页保留其他项目。
 
 ```powershell

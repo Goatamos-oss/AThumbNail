@@ -74,8 +74,8 @@ C.myCharacters=shelf;
 // file IDs so deleting a card, undo or project cleanup cannot break an actor.
 C.wearCharacter=async(data,part='all',asNew=false)=>{
  if(data?.format!=='athumbnail-character'||data.version!==1||!Object.hasOwn(groups,part)&&part!=='all')reject();
- const target=A.actor();if(!target&&!asNew)reject('请先添加人物或选择「作为新人物添加」。');
- if(asNew&&A.s.actors.length>=32)reject('最多可添加 32 个独立人物。');
+ const scene=A.space,target=A.currentPlayer();if(!target&&!asNew)reject('请先添加人物或选择「作为新人物添加」。');
+ if(asNew&&(scene?.draft||A.s).actors.length>=32)reject('最多可添加 32 个独立人物。');
  const look=appearance(data.look,asNew?'all':part),q=placeholder(look),remap=new Map();
  try{
   for(const [old,role] of C.imageReferences(state(q))){
@@ -95,7 +95,13 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
    if(look.hands)fit(a);
    return a;
   };
-  if(asNew)A.addCharacter(data.name,put);
+  if(A.space!==scene||target!==A.currentPlayer())reject('当前人物已更改，请重新选择。');
+  if(scene){
+   if(asNew){
+    const actor=put(C.blankActor('actor-'+C.uid(),slice(data.name,42)||'我的角色'));
+    if(!scene.staging.addCharacter(actor))reject('无法再添加人物，请检查场景人数。');
+   }else if(!A.editPlayer(target,put))reject('无法套用，请重新选择人物。');
+  }else if(asNew)A.addCharacter(data.name,put);
   else{
    A.change(()=>{
     put(target);A.selectObject(target.id);A.tab=part==='armor'?'trim':part==='held'?'gear':'skin';
@@ -105,7 +111,7 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
 };
 
 function saveDialog(previous=null){
- const a=A.actor();
+ const a=A.currentPlayer();
  if(!a){A.toast('先添加一个人物。');return}
  const name=previous?.name||a.player||C.skinStyles.find(v=>v.id===a.skin)?.name||a.name;
  const look=appearance(a);
@@ -135,7 +141,7 @@ function dropDialog(record){
  b.onclick=async()=>{try{await shelf.set(record.id);if(b.isConnected)await show()}catch(e){A.toast(e.message,true)}};
 }
 async function show(focus=''){
- const target=A.actor();
+ const target=A.currentPlayer();
  A.modal('我的角色',`<section class="closet"><div class="closet-head">
   <input type="search" id="closet-search" placeholder="搜名字、皮肤或盔甲" aria-label="搜索我的角色">
   <span class="fill"></span>${target?btn('save-character','保存当前装扮','plus'):''}</div>

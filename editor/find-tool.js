@@ -141,7 +141,15 @@ function shortcuts(d){
  add('布景','渲染设置','tune','3D 右上角 · 实时预览','性能优先 均衡模式 质量优先 距离 受光 遮挡 接触阴影 雾化 render',stageTool('render'));
  add('布景','摄像机输出设置','camera','3D 右上角 · 摄像机输出','输出质量 最终渲染 场景效果 透明遮挡 投影 分辨率 export render output',stageTool('output'));
  if(d){
-  add('角色','装备与手持物品','box','布景 → 皮肤与盔甲','左右手 道具 护甲 皮肤 手持 装备 armor item',reveal('skin','appearance'));
+  const outfit=tab=>()=>{
+   const actor=d.draft.actors.find(a=>a.id===d.staging.id())||d.draft.actors.find(a=>d.stands.some(p=>p.id===a.id&&p.dim===C.sceneDimension(d.data)))||d.draft.actors[0];
+   if(!actor){shelf('player')();A.toast('先从左侧添加一位玩家，再调整外观。');return}
+   d.staging.choose(actor.id);d.staging.openWardrobe(tab);
+  };
+  add('角色','导入玩家皮肤','user','布景 → 皮肤 · 玩家名或 PNG','用户名 名字 查询 导入皮肤 换肤 上传皮肤 皮肤包 skin id pifu 经典 细手臂 皮肤外层 头部外层 隐身',outfit('skin'));
+  add('角色','我的角色','user','查看保存在本机的角色搭配','保存角色 角色库 自定义角色 搭配 外观 人设 衣柜 closet','closet');
+  add('角色','装备与手持物品','box','布景 → 装备','左右手 道具 护甲 盔甲 手持 装备 披风 鞘翅 附魔 armor item',outfit('gear'));
+  add('角色','盔甲纹饰','paint','布景 → 纹饰 · 图案和材料','锻造 装饰 纹饰材质 trim wenshi',outfit('trim'));
   add('布景','定位选中对象','cursor','将视角移向当前选择 · F','查找玩家 看清 聚焦 找回 居中 跳转 focus',()=>d.staging.frame());
  }
  return list;

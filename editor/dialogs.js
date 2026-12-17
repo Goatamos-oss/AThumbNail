@@ -45,7 +45,7 @@ A.pick=(accept,run,opts={})=>{
  };
  input.click();
 };
-const activePlayer=()=>A.space?A.space.draft.actors.find(a=>a.id===A.space.staging.id()):A.actor();
+const activePlayer=A.currentPlayer;
 A.prepareHand=async(side,key,panel)=>{
  const scene=A.space,a=activePlayer(),gem=key==='amethyst',pack=C.pack;
  if(!a||!['left','right'].includes(side))return;
@@ -57,14 +57,14 @@ A.prepareHand=async(side,key,panel)=>{
   if(key==='item/mace')a.hands[side].amethyst3d=gem;
  };
  if(panel)A.close();
- if(scene){scene.history.flush();apply();scene.staging.update();scene.history.flush()}
- else{A.hand=side;A.change(apply,false)}
+ if(!scene)A.hand=side;
+ A.editPlayer(a,apply,false);
 };
 function itemPicker(key){
  if(!activePlayer())return A.toast('先选中玩家。');
  pickerRole=key;
  A.modal(key==='right'?'右手持有':'左手持有',search('搜名称、拼音或英文 ID，例如 钻石','', 'item-q')+
-  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+(A.space?btn('mod-library','导入模组模型','box'):btn('import-item','导入 PNG','export',key)+btn('local-models','本地模型','box',key))+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
+  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+(A.space?btn('mod-library','导入模组模型','box'):btn('local-models','本地模型','box',key))+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
 }
 function updateItems(){
@@ -241,37 +241,38 @@ async function restore(data){
  }finally{A.busy('')}
 }
 A.openSavedScene=restore;
+const playerId=()=>A.space?'stage-player':'player';
 function skinFor(actor,key,player='',slim=C.detectSlim(C.images.get(key)),source=''){
- if(!A.s.actors.includes(actor)){C.discardImage(key);return}
- A.change(()=>{
-  C.setSkin(actor,{skin:key,player,slim,outer:true});
-  const badge=A.s.labels.find(v=>v.bind===actor.id&&v.playerName);
-  if(player&&badge){badge.text=player;badge.width=C.clamp(player.length*43,177,452)}
- });
+ if(!A.pickPlayerSkin(actor,{skin:key,player,slim,outer:true},player)){C.discardImage(key);return}
  const message='已将'+(player?' '+player+' ':'')+'皮肤套用到「'+actor.name+'」';
  A.toast(source?message+' · '+source:message);
- if(source&&$('player-status'))$('player-status').textContent=source+' · 已套用 '+player;
+ const status=$(playerId()+'-status');
+ if(source&&status)status.textContent=source+' · 已套用 '+player;
 }
 let lookup=null;
 A.cancelPlayer=()=>{
  if(!lookup)return;
- lookup.abort();lookup=null;
- const query=$('player');
- if(query){query.readOnly=false;query.nextElementSibling.textContent='获取';$('player-status').textContent='已取消查询'}
+ const {controller,input,status}=lookup;
+ controller.abort();lookup=null;
+ if(input.isConnected){input.readOnly=false;input.nextElementSibling.textContent='获取';status.textContent='已取消查询'}
 };
 async function getPlayer(recent){
- if(lookup){A.cancelPlayer();return}
- const input=$('player'),actor=A.actor(),status=$('player-status');
- if(!input||!actor)return;
- const ctl=lookup=new AbortController();
+ const name=playerId(),input=$(name),actor=activePlayer(),status=$(name+'-status'),scene=A.space;
+ if(lookup){
+  const same=lookup.input===input;A.cancelPlayer();if(same)return;
+ }
+ if(!input||!actor||!status)return;
+ const ctl=new AbortController();
+ lookup={controller:ctl,input,status};
+ const stale=()=>ctl.signal.aborted||scene!==A.space||activePlayer()!==actor||!input.isConnected;
  input.readOnly=true;input.nextElementSibling.textContent='取消';
  input.removeAttribute('aria-invalid');status.classList.remove('error');
  const report=msg=>status.textContent=msg;
  try{
   const info=recent||await C.lookupPlayerSkin(input.value,ctl.signal,report);
-  if(ctl.signal.aborted)return;
+  if(stale())return;
   const id=await C.registerImage(info.uri,'skin');
-  if(ctl.signal.aborted||A.actor()!==actor||!input.isConnected){C.discardImage(id);return}
+  if(stale()){C.discardImage(id);return}
   const slim=info.slim??C.detectSlim(C.images.get(id));
   lookup=null;
   if(!recent&&!info.source.startsWith('本机'))C.rememberSkin(info,slim);
@@ -281,8 +282,8 @@ async function getPlayer(recent){
   status.classList.add('error');report(e.message);
   input.setAttribute('aria-invalid','true');
  }finally{
-  if(lookup===ctl)lookup=null;
-  if(input.isConnected){input.readOnly=false;input.nextElementSibling.textContent='获取'}
+  if(lookup?.controller===ctl)lookup=null;
+  if(input.isConnected&&lookup?.input!==input){input.readOnly=false;input.nextElementSibling.textContent='获取'}
  }
 }
 // Only consume user-initiated image paste/drop events. Text paste stays with the focused input.
@@ -359,8 +360,8 @@ A.dialogActions={
   try{
    await C.vanilla.loadPlayers();
    await C.selectPack(C.pack.version,C.pack.custom);
-   await C.prepareActors(A.s);
-   A.refresh();
+   await C.prepareActors(A.space?.draft||A.s);
+   if(A.space)A.space.staging.update();else A.refresh();
    const count=C.vanilla.missing().length;
    A.toast(count?'还有 '+count+' 张皮肤暂时不可用':'已取得全部玩家皮肤',!!count);
   }finally{A.busy('')}
@@ -388,14 +389,23 @@ A.dialogActions={
  'choose-item':key=>$('item-choice')&&A.prepareHand(pickerRole,key,$('item-choice')),
  'more-items':()=>{itemMax+=88;updateItems()},
  'import-item':key=>{
-  const side=key||A.hand||'right',a=A.actor();
-  A.pick('image/png',async([file])=>{const item=await C.imageFile(file,'item');A.hand=side;A.close();A.change(()=>{C.equipHand(a,side,item)},false)});
+  const side=key||A.hand||'right',a=activePlayer();if(!a)return;
+  A.pick('image/png',async([file])=>{
+   const item=await C.imageFile(file,'item');
+   if(a!==activePlayer()){C.discardImage(item);return}
+   if(!A.space)A.hand=side;
+   A.close();if(!A.editPlayer(a,()=>C.equipHand(a,side,item),false))C.discardImage(item);
+  });
  },
  'import-armor':()=>A.modal('导入盔甲材质',note('使用 Java 版 64×32 或等比 PNG。护腿使用第二层图。')+
   section('应用部位')+`<select id="armor-slot" aria-label="应用部位">${option(C.gearSlots,'chest')}</select>`,saveButtons('armor-file','选择贴图')),
  'armor-file':()=>{
-  const slot=$('armor-slot').value,a=A.actor();
-  A.pick('image/png',async([file])=>{const id=await C.imageFile(file,'armor');A.close();A.change(()=>a.armor[slot]=id)});
+  const slot=$('armor-slot').value,a=activePlayer();if(!a)return;
+  A.pick('image/png',async([file])=>{
+   const id=await C.imageFile(file,'armor');
+   if(a!==activePlayer()){C.discardImage(id);return}
+   A.close();if(!A.editPlayer(a,()=>a.armor[slot]=id))C.discardImage(id);
+  });
  },
  'army-upload':()=>A.pick('image/png',async files=>{
   if(files.length>24)throw Error('一次最多导入 24 张队员皮肤');
@@ -411,17 +421,18 @@ A.dialogActions={
   });
  },{multiple:true}),
  'upload-skin':()=>{
-  const actor=A.actor();if(!actor)return;
-  A.pick('image/png',async([file])=>skinFor(actor,await C.imageFile(file,'skin')));
+  const actor=activePlayer();if(!actor)return;
+  A.cancelPlayer();A.pick('image/png',async([file])=>skinFor(actor,await C.imageFile(file,'skin')));
  },
  player:()=>getPlayer(),
  'recent-skin':index=>{A.cancelPlayer();const skin=C.recentSkins[index];if(skin)return getPlayer(skin)},
  'clear-skins':async()=>{
-  A.cancelPlayer();const saved=C.rememberSkin(null);A.choices();
+  A.cancelPlayer();const saved=C.rememberSkin(null);
+  if(A.space)A.space.staging.update();else A.choices();
   A.toast(await saved?'已清空本机查询记录，画面中的皮肤保留':'仅清空了本次使用记录，本机存储不可用');
  },
  'preview-skin':()=>{
-  const a=A.actor();
+  const a=activePlayer();if(!a)return;
   const raw={...C.blankActor(),skin:a.skin,slim:a.slim,outer:a.outer,pose:'calm',yaw:338};
   A.modal((a.player||a.name)+' · 皮肤预览','<div class="skin-pair"><canvas id="see-skin" width="270" height="430" aria-label="正面"></canvas><canvas id="skin-back" width="270" height="430" aria-label="背面"></canvas></div>'+note('预览暂时隐藏装备。关闭后，封面里的盔甲、手持物和动作都会保留。'),btn('close','完成'));
   C.actorThumb($('see-skin').getContext('2d'),raw,428);

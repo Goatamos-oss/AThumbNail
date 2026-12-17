@@ -6,6 +6,8 @@ is contacted. Run after tools/pack-web.ps1.
 import hashlib
 import importlib.util
 import json
+import io
+import shutil
 import tarfile
 import sys
 from pathlib import Path
@@ -51,6 +53,11 @@ with Patcher() as fake:
     fake.fs.create_file(str(root / 'routes.inc'), contents='# /cutecube/\n' + deployer.ROUTES.replace('__BASE__', str(hub)))
     fake.fs.create_file(str(root / 'cutecube/index.html'), contents=b'partner')
     fake.fs.create_file(str(root / 'athumbnail/downloads/previous.exe'), contents=b'older')
+    historical = 'athumbnail/downloads/AThumbNail-0.5.6-win-x64.exe'
+    existing = 'athumbnail/downloads/' + json.loads(manifest)['windows']['file']
+    for name in [historical, existing]:
+        fake.fs.create_file(str(root / name), contents=b'keep rollback bytes')
+        (root / name).chmod(0o644)
     current = hub / 'current'
     current.symlink_to(root, target_is_directory=True)
     opts = SimpleNamespace(hub=hub, bundle=incoming, manifest=digest, downloads_only=False)
@@ -73,7 +80,7 @@ with Patcher() as fake:
         return (current / rel).read_bytes()
 
     # Native Windows CopyFile2 cannot see the emulated POSIX paths.
-    def duplicate(source, destination, symlinks):
+    def duplicate(source, destination, symlinks, copy_function):
         assert symlinks and source == root and destination.parent == root.parent
         for item in source.rglob('*'):
             target = destination / item.relative_to(source)
@@ -81,12 +88,35 @@ with Patcher() as fake:
                 target.mkdir(parents=True, exist_ok=True)
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(item.read_bytes())
+                copy_function(item, target)
 
-    deployer.shutil = SimpleNamespace(copytree=duplicate)
+    def mock_copy(src, dst):
+        dst.write_bytes(src.read_bytes())
+        return dst
 
-    deployer.subprocess = SimpleNamespace(run=command, check_output=response)
-    deployer.os = SimpleNamespace(geteuid=helpers.get_uid, replace=FakeOsModule(fake.fs).replace)
+    class CheckedStream(io.BytesIO):
+        def read(self, size=-1):
+            assert 0 < size <= 256 * 1024
+            return super().read(size)
+
+    class Fetch:
+        def __init__(self, argv, stdout):
+            assert stdout == 'PIPE'
+            self.stdout = CheckedStream(response(argv))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self.stdout.close()
+
+        def wait(self):
+            return 0
+
+    deployer.shutil = SimpleNamespace(copytree=duplicate, copy2=mock_copy, copyfileobj=shutil.copyfileobj)
+    deployer.subprocess = SimpleNamespace(run=command, check_output=response, Popen=Fetch, PIPE='PIPE')
+    fake_os = FakeOsModule(fake.fs)
+    deployer.os = SimpleNamespace(geteuid=helpers.get_uid, replace=fake_os.replace, link=fake_os.link)
     deployer.time = SimpleNamespace(strftime=lambda _format: '20261217-010000', sleep=lambda _seconds: None)
     try:
         deployer.publish(opts)
@@ -96,9 +126,21 @@ with Patcher() as fake:
         raise AssertionError('A stale asset should roll back')
     assert current.resolve() == root and len(calls) == 4
     assert not (root / 'athumbnail/release.json').exists()
+    assert (root / existing).read_bytes() == b'keep rollback bytes'
+    broken = existing
+    try:
+        deployer.publish(opts)
+    except RuntimeError as error:
+        assert 'Download check failed' in str(error)
+    else:
+        raise AssertionError('An incomplete EXE should roll back')
+    assert current.resolve() == root and len(calls) == 8
     broken = None
     deployer.publish(opts)
-    assert current.resolve() != root and len(calls) == 6
+    assert current.resolve() != root and len(calls) == 10
+    assert (root / existing).read_bytes() == b'keep rollback bytes'
+    assert (root / historical).stat().st_ino == (current / historical).stat().st_ino
+    assert (root / existing).stat().st_ino != (current / existing).stat().st_ino
     for rel, content in payload.items():
         if rel.startswith('athumbnail/'):
             assert (current / rel).read_bytes() == content, rel
@@ -106,4 +148,4 @@ with Patcher() as fake:
     assert (current / 'cutecube/index.html').read_bytes() == b'partner'
     assert (current / 'portal/index.html').read_text().count('href="/athumbnail/"') == 1
     assert (current / 'routes.inc').read_text().count('# AThumbNail begin') == 1
-    print('PASS simulated stale asset rollback, portal, historical downloads and', len(payload), 'package files')
+    print('PASS simulated stale image + bad installer rollback, portal, historical links, streamed check and', len(payload), 'package files')

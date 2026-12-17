@@ -94,7 +94,7 @@
  }
  function language(enable){
   en=enable;document.documentElement.lang=en?'en':'zh-CN';
-  document.title=tr('AThumbNail · Minecraft 视频封面制作工具','AThumbNail · Minecraft thumbnail editor');
+  document.title=tr('AThumbNail · Minecraft 封面编辑器','AThumbNail · Minecraft thumbnail editor');
   for(const change of translations)change(en);
   $('lang').querySelector('span').textContent=tr('EN','中文');
   $('lang').setAttribute('aria-label',tr('Switch to English','切换到中文'));
@@ -191,12 +191,12 @@
   if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();preview(current+(ev.key==='ArrowRight'?1:-1))}
  });
  const guides={
-  editor:['在底部选图层，角色和人群可以分开调整。','Select layers to edit characters and crowds independently.'],
-  scene:['左键放角色，右键转镜头。在「天空」切换方块云与体积云。','Click to place a character. Right-drag to turn the camera. Choose blocky or volumetric clouds in Sky.'],
-  crowd:['在地面拖出两支队伍，点「让两队互相面向」。换机位时队员依旧看向对手。','Draw two formations, then make the teams face each other. They stay focused on their opponents as you move the camera.'],
-  pose:['拖动彩色旋转环摆姿势，按 G 可以自由移动肢体。','Drag the rotation rings to pose. Press G to move a limb freely.'],
-  mob:['选中生物按 P，转动关节调整姿势。打开左右联动，两侧可以一起调。','Select a mob and press P to pose it. Link the two sides to adjust matching joints together.'],
-  vault:['输入一段文字，就能一起预览 24 种像素字样式。','Type once to compare 24 pixel text styles.']
+  editor:['角色和人群可分别调节。','Edit characters and crowds on separate layers.'],
+  scene:['左键放人，右键转镜头。','Click to place a player. Right-drag to turn the camera.'],
+  crowd:['在地面拖出队伍，可让两队相向。','Draw two formations and make them face each other.'],
+  pose:['拖动旋转环摆姿势，按 G 移动肢体。','Drag rings to rotate joints. Press G to move a limb.'],
+  mob:['选中生物按 P 调关节。','Select a mob and press P to pose it.'],
+  vault:['输入文字，预览 24 种像素字。','Preview your text in 24 pixel styles.']
  };
  const guideButtons=all('.shot-tabs button'),frame=$('zoom').querySelector('img');
  let guide='editor';
@@ -223,25 +223,35 @@
  }
  showGuide(guide);
  document.addEventListener('ath-language',()=>showGuide(guide));
- $('zoom').onclick=()=>{
+ function enlarge(src,alt){
   const target=$('full').querySelector('img');
-  target.src=frame.src;target.alt=frame.alt;
+  target.src=src;target.alt=alt;
   $('full').showModal();
+ }
+ $('zoom').onclick=()=>enlarge(frame.src,frame.alt);
+ $('showWardrobe').onclick=()=>enlarge('guide/wardrobe.png',tr('3D 布景 · 皮肤、装备与纹饰','3D Stage · Skins, gear and armor trims'));
+ const proofOptions=all('[data-proof]'),proofImage=$('proofImage');
+ const describeProof=()=>{proofImage.alt='Alex · '+proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').textContent.trim()};
+ describeProof();document.addEventListener('ath-language',describeProof);
+ for(const button of proofOptions)button.onclick=()=>{
+  for(const b of proofOptions)b.setAttribute('aria-pressed',String(button===b));
+  proofImage.src=button.querySelector('img').src;describeProof();
  };
+ $('viewProof').onclick=()=>enlarge(proofImage.src,proofImage.alt);
  // Both sides are editable-template renders. No YouTube artwork is requested.
  const comparisons=[
-  ['F056','FlameFrags 的剑尖越过白线。ClownPierce 的盾面向前倾，和手臂分开。','FlameFrags crosses the white divider. ClownPierce’s shield tilts forward, clear of the arm.'],
-  ['SH006','顺着剑光看中线。两侧的亮部收窄，双手和披风更清楚。','The glow follows the diagonal. Narrower highlights leave the hands and capes visible.'],
-  ['SH030','看左侧的盾和右侧的斧头。闪电移到后景，减少对脸部的遮挡。','Check the shield on the left and the axe on the right. Lightning now sits behind the faces.'],
-  ['T016','两人向前迈步。披风跟着姿势展开，右侧的 Swight 手持双斧。','Both players step forward with their capes trailing. Swight carries an axe in each hand.'],
-  ['P001','两侧角色在上方交锋，后面的两支队伍沿道路向中间冲。','The close-up meets above two formations charging toward the center of the road.'],
-  ['T005','看白衣角色伸向画面左侧的手臂。近景放大，身后角色露出盾面。','Follow the white sleeve to the left. The foreground reaches out and the shield stays in view.'],
-  ['T028','跟着抬起的腿看向腾空角色。两人的步幅和金苹果的朝向都重新调整过。','Look at the leading leg in midair. Both strides and the angle of the golden apple have changed.'],
-  ['T034','水晶悬在黑曜石上方。右侧人物腾空，影子留在草地上。','The crystal hangs above the obsidian. The jumping player’s shadow stays on the grass.'],
-  ['T031','同一个俯视角度，两人背对镜头。看手臂宽度和脚下擂台的透视。','Both players face away from the high camera. Check their sleeves and footing on the platform.'],
-  ['MP011','留意两支长矛交叉的地方。青色矛尖在前，紫色矛尖在后。','At the crossing point, the cyan tip now overlaps the purple one.'],
-  ['DO005','参考库里的红蓝对决。右侧换成冰川背景，两边都为名牌留出空间。','An extra study from References. Ice fills the right side and the nameplates have room on both sides.','红蓝换边','Fire and Ice'],
-  ['DO017','参考库里的冷焰与水晶。左侧换成红色殿堂，右侧水晶退到人物后方。','An extra study from References. A red hall frames the left, with crystals behind the player on the right.','冷焰与水晶','Cold Fire and Crystals']
+  ['F056','FlameFrags 的剑尖越过分割线，ClownPierce 的盾面前倾。','FlameFrags’ sword crosses the divider. ClownPierce’s shield tilts forward.'],
+  ['SH006','缩小剑光范围，露出手臂和披风。','Less glow around the swords reveals hands and capes.'],
+  ['SH030','调整盾和斧的角度，闪电移到人物身后。','Repositioned the shield, axe and background lightning.'],
+  ['T016','两人向前迈步，Swight 手持双斧。','Both players step forward. Swight carries two axes.'],
+  ['P001','近景双剑相交，后方两队对冲。','The swords meet above two charging armies.'],
+  ['T005','放大前景手臂，露出后方的盾牌。','A larger foreground arm leaves the shield visible.'],
+  ['T028','调整腾空步幅和金苹果朝向。','Adjusted the jump and the golden apple angle.'],
+  ['T034','水晶悬在黑曜石上，人物投影留在草地。','The crystal floats above obsidian. The shadow falls on grass.'],
+  ['T031','两人背向镜头，调整手臂和擂台透视。','Adjusted arm width and platform perspective.'],
+  ['MP011','青色矛尖挡住紫色矛尖。','The cyan spear crosses in front of the purple one.'],
+  ['DO005','右侧换成冰川，顶部留出名牌位置。','Glaciers on the right, space for names above.','红蓝换边','Fire and Ice'],
+  ['DO017','左侧换成红色殿堂，水晶移到人物身后。','A red hall on the left, crystals behind the player.','冷焰与水晶','Cold Fire and Crystals']
  ];
  const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage'),release=duel.querySelector('[data-cut="0"]').textContent;
  let duelIndex=0,duelRequest=0;
@@ -324,9 +334,9 @@
     next.alt=place.lastElementChild.textContent+' · '+sky.lastElementChild.textContent;
     next.id='realmShot';$('realmShot').replaceWith(next);
     const text={
-     overworld:tr('方块云下，远景隐入淡蓝色的雾气。','Notice the block clouds and the cool haze in the distance.'),
-     nether:tr('日月与云隐去，暖色的地形渐入红雾。','No sun, moon or clouds. The foreground is warmer and the far side fades into red mist.'),
-     end:tr('云层隐去，紫色天光勾出角色的轮廓。','The End sky replaces the clouds. Violet light falls on the characters and creatures.')
+     overworld:tr('方块云、蓝雾','Block clouds and blue haze'),
+     nether:tr('熔岩光、红雾','Lava light and red fog'),
+     end:tr('末地紫色天光','The End · Violet sky')
     };
     $('realmNote').textContent=text[realm];
    }catch{
@@ -342,18 +352,6 @@
   const openWorld=()=>{
    if(!realms.open)realms.showModal();
    realms.scrollTop=0;choose();
-  };
-  const options=all('[data-proof]'),featured=$('proofImage');
-  const describe=()=>{featured.alt=tr('虚空长桥','Void Crossing')+' · '+options.find(b=>b.getAttribute('aria-pressed')==='true').textContent.trim()};
-  describe();document.addEventListener('ath-language',describe);
-  for(const button of options)button.onclick=()=>{
-   for(const b of options)b.setAttribute('aria-pressed',String(button===b));
-   featured.src=button.querySelector('img').src;describe();
-  };
-  $('viewProof').onclick=()=>{
-   place=places.find(b=>b.dataset.location==='void-crossing');
-   sky=skies.find(b=>b.dataset.realm===options.find(o=>o.getAttribute('aria-pressed')==='true').dataset.proof);
-   openWorld();
   };
   realmLink.hidden=false;
   realmLink.onclick=e=>{
