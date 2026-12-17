@@ -17,7 +17,7 @@ const matches=(bytes,hash)=>createHash('sha256').update(bytes).digest('hex')===h
 async function resources(route){
  const req=route.request();let file=files.get(req.url());
  if(!file)return route.abort();
- const segment=file.models?.find(p=>req.headers().range==='bytes='+p.start+'-'+(p.end-1));
+ const segment=[...(file.models||[]),...(file.recipes||[])].find(p=>req.headers().range==='bytes='+p.start+'-'+(p.end-1));
  if(segment)file={...file,...segment};
  const {start,end,size,hash,local}=file,partial=start!=null;
  if(req.method()!=='GET'||(partial&&req.headers().range!=='bytes='+start+'-'+(end-1)))return route.abort();

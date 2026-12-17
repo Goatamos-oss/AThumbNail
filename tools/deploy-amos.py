@@ -150,7 +150,8 @@ def publish(opts):
         assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
                   'scenes.js','playground.js','art/valley.webp','art/wordmark.svg',
                   'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png',
-                  'guide/wardrobe.png', 'art/outfit-skin.webp','art/outfit-gear.webp','art/outfit-trim.webp'}
+                  'guide/wardrobe.png', 'art/outfit-skin.webp','art/outfit-gear.webp','art/outfit-trim.webp',
+                  'guide/inventory.png','guide/hands.png','art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp'}
         comparisons = 'F056 SH006 SH030 T016 T005 T028 T031 P001 T034 MP011 DO005 DO017 DO005-new DO017-new'
         assets.update('duels/' + item + '.webp' for item in comparisons.split())
         assets.update(f'realms/{name}-{sky}.webp' for name in ('void-crossing','ember-ridge')
@@ -217,7 +218,8 @@ def publish(opts):
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
         if not opts.downloads_only:
             for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
-                         'app.js','styles.css','art/wordmark.svg','guide/wardrobe.png','art/outfit-trim.webp',
+                         'app.js','styles.css','art/wordmark.svg','guide/inventory.png','guide/hands.png',
+                         'art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp',
                          'duels/F056.webp','gallery/F056.webp','duels/DO017-new.webp',
                          'realms/void-crossing-end.webp','realms/ember-ridge-nether.webp'):
                 require(probe('/athumbnail/'+name)==(site/name).read_bytes(), 'Asset check failed ' + name)

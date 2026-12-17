@@ -43,14 +43,8 @@ function icon(g,id,x,y,w,enchanted){
   }
   return;
  }
- g.save();g.translate(x+w/2,y);g.scale(w,w);
- const paint=(img,a,b,c,d,e,f,tint)=>{
-  g.save();g.transform(a,b,c,d,e,f);g.drawImage(img,0,0,1,1);g.fillStyle=tint;g.fillRect(0,0,1,1);g.restore();
- };
- paint(tile[0].image,.5,.23,0,.56,-.5,.21,'#03071530');
- paint(tile[0].image,.5,-.23,0,.56,0,.44,'#03071765');
- paint(tile[1].image,.5,.22,-.5,.22,0,0,'#ffffff19');
- g.restore();
+ const image=C.inventoryIcons.icon('block/'+id);
+ if(image)g.drawImage(image,x,y,w,w);
 }
 C.gameBlockIcon=icon;
 function bag(d,bar,word){

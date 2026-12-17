@@ -354,6 +354,7 @@ C.plantModel=key=>{
  return /^(?:poppy|dandelion|golden_dandelion|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower|cactus_flower|\w+_eyeblossom|bush|dead_bush|firefly_bush|short_grass|(?:short|tall)_dry_grass|fern|(?:brown|red)_mushroom|\w+_sapling|(?:sunflower|tall_grass|rose_bush|peony|lilac|large_fern|pitcher_plant)_(?:top|bottom)|(?:wheat|beetroots|carrots|potatoes|sweet_berry_bush)_stage\d)$/.test(name)?1:0;
 };
 const tints={pink_petals_stem:'#91bd59',wildflowers_stem:'#91bd59',short_grass:'#91bd59',tall_grass_top:'#91bd59',tall_grass_bottom:'#91bd59',fern:'#83b956',large_fern_top:'#83b956',large_fern_bottom:'#83b956',lily_pad:'#57913d',grass_block_top:'#91bd59',grass_block_side_overlay:'#91bd59',oak_leaves:'#80b448',spruce_leaves:'#66966b',birch_leaves:'#96bb68',dark_oak_leaves:'#73a33f',jungle_leaves:'#5fb240',mangrove_leaves:'#92b745',vine:'#7aa941',water_still:'#508ceb',water_flow:'#508ceb'};
+C.blockTint=name=>tints[name];
 const has=name=>!!C.texSrc('block/'+name);
 function faces(id){
  const name=id.startsWith('mc:')?id.slice(3):names[id]||id;

@@ -146,7 +146,7 @@ C.byLabel['resource-icon']={id:'resource-icon',name:'物品图标',type:'resourc
 C.resourcePattern=/^(?:item|block)\/[a-z0-9_][a-z0-9_/-]{0,118}$/;
 C.resourceIcon=key=>{
  if(key==='item/shield'){
-  const t=C.shieldTexture({shield:'vanilla'});if(!t)return null;
+  const t=C.shieldTexture({shieldPattern:'vanilla'});if(!t)return null;
   const k=t.width/64,face=C.canvas(12*k,22*k);
   face.getContext('2d').drawImage(t.image,k,k,12*k,22*k,0,0,face.width,face.height);
   return face;

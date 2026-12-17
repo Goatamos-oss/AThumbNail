@@ -519,6 +519,14 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  }),
  'pick-skin':k=>A.pickPlayerSkin(A.currentPlayer(),{skin:k,player:'',slim:C.skinSlim(k),outer:true},C.skinStyles.find(d=>d.id===k)?.name),
  'active-hand':side=>{A.hand=side;A.inspector();updateOutline(null);fold('properties')},
+ 'swap-hands':()=>{
+  const actor=A.currentPlayer(),stage=A.space;
+  if(!actor||(stage?stage.staging.ids().length>1||stage.staging.team():A.many()||A.selected().obj!==actor)){
+   A.toast('请先选中一位玩家');return;
+  }
+  if(actor.left==='none'&&actor.right==='none'){A.toast('双手都是空的');return}
+  A.editPlayer(actor,a=>{C.swapHands(a);A.followSwappedHand(a)});
+ },
  'item-volume':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,true)),
  'item-vanilla':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,false)),
  'reset-hand':side=>A.editPlayer(A.currentPlayer(),a=>{
@@ -970,6 +978,9 @@ document.addEventListener('keydown',e=>{
  if(A.directPose?.busy2D()){e.preventDefault();return}
  if(A.maskKeys(key,cmd)){e.preventDefault();return}
  if(drag)return;
+ if(key==='x'&&!cmd&&!e.altKey&&!e.shiftKey&&!original&&!mini&&!clean&&A.selected().kind==='actor'&&!A.many()){
+  e.preventDefault();if(!e.repeat)dispatch('swap-hands');return;
+ }
  if(!cmd&&!e.altKey&&!e.repeat&&key==='g'&&A.canvasStand.available()){e.preventDefault();dispatch('canvas-stand');return}
  if(A.canvasStand.active()&&!cmd&&!e.altKey){
   if(key==='escape'){e.preventDefault();dispatch('canvas-select');return}

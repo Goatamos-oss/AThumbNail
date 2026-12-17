@@ -24,7 +24,7 @@ function studio(){
    Object.assign(initial,{yaw,pitch,facing:'fixed',roll:0,rotation:0,lensShift:0});
   }
  }
- let draft=structuredClone(initial),pending=null,saved=[],applying=false;
+ let draft=structuredClone(initial),swapped=false,pending=null,saved=[],applying=false;
  const beforeCamera=camera(draft);
  const ui={joint:Object.hasOwn(C.joints,A.joint)?A.joint:'ra',axis:0,move:false,zoom:1,pan:[0,0],view:camera(draft),gear:true,guides:true,floor:true,skeleton:true};
  if(!scene&&!army&&C.placedStand(A.s.background,target)){
@@ -64,7 +64,7 @@ function studio(){
    </div>
    <div class="atelier-section">
     <div class="atelier-actions">${tool('mirror','左右镜像','mirror')}${tool('plant','站稳','feet')}</div>
-    <div class="atelier-actions">${tool('reset','还原初始动作','undo')}</div>
+    <div class="atelier-actions">${army?'':tool('swap','换手','swap')}${tool('reset','还原初始动作','undo')}</div>
     ${army?A.note('套用到整队，保留每位队员的朝向。'):tick('adopt',point?'同时调整人物朝向，保持机位':'同时应用当前视角',false)}
    </div>
    <div class="atelier-section">
@@ -80,7 +80,7 @@ function studio(){
  const error=err=>{msg.textContent=err.message||'无法绘制人物，请尝试还原动作';msg.className='error'};
  const surface=C.poseViewport.create(canvas,ui,source,onViewport,error);
  let previousPreset='';
- const record=()=>({draft:structuredClone(draft),preset:field.value});
+ const record=()=>({draft:structuredClone(draft),swapped,preset:field.value});
  const begin=()=>{pending??=record()};
  function finish(cancel=false){
   const item=pending;pending=null;if(!item)return;
@@ -90,7 +90,7 @@ function studio(){
   }
  }
  function restore(r){
-  draft=r.draft;field.value=previousPreset=r.preset;surface.render();sync();
+  draft=r.draft;swapped=r.swapped;field.value=previousPreset=r.preset;surface.render();sync();
  }
  function edit(fn){
   begin();fn();finish();surface.render();sync();
@@ -126,6 +126,7 @@ function studio(){
    r.parentElement.classList.toggle('is-axis',ui.axis===i);
   }
   action('undo').disabled=!undo.length;action('redo').disabled=!redo.length;
+  if(!army)action('swap').disabled=draft.left==='none'&&draft.right==='none';
   action('mirror').setAttribute('aria-pressed',!!draft.mirror);
   root.querySelectorAll('[data-joint]').forEach(b=>{
    b.setAttribute('aria-pressed',ui.joint===b.dataset.joint);
@@ -171,19 +172,27 @@ function studio(){
   }catch(err){error(err)}
   finally{applying=false}
  }
+ // Equipment changes belong only to this player. Saved and shared poses
+ // still contain just the pose and its grip parameters.
+ function commitSwap(){
+  if(!swapped)return;
+  target.left=draft.left;target.right=draft.right;
+  target.hands=structuredClone(draft.hands);
+  A.followSwappedHand(target);
+ }
  function apply(){
   if(surface.active())return;
   try{
    const adopt=!!$('rig-adopt')?.checked,payload=C.capturePose(adopt?source():draft,'动作');
    if(scene){
     if(scene!==A.space||scene.loading||!scene.draft.actors.includes(target))return;
-    C.applyPose(target,payload,{camera:adopt&&!point});
+    C.applyPose(target,payload,{camera:adopt&&!point});commitSwap();
     if(point&&adopt)point.heading=C.stageHeading(scene.frame.cam,payload.view.yaw);
     A.close();scene.staging.update();scene.history.flush();
     return;
    }
    A.change(()=>{
-    C.applyPose(target,payload,{camera:adopt,army});
+    C.applyPose(target,payload,{camera:adopt,army});commitSwap();
     if(!army){A.selectObject(target.id);A.tab='pose';A.joint=ui.joint}
     else A.armyTab='pose';
    });
@@ -213,17 +222,21 @@ function studio(){
    if(key==='straight'){
     if(ui.move)draft.offsets={};else draft.angles[ui.joint]=[0,0,0];
    }
+   if(key==='swap'&&!army){
+    C.swapHands(draft);swapped=!swapped;
+    ui.gear=$('rig-gear').checked=true;
+   }
    if(key==='mirror'){
     C.mirrorActor(draft);ui.view.yaw=C.turn(-ui.view.yaw);ui.view.lensShift=-ui.view.lensShift;ui.view.roll=-ui.view.roll;
    }
    if(key==='plant')C.plantFeet(draft);
-   if(key==='reset'){draft=structuredClone(initial);field.value=previousPreset='';ui.view={...beforeCamera}}
+   if(key==='reset'){swapped=false;draft=structuredClone(initial);field.value=previousPreset='';ui.view={...beforeCamera}}
   });
  }
  field.addEventListener('change',()=>{
   const key=field.value;
   begin();pending.preset=previousPreset;previousPreset=key;
-  if(!key)draft=structuredClone(initial);
+  if(!key){swapped=false;draft=structuredClone(initial)}
   else if(key.startsWith('saved-')){
    const item=saved.find(v=>v.id===key.slice(6));if(item)C.applyPose(draft,item.data,{camera:true});
   }else{

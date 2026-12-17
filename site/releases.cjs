@@ -3,6 +3,21 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.10':{
+  date:'2026-12-18',title:["立体方块与一键换手","3D blocks and hand swapping"],
+  items:[
+   ["打开配方书，一键摆好材料和成品。也可以自己搭配。","Pick a recipe to fill the crafting grid and output, or make your own.","glint","工作台配方书","Recipe book"],
+   ["工作台、箱子和快捷栏都能看清台阶、楼梯和栅栏的形状。","Slabs, stairs and fences keep their shapes in crafting grids, chests and hotbars.","sun","立体方块","3D blocks"],
+   ["在 2D 或 3D 里选中玩家，按 X 交换左右手物品。","Select a player in 2D or 3D and press X to swap held items.","helm","一键换手","Swap hands"]
+  ],
+  details:[
+   ["只想展示配方时，可以隐藏背包和配方书按钮。填满九宫格会保留手动设置的成品。","Hide the inventory and recipe button for a tighter crop. Filling the grid preserves a custom result."],
+   ["选中剑、盾或钻石，勾选「立体」给单件物品加上厚度。","Select a sword, shield or diamond and enable 3D to give it depth."],
+   ["修复物品图标重叠、盾牌变宽和数量位置偏移。","Fixed overlapping icons, stretched shields and misaligned item counts."],
+   ["换手时保留物品的握姿、大小和附魔。动作编排里也能预览，按 Ctrl+Z 撤销。","Grip, size and glint move with each item. Preview swaps in the pose editor and undo with Ctrl+Z."],
+   ["修复拖动时间滑块中途停顿后，一次撤销只能退回一小段的问题。","Undo now reverts a whole time slider drag, even if you paused before releasing it."]
+  ]
+ },
  '0.6.9':{
   date:'2026-12-17',title:["3D 角色换装","3D player outfits"],
   items:[

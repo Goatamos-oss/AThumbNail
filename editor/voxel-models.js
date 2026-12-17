@@ -31,11 +31,12 @@ function variants(state,properties){
 }
 function definition(models,id){
  const tex=Object.create(null);
- let items,found=false;
+ let items,gui,found=false;
  for(let i=0;id&&i<12;i++){
   const part=rule(models,keyOf(id));
   if(!part)break;
   items??=part.elements;
+  gui??=part.display?.gui;
   for(const [key,val] of Object.entries(part.textures||{}))tex[key]??=val;
   found=true;id=part.parent;
  }
@@ -51,7 +52,7 @@ function definition(models,id){
   const key=keyOf(typeof k==='string'?k:'');
   return key&&/^[a-z0-9_]+$/.test(key)?key:null;
  }
- return {items,texture};
+ return {items,texture,gui};
 }
 const turn=(axis,x,y)=>{
  const rotate=m=>Math.sign(axis)*m[Math.abs(axis)-1];
@@ -118,6 +119,62 @@ function compile(el,variant,texture){
  }
  return {box,sides,matrix};
 }
+// Inventory variants use the unpowered / closed state. Waxed copper
+// keeps its own ingredient ID even when both blocks share a mesh.
+const inventoryNames={
+ snow:'snow_height2',beehive:'beehive_empty',bee_nest:'bee_nest_empty',respawn_anchor:'respawn_anchor_0',
+ scaffolding:'scaffolding_stable',dried_ghast:'dried_ghast_hydration_0',sculk_sensor:'sculk_sensor_inactive',
+ calibrated_sculk_sensor:'calibrated_sculk_sensor_inactive'
+};
+C.inventoryModel=(rules,name)=>{
+ if(!rules?.states.has(name))return null;
+ name=name.replace(/^waxed_/,'');
+ const copper=/^(?:(exposed|weathered|oxidized)_)?copper_chest$/.exec(name);
+ if(copper||['chest','trapped_chest','ender_chest'].includes(name)){
+  const parts=C.entityPieces(rules,copper?'chest':name,{type:'single',facing:'north'},compile);
+  if(!parts?.every(Boolean))return null;
+  if(copper)for(const p of parts)for(const f of p.sides)if(f)f.name='entity/chest/copper'+(copper[1]?'_'+copper[1]:'');
+  return {parts};
+ }
+ if(name.endsWith('_bed')){
+  // In 1.21 the skin is a single entity atlas. Later clients supply
+  // separate head and foot models with a one-block offset.
+  const parts=[];let gui;
+  for(const part of ['head','foot']){
+   const model=definition(rules.models,name+'_'+part);
+   const boxes=model?model.items.map(e=>compile(e,{},model.texture)):C.entityPieces(rules,name,{part,facing:'north'},compile);
+   if(!boxes?.every(Boolean))return null;
+   gui??=model?.gui;
+   for(const p of boxes)parts.push({...p,offset:[0,0,part==='head'?0:1]});
+  }
+  return {parts,gui:gui||{rotation:[30,340,0],translation:[2,3,0],scale:[.5325,.5325,.5325]}};
+ }
+ const id=rules.models.has(name+'_inventory')?name+'_inventory':
+  name.endsWith('_trapdoor')?name+'_bottom':inventoryNames[name]||name;
+ const model=definition(rules.models,id);
+ if(!model?.items.length||model.items.length>72)return null;
+ const hasBody=model.items.some(el=>el.to.every((n,i)=>n>el.from[i]));
+ if(!hasBody)return null; // Sprites like poppies have no solid part.
+ const parts=[];
+ for(const el of model.items){
+  const part=compile(el,{},model.texture);
+  if(!part)return null;
+  if(el.rotation?.angle){
+   const k='xyz'.indexOf(el.rotation.axis);
+   if(k<0)return null;
+   const a=el.rotation.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+   const i=(k+1)%3,j=(k+2)%3,gain=el.rotation.rescale?1/Math.abs(c):1;
+   const pivot=el.rotation.origin.map(n=>n/16-.5);
+   part.turn=(p,direction=false)=>{
+    const origin=direction?[0,0,0]:pivot,x=p[i]-origin[i],y=p[j]-origin[j];
+    p[i]=origin[i]+(x*c-y*s)*(direction?1:gain);
+    p[j]=origin[j]+(x*s+y*c)*(direction?1:gain);
+   };
+  }
+  parts.push(part);
+ }
+ return {parts,gui:model.gui};
+};
 // Keep a short, deterministic state descriptor only for models where
 // connections, the axis, the front face, or partial geometry matter.
 // Large fields of earth and grass keep their original fast palette IDs.

@@ -24,6 +24,8 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  const original=await tune(),cam=await p.evaluate(()=>JSON.stringify(A.space.opt));
  const box=await p.locator('#day-minute').boundingBox();
  await p.mouse.move(box.x+box.width*.2,box.y+8);await p.mouse.down();
+ // Holding the thumb longer than the history debounce is still one edit.
+ await p.waitForTimeout(350);
  await p.mouse.move(box.x+box.width*.87,box.y+8,{steps:7});await p.mouse.up();
  await idle();
  const moved=await tune();

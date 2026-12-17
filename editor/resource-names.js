@@ -16,6 +16,8 @@ test_block_log:测试方块·记录 white:白色 orange:橙色 magenta:品红色
 light_gray:淡灰色 cyan:青色 purple:紫色 blue:蓝色 brown:棕色 green:绿色 red:红色 black:黑色
 oak:橡木 spruce:云杉 birch:白桦 jungle:丛林 acacia:金合欢 dark_oak:深色橡木 mangrove:红树 cherry:樱花 pale_oak:苍白橡木 poplar_planks:杨木板
 poplar:杨木 bamboo:竹 crimson:绯红 warped:诡异
+stairs:楼梯 wall:墙 pressure_plate:压力板 heavy_weighted_pressure_plate:重质测重压力板 light_weighted_pressure_plate:轻质测重压力板 wall_sign:墙上的告示牌 wood:木 hyphae:菌核 magma_block:岩浆块
+oak_wood:橡木 dark_oak_wood:深色橡木 pale_oak_wood:苍白橡木 stone_brick:石砖 deepslate_tile:深板岩瓦 petrified_oak_slab:石化橡木台阶
 log:原木 oak_log:橡木原木 door:门 trapdoor:活板门 button:按钮 fence:栅栏 fence_gate:栅栏门 leaves:树叶 stripped:去皮 planks:木板
 oak_planks:橡木板 dark_oak_planks:深色橡木板 pale_oak_planks:苍白橡木板 bamboo_planks:竹板 bamboo_mosaic:竹马赛克 bamboo_block:竹块
 bamboo_stalk:竹茎 bamboo_stage0:竹笋 sapling:树苗 shelf:置物架 mosaic:马赛克 slab:台阶 sign:告示牌 hanging_sign:悬挂式告示牌
@@ -30,12 +32,12 @@ end_stone_bricks:末地石砖 end:末地 end_rod:末地烛 end_portal_frame:末�
 nether_portal:下界传送门 purpur:紫珀 pillar:柱
 coal:煤炭 charcoal:木炭 coal_ore:煤矿石 coal_block:煤炭块 gold:金 iron:铁 netherite:下界合金 wooden:木制 golden:金 diamond:钻石
 emerald:绿宝石 lapis:青金石 redstone:红石 copper:铜 amethyst:紫水晶 raw:粗 ore:矿石 nugget:粒 ingot:锭 scrap:碎片 block:块
-exposed:斑驳的 weathered:锈蚀的 oxidized:氧化的 cut:切制 grate:格栅 bulb:灯 lightning_rod:避雷针 chain:链 bars:栏杆 bud:芽
+waxed:涂蜡 exposed:斑驳的 weathered:锈蚀的 oxidized:氧化的 cut:切制 grate:格栅 bulb:灯 lightning_rod:避雷针 chain:链 bars:栏杆 bud:芽
 budding_amethyst:紫水晶母岩 amethyst_cluster:紫水晶簇 resin:树脂 resin_clump:树脂团 cinnabar:朱砂 sulfur:硫磺 potent_sulfur:强效硫磺
 sulfur_spike:硫磺锥
 suspicious:可疑的 gravel:沙砾 cushion:坐垫 glass:玻璃 pane:板 stained_glass:染色玻璃 tinted_glass:遮光玻璃 glazed_terracotta:带釉陶瓦
 terracotta:陶瓦 concrete:混凝土 concrete_powder:混凝土粉末 wool:羊毛 carpet:地毯
-bed:床 straw_bed:草垫 chest:箱子 ladder:梯子 barrel:木桶 shulker_box:潜影盒 bookshelf:书架 crafter:合成器 crafting_table:工作台
+bed:床 straw_bed:草垫 chest:箱子 trapped_chest:陷阱箱 ender_chest:末影箱 ladder:梯子 barrel:木桶 shulker_box:潜影盒 bookshelf:书架 crafter:合成器 crafting_table:工作台
 smithing_table:锻造台 cartography_table:制图台 fletching_table:制箭台 loom:织布机 enchanting_table:附魔台 lectern:讲台 stonecutter:切石机
 saw:锯片 brewing_stand:酿造台 furnace:熔炉 blast_furnace:高炉 smoker:烟熏炉 anvil:铁砧 chipped_anvil:开裂的铁砧 damaged_anvil:损坏的铁砧
 grindstone:砂轮 composter:堆肥桶 cauldron:炼药锅 jukebox:唱片机 bell:钟 note_block:音符盒 scaffolding:脚手架 flower_pot:花盆 potted:盆栽

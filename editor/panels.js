@@ -146,6 +146,15 @@ A.groupTiles=groupTiles;A.poses=poses;A.gearOptions=gearOptions;
 
 
 A.currentPlayer=()=>A.space?A.space.draft.actors.find(a=>a.id===A.space.staging?.id()):A.actor();
+A.followSwappedHand=a=>{
+ if(A.space){A.space.staging.followHand();return}
+ const side=A.hand==='right'?'left':'right';
+ if(a[side]!=='none')A.hand=side;
+};
+A.swapButton=(a,stage=false)=>{
+ const empty=a.left==='none'&&a.right==='none';
+ return `<button type="button" data-action="swap-hands" class="swap-hands${stage?'':' flat'}" aria-label="交换左右手物品" aria-keyshortcuts="X" title="${empty?'双手都是空的':'交换左右手物品 (X)'}" ${empty?'disabled':''}>${icon('swap')}换手</button>`;
+};
 A.activeTrimPart=()=>A.space?(A.space.trimPart||'all'):A.trimPart;
 A.editPlayer=(actor,edit,keep=true)=>{
  if(!actor||actor!==A.currentPlayer())return false;
@@ -182,7 +191,7 @@ A.playerPanel=(a,tab,stage=null)=>{
   if(stage)html+=armorControls(a,true,stage);
  }else if(tab==='gear'){
   html=wardrobe;
-  if(!stage)html+=section('手持物品',btn('import-item','导入 PNG','plus','','flat'))+A.modelButton(a)+
+  if(!stage)html+=section('手持物品',A.swapButton(a)+btn('import-item','导入 PNG','plus','','flat'))+A.modelButton(a)+
    A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'))+
    line(btn('actor-tab','调整盔甲纹饰','box','trim'));
   else html+=section('盔甲与服装');
@@ -633,7 +642,7 @@ A.objectPanel=()=>{
   if(editable==='game-ui'){
    html+=btn('edit-gui',d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
    if(d.gui.slots.length)prop+=note('双击画布里的界面，可以点选格子放入物品。')+
-    (d.id==='gui-hotbar'?slide('选中槽位','o.gui.progress',1,9):textField('界面标题','o.gui.title',48)+toggle('显示下方背包','o.gui.bag'));
+    (d.id==='gui-hotbar'?slide('选中槽位','o.gui.progress',1,9):textField('界面标题','o.gui.title',48)+toggle('显示下方背包','o.gui.bag')+(d.id==='gui-craft'?toggle('显示配方书按钮','o.gui.recipeButton'):''));
    else if(C.gameUI.specs[d.id].kind==='button'){
     prop+=textField('按钮文字','o.gui.rows.0.text',48)+color('文字颜色','o.gui.rows.0.ink')+
      textField('强调文字','o.gui.rows.0.em',48)+color('强调颜色','o.gui.rows.0.accent')+

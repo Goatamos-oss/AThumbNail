@@ -51,7 +51,7 @@ function shortcuts(d){
  add('角色','自由移动肢体','move',actorHelp+(hasPlayer?' → 自由移动 · G':''),'脱离肢体 分离 手臂分开 手脚 arm 手臂位置 拉开 平移 移动关节 pose offset limb',pose(true));
  add('编辑','构图辅助','grid',d?'辅助线 · 安全区 · 时长占位':'三分线 · 吸附 · 安全区','对齐 磁吸 辅助线 网格 缩略图 视频时长 黄金分割 参考线 guide composition snap 安全框 居中','composition-guide');
  if(!d)add('编辑','多屏构图','split','添加、等分或合并分隔线','PVP 双人 左右 分屏 对比 对决 分割线 隔断 split duel','canvas-split');
- if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 合成 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
+ if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 配方书 自动匹配成品 自定义合成 合成表 recipe crafting 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
  add('工程','工程设置','tune','调整画幅、构图和导出分辨率','画布 尺寸 画幅 比例 横屏 竖屏 横版 竖版 裁剪 裁切 16:9 4:3 1:1 3:4 9:16 ratio','project-settings');
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
  else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
@@ -134,6 +134,7 @@ function shortcuts(d){
   target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
  };
  const stageTool=key=>()=>d?A.focusSpaceTool(key):A.openSpace('stage','',key);
+ add('角色','交换左右手物品','swap','选中一位玩家 · X','快速换手 互换 切换左右手 主手 副手 手持物品 交换武器 huanshou swap hands','swap-hands');
  add('角色','受击变红','heart','玩家 → 受击帧与强度','受伤 掉血 红闪 红色 伤害 变色 hurt damage hit hong shouji',reveal('hurt','hurt'));
  add('角色','死亡倒地','move','玩家 → 选择方向、播放或定格','死亡动画 死亡姿势 倒下 横躺 倒地帧 躺下 death fall siwang',reveal('dying','death'));
  add('素材','原版粒子','sun','监守者音波 · 图腾 · 选帧与轨迹','粒子效果 粒子动画 游戏粒子 发射器 选择帧 动画帧 轨迹 跟随 particles particle lizi',d?shelf('particle'):()=>{A.run('step','elements');A.run('element-mode','particle')});

@@ -19,7 +19,8 @@ if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $release.window
     (Get-FileHash -LiteralPath (Join-Path $root 'dist/release.json')).Hash -ne
     (Get-FileHash -LiteralPath (Join-Path $site 'release.json')).Hash) { throw 'Unexpected desktop download or manifest' }
 $parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.png','release.json',
-    'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','guide/wardrobe.png','art/outfit-skin.webp','art/outfit-gear.webp','art/outfit-trim.webp','art/valley.webp','art/wordmark.svg','scenes.js',
+    'guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','guide/wardrobe.png','art/outfit-skin.webp','art/outfit-gear.webp','art/outfit-trim.webp',
+    'guide/inventory.png','guide/hands.png','art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp','art/valley.webp','art/wordmark.svg','scenes.js',
     'playground.js',"downloads/$exe","downloads/$exe.sha256")
 foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T034','MP011','DO005','DO017')) { $parts += "duels/$id.webp" }
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'

@@ -48,9 +48,9 @@ function layer(src,fx=false){
  }
  if(!fx&&src.aspect!=null)d.aspect=src.aspect;
  if(!fx&&C.byLabel[src.id]?.type==='game-ui'){
-  const u=d.gui=pick(src.gui,'title caption header align size barWidth shadow bag gap progress fuel error rename cost');
+  const u=d.gui=pick(src.gui,'title caption header align size barWidth shadow bag recipeButton gap progress fuel error rename cost');
   u.rows=src.gui.rows.map(r=>pick(r,'text em accent state ink half lock slider value'));
-  u.slots=src.gui.slots.map(q=>pick(q,'resource count glint'));
+  u.slots=src.gui.slots.map(q=>pick(q,'resource count glint solid'));
  }
  if(d.mobBones)check(Object.hasOwn(C.mobs,d.id)&&C.validMobBones(d.mobBones));
  if(src.mask&&!fx)d.mask=mask(src.mask);

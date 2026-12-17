@@ -26,6 +26,20 @@ window.VanillaIndex={
     "end": 35680217,
     "hash": "efbb0ff8e785bc234722b25078ee07412bfa98ea1c17490761f79c7bc4817893"
    }
+  ],
+  "recipes": [
+   {
+    "start": 14999352,
+    "end": 15360969,
+    "count": 1585,
+    "hash": "3c1c1543bf0ae04102652136256eeb297422ed6d5b7375ac4005b28bb1c4ebaf"
+   },
+   {
+    "start": 17961097,
+    "end": 18000858,
+    "count": 224,
+    "hash": "de8c966dac88eb6ab54d5fb991f0dd0478762d21f4b654000886beb0e496d7a3"
+   }
   ]
  },
  "26.3": {
@@ -54,6 +68,20 @@ window.VanillaIndex={
     "end": 37685784,
     "hash": "0859e7fea9922d24e2be74a53f6b2b98c61b5bd6849d66fb21c0426fd62a83b9"
    }
+  ],
+  "recipes": [
+   {
+    "start": 15754283,
+    "end": 16236983,
+    "count": 2042,
+    "hash": "b764ef74ecc1085fa1f428b63e4c5065a9e70b3167176402b3b5aa122707c400"
+   },
+   {
+    "start": 19302779,
+    "end": 19345046,
+    "count": 236,
+    "hash": "51d882ff030a69fe53cd5535125e3709b043ea121574a3d83bfcf362e2f0701b"
+   }
   ]
  },
  "1.21.11": {
@@ -81,6 +109,20 @@ window.VanillaIndex={
     "count": 2021,
     "end": 28489062,
     "hash": "b7ddcfb6d7ed2725280cb24f0ec045621b756522db4d9b7e25c02b0fb4e9162e"
+   }
+  ],
+  "recipes": [
+   {
+    "start": 12057122,
+    "end": 12405101,
+    "count": 1470,
+    "hash": "1b6c2b8091d48466798b97f1f47c3778ff45342e64def36ad99689e180c400c2"
+   },
+   {
+    "start": 14942202,
+    "end": 14976392,
+    "count": 198,
+    "hash": "c974166a52281febca2cd5f5901821e99df91f1eb4a9bbf1c120d634b20060c4"
    }
   ]
  }

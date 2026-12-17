@@ -60,7 +60,7 @@ window.VanillaLabels={
  "block/crafting_table": "工作台",
  "block/furnace": "熔炉",
  "block/cherry_leaves": "樱花树叶",
- "block/tnt": "炸药方块",
+ "block/tnt": "TNT 炸药方块",
  "block/lapis_block": "青金石块",
  "block/diamond_block": "钻石块",
  "block/iron_block": "铁块",

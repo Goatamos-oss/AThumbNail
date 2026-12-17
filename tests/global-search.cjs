@@ -13,7 +13,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  for(const [q,n] of [
   ['myl','末影龙'],['监守者','监守者'],['wadr en','监守者'],['yinbo','音波攻击'],['sonci boom','音波攻击'],
   ['minecraft:sonic_boom','音波攻击'],['minecraft:oak_log','橡木原木'],['jian shou zhe','监守者'],['ybgj','音波攻击'],
-  ['T031','双人守擂'],['死亡动画','死亡倒地'],['受击','受击变红'],['mdoel','导入模组模型']
+  ['炸药方块','TNT 炸药方块'],['minecraft:tnt','TNT 炸药方块'],['T031','双人守擂'],['死亡动画','死亡倒地'],['受击','受击变红'],['mdoel','导入模组模型']
  ])assert.equal(await fill(q),n,q);
  await fill('监守者');
  assert.equal(await p.locator('[data-result-id=mob-ender-dragon]').count(),0);

@@ -113,6 +113,7 @@
  const archive=$('history');
  function showArchive(hash){
   const entry=document.getElementById(hash.slice(1));
+  if(entry?.id==='update-details'){entry.open=true;return entry}
   if(!entry||!(entry===archive||entry.matches('#history details')))return;
   archive.open=true;
   if(entry!==archive)entry.open=true;
@@ -229,9 +230,18 @@
   $('full').showModal();
  }
  $('zoom').onclick=()=>enlarge(frame.src,frame.alt);
- $('showWardrobe').onclick=()=>enlarge('guide/wardrobe.png',tr('3D 布景 · 皮肤、装备与纹饰','3D Stage · Skins, gear and armor trims'));
  const proofOptions=all('[data-proof]'),proofImage=$('proofImage');
- const describeProof=()=>{proofImage.alt='Alex · '+proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').textContent.trim()};
+ const selectedProof=()=>proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.proof;
+ const describeProof=()=>{
+  proofImage.alt={
+   right:tr('Alex 右手持剑，左手举盾','Alex holds a sword in her right hand and a shield in her left.'),
+   left:tr('Alex 左手持剑，右手举盾','Alex holds a sword in her left hand and a shield in her right.'),
+   slots:tr('工作台中的 TNT 配方与方块模型','TNT recipe and block models on the crafting table.')
+  }[selectedProof()];
+ };
+ $('showControls').onclick=()=>selectedProof()==='slots'
+  ?enlarge('guide/inventory.png',tr('工作台 · 配方书与物品栏','Crafting table · Recipe book and inventory'))
+  :enlarge('guide/hands.png',tr('3D 布景 · 换手','3D Stage · Swap hands'));
  describeProof();document.addEventListener('ath-language',describeProof);
  for(const button of proofOptions)button.onclick=()=>{
   for(const b of proofOptions)b.setAttribute('aria-pressed',String(button===b));

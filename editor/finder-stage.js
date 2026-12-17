@@ -363,6 +363,10 @@ C.setupStaging=(d,restore,opts)=>{
   }
   if(cmd)return false;
   if(mode==='pose'&&pose.key(e))return true;
+  if(key==='x'&&!e.shiftKey&&selection.length<=1&&A.currentPlayer()){
+   if(!e.repeat)A.run('swap-hands');
+   return handled();
+  }
   if(key==='escape'&&mode!=='select'){setTool('select');return handled()}
   if(key==='escape'&&selection.length>1){changeSelection('');return handled()}
   if(['v','g','p','n'].includes(key)){
@@ -834,7 +838,7 @@ C.setupStaging=(d,restore,opts)=>{
    const key=a[side],h=a.hands[side],name=side==='right'?'右手':'左手';
    const title=key==='none'?'空手':key==='item/mace'&&h.amethyst3d?'紫晶重锤':h.cuboids?'立体模型':key.startsWith('file-')?'本地物品':C.propNames[key]||C.resourceName(key);
    return `<button data-action="hand" data-val="${side}" title="更换${name}物品 · ${esc(title)}"><small>${name}</small><span class="cut">${esc(title)}</span>${A.icon('next')}</button>`;
-  }).join('');
+  }).join(A.swapButton(a,true));
   return '<div class="stage-hands">'+hands+'</div>';
  }
  const expanded=new Set();
@@ -991,6 +995,17 @@ C.setupStaging=(d,restore,opts)=>{
   busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy(),close(){A.cancelPlayer?.();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
+  followHand(){
+   // keepDesk captures open sections synchronously before rebuilding the
+   // inspector. Follow the held item there as well as in the stored folds.
+   const left=$('lens').querySelector('[data-section="hand-left"]');
+   const right=$('lens').querySelector('[data-section="hand-right"]');
+   if(!!left?.open===!!right?.open)return;
+   const next=left?.open?'hand-right':'hand-left';
+   expanded.delete(left?.open?'hand-left':'hand-right');
+   expanded.add(next);
+   for(const el of [left,right])if(el)el.open=el.dataset.section===next;
+  },
   addCharacter(a){if(!canEdit()||teams.active())return false;return create(a)},
   stopTransform(){if(mode==='place'&&stand())mode='select';last=''},
   addLayer:layer=>create(layer),addPlayer:add,

@@ -49,9 +49,12 @@ async function getBytes(url,max,segment){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),segment?32000:10000);
  try{
   const headers=segment?{Range:'bytes='+segment.start+'-'+(segment.end-1)}:{};
-  const r=await fetch(url,{headers,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
+  // WebView2's HTTP cache may replay an earlier full response to a
+  // different Range request. Verified segments already have a local cache.
+  const r=await fetch(url,{headers,cache:segment?'no-store':'default',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:ctrl.signal});
   check((r.status===200||r.status===206)&&r.body,'下载服务暂不可用');
-  const whole=segment&&r.status===200;
+  const whole=segment&&r.status===200&&Number(r.headers.get('content-length'))!==max;
+  if(whole&&segment.fallback)return await segment.fallback(r,segment);
   // Never fetch several whole archives on a server ignoring Range.
   if(whole&&segment.optional){await r.body.cancel();throw Error('无法分段读取资源')}
   const limit=whole?segment.size:max;
@@ -77,7 +80,7 @@ async function verified(hash,fetcher){
  if(await hashOK(b,hash))return b;
  for(let i=0;i<2;i++){
   try{
-   b=await fetcher();
+   b=await fetcher(i);
    check(await hashOK(b,hash),'资源校验没有通过');
    await store(hash,b);return b;
   }catch(e){if(i||e.name==='AbortError'||navigator.onLine===false)throw e}
@@ -202,13 +205,65 @@ vanilla.readyModels=async version=>{
  if(!blockJobs.has(version))return null;
  return Promise.race([blockJobs.get(version),new Promise(r=>setTimeout(()=>r(null),650))]);
 };
+// Recipe data is only requested by the workbench. It is never required
+// to open a project or render a saved image, including offline.
+// Some mirrors ignore Range even after a clean retry. On a user-initiated
+// book lookup share one stream, copy only the two requested slices, and
+// cancel the response as soon as the last slice is complete. Each slice
+// still passes through verified() before any caching or JSON parsing.
+function bookFallback({recipes,size}){
+ let reading;
+ async function copy(response){
+  const reader=response.body.getReader();
+  try{
+   check(Number(response.headers.get('content-length'))<=size,'文件过大');
+   const out=new Map(recipes.map(p=>[p.start,new Uint8Array(p.end-p.start)]));
+   const stop=Math.max(...recipes.map(p=>p.end));
+   let pos=0;
+   while(pos<stop){
+    const {done,value}=await reader.read();
+    check(!done&&pos+value.length<=size,'配方读取不完整');
+    for(const {start,end} of recipes){
+     const from=Math.max(start,pos),to=Math.min(end,pos+value.length);
+     if(from<to)out.get(start).set(value.subarray(from-pos,to-pos),from-start);
+    }
+    pos+=value.length;
+   }
+   return out;
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+ }
+ return async(response,p)=>{
+  if(reading)await response.body.cancel();
+  else reading=copy(response);
+  return (await reading).get(p.start);
+ };
+}
+const bookJobs=new Map();
+vanilla.recipeData=(version,file)=>{
+ if(!file&&bookJobs.has(version))return bookJobs.get(version);
+ const meta=index[version];if(!meta?.recipes)return Promise.reject(Error('找不到当前版本的配方'));
+ const url='https://piston-data.mojang.com/v1/objects/'+meta.object+'/client.jar';
+ const fallback=bookFallback(meta);
+ const task=Promise.all(meta.recipes.map(async p=>{
+  if(file){
+   const bytes=new Uint8Array(await file.slice(p.start,p.end).arrayBuffer());
+   check(await hashOK(bytes,p.hash),'无法校验原版配方');
+   await store(p.hash,bytes);return bytes;
+  }
+  return verified(p.hash,retry=>getBytes(url,p.end-p.start,{...p,optional:true,fallback:retry?fallback:null}));
+ })).catch(error=>{
+  if(bookJobs.get(version)===task)bookJobs.delete(version);
+  throw error;
+ });
+ bookJobs.set(version,task);return task;
+};
 vanilla.importClient=async file=>{
  for(const ver of versions){
   const meta=index[ver];
   if(file.size!==meta.size)continue;
   const bytes=new Uint8Array(await file.slice(meta.start,meta.end).arrayBuffer());
   if(!await hashOK(bytes,meta.hash))continue;
-  unpack(bytes,ver);await Promise.all([store(meta.hash,bytes),vanilla.prepareModels(ver,file)]);return ver;
+  unpack(bytes,ver);await Promise.all([store(meta.hash,bytes),vanilla.prepareModels(ver,file),vanilla.recipeData(ver,file).catch(()=>null)]);return ver;
  }
  throw Error('请选择原版 Java 客户端 26.2、26.3 或 1.21.11 的 JAR 文件。');
 };

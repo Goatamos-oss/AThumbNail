@@ -26,7 +26,7 @@ const aliases={
  [blockGroup]:'方块 材质 贴图 block blocks texture fangkuai'
 };
 const keywords={
- 'gui-craft':'工作台 合成表 合成界面 crafting bench gongzuotai','gui-anvil':'铁砧 重命名 anvil tiezhen',
+ 'gui-craft':'工作台 合成表 合成界面 自定义合成 配方书 自动匹配成品 recipe book crafting bench gongzuotai peifangshu','gui-anvil':'铁砧 重命名 anvil tiezhen',
  'gui-biome':'生物群系 选项 按钮 问号 biome','gui-difficulty':'和平 简单 普通 困难 难度按钮 difficulty nandu',
  'gui-main':'开始界面 标题画面 主菜单 menu','gui-pause':'退出游戏 暂停游戏 返回菜单 esc menu',
  'gui-chest':'箱子 容器 chest','gui-tooltip':'物品 名称 信息 提示 说明 tooltip',

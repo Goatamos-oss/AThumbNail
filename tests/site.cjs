@@ -65,9 +65,18 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
- if(version==='0.6.9'){
-  assert.match(await announce.innerText(),/3D 角色换装/);assert.match(await announce.innerText(),/盔甲纹饰/);
-  assert.equal(await page.locator('#release-0-6-8 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.8');
+ if(version==='0.6.10'){
+  assert.match(await announce.innerText(),/立体方块与一键换手/);assert.match(await announce.innerText(),/按 X/);
+  const fine=announce.locator('#update-details');
+  assert.equal(await announce.locator('.news-items li').count(),3);
+  assert.doesNotMatch(await announce.innerText(),/物品图标重叠/);
+  await fine.locator('summary').click();
+  assert.match(await fine.innerText(),/物品图标重叠/);
+  await page.locator('#lang').click();assert.match(await fine.innerText(),/overlapping icons/);
+  await page.locator('#lang').click();
+  await fine.locator('summary').focus();await page.keyboard.press('Enter');
+  assert.equal(await fine.locator('ul').isVisible(),false);
+  assert.equal(await page.locator('#release-0-6-9 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.9');
  }
  assert.ok((await page.locator('.lead').innerText()).length<35);
  assert.equal(await page.locator('.walkthrough li').count(),3);
@@ -155,7 +164,7 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/Release notes/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Outfit preview/);
+ assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Hands and slots/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
@@ -291,24 +300,35 @@ async function checkWinter(browser,url){
   await phone.reload();assert.equal(await snow.getAttribute('aria-pressed'),'true');
   await phone.locator('#updates').scrollIntoViewIfNeeded();
   await phone.waitForFunction(()=>document.querySelector('.cover').classList.contains('winter-still'));
-  const outfits=new Set();
-  for(const key of ['skin','gear','trim']){
+  const fine=phone.locator('#update-details');
+  if(await fine.count()){
+   assert.equal(await fine.locator('ul').isVisible(),false);
+   await fine.locator('summary').tap();await fine.locator('ul').waitFor();
+   assert.ok(await fine.locator('li').count()>=1);
+   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await fine.locator('summary').tap();assert.equal(await fine.locator('ul').isVisible(),false);
+   await phone.goto(new URL('#update-details',url).href);
+   await fine.locator('ul').waitFor();await fine.locator('summary').tap();
+  }
+  const previews=new Set();
+  for(const key of ['right','left','slots']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
-   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('outfit-'+k+'.webp')},key));
-   const file='art/outfit-'+key+'.webp';
+   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('hands-'+k+'.webp')},key));
+   const file='art/hands-'+key+'.webp';
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
-   outfits.add(sha(data));
+   previews.add(sha(data));
+   const guide=key==='slots'?'guide/inventory.png':'guide/hands.png';
+   for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
+    await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
+    const full=phone.locator('#full img');
+    assert(await full.evaluate(async (el,file)=>{await el.decode();return el.naturalWidth>=1280&&el.src.endsWith(file)},src));
+    await phone.locator('#full .close').tap();
+   }
   }
-  assert.equal(outfits.size,3);
-  for(const [selector,src] of [['#viewProof','art/outfit-trim.webp'],['#showWardrobe','guide/wardrobe.png']]){
-   await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
-   const full=phone.locator('#full img');
-   assert(await full.evaluate(async (el,file)=>{await el.decode();return el.naturalWidth>=1280&&el.src.endsWith(file)},src));
-   await phone.locator('#full .close').tap();
-  }
+  assert.equal(previews.size,3);
   await phone.locator('#dimensions').tap();await phone.locator('#realmReader[open]').waitFor();
   await phone.locator('#realmReader .close').tap();
   await snow.tap();await phone.emulateMedia({reducedMotion:'no-preference'});await phone.reload();

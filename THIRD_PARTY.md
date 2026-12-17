@@ -28,7 +28,7 @@
 
 ## 原版纹理与玩家皮肤
 
-- 默认材质为 Java 版 Vanilla 26.2，可选 26.3、1.21.11。[索引](editor/vanilla-index.js)记录客户端对象 ID、纹理区间和 SHA-256。首次使用时从 `piston-data.mojang.com` 请求所需区间，或从用户选择的对应版本客户端 JAR 读取。程序只解析图像，不执行 JAR。仓库与 Windows 包不附带客户端、整套原版纹理或第三方材质包。
+- 默认材质为 Java 版 Vanilla 26.2，可选 26.3、1.21.11。[索引](editor/vanilla-index.js)记录客户端对象 ID、纹理、方块模型和配方的文件区间及 SHA-256。首次使用时从 `piston-data.mojang.com` 请求所需区间，或从用户选择的对应版本客户端 JAR 读取。程序读取指定的 PNG 与 JSON 数据，不执行 JAR。配方书按需读取对应版本的合成配方和物品标签，并在本机缓存。仓库与 Windows 包不附带客户端、整套原版纹理或第三方材质包。
 - 原版方块、装备、盔甲纹饰、生物、粒子、界面精灵和 9 个默认角色取自上述版本的游戏纹理。Minecraft 名称、标识及图像的使用请参考 [Minecraft 使用准则](https://www.minecraft.net/usage-guidelines) 与 [EULA](https://www.minecraft.net/eula)。
 - [玩家皮肤记录](editor/profiles.js)保存 Java 玩家名、UUID、纹理哈希和手臂模型。启动时按哈希从 `textures.minecraft.net` 获取缺失的皮肤。它们是整理时的外观快照，可能与视频发布时和当前外观不同。相同游戏名也不能证明频道身份。
 - AiroKun 的经典外观与当前外观共用同一个账号 UUID。历史造型参考 [AiroKun 的皮肤页](https://namemc.com/skin/4cf4ff239e28960f)。原版披风按需从游戏资源服务读取，自定义号码披风和导入的 PNG 仅用于出图。

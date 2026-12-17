@@ -281,7 +281,16 @@ A.spaceHistory=(d,capture,restore)=>{
   if(history.length>50)history.shift();
   current=history.length-1;render();
  };
- const schedule=()=>{if(locked||d.loading)return;clearTimeout(timeout);timeout=setTimeout(flush,250)};
+ // A frame can take longer than the debounce on a busy GPU. A pause
+ // while the thumb is still held is part of the same slider gesture.
+ const schedule=()=>{
+  if(locked||d.loading)return;
+  clearTimeout(timeout);
+  timeout=setTimeout(()=>{
+   if(space.querySelector('input[type=range]:active'))schedule();
+   else flush();
+  },250);
+ };
  const eye=()=>JSON.stringify(d.opt);
  let startEye='';
  const reset=()=>{history=[];current=-1;flush();initial=history[0]?.key;startEye=eye()};

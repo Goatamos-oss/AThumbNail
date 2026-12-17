@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+))$/.test(key);
+C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:recipe_book\/button|widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+))$/.test(key);
 const G=C.gameUI={specs:{},buttons:{normal:'普通',highlighted:'悬停',disabled:'禁用'},locks:{none:'无',locked:'锁定',unlocked:'解锁'}};
 const stack=(resource='',count=1,glint=false)=>({resource,count,glint});
 G.stack=stack;
@@ -31,11 +31,11 @@ const inventory=y=>[...grid(9,3,8,y),...grid(9,1,8,y+58)];
 function container(id,name,title,tex,slots,items,opts={}){
  const coords=[...slots,...inventory((opts.height||166)-82)];
  const initial=coords.map((_,i)=>items[i]?stack(...items[i]):stack());
- add(id,name,'container',opts.bag?606:748,{title,slots:initial,...opts.gui,bag:!!opts.bag},
+ add(id,name,'container',opts.width||(opts.bag?606:748),{title,slots:initial,...opts.gui,bag:!!opts.bag},
   {tex,coords,count:slots.length,height:opts.height||166,head:opts.head||'center',...opts.meta});
 }
 container('craft','工作台 · 合成','合成','crafting_table',[...grid(3,3,30,17),[124,35]],
- [...Array(9).fill(['item/diamond']),['block/diamond_block']],{head:'craft'});
+ [...Array(9).fill(['item/diamond']),['block/diamond_block']],{head:'craft',width:528,bag:true,gui:{recipeButton:true}});
 container('anvil','铁砧 · 修复与命名','修复与命名','anvil',[[27,47],[76,47],[134,47]],
  [['item/diamond_pickaxe'],['item/enchanted_book',1,true],['item/diamond_pickaxe',1,true]],
  {head:'anvil',gui:{rename:'钻石镐',cost:'附魔费用: 5 级'}});
@@ -67,6 +67,7 @@ G.check=(d,ok,range,color)=>{
  const number=(v,a,b)=>Number.isInteger(v)&&range(v,a,b);
  ok(f&&u&&typeof u==='object'&&['title','caption','rename','cost'].every(k=>str(u[k]))&&color(u.header),'界面文字无效');
  ok(['left','center','right'].includes(u.align)&&['shadow','bag','error'].every(k=>typeof u[k]==='boolean'),'界面选项无效');
+ ok(u.recipeButton===undefined||d.id==='gui-craft'&&typeof u.recipeButton==='boolean','配方书选项无效');
  ok(number(u.size,50,180)&&number(u.barWidth,64,340)&&number(u.gap,0,18)&&number(u.fuel,0,100)&&number(u.progress,f.kind==='hotbar'?1:0,f.kind==='hotbar'?9:100),'界面数值超限');
  ok(Array.isArray(u.slots)&&u.slots.length===(f.coords?.length||0)&&Array.isArray(u.rows)&&u.rows.length<=12,'界面槽位数量有误');
  if(f.kind==='button')ok(u.rows.length===1);
@@ -75,7 +76,7 @@ G.check=(d,ok,range,color)=>{
   ok(r&&str(r.text)&&str(r.em)&&color(r.ink)&&color(r.accent)&&Object.hasOwn(G.buttons,r.state)&&Object.hasOwn(G.locks,r.lock),'按钮格式有误');
   ok(typeof r.half==='boolean'&&typeof r.slider==='boolean'&&number(r.value,0,100));
  }
- for(const s of u.slots)ok(s&&typeof s.resource==='string'&&(!s.resource||C.resourcePattern.test(s.resource))&&number(s.count,1,99)&&typeof s.glint==='boolean','物品槽数据无效');
+ for(const s of u.slots)ok(s&&typeof s.resource==='string'&&(!s.resource||C.resourcePattern.test(s.resource))&&number(s.count,1,99)&&typeof s.glint==='boolean'&&(s.solid===undefined||typeof s.solid==='boolean'),'物品槽数据无效');
 };
 const palette=['000000','0000aa','00aa00','00aaaa','aa0000','aa00aa','ffaa00','aaaaaa','555555','5555ff','55ff55','55ffff','ff5555','ff55ff','ffff55','ffffff'];
 const letters=new Map();
@@ -169,25 +170,35 @@ function menu(d,u){
  for(const [i,[x,y,width]] of regions.entries())widget(g,u,u.rows[i],x,y,width);
  return {c,regions};
 }
+// Freeze a single frame of the active pack's item foil. Apply the
+// additive highlight only to opaque texels, retaining the original alpha.
+function foil(g,x,y,w,im){
+ const t=C.tex('misc/enchanted_glint_item');
+ if(!t)return;
+ const c=C.canvas(64),b=c.getContext('2d');b.imageSmoothingEnabled=false;
+ const scale=c.width/Math.max(im.width,im.height);
+ b.drawImage(im,(64-im.width*scale)/2,(64-im.height*scale)/2,im.width*scale,im.height*scale);
+ const p=b.getImageData(0,0,64,64),data=p.data;
+ for(let j=0;j<64;j++)for(let i=0;i<64;i++){
+  const at=4*(i+j*64);if(!data[at+3])continue;
+  const u=(.41+i*.006-j*.0019)%1,v=(.18+i*.0019+j*.006)%1;
+  const offset=(Math.floor(v*t.height)*t.width+Math.floor(u*t.width))*4;
+  const power=.72*t.p[offset+3]/65025;
+  for(let k=0;k<3;k++)data[at+k]+=t.p[offset+k]**2*power;
+ }
+ b.putImageData(p,0,0);g.drawImage(c,x,y,w,w);
+ return true;
+}
 G.icon=(g,q,x,y,w=16)=>{
  if(!q?.resource)return;
- const key=q.resource;
- if(key.startsWith('block/')&&C.handBlock(key)){
-  C.gameBlockIcon(g,key.slice(6),x,y,w,false);
- }else{
-  const im=C.resourceIcon(key);if(!im)return;
-  g.drawImage(im,x,y,w,w);
- }
- if(q.glint){
-  const {c,g:b}=surface(16,16);
-  G.icon(b,{...q,count:1,glint:false},0,0);
-  const grad=b.createLinearGradient(0,1,14,13);
-  for(const [at,tone] of [[0,'#b576ff24'],[.27,'#edbaffc4'],[.46,'#7132ff50'],[.7,'#ddb7ffb3'],[1,'#6019fe57']])grad.addColorStop(at,tone);
-  b.globalCompositeOperation='source-in';b.fillStyle=grad;b.fillRect(0,0,16,16);
-  g.drawImage(c,x,y,w,w);
- }
- if(q.count>1)print(g,String(q.count),x+1,y+w-4,w-1,'#ffffff',1,'right',true);
+ const im=C.inventoryIcons.icon(q.resource,q.solid);if(!im)return;
+ const k=w/Math.max(im.width,im.height),iw=im.width*k,ih=im.height*k;
+ if(!q.glint||!foil(g,x,y,w,im))g.drawImage(im,x+(w-iw)/2,y+(w-ih)/2,iw,ih);
+ // Java's count anchor is (slot + 17, slot + 9). print takes the
+ // vertical midpoint, not the top of the bitmap.
+ if(q.count>1)print(g,String(q.count),x,y+13*w/16,17*w/16,'#ffffff',w/16,'right',true);
 };
+G.recipeButton=[5,34,20,18];
 function containerImage(d,u,s){
  const hot=s.kind==='hotbar',w=hot?184:176,h=hot?24:u.bag?s.height:s.height-90+(s.tex==='anvil'?10:0);
  const {c,g}=surface(w,h),tex=texture('container/'+s.tex);
@@ -202,9 +213,10 @@ function containerImage(d,u,s){
   region(0,main);
   if(u.bag)region(chest?124:main,96,main);
   else{if(s.tex==='anvil')region(70,10,main);region(chest?214:s.height-6,6,h-6)}
+  if(s.head==='craft'&&u.recipeButton)tile(g,'recipe_book/button',...G.recipeButton);
   const head=s.head==='craft'?29:s.head==='anvil'?60:8;
   print(g,u.title,head,10,w-head-8,u.header,u.size/100,s.head==='center'?'center':'left',false);
-  if(u.bag)print(g,u.caption,8,main+4,w-16,u.header,u.size/100);
+  if(u.bag)print(g,u.caption,8,main+6,w-16,u.header,u.size/100);
   if(d.id==='gui-anvil'){
    sprite(u.error?'text_field_disabled':'text_field',59,20,110,16);
    print(g,u.rename,62,28,103,'#ffffff',u.size/100,'left',u.shadow);
@@ -231,15 +243,25 @@ function containerImage(d,u,s){
  }
  const coords=s.coords.slice(0,u.bag?s.coords.length:s.count);
  for(const [i,[x,y]] of coords.entries())G.icon(g,u.slots[i],x,y);
- return {c,regions:coords.map(([x,y])=>[x-1,y-1,18,18])};
+ return {c,regions:coords.map(([x,y],i)=>s.head==='craft'&&i===9?[x-5,y-5,26,26]:[x-1,y-1,18,18])};
 }
 G.draw=d=>{
  const s=G.specs[d.id],u=d.gui||s.gui;
  return s.coords?containerImage(d,u,s):menu(d,u);
 };
 const images=new Map();
+G.prepare=labels=>{
+ const keys=G.items(labels);
+ if(keys.some(k=>k.startsWith('block/'))){
+  C.inventoryIcons.onModelsReady(async()=>{
+   await C.inventoryIcons.prepare(keys);
+   images.clear();C.app?.redraw?.();
+  }).catch(e=>C.app?.warn?.(e));
+ }
+ return C.inventoryIcons.prepare(keys);
+};
 G.image=d=>{
- const key=JSON.stringify([C.pack.key,d.id,d.gui]);
+ const key=JSON.stringify([C.pack.key,!!C.vanilla.models(C.pack.version),d.id,d.gui]);
  if(images.has(key))return images.get(key);
  const {c}=G.draw(d);
  if(images.size>28)images.delete(images.keys().next().value);

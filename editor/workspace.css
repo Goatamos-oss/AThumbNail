@@ -224,6 +224,8 @@ button.find-tool:hover{background:#2d3e57;border-color:#687da0}
 .stage-hands button,.stage-compose button,.stage-actions>label{flex:1;min-width:0}
 .stage-hands button{background:#22324a;border-color:#385174;gap:5px;padding:8px 6px}
 .stage-hands button:hover{background:#30486c}
+.stage-hands .swap-hands{flex:0 0 auto;background:var(--field);border-color:var(--line);font-size:12px;gap:4px}
+.stage-hands .swap-hands:disabled{opacity:.55}
 .stage-hands small{color:#8fdaff;flex-shrink:0}
 .stage-hands svg{width:13px;flex-shrink:0;color:#9eb5d4}
 .stage-compose>span{font-size:12px;color:#c5d3e5}

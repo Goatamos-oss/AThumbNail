@@ -29,6 +29,13 @@ module.exports=function renderRelease(version,records=versions){
   if(!/^[a-z][a-z-]*$/.test(icon||''))throw Error('Missing icon for v'+version);
   return `<li><svg class="px" aria-hidden="true"><use href="#p-${icon}"/></svg><div>${bilingual([labelZh,labelEn],'b')}${bilingual([zh,en],'p')}</div></li>`;
  }).join('\n     ');
+ const changes=(latest.details||[]).map(item=>'<li>'+bilingual(item)+'</li>').join('\n      ');
+ const details=changes?`<details id="update-details">
+     <summary>${bilingual(['查看详细更新','View detailed updates'])}${bilingual(['收起详细更新','Hide detailed updates'])}</summary>
+     <ul>
+      ${changes}
+     </ul>
+    </details>`:'';
  const history=older.map(key=>{
   const {date,included,title,items}=records[key];
   const status=date?`<time class="mono" datetime="${date}">${date}</time>`:bilingual([`合入 v${included}`,`Included in v${included}`],'small');
@@ -36,10 +43,10 @@ module.exports=function renderRelease(version,records=versions){
   const action=date?['查看原公告与下载','Release notes and downloads']:['查看版本说明','Read version notes'];
   return `<details id="release-${key.replaceAll('.','-')}">
     <summary><b class="mono">v${key}</b>${bilingual(title)}${status}</summary>
-    <div>${items.map(item=>bilingual(item,'p')).join('\n     ')}
+    <div>${[...items,...(records[key].details||[])].map(item=>bilingual(item,'p')).join('\n     ')}
      <a class="news-link" href="${target}">${bilingual(action)}${linkIcon}</a>
     </div>
    </details>`;
  }).join('\n   ');
- return {RELEASE_DATE:latest.date,HEADLINE:bilingual(latest.title),NOTES:notes,HISTORY:history,PAST_COUNT:older.length};
+ return {RELEASE_DATE:latest.date,HEADLINE:bilingual(latest.title),NOTES:notes,DETAILS:details,HISTORY:history,PAST_COUNT:older.length};
 };

@@ -53,6 +53,7 @@ function extrude(f,tex,face,opt,size,cx,cy,depth){
   face(f,point(i,j,-r),point(I,J,-r),point(i,j,r),tex,uv,normal,side);
  }
 }
+C.extrudeSprite=extrude;
 // Grip UV and display orientation for item families. The flat/generated and the
 // handheld model parents in Java have different third-person transforms.
 function profile(k,t){
@@ -145,6 +146,32 @@ C.equipHand=(a,side,key)=>{
  const glint=a.hands[side]?.glint||false;
  a[side]=key;a.hands[side]=C.handSettings({glint});
  C.fitHand(a,side);
+};
+// Swap the items, not the pose. Sleeve width and twist belong to the arm.
+C.swapHands=a=>{
+ const {right,left}=a.hands;
+ // Some templates keep auto enabled for future pose changes but already
+ // have authored grip corrections. Only refit unaltered automatic grips.
+ const fitted=side=>{
+  const h=a.hands[side];
+  if(!h.auto||a[side]==='none')return false;
+  const standard=C.fitHand({...a,hands:{...a.hands,[side]:{}}},side);
+  return !!h.brace===!!standard.brace&&controls.every(k=>h[k]===standard[k]);
+ };
+ const refit={left:fitted('right'),right:fitted('left')};
+ const transfer=(item,arm)=>({...item,twist:arm.twist,armWidth:arm.armWidth});
+ [a.right,a.left]=[a.left,a.right];
+ a.hands={right:transfer(left,right),left:transfer(right,left)};
+ for(const side of ['right','left']){
+  const h=a.hands[side];
+  if(a[side]==='none')continue;
+  if(refit[side])C.fitHand(a,side);
+  else{
+   // Reflect hand-local transforms in the player's sagittal plane.
+   // Item UVs and the opposite arm's pose are already handled by the rig.
+   for(const key of ['x','yaw','roll'])if(h[key])h[key]=-h[key];
+  }
+ }
 };
 C.emitCrystal=({at,box,fn,phase,style={}})=>{
  const tile=C.tex('entity/end_crystal/end_crystal'),tilt=fn(60),spin=fn(0,phase);
