@@ -93,18 +93,10 @@ async function preview(page){
   await entry.locator('summary').click();
  }
  await page.locator('#history > summary').click();
- const draft=page.locator('#preview-news'),slider=page.locator('#bend');
- assert.match(await draft.innerText(),/尚未发布/);
- assert.equal(await draft.locator('a[download]').count(),0);
- const marchPath=()=>page.locator('#march-trace').getAttribute('d'),firstBend=await marchPath();
- await slider.focus();await page.keyboard.press('Home');assert.equal(await slider.inputValue(),'-100');
- assert.notEqual(await marchPath(),firstBend);
- assert.equal(await page.locator('#marchers use').count(),12);
- await page.locator('#route-svg').click({position:{x:55,y:9}});
- assert.ok(Number(await slider.inputValue())>0);
- const result=await page.locator('#bend-value').textContent();
- assert.equal(result,(await slider.inputValue())+'%');
- console.log('Announcements, release target, concept preview and keyboard/pointer controls passed');
+ assert.equal(await page.locator('#preview-news,#bend,#recap,.recap-strip,a[href="#recap"],#reader').count(),0);
+ assert.equal(await page.locator('[data-proof]').count(),3);
+ assert.ok(await page.locator('#treeLine').evaluate(c=>c.width>300));
+ console.log('Announcements, release targets and live render choices passed');
  const images=new Set();
  for(const bit of [1,2,1,4,1,2,1,4]){
   const before=Number(await page.locator('#scene').getAttribute('data-mask')??7);
@@ -160,20 +152,20 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/Release notes/);assert.match(await draft.innerText(),/Not released/);
+ assert.match(await announce.innerText(),/Release notes/);assert.match(await page.locator('.render-sleeve h3').innerText(),/three skies/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
  await click('#preview .close');await page.reload();assert.equal(await locale(),'en');
  for(const lang of ['en','zh-CN']){
-  for(const w of [320,375,390,480,600,720,856,980,1040,1160,1300,1536,1920]){
+  for(const w of [320,340,360,375,390,418,440,480,600,720,856,900,901,930,980,1040,1071,1160,1280,1300,1536,1920]){
    await page.setViewportSize({width:w,height:920});
    const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
    assert.equal(dims[0],dims[1],lang+' viewport '+w);
   }
   if(lang==='en')await click('#lang');
  }
- console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 26 viewport/language combinations passed');
+ console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 44 viewport/language combinations passed');
 }
 async function checkRealms(browser,url){
  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
@@ -278,67 +270,37 @@ async function checkDuels(browser,url){
   console.log('12 old and new renders, shared link, touch, keyboard, languages and gallery comparison verified');
  }finally{await page.close()}
 }
-async function checkRecap(browser,url){
- const phone=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce',acceptDownloads:true});
+async function checkWinter(browser,url){
+ const phone=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  phone.on('pageerror',e=>errors.push(e.message));
  try{
-  await phone.goto(new URL('#recap',url).href);
-  const links=phone.locator('.recap-strip a');
-  await phone.locator('#recap').scrollIntoViewIfNeeded();
-  assert.equal(await links.count(),9);
-  const saved=phone.waitForEvent('download');
-  await phone.locator('.recap-download').tap();
-  const zip=await saved;
-  const {unzipSync}=require('../editor/vendor/fflate-0.8.2.js');
-  const rel='recap/AThumbNail-0.5.6-0.6.3.zip';
-  assert.equal(zip.url(),new URL(rel,url).href);
-  assert.equal(zip.suggestedFilename(),path.basename(rel));
-  const response=await phone.request.get(zip.url(),{timeout:90000});
-  assert.equal(response.status(),200);
-  const bytes=await response.body(),files=unzipSync(bytes);
-  assert.equal(sha(bytes),sha(fs.readFileSync(path.join(dir,'dist/amosgame/athumbnail',rel))));
-  // Browsers may cancel local archive downloads, as with the Windows build.
-  const stop=await zip.failure();
-  if(stop){
-   assert.equal(stop,'canceled');
-   console.warn('Browser canceled the ZIP save. Verified the archive URL, digest and contents over HTTP.');
-  }else{
-   assert.equal(sha(fs.readFileSync(await zip.path())),sha(bytes));
-   await zip.delete();
+  await phone.goto(url.href);
+  const snow=phone.locator('#toggleSnow'),sky=phone.locator('#snowfall');
+  assert.equal(await snow.getAttribute('aria-pressed'),'false');
+  assert(await sky.isHidden());
+  await snow.tap();assert.equal(await snow.getAttribute('aria-pressed'),'true');
+  await phone.waitForFunction(()=>!document.querySelector('.cover').classList.contains('winter-still'));
+  assert.equal(await sky.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+  const moving=await sky.evaluate(async el=>{
+   const a=el.toDataURL();await new Promise(r=>setTimeout(r,200));return a!==el.toDataURL();
+  });
+  assert(moving,'Snow should be moving after manual opt-in');
+  await phone.reload();assert.equal(await snow.getAttribute('aria-pressed'),'true');
+  await phone.locator('#updates').scrollIntoViewIfNeeded();
+  await phone.waitForFunction(()=>document.querySelector('.cover').classList.contains('winter-still'));
+  for(const realm of ['overworld','end','nether']){
+   const option=phone.locator('[data-proof="'+realm+'"]');
+   await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
+   assert(await phone.locator('#proofImage').evaluate(async (el,k)=>{await el.decode();return el.naturalWidth>=1024&&el.src.endsWith('-'+k+'.webp')},realm));
   }
-  assert.equal(Object.keys(files).length,9);
-  for(let i=1;i<=9;i++){
-   const el=links.nth(i-1);
-   assert.equal(await el.getAttribute('href'),'recap/0'+i+'.jpg');
-   await el.scrollIntoViewIfNeeded();
-   assert.deepEqual(await el.locator('img').evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[360,480]);
-   assert.equal(sha(files['AThumbNail-0'+i+'.jpg']),sha(fs.readFileSync(path.join(dir,'site/recap/0'+i+'.jpg'))));
-  }
-  await links.first().tap();
-  const sheet=phone.locator('#sheet');
-  const page=async i=>{
-   await phone.waitForFunction(n=>document.getElementById('sheet').src.endsWith('/0'+n+'.jpg'),i);
-   assert.deepEqual(await sheet.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1440,1920]);
-   assert.equal(await phone.locator('#sheetSave').getAttribute('download'),'AThumbNail-0'+i+'.jpg');
-  };
-  await page(1);
-  await phone.locator('#readerPrev').tap();await page(9);
-  await phone.keyboard.press('ArrowRight');await page(1);
-  const dev=await phone.context().newCDPSession(phone);
-  const r=await sheet.boundingBox(),y=Math.floor(r.y+r.height/2);
-  for(const [type,x] of [['touchStart',270],['touchMove',213],['touchMove',148],['touchEnd',0]])
-   await dev.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
-  await page(2);
-  await dev.detach();
-  const single=phone.waitForEvent('download');
-  await phone.locator('#sheetSave').click();
-  const image=await single;
-  assert.equal(sha(fs.readFileSync(await image.path())),sha(files['AThumbNail-02.jpg']));
-  await image.delete();
-  for(let i=3;i<=9;i++){await phone.locator('#readerNext').click();await page(i)}
-  await phone.keyboard.press('Escape');
-  assert.equal(await phone.locator('#reader').isVisible(),false);
-  console.log('All nine posters, mobile swiping, keyboard navigation and downloads verified');
+  await phone.locator('#viewProof').tap();await phone.locator('#realmReader[open]').waitFor();
+  assert.equal(await phone.locator('[data-realm=nether]').getAttribute('aria-pressed'),'true');
+  await phone.locator('#realmReader .close').tap();
+  await snow.tap();await phone.emulateMedia({reducedMotion:'no-preference'});await phone.reload();
+  assert.equal(await snow.getAttribute('aria-pressed'),'false');assert(await sky.isHidden());
+  await phone.evaluate(()=>localStorage.removeItem('ath.winter.snow'));await phone.reload();
+  assert.equal(await snow.getAttribute('aria-pressed'),'true');
+  console.log('Winter artwork, snow controls, reduced motion, scroll pause and mobile preview verified');
  }finally{await phone.close()}
 }
 async function main(){
@@ -357,7 +319,7 @@ async function main(){
   await preview(page);
   await checkRealms(b,url);
   await checkDuels(b,url);
-  await checkRecap(b,url);
+  await checkWinter(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
    for(const route of ['/game/','/elasticity/','/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);

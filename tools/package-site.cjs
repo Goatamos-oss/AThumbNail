@@ -53,7 +53,10 @@ async function build(){
   if(!window.CoverLocal.cards[id])writeWebP('duels/'+id+'-new.webp',current);
  }
  out('gallery.js','window.athGallery='+JSON.stringify(templates)+';\n');
- for(const f of ['app.js','styles.css','playground.js'])out(f,read('site/'+f));
+ for(const f of ['app.js','styles.css','playground.js']){
+  const theme=f==='app.js'?'winter.js':f==='styles.css'?'winter.css':'';
+  out(f,read('site/'+f)+(theme?'\n'+read('site/'+theme):''));
+ }
  for(const file of fs.readdirSync(path.join(repo,'site','art'))){
   if(file==='pixels.svg'||!/^[a-z][a-z0-9-]*\.(svg|webp)$/.test(file))continue;
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
@@ -67,7 +70,7 @@ async function build(){
  }
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
- const data={...require('./site-recap.cjs')(out),...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });

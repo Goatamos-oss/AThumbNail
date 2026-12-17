@@ -15,10 +15,10 @@
  <link rel="icon" type="image/svg+xml" href="icon.svg">
  <link rel="preload" href="layers/7.webp" as="image">
  <link rel="preload" href="art/valley.webp" as="image">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-recap">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow1">
  <script src="gallery.js" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-recap" defer></script>
+ <script src="app.js?v={{VERSION}}-snow1" defer></script>
  <script src="playground.js" defer></script>
 </head>
 <body data-release="{{VERSION}}">
@@ -64,6 +64,10 @@
    <a href="#faq" data-en="FAQ">常见问题</a>
   </nav>
   <div class="bar-actions">
+   <button type="button" id="toggleSnow" aria-label="飘雪" data-label="Snowfall" aria-pressed="false" hidden>
+    <svg class="px" aria-hidden="true" viewBox="0 0 20 20"><path d="M9 0h2v3h2V1h2v3h-2v2h-2v2h2V7h2V5h2v3h-2v1h5v2h-5v1h2v3h-2v-2h-2v-1h-2v2h2v2h2v3h-2v-2h-2v3H9v-3H7v2H5v-3h2v-2h2v-2H7v1H5v2H3v-3h2v-1H0V9h5V8H3V5h2v2h2v1h2V6H7V4H5V1h2v2h2Z"/></svg>
+    <span data-en="Snow">飘雪</span><i aria-hidden="true"></i>
+   </button>
    <button type="button" id="lang" aria-label="Switch to English"><svg aria-hidden="true"><use href="#i-world"/></svg><span>EN</span></button>
    <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg aria-hidden="true"><use href="#i-git"/></svg><span>GitHub</span></a>
    <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download">下载</span></a>
@@ -73,12 +77,28 @@
 </header>
 <main>
  <div class="cover">
-  <div class="sky" aria-hidden="true"><div id="stars"></div><div class="print-dots"></div></div>
+  <div class="sky" aria-hidden="true">
+   <div class="print-dots"></div>
+   <div id="stars"></div>
+   <canvas id="treeLine"></canvas>
+   <canvas id="snowfall"></canvas>
+   <svg id="festoon" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
   <section class="hero wrap" aria-labelledby="headline">
    <div class="hero-copy">
     <a class="release" href="#updates"><b class="mono"><span data-en="Latest">最新版</span> v{{VERSION}}</b><span data-en="Open source">免费开源</span><span class="beta" data-en="Beta">测试版</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     <h1 id="headline">
-     <img alt="AThumbNail" class="wordmark" src="art/wordmark.svg" width="526" height="88">
+     <span class="title-art">
+      <img alt="AThumbNail" class="wordmark" src="art/wordmark.svg" width="526" height="88">
+      <svg aria-hidden="true" class="px santa-hat" viewBox="0 0 32 23">
+       <path d="M3 14h2V9h2V6h2V4h3V2h4V1h8v2h3v4h2v2h2v6h-2v2h-6v-2h-2v1h2v6H1v-7h2z" fill="#0a2524"/>
+       <path d="M5 15v-4h2V7h3V5h4V3h9v2h3v4h-4V8h-3v4h2v4z" fill="#b82037"/>
+       <path d="M6 13h2V8h3V6h4V4h7v1h-3v2h-3v2h-2v5H6z" fill="#ff4955"/>
+       <path d="M3 15h18v5H3zM23 10h2V8h3v2h2v4h-2v1h-4v-1h-1z" fill="#fff3da"/>
+       <path d="M3 19h18v1H3zM17 16h4v3h-4zM25 13h4v2h-4z" fill="#b5d8d3"/>
+       <path d="M4 15h7v2H4zM25 9h2v2h-2z" fill="#fff"/>
+      </svg>
+     </span>
      <span data-en="Minecraft thumbnail editor">Minecraft 视频封面制作工具</span>
     </h1>
     <p class="lead" data-en="Pick a layout from 50 editable templates, pose your character, or frame a shot inside your own Minecraft world.">挑一张喜欢的模板，换皮肤、摆动作。也可以打开自己的存档，给角色和人群找个好机位。</p>
@@ -89,7 +109,6 @@
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span data-en="No login to edit">编辑免登录</span></p>
     <div class="byline">
      <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的哔哩哔哩</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
-     <a class="news-link recap-home" href="#recap"><span data-en="Visual notes">九图看更新</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
      <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
    </div>
@@ -216,50 +235,21 @@
      <a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/releases/tag/v{{VERSION}}"><span data-en="Release notes">完整更新日志</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
     </div>
    </article>
-   <article id="preview-news" class="roadmap" aria-labelledby="preview-heading">
-    <div class="news-meta"><strong data-en="Coming up">更新预告</strong><span data-en="Concept · Not released">交互草图 · 尚未发布</span></div>
-    <h3 id="preview-heading" data-en="Reshape a formation after drawing">画好队伍，再调整路线</h3>
-    <p data-en="Need to go around a tree? Drag the yellow waypoint up or down to see the group line up along a new path.">上下拖动黄色控制点，看看队伍怎样沿着弯路重新排列。</p>
-    <div class="route-demo">
-     <svg id="route-svg" viewBox="0 0 360 148" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-       <pattern id="map-grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 16V0H16" fill="none" stroke="#7cbde8" stroke-opacity=".14" stroke-width="1"/></pattern>
-       <g id="map-unit" shape-rendering="crispEdges">
-        <path fill="#060d28" opacity=".62" d="M-6 2H6V9H-6z"/>
-        <path fill="#133965" d="M-9-1H9V5H-9zM-6-7H6V7H-6z"/>
-        <path fill="#6096ee" d="M-8 0H8V4H-8zM-5-6H5V4H-5z"/>
-        <path fill="#8bd5ff" d="M-5-6H5V1H-5z"/>
-        <path fill="#d4f7ff" d="M-5-6H5V-4H-3V1H-5z"/>
-        <path fill="#213664" d="M-4 2H4V5H-4z"/><path fill="#cafbff" d="M-3 2H-1V4H-3zM1 2H3V4H1z"/>
-       </g>
-      </defs>
-      <rect width="360" height="148" fill="url(#map-grid)"/>
-      <path fill="#305768" d="M0 0H96V16H64V32H48V48H16V64H0ZM360 64H336V80H304V96H288V112H256V128H240V148H360Z"/>
-      <path fill="#396e72" d="M0 0H64V16H48V32H16V48H0ZM360 80H336V96H320V112H288V128H256V148H360Z"/>
-      <path fill="#5b9688" d="M0 0H48V16H16V32H0ZM360 112H336V128H304V148H360Z"/>
-      <path d="M28 108Q180 -31 332 50" id="march-trace" fill="none" stroke="#8dcefb" stroke-width="2" stroke-dasharray="3 5"/>
-      <g id="marchers" stroke="none"></g>
-      <g fill="#122440" stroke="#90e9ff" stroke-width="2"><rect x="24" y="104" width="8" height="8"/><rect x="328" y="46" width="8" height="8"/></g>
-      <g id="turn-handle" transform="translate(180 24)"><path d="M0-9 9 0 0 9-9 0Z" fill="#17243d" stroke="#ffce72" stroke-width="2"/><path d="M-3-3H3V3H-3Z" fill="#ffce72"/></g>
-     </svg>
-     <label class="bend"><span data-en="Bend">弯度</span><input id="bend" type="range" min="-100" max="100" value="76" step="2"><output for="bend" class="mono" id="bend-value">76%</output></label>
+   <div class="render-sleeve">
+    <div class="proof-label"><span class="mono">3D</span><span data-en="In-app renders">实机渲染</span></div>
+    <h3 data-en="One shot, three skies">同一机位，三个维度</h3>
+    <p data-en="Keep the bridge and the camera in place. Switch worlds to compare the sky, fog and armor light.">桥和镜头都不动。切换维度，看看天空、远雾和盔甲上的光。</p>
+    <button type="button" class="proof-photo" id="viewProof" aria-haspopup="dialog" aria-label="放大实机渲染" data-label="Enlarge render">
+     <img id="proofImage" src="realms/void-crossing-end.webp" width="1280" height="720" alt="虚空长桥 · 末地" loading="lazy" decoding="async">
+     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+    </button>
+    <div class="proof-strip" role="group" aria-label="切换预览维度" data-label="Preview dimension">
+     <button data-proof="overworld" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="realms/void-crossing-overworld.webp"><span data-en="Overworld">主世界</span></button>
+     <button data-proof="nether" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="realms/void-crossing-nether.webp"><span data-en="Nether">下界</span></button>
+     <button data-proof="end" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="realms/void-crossing-end.webp"><span data-en="End">末地</span></button>
     </div>
-    <div class="news-foot"><a class="news-link" href="https://github.com/Goatamos-oss/AThumbNail/issues"><span data-en="Suggest a feature">提建议</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><small data-en="No release date yet">上线时间待定</small></div>
-   </article>
+   </div>
   </div>
-  <section id="recap" aria-labelledby="recap-title">
-   <div class="recap-header">
-    <div>
-     <small class="mono">v0.5.6 — v0.6.3</small>
-     <h3 id="recap-title" data-en="Nine illustrated release notes">九张图看完更新</h3>
-    </div>
-    <a class="recap-download" href="recap/AThumbNail-0.5.6-0.6.3.zip" download><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Get all 9">打包下载</span><small class="mono">ZIP · {{RECAP_SIZE}} MiB</small></a>
-   </div>
-   <div class="recap-strip">
-    {{RECAP}}
-   </div>
-   <p data-en="Select a poster to enlarge it. Swipe or use the arrow keys to turn pages. Posters are in Chinese.">点开看大图，左右滑动或用方向键翻页。</p>
-  </section>
   <details id="history">
    <summary><svg class="disc-mark" aria-hidden="true" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="5"/><path d="M5.5 14A8.5 8.5 0 0 1 14 5.5M22.5 14a8.5 8.5 0 0 1-8.5 8.5"/></svg><span data-en="Version history">历史版本</span><small class="mono">{{PAST_COUNT}}</small></summary>
    <div class="news-archive">
@@ -361,23 +351,6 @@
    <button type="button" id="duelNext" aria-label="下一幅构图" data-label="Next layout"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
   </div>
   <p id="duelNote" aria-live="polite"></p>
- </div>
-</dialog>
-<dialog id="reader" aria-labelledby="pageTitle">
- <div class="modal-bar">
-  <span id="pageIndex" class="mono"></span><strong id="pageTitle" aria-live="polite"></strong>
-  <button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button>
- </div>
- <div id="sheetStage">
-  <img id="sheet" width="1440" height="1920" alt="" draggable="false">
-  <span id="sheetError" hidden data-en="Could not load the poster. Open the image below to retry.">大图暂时没加载出来，可点下方「查看原图」重试。</span>
- </div>
- <p id="englishCaption"></p>
- <div class="reader-tools">
-  <button type="button" id="readerPrev" aria-label="上一张" data-label="Previous poster"><svg class="flip"><use href="#i-next"/></svg></button>
-  <a id="sheetOpen" target="_blank" rel="noopener" data-en="Open image">查看原图</a>
-  <a id="sheetSave" download><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Save">保存这张</span></a>
-  <button type="button" id="readerNext" aria-label="下一张" data-label="Next poster"><svg><use href="#i-next"/></svg></button>
  </div>
 </dialog>
 <dialog id="preview" aria-labelledby="preview-title">

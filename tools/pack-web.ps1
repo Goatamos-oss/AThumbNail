@@ -1,7 +1,7 @@
 # Stage only this version's public site. The build tree may contain earlier
 # downloads, templates made with personal packs and private comparison sheets.
 [CmdletBinding()]
-param([switch]$Recap)
+param([switch]$Winter)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $web = Join-Path $root 'dist/amosgame'
@@ -26,8 +26,6 @@ $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
 foreach ($id in @('void-crossing','ember-ridge')) {
     foreach ($sky in @('overworld','nether','end')) { $parts += "realms/$id-$sky.webp" }
 }
-$parts += 'recap/AThumbNail-0.5.6-0.6.3.zip'
-foreach ($i in 1..9) { $parts += "recap/0$i.jpg", "recap/thumb-0$i.jpg" }
 foreach ($i in 0..7) { $parts += "layers/$i.webp" }
 $gallery = (Get-Content -LiteralPath (Join-Path $site 'gallery.js') -Raw -Encoding utf8) -replace '^window\.athGallery=','' -replace ';\s*$','' | ConvertFrom-Json
 if ($gallery.Count -ne 50) { throw 'Expected 50 published templates' }
@@ -51,7 +49,7 @@ foreach ($name in $entries) {
     $item = Get-Item -LiteralPath (Join-Path $web $name)
     if (!$item.Length -or $item.LinkType) { throw "Unexpected asset $name" }
 }
-$suffix = if ($Recap) { 'recap' } else { 'amosgame' }
+$suffix = if ($Winter) { 'winter' } else { 'amosgame' }
 $archive = Join-Path $root "dist/AThumbNail-$v-$suffix.tar.gz"
 $source = Join-Path $root 'site'
 & tar.exe -czf $archive -C $web @entries -C $source home-link.html home-link.css -C $PSScriptRoot deploy-amos.py

@@ -120,8 +120,6 @@ def publish(opts):
         assets.update('duels/' + item + '.webp' for item in comparisons.split())
         assets.update(f'realms/{name}-{sky}.webp' for name in ('void-crossing','ember-ridge')
                       for sky in ('overworld','nether','end'))
-        assets.add('recap/AThumbNail-0.5.6-0.6.3.zip')
-        assets.update('recap/%s%02d.jpg' % (prefix, i) for i in range(1, 10) for prefix in ('', 'thumb-'))
         assets.update('layers/%s.webp' % i for i in range(8))
         for scene, count in [('P001',2), ('F017',1), ('S001',1), ('T046',3)]:
             parts = ['hero','hero-lit']
@@ -170,7 +168,7 @@ def publish(opts):
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
         if not opts.downloads_only:
             for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
-                         'recap/01.jpg','recap/thumb-09.jpg','recap/AThumbNail-0.5.6-0.6.3.zip',
+                         'app.js','styles.css','art/wordmark.svg',
                          'duels/F056.webp','gallery/F056.webp','duels/DO017-new.webp',
                          'realms/void-crossing-end.webp','realms/ember-ridge-nether.webp'):
                 require(probe('/athumbnail/'+name)==(site/name).read_bytes(), 'Asset check failed ' + name)

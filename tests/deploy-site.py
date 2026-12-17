@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import tarfile
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,7 +28,7 @@ deployer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deployer)
 
 payload = {}
-with tarfile.open(dist / ('AThumbNail-' + version + '-amosgame.tar.gz')) as archive:
+with tarfile.open(dist / ('AThumbNail-' + version + ('-winter' if '--winter' in sys.argv else '-amosgame') + '.tar.gz')) as archive:
     for entry in archive:
         assert entry.isfile() and entry.name not in payload
         assert all(piece not in ('.', '..', '') for piece in entry.name.split('/'))

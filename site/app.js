@@ -130,42 +130,6 @@
   $('preview').close();
   document.dispatchEvent(new CustomEvent('ath-try',{detail:id}));
  });
- // Standalone concept sketch. The native slider also works with a
- // keyboard, and its value and the draggable waypoint share one state.
- const way=$('route-svg'),bend=$('bend'),trace=$('march-trace');
- const units=Array.from({length:12},()=>{
-  const sprite=document.createElementNS('http://www.w3.org/2000/svg','use');
-  sprite.setAttribute('href','#map-unit');
-  $('marchers').append(sprite);
-  return sprite;
- });
- function reshape(){
-  const value=bend.valueAsNumber,y=79-value*.51,cy=y*2-79;
-  $('turn-handle').setAttribute('transform','translate(180 '+y+')');
-  trace.setAttribute('d','M28 108 Q180 '+cy+' 332 50');
-  const arc=trace.getTotalLength();
-  units.forEach((person,i)=>{
-   // Leave the midpoint clear for the control handle.
-   const t=i<6?(i+1)*.435/6:1-(12-i)*.435/6;
-   const p=trace.getPointAtLength(t*arc);
-   person.setAttribute('transform','translate('+Math.round(p.x)+' '+Math.round(p.y)+')');
-  });
-  $('bend-value').value=value+'%';
- }
- bend.addEventListener('input',reshape);reshape();
- function dragWaypoint(e){
-  if(!way.hasPointerCapture(e.pointerId))return;
-  const t=way.getScreenCTM();if(!t)return;
-  const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(t.inverse());
-  bend.value=(79-point.y)/.51;reshape();
- }
- way.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!e.isPrimary)return;
-  way.setPointerCapture(e.pointerId);dragWaypoint(e);
- });
- way.addEventListener('pointermove',dragWaypoint);
- way.addEventListener('pointerup',dragWaypoint);
- way.addEventListener('dblclick',()=>{bend.value=bend.defaultValue;reshape()});
  const menu=open=>{
   $('links').classList.toggle('open',open);
   $('menu').setAttribute('aria-expanded',String(open));
@@ -264,51 +228,6 @@
   target.src=frame.src;target.alt=frame.alt;
   $('full').showModal();
  };
- // Links still open the full images if a browser has no native dialog.
- const posters=all('.recap-strip a'),reader=$('reader'),sheet=$('sheet');
- let pageIndex=0,swipe;
- function readPoster(index){
-  pageIndex=(index+posters.length)%posters.length;
-  const link=posters[pageIndex],img=link.querySelector('img');
-  $('pageIndex').textContent=String(pageIndex+1).padStart(2,'0')+' / '+String(posters.length).padStart(2,'0');
-  $('pageTitle').textContent=link.textContent;
-  $('englishCaption').textContent=en?img.alt:'';
-  $('sheetOpen').href=$('sheetSave').href=link.href;
-  $('sheetSave').download='AThumbNail-'+link.getAttribute('href').split('/').pop();
-  $('sheetError').hidden=true;
-  sheet.alt=img.alt;
-  sheet.src=link.href;
-  sheet.hidden=false;
-  if(!reader.open)reader.showModal();
- }
- sheet.onerror=()=>{sheet.hidden=true;$('sheetError').hidden=false};
- if(typeof reader.showModal==='function')posters.forEach((link,index)=>{
-  link.addEventListener('click',e=>{
-   if(e.button||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
-   e.preventDefault();
-   readPoster(index);
-  });
- });
- $('readerPrev').onclick=()=>readPoster(pageIndex-1);
- $('readerNext').onclick=()=>readPoster(pageIndex+1);
- reader.addEventListener('keydown',e=>{
-  if(e.altKey||e.metaKey||e.ctrlKey)return;
-  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
-  e.preventDefault();
-  readPoster(pageIndex+(e.key==='ArrowLeft'?-1:1));
- });
- const stage=$('sheetStage');
- stage.addEventListener('touchstart',e=>{
-  swipe=e.touches.length===1&&!(window.visualViewport?.scale>1.01)?e.touches[0]:null;
- },{passive:true});
- stage.addEventListener('touchcancel',()=>{swipe=null});
- stage.addEventListener('touchend',e=>{
-  const start=swipe;
-  swipe=null;
-  if(!start||e.touches.length||!e.changedTouches.length)return;
-  const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
-  if(Math.abs(dx)>43&&Math.abs(dx)>Math.abs(dy)*1.5)readPoster(pageIndex+(dx<0?1:-1));
- },{passive:true});
  // Both sides are editable-template renders. No YouTube artwork is requested.
  const comparisons=[
   ['F056','FlameFrags 的剑尖越过白线。ClownPierce 的盾面向前倾，和手臂分开。','FlameFrags crosses the white divider. ClownPierce’s shield tilts forward, clear of the arm.'],
@@ -423,6 +342,18 @@
   const openWorld=()=>{
    if(!realms.open)realms.showModal();
    realms.scrollTop=0;choose();
+  };
+  const options=all('[data-proof]'),featured=$('proofImage');
+  const describe=()=>{featured.alt=tr('虚空长桥','Void Crossing')+' · '+options.find(b=>b.getAttribute('aria-pressed')==='true').textContent.trim()};
+  describe();document.addEventListener('ath-language',describe);
+  for(const button of options)button.onclick=()=>{
+   for(const b of options)b.setAttribute('aria-pressed',String(button===b));
+   featured.src=button.querySelector('img').src;describe();
+  };
+  $('viewProof').onclick=()=>{
+   place=places.find(b=>b.dataset.location==='void-crossing');
+   sky=skies.find(b=>b.dataset.realm===options.find(o=>o.getAttribute('aria-pressed')==='true').dataset.proof);
+   openWorld();
   };
   realmLink.hidden=false;
   realmLink.onclick=e=>{
