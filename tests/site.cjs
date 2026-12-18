@@ -36,14 +36,16 @@ async function verifyDownloads(page,url){
  assert.equal(sha(blob),sha256);
  assert.equal(blob.toString('ascii',0,2),'MZ');
  assert.equal(page.url(),url.href);
- assert.deepEqual(await page.locator('a[download][href$=".exe"]').evaluateAll(list=>list.map(a=>a.getAttribute('href'))),['downloads/'+file,'downloads/'+file]);
+ const target='downloads/'+file+'?v='+sha256;
+ assert.deepEqual(await page.locator('a[download][href*=".exe?"]').evaluateAll(list=>list.map(a=>a.getAttribute('href'))),[target,target]);
+ assert.equal(await page.locator('a[download][href*=".sha256?"]').getAttribute('href'),'downloads/'+file+'.sha256?v='+sha256);
  assert.equal(await page.locator('#digest').textContent(),sha256);
  assert.equal(await page.locator('[href*="{{"]').count(),0);
  const download=page.waitForEvent('download');
  await page.locator('.hero-actions [download]').click();
  const saved=await download;
  assert.equal(saved.suggestedFilename(),file);
- assert.equal(saved.url(),new URL('downloads/'+file,url).href);
+ assert.equal(saved.url(),new URL(target,url).href);
  const stopped=await saved.failure();
  if(stopped){
   // Some browser policies decline an unsigned executable. Leave browser
@@ -72,6 +74,7 @@ async function preview(page){
   assert.doesNotMatch(await announce.innerText(),/物品图标重叠/);
   await fine.locator('summary').click();
   assert.match(await fine.innerText(),/物品图标重叠/);
+  assert.match(await fine.innerText(),/修复了一些bug/);
   await page.locator('#lang').click();assert.match(await fine.innerText(),/overlapping icons/);
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');

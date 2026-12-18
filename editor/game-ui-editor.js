@@ -175,6 +175,7 @@ A.editGameUI=()=>{
   view.style.aspectRatio=c.width+'/'+c.height;
   view.style.setProperty('--gui-aspect',c.width/c.height);
   view.style.setProperty('--gui-ideal',Math.round(c.width/c.height*(craft&&u.bag?498:isSlot?328:300))+'px');
+  const focus=A.keepFocus(view);
   view.replaceChildren(c);
   if(craft&&u.recipeButton){
    const [x,y,w,h]=G.recipeButton;
@@ -192,7 +193,7 @@ A.editGameUI=()=>{
    Object.assign(b.style,{left:x*400/c.width+'%',top:y*400/c.height+'%',width:w*400/c.width+'%',height:h*400/c.height+'%'});
    view.append(b);
   }
-  status();
+  focus?.();status();
  }
  function settings(){
   if(craft){
@@ -271,9 +272,13 @@ A.editGameUI=()=>{
  function restore(back){
   const [src,dst]=back?[past,future]:[future,past];
   if(!src.length)return;
-  dst.push([u,active,craftState?.auto]);const saved=src.pop();[u,active]=saved;
+  const keep=A.keepDesk(root);
+  dst.push([u,active,craftState?.auto]);const saved=src.pop();u=saved[0];
+  // A different slot may be selected since the edit. Only fall back if
+  // undo removed the selected row or hid the inventory it belongs to.
+  if(!isSlot||active>=(u.bag?s.coords.length:s.count))active=saved[1];
   if(craftState)craftState.auto=saved[2];
-  editing=null;changeId++;refresh();
+  editing=null;changeId++;refresh();keep();
  }
  function perform(cmd){
   const values=isSlot?u.slots:u.rows,t=values[active];
@@ -374,12 +379,14 @@ A.editGameUI=()=>{
  };
  view.ondragend=()=>{from=-1};
  const controller=new AbortController();
- $('modal').addEventListener('keydown',e=>{
+ A.draftKeys(controller.signal,e=>{
+  const historyKey=A.historyCommand(e);
+  if(historyKey){e.preventDefault();perform(historyKey);return}
   if(e.target.matches('input:not([type="checkbox"]),select,textarea'))return;
   const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
-  const action=cmd?({z:e.shiftKey?'redo':'undo',y:'redo',c:isSlot?'copy':'',v:isSlot?'paste':''})[key]:isSlot&&['backspace','delete'].includes(key)?'clear':'';
+  const action=cmd?({c:isSlot?'copy':'',v:isSlot?'paste':''})[key]:isSlot&&['backspace','delete'].includes(key)?'clear':'';
   if(action){e.preventDefault();perform(action)}
- },{signal:controller.signal});
+ });
  for(const b of $('modal-actions').querySelectorAll('[data-gdo]'))b.onclick=()=>perform(b.dataset.gdo);
  apply.onclick=()=>{
   if(pending)return;

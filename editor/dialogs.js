@@ -27,6 +27,15 @@ A.busy=message=>{
 function disposePanel(){
  const dispose=A.disposePanel;A.disposePanel=null;dispose?.();
 }
+// Replacing a focused slot or disabling the last Undo button can send
+// keyboard events to body even though the draft dialog is still open.
+A.draftKeys=(signal,handle)=>{
+ const modal=$('modal');
+ document.addEventListener('keydown',e=>{
+  if(!modal.open||e.defaultPrevented||e.isComposing)return;
+  if(modal.contains(e.target)||e.target===document.body&&!document.querySelector('dialog[open]:not(#modal)'))handle(e);
+ },{signal});
+};
 A.modal=(title,body,buttons='',width=450)=>{
  disposePanel();A.stopFinder(!!A.space);const m=$('modal');
  m.style.width=width+'px';$('modal-name').textContent=title;$('modal-body').innerHTML=body;$('modal-body').scrollTop=0;

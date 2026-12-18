@@ -91,9 +91,9 @@ A.refresh=(keep=false)=>{
  $('canvas-tools').querySelector('[data-action=canvas-split]').setAttribute('aria-pressed',String(!!A.s.duel?.enabled));
  C.platformGuide(surface,A.s);
  if(A.worldData?.frames?.has(A.s.background.file))A.worldData.file=A.s.background.file;
- const scroll=$('choices').scrollTop;
+ const scroll=$('choices').scrollTop,focus=keep?A.keepFocus($('filter'),$('choices')):null;
  title();A.library();A.inspector(keep);A.track();layout();A.redraw();
- if(keep)$('choices').scrollTop=scroll;
+ if(keep){focus?.();$('choices').scrollTop=scroll}
 };
 function saved(msg){$('saved').textContent=msg}
 A.flushDraft=async()=>{
@@ -226,7 +226,7 @@ async function history(back){
   const [bg]=await Promise.all([C.loadBackdrop(last.state),C.prepareActors(last.state)]);
   target.push(prev);src.pop();
   const previous=A.s,selected=A.selection;
-  const keep=A.keepDesk($('properties'),$('choices'),$('track'));
+  const keep=A.keepDesk($('properties'),$('filter'),$('choices'),$('track'));
   A.s=last.state;A.background=bg;restoreContext(previous,last);
   A.cancelComparison();original=false;
   A.refresh(true);
@@ -970,8 +970,9 @@ document.addEventListener('keydown',e=>{
   reveal.value=String(+reveal.value+(['arrowleft','arrowdown'].includes(key)?-step:step));
   showComparison();e.preventDefault();return;
  }
- if(!drag&&cmd&&['z','y'].includes(key)&&e.target.matches('input[type=range],input[type=checkbox],input[type=color],input[type=number][data-field],select[data-field]')){
-  e.preventDefault();dispatch(key==='z'&&!e.shiftKey?'undo':'redo');return;
+ const historyKey=A.historyCommand(e);
+ if(!drag&&historyKey&&e.target.matches('input,select')){
+  e.preventDefault();dispatch(historyKey);return;
  }
  if(editing||e.target.matches('input')&&!['delete','backspace'].includes(key))return;
  if(!drag&&A.directPose?.keys2D(e))return;
@@ -1009,8 +1010,7 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(key==='h'&&!cmd){dispatch('guides');return}
- if(cmd&&key==='z'){e.preventDefault();dispatch(e.shiftKey?'redo':'undo');return}
- if(cmd&&key==='y'){e.preventDefault();dispatch('redo');return}
+ if(historyKey){e.preventDefault();dispatch(historyKey);return}
  if(cmd&&key==='d'){e.preventDefault();dispatch('duplicate');return}
  if(key==='escape'&&A.many()){dispatch('clear-picks');return}
  if(key==='escape'){pickAim();document.body.classList.remove('focus');editView();A.redraw();return}

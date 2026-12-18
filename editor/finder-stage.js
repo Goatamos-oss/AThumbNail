@@ -227,6 +227,9 @@ C.setupStaging=(d,restore,opts)=>{
  const tools=$('stage-tools'),grid=$('stage-snap');
  const addKeys=e=>e.ctrlKey||e.metaKey||e.shiftKey;
  const dim=()=>C.sceneDimension(d.data);
+ // A different inspector pane hides the handles, but doesn't deselect
+ // the pose tool. Only losing its target should end a pose on undo.
+ const canPoseSubject=a=>a&&(a.uid?Object.hasOwn(C.mobs,a.id):!!stand());
  const posed=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()&&!subject().uid;
  const pose=A.directPose.create({
   root:view.parentElement,view,actor:()=>posed()?subject():null,
@@ -244,7 +247,7 @@ C.setupStaging=(d,restore,opts)=>{
  let previousToolbar='';
  function toolbar(){
   const active=d.pane==='stage';
-  const actor=subject(),canPose=actor&&(!actor.uid&&stand()||actor.uid&&Object.hasOwn(C.mobs,actor.id));
+  const actor=subject(),canPose=canPoseSubject(actor);
   if(!canPose&&mode==='pose')mode='select';
   const next=[active,mode,!!canPose,!!actor?.uid,snap,C.isStageBlock(actor)].join('|');
   if(next===previousToolbar)return;
@@ -986,7 +989,8 @@ C.setupStaging=(d,restore,opts)=>{
   else if(k==='skin')return A.run('pick-skin',v);
   else if(['hurt','hurtArmor','mobCast','dying','deathRed','deathArmor'].includes(k))a[k]=v==='yes';
   else a[k]=v;
-  stack();controls();draw();
+  const keep=A.keepDesk($('lens').closest('.space-inspector'));
+  stack();controls();draw();keep();
  }
  on($('lens'),'change',change);
  browse();showTrack();
@@ -1032,7 +1036,7 @@ C.setupStaging=(d,restore,opts)=>{
    selection=(stay?selection:keys||[]).filter(k=>ids.has(k));
    if(!stay)id=ids.has(v)?v:selection[0]||'';
    if(id&&!selection.includes(id))selection.push(id);
-   if(!stay||mode==='pose'&&!posed()&&!creature()||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
+   if(!stay||mode==='pose'&&(!stand()||!canPoseSubject(subject()))||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
    hover=null;last='';showTrack()
   },
   show(maker){

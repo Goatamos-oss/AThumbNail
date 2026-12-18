@@ -338,7 +338,8 @@ async function main(){
   await click('close');await click('undo');
   console.log('Local pack import, 3D model faces, isolation, search, undo, removal and relinking passed');
   const host=fs.readFileSync(path.join(root,'windows/AThumbNail.cs'),'utf8');
-  assert.ok(host.includes('AssemblyFileVersion("'+pkg.version+'.0")'));
+  assert.equal(await get(()=>C.windowsRevision),pkg.windowsRevision);
+  assert.ok(host.includes('AssemblyFileVersion("'+pkg.version+'.'+pkg.windowsRevision+'")'));
   assert.equal(await get(()=>C.references.length),50);
   assert.equal(await get(()=>new Set(C.references.map(r=>r.videoId)).size),50);
   assert.deepEqual(await get(()=>C.templateOptions.map(d=>d.id)),ids);

@@ -771,12 +771,36 @@ A.lookPanel=()=>{
 // Store disclosure choices on this editor session only. Undo, a different
 // object and a changed tool must never re-open every panel at once.
 const panelState=new WeakMap();
+// Text fields own their native history. Sliders, selectors and numeric
+// controls edit the surrounding draft, even while they have keyboard focus.
+A.historyCommand=e=>{
+ if(e.defaultPrevented||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+ const key=e.key.toLowerCase();
+ if(!['z','y'].includes(key)||e.target.closest('textarea,[contenteditable],input:not([type=range],[type=number],[type=checkbox],[type=color])'))return;
+ return key==='z'&&!e.shiftKey?'undo':'redo';
+};
+// Rebuilding a slider on change must not turn the next arrow key into a
+// canvas nudge. Match the same input type, not its paired numeric field.
+A.keepFocus=(...roots)=>{
+ const el=document.activeElement,root=roots.find(r=>r?.contains(el));
+ if(!root||!el.matches('input,select,button,textarea'))return;
+ const attr=['id','data-field','data-wear','data-list','data-look-tab','data-camera','data-setting','data-team-setting','data-coord','data-gkey','data-gslot','data-action'].find(k=>el.hasAttribute(k));
+ if(!attr)return;
+ const match=k=>'['+k+'="'+CSS.escape(el.getAttribute(k))+'"]';
+ let selector=el.localName+match(attr);
+ if(el.hasAttribute('type'))selector+=match('type');
+ if(attr==='data-action'&&el.hasAttribute('data-val'))selector+=match('data-val');
+ const index=[...root.querySelectorAll(selector)].indexOf(el);
+ return ()=>{
+  if(el.isConnected||document.activeElement!==document.body)return;
+  root.querySelectorAll(selector)[index]?.focus({preventScroll:true});
+ };
+};
 // Remember transient view state across a synchronous inspector rebuild.
 // Do not serialize DOM state or apply old disclosures to newly chosen objects.
 A.keepDesk=(...roots)=>{
  const scrolls=[],groups=[];
- const focus=document.activeElement;
- let ref;
+ const focus=A.keepFocus(...roots);
  for(const root of roots.filter(Boolean)){
   const identify=n=>n.id||n.dataset.section||n.dataset.teamPanel||n.dataset.id||n.className;
   const read=(selector,fn)=>{
@@ -790,18 +814,10 @@ A.keepDesk=(...roots)=>{
   remember(root,()=>root);
   read('.scroll,.fx-layers,.shelf-grid,.rig-parts',remember);
   read('details',(n,get)=>{const opened=n.open;groups.push(()=>{const el=get();if(el&&el.open!==opened)el.open=opened})});
-  if(root.contains(focus)&&focus.matches('input,select,button,textarea')){
-   const attr=['data-field','data-wear','data-look-tab','data-camera','data-setting','data-team-setting','id'].find(k=>focus.hasAttribute(k));
-   if(attr){
-    const selector=focus.localName+'['+attr+'="'+CSS.escape(focus.getAttribute(attr))+'"]';
-    const ix=[...root.querySelectorAll(selector)].indexOf(focus);
-    ref=()=>root.querySelectorAll(selector)[ix];
-   }
-  }
  }
  return ()=>{
   for(const set of groups)set();
-  if(ref&&(!focus.isConnected&&document.activeElement===document.body||document.activeElement===focus))ref()?.focus({preventScroll:true});
+  focus?.();
   for(const set of scrolls)set();
  };
 };
@@ -827,6 +843,7 @@ A.inspector=(keep=false)=>{
  const map=panelState.get(item);
  const key=lighting?'light':group?'group':kind==='actor'&&A.step==='actors'?['gear','pose','trim'].includes(A.tab)?A.tab:kind:kind;
  const same=lastPanel?.map===map&&lastPanel?.key===key;
+ const focus=keep&&same?A.keepFocus(panel):null;
  let active=map.get(key);
  if(lighting&&A.fxActive&&A.fx&&(!same||A.fx!==lastPanel.fx))active='叠加效果';
  if(key==='gear'&&same&&lastPanel.hand!==A.hand)active=undefined;
@@ -842,6 +859,7 @@ A.inspector=(keep=false)=>{
   d.open=d===shown;
   d.name='active-property';
  }
+ focus?.();
  panel.scrollTop=keep&&same?scroll:0;
  if(lighting){
   const layers=panel.querySelector('.fx-layers'),selected=layers?.querySelector('[aria-pressed=true]');

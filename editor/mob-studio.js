@@ -229,8 +229,10 @@ A.mobStudio=()=>{
   if(key==='save'){save();return}
   if(key==='forget'){forget();return}
   if(key==='undo'||key==='redo'){
+   end();
    const [from,to]=key==='undo'?[undo,redo]:[redo,undo];
-   if(from.length){to.push(capture());restore(from.pop())}return;
+   if(from.length){to.push(capture());restore(from.pop())}else sync();
+   return;
   }
   if(key==='rotate'||key==='translate'){
    ui.move=key==='translate';ui.guides=true;$('rig-guides').checked=true;
@@ -277,18 +279,20 @@ A.mobStudio=()=>{
  };
  $('mob-save-as').onclick=()=>{$('rig-name').focus();$('rig-name').select()};
  $('rig-apply').onclick=apply;
- $('modal').addEventListener('keydown',e=>{
-  if(e.isComposing||e.target.matches('input,select,textarea')||surface.active())return;
+ A.draftKeys(ctrl.signal,e=>{
+  if(surface.active())return;
+  const historyKey=A.historyCommand(e);
+  if(historyKey){e.preventDefault();e.stopPropagation();command(historyKey);return}
+  if(e.target.matches('input,select,textarea'))return;
   const k=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
-  if(cmd&&['z','y'].includes(k))command(k==='z'&&!e.shiftKey?'undo':'redo');
-  else if(cmd&&k==='s')command('save');
+  if(cmd&&k==='s')command('save');
   else if(k==='r'||k==='g')command(k==='r'?'rotate':'translate');
   else if(k==='m')command('mirror');
   else if(['x','y','z'].includes(k)){ui.axis='xyz'.indexOf(k);sync();surface.draw()}
   else if(k.startsWith('arrow'))edit(()=>axis(ui.axis,values()[ui.axis]+(e.shiftKey?.1:1)*(['arrowleft','arrowdown'].includes(k)?-1:1)));
   else return;
   e.preventDefault();e.stopPropagation();
- },{signal:ctrl.signal});
+ });
  A.disposePanel=()=>{ctrl.abort();surface.close()};
  library();refresh();canvas.focus({preventScroll:true});
 };

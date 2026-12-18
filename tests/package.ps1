@@ -4,14 +4,16 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $meta = Get-Content -LiteralPath (Join-Path $root 'dist/release.json') -Encoding utf8 -Raw | ConvertFrom-Json
-$version = (Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding utf8 -Raw | ConvertFrom-Json).version
+$package = Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding utf8 -Raw | ConvertFrom-Json
+$version = $package.version
+if ($meta.windows.revision -ne $package.windowsRevision) { throw 'Unexpected Windows build revision' }
 $file = "AThumbNail-$version-win-x64.exe"
 if ($meta.version -ne $version -or $meta.windows.file -cne $file) { throw 'Unexpected release manifest' }
 $target = Join-Path $root "dist/$file"
 if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $meta.windows.sha256 -or
     (Get-Item -LiteralPath $target).Length -ne $meta.windows.bytes) { throw 'EXE does not match manifest' }
 $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($target))
-if ($assembly.GetName().Version.ToString() -ne "$version.0") { throw 'Unexpected assembly version' }
+if ($assembly.GetName().Version.ToString() -ne "$version.$($package.windowsRevision)") { throw 'Unexpected assembly version' }
 $names = $assembly.GetManifestResourceNames()
 foreach ($item in 'editor.zip','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2-LICENSE.txt') {
     if ($names -cnotcontains $item) { throw "Missing resource $item" }

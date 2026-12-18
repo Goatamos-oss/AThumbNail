@@ -108,6 +108,47 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
  await p.evaluate(()=>updateCtrl.abort());
  assert.match(await work,/abort/i);assert(records>before);
  assert.equal(await p.evaluate(()=>delivered.filter(s=>s.startsWith('update:cancel:')).length),2);
+ // A same-version Windows revision is a managed update only if it is newer.
+ const revision=require('../package.json').windowsRevision;
+ versionTag=installed;site=manifest(installed,false);site.windows.revision=revision;
+ record=structuredClone(site);
+ assert.equal((await check()).newer,false);
+ assert.equal(await p.evaluate(()=>C.windowsRevision),revision);
+ for(const bad of [-1,65535,0.2,'2']){
+  await assert.rejects(p.evaluate(t=>C.updates.manifest(t),{...site,windows:{...site.windows,revision:bad}}),/修订号/);
+ }
+ site.windows.revision=revision+1;record=structuredClone(site);
+ assert.equal((await check()).newer,true);
+ const inst=[],clickAction=k=>p.click('#modal-actions [data-action="'+k+'"]');
+ let status=422;
+ await p.route(origin+'/local/update/*/install/**',async route=>{
+  const req=route.request(),parts=new URL(req.url()).pathname.split('/');
+  assert.equal(req.headers()['x-athumbnail-local'],'update');assert.equal(req.method(),'POST');
+  assert.match(parts[3],/^[a-f0-9]{32}$/);
+  assert.deepEqual(parts.slice(6),[installed,''+payload.length,hash]);
+  assert.ok(!req.postData());inst.push(parts[5]);
+  await route.fulfill({status:parts[5]==='website'?status:204});
+ });
+ await p.evaluate(()=>{fakeBytes('desktop:state:portable');A.run('update')});
+ await p.waitForSelector('#modal-actions [data-action=download-update]');
+ assert.match(await p.textContent('#modal-actions'),/下载新版/);
+ await clickAction('close');
+ await p.evaluate(()=>{fakeBytes('desktop:state:ready');A.run('update')});
+ await p.waitForSelector('#modal-actions [data-action=download-update]');
+ assert.match(await p.textContent('#modal-actions'),/下载并更新/);
+ await clickAction('download-update');
+ await p.waitForSelector('#modal-actions [data-action=save-update]');
+ assert.match(await p.textContent('#modal-body'),/校验失败/);
+ assert.deepEqual(inst,['website']);assert.ok(!await p.locator('[data-action=restart-update]').count());
+ status=502;await clickAction('download-update');
+ await p.waitForSelector('#modal-actions [data-action=restart-update]');
+ assert.deepEqual(inst,['website','website','github']);
+ assert.equal(await p.evaluate(()=>receivers()),size);
+ assert.ok(!await p.evaluate(()=>delivered.includes('update:restart')));
+ await clickAction('close');await p.evaluate(()=>A.run('update'));
+ await clickAction('restart-update');
+ assert.equal(await p.evaluate(()=>delivered.filter(k=>k==='update:restart').length),1);
+ console.log('PASS managed update, revision bounds, portable fallback, corrupt download, mirror recovery and chosen restart');
  console.log('PASS public tag fallback, limited API, mismatched tag, size, stale versions and cancellation');
  console.log('PASS matching manifests, stale/offline mirror, constrained Windows transfer, progress, digest, length and cancellation');
 });

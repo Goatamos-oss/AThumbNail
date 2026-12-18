@@ -20,10 +20,11 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.10.0")]
-[assembly: AssemblyFileVersion("0.6.10.0")]
+[assembly: AssemblyVersion("0.6.10.1")]
+[assembly: AssemblyFileVersion("0.6.10.1")]
 
 internal static class Program {
+    internal static DesktopIntegration Relaunch;
     internal const string Title = "AThumbNail · 视频封面（测试版）";
     internal static readonly string Home = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "AThumbNail");
@@ -73,12 +74,29 @@ internal static class Program {
         bool first;
         using (var single = new Mutex(true, @"Local\AThumbNail.Standalone", out first)) {
             if (!first) {
+                // A freshly downloaded build can be opened while the previous
+                // one is still running. Never close that user's editing session.
+                if (!portable && project == null) {
+                    try {
+                        if (DesktopIntegration.ForUser().UpgradeWhileOpen())
+                            MessageBox.Show("已更新桌面版。保存工程，退出旧版后从快捷方式打开新版。", Title);
+                    } catch (Exception) { /* Still try to activate the running window. */ }
+                }
                 if (!ProjectPipe.Forward(project))
                     MessageBox.Show("另一个版本正在运行或没有响应。请保存工程，退出原窗口后再打开。", Title);
                 return;
             }
-            try { Run(Loader(), project, portable); }
+            try {
+                var installed = !portable && project == null ? DesktopIntegration.ForUser() : null;
+                if (installed != null && installed.PreferInstalled()) Relaunch = installed;
+                else Run(Loader(), project, portable);
+            }
             catch (Exception error) { MessageBox.Show("启动失败，请检查本机文件和可用空间。\n" + error.Message, Title); }
+        }
+        // Release the project pipe and single-instance mutex before restart.
+        if (Relaunch != null) {
+            try { Relaunch.Restart(); }
+            catch (Exception) { MessageBox.Show("无法重启。请从桌面快捷方式打开新版。", Title); }
         }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -209,7 +227,7 @@ internal sealed class Window : Form {
     bool editorReady;
     static CoreWebView2Environment environment;
     static string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-    bool closing, allowClose;
+    bool closing, allowClose, restarting, installing;
     TaskCompletionSource<bool> flushed;
     CancellationTokenSource update;
     string updateTicket;
@@ -264,8 +282,20 @@ internal sealed class Window : Form {
                     data.Dispose();
                     throw new OperationCanceledException();
                 }
-                // The renderer verifies the SHA-256 in the release record
-                // before it offers this in-memory stream as a download.
+                if (file.IsInstall) {
+                    installing = true;
+                    try {
+                        using (data) await Task.Run(() => desktop.Install(file, data, task.Token));
+                        PostDesktopState();
+                        e.Response = core.Environment.CreateWebResourceResponse(null, 204, "Updated", "Cache-Control: no-store");
+                    } catch (Exception ex) {
+                        e.Response = core.Environment.CreateWebResourceResponse(null,
+                            ex is InvalidDataException ? 422 : 409, "Not installed", "Cache-Control: no-store");
+                    } finally { installing = false; }
+                    return;
+                }
+                // Portable downloads remain browser-managed and are verified
+                // by the renderer before the user chooses a save location.
                 e.Response = core.Environment.CreateWebResourceResponse(data, 200, "OK",
                     (file.IsRecord ? "Content-Type: application/json\r\nX-AThumbNail-Version: " + file.RecordVersion :
                      "Content-Type: application/octet-stream") + "\r\nContent-Length: " + data.Length +
@@ -285,8 +315,10 @@ internal sealed class Window : Form {
         const string updatePrefix = Library.Origin + "/local/update/";
         if (e.Request.Uri.StartsWith(updatePrefix, StringComparison.Ordinal)) {
             var source = (CoreWebView2)sender;
-            var file = ReleaseFile.Parse(e.Request.Uri.Substring(updatePrefix.Length));
-            if (file != null && Library.IsEditor(source.Source) && e.Request.Method == "GET" && update == null &&
+            string path = e.Request.Uri.Substring(updatePrefix.Length);
+            var file = e.Request.Method == "GET" ? ReleaseFile.Parse(path) :
+                e.Request.Method == "POST" && desktop != null && desktop.CanInstall ? ReleaseFile.ParseInstall(path) : null;
+            if (file != null && Library.IsEditor(source.Source) && !closing && update == null &&
                 e.Request.Headers.Contains("X-AThumbNail-Local") && e.Request.Headers.GetHeader("X-AThumbNail-Local") == "update")
                 SendUpdate(source, e, file);
             else e.Response = source.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
@@ -339,8 +371,11 @@ internal sealed class Window : Form {
             Deliver();
         } else if (Regex.IsMatch(message, "^project:done:[a-f0-9]{32}$")) {
             projects.Finish(message.Substring("project:done:".Length));
-        } else if (desktop != null) {
-            if (message == "desktop:repair") {
+        } else if (desktop != null && !installing) {
+            if (message == "update:restart" && desktop.CanRestart) {
+                restarting = true;
+                Close();
+            } else if (message == "desktop:repair") {
                 desktop.Configure(true);
                 PostDesktopState();
             } else if (message == "desktop:remove") {
@@ -445,8 +480,9 @@ internal sealed class Window : Form {
     async void CloseEditor(object sender, FormClosingEventArgs e) {
         if (allowClose || view.CoreWebView2 == null) return;
         e.Cancel = true;
-        if (closing) return;
+        if (closing || installing) return;
         closing = true;
+        if (update != null) update.Cancel();
         bool ok = false;
         try {
             flushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -456,10 +492,16 @@ internal sealed class Window : Form {
             ok = await Task.WhenAny(flushed.Task, Task.Delay(5000)) == flushed.Task && flushed.Task.Result;
         } catch (Exception) { /* The renderer may already have stopped. */ }
         flushed = null;
+        if (!ok && restarting) {
+            closing = restarting = false;
+            MessageBox.Show(this, "草稿没有保存成功，已取消重启。请手动保存工程。", Program.Title);
+            return;
+        }
         if (!ok && MessageBox.Show(this, "无法确认草稿已保存。仍然退出吗？选择“否”可返回并手动保存工程。", Program.Title,
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) {
             closing = false; return;
         }
+        if (restarting) Program.Relaunch = desktop;
         allowClose = true;
         BeginInvoke(new Action(Close));
     }

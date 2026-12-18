@@ -1,6 +1,6 @@
 // GitHub release redirects are not always readable by a browser fetch.
-// This endpoint is only for the public Windows build of this repository.
-// No credentials, custom URLs, output paths, or execution are accepted.
+// Only the two public AThumbNail channels are allowed. Installation requests
+// provide metadata, never source bytes, credentials, paths or launch options.
 using System;
 using System.IO;
 using System.Net;
@@ -11,6 +11,9 @@ internal sealed class ReleaseFile {
     internal readonly string Ticket;
     internal readonly Uri Url;
     internal readonly int Size;
+    internal readonly string ExpectedHash, VersionText;
+    internal readonly bool Website;
+    internal bool IsInstall { get { return ExpectedHash != null; } }
     const int MaxBytes = 240 * 1024 * 1024;
     const string Repo = "https://github.com/Goatamos-oss/AThumbNail/releases/";
     const string VersionPattern = @"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}";
@@ -31,11 +34,24 @@ internal sealed class ReleaseFile {
         Size = RecordLimit;
         Url = new Uri(Repo + "latest/download/release.json");
     }
-    private ReleaseFile(string ticket, string version, int size) {
+    private ReleaseFile(string ticket, string version, int size, string hash = null, bool website = false) {
         Ticket = ticket;
         Size = size;
-        Url = new Uri(Repo + "download/v" + version +
-            "/AThumbNail-" + version + "-win-x64.exe");
+        ExpectedHash = hash;
+        VersionText = version;
+        Website = website;
+        string file = "AThumbNail-" + version + "-win-x64.exe";
+        Url = new Uri(website ? "https://amosgame.com/athumbnail/downloads/" + file + "?v=" + hash :
+            Repo + "download/v" + version + "/" + file);
+    }
+    internal static ReleaseFile ParseInstall(string path) {
+        if (path == null || path.Length > 165) return null;
+        Match key = Regex.Match(path, @"\A([a-f0-9]{32})/install/(website|github)/(" + VersionPattern +
+            @")/([1-9][0-9]{0,8})/([a-f0-9]{64})\z");
+        int size;
+        if (!key.Success || !Int32.TryParse(key.Groups[4].Value, out size) || size > MaxBytes) return null;
+        return new ReleaseFile(key.Groups[1].Value, key.Groups[3].Value, size,
+            key.Groups[5].Value, key.Groups[2].Value == "website");
     }
     internal static ReleaseFile Parse(string path) {
         if (path == null || path.Length > 72) return null;
@@ -55,6 +71,7 @@ internal sealed class ReleaseFile {
         return target;
     }
     internal Uri Redirect(int hop, string location) {
+        if (Website) throw new InvalidDataException();
         // The stable URL first selects a public tag. Only the exact project,
         // three-part version and fixed JSON file can be selected here.
         if (IsRecord && hop == 0) {

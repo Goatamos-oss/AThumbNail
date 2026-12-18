@@ -10,12 +10,17 @@ $root = Split-Path -Parent $PSScriptRoot
 $editor = Join-Path $root 'editor'
 $versionInfo = Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 $appVersion = $versionInfo.version
+$revision = $versionInfo.windowsRevision
+if ($revision -isnot [int] -and $revision -isnot [long] -or $revision -lt 0 -or $revision -gt 65534) {throw 'Invalid Windows revision'}
+$winVersion = "$appVersion.$revision"
 if ($appVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {throw 'Expected a semantic app version'}
 $updater = Get-Content -LiteralPath (Join-Path $editor 'updater.js') -Raw -Encoding UTF8
 $hostSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AThumbNail.cs') -Raw -Encoding UTF8
 if (!$updater.Contains("C.version='$appVersion';") -or
-    !$hostSource.Contains(('AssemblyVersion("{0}.0")' -f $appVersion)) -or
-    !$hostSource.Contains(('AssemblyFileVersion("{0}.0")' -f $appVersion))) {
+    !$updater.Contains("C.windowsRevision=$revision;") -or
+    !$hostSource.Contains(('AssemblyVersion("{0}")' -f $winVersion)) -or
+    !$hostSource.Contains(('AssemblyFileVersion("{0}")' -f $winVersion)) -or
+    !([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AThumbNail.manifest') -Raw -Encoding UTF8)).assembly.assemblyIdentity.version.Equals($winVersion)) {
     throw 'Product version differs between package.json, updater.js and the desktop host.'
 }
 $index = Get-Content -LiteralPath (Join-Path $editor 'index.html') -Raw -Encoding UTF8

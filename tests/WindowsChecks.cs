@@ -4,6 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 
+[assembly: System.Reflection.AssemblyVersion("1.2.3.0")]
+[assembly: System.Reflection.AssemblyProduct("AThumbNail")]
+[assembly: System.Reflection.AssemblyCompany("AThumbNail")]
 public static class WindowsChecks {
     static void Check(bool ok, string text) {
         if (!ok) throw new Exception(text);
@@ -61,6 +64,104 @@ public static class WindowsChecks {
         Check(desktop.Configure(true) == "partial" && File.ReadAllText(dest) == "different executable", "unmanaged EXE replaced");
         Console.WriteLine("Per-user registration, .lnk, upgrade, repair, opt-out and conflict handling passed");
     }
+    static string Hash(byte[] bytes) {
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+    }
+    static void WhileRunning(string dest, Action update) {
+        var start = new System.Diagnostics.ProcessStartInfo(dest,"--test-active") {
+            UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true
+        };
+        using (var running = System.Diagnostics.Process.Start(start)) {
+            try {
+                Check(running.StandardOutput.ReadLine()=="ready","active instance failed");
+                update();
+                Check(!running.HasExited,"update ended an active editing session");
+            } finally {
+                running.StandardInput.Close();
+                Check(running.WaitForExit(5000),"fixture did not exit");
+            }
+        }
+    }
+    static void ManagedUpdate(string temp, RegistryKey user, RegistryKey merged) {
+        const string settings = @"Software\AThumbNail\Desktop";
+        string apps = Path.Combine(temp, "Installed"), desk = Directory.CreateDirectory(Path.Combine(temp, "Desk")).FullName;
+        string shortcut = Path.Combine(desk, "AThumbNail.lnk");
+        string source = typeof(WindowsChecks).Assembly.Location;
+        var app = new DesktopIntegration(source, apps, desk, null, user, merged, false);
+        Check(app.Configure(false) == "ready", "fixture install");
+        string dest = app.Destination;
+        var previous = File.ReadAllBytes(Path.Combine(temp, "Previous.exe"));
+        File.WriteAllBytes(dest,previous);
+        using (var k = user.CreateSubKey(settings)) {
+            k.SetValue("SHA256",Hash(previous).ToUpperInvariant());
+            k.SetValue("Version","1.2.2.0");
+        }
+        WhileRunning(dest, () => {
+            Check(app.UpgradeWhileOpen(),"manual download while previous editor open");
+            Check(Hash(File.ReadAllBytes(dest)) == Hash(File.ReadAllBytes(source)) &&
+                Shortcut.BelongsTo(shortcut,dest) && Directory.GetFiles(desk).Length == 1,"manual upgrade left old target");
+        });
+        Console.WriteLine("PASS launching updated download while a previous desktop version is running");
+        var installed = new DesktopIntegration(dest, apps, desk, null, user, merged, false);
+        Check(installed.Configure(false) == "ready" && installed.CanInstall, "from shortcut");
+        Check(Directory.GetFiles(apps).Length == 1 && Value(user,settings,"Retired") == null,
+            "previous mapped desktop build not cleaned up");
+        var old = File.ReadAllBytes(dest);
+        var next = File.ReadAllBytes(Path.Combine(temp, "Next.exe"));
+        string prefix = new string('a', 32) + "/install/website/";
+        string route = prefix + "1.2.3/" + next.Length + "/" + Hash(next);
+        var build = ReleaseFile.ParseInstall(route);
+        Check(build != null && build.IsInstall && build.Website &&
+            build.Url.AbsoluteUri == "https://amosgame.com/athumbnail/downloads/AThumbNail-1.2.3-win-x64.exe?v=" + Hash(next),
+            "fixed install URL");
+        var gh = ReleaseFile.ParseInstall(route.Replace("website","github"));
+        Check(gh.Url.AbsoluteUri == "https://github.com/Goatamos-oss/AThumbNail/releases/download/v1.2.3/AThumbNail-1.2.3-win-x64.exe","fixed backup URL");
+        try { build.Redirect(0,"https://objects.githubusercontent.com/example");throw new Exception("redirect accepted"); }
+        catch (InvalidDataException) { }
+        foreach (var s in new [] { route+"?x",route+"/extra",route.Replace("website","elsewhere"),route.Replace("1.2.3","01.2.3"),
+                route.Substring(0,route.Length-1), prefix+"1.2.3/0/"+Hash(next),prefix+"1.2.3/251658241/"+Hash(next) })
+            Check(ReleaseFile.ParseInstall(s) == null, "invalid install path");
+        Check(ReleaseFile.Parse(route) == null, "install through GET");
+        Action<ReleaseFile,byte[],bool> rejected = (file,data,cancel) => {
+            bool failed = false;
+            try {
+                using (var ms = new MemoryStream(data)) installed.Install(file,ms,new CancellationToken(cancel));
+            } catch (IOException) { failed = true; }
+              catch (InvalidDataException) { failed = true; }
+              catch (OperationCanceledException) { failed = true; }
+            Check(failed && !installed.CanRestart && Hash(File.ReadAllBytes(dest)) == Hash(old) &&
+                Value(user,settings,"Version") == "1.2.3.0" && Directory.GetFiles(apps).Length == 1,
+                "failed update did not preserve the original: " + failed + "/" + installed.CanRestart +
+                "/" + (Hash(File.ReadAllBytes(dest)) == Hash(old)) + "/" + Value(user,settings,"Version") +
+                "/" + String.Join(" ",Array.ConvertAll(Directory.GetFiles(apps),Path.GetFileName)));
+        };
+        rejected(build,next,true);
+        rejected(build,new byte[12],false);
+        rejected(build,new byte[next.Length],false);
+        rejected(ReleaseFile.ParseInstall(route.Replace("1.2.3","1.2.4")),next,false);
+        rejected(ReleaseFile.ParseInstall(prefix+"1.2.3/"+old.Length+"/"+Hash(old)),old,false);
+        using (var locked = File.Open(dest,FileMode.Open,FileAccess.Read,FileShare.Read)) rejected(build,next,false);
+        using (var k = user.CreateSubKey(settings)) k.SetValue("SHA256","different");
+        rejected(build,next,false);
+        using (var k = user.CreateSubKey(settings)) k.SetValue("SHA256",Hash(old).ToUpperInvariant());
+        WhileRunning(dest, () => {
+            using (var ms = new MemoryStream(next)) installed.Install(build,ms,CancellationToken.None);
+            Check(installed.CanRestart && !installed.CanInstall,"in-use update");
+        });
+        Check(Value(user,settings,"Version")=="1.2.3.1" && Hash(File.ReadAllBytes(dest))==Hash(next),"same-version upgrade");
+        Check(Shortcut.BelongsTo(shortcut,dest) && Directory.GetFiles(desk).Length==1,"stale or duplicate shortcut");
+        Check(app.Configure(true)=="newer" && Hash(File.ReadAllBytes(dest))==Hash(next),"old download overwrote update");
+        Check(!app.UpgradeWhileOpen(),"did not prevent downgrade while running");
+        Check(!installed.PreferInstalled(),"shortcut redirect loop");
+        Check(app.PreferInstalled() && app.CanRestart,"stale download did not select installed build");
+        using (var k = user.CreateSubKey(settings)) k.SetValue("Enabled","0");
+        Check(!app.PreferInstalled(),"redirect after desktop opt-out");
+        using (var k = user.CreateSubKey(settings)) k.SetValue("Enabled","1");
+        File.WriteAllBytes(dest,old);
+        Check(!app.PreferInstalled(),"redirect to modified target");
+        Console.WriteLine("PASS managed update while running, same-version revision, shortcut, locked and tampered files, cancellation and downgrade");
+    }
     static void Open(string temp) {
         string file = Path.Combine(temp, "Project 01 # % 2.ATHUMB");
         File.WriteAllText(file, "sample");
@@ -104,6 +205,9 @@ public static class WindowsChecks {
     }
     [STAThread]
     public static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "--test-active") {
+            Console.WriteLine("ready"); Console.ReadLine(); return 0;
+        }
         try {
             string temp = Path.GetFullPath(args[0]);
             var folder = new DirectoryInfo(temp);
@@ -180,6 +284,9 @@ public static class WindowsChecks {
         using (var user = Registry.CurrentUser.CreateSubKey(key))
         using (var merged = user.CreateSubKey("TestMergedClasses"))
             Desktop(temp, user, merged);
+        using (var user = Registry.CurrentUser.CreateSubKey(key + @"\Managed"))
+        using (var merged = user.CreateSubKey("TestMergedClasses"))
+            ManagedUpdate(temp, user, merged);
         // No UI pump is needed in this test process.
         var context = SynchronizationContext.Current;
         try { SynchronizationContext.SetSynchronizationContext(null); Open(temp); }

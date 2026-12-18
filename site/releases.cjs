@@ -11,6 +11,7 @@ module.exports={
    ["在 2D 或 3D 里选中玩家，按 X 交换左右手物品。","Select a player in 2D or 3D and press X to swap held items.","helm","一键换手","Swap hands"]
   ],
   details:[
+   ["修复了一些bug","Bug fixes"],
    ["只想展示配方时，可以隐藏背包和配方书按钮。填满九宫格会保留手动设置的成品。","Hide the inventory and recipe button for a tighter crop. Filling the grid preserves a custom result."],
    ["选中剑、盾或钻石，勾选「立体」给单件物品加上厚度。","Select a sword, shield or diamond and enable 3D to give it depth."],
    ["修复物品图标重叠、盾牌变宽和数量位置偏移。","Fixed overlapping icons, stretched shields and misaligned item counts."],

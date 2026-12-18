@@ -7,7 +7,7 @@ const bridge=location.origin==='https://editor.athumbnail.invalid'&&window.chrom
 if(!bridge?.postMessage||!bridge?.addEventListener)return;
 const send=value=>bridge.postMessage(value);
 const states={
- ready:'已为当前 Windows 用户注册 .athumb 工程。要找回删掉的桌面快捷方式，点「重新创建」。',
+ ready:'已注册 .athumb 工程。桌面快捷方式会打开本机安装的最新版。要找回删掉的桌面快捷方式，点「重新创建」。',
  partial:'没有完成桌面设置。请检查桌面和用户文件夹的写入权限，或检查是否有同名文件，然后重试。',
  off:'已停止自动创建快捷方式和注册打开方式。工程与本机草稿仍然保留。',
  newer:'本机的桌面快捷方式指向更新版本。请使用新版更改设置。',
@@ -73,6 +73,7 @@ bridge.addEventListener('message',e=>{
  pending.add(match[1]);queue.push(match[1]);openQueued();
 });
 A.desktop={
+ managed:()=>state==='ready',
  initial:async()=>{
   const match=/^#open-([0-9a-f]{32})$/.exec(location.hash);
   if(!match)return null;

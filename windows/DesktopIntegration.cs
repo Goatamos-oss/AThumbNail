@@ -76,9 +76,9 @@ internal sealed class DesktopIntegration {
         bool present = File.Exists(Destination);
         if (present && (File.GetAttributes(Destination) & FileAttributes.ReparsePoint) != 0)
             throw new IOException("程序位置已被占用");
-        string hash = Digest(source);
+        string hash = Digest(source), current = null;
         if (present && !Same(source, Destination)) {
-            string current = Digest(Destination);
+            current = Digest(Destination);
             if (current == hash) {
                 Set(Settings, "SHA256", hash);
                 return;
@@ -91,13 +91,132 @@ internal sealed class DesktopIntegration {
             try {
                 File.Copy(source, pending, false);
                 if (hash != Digest(pending)) throw new IOException("本机程序副本校验失败");
-                if (present) File.Replace(pending, Destination, null);
-                else File.Move(pending, Destination);
+                if (present) {
+                    ReplaceManaged(pending, current, hash, null, System.Threading.CancellationToken.None);
+                    return;
+                }
+                File.Move(pending, Destination);
             } finally {
                 if (File.Exists(pending)) File.Delete(pending);
             }
         }
         Set(Settings, "SHA256", hash);
+    }
+    // Updates only replace the managed copy. Project associations and the
+    // desktop shortcut both have this permanent target, even if the user
+    // initially ran the downloaded EXE from a different folder.
+    string installedHash;
+    string Retired(string hash) {
+        return Path.Combine(Path.GetDirectoryName(Destination), "AThumbNail-" + hash + ".old");
+    }
+    void CleanupRetired() {
+        try {
+            string hash = Get(Settings, "Retired");
+            if (hash == null || !System.Text.RegularExpressions.Regex.IsMatch(hash, @"\A[A-F0-9]{64}\z")) return;
+            string path = Retired(hash);
+            if (File.Exists(path)) {
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0 || Digest(path) != hash) return;
+                File.Delete(path);
+            }
+            Forget(Settings, "Retired", hash);
+        } catch (IOException) { /* Windows releases the mapped old image on exit. */ }
+        catch (UnauthorizedAccessException) { }
+    }
+    static Version ProductVersion(string path) {
+        var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+        if (info.ProductName != Product || info.CompanyName != Product)
+            throw new InvalidDataException("程序信息不匹配");
+        return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+    }
+    internal bool CanInstall {
+        get { return State == "ready" && Get(Settings, "Enabled") == "1" && Get(Settings, "Version") == version; }
+    }
+    internal void Install(ReleaseFile release, Stream input, System.Threading.CancellationToken cancel) {
+        cancel.ThrowIfCancellationRequested();
+        if (release == null || !release.IsInstall || input.Length != release.Size || input.Position != 0)
+            throw new InvalidDataException("更新文件不完整");
+        string dir = Path.GetDirectoryName(Destination);
+        if (!CanInstall || !File.Exists(Destination) ||
+            ((File.GetAttributes(dir) | File.GetAttributes(Destination)) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("无法更新当前安装");
+        string oldHash = Digest(Destination);
+        if (oldHash != Get(Settings, "SHA256") || ProductVersion(Destination).ToString() != version)
+            throw new IOException("原程序已更改");
+        string temp = Path.Combine(dir, "AThumbNail-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool created = false;
+        try {
+            using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                created = true;
+                input.CopyTo(output);
+                output.Flush(true);
+            }
+            string hash = Digest(temp);
+            if (!Same(hash, release.ExpectedHash)) throw new InvalidDataException("更新校验失败");
+            Version next = ProductVersion(temp);
+            if (next.ToString(3) != release.VersionText || next <= new Version(version))
+                throw new InvalidDataException("版本不匹配");
+            ReplaceManaged(temp, oldHash, hash, next, cancel);
+            installedHash = hash;
+            State = "newer";
+        } finally {
+            if (created && File.Exists(temp)) File.Delete(temp);
+        }
+    }
+    void ReplaceManaged(string temp, string oldHash, string hash, Version next,
+                        System.Threading.CancellationToken cancel) {
+        // A null backup lets Windows leave an untracked ~RF*.TMP when the
+        // old executable is mapped. Use a known path and verify before cleanup.
+        string backup = Retired(oldHash);
+        if ((next != null && !CanInstall) || Get(Settings, "SHA256") != oldHash ||
+            File.Exists(backup) || Directory.Exists(backup) || Digest(Destination) != oldHash)
+            throw new IOException("程序位置已更改");
+        cancel.ThrowIfCancellationRequested();
+        File.Replace(temp, Destination, backup);
+        try {
+            if (Digest(Destination) != hash) throw new IOException("写入校验失败");
+            Set(Settings, "Retired", oldHash);
+            Set(Settings, "SHA256", hash);
+            // Manual installs finish registration in Configure.
+            if (next != null) Set(Settings, "Version", next.ToString());
+        } catch {
+            File.Replace(backup, Destination, null);
+            Set(Settings, "SHA256", oldHash);
+            if (next != null) Set(Settings, "Version", version);
+            Forget(Settings, "Retired", oldHash);
+            throw;
+        }
+        CleanupRetired();
+    }
+    internal bool CanRestart { get { return installedHash != null; } }
+    internal void Restart() {
+        if (!CanRestart || Digest(Destination) != installedHash)
+            throw new IOException("新版程序已更改，请重新下载。");
+        using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Destination) {
+            UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(Destination)
+        })) { }
+    }
+    // Opening an old copy in Downloads should not start an older editor
+    // after a successful in-app update. Only trust our own managed path.
+    internal bool PreferInstalled() {
+        if (Same(source, Destination)) return false;
+        try {
+            Version current;
+            if (Get(Settings, "Enabled") != "1" ||
+                !Version.TryParse(Get(Settings, "Version"), out current) || current <= new Version(version) ||
+                !File.Exists(Destination) ||
+                ((File.GetAttributes(Path.GetDirectoryName(Destination)) | File.GetAttributes(Destination)) &
+                    FileAttributes.ReparsePoint) != 0) return false;
+            string hash = Get(Settings, "SHA256");
+            if (hash == null || hash != Digest(Destination) || ProductVersion(Destination) != current) return false;
+            installedHash = hash;
+            return true;
+        } catch (Exception) { return false; }
+    }
+    internal bool UpgradeWhileOpen() {
+        Version installed;
+        if (Get(Settings, "Enabled") != "1" || !File.Exists(Destination) ||
+            !Version.TryParse(Get(Settings, "Version"), out installed) || installed >= new Version(version)) return false;
+        return Configure(false) == "ready";
     }
     string Command { get { return "\"" + Destination + "\" \"%1\""; } }
     string Icon { get { return "\"" + Destination + "\",0"; } }
@@ -158,6 +277,7 @@ internal sealed class DesktopIntegration {
             bool known = Version.TryParse(Get(Settings, "Version"), out installed);
             if (present && known && installed > new Version(version)) return State = "newer";
             bool current = present && known && installed.ToString() == version;
+            CleanupRetired();
             if (!current || repair || Get(Settings, "Enabled") != "1") {
                 EnsureCopy();
                 Association(true);

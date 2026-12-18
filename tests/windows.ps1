@@ -16,6 +16,24 @@ try {
     $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','windows/ReleaseFile.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
     & $compiler '/nologo' '/target:exe' '/platform:x64' '/codepage:65001' "/out:$checks" @inputs
     if ($LASTEXITCODE) { throw 'Could not compile Windows integration checks' }
+    $next = Join-Path $folder 'Next.cs'
+    @'
+[assembly: System.Reflection.AssemblyVersion("1.2.3.1")]
+[assembly: System.Reflection.AssemblyProduct("AThumbNail")]
+[assembly: System.Reflection.AssemblyCompany("AThumbNail")]
+class Next { static void Main() {} }
+'@ | Set-Content -LiteralPath $next -Encoding Ascii
+    & $compiler '/nologo' '/target:exe' '/platform:x64' "/out:$folder\Next.exe" $next
+    if ($LASTEXITCODE) { throw 'Could not compile update fixture' }
+    $previous = Join-Path $folder 'Previous.cs'
+    @'
+[assembly: System.Reflection.AssemblyVersion("1.2.2.0")]
+[assembly: System.Reflection.AssemblyProduct("AThumbNail")]
+[assembly: System.Reflection.AssemblyCompany("AThumbNail")]
+class Previous { static void Main() { System.Console.WriteLine("ready"); System.Console.ReadLine(); } }
+'@ | Set-Content -LiteralPath $previous -Encoding Ascii
+    & $compiler '/nologo' '/target:exe' '/platform:x64' "/out:$folder\Previous.exe" $previous
+    if ($LASTEXITCODE) { throw 'Could not compile previous release fixture' }
     & $checks $folder $key
     if ($LASTEXITCODE) { throw 'Windows checks failed' }
 } finally {

@@ -1,9 +1,10 @@
-/* Manual updates. Consume only a fixed release channel and an expected
-   filename. The editor never executes a download or replaces a running EXE. */
+/* User-initiated updates. The managed Windows app fetches a fixed release
+   into its own install folder. Portable and web editions use Save As. */
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
 C.version='0.6.10';
+C.windowsRevision=1;
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';
@@ -18,11 +19,15 @@ function compare(a,b){
  for(let i=0;i<3;i++)if(+x[i]!==+y[i])return Math.sign(+x[i]-y[i]);
  return 0;
 }
+function newerBuild(v,revision=0){
+ if(!Number.isInteger(revision)||revision<0||revision>65534)throw Error('修订号无效');
+ return compare(v,C.version)>0||v===C.version&&revision>C.windowsRevision;
+}
 function manifest(info,from='website'){
  const gh=from==='github';
  if(gh?info?.draft||info?.prerelease||!String(info?.tag_name||'').startsWith('v'):info?.project!=='AThumbNail')throw Error('发布清单不属于此项目');
  const v=gh?info.tag_name.slice(1):info.version;
- const newer=compare(v,C.version)>0;
+ const revision=gh?0:info.windows?.revision??0,newer=newerBuild(v,revision);
  const file=fileName(v),asset=gh?info.assets?.find(a=>a.name===file):info.windows;
  const bytes=gh?asset?.size:asset?.bytes;
  const sha256=(gh?String(asset?.digest||'').replace(/^sha256:/,''):String(asset?.sha256||'')).toLowerCase();
@@ -31,7 +36,7 @@ function manifest(info,from='website'){
  // GitHub returns the full Markdown changelog. Use the summary paragraph
  // in the compact dialog, just like the website's release.json.
  if(gh)notes=notes.replace(/^#[^\r\n]*\r?\n+/,'').split(/\r?\n\s*\r?\n/)[0].trim();
- return {file,bytes,sha256,version:v,newer,from,notes:notes.slice(0,700)};
+ return {file,bytes,sha256,version:v,revision,newer,from,notes:notes.slice(0,700)};
 }
 async function read(url,signal,limit,onBytes,redirect='error'){
  const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect});
@@ -105,13 +110,19 @@ async function lookup(signal){
   if(gh.bytes!==site.bytes||gh.sha256!==site.sha256)throw Error('官网和 GitHub 的同版校验值不一致。请稍后重试。');
   return {...site,backup:true};
  }
+ // The public tag alone cannot distinguish a rebuild of the same release.
+ if(!site&&gh?.version===C.version&&!gh.revision){
+  const record=await check('record');
+  if(record?.version===gh.version&&record.sha256===gh.sha256&&record.bytes===gh.bytes)return {...record,single:true};
+ }
  const info=site||gh;
  if(info&&compare(info.version,C.version)>=0)return {...info,single:true};
  throw Error('无法取得可信的新版本信息。检查网络连接后重试，也可以打开 GitHub 发布页。');
 }
-async function githubBinary(info,signal,onBytes){
+async function transfer(info,signal,onBytes,installFrom=''){
  const bridge=updateBridge();
  if(!bridge?.postMessage||!bridge?.addEventListener){
+  if(installFrom)throw Error('当前环境不支持直接更新。');
   return read(repo+'/releases/download/v'+info.version+'/'+info.file,signal,info.bytes,onBytes,'follow');
  }
  const id=crypto.randomUUID().replaceAll('-',''),prefix='update:bytes:'+id+':';
@@ -125,9 +136,19 @@ async function githubBinary(info,signal,onBytes){
  bridge.addEventListener('message',onProgress);
  signal.addEventListener('abort',cancel,{once:true});
  try{
-  const res=await fetch('/local/update/'+id+'/'+info.version+'/'+info.bytes,{
-   method:'GET',headers:{'X-AThumbNail-Local':'update'},signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'
+  const path=(installFrom?'install/'+installFrom+'/':'')+info.version+'/'+info.bytes+(installFrom?'/'+info.sha256:'');
+  const res=await fetch('/local/update/'+id+'/'+path,{
+   method:installFrom?'POST':'GET',headers:{'X-AThumbNail-Local':'update'},signal,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'
   });
+  if(installFrom){
+   if(res.status===204)return;
+   if(res.status===422)throw Error('校验失败或安装包版本不匹配。');
+   if(res.status===502&&installFrom==='website'&&info.backup){
+    signal.throwIfAborted();onBytes?.(0);
+    return transfer(info,signal,onBytes,'github');
+   }
+   throw Error(res.status===502?'下载未完成。':'无法更新桌面版，请检查安装目录或另存新版。');
+  }
   if(!res.ok||Number(res.headers.get('content-length'))!==info.bytes)throw Error('GitHub 下载未完成。');
   return await res.blob();
  }finally{
@@ -135,18 +156,21 @@ async function githubBinary(info,signal,onBytes){
   bridge.removeEventListener?.('message',onProgress);
  }
 }
-async function binary(info,signal,onBytes){
- if(!info?.newer||compare(info.version,C.version)<=0||info.file!==fileName(info.version)||
+function validate(info){
+ if(!info?.newer||!newerBuild(info.version,info.revision)||info.file!==fileName(info.version)||!['website','github'].includes(info.from)||
     !Number.isSafeInteger(info.bytes)||info.bytes<1||info.bytes>maxSize||!/^[a-f0-9]{64}$/.test(info.sha256))throw Error('请重新检查版本');
+}
+async function binary(info,signal,onBytes){
+ validate(info);
  signal.throwIfAborted();
  let blob;
- if(info.from==='github')blob=await githubBinary(info,signal,onBytes);
+ if(info.from==='github')blob=await transfer(info,signal,onBytes);
  else{
   try{blob=await read(channel+'downloads/'+info.file,signal,info.bytes,onBytes)}
   catch(e){
    if(!info.backup||signal.aborted)throw e;
    onBytes?.(0);
-   blob=await githubBinary(info,signal,onBytes);
+   blob=await transfer(info,signal,onBytes);
   }
  }
  signal.throwIfAborted();
@@ -160,13 +184,23 @@ async function binary(info,signal,onBytes){
 const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
 const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+btn('close','关闭');
 const head=()=>'<div class="update-lead"><img alt="" src="icon.svg"><div><b>AThumbNail</b><p>当前版本 v'+C.version+'　·　Windows x64　·　免费测试版</p></div></div>';
-let active=null,available=null;
+let active=null,available=null,installed=null;
 function start(){
  active?.abort();const ctrl=new AbortController();active=ctrl;
  $('modal').addEventListener('close',()=>ctrl.abort(),{once:true});
  return ctrl;
 }
+function installedDialog(){
+ const canRestart=!A.space;
+ A.modal('已更新至 v'+installed.version,head()+note('桌面快捷方式已指向新版。'+(canRestart?'重启后生效，当前草稿会自动保存。':'请先完成 3D 布景，再重启软件。')),
+  btn('close',canRestart?'稍后重启':'继续编辑')+(canRestart?btn('restart-update','保存草稿并重启','redo','','primary'):''),491);
+}
+function restart(){
+ if(!installed||A.space)return;
+ A.close();updateBridge().postMessage('update:restart');
+}
 async function update(){
+ if(installed)return installedDialog();
  const ctrl=start();available=null;
  A.modal('检查更新',head()+note('正在获取 AThumbNail 的版本信息…'),btn('close','取消'),491);
  try{
@@ -175,23 +209,33 @@ async function update(){
    A.modal('已是最新版本',head()+note(info.single?'已连接'+(info.from==='github'?' GitHub':'官网')+'，未发现新版本。另一个更新源暂时不可用。':'当前没有需要下载的新版本。'),foot(),491);return;
   }
   available=info;
-  A.modal('发现 v'+info.version,head()+section('更新内容')+'<p class="release-notes">'+esc(info.notes||'版本说明见 GitHub 发布页。')+'</p>'+
-   note('下载来源为'+(info.from==='github'?' GitHub':'官网')+'。校验 SHA-256 后由你选择保存位置。保存工程，关闭当前版本并打开新文件即可。'),
-   foot()+btn('download-update','下载新版 · '+MiB(info.bytes),'download','','primary'),522);
+  const managed=A.desktop?.managed();
+  A.modal('发现 v'+info.version+(info.version===C.version?' 修订版':''),head()+section('更新内容')+'<p class="release-notes">'+esc(info.notes||'版本说明见 GitHub 发布页。')+'</p>'+
+   note('下载来源为'+(info.from==='github'?' GitHub':'官网')+'。'+(managed?
+    '校验通过后替换桌面快捷方式指向的旧版，工程和草稿保留。可以稍后重启。':'校验通过后选择保存位置，退出旧版再打开新文件。')),
+   foot()+btn('download-update',(managed?'下载并更新':'下载新版')+' · '+MiB(info.bytes),'download','','primary'),522);
  }catch(e){
   if(!ctrl.signal.aborted)A.modal('未能检查更新',head()+note(e.message),foot()+btn('update','重试','redo','','primary'),491);
  }
 }
-async function download(){
- if(!available)return;
- const info=available,ctrl=start();
+async function download(saveAs=false){
+ if(!available||installed)return;
+ const info=available,ctrl=start(),managed=!saveAs&&A.desktop?.managed();
  A.modal('下载 v'+info.version,head()+'<progress id="update-progress" max="100" value="0"></progress><p class="caption" id="update-status">正在连接下载服务…</p>',btn('close','取消下载'),491);
  const timeout=setTimeout(()=>ctrl.abort('timeout'),240000);
  try{
-  const result=await binary(info,ctrl.signal,n=>{
+  const progress=n=>{
    if(ctrl.signal.aborted)return;
    $('update-progress').value=100*n/info.bytes;$('update-status').textContent=n===0?'正在切换到 GitHub…':n===info.bytes?'正在校验 SHA-256…':MiB(n)+' / '+MiB(info.bytes);
-  });
+  };
+  if(managed){
+   validate(info);
+   await transfer(info,ctrl.signal,progress,info.from);
+   installed=info;available=null;
+   if(!ctrl.signal.aborted)installedDialog();
+   return;
+  }
+  const result=await binary(info,ctrl.signal,progress);
   if(ctrl.signal.aborted)return;
   C.download(result,info.file);
   A.modal('校验通过',head()+note('已请求保存 '+info.file+'。保存完成后请先保存工程，再关闭旧版本并打开新文件。')+
@@ -199,7 +243,7 @@ async function download(){
  }catch(e){
   if(ctrl.signal.aborted&&ctrl.signal.reason!=='timeout')return;
   const msg=ctrl.signal.reason==='timeout'?'下载超时。':e instanceof TypeError?'网络连接失败。':e.message;
-  A.modal('未能下载更新',head()+note(msg+' 你可以在 GitHub 发布页手动下载。'),foot()+btn('download-update','重新下载','redo','','primary'),491);
+  A.modal('未能下载更新',head()+note(msg+' 你可以在 GitHub 发布页手动下载。'),foot()+(managed?btn('save-update','另存新版'):'')+btn('download-update','重新下载','redo','','primary'),535);
  }finally{clearTimeout(timeout)}
 }
 function credits(){
@@ -215,5 +259,5 @@ function credits(){
   link(channel,'Amosgame')+'<span class="fill"></span>'+btn('update','检查更新','redo')+btn('close','完成','','','primary'),595);
 }
 C.updates={compare,manifest,lookup,binary};
-A.updateActions={update,credits,'download-update':download};
+A.updateActions={update,credits,'download-update':()=>download(),'save-update':()=>download(true),'restart-update':restart};
 })();

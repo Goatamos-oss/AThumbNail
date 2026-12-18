@@ -103,7 +103,7 @@
     </h1>
     <p class="lead" data-en="Edit 50 templates or frame a shot in your own Java world.">50 套可编辑模板，支持导入 Java 版存档取景。</p>
     <div class="hero-actions">
-     <a class="btn primary" href="downloads/{{FILE}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
+     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
      <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
     </div>
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No login required">免登录</span></p>
@@ -271,7 +271,7 @@
    <details><summary data-en="Do I need GitHub?">创意工坊需要登录吗？</summary><p data-en="Browse and apply designs freely. Posting, liking and public reports require GitHub.">浏览和套用免登录。投稿、点赞和公开举报需要 GitHub 账号。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
    <details><summary data-en="What does first launch change?">首次运行会改哪些设置？</summary><p data-en="Adds a shortcut and registers .athumb without changing an existing default. Manage both in Project or skip setup with --portable.">创建桌面快捷方式并注册 .athumb，保留已有默认应用。可在「工程 → 桌面与打开方式」修改，或用 --portable 跳过。</p></details>
    <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 building plans are marked CC0. Some backgrounds use generative fill. Check rights for thumbnails, skins and channel artwork separately.">16 份建筑蓝图标注为 CC0。部分背景经生成式补画。原封面、皮肤和频道素材需另行核实授权。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
-   <details><summary data-en="How do I update?">如何更新？</summary><p data-en="Click Check for updates. After verification, save your project, close the old app and run the new file.">点右上角「检查更新」。下载校验通过后，保存工程、退出旧版，再打开新文件。</p></details>
+   <details><summary data-en="How do I update?">如何更新？</summary><p data-en="Choose Check for updates, then Download and update. Restart when ready. If you already have the first v0.6.10 build, download and open this revision once.">点「检查更新 → 下载并更新」，保存工程后重启。已安装首版 v0.6.10 的用户，请在本页重新下载并打开一次。</p></details>
   </div>
  </section>
  <section id="download" class="wrap download" aria-labelledby="download-title">
@@ -282,7 +282,7 @@
     <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><a href="#history" data-en="History">历史版本</a></p>
    </div>
    <div class="dl-actions">
-    <a class="btn primary" href="downloads/{{FILE}}" download><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
+    <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
    </div>
   </div>
@@ -292,7 +292,7 @@
     <summary>SHA-256</summary>
     <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>
     <span id="copy-status" role="status"></span>
-    <a href="downloads/{{FILE}}.sha256" download data-en="Download checksum">下载校验文件</a>
+    <a href="downloads/{{FILE}}.sha256?v={{SHA}}" download data-en="Download checksum">下载校验文件</a>
    </details>
   </div>
  </section>

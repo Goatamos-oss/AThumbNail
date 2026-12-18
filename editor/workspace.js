@@ -313,9 +313,9 @@ document.addEventListener('keydown',e=>{
  if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
  if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}
- if(cmd&&['z','y'].includes(key)){
-  if(e.target.closest?.('input:is([type="search"],[type="text"],[type="url"],:not([type])),textarea,[contenteditable]'))return;
-  e.preventDefault();d.history.go(key==='z'&&!e.shiftKey?-1:1);
+ const historyKey=A.historyCommand(e);
+ if(historyKey){
+  e.preventDefault();d.history.go(historyKey==='undo'?-1:1);
  }else if(!e.target.closest?.('input,select,textarea,[contenteditable]')&&(key==='delete'||key==='backspace')){
   e.preventDefault();d.staging.remove();
  }

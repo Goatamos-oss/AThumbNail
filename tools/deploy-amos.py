@@ -26,7 +26,7 @@ ROUTES = r'''# AThumbNail begin
       default_type application/octet-stream;
       add_header Content-Disposition "attachment";
       add_header Access-Control-Allow-Origin "*" always;
-      add_header Cache-Control "public, max-age=86400, immutable";
+      add_header Cache-Control "no-cache" always;
       add_header X-Content-Type-Options nosniff always;
     }
   }

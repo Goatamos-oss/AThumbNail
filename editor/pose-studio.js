@@ -206,8 +206,12 @@ function studio(){
    surface.draw();sync();canvas.focus({preventScroll:true});return;
   }
   if(key==='undo'||key==='redo'){
+   // Numeric input may not have blurred yet. Commit this edit once so
+   // Ctrl+Z never skips past it into the preceding pose.
+   finish();
    const [from,to]=key==='undo'?[undo,redo]:[redo,undo];
-   if(from.length){to.push(record());restore(from.pop())}return;
+   if(from.length){to.push(record());restore(from.pop())}else sync();
+   return;
   }
   if(key==='save'||key==='share'){save(key==='share');return}
   if(['front','side','back','camera','fit'].includes(key)){
@@ -263,11 +267,13 @@ function studio(){
   if(b.dataset.rig)command(b.dataset.rig);
  });
  $('rig-apply').onclick=apply;
- $('modal').addEventListener('keydown',e=>{
-  if(e.isComposing||e.target.matches('input,select,textarea')||surface.active())return;
+ A.draftKeys(controller.signal,e=>{
+  if(surface.active())return;
+  const historyKey=A.historyCommand(e);
+  if(historyKey){e.preventDefault();e.stopPropagation();command(historyKey);return}
+  if(e.target.matches('input,select,textarea'))return;
   const key=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
-  if(cmd&&['z','y'].includes(key))command(key==='z'&&!e.shiftKey?'undo':'redo');
-  else if(cmd&&key==='s')command('save');
+  if(cmd&&key==='s')command('save');
   else if(!cmd&&(key==='g'||key==='r'))command(key==='g'?'translate':'rotate');
   else if(key==='m')command('mirror');
   else if('xyz'.includes(key)&&key.length===1){ui.axis='xyz'.indexOf(key);sync();surface.draw()}
@@ -276,7 +282,7 @@ function studio(){
    edit(()=>setAxis(ui.axis,+((values()[ui.axis]+delta).toFixed(2))));
   }else return;
   e.preventDefault();
- },{signal:controller.signal});
+ });
  A.disposePanel=()=>{controller.abort();surface.close()};
  sync();library().catch(error);canvas.focus({preventScroll:true});
 }
