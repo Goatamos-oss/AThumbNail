@@ -103,7 +103,7 @@
     </h1>
     <p class="lead" data-en="Edit 50 templates or frame a shot in your own Java world.">50 套可编辑模板，支持导入 Java 版存档取景。</p>
     <div class="hero-actions">
-     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
+     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
      <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
     </div>
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No login required">免登录</span></p>
@@ -282,7 +282,7 @@
     <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><a href="#history" data-en="History">历史版本</a></p>
    </div>
    <div class="dl-actions">
-    <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
+    <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
    </div>
   </div>
@@ -292,7 +292,7 @@
     <summary>SHA-256</summary>
     <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>
     <span id="copy-status" role="status"></span>
-    <a href="downloads/{{FILE}}.sha256?v={{SHA}}" download data-en="Download checksum">下载校验文件</a>
+    <a href="downloads/{{FILE}}.sha256?v={{SHA}}" download="{{FILE}}.sha256" data-en="Download checksum">下载校验文件</a>
    </details>
   </div>
  </section>

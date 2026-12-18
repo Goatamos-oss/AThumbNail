@@ -37,7 +37,10 @@ async function verifyDownloads(page,url){
  assert.equal(blob.toString('ascii',0,2),'MZ');
  assert.equal(page.url(),url.href);
  const target='downloads/'+file+'?v='+sha256;
- assert.deepEqual(await page.locator('a[download][href*=".exe?"]').evaluateAll(list=>list.map(a=>a.getAttribute('href'))),[target,target]);
+ // The cache key on the URL must not change Chrome's filename to .txt.
+ const installers=page.locator('a[download][href*=".exe?"]');
+ assert.deepEqual(await installers.evaluateAll(list=>list.map(a=>[a.getAttribute('href'),a.download])),[[target,file],[target,file]]);
+ assert.equal(await page.locator('a[download][href*=".sha256?"]').getAttribute('download'),file+'.sha256');
  assert.equal(await page.locator('a[download][href*=".sha256?"]').getAttribute('href'),'downloads/'+file+'.sha256?v='+sha256);
  assert.equal(await page.locator('#digest').textContent(),sha256);
  assert.equal(await page.locator('[href*="{{"]').count(),0);
