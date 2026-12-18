@@ -67,6 +67,7 @@ function references(s){
  file(s.background.file,'background');file(s.background.depthFile,'depth');
  for(const a of s.actors){
   file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');
+  if(a.headItem)file(a.headItem.key,'item');
   Object.values(a.armor).forEach(k=>file(k,'armor'));
  }
  for(const l of s.labels)file(l.file,'label');
@@ -194,6 +195,7 @@ function validate(s){
   if(a.layer2d!=null)check(['auto','under','back','front'].includes(a.layer2d));
   if(a.headOverlay!=null)check(['skin','none'].includes(a.headOverlay)||C.skinStyles.some(d=>d.id===a.headOverlay));
   if(a.helmetBand!=null)check(typeof a.helmetBand==='boolean');
+  if(a.headItem!=null)check(C.validHeadItem(a.headItem),'头部佩戴物品或微调参数无效');
   if(a.armorOnly!=null)check(typeof a.armorOnly==='boolean');
   if(a.uniform!=null)check(typeof a.uniform==='boolean');
   if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='solid'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
@@ -417,7 +419,11 @@ C.restore=async data=>{
    remap.set(old,role==='cube'?registerTable(s.look.size,data.files[old]):await C.registerImage(data.files[old],role));
   }
   const resolve=(obj,field)=>{if(remap.has(obj[field]))obj[field]=remap.get(obj[field])};
-  for(const a of s.actors){for(const k of ['skin','cape','right','left'])resolve(a,k);for(const k in a.armor)resolve(a.armor,k)}
+  for(const a of s.actors){
+   for(const k of ['skin','cape','right','left'])resolve(a,k);
+   if(a.headItem)resolve(a.headItem,'key');
+   for(const k in a.armor)resolve(a.armor,k);
+  }
   for(const l of s.labels)resolve(l,'file');
   if(s.look?.kind==='cube')resolve(s.look,'file');
   resolve(s.background,'file');resolve(s.background,'depthFile');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');

@@ -3,14 +3,14 @@
 const C=window.CoverStudio,A=C.app,{$,btn,esc,icon}=A;
 const kinds={all:'全部',geo:'骨骼',block:'方块',item:'物品',other:'其他'};
 let last=null;
-const pick=()=>A.pick('.jar',([file])=>A.openMod(file));
-function intro(){
- if(last)return browse(last.pack,last.row,last.side);
+const pick=where=>A.pick('.jar',([file])=>A.openMod(file,where));
+function intro(where){
+ if(last)return browse(last.pack,last.row,where==='head'?'head':last.side);
  A.modal('导入模组模型',A.note('选择 Minecraft Java 版 mods 文件夹里的 JAR。在本机读取模型和贴图，不启动游戏，也不执行模组。')+
-  btn('mod-file','选择模组 JAR','folder','','primary wide')+
+  btn('mod-file','选择模组 JAR','folder',where==='head'?'head':'','primary wide')+
   A.note('支持常见 Java 物品、方块和 GeckoLib 方块骨骼的静态姿势。只用代码绘制的模型和自定义着色器暂不支持。'),btn('close','取消'),465);
 }
-A.openMod=async file=>{
+A.openMod=async(file,where='label')=>{
  const task=new AbortController();
  A.modal('读取模组资源','<p class="caption" id="mod-progress">正在筛选模型和贴图…</p>',btn('close','取消'),400);
  A.disposePanel=()=>task.abort();
@@ -20,8 +20,8 @@ A.openMod=async file=>{
   // The entries retain this signal for their later lazy reads. Replacing
   // the progress sheet must not cancel a successfully indexed archive.
   A.disposePanel=null;
-  browse(pack,pack.rows[0],'label');
- }catch(e){if(!task.signal.aborted){intro();A.warn(e)}}
+  browse(pack,pack.rows[0],where);
+ }catch(e){if(!task.signal.aborted){intro(where);A.warn(e)}}
 };
 function spriteMesh(image){
  const scale=8/Math.max(image.width,image.height),w=image.width*scale,h=image.height*scale;
@@ -31,7 +31,7 @@ function spriteMesh(image){
 }
 function browse(pack,start,where){
  const scene=A.space,actor=scene?scene.draft.actors.find(a=>a.id===scene.staging.id()):A.actor();
- const choices={label:'作为独立元素',...(actor?{right:'放到右手',left:'放到左手'}:{})};
+ const choices={label:'作为独立元素',...(actor?{right:'放到右手',left:'放到左手',head:'佩戴在头部'}:{})};
  const catalog=last={pack,row:start,side:Object.hasOwn(choices,where)?where:'label'};
  const controls=btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
   '<span class="fill"></span><select id="mod-use" aria-label="添加方式">'+A.option(choices,catalog.side)+'</select>'+
@@ -120,6 +120,13 @@ function browse(pack,start,where){
   try{
    file=await C.registerImage(image.toDataURL(),'item');
    if(generation!==current||!root.isConnected){C.discardImage(file);return}
+   if(side==='head'&&actor){
+    if(scene!==A.space||actor!==A.currentPlayer()){C.discardImage(file);return}
+    A.close();
+    const extras=cuboids?{cuboids}:asset.head?{display:asset.head}:{};
+    if(!A.editPlayer(actor,()=>C.equipHead(actor,file,!!(cuboids?.head||asset.head),extras)))C.discardImage(file);
+    return;
+   }
    const target=actor&&['left','right'].includes(side);
    // A generated item without cuboids remains a two-sided flat sprite.
    // Use the same saved atlas schema to place it in a 3D workspace.

@@ -25,7 +25,8 @@ C.prepareActors=state=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
  }));
  const needRidges=state.ref==='J004'||(b?.kind==='plate'&&b.ref==='J005'&&b.snow!=null);
- return Promise.all([items,...cloth,needRidges&&C.prepareRidges(),C.gameUI?.prepare(state.labels||[])]);
+ const headgear=state.actors.map(a=>a.headItem?.key).filter(Boolean);
+ return Promise.all([items,headgear.length&&C.prepareHeadItems(headgear),...cloth,needRidges&&C.prepareRidges(),C.gameUI?.prepare(state.labels||[])]);
 };
 C.loadBackdrop=async state=>{
  const b=state.background;

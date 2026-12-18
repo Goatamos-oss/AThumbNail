@@ -234,14 +234,12 @@
  const selectedProof=()=>proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.proof;
  const describeProof=()=>{
   proofImage.alt={
-   right:tr('Alex 右手持剑，左手举盾','Alex holds a sword in her right hand and a shield in her left.'),
-   left:tr('Alex 左手持剑，右手举盾','Alex holds a sword in her left hand and a shield in her right.'),
-   slots:tr('工作台中的 TNT 配方与方块模型','TNT recipe and block models on the crafting table.')
+   horn:tr('史蒂夫额前有一根末地烛，Alex 戴着望远镜','Steve wears an end rod as a horn. Alex wears a spyglass.'),
+   crown:tr('关闭彩蛋后，末地烛立在史蒂夫的头顶','With the Easter egg off, the rod stands upright on Steve’s head.'),
+   pumpkin:tr('史蒂夫戴着雕刻南瓜，Alex 戴着望远镜','Steve wears a carved pumpkin. Alex wears a spyglass.')
   }[selectedProof()];
  };
- $('showControls').onclick=()=>selectedProof()==='slots'
-  ?enlarge('guide/inventory.png',tr('工作台 · 配方书与物品栏','Crafting table · Recipe book and inventory'))
-  :enlarge('guide/hands.png',tr('3D 布景 · 换手','3D Stage · Swap hands'));
+ $('showControls').onclick=()=>enlarge('guide/headwear.png',tr('装备 · 头部佩戴','Gear · Headwear'));
  describeProof();document.addEventListener('ath-language',describeProof);
  for(const button of proofOptions)button.onclick=()=>{
   for(const b of proofOptions)b.setAttribute('aria-pressed',String(button===b));

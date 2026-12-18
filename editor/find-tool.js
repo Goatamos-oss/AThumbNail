@@ -101,6 +101,9 @@ function shortcuts(d){
   const have=!!A.actor(),tab=(name,glyph,hint,words,key)=>add('角色',name,glyph,have?hint:'添加一个人物并打开'+name,words,()=>{if(!have)A.run('add-actor');A.run('actor-tab',key)});
   tab('导入玩家皮肤','user','人物 → 皮肤 · 玩家名或 PNG','用户名 名字 查询 导入皮肤 换肤 上传皮肤 皮肤包 skin id pifu','skin');
   tab('装备与手持物品','box','人物 → 装备','手持物 微调 道具 盔甲 主手 副手 盾牌 附魔 左手 右手 装备 armor item','gear');
+  add('角色','头部佩戴','box','人物 → 装备 · 试戴物品','头戴 头饰 帽子 南瓜头 雕刻南瓜 末地烛 独角兽 原版彩蛋 头颅 head hat end rod pumpkin',()=>{
+   if(!have)A.run('add-actor');A.run('actor-tab','gear');A.run('head-picker');
+  });
   tab('盔甲纹饰','paint','人物 → 纹饰 · 图案和材料','锻造 装饰 纹饰材质 trim wenshi','trim');
   tab('动作与镜像','mirror','人物 → 动作 · 按 M 镜像选中对象','左右翻转 翻面 镜像 朝向 姿势 动作库 摆动作 站稳 mirror','pose');
   add('布景','维度示例地形','sun','保留当前图层，打开末地或下界地形','虚空长桥 熔岩山脊 末地地图 地狱地图 下界地形 示例场景 realm examples',()=>A.run('examples-3d'));
@@ -150,6 +153,9 @@ function shortcuts(d){
   add('角色','导入玩家皮肤','user','布景 → 皮肤 · 玩家名或 PNG','用户名 名字 查询 导入皮肤 换肤 上传皮肤 皮肤包 skin id pifu 经典 细手臂 皮肤外层 头部外层 隐身',outfit('skin'));
   add('角色','我的角色','user','查看保存在本机的角色搭配','保存角色 角色库 自定义角色 搭配 外观 人设 衣柜 closet','closet');
   add('角色','装备与手持物品','box','布景 → 装备','左右手 道具 护甲 盔甲 手持 装备 披风 鞘翅 附魔 armor item',outfit('gear'));
+  add('角色','头部佩戴','box','布景 → 装备 · 试戴物品','头戴 头饰 帽子 南瓜头 雕刻南瓜 末地烛 独角兽 原版彩蛋 头颅 head hat end rod pumpkin',()=>{
+   outfit('gear')();if(A.currentPlayer())A.run('head-picker');
+  });
   add('角色','盔甲纹饰','paint','布景 → 纹饰 · 图案和材料','锻造 装饰 纹饰材质 trim wenshi',outfit('trim'));
   add('布景','定位选中对象','cursor','将视角移向当前选择 · F','查找玩家 看清 聚焦 找回 居中 跳转 focus',()=>d.staging.frame());
  }

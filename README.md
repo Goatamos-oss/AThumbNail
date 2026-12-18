@@ -2,11 +2,13 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
 AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图，换上自己的皮肤、场景和道具，调整光源，导出图片。无需账号或激活码。
+
+在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
 
 ## 开始制作
 
@@ -57,7 +59,7 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 
 T046 的三件道具按参考图选配，右侧紫色道具受遮挡，用 Ender Bow 近似。模板没有附带服务器资源包。详见[素材来源](THIRD_PARTY.md)。
 
-**更新**　点「检查更新 → 下载并更新」。程序会比对官网和 GitHub 的发布信息，核对下载大小、SHA-256、产品名和版本，再替换桌面快捷方式与 `.athumb` 关联指向的本机副本。可以保存草稿并重启，也可以稍后再开。下载目录里的独立文件会保留。从本次修订起，再次双击旧下载文件时会优先打开已校验的更新版本。便携模式和关闭桌面集成时使用另存为。已安装首版 v0.6.10 的用户需从官网重新下载并打开本次修订版一次。
+**更新**　点「检查更新 → 下载并更新」。程序会比对官网和 GitHub 的发布信息，核对下载大小、SHA-256、产品名和版本，再替换桌面快捷方式与 `.athumb` 关联指向的本机副本。可以保存草稿并重启，也可以稍后再开。下载目录里的独立文件会保留。从 0.6.10 修订版起，再次双击旧下载文件时会优先打开已校验的更新版本。便携模式和关闭桌面集成时使用另存为。
 
 **离线使用**　首次加载成功后，已缓存的素材可离线编辑。默认材质为 Vanilla 26.2，可切换 26.3 和 1.21.11。获取失败时可从本机对应版本的 Java 客户端 JAR 读取，或换用自己上传的皮肤。按名查询皮肤、联网查看原封面和检查更新需要网络。原图可以通过作者按钮导入本机的 JPG 或 ZIP，文件名采用 `F056.jpg` 或 `F056_视频ID.jpg`，内容需要匹配采样时的 SHA-256。原图不会嵌入工程或导出图片。
 

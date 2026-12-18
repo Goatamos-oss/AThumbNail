@@ -198,6 +198,7 @@ function geometry(a){
  }
  if(a.modelOnly||a.crystalOnly){
   if(a.crystalOnly)C.emitCrystal({at:root,box,fn,phase:a.crystalPhase});
+  else if(a.headItem)C.emitHeadItem({a,model:C.headModel(a.headItem),head:root,box,addFace,fn,add,preview:true});
   else C.heldModel({a,side:'right',arm:root,sign:-1,box,addFace,fn,add});
   return subjectMesh();
  }
@@ -221,6 +222,7 @@ function geometry(a){
   C.mobGeometry(a,root,part,box,passengers,markers);
   return subjectMesh(markers);
  }
+ let hatLayer;
  function skinBox(part,mid,sz,base,outer,flip=false){
   // Invisibility keeps the equipped meshes and their joint anchors. Omitting
   // the skin here also removes it from depth, silhouettes and cast shadows.
@@ -237,12 +239,15 @@ function geometry(a){
    if(part===head&&a.headOverlay==='none')return;
    const hat=part===head&&a.headOverlay&&a.headOverlay!=='skin'&&C.skinInfo(a.headOverlay);
    const layer=hat?C.presetSkin(hat.id,hat.slim)||tex:tex;
+   if(part===head)hatLayer=layer;
    box(part,mid,sz,layer,...outer,{pad:part===head?.47:.225});
   }
  }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
- if(a.helmetBand&&a.armor.helmet!=='none'){
+ const headModel=a.headItem&&C.headModel(a.headItem);
+ if(headModel)C.emitHeadItem({a,model:headModel,head,box,addFace,fn,add,hatLayer});
+ if(!headModel&&a.helmetBand&&a.armor.helmet!=='none'){
   const band=C.swatch(a.hatColor),h=a.brimDepth??.52;
   // Four thin sides leave both ends open, like a ribbon over the shell.
   for(const side of [-1,1]){
@@ -250,7 +255,7 @@ function geometry(a){
    box(head,[0,a.brimHeight,side*4.81],[9.56,h,.06],band,0,0,{repeat:true});
   }
  }
- if(!a.armorOnly&&a.brim>0&&a.armor.helmet==='none'){
+ if(!headModel&&!a.armorOnly&&a.brim>0&&a.armor.helmet==='none'){
   const w=9+2*a.brim;
   const hat=C.swatch(a.hatColor);
   if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
@@ -262,7 +267,7 @@ function geometry(a){
  skinBox(ll,[0,-6,0],[4,12,4],legacy?[0,16]:[16,48],[0,48],legacy);
  // Armor follows the same transforms as the body parts. A custom atlas uses the Java two-layer layout.
  for(const [slot,key] of Object.entries(a.armor)){
-  if(!key||key==='none')continue;
+  if(!key||key==='none'||slot==='helmet'&&headModel)continue;
   const style=a.trims?.[slot]?.glint;
   const glint=style==='on'||style!=='off'&&a.glint;
   const base=C.customTexture(key);
@@ -655,7 +660,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
  if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry}
  const data=geometry(a);let sc=size/32;
  const lens=camera(a,data),screen=data.all.map(lens.project);
- if(a.mob&&!lens.scene){
+ if((a.mob||a.headItem)&&!lens.scene){
   // Long tails or an offset wing must not allocate an oversized bitmap.
   let x=Infinity,y=x,X=-x,Y=-y;
   for(const v of screen){x=Math.min(x,v[0]);X=Math.max(X,v[0]);y=Math.min(y,v[1]);Y=Math.max(Y,v[1])}

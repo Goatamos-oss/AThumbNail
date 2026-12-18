@@ -97,6 +97,7 @@ glow_item_frame:荧光物品展示框 filled_map:地图 filled_map_markings:地�
 taiga:针叶林 village:村庄 ocean_monument:海底神殿 warm_ocean_ruins:暖水海底废墟 swamp_hut:沼泽小屋 woodland_mansion:林地府邸 pyramid:神殿
 buried_treasure:埋藏的宝藏 buried_mineshaft:地下矿井 buried_ancient_city:地下古城 buried_trial_chambers:地下试炼密室 abandoned_camp:废弃营地
 jungle_pyramid:丛林神庙
+banner:旗帜 decorated_pot:饰纹陶罐 infested:虫蚀 copper_golem_statue:铜傀儡像
 smithing_template:锻造模板 netherite_upgrade:下界合金升级 armor_trim:盔甲纹饰 sentry:哨兵 dune:沙丘 coast:海岸 wild:荒野 ward:监守者 eye:眼眸
 vex:恼鬼 tide:潮汐 snout:猪鼻 rib:肋骨 spire:尖塔 wayfinder:向导 raiser:牧民 shaper:塑造者 host:雇主 silence:幽静 flow:涡流 bolt:镶铆
 banner_pattern:旗帜图案 bordure_indented:波纹边 field_masoned:砖纹 creeper:苦力怕 skull:头颅 flower:花朵 globe:地球 piglin:猪鼻 guster:旋风 mojang:徽标

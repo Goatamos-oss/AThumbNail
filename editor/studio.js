@@ -457,6 +457,7 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+ ...A.headActions,
  'attached-particle':A.addAttachedParticle,
  'canvas-select':()=>{editView();A.canvasStand.off();A.directPose.off2D();A.refresh(true);stage.focus({preventScroll:true})},
  'canvas-stand':()=>{editView();A.canvasStand.toggle();if(A.canvasStand.active()){page.classList.remove('no-right');fold('properties')}},

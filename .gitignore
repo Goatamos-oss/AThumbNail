@@ -5,6 +5,7 @@
 /test-results/
 *.tmp
 *.athumb
+!/docs/guide/headwear.athumb
 *.cccover
 *.exe
 *.log

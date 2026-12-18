@@ -70,19 +70,19 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
- if(version==='0.6.10'){
-  assert.match(await announce.innerText(),/立体方块与一键换手/);assert.match(await announce.innerText(),/按 X/);
+ if(version==='0.6.11'){
+  assert.match(await announce.innerText(),/头部佩戴与原版彩蛋/);assert.match(await announce.innerText(),/末地烛/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),3);
-  assert.doesNotMatch(await announce.innerText(),/物品图标重叠/);
+  assert.doesNotMatch(await announce.innerText(),/头盔和纹饰/);
   await fine.locator('summary').click();
-  assert.match(await fine.innerText(),/物品图标重叠/);
-  assert.match(await fine.innerText(),/修复了一些bug/);
-  await page.locator('#lang').click();assert.match(await fine.innerText(),/overlapping icons/);
+  assert.match(await fine.innerText(),/头盔和纹饰/);
+  assert.match(await fine.innerText(),/模组模型/);
+  await page.locator('#lang').click();assert.match(await fine.innerText(),/helmet and trim/);
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');
   assert.equal(await fine.locator('ul').isVisible(),false);
-  assert.equal(await page.locator('#release-0-6-9 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.9');
+  assert.equal(await page.locator('#release-0-6-10 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.10');
  }
  assert.ok((await page.locator('.lead').innerText()).length<35);
  assert.equal(await page.locator('.walkthrough li').count(),3);
@@ -170,7 +170,7 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Hands and slots/);
+ assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Try on headwear/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
@@ -317,16 +317,16 @@ async function checkWinter(browser,url){
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
   }
   const previews=new Set();
-  for(const key of ['right','left','slots']){
+  for(const key of ['horn','crown','pumpkin']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
-   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('hands-'+k+'.webp')},key));
-   const file='art/hands-'+key+'.webp';
+   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('head-'+k+'.webp')},key));
+   const file='art/head-'+key+'.webp';
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
    previews.add(sha(data));
-   const guide=key==='slots'?'guide/inventory.png':'guide/hands.png';
+   const guide='guide/headwear.png';
    for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
     await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
     const full=phone.locator('#full img');

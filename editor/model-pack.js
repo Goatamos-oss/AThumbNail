@@ -130,6 +130,16 @@ function display(data){
  check(vec(rotation,3,360)&&vec(translation,3,80)&&vec(scale,3,4));
  return {rotation,translation,scale};
 }
+// A bad optional head transform must not break a usable held model.
+function headDisplay(data){
+ if(!data)return null;
+ try{
+  const parsed=display(data);
+  if(parsed.scale.some(v=>v===0))return null;
+  return parsed;
+ }catch{return null}
+}
+C.modelIO.headDisplay=headDisplay;
 async function compile(pack,id){
  const m=await resolveModel(pack,id),used=new Map();
  check(!m.base||typeof m.base==='string');
@@ -145,7 +155,7 @@ async function compile(pack,id){
  };
  if(!m.elements?.length){
   const sprite=await lookup('#layer0');
-  return {id,sprite,handheld:m.base.includes('handheld')};
+  return {id,sprite,handheld:m.base.includes('handheld'),head:headDisplay(m.display?.head)};
  }
  check(Array.isArray(m.elements)&&m.elements.length<=384,'此模型包含太多方块');
  const resolved=new Map();
@@ -190,7 +200,7 @@ function buildElements(m,id,lookup){
  }
  check(parts.length);
  const right=display(m.display.thirdperson_righthand),left=m.display.thirdperson_lefthand?display(m.display.thirdperson_lefthand):right;
- return {id,parts,right,left,gui:display(m.display.gui)};
+ return {id,parts,right,left,gui:display(m.display.gui),head:headDisplay(m.display.head)};
 }
 let active=null,restore=null;
 // The workshop format contains only geometry, UVs and bounded transforms.
@@ -224,8 +234,8 @@ C.javaGeometry=model=>{
    return [...(uv||[]),f.rotation??0];
   })];
  });
- const right=flattenDisplay(d.thirdperson_righthand);
- return C.checkGeometry({blocks,right,left:d.thirdperson_lefthand?flattenDisplay(d.thirdperson_lefthand):right});
+ const right=flattenDisplay(d.thirdperson_righthand),head=headDisplay(d.head);
+ return C.checkGeometry({blocks,right,left:d.thirdperson_lefthand?flattenDisplay(d.thirdperson_lefthand):right,...(head?{head:flattenDisplay(head)}:{})});
 };
 C.checkGeometry=data=>{
  check(Array.isArray(data?.blocks)&&data.blocks.length>0&&data.blocks.length<=192,'无效的模型体素数量');
@@ -242,16 +252,20 @@ C.checkGeometry=data=>{
  for(const t of [data.right,data.left]){
   check(Array.isArray(t)&&t.length===3&&vec(t[0],3,360)&&vec(t[1],3,16)&&vec(t[2],3,2));
  }
- return {blocks:data.blocks,right:data.right,left:data.left};
+ if(data.head!=null){
+  const t=data.head;
+  check(Array.isArray(t)&&t.length===3&&vec(t[0],3,360)&&vec(t[1],3,80)&&vec(t[2],3,4));
+ }
+ return {blocks:data.blocks,right:data.right,left:data.left,...(data.head?{head:data.head}:{})};
 };
 C.atlasModel=(geometry,file)=>{
  const img=C.images.get(file);
  check(img&&img.width<=512&&img.height<=512,'模型需要 512 像素以内的单张图集。');
  const hash=JSON.stringify(geometry),cached=meshCache.get(img);
  if(cached?.hash===hash)return cached.model;
- const {blocks,right,left}=C.checkGeometry(geometry),src=C.atlasPixels(img);
+ const {blocks,right,left,head}=C.checkGeometry(geometry),src=C.atlasPixels(img);
  const hand=([rotation,translation,scale])=>({rotation,translation,scale});
- const m={display:{thirdperson_righthand:hand(right),thirdperson_lefthand:hand(left)},
+ const m={display:{thirdperson_righthand:hand(right),thirdperson_lefthand:hand(left),head:head&&hand(head)},
   elements:blocks.map(([from,to,[x,y,z],origin,rescale,...uv])=>{
    const side={};
    for(const [i,f] of uv.entries())if(f)side[faces[i]]={texture:'#atlas',rotation:f.at(-1),uv:f.length===5?f.slice(0,-1):undefined};
@@ -303,7 +317,7 @@ C.useModelLibrary=async pack=>{
 };
 C.missingModels=(state,part='')=>{
  const actors=state.actors.filter(a=>!part||a.visible&&(part==='cover'||part==='people'||part===a.id));
- return [...new Set(actors.flatMap(a=>[a.right,a.left]).filter(key=>C.isLocalModel(key)&&!C.modelData(key)))];
+ return [...new Set(actors.flatMap(a=>[a.right,a.left,a.headItem?.key]).filter(key=>C.isLocalModel(key)&&!C.modelData(key)))];
 };
 
 // Per-template art direction. These are public model identifiers and
@@ -382,6 +396,9 @@ C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1})=>{
   const q=v.map((n,i)=>(n+translation[i]*(i===0?sign:1))*s);
   return at(icon?q:lift(q));
  };
+ C.emitElementFaces(model,mount,fn,addFace,style);
+};
+C.emitElementFaces=(model,mount,fn,addFace,style)=>{
  for(const part of model.parts){
   const {rot,origin,rescale}=part,rotate=fn(...rot);
   const factor=rescale?Math.min(2,1/Math.max(.5,Math.cos(Math.hypot(...rot)*Math.PI/180))):1;

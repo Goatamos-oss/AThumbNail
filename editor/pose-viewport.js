@@ -227,7 +227,7 @@ function create(canvas,ui,source,onChange,onError){
  function render(live=false){
   if(closed)return;
   const a=source();
-  if(!ui.gear){a.left=a.right='none';a.elytra=false;a.cape='none';a.armor=C.armorSet('none')}
+  if(!ui.gear){a.left=a.right='none';a.elytra=false;a.cape='none';delete a.headItem;a.armor=C.armorSet('none')}
   a.disperse=0;
   canvas.dataset.ready='pending';canvas.setAttribute('aria-busy','true');
   next={a,live,id:++request};

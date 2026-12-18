@@ -3,6 +3,19 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.11':{
+  date:'2026-12-18',title:["头部佩戴与原版彩蛋","Headwear and vanilla Easter eggs"],
+  items:[
+   ["在 2D 或 3D 里选中玩家，打开「装备 → 头部佩戴」，试试南瓜、龙首或手边的道具。","Select a player in 2D or 3D and open Gear → Headwear to try a pumpkin, a dragon head or any item.","helm","万物皆可戴","Wear any item"],
+   ["勾选「采用原版彩蛋」，末地烛变成独角。关掉开关，末地烛就立在头顶。","Switch on vanilla Easter eggs to wear an end rod as a horn. Turn them off to stand it on your head.","glint","独角兽的角","A unicorn horn"],
+   ["拖动试戴图查看侧面。佩戴后可调整大小、位置和角度，也能加附魔光泽。","Drag to see the side view. Adjust size, position and rotation, or add an enchanted glint.","sun","转一圈看效果","Turn and adjust"]
+  ],
+  details:[
+   ["按 Ctrl+K 搜「头饰」。列表支持中文、拼音和物品 ID。","Press Ctrl+K to find headwear. Search items by name, pinyin or Minecraft ID."],
+   ["摘下头饰后，原来的头盔和纹饰会恢复。佩戴设置随工程和「我的角色」保存。","Removing an item restores the previous helmet and trim. Projects and saved characters keep their headwear."],
+   ["支持导入 PNG 和兼容的模组模型。自带文件只保存在本机或工程内。","Import a PNG or a compatible mod model. Your own files stay on this device or in your project."]
+  ]
+ },
  '0.6.10':{
   date:'2026-12-18',title:["立体方块与一键换手","3D blocks and hand swapping"],
   items:[

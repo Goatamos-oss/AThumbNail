@@ -5,7 +5,7 @@
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,shelf=C.personalCatalog('character');
 const groups={
  skin:'skin slim outer headOverlay eyeLit eyeRow eyeGlow eyeInk uniform uniformColor brim brimHeight brimDepth helmetBand capHeight hatColor cape capeLift capeSwing capeCurve capeText capeColor capeInk elytra wingSpread',
- armor:'armor armorOnly trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
+ armor:'armor headItem armorOnly trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
  held:'right left hands shield shieldText shieldPattern shieldInk'
 };
 const slots=Object.keys(C.gearSlots),sides=['right','left'];
@@ -41,7 +41,7 @@ C.publicCharacter=data=>{
  const look=appearance(data.look);
  if(!look.hands||!look.armor||!look.trims||!look.skin||!look.left||!look.right)reject();
  const a=placeholder(look);
- if(C.imageReferences(state(a)).size||sides.some(k=>C.isLocalModel(a[k])))reject('投稿角色请先换用内置皮肤和装备。本机 PNG 和模型包不会公开。');
+ if(C.imageReferences(state(a)).size||C.isLocalModel(a.headItem?.key)||sides.some(k=>C.isLocalModel(a[k])))reject('投稿角色请先换用内置皮肤和装备。本机 PNG 和模型包不会公开。');
  if(!C.skinStyles.some(s=>s.id===a.skin)||!slots.every(k=>['none','tint'].includes(a.armor[k])||Object.hasOwn(C.armors,a.armor[k]))||
   !sides.every(k=>C.publicItem(a[k])))reject('请选择内置皮肤、盔甲和手持物品。');
  return {format:'athumbnail-character',version:1,name:slice(data.name),look};
@@ -66,7 +66,8 @@ const caption=a=>{
 };
 C.saveCharacter=async(data,id=C.uid())=>{
  const actor=placeholder(data.look);
- const card={name:data.name,description:caption(actor),image:portrait(data.look),personal:!!Object.keys(data.files||{}).length,model:sides.some(k=>C.isLocalModel(actor[k]))};
+ const card={name:data.name,description:caption(actor),image:portrait(data.look),personal:!!Object.keys(data.files||{}).length,
+  model:C.isLocalModel(actor.headItem?.key)||sides.some(k=>C.isLocalModel(actor[k]))};
  await shelf.set(id,card,data);return id;
 };
 C.myCharacters=shelf;
@@ -82,7 +83,7 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
    if(!Object.hasOwn(data.files||{},old))reject('缺少角色使用的本机贴图。');
    remap.set(old,await C.registerImage(data.files[old],role));
   }
-  for(const [obj,fields] of [[look,['skin','cape',...sides]],[look.armor,slots]]){
+  for(const [obj,fields] of [[look,['skin','cape',...sides]],[look.armor,slots],[look.headItem,['key']]]){
    if(obj)for(const k of fields)if(remap.has(obj[k]))obj[k]=remap.get(obj[k]);
   }
   if(look.skin)look.player=slice(data.player,64);
@@ -91,6 +92,7 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
   await C.prepareActors(state(probe));
   if(C.missingModels(state(probe)).length)reject('缺少这个角色用的本地模型，请先在装备里加载对应资源包。');
   const put=a=>{
+   if(look.armor&&!look.headItem)delete a.headItem;
    Object.assign(a,look);
    if(look.hands)fit(a);
    return a;
@@ -119,7 +121,7 @@ function saveDialog(previous=null){
  <div class="closet-save"><img class="closet-image" alt="当前装扮" src="${portrait(look)}">
  <div><label class="atelier-label">角色名<input id="closet-name" maxlength="32" value="${esc(name)}"></label>
   <p>${esc(caption(a))}</p>
-  <p class="atelier-hint">保留皮肤、披风、盔甲、纹饰、双手物品和握持微调。动作、站位和镜头由封面决定。</p>
+  <p class="atelier-hint">保留皮肤、披风、头饰、盔甲、纹饰、双手物品和握持微调。动作、站位和镜头由封面决定。</p>
   <p class="atelier-hint">只保存在本机。资源包内的模型需配合原资源包使用。</p>
   <div id="closet-msg" class="error" role="status"></div></div></div>`,
  btn('closet','返回角色库')+`<button id="closet-confirm" class="primary">${icon('save')}${previous?'覆盖「'+esc(previous.name)+'」':'保存角色'}</button>`,610);
@@ -163,7 +165,7 @@ async function show(focus=''){
   if(!row){info.innerHTML='';return}
   const old=$('closet-part')?.value||'all';
   info.innerHTML=`<strong class="cut" title="${esc(row.name)}">${esc(row.name)}</strong>
-   ${target?'<select id="closet-part" aria-label="套用范围"><option value="all">整套装扮</option><option value="skin">只换皮肤与披风</option><option value="armor">只换盔甲和纹饰</option><option value="held">只换手持物品</option></select>':''}
+   ${target?'<select id="closet-part" aria-label="套用范围"><option value="all">整套装扮</option><option value="skin">只换皮肤与披风</option><option value="armor">只换头饰、盔甲和纹饰</option><option value="held">只换手持物品</option></select>':''}
    <span class="fill"></span>${row.personal?'含本机图片':row.model?'需模型包':A.workshopPublish?'<button id="closet-share">投稿角色</button>':''}
    ${target?'<button id="closet-update">用当前装扮更新</button>':''}<button id="closet-delete">删除</button>`;
   if(target){$('closet-part').value=old;$('closet-update').onclick=()=>saveDialog(row)}

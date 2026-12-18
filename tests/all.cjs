@@ -4,7 +4,7 @@
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const groups={
- editor:['studio','template-checks','updates','cast','desktop','advanced','library','ideas','characters','pose-studio','mob-rig','mob-studio','limbs','props','frame-settings','foreground','disclosures','history-context','pose-history','swap-hands','inventory-icons','container-icons','crafting-book','hit-red','player-fall','particles','particle-depth','particle-shading','dragon-scene','entity-light','follow','find-tool','global-search'],
+ editor:['studio','template-checks','updates','cast','desktop','advanced','library','ideas','characters','pose-studio','mob-rig','mob-studio','limbs','props','frame-settings','foreground','disclosures','history-context','pose-history','swap-hands','head-items','head-picker','inventory-icons','container-icons','crafting-book','hit-red','player-fall','particles','particle-depth','particle-shading','dragon-scene','entity-light','follow','find-tool','global-search'],
  world:['world','blocks','slab-scene','details','furniture','model-refresh','flight-keys','lighting','sky','day-cycle','realms','end-sky','realm-examples','sky-field','terrain-light','stand','air-blocks','team-terrain','team-render','team-scene','composition','scene-stage','scene-wardrobe','scene-recovery','mods','shadow-map','shadow-clip','ray-pool','navigation','navigation-motion','frustum','render-settings','kept-occlusion','outliner','water','looks','focus'],
  workshop:['workshop','workshop-assets','recipes']
 };

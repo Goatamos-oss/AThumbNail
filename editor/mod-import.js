@@ -181,7 +181,7 @@ async function javaParts(pack,row,forced){
  };
  if(!parts.length){
   check(m.textures.layer0||forced,'这个条目由模组代码绘制，试试同名的骨骼模型。');
-  return {sprite:source('#layer0')};
+  return {sprite:source('#layer0'),head:C.modelIO.headDisplay(m.display?.head)};
  }
  check(Array.isArray(parts)&&parts.length<=192,'模型超过 192 个方块，试试其他条目。');
  const shapes=parts.map(b=>{
@@ -227,7 +227,7 @@ C.modAsset=async(pack,row,texture='')=>{
   shapes=geoParts(await read(pack.index.get(row.id)),matched);
  }else{
   const model=await javaParts(pack,row,texture);
-  if(model.sprite)return {image:await resolveTex(pack,model.sprite),matched:model.sprite};
+  if(model.sprite)return {image:await resolveTex(pack,model.sprite),matched:model.sprite,head:model.head};
   shapes=model.shapes;display=model.display||{};
  }
  const fit=normalise(shapes,geo),names=[...new Set(shapes.flatMap(b=>Object.values(b.mat).map(f=>f.source)))];
@@ -249,6 +249,7 @@ C.modAsset=async(pack,row,texture='')=>{
  })]);
  const hand=d=>[d?.rotation||zero,d?.translation||zero,d?.scale||[1,1,1]];
  const right=hand(display.thirdperson_righthand),left=display.thirdperson_lefthand?hand(display.thirdperson_lefthand):right;
- return {image,cuboids:C.checkGeometry({blocks,right,left}),matched:matched||names.join('、')};
+ const head=C.modelIO.headDisplay(display.head);
+ return {image,cuboids:C.checkGeometry({blocks,right,left,...(head?{head:hand(head)}:{})}),matched:matched||names.join('、')};
 };
 })();

@@ -196,7 +196,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  // A narrow highlight lives only at a solid-to-air edge of the native
  // texture, never on internal texel boundaries. Each strip has its own
  // local directions, so the lit edge changes with the light and wrist.
- const polish=(q.broad||q.side)?(a.hands[q.hand].edgeLight||0)*.01:0;
+ const polish=q.hand&&(q.broad||q.side)?(a.hands[q.hand].edgeLight||0)*.01:0;
  const edgeStrength=p=>{
   const axis=p.map((x,i)=>x-q.p[i]);
   return dot(axis,light.dir)/Math.max(.0001,Math.hypot(...axis));
@@ -211,7 +211,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const plain=!heat&&(!litMob||mobGain===1&&!mobEmission)&&!receives&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
   !q.luminous&&!gradient&&!tip&&!(q.slot&&src.trimMask&&a.trimLight);
  let previous=-1,copy=0;
- const underHelmet=q.head&&!q.metal&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
+ const underHelmet=q.head&&!q.metal&&!a.headItem&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
  for(let j=y0i;j<y1i;j++){
   const py=j+.5-y0,px=x0i+.5-x0;
   let ss=(px*by-py*bx)/det,tt=(py*ax-px*ay)/det;

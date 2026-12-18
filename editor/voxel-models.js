@@ -103,7 +103,7 @@ function compile(el,variant,texture){
  }
  // All candidate surfaces stay within the current DDA cell.
  const matrix=el.rotation?.angle?rotationMatrix(el.rotation,axes):null;
- const box=[...lo,...hi].map(n=>matrix?n/16:C.clamp(n/16,0,1));
+ const box=[...lo,...hi].map(n=>matrix||variant.item?n/16:C.clamp(n/16,0,1));
  const sides=Array(6).fill(null);
  for(let index=0;index<6;index++){
   const desc=el.faces?.[faces[index]];if(!desc)continue;
@@ -126,8 +126,9 @@ const inventoryNames={
  scaffolding:'scaffolding_stable',dried_ghast:'dried_ghast_hydration_0',sculk_sensor:'sculk_sensor_inactive',
  calibrated_sculk_sensor:'calibrated_sculk_sensor_inactive'
 };
-C.inventoryModel=(rules,name)=>{
- if(!rules?.states.has(name))return null;
+C.inventoryModel=(rules,name,itemModel)=>{
+ // A worn item resolves its own Java model ID, not the placed block state.
+ if(!rules||!itemModel&&!rules.states.has(name))return null;
  name=name.replace(/^waxed_/,'');
  const copper=/^(?:(exposed|weathered|oxidized)_)?copper_chest$/.exec(name);
  if(copper||['chest','trapped_chest','ender_chest'].includes(name)){
@@ -151,13 +152,13 @@ C.inventoryModel=(rules,name)=>{
  }
  const id=rules.models.has(name+'_inventory')?name+'_inventory':
   name.endsWith('_trapdoor')?name+'_bottom':inventoryNames[name]||name;
- const model=definition(rules.models,id);
+ const model=definition(rules.models,itemModel||id);
  if(!model?.items.length||model.items.length>72)return null;
  const hasBody=model.items.some(el=>el.to.every((n,i)=>n>el.from[i]));
- if(!hasBody)return null; // Sprites like poppies have no solid part.
+ if(!hasBody&&!itemModel)return null; // Sprites like poppies have no solid part.
  const parts=[];
  for(const el of model.items){
-  const part=compile(el,{},model.texture);
+  const part=compile(el,{item:!!itemModel},model.texture);
   if(!part)return null;
   if(el.rotation?.angle){
    const k='xyz'.indexOf(el.rotation.axis);

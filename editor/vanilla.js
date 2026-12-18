@@ -91,6 +91,7 @@ vanilla.textureKey=key=>{
  if(key==='palettes/trim_base')return 'trims/color_palettes/trim_palette';
  if(/^palettes\/trim\/[a-z0-9_]+$/.test(key))return 'trims/color_palettes/'+key.slice(14);
  if(key==='entity/snow_golem')return 'entity/snow_golem/snow_golem';
+ if(key==='entity/banner_base')return 'entity/banner/banner_base';
  if(key==='entity/phantom'||key==='entity/phantom_eyes')return 'entity/phantom/'+key.slice(7);
  if(key==='entity/spider_eyes')return 'entity/spider/spider_eyes';
  if(key==='entity/blaze')return 'entity/blaze/blaze';
@@ -105,6 +106,7 @@ function keyFor(name){
  if(!name.startsWith(prefix)||!name.endsWith('.png'))return null;
  const key=vanilla.textureKey(name.slice(prefix.length,-4));
  if(C.gameTexture?.(key))return key;
+ if(/^entity\/(?:banner\/banner_base|shulker\/shulker(?:_[a-z_]+)?|conduit\/base|decorated_pot\/decorated_pot_(?:base|side))$/.test(key))return key;
  if(/^entity\/(?:chest|bed|signs(?:\/hanging)?)\/[a-z0-9_]+$/.test(key))return key;
  if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|end_sky|celestial\/(?:sun|end_flash|moon\/[a-z_]+))$/.test(key))return key;
  if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;

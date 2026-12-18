@@ -194,11 +194,12 @@ A.playerPanel=(a,tab,stage=null)=>{
   if(!stage)html+=section('手持物品',A.swapButton(a)+btn('import-item','导入 PNG','plus','','flat'))+A.modelButton(a)+
    A.handButtons(a)+line(btn('active-hand','微调右手','tune','right'),btn('active-hand','微调左手','tune','left'))+
    line(btn('actor-tab','调整盔甲纹饰','box','trim'));
-  else html+=section('盔甲与服装');
+  html+=A.headSlot(a,{toggle,slide},stage);
+  if(stage)html+=section('盔甲与服装');
   html+=toggle('隐身 · 只显示装备','a.armorOnly')+toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
   const helmet=a.armor.helmet!=='none';
-  html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
-  if(helmet?a.helmetBand:a.brim)html+=slide('上下位置','a.brimHeight',0,9,.1)+
+  if(!a.headItem)html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
+  if(!a.headItem&&(helmet?a.helmetBand:a.brim))html+=slide('上下位置','a.brimHeight',0,9,.1)+
    slide(helmet?'饰带宽度':'帽檐厚度','a.brimDepth',.1,2,.01)+(helmet?'':slide('帽冠高度','a.capHeight',0,9,.1))+
    color(helmet?'饰带颜色':'帽子颜色','a.hatColor');
   html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
@@ -932,6 +933,12 @@ A.preview=async canvas=>{
  if(type==='platform-block'){
   scalePic(g,C.platformImage({...C.platformDefaults,block:key},w),false);return;
  }
+ if(type==='head-icon'){
+  const image=await C.headIcon(key,A.currentPlayer()?.headItem);
+  if(image)scalePic(g,image,false,false);
+  else if(canvas.isConnected)canvas.closest('[data-head-key]')?.setAttribute('disabled','');
+  return;
+ }
  if(type==='item'){
   if(key==='amethyst'){scalePic(g,C.amethystIcon(),false,false);return}
   if(!key||key==='none')return;
@@ -997,6 +1004,7 @@ A.preview=async canvas=>{
  }
  if(type==='trim'){
   const slot=scene?(scene.trimPart||'all'):A.trimPart;
+  if(slot==='helmet'||slot==='all')delete person.headItem;
   C.setTrim(person,slot,'trim',key);
   person.right=person.left='none';person.glint=false;person.pose='calm';person.angles={};person.pitch=5;person.yaw=38;person.roll=0;
   person.rotation=0;person.lensShift=0;person.perspective=0;
