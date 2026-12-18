@@ -340,7 +340,7 @@ async function preview(width,live=false){
  const gpu=d.preview.active,matched=$('match-light').checked?lamp:null;
  const motion=gpu&&live?d.motionCast.plan(cam,light,matched):null;
  const [pic,primed]=await Promise.all([
-  d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},motion),
+  d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},motion,request),
   request>1&&!motion?d.cast.prime(width,cam,light,matched,live):null
  ]);
  if(!pic||finder!==d||d.loading||request<=d.presented||request<d.lastStill||!live&&request!==d.seq){pic?.bitmap?.close();return}

@@ -441,7 +441,7 @@ C.navigationPreview=(d,select,refresh)=>{
  return {
   prepare,stop,
   get active(){return ready},
-  async render(world,cam,width,lighting,motion){
+  async render(world,cam,width,lighting,motion,request){
    const task=gpu;
    if(ready&&task&&lighting.quick&&lighting.atmosphere){
     const pic=await task.render(world,cam,width,lighting,motion);
@@ -449,6 +449,10 @@ C.navigationPreview=(d,select,refresh)=>{
     if(task!==gpu||source!==world)return null;
     if(task.reason)update();
    }
+   // A delayed motion frame (including GPU fallback) must never enter
+   // the CPU queue after a newer still. The queue supersedes its last
+   // render, so discarding the old frame only at presentation is too late.
+   if(request!==undefined&&(world!==d.data.world||request<d.lastStill))return null;
    return d.renderer.render(world,cam,width,lighting,lighting.quick);
   }
  };

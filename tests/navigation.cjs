@@ -139,11 +139,18 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  };
  await p.evaluate(()=>{
   const f=A.space,prev=f.preview.render;
+  let resume=null;
   window.probe={busy:0,peak:0,draws:0,settled:0};
   f.preview.render=async(...args)=>{
-   if(!args[3].quick){probe.settled++;return prev(...args)}
+   if(!args[3].quick){
+    probe.settled++;
+    const pending=prev(...args);
+    if(resume){probe.late=true;resume();resume=null}
+    return pending;
+   }
    probe.peak=Math.max(probe.peak,++probe.busy);probe.draws++;
-   await new Promise(r=>setTimeout(r,34));
+   if(probe.delay)await new Promise(r=>{resume=r});
+   else await new Promise(r=>setTimeout(r,34));
    try{return await prev(...args)}finally{probe.busy--}
   };
  });
@@ -154,7 +161,11 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.ok(metrics.draws>0&&metrics.settled>0);assert.notEqual(metrics.yaw,initial);
  await p.selectOption('#preview-backend','cpu');await ready();assert.equal(await backend(),'cpu');
  await p.selectOption('#preview-quality','half');
+ // Hold the motion request until the final full-resolution frame is
+ // already queued. A late preview used to cancel it and freeze the view.
+ await p.evaluate(()=>{probe.delay=true;probe.yaw=A.space.frame.cam.yaw});
  await spin();
+ assert.ok(await p.evaluate(()=>{probe.delay=false;return probe.late&&probe.yaw!==A.space.frame.cam.yaw}));
  assert.equal(await p.evaluate(()=>A.space.frame.pic.width),metrics.pic);
  assert.equal(await p.evaluate(()=>localStorage.getItem('athumbnail.viewfinder.graphics')),'cpu');
  // Drop hardware on the first moving request. A final CPU frame must
