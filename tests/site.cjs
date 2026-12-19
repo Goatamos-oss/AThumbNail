@@ -195,8 +195,16 @@ async function preview(page){
  for(const lang of ['en','zh-CN']){
   for(const w of [320,340,360,375,390,418,440,480,600,720,856,900,901,930,980,1040,1071,1160,1280,1300,1536,1920]){
    await page.setViewportSize({width:w,height:920});
-   const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,window.innerWidth]);
+   const dims=await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const foot=box('footer'),row=box('footer .foot-row'),download=box('#download');
+    return [document.documentElement.scrollWidth,window.innerWidth,foot.left,foot.right,
+      row.left-download.left,row.right-download.right,row.left,document.documentElement.clientWidth];
+   });
    assert.equal(dims[0],dims[1],lang+' viewport '+w);
+   assert.equal(dims[2],0,'footer left '+w);
+   assert.equal(dims[3],dims[7],'footer right '+w);
+   assert.ok(!dims[4]&&!dims[5]&&dims[6]>=12,'footer gutters '+lang+' '+w);
   }
   if(lang==='en')await click('#lang');
  }

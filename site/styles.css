@@ -314,6 +314,9 @@ dialog:not(#site-language){--text:white;--muted:#c4d3e5;--line:#34536a;color:whi
 .compare-controls [aria-pressed=true]{color:var(--ink)!important;background:var(--mint)}
 #duelNote{font-size:15px;line-height:1.58;margin-top:12px;color:var(--text);min-height:1.58em;text-wrap:pretty}
 @media(max-width:580px){
+ .foot-row>div{display:grid;grid-template-columns:1.25fr 1fr;width:100%;gap:4px 12px}
+ .foot-row>div a{display:flex;align-items:center;min-height:36px}
+ footer p{border-top:1px solid #d4e8e12b;margin-top:16px;padding-top:16px;line-height:1.65}
  .duel-trigger{gap:6px;font-size:14px;padding:8px 9px}
  #duelReader .modal-bar{gap:7px;padding:8px 10px}
  #duelCounter{font-size:12px}
