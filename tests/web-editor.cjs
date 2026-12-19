@@ -106,6 +106,32 @@ async function run(){
    });
    assert.equal(clipped,false,'Toolbar exceeds '+width);
   }
+  for(const [width,height] of [[320,568],[375,667],[390,800],[568,320],[812,375],[890,410],[960,540]]){
+   await p.setViewportSize({width,height});
+   const fit=await p.evaluate(()=>{
+    const pane=document.getElementById('library'),list=document.getElementById('choices'),header=document.getElementById('host');
+    return {height:list.clientHeight,overflow:pane.scrollHeight-pane.clientHeight,header:header.scrollWidth-header.clientWidth};
+   });
+   assert(fit.height>=80&&fit.overflow<=1&&fit.header<=1,'Inaccessible shelf '+width+' × '+height+' '+JSON.stringify(fit));
+  }
+  await p.setViewportSize({width:375,height:667});
+  await p.click('#web-extra');
+  await p.locator('[data-action=template-group][data-val="PVP 对决"]').click();
+  await p.click('#web-extra');
+  await p.fill('#query','SH006');
+  await p.click('.template-card[data-val=SH006]');
+  await p.waitForFunction(()=>CoverStudio.app.s.ref==='SH006'&&document.getElementById('busy').hidden);
+  await snapshot(p,'web-narrow');
+  for(const step of ['backgrounds','actors','elements']){
+   await p.click('#steps [data-val='+step+']');
+   assert(await p.locator('#choices').evaluate(el=>el.clientHeight>=100),'Collapsed '+step+' picker');
+  }
+  await p.click('#web-extra');
+  await p.click('#filter [data-action=element-mode][data-val=particle]');
+  await p.locator('#filter [data-list=particle-group]').waitFor();
+  await p.click('#web-extra');
+  assert(await p.locator('#choices').evaluate(el=>el.clientHeight>=100));
+  console.log('Narrow shelves, search, template selection and extra controls passed');
   await p.close();
   tab=start;
   await start.locator('[data-action=begin-3d]:visible').first().click();

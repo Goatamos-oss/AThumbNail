@@ -14,6 +14,8 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 
 可以直接在[网页版](https://amosgame.com/athumbnail/editor/)打开模板。两端使用相同的工程格式。换设备或切换到桌面端之前，先用「工程 → 保存工程」下载 `.athumb`。自动草稿只在当前应用中保存。
 
+窄屏上点「更多」可展开素材分类、收藏和筛选。手机横屏时，画布和素材列表并排显示。
+
 多次修改同一机位的角色时，推荐使用 Windows 版。「3D 布景 → 渲染设置 → 桌面加速」按启动时的可用内存分配缓存。复用同一地形时仍会重新绘制人物、投影与遮挡。修改机位、地形、光照或材质后会重新计算背景。
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。

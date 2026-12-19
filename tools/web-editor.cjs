@@ -50,6 +50,7 @@ module.exports=function bundle(write,info){
  if(!imports.has('studio.js')||!imports.has('updater.js')||!imports.has('studio.css')||
     Object.keys(photos.CoverLocal.cards).length!==50||Object.keys(photos.CoverLocal.photos).length<69||
     !source.some(s=>s.includes("C.version='"+v+"'")))throw Error('Incomplete web editor');
+ source.push('\n;/* Browser shelf */\n'+read('../site/web-editor.js'));
  const script='/*! AThumbNail '+v+' | see LICENSES.txt */\n'+source.join('\n');
  new vm.Script(script,{filename:'editor/app.js'});
  const app=tagged('app.js',script);
