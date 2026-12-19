@@ -421,7 +421,7 @@ async function main(){
   assert.equal(await page.locator('#qq-status').innerText(),'已选中群号，请手动复制');
   await page.evaluate(()=>{delete navigator.clipboard;getSelection().removeAllRanges()});
   if(!process.env.ATHUMBNAIL_SITE||process.env.ATH_LIVE_COUNTER){
-   await meter.waitFor();assert.match(await meter.innerText(),/用户人数：/);
+   await meter.waitFor();assert.match(await meter.innerText(),/用户人数约/);
    await meter.locator('summary').click();assert.match(await meter.innerText(),/浏览器只计一次/);
    assert.match(await meter.innerText(),/约/);
    const [previous,current,combined]=await Promise.all(['previous','current','total'].map(async name=>

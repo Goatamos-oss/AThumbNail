@@ -97,7 +97,10 @@ async function touch(browser,url,errors){
    // Leave the browser's touch gesture suppression window before the next tap.
    await page.waitForTimeout(160);
   }
+  // Account for the showcase before the demo. CDP touch coordinates are in the viewport.
+  await el('#frame').evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
   const r=await el('#frame').boundingBox(),player=el('.player:not(.flipped)');
+  assert.ok(r.y>0&&r.y+r.height<page.viewportSize().height);
   const left=await player.boundingBox();
   await drag(r.x+.12*r.width,r.y+.31*r.height,29,13);
   const moved=await player.boundingBox();assert.ok(moved.x>left.x+5);

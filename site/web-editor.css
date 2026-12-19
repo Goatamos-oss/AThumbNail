@@ -46,7 +46,11 @@
  #library #choices{grid-row:3;min-height:0}
  #library #advance{grid-row:4;padding:5px 8px}
  #library #filter .search{margin:0 0 4px}
- #web-extra[aria-expanded=false]~#filter:has(.template-filter)>:not(.search,.template-placement),
+ /* The web drawer has a single disclosure. Keep search available even
+    when categories are closed and avoid nesting the desktop disclosure. */
+ #library #filter .template-search [data-action=template-filters]{display:none}
+ #library #web-extra[aria-expanded=true]~#filter #template-options{display:block}
+ #web-extra[aria-expanded=false]~#filter #template-options,
  #web-extra[aria-expanded=false]~#filter:has([data-action=element-mode])>:not(.bar,.search),
  #web-extra[aria-expanded=false]~#filter:has([data-action=bg-group])>.bar,
  #web-extra[aria-expanded=false]~#filter:has([data-list=actor])>:nth-child(n+3){display:none}

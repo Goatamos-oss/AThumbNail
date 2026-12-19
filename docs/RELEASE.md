@@ -155,6 +155,21 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 ## 发布和验证
 
+### 仅发布 AThumbNail
+
+成都实例已使用受限发布通道。请保留门户、其他产品、统计接口和社区服务的现有配置。首次部署脚本 `tools/install-delivery.py` 只用于管理员初始化。已迁移的站点不要再运行整站替换脚本。
+
+1. 在干净的发布目录中构建 Windows 版，运行 `npm run release`、`npm run site`、`npm run test:site`、`npm run test:web` 和 `pwsh -File tools/pack-web.ps1`。单独运行 `tests/community_api.py`、`tests/delivery.py`、`tests/community-wire.cjs` 和 `tests/community-browser.cjs`。端到端社区测试使用本地身份提供方，避免产生线上稿件。
+2. 把版本对应的 EXE、其 .sha256、release.json 和 AThumbNail-X.Y.Z-amosgame.tar.gz 上传到 GitHub Release。公开后核对摘要。纯网站修订可用 `-r1` 等后缀，保留原始文件。
+3. 从已配置的本机运行 `pwsh -File tools/publish.ps1 -Status` 记下旧的 active。再运行 `pwsh -File tools/publish.ps1 -Version X.Y.Z -Archive dist/AThumbNail-X.Y.Z-amosgame.tar.gz`。有修订号时加 `-Revision 1` 并使用相应文件名。经固定来源下载、路径和摘要检查后切换。检查 HTTPS 返回的下载、清单、编辑器和社区页面。
+4. 若发布连接中断，先查询状态。需要回退时运行 `pwsh -File tools/publish.ps1 -Rollback <此前记录的 active>`。这只切换网站快照，GitHub 最新版标记和用户已下载的程序需单独处理。
+
+发布用户仅能查状态、发布和回滚。密钥与固定服务器指纹留在本机的 `~/.ssh/AThumbNail`，不得随包分发。管理员可在独立的可信会话中将 `/var/lib/athumbnail-publish/.ssh/authorized_keys` 改名为 `authorized_keys.disabled` 来撤销后续连接。不要修改其他用户的密钥。更换机器或服务器时请重新核实指纹。
+
+### 首次启用社区登录
+
+仓库所有者使用自己的 GitHub 账号打开[站点初始化页](https://amosgame.com/athumbnail/community/#setup)，在 GitHub 确认创建应用。服务端按账号数字 ID 核对所有者，完成后关闭注册入口。未配置时仍提供匿名浏览。不要向他人发送令牌、回调地址中的授权码或密钥。社区使用独立的 systemd 服务和私有状态目录。发布包不会替换服务、数据库或账号配置。
+
 ### 官网用户人数
 
 网页展示的累计人数约等于历史估算加 `/athumbnail/api/users` 返回的浏览器数。两段无法相互去重。只在前端加一次历史值，数据库与接口保留新计数原值。

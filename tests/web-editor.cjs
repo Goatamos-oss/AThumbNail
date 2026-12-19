@@ -129,9 +129,13 @@ async function run(){
    assert(fit.height>=80&&fit.overflow<=1&&fit.header<=1&&fit.steps<=1,'Inaccessible shelf '+width+' × '+height+' '+JSON.stringify(fit));
   }
   await p.setViewportSize({width:375,height:667});
+  await p.locator('#query').waitFor();
+  assert.equal(await p.locator('#filter [data-action=template-filters]').isVisible(),false);
+  assert.equal(await p.locator('#template-options').isVisible(),false);
   await p.click('#web-extra');
   await p.locator('[data-action=template-group][data-val="PVP 对决"]').click();
   await p.click('#web-extra');
+  assert.equal(await p.locator('#template-options').isVisible(),false);
   await p.fill('#query','SH006');
   await p.click('.template-card[data-val=SH006]');
   await p.waitForFunction(()=>CoverStudio.app.s.ref==='SH006'&&document.getElementById('busy').hidden);
