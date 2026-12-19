@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const button=name=>p.locator('[data-action="'+name+'"]:visible').first();
@@ -107,8 +108,8 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal(await second(),'alex');
  assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before,'2D stays untouched while staging');
  await expand();await action('clear-skins');assert.equal(await p.locator('#lens [data-action=recent-skin]').count(),0);
- await p.selectOption('#world-output','1280');await ready();
- const [file]=await Promise.all([p.waitForEvent('download'),press('space-save')]);
+ await ui.choose(p,'#world-output','1280');await ready();
+ await p.click('#space-project');const [file]=await Promise.all([p.waitForEvent('download'),press('space-save')]);
  const data=JSON.parse(await fs.readFile(await file.path(),'utf8'));
  const saved=data.project.actors.find(a=>a.id===hero);
  assert.equal(saved.player,'TestSkin');assert.ok(data.files[saved.skin]);

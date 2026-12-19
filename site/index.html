@@ -19,6 +19,7 @@
  <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow3">
  <script src="community/shelf.js?v={{VERSION}}-r2" defer></script>
  <script src="gallery.js" defer></script>
+ <script src="editor/theme-spec.js?v=1" defer></script>
  <script src="scenes.js" defer></script>
  <script src="app.js?v={{VERSION}}-snow3" defer></script>
  <script src="playground.js" defer></script>
@@ -237,9 +238,14 @@
     <button type="button" data-shot="vault" data-en="Library" aria-pressed="false">素材库</button>
    </div>
   <button class="appshot" type="button" id="zoom" aria-label="放大编辑器截图" data-label="Enlarge editor screenshot">
-   <img src="editor.png" loading="lazy" width="1512" height="932" alt="AThumbNail 桌面编辑器，正在编辑 PVP 对决" data-alt="AThumbNail desktop editor showing a PVP template">
+   <img src="editor.png" loading="lazy" width="1512" height="932" alt="AThumbNail 编辑器 · 风雪归途" data-alt="AThumbNail editor with the Snowbound project">
    <span><svg><use href="#i-full"/></svg></span>
   </button>
+  <div id="looks" hidden>
+   <div id="lookSwatches" role="group" aria-label="界面外观" data-label="Interface looks"></div>
+   <strong id="lookName" aria-live="polite"></strong>
+   <a href="editor/#look-studio" id="tryLook" target="_blank" rel="noopener"><span data-en="Try this look">试用外观</span> <svg aria-hidden="true"><use href="#i-next"/></svg></a>
+  </div>
   <p class="guide-caption" id="guideHint" aria-live="polite"></p>
   </div>
  </section>
@@ -266,17 +272,25 @@
     </div>
    </article>
    <div class="render-sleeve">
-    <div class="proof-label"><h3><span data-en="Made in this release">新版实拍</span></h3>
+    <div class="proof-label"><h3><span data-en="Try the projects">示例工程</span></h3>
      <button id="showControls" type="button" aria-haspopup="dialog"><span data-en="View controls">查看面板</span> <svg aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
     <button type="button" class="proof-photo" id="viewProof" aria-haspopup="dialog" aria-label="放大实机渲染" data-label="Enlarge render">
-      <img id="proofImage" src="art/picture-tools.webp" width="1280" height="720" alt="深色背景中，带圆角投影的雪夜封面和右侧玩家" loading="lazy" decoding="async">
+      <img id="proofImage" src="art/snowbound.webp" width="1280" height="720" alt="大雪中的玩家与远处亮灯的木屋" loading="lazy" decoding="async">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
      </button>
      <div class="proof-strip" role="group" aria-label="实机预览" data-label="Editor previews">
-      <button data-proof="picture-tools" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/picture-tools.webp"><span data-en="Cover card">图片卡片</span></button>
-      <button data-proof="motion-step" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/motion-step.webp"><span data-en="Action frame">动作定格</span></button>
-      <button data-proof="lens-spin" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/lens-spin.webp"><span data-en="Lens effects">镜头效果</span></button>
+      <button data-proof="snowbound" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/snowbound.webp"><span data-en="Snow">风雪</span></button>
+      <button data-proof="pulse" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/pulse.webp"><span data-en="Energy orb">掌心光球</span></button>
+      <button data-proof="stormlight" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/stormlight.webp"><span data-en="Light brush">局部补光</span></button>
+    </div>
+    <div class="proof-actions">
+      <div class="proof-compare" role="group" aria-label="比较效果" data-label="Compare effects">
+       <button type="button" aria-pressed="false" aria-controls="proofImage" data-en="Before" id="proofBefore">处理前</button>
+       <button type="button" aria-pressed="true" aria-controls="proofImage" data-en="After" id="proofAfter">处理后</button>
+      </div>
+      <a id="projectFile" href="projects/snowbound.athumb" download="snowbound.athumb" aria-label="下载示例工程" data-label="Download project"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Project file">工程文件</span></a>
+      <a id="editProof" class="news-link" href="editor/#project-snowbound" target="_blank" rel="noopener"><span data-en="Edit online">在线编辑</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
     </div>
    </div>
   </div>

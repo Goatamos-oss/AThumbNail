@@ -3,6 +3,26 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.15':{
+  date:'2026-12-20',title:['新工作区、天气与人物打光','New workspace, weather and lighting'],
+  items:[
+   ['选择界面风格、配色和字体。调大画布的同时，右下角可以检查缩略图。','Choose a style, palette and font. Check the thumbnail while working on the full canvas.','diamond','界面主题','Interface themes'],
+   ['从轻雪到雷暴，选好风向和远近层次，播放后停在喜欢的一帧。','Pick a breeze or a blizzard, set the depth and wind, then freeze the frame you like.','grass','2D 天气','2D weather'],
+   ['让光球照亮手掌，再沿盔甲和武器刷出亮边。','Light a player’s hands with an orb, then paint highlights on armor and weapons.','sun','掌心光球与局部补光','Orbs and light brush']
+  ],
+  details:[
+   ['网页版和桌面版新增 Studio、Ore+、Paper、Pop、Frost 和 End。右上角「更多 → 外观」可以切回 Classic 或 Ore。','The web editor and desktop app now include Studio, Ore+, Paper, Pop, Frost and End. Use More → Appearance to switch back to Classic or Ore.'],
+   ['17 组配色包含圣诞松林。能导入本机字体、交换主题 JSON，也能在创意工坊分享主题。','Choose from 17 palettes including Christmas, import a local font and share a theme via JSON or Workshop.'],
+   ['模板悬停预览，分类和收藏放在搜索框下方。右侧可以切换 160 × 90 小图和明暗两种首页卡片。','Hover to preview a template. Filter below search. Check a 160 × 90 thumbnail or preview a light or dark video card on the right.'],
+   ['3D 取景时按 ? 查看操作，聚焦画面后按 Tab 进入或退出沉浸构图。','In 3D, press ? for shortcuts. With the view focused, press Tab to hide or restore panels.'],
+   ['发作品可以直接选择、拖入或粘贴本地图片。分享工程和素材另有入口。','Select, drop or paste a local image to post artwork. Projects and assets have a separate sharing flow.'],
+   ['9 种天气各有 120 帧。可避开人物面部，前景和远景能分别导出透明 PNG。','Each of the nine presets has 120 frames. Keep faces clear and export near and far layers as separate transparent PNGs.'],
+   ['雷暴会避开主体寻找落点。拖动预览可以指定闪电位置。','Storms suggest a clear spot for lightning. Drag on the preview to move it.'],
+   ['光球的亮芯、光晕、电弧、光芒和反光范围可独立调节。','Adjust the core, halo, arcs, rays and reach of each orb.'],
+   ['补光笔支持提亮、压暗、染色和擦除。工程会保存笔触，可以随时重调。','Dodge, burn, tint and erase. Projects save the strokes so you can revisit the lighting.'],
+   ['修正提灯握姿、素材库搜索范围和复制粒子 ID 时多出的空格。','Fixed lantern grips, search scope in the library and trailing spaces in copied particle IDs.']
+  ]
+ },
  '0.6.14':{
   date:'2026-12-19',title:['动作定格、图片工具与社区','Actions, images and community'],
   items:[

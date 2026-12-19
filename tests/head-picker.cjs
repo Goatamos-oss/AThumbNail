@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const press=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
@@ -13,7 +14,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   await p.waitForSelector('#head-picker',{state:'detached'});
  };
  await open('F001');
- await press('gear');const base=await get();
+ await p.click('#properties [data-action=player-view][data-val=gear]');await press('gear');const base=await get();
  await press('head-picker');
  await p.waitForSelector('#head-apply:enabled');
  await p.waitForFunction(()=>[...document.querySelectorAll('.head-grid button canvas')].slice(0,12)
@@ -75,7 +76,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return [match(card.data.look),match(template.data.actors[0]),match(restored.actors[0]),bad];
  });
  assert.deepEqual(round,[true,true,true,true]);
- await press('pose-studio');await p.waitForSelector('#rig-canvas[data-ready=yes]');
+ await p.click('#properties [data-action=player-view][data-val=pose]');await press('pose-studio');await p.waitForSelector('#rig-canvas[data-ready=yes]');
  // Canvas2D can switch between hardware and software anti-aliasing on readback.
  // Compare completed frames, allowing for fractional-pixel edges.
  const rig=async()=>{
@@ -146,7 +147,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   const facts=[a.headItem.vanilla,C.headModel(a.headItem).head,C.navigationModel(a).faces.some(f=>f.headItem&&f.side)];
   C.releaseDetached(q);return facts;
  }),[true,sprite,true]);
- await press('new-document');await press('begin-3d');
+ await p.click('#desk-more');await press('new-document');await press('begin-3d');
  await p.click('[data-action=choose-world][data-val=orchard]');await ready();
  const before=await p.evaluate(()=>JSON.stringify(A.s));
  await p.click('[data-edit-player]');await p.waitForSelector('#stage-player');await p.click('#lens [data-look-tab=gear]');
@@ -161,8 +162,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.ok(await p.locator('#lens [data-wear="a.headItem.vanilla"]').isVisible());
  assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before);
  const id=(await get()).id;
- await p.selectOption('#world-output','1280');await ready();
- const [file]=await Promise.all([p.waitForEvent('download'),press('space-save')]);
+ await ui.choose(p,'#world-output','1280');await ready();
+ await p.click('#space-project');const [file]=await Promise.all([p.waitForEvent('download'),press('space-save')]);
  const saved=JSON.parse(await fs.readFile(await file.path(),'utf8')).project.actors.find(a=>a.id===id);
  assert.deepEqual(saved.headItem,(await get()).headItem);
  await p.keyboard.press('Control+k');await p.fill('#tool-query','头饰');await p.keyboard.press('Enter');

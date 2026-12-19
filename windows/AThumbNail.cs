@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.14.0")]
-[assembly: AssemblyFileVersion("0.6.14.0")]
+[assembly: AssemblyVersion("0.6.15.0")]
+[assembly: AssemblyFileVersion("0.6.15.0")]
 
 internal static class Program {
     // A coarse, local RAM budget. Never send an inventory of the machine

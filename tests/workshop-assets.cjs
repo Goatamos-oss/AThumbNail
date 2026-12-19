@@ -41,7 +41,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   await p.fill('#work-raw',posts[k]);await p.click('#work-read');await p.waitForSelector('#paste-use:enabled');
   await p.selectOption('#paste-choice',option);await p.click('#paste-use');await p.locator('#busy').waitFor({state:'hidden'});
  };
- await p.setViewportSize({width:1076,height:708});await click('workshop');await p.click('#work-publish');
+ await p.setViewportSize({width:1076,height:708});await click('workshop');await p.click('#work-publish');await p.click('#art-resource');
  await p.selectOption('#publish-type','model');await p.fill('#publish-name','紫晶印章');
  await p.setInputFiles('#publish-image',{name:'art.png',mimeType:'image/png',buffer:Buffer.from(atlas.split(',')[1],'base64')});
  await p.setInputFiles('#publish-json',{name:'tile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(json))});

@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const path=require('node:path');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(33000);await open('P001');
@@ -76,7 +77,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.evaluate(()=>A.viewActions['scene-view']('orchard'));
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame&&!f.loading&&!f.frame.live&&f.seq===f.presented});
  await ready();await p.setViewportSize({width:1280,height:760});
- await p.click('#space-trace-tool');await p.click('#trace-align');
+ await ui.tool(p,'#space-trace-tool');await p.click('#trace-align');
  assert(await p.evaluate(()=>{
   const a=A.$('trace-image').getBoundingClientRect(),b=A.$('worldview').getBoundingClientRect(),r=A.$('trace-panel').getBoundingClientRect();
   return Math.abs(a.x-b.x)<2&&Math.abs(a.width-b.width)<2&&r.bottom<=innerHeight&&r.right<=innerWidth;
@@ -85,7 +86,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('#trace-flip');await p.keyboard.press('Control+z');
  await p.waitForFunction(()=>!A.space.draft.trace.flip);assert.equal((await sheet()).mode,'screen');
  await p.click('#trace-overlay');await p.keyboard.press('Escape');await ready();
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.$('busy').hidden);
  assert.equal((await sheet()).mode,'screen');assert(await p.isVisible('#trace-image'));
  assert.equal((await sheet()).file,state.file);

@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Use real clicks on screen. A second stroke can start before the first
 // worker finishes, so the brush must be able to pick its own changes.
 require('./editor-page.cjs')(async({p,open,shot,assert})=>{
@@ -57,7 +58,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await key('b');await action('brush');await action('full');await action('surface');
  await p.fill('#build-thickness','1');await key('Enter');
  await p.mouse.click(...xy(.16,.85));await ready();assert.equal(await size(),count+1);
- const all=await changes();await p.selectOption('#world-output','1280');
+ const all=await changes();await ui.choose(p,'#world-output','1280');
  // Edit and save in the same tick. Saving must await the actual terrain.
  await p.evaluate(()=>{f.blocks.commit([{at:[101,30,21],value:'oak_planks'}]);f.history.flush();A.run('use-view')});
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&A.$('busy').hidden);

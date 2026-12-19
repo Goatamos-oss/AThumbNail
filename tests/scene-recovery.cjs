@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('');
  await p.click('[data-action="begin-3d"]');await p.click('[data-action="choose-world"][data-val="orchard"]');
@@ -7,7 +8,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const original=await p.evaluate(()=>[JSON.stringify(f.stands),JSON.stringify(f.opt),A.s.name]);
  // The renderer has actually started when we cancel. Slow and fast systems
  // get the same test by issuing the cancel synchronously in the same task.
- await p.selectOption('#world-output','3840');
+ await ui.choose(p,'#world-output','3840');
  await p.evaluate(()=>{
   A.run('use-view');
   document.querySelector('.space-render[open] button').click();
@@ -15,7 +16,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.waitForFunction(()=>A.space===f&&!f.loading&&!document.querySelector('.space-render'));
  assert.deepEqual(await p.evaluate(()=>[JSON.stringify(f.stands),JSON.stringify(f.opt),A.s.name]),original);
  assert.equal(await p.isDisabled('[data-action="space-undo"]'),false);
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  await p.evaluate(()=>{
   window.workerFactory=C.makeRayWorker;
   C.makeRayWorker=()=>({render:async()=>{throw Error('export simulation')},stop(){}});

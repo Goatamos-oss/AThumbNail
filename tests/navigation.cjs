@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Exercise the moving renderer on a real WebGL 2 device when available.
 // The fallback, interaction and precise-frame checks also run on software
 // CI. ATH_REQUIRE_GPU=1 makes a hardware skip a release-test failure.
@@ -159,8 +160,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const metrics=await p.evaluate(()=>({...probe,yaw:A.space.frame.cam.yaw,pic:A.space.frame.pic.width}));
  assert.equal(metrics.peak,1);assert.equal(metrics.busy,0);
  assert.ok(metrics.draws>0&&metrics.settled>0);assert.notEqual(metrics.yaw,initial);
- await p.selectOption('#preview-backend','cpu');await ready();assert.equal(await backend(),'cpu');
- await p.selectOption('#preview-quality','half');
+ await ui.choose(p,'#preview-backend','cpu');await ready();assert.equal(await backend(),'cpu');
+ await ui.choose(p,'#preview-quality','half');
  // Hold the motion request until the final full-resolution frame is
  // already queued. A late preview used to cancel it and freeze the view.
  await p.evaluate(()=>{probe.delay=true;probe.yaw=A.space.frame.cam.yaw});
@@ -178,7 +179,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    get reason(){return failed?'Lost WebGL test context':''}
   });
  });
- await p.selectOption('#preview-backend','auto');await ready();
+ await ui.choose(p,'#preview-backend','auto');await ready();
  assert.equal(await backend(),'gpu');await spin();
  assert.equal(await backend(),'cpu');
  assert.equal(await p.inputValue('#preview-quality'),'half');

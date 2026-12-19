@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(18000);
  await open('');
@@ -53,7 +54,7 @@ await p.click('#scene-tree [data-tree-action=manage]');await p.click('#scene-tre
  }),'Camera gizmos follow the view without losing their click target');
  await p.keyboard.press('f');await ready();assert(await p.evaluate(()=>f.opt.distance<15));
  await click('editor','hero');await shot(p,'outliner');
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view&&A.frame?.boxes.some(x=>x.uid==='hero'));
  const state=await p.evaluate(()=>{
   C.validateScene(A.s);

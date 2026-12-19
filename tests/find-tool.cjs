@@ -53,7 +53,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('.space-top [data-action="find-tool"]');
  await shot(p,'find-space');await press('Control+k');
  assert.equal(await p.locator('dialog[open]').count(),0);
- await p.click('[data-action="space-back"]');
+ await p.click('#space-project');await p.click('[data-action="space-back"]');
  assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before);
  console.log('PASS tool search · keyboard, fuzzy matches, pose, type, 2D to 3D shelf, sky, performance and key bindings');
 });

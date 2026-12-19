@@ -244,7 +244,7 @@
   if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();preview(current+(ev.key==='ArrowRight'?1:-1))}
  });
  const guides={
-  editor:['角色和人群可分别调节。','Edit characters and crowds on separate layers.'],
+  editor:['选个配色对比工作区，右下角能随时看缩略图。','Switch looks and check your thumbnail in the lower right.'],
   scene:['左键放人，右键转镜头。','Click to place a player. Right-drag to turn the camera.'],
   crowd:['在地面拖出队伍，可让两队相向。','Draw two formations and make them face each other.'],
   pose:['拖动旋转环摆姿势，按 G 移动肢体。','Drag rings to rotate joints. Press G to move a limb.'],
@@ -252,6 +252,39 @@
   vault:['输入文字，预览 24 种像素字。','Preview your text in 24 pixel styles.']
  };
  const guideButtons=all('.shot-tabs button'),frame=$('zoom').querySelector('img');
+ const samples=$('looks'),swatches=$('lookSwatches'),themes=window.ATHTheme;
+ let look='studio';
+ const styles=['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic'];
+ const label=k=>k==='christmas'?tr('圣诞松林','Christmas'):themes.layouts[k][0];
+ function showLook(name){
+  if(!styles.includes(name))return;
+  look=name;
+  for(const b of swatches.children){
+   b.title=label(b.dataset.look);b.setAttribute('aria-label',b.title);
+   b.setAttribute('aria-pressed',String(b.dataset.look===look));
+  }
+  $('lookName').textContent=label(name);
+  $('tryLook').href='editor/#look-'+name;
+  const src=look==='studio'?'editor.png':'art/ui-'+name+'.webp';
+  frame.alt='AThumbNail · '+label(name);
+  if(frame.getAttribute('src')!==src)frame.src=src;
+  if($('full').contains(samples)){
+   const big=$('full').querySelector('img');big.src=frame.src;big.alt=frame.alt;
+  }
+ }
+ for(const key of styles){
+  const token=themes.color(themes.preset(key).appearance);
+  const b=document.createElement('button');b.type='button';b.dataset.look=key;
+  for(const k of ['card','accent','bg'])b.style.setProperty('--look-'+k,token[k]);
+  b.onclick=()=>showLook(key);swatches.append(b);
+ }
+ function stepLook(e){
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();e.stopPropagation();
+  const i=(styles.indexOf(look)+(e.key==='ArrowLeft'?-1:1)+styles.length)%styles.length;
+  showLook(styles[i]);swatches.children[i].focus({preventScroll:true});
+ }
+ swatches.onkeydown=stepLook;
  let guide='editor';
  function showGuide(key){
   if(!Object.hasOwn(guides,key))return;
@@ -260,6 +293,8 @@
   const active=guideButtons.find(b=>b.dataset.shot===key);
   for(const b of guideButtons)b.setAttribute('aria-pressed',String(b===active));
   frame.alt='AThumbNail · '+active.textContent;
+  samples.hidden=key!=='editor';
+  if(!samples.hidden)showLook(look);
   $('guideHint').textContent=tr(...guides[key]);
   guide=key;
  }
@@ -281,16 +316,35 @@
   target.src=src;target.alt=alt;
   $('full').showModal();
  }
- $('zoom').onclick=()=>enlarge(frame.src,frame.alt);
+ $('zoom').onclick=()=>{
+  if(guide==='editor')$('full').append(samples);
+  enlarge(frame.src,frame.alt);
+ };
+ $('full').addEventListener('close',()=>{if($('full').contains(samples))$('guideHint').before(samples)});
+ $('full').addEventListener('keydown',e=>{if($('full').contains(samples))stepLook(e)});
  const proofOptions=all('[data-proof]'),proofImage=$('proofImage');
  const selectedProof=()=>proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.proof;
+ let proofBefore=false;
  const describeProof=()=>{
+  const id=selectedProof();
   proofImage.alt={
-   'picture-tools':tr('深色背景中，带圆角投影的雪夜封面和右侧玩家','Rounded corners and a drop shadow frame a winter scene beside a player.'),
-   'motion-step':tr('手持重锤的玩家迈步突击，挥击动作定格','A player steps into a mace swing, frozen mid-stride.'),
-   'lens-spin':tr('三叉戟和玩家保持清晰，背景有变焦模糊','A zoom blur streaks the ice behind a sharp player and trident.')
-  }[selectedProof()];
+   snowbound:proofBefore?tr('雪地中的玩家和远处亮灯的木屋','A player in front of a cabin in the snow.')
+    :tr('近处雪花斜掠过镜头，玩家的脸依然清晰','Snow sweeps past the lens, leaving the player’s face clear.'),
+   pulse:proofBefore?tr('暗紫色背景前的玩家伸出手掌','A player reaches out against a dark violet background.')
+    :tr('发光的紫色光球照亮玩家的手臂和脸颊','A violet orb lights the player’s hand and cheek.'),
+   stormlight:proofBefore?tr('斜雨中手持三叉戟的玩家','A player wields a trident in driving rain.')
+    :tr('三叉戟和胸甲的迎光边缘亮起冷色反光','Blue highlights catch the edges of the trident and armor.')
+  }[id];
+  const src='art/'+id+(proofBefore?'-before':'')+'.webp';
+  if(proofImage.getAttribute('src')!==src)proofImage.src=src;
+  $('proofBefore').setAttribute('aria-pressed',String(proofBefore));
+  $('proofAfter').setAttribute('aria-pressed',String(!proofBefore));
+  $('editProof').href='editor/#project-'+id;
+  $('projectFile').href='projects/'+id+'.athumb';
+  $('projectFile').download=id+'.athumb';
  };
+ $('proofBefore').onclick=()=>{proofBefore=true;describeProof()};
+ $('proofAfter').onclick=()=>{proofBefore=false;describeProof()};
  $('showControls').onclick=()=>{
   const guide=selectedProof();
   enlarge('guide/'+guide+'.png',tr('编辑器实拍','Editor screenshot'));
@@ -298,7 +352,7 @@
  describeProof();document.addEventListener('ath-language',describeProof);
  for(const button of proofOptions)button.onclick=()=>{
   for(const b of proofOptions)b.setAttribute('aria-pressed',String(button===b));
-  proofImage.src=button.querySelector('img').src;describeProof();
+  proofBefore=false;describeProof();
  };
  $('viewProof').onclick=()=>enlarge(proofImage.src,proofImage.alt);
  // Both sides are editable-template renders. No YouTube artwork is requested.

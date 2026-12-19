@@ -71,14 +71,17 @@ function profile(k,t){
   return [8.8,.5,.81,89,0,90,.65];
  return [8.8,.5,.78,89,0,90,.62];
 }
+// Inventory and block pickers expose different paths for the same hanging
+// light. Sea lanterns and carved pumpkin lights are still full cubes.
+const lantern=k=>/^(?:block|item)\/(?:soul_|(?:(?:exposed|weathered|oxidized)_)?copper_)?lantern$/.test(k);
 const kind=raw=>{
  const k=C.packPath?.(raw)||raw||'none';
  if(C.isLocalModel?.(k))return 'model';
  if(k==='none')return 'empty';
  if(k==='item/shield'||k==='item/trident'||k==='item/mace'||k==='item/bow')return k.slice(5);
  if(/_(sword|axe|hoe|pickaxe|shovel|spear)$/.test(k)||k.includes('crossbow')||k==='item/spyglass')return 'tool';
- if(k.startsWith('block/')&&!k.endsWith('torch'))return 'block';
- if(k.endsWith('torch')||k.endsWith('lantern'))return 'lamp';
+ if(k.endsWith('torch')||lantern(k))return 'lamp';
+ if(k.startsWith('block/'))return 'block';
  return 'small';
 };
 C.itemAxis=key=>!C.isLocalModel?.(key)&&(/_(?:sword|spear|axe|hoe|pickaxe|shovel)$/.test(key)||key==='item/mace');
@@ -308,7 +311,7 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   piece([0,1.9,0],[2,10,2],{side:[7,6,2,10],top:[7,6,2,2],bottom:[7,14,2,2]});
   return grip;
  }
- if(resource.startsWith('item/')&&resource.endsWith('lantern')){
+ if(lantern(resource)){
   const tex=C.tex?.(resource.replace('item/','block/'));
   if(tex){
    const piece=parts(tex,.81,fn(0,34,0));

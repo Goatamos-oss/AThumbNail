@@ -2,11 +2,12 @@
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(60000);
  await p.setViewportSize({width:1366,height:768});
+ await p.addInitScript(()=>localStorage.setItem('athumbnail.appearance.v2',JSON.stringify({layout:'ore',palette:'mint'})));
  await open('P003');
  const style=()=>p.evaluate(()=>document.documentElement.dataset.ui);
  const boxes=()=>p.evaluate(()=>{
   const rect=el=>el.getBoundingClientRect(),visible=t=>t.offsetWidth&&t.offsetHeight;
-  const nodes=Array.from(document.querySelectorAll('#steps button,#right-switch button,#command button:not(#title),#host button,#filter button,.actor-tabs button'));
+   const nodes=Array.from(document.querySelectorAll('#steps button,#right-switch button,#command button:not(#title),#host button,#filter button,.actor-tabs button,#canvas-tools button,.ore-rail button'));
   const bad=nodes.filter(n=>visible(n)&&(n.scrollWidth>n.clientWidth+2||rect(n).left<-.5||rect(n).right>innerWidth+1));
   return {clip:bad.map(n=>[n.dataset.action,n.textContent,n.clientWidth,n.scrollWidth]),height:document.getElementById('choices').clientHeight,
    first:Array.from(document.querySelectorAll('.template-card')).filter(t=>rect(t).bottom<=rect(document.getElementById('choices')).bottom).length};

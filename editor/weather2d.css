@@ -1,0 +1,81 @@
+#weather-dialog{
+ margin:auto;overflow:hidden;padding:0;width:min(1232px,96vw);max-width:100%;max-height:96dvh;
+ border:1px solid var(--line-hi);border-radius:13px;background:var(--card);color:var(--text);box-shadow:0 19px 72px #0007;
+}
+#weather-dialog::backdrop{background:#03080fc4}
+#weather-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:min(786px,94dvh)}
+#weather-dialog header,#weather-dialog footer,#weather-title,.weather-pair,.weather-enable,.weather-transport{display:flex;align-items:center;gap:9px}
+#weather-dialog header,#weather-dialog footer{padding:11px 15px;background:var(--head)}
+#weather-dialog header{border-bottom:1px solid var(--line)}
+#weather-dialog footer{border-top:1px solid var(--line)}
+#weather-title{font-size:16px;font-weight:650;margin:0 auto 0 0}
+#weather-title .svg{width:21px;height:21px;color:var(--on-text,var(--accent))}
+#weather-close{margin-left:4px}
+#weather-dialog button[aria-pressed=true],#editor #preview #canvas-tools .weather-on,#editor button.weather-on{background:var(--on-fill,var(--select));border-color:var(--on-line,var(--accent));color:var(--on-text,var(--accent))}
+.weather-layout{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 292px}
+.weather-studio{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+.weather-viewport{
+ display:grid;place-items:center;min-height:0;container-type:size;position:relative;
+ background:radial-gradient(#8caff223 .8px,transparent .86px) 0 0/15px 15px,#080c11;
+}
+#weather-image{display:block;width:min(100cqw - 28px,(100cqh - 28px)*var(--ratio));aspect-ratio:var(--ratio);box-shadow:0 0 0 1px #fff2,0 7px 32px #0006}
+#weather-image.can-aim{cursor:crosshair;touch-action:none}
+#weather-warning{position:absolute;inset:auto 14px 14px;background:#311020;color:#fff;padding:7px 10px;border-radius:5px}
+.weather-strip{border-top:1px solid var(--line);padding:9px 14px 13px;min-width:0;display:grid;gap:8px}
+.weather-transport{min-width:0}
+#weather-dialog input[type=range]{width:100%;margin:0;min-width:0;cursor:pointer;accent-color:var(--accent)}
+#weather-dialog output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;color:var(--on-text,var(--accent))}
+#weather-roll{font-size:12px}
+.weather-presets{min-width:0;display:grid;grid-template-columns:repeat(9,minmax(66px,1fr));gap:6px;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px 2px 5px}
+#weather-dialog [data-weather]{padding:3px;display:flex;flex-direction:column;gap:3px;min-width:0;line-height:21px;font-size:12px;font-weight:550}
+#weather-dialog [data-weather] span{overflow:hidden;max-width:100%;text-overflow:ellipsis}
+#weather-dialog [data-weather] canvas{width:100%;display:block;border-radius:4px;aspect-ratio:16/9;pointer-events:none}
+#weather-dialog [data-weather][aria-pressed=true]{outline:1px solid var(--on-line,var(--accent));outline-offset:0}
+.weather-options{min-height:0;overflow:auto;border-left:1px solid var(--line);padding:14px 17px;overscroll-behavior:contain}
+.weather-options .weather-pair{justify-content:space-between}
+.weather-options>div:first-child strong{font-size:15px}
+.weather-enable{font-size:12px;color:var(--muted)}
+.weather-options label{cursor:pointer}
+.weather-group{display:grid;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.weather-group h3{margin:0 0 2px;font-weight:600;font-size:12px;color:var(--muted)}
+.weather-group p{margin:0;font-size:12px;color:var(--muted)}
+.weather-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px}
+#weather-dialog .weather-row input{grid-column:1/-1;height:15px}
+#weather-dialog input[type=checkbox]{margin:0;accent-color:var(--accent)}
+#weather-dialog input[type=color]{height:26px;width:53px;padding:2px;cursor:pointer}
+#weather-remove:hover{background:#551624;color:white;border-color:#9e334a}
+html[data-ui=ore] #weather-apply,html[data-ui=ore] #lens-apply{background:var(--blue);color:var(--button-text,#10251d);border-color:var(--blue);box-shadow:var(--press)}
+html[data-ui=ore] :is(#weather-apply,#lens-apply):enabled:hover{filter:brightness(1.09)}
+#weather-dialog [hidden]{display:none}
+@media(max-height:640px) and (min-width:761px){
+ #weather-dialog[open]{height:96dvh}
+ #weather-dialog header,#weather-dialog footer{padding-block:6px}
+ .weather-strip{padding-block:4px;gap:4px}
+ #weather-dialog [data-weather] canvas{height:32px;object-fit:cover}
+}
+@media(max-width:760px){
+ #weather-dialog[open]{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+ .weather-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,min(49dvh,68vw + 84px)) minmax(0,1fr)}
+ .weather-options{border-left:0;border-top:1px solid var(--line);padding:10px 15px 16px}
+ .weather-strip{gap:3px;padding:6px 9px 4px}
+ .weather-presets{grid-template-columns:repeat(9,76px);scroll-snap-type:x proximity}
+ #weather-dialog [data-weather]{scroll-snap-align:center;font-size:11px;line-height:16px}
+ #weather-dialog header,#weather-dialog footer{padding:8px 9px;gap:6px}
+ #weather-dialog button:not([data-weather]){min-height:35px;padding-inline:8px;font-size:12px}
+ #weather-dialog .weather-options .weather-row input{height:24px}
+ #weather-image{width:min(100cqw,(100cqh - 4px)*var(--ratio))}
+ #weather-title{font-size:14px}
+ #weather-reset span,#weather-remove span,#weather-roll span{display:none}
+ #weather-count{font-size:11px}
+}
+@media(max-height:480px) and (max-width:760px){
+ .weather-layout{grid-template-columns:minmax(0,1fr) min(44vw,255px);grid-template-rows:minmax(0,1fr)}
+ #weather-dialog [data-weather] canvas{display:none}
+ #weather-dialog header,#weather-dialog footer{padding-block:4px}
+}
+@media(max-width:355px){#weather-before .svg,#weather-apply .svg{display:none}}
+
+.orb-tones{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-block:10px 6px}
+#properties .orb-tones button{min-width:0;min-height:28px;padding:2px}
+.orb-tones i{border-radius:4px;width:100%;height:22px;background:radial-gradient(circle,#fff 0 7%,var(--tone) 46%,color-mix(in srgb,var(--tone),#181322 75%))}
+#properties .orb-tones button[aria-pressed=true]{border-color:var(--text);outline:1px solid var(--text);outline-offset:-2px}

@@ -1,8 +1,9 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('');await p.evaluate(()=>A.close());
- await p.click('#properties [data-id="死亡倒地"] summary');await p.check('[data-field="a.dying"]');
- const panel=p.locator('#properties [data-id="死亡倒地"]');
+ await p.click('#properties [data-id="特殊状态"] summary');await p.check('[data-field="a.dying"]');
+ const panel=p.locator('#properties [data-id="特殊状态"]');
  await panel.locator('[data-frame-step="1"]').click();assert.equal(await p.evaluate(()=>A.actor().deathFrame),3);
  const freeze=await p.evaluate(async()=>{
   const k=document.querySelector('[data-clip=deathFrame] [data-frame-play]');k.click();
@@ -50,10 +51,10 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return actor.deathSide==='left'&&glow&&!!plan.boxes.length;
  });
  assert(changed);
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length);
  assert.equal(await p.evaluate(()=>A.selection),'hero');
- await p.waitForSelector('#properties [data-id="死亡倒地"][open] [data-clip=deathFrame]');
+ await p.waitForSelector('#properties [data-id="特殊状态"][open] [data-clip=deathFrame]');
  const frame=await p.evaluate(async()=>{
   const a=(await C.restore(C.serialise(A.s,true))).actors[0];return [a.dying,a.deathFrame,a.deathSide,a.deathArmor];
  });

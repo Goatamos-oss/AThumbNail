@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('F001');
  const facts=await p.evaluate(async()=>{
@@ -76,7 +77,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('[data-model="model/sample/block/unresolved"]');await p.waitForSelector('#mod-info.error');
  await p.selectOption('#mod-tex','sample/block/top');await p.waitForSelector('#mod-add:enabled');
  await press('mod-forget');
- await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val=orchard]');
+ await p.click('#desk-more');await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val=orchard]');
  await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);
  await press('mod-library');await p.waitForSelector('[data-action="mod-file"]');
  await p.evaluate(()=>A.openMod(fixture));await p.waitForSelector('#mod-add:enabled');await p.click('#mod-add');
@@ -84,7 +85,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const el=p.locator('#worldview'),box=await el.boundingBox();
  await p.mouse.click(box.x+box.width*.72,box.y+box.height*.80);
  await p.waitForFunction(()=>A.space?.stands.length===2&&A.space.hitBoxes.length===2);
- await shot(p,'mod-stage');await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await shot(p,'mod-stage');await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  assert.equal(await p.evaluate(()=>{C.validateScene(A.s);return C.sceneActors(A.s).filter(a=>a.modelOnly).length}),1);
  console.log('Mod models OK · no execution · texture override · Vanilla parents · nested GEO · flat item · multi-texture atlas · cycles and blank assets · hands, 3D and save');

@@ -28,6 +28,7 @@ for(const label of dictionaries){
 for(const words of groups.values())words.sort((a,b)=>b.length-a.length);
 function dynamic(s){
  let m;
+ if((m=/^([\d,]+) 套$/.exec(s)))return m[1];
  if((m=/^([\d,]+) 套模板$/.exec(s)))return m[1]+' template'+(m[1]==='1'?'':'s');
  if((m=/^封面参考库 · ([\d,]+) 张$/.exec(s)))return 'Inspiration · '+m[1];
  if((m=/^正在准备 Vanilla (.*?) 和玩家皮肤，首次使用需要联网…$/.exec(s)))return 'Loading Vanilla '+m[1]+' and player skins. First launch needs internet access…';

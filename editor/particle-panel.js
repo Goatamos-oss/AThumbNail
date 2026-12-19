@@ -73,7 +73,7 @@ A.particlePanel=(a,d=null)=>{
   field('time','动画与定格',slide('画面帧','particleFrame',1,a.particleDuration)+
    A.frameStrip('particleFrame',1,a.particleDuration,a.particleRate)+shading+sequence+
    A.note('播放用于预览，点「定格」保留当前帧。')+
-   `<button type="button" class="particle-ref" title="${particleGroup} · ${esc(C.particleCategory(a))} · 点击复制 ID" aria-label="复制粒子 ID minecraft:${esc(id)}">minecraft:${esc(id)}${icon('copy')}</button>`,'clock')+
+   `<button type="button" class="particle-ref" data-particle-id="minecraft:${esc(id)}" title="${particleGroup} · ${esc(C.particleCategory(a))} · 点击复制 ID" aria-label="复制粒子 ID minecraft:${esc(id)}">minecraft:${esc(id)}${icon('copy')}</button>`,'clock')+
   look+scene+field('motion','运动与时长',slide('总帧数','particleDuration')+slide('帧率 (FPS)','particleRate')+
    (!single?slide('错开进度 (%)','particleStagger'):'')+
    (line?slide('轨迹弧高','particlePath',.05):'')+slide('上升高度','particleLift',.05)+
@@ -92,7 +92,7 @@ A.addAttachedParticle=id=>{
  if(d)d.staging.attachParticle(layer);else A.addLabel(layer);
 };
 async function copyParticleID(button){
- try{await navigator.clipboard.writeText(button.textContent);A.toast('已复制粒子 ID')}
+ try{await navigator.clipboard.writeText(button.dataset.particleId);A.toast('已复制粒子 ID')}
  catch{A.toast('无法复制粒子 ID，请检查剪贴板权限',true)}
 }
 document.addEventListener('click',e=>{

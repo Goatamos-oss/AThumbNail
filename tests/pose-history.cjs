@@ -4,11 +4,12 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('F056');
  const press=k=>p.keyboard.press(k),undo=()=>press('Control+z'),redo=()=>press('Control+y');
  const focused=async sel=>assert.ok(await p.locator(sel).evaluate(el=>document.activeElement===el),'focus lost on '+sel);
- await p.click('#properties [data-action=action]');
+ await p.click('#steps [data-val=actors]');
+ await p.click('#filter [data-action=actor-tab][data-val=pose]');
  const before=await p.evaluate(()=>A.actor().pose);
  const tile='#choices [data-action=pose][data-val=run]';
  await p.click(tile);
- const drawer=()=>p.evaluate(()=>[A.selection,A.step,A.tab,A.right,A.joint,A.category,
+ const drawer=()=>p.evaluate(()=>[A.selection,A.step,A.tab,A.playerView,A.right,A.joint,A.category,
   document.getElementById('choices').scrollTop,document.getElementById('properties').scrollTop,
   ...[...document.querySelectorAll('#properties details[open]')].map(el=>el.dataset.id)]);
  const menu=await drawer();
@@ -21,7 +22,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.focus(slider);
  await p.evaluate(()=>{document.getElementById('properties').scrollTop=87;document.getElementById('choices').scrollTop=255});
  const start=+await p.inputValue(slider),ctx=await drawer();
- assert.ok(ctx.includes('ra')&&ctx[6]>0&&ctx[7]>0);
+ assert.ok(ctx.includes('ra')&&ctx[7]>0&&ctx[8]>0);
  await press('ArrowRight');await focused(slider);await press('ArrowRight');
  const angle=v=>p.waitForFunction(n=>C.actorAngles(A.actor()).ra[0]===n,v);
  await angle(start+2);await undo();await angle(start+1);

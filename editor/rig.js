@@ -651,6 +651,20 @@ function raster(C,params,data,lens){
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
  if(light.titleParts)proj.parts=new Uint8Array(w*h);
+ if(light.orbs?.length){
+  // Intersect the screen ray with the plane of the bound hand, in the
+  // same model coordinates as the actual illuminated surfaces.
+  const sx=lens.scene?.sx??(a.lensShift||0),sy=lens.scene?.sy??5;
+  proj.orbs=light.orbs.map(o=>{
+   const point=data.anchors[o.anchor]||data.anchors.center;
+   let z=(point?.[2]??0)+(o.back?-1:1)*(o.anchor?2.5:6);
+   if(lens.F)z=Math.min(z,lens.F-(lens.scene?.near||1));
+   const k=lens.F?(lens.F-z)/(lens.scene?.d||lens.F):1;
+   const radius=Math.max(.01,o.radius*k);
+   return {x:sx+(lens.cx+o.x-sx)*k,y:sy+(lens.low+o.y-sy)*k,z,
+    falloff:1/(radius*radius),rgb:o.tint.map(ch=>ch*o.strength*.0049)};
+  });
+ }
  if(lens.scene){
   const {sx,sy,F,near,d}=lens.scene;
   proj.clip={sx,sy,F,unit:lens.scene.unit,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
@@ -743,7 +757,7 @@ C.actorLane=()=>{
 const sizeOf=nominal=>Math.max(24,Math.min(3600,Math.round(nominal)));
 function signatureOf(a,light){
  const {x:ignoreX,y:ignoreY,id:ignoreId,name:ignoreName,size:ignoreSize,visible:ignoreVisible,rotation:ignoreRotation,shadow:ignoreShadow,shadowDrop:ignoreDrop,shadowShift:ignoreShift,outline:ignoreOutline,stroke:ignoreStroke,strokeOpacity:ignoreOpacity,strokeSoft:ignoreSoft,
-  trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
+  trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,relight:ignorePaint,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
  return JSON.stringify([appearance,light]);
 }
 // Behind-the-subject effects are composited before any actor pixels are

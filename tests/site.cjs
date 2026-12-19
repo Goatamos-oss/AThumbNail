@@ -81,17 +81,21 @@ async function preview(page){
  assert.match(await announce.innerText(),/更新公告/);
  assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
  assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
- if(version==='0.6.13'||version==='0.6.14'){
-  const actions=version==='0.6.14',hidden=actions?/方块云/:/累计用户人数/;
-  assert.match(await announce.innerText(),actions?/18 种原版行为/:/中英双语/);
-  assert.match(await announce.innerText(),actions?/71 个社区动作/:/Ctrl\+K/);
-  if(actions)assert.match(await page.locator('#release-0-6-13').textContent(),/中英双语/);
+ if(version==='0.6.15'){
+  const hidden=/120 帧/;
+  assert.match(await announce.innerText(),/2D 天气/);
+  assert.match(await announce.innerText(),/界面主题/);
+  assert.match(await announce.innerText(),/掌心光球/);
+  assert.match(await announce.innerText(),/局部补光/);
+  assert.match(await page.locator('#release-0-6-13').textContent(),/中英双语/);
+  assert.match(await page.locator('#release-0-6-14').textContent(),/动作定格、图片工具与社区/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),3);
   assert.doesNotMatch(await announce.innerText(),hidden);
   await fine.locator('summary').click();
   assert.match(await fine.innerText(),hidden);
   assert.match(await fine.innerText(),/网页版/);
+  assert.match(await fine.innerText(),/圣诞松林/);
   await page.locator('#lang').click();assert.match(await fine.innerText(),/web editor/);
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');
@@ -170,9 +174,25 @@ async function preview(page){
   assert.equal(await count(),10);
   assert.ok(await page.locator('#more').isHidden());
  }
+ assert.equal(await page.locator('[data-look]').count(),9);
+ for(const key of ['ore-plus','paper','pop','end','frost','ore','classic','christmas']){
+  await click('[data-look="'+key+'"]');
+  const frame=page.locator('#zoom img');
+  assert.equal(await frame.getAttribute('src'),'art/ui-'+key+'.webp');
+  await frame.evaluate(img=>img.decode());
+  assert(await frame.evaluate(img=>img.naturalWidth===1512&&img.naturalHeight===932));
+  assert.equal(await page.getAttribute('#tryLook','href'),'editor/#look-'+key);
+ }
+ await click('#zoom');await page.locator('#full[open] #looks').waitFor();
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.locator('#full #lookName').innerText(),'Ore');
+ assert.match(await page.locator('#full img').getAttribute('src'),/ui-ore\.webp$/);
+ await page.keyboard.press('Escape');
+ await page.locator('.screens #looks').waitFor();await click('[data-look=studio]');
  for(const key of ['scene','crowd','pose','mob','vault','editor']){
   await click('[data-shot="'+key+'"]');
   assert.equal(await page.locator('.shot-tabs [aria-pressed=true]').getAttribute('data-shot'),key);
+  assert.equal(await page.locator('#looks').isVisible(),key==='editor');
   const shot=page.locator('#zoom img');
   assert.equal(await shot.getAttribute('src'),key==='editor'?'editor.png':'guide/'+key+'.png');
   await shot.evaluate(async img=>{await img.decode()});
@@ -345,7 +365,7 @@ async function checkWinter(browser,url){
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
   }
   const previews=new Set();
-  for(const key of ['picture-tools','motion-step','lens-spin']){
+  for(const key of ['snowbound','pulse','stormlight']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
@@ -354,6 +374,24 @@ async function checkWinter(browser,url){
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
    previews.add(sha(data));
+    assert.equal(await phone.getAttribute('#editProof','href'),'editor/#project-'+key);
+    assert.equal(await phone.getAttribute('#projectFile','download'),key+'.athumb');
+    const pathToProject=await phone.getAttribute('#projectFile','href');
+    assert.equal(pathToProject,'projects/'+key+'.athumb');
+    const project=await phone.request.get(new URL(pathToProject,url).href);
+    assert.equal(sha(await project.body()),sha(fs.readFileSync(path.join(dir,'docs','guide',key+'.athumb'))));
+    const before='art/'+key+'-before.webp';
+    const description=await item.getAttribute('alt');
+    await phone.locator('#proofBefore').tap();
+    assert.equal(await phone.getAttribute('#proofBefore','aria-pressed'),'true');
+    assert.notEqual(await item.getAttribute('alt'),description);
+    assert(await item.evaluate(async (el,path)=>{await el.decode();return el.src.endsWith(path)&&el.naturalWidth===1280},before));
+    const beforeData=await (await phone.request.get(new URL(before,url).href)).body();
+    assert.equal(sha(beforeData),sha(fs.readFileSync(path.join(dir,'site',before))));
+    assert.notEqual(sha(beforeData),sha(data));
+    await phone.locator('#proofAfter').tap();
+    assert.equal(await item.getAttribute('alt'),description);
+    assert.equal(await phone.getAttribute('#proofAfter','aria-pressed'),'true');
    const guide='guide/'+key+'.png';
    for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
     await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();

@@ -149,6 +149,7 @@ async function compareVariant(id){
 }
 A.variantActions={
  'template-filters':()=>{
+  if(A.desk.active())return;
   const btn=document.querySelector('[data-action="template-filters"]');
   if(!btn)return;
   A.templateFilters=!A.templateFilters;
@@ -165,6 +166,9 @@ A.variantActions={
  'template-mode':value=>{
   if(!Object.hasOwn(modeTips,value))return;
   const scroll=$('choices').scrollTop;A.templateMode=value;
+  if(A.desk.active()&&A.step==='templates'){
+   A.desk.closeMenu();$('advance').innerHTML=A.desk.modeFooter();A.desk.bindTemplates();return;
+  }
   const el=document.querySelector('.template-placement');
   if(el)el.outerHTML=placement();
   $('choices').scrollTop=scroll;

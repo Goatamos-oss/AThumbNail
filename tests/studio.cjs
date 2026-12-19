@@ -13,7 +13,11 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
   const page=await b.newPage({viewport:{width:1318,height:810}}),problems=[],requests=[];
-  await page.addInitScript(()=>localStorage.setItem('athumbnail.editor.language','zh-CN'));
+  // Exercise the full pre-Studio workflow for installations that retain Ore.
+  await page.addInitScript(()=>{
+   localStorage.setItem('athumbnail.editor.language','zh-CN');
+   localStorage.setItem('athumbnail.appearance.v2',JSON.stringify({layout:'ore',palette:'mint'}));
+  });
   const get=fn=>page.evaluate(fn);
   page.on('pageerror',e=>problems.push(e.message));
   page.setDefaultTimeout(13000);

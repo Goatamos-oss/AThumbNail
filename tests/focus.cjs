@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const click=k=>p.locator('[data-action="'+k+'"]:visible').first().click();
@@ -63,8 +64,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.locator('[data-camera="focus-amount"][type="range"]').press('ArrowRight');
  assert.equal(await p.evaluate(()=>f.focus.amount),43);
  await p.selectOption('#focus-mode','subject');await ready();await shot(p,'dof-follow');
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const save=async name=>{
+  if(name==='space-save')await p.click('#space-project');
   const [d]=await Promise.all([p.waitForEvent('download'),click(name)]);
   return fs.readFile(await d.path());
  };

@@ -42,8 +42,15 @@ C.download=(blob,name)=>{
 C.toBlob=(canvas,type='image/png',quality=.96)=>new Promise((yes,no)=>canvas.toBlob(blob=>blob?yes(blob):no(Error('导出图片失败，请降低输出尺寸重试')),type,quality));
 C.exportCanvas=(state,bg,width,part='cover',paint)=>{
  const canvas=C.canvas(width,Math.round(width*9/16));
- if(part==='background'){
-  const s={...state,look:null,lensFX:null,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
+ if(part==='@weather-near'||part==='@weather-far'){
+  if(!state.weather2D?.enabled)throw Error('请先启用 2D 天气');
+  const g=canvas.getContext('2d'),front=part==='@weather-near';
+  const actors=front&&state.weather2D.shelter?C.sceneActors(state,'').filter(a=>a.visible&&!a.stageLabel):[];
+  const marks=new Map(actors.map(a=>[a.id,C.planMarks(a,state.background.keptFeet?.[a.id])]));
+  g.scale(width/1280,canvas.height/720);
+  C.paintWeather2D(g,state.weather2D,front,C.weatherHeads(actors,marks));
+ }else if(part==='background'){
+  const s={...state,look:null,lensFX:null,weather2D:null,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
   C.drawCover(canvas,s,bg,width);
  }else if(part==='army'){
   if(!state.army.show)throw Error('请先显示人群');
@@ -121,6 +128,7 @@ function validate(s){
  };
  check(C.validLook(s.look),'光影参数不完整或超出支持范围');
  check(C.validLensFX(s.lensFX),'镜头效果参数无效');
+ check(C.validWeather2D(s.weather2D),'天气参数无效');
  if(s.duel)C.checkDuel(s.duel,check,range,color);
  if(s.ref)check(typeof s.ref==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(s.ref));
  const keys=new Set(['army','bg']);
@@ -240,6 +248,7 @@ function validate(s){
   }
   for(const k of ['shield','shieldInk','glintColor','stroke','rimColor'])if(a[k])check(color(a[k]));
   check(C.validOffsets(a.offsets)&&C.validFlex(a.flex));
+  check(C.relight.valid(a.relight),'局部补光参数无效');
   for(const [key,v] of Object.entries(a.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  }
  for(const l of [...s.labels,...s.fx]){
@@ -251,6 +260,7 @@ function validate(s){
   if(s.fx.includes(l)){
    check(Object.hasOwn(C.fxById,l.id));
    if(l.id==='spotlight')check(C.validSpot(l),'舞台聚光参数无效');
+   if(l.id==='orb')check(C.validOrb(l),'光球参数无效');
    if(l.flipY!=null)check(typeof l.flipY==='boolean');
    if(l.bind)check(safeID(l.bind)&&Object.hasOwn(C.fxPoints,l.anchor));
    if(l.pair)check(l.bind&&safeID(l.pair)&&Object.hasOwn(C.fxPoints,l.pairAnchor));
@@ -484,6 +494,8 @@ async function stored(key,value){
 }
 C.modelArchive=value=>stored('item-model-pack-v1',value);
 C.offlineOriginals=value=>stored('reference-proofs-v1',value);
+// Local UI font is deliberately outside every project and workshop format.
+C.interfaceFont=value=>stored('ui-font-v1',value);
 C.draft=value=>stored('draft',value);
 // Keep the index independent from full saves so opening the list doesn't
 // deserialize every world capture, pack and uploaded PNG. Both entries

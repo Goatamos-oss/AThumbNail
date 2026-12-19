@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Match the native origin, response isolation and WebView bridge. Output
 // must be identical with/without isolation and with acceleration disabled.
 const path=require('node:path');
@@ -92,7 +93,7 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
  assert(await toggle.isChecked());
  assert.equal(await p.evaluate(()=>A.desktop.acceleration.plan.lanes),6);
  await p.click('[data-rp=close]');
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const render=async()=>{
   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#save-view')]);
   await ready();
@@ -112,7 +113,7 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
  });
  await ready();
  assert(await p.evaluate(()=>A.space===oldView&&!document.querySelector('.space-render')));
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  assert(b.equals(await render()),'Cancelling should leave the warmed renderer reusable');
  console.log('PASS desktop terrain reuse, isolated grids and fallback, six lanes, exact colour and depth, reset, cancellation and invalidation');
 });

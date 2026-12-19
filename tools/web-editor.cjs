@@ -27,6 +27,10 @@ module.exports=function bundle(write,info){
  html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name)=>{
   if(name==='desktop.js')return '';
   let js=take(name);
+  // The community page uses this same local image processor without the
+  // full editor, renderers, reference library or desktop bridge.
+  if(name==='artwork.js')return '<script defer src="'+tagged(name,js)+'"></script>';
+  if(name==='theme-spec.js')put(name,js);
   if(/^assets\/(photos|plates-[1-5]|cards|studies)\.js$/.test(name)){
    vm.runInNewContext(js,{window:photos});
    if(name!=='assets/studies.js')return '';

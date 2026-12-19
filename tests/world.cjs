@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Synthetic, read-only Java saves. No personal world or Minecraft installation.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
@@ -129,7 +130,7 @@ async function main(){
   assert.equal(await p.inputValue('#world-radius'),'6');
   // Inspect the camera the app passed to the controls, without exposing a
   // debug API in release builds. The player uses Java's reversed X axis.
-  const dismiss=async()=>{await p.click('#space-editor [data-action="space-back"]');const discard=p.locator('.leave-space [value=discard]');if(await discard.isVisible())await discard.click();await p.waitForSelector('#space-editor',{state:'hidden'})};
+  const dismiss=async()=>{await p.click('#space-project');await p.click('#space-menu [data-action="space-back"]');const discard=p.locator('.leave-space [value=discard]');if(await discard.isVisible())await discard.click();await p.waitForSelector('#space-editor',{state:'hidden'})};
   const cam=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt));
   const coordinates=()=>p.evaluate(()=>C.orbitCamera(testFinder.opt).pos.map((n,i)=>n+testFinder.data.origin[i]));
   const near=(a,b)=>assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-6),JSON.stringify([a,b]));
@@ -175,7 +176,7 @@ async function main(){
   const cameraState=()=>p.evaluate(()=>structuredClone(testFinder.opt));
   const fullCam=await cameraState();
   await pane('light');
-  assert.ok(await p.locator('#light-keys').isVisible());
+  await ui.reveal(p,'#light-keys');assert.ok(await p.locator('#light-keys').isVisible());await p.keyboard.press('Escape');
   assert.ok(await p.locator('#fly-mode').isHidden());
   assert.ok(await p.locator('#world-light').isVisible());
   const startLight=await lights();
@@ -215,7 +216,7 @@ async function main(){
   await pane('camera');
   assert.deepEqual(await cameraState(),fullCam);assert.ok(await p.locator('#world-light').isHidden());
   await p.click('[data-action="weather"][data-val="sunset"]');await pane('light');
-  await turn(-40,12);await p.check('#match-light');
+  await turn(-40,12);await ui.reveal(p,'#match-light');await p.check('#match-light');await p.keyboard.press('Escape');
   const lightAtSave=await lights();
   const originalPlacement=await p.evaluate(()=>A.s.actors.map(a=>[a.x,a.y,a.size]));
   if(process.env.ATH_QA_DIR){
@@ -223,7 +224,7 @@ async function main(){
    await p.locator('#space-editor').screenshot({path:path.join(process.env.ATH_QA_DIR,'light-window.png')});
   }
   const atSave=await coordinates();
-  await p.selectOption('#world-output','1280');await p.click('#accept-view');
+  await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
   await p.waitForFunction(()=>A.s.background.kind==='world'&&document.querySelector('#busy').hidden);
   await p.evaluate(()=>A.viewActions.reframe());await p.waitForSelector(accept);
   near(await coordinates(),atSave);
@@ -232,7 +233,7 @@ async function main(){
   assert.equal(await p.inputValue('#world-output'),'1280');
   assert.equal(await p.inputValue('#world-radius'),'8');
   assert.equal(await p.evaluate(()=>testFinder.weather),'sunset');
-  assert.ok(await p.locator('#light-keys').isVisible());
+  await ui.reveal(p,'#light-keys');assert.ok(await p.locator('#light-keys').isVisible());await p.keyboard.press('Escape');
   assert.equal(await p.evaluate(()=>A.s.light.elevation),lightAtSave.altitude);
   const savedFrame=await p.evaluate(()=>JSON.stringify(A.s.background));
   await turn(42,-7);await dismiss();
@@ -246,7 +247,7 @@ async function main(){
    const doc=JSON.parse(JSON.stringify(C.serialise(A.s,true)));
    A.worldData=null;await A.openSavedScene(doc);
   });
-  await p.click('#reframe');
+  await ui.tool(p,'#reframe');
   await p.waitForSelector('#world-load-size');assert.equal(await p.inputValue('#world-load-size'),'8');
   await p.selectOption('#world-load-size','6');await selectZip();await p.waitForSelector(accept);
   assert.deepEqual(await lights(),lightAtSave);near(await coordinates(),atSave);

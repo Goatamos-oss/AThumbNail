@@ -657,6 +657,7 @@ async function showFinder(d,restore=null){
  d.renderPanel=A.mountRenderPanel(d);
  $('world-output').onchange=()=>{d.history?.schedule();d.renderPanel.sync()};
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
+ A.studioSpace?.mount(d);
  view.onwheel=e=>{
   e.preventDefault();if(d.loading||!e.deltaY)return;
   if(d.staging.buildWheel(e))return;
@@ -888,9 +889,17 @@ async function finishView(downloadOnly){
    const frames=A.worldData?.source===source&&C.buildField.baseData(A.worldData.data)===C.buildField.baseData(data)?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
   }
+  const focusSection=desk?.section&&desk.ids.length===1;
+  let section=focusSection?desk.section:'';
+  if(section&&A.desk.active()&&A.selected().kind==='actor'){
+   if(section==='朝向')A.playerView='pose';
+   if(section==='受击变红'||section==='死亡倒地'){
+    section='特殊状态';A.playerView='appearance';
+   }
+  }
   A.inspector();
-  if(desk?.section&&desk.ids.length===1){
-   const group=[...$('properties').querySelectorAll('details[data-id]')].find(el=>el.dataset.id===desk.section);
+  if(section){
+   const group=[...$('properties').querySelectorAll('details[data-id]')].find(el=>el.dataset.id===section);
    if(group){group.open=true;group.querySelector('summary').scrollIntoView({block:'center'})}
   }
  }finally{

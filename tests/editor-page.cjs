@@ -30,7 +30,7 @@ async function test(run,{firstLaunch=false}={}){
    await page.locator('#busy').waitFor({state:'hidden'});
    await page.evaluate(()=>{window.C=CoverStudio;window.A=C.app});
   };
-  const click=key=>page.locator('[data-action="'+key+'"]').first().click();
+  const click=key=>require('./workspace-controls.cjs').action(page,key);
   await run({page,p:page,open,click,origin,assert,shot});
   assert.deepEqual(outgoing,[],'Unexpected network request');
   assert.deepEqual(errors,[]);

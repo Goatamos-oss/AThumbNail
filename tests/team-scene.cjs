@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(35000);
  await p.setViewportSize({width:1366,height:768});
@@ -131,7 +132,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.deepEqual(await groups(),pre);
  await p.keyboard.press('Control+y');await settle();
  const last=await groups();
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const [download]=await Promise.all([p.waitForEvent('download'),p.locator('[data-action=save-view]:visible').first().click()]);
  const png=await require('node:fs/promises').readFile(await download.path());
  assert.equal(png.readUInt32BE(16),1280);
@@ -156,7 +157,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.ok(actual.exported,'3D PNG matches the 2D canvas');
  console.log('Saved file pixel check',actual);assert(actual.different>10000);assert.equal(actual.reopen,0);
  await shot(p,'crowd-canvas');
- await p.click('#reframe');await p.waitForFunction(()=>A.space?.frame?.pic&&!A.space.frame.live);
+ await ui.tool(p,'#reframe');await p.waitForFunction(()=>A.space?.frame?.pic&&!A.space.frame.live);
  assert.deepEqual(await groups(),last);
  console.log('PASS 3D multi-team paint, erase, target, promote, undo/redo, outfits, depth, round-trip and reframe');
 });

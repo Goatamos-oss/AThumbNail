@@ -2,6 +2,7 @@
 (()=>{
  'use strict';
  const {el,link,icon,tr:t,read,api,studio,examples,kindNames,kindName,avatar,author,colors,tile,image,project}=window.athShelf;
+ const looks=window.athUiPost,uiSpec=window.ATHTheme;
  const $=id=>document.getElementById(id),screen=$('screen'),prefix='ath.work.transfer.';
  const langKey='athumbnail.site.language';
  const nID=/^[1-9][0-9]{0,14}$/,transferred=/^submit\/([0-9]{13}-[a-f0-9-]{36})$/;
@@ -31,7 +32,10 @@
    csrf:['登录状态已变化，请刷新后再试。','Your session has changed. Reload before trying again.'],
    missing:['这件作品尚未公开或已撤回。','This entry is private or has been withdrawn.'],
    forbidden:['当前账号没有此权限。','This account does not have access.'],
-   size:['图片或投稿包太大，请换一份小一点的文件。','The image or package is too large. Try a smaller file.'],
+   size:['原图需在 32 MB、5000 万像素以内，投稿包不超过 2.25 MB。','Choose an image up to 32 MB and 50 MP, or a package up to 2.25 MB.'],
+   chooseImage:['请选择一张本地图片，也可以直接拖放或粘贴。','Choose, drop or paste an image.'],
+   oneFile:['一次只能发一张图片或一份投稿包。','Choose one image or one package at a time.'],
+   attach:['请导入素材包或粘贴投稿码。只想分享图片？切换到「发作品」。','Import a resource package or paste a code. For artwork only, choose Post an image.'],
    recipe:['投稿码与分类不符，或含有无法公开的资源。请从工坊重新生成。','This code does not match the category or contains private assets. Rebuild it in Workshop.'],
    image:['请使用 PNG、JPG 或 WebP 图片，最短边至少 32 像素。','Choose a PNG, JPEG or WebP at least 32 pixels on each side.'],
    duplicate:['这件作品已保存，请在「我的稿件」里修改。','This entry is already saved. Edit it in My posts.'],
@@ -140,7 +144,9 @@
     tagLink(t('浏览作品','Explore work'),'#featured','btn'),action(t('重新检查','Check again'),()=>refresh(),'btn border'));return;
   }
   const detail=error?message({code:error}):t('首次授权会用你的 GitHub ID 创建社区账号，用户名会显示在个人主页。只读取公开身份。','Your GitHub ID identifies your account. Your public GitHub login appears on your profile. No repository access is requested.');
-  prompt(t('登录创作社区','Sign in to the community'),detail,
+  const submit=next==='submit'&&!error;
+  prompt(submit?t('登录后投稿','Sign in to post'):t('登录创作社区','Sign in to the community'),submit?
+   t('登录后可直接选本地图片或粘贴截图。首次授权会用 GitHub 公开身份创建账号。','Choose a local image or paste a screenshot after signing in. Your public GitHub identity creates your community profile.'):detail,
    action(t('使用 GitHub 继续','Continue with GitHub'),()=>signIn(next),'btn','git'),tagLink(t('先看看','Browse first'),'#featured','btn border'));
   screen.firstChild.append(tagLink(t('社区规则与隐私','Community rules & privacy'),'#rules','text-link'));
  }
@@ -166,6 +172,7 @@
  }
  function rules(){
   const content=[
+   [t('界面主题','UI themes'),t('主题以配色示意图和一行主题参数投稿。审核通过后其他人可以下载和套用。不会读取桌面截图、工程或字体文件。','A theme post contains a palette card and one line of settings. Others can download and use approved themes. No screen capture, project data or font files are included.')],
    [t('投稿与审核','Submissions'),t('只投稿你有权分享的作品。请勿上传私人信息、恶意文件、冒用署名或骚扰内容。提交审核的稿件只对作者与审核员可见。公开后可随时撤回，已下载的副本无法收回。','Share only work you have permission to publish. Keep private information, harmful files, impersonation and harassment out of submissions. Until approval, only you and the reviewer can see a submission. You can withdraw it at any time, though downloaded copies will remain.')],
    [t('工程与署名','Projects and credit'),t('附带投稿码即允许他人在 AThumbNail 中下载和套用这份素材。二次投稿请注明原作者。商用、转售或站外分发需另行确认素材授权。','A shared code lets others download and use that resource in AThumbNail. Credit the original creator when submitting a remix. Ask the rightsholder about commercial use, resale or redistribution.')],
    [t('账号和数据','Accounts and data'),t('GitHub 的数字 ID 对应一个社区账号。登录名、昵称、简介和已发布稿件公开。收藏、草稿和举报说明不对外展示。登录 Cookie 有效期为 7 天，可以在个人页退出。','Each numeric GitHub ID maps to one account. Your login, display name, bio and published posts are public. Saved items, drafts and report details are private. Session cookies last seven days. Sign out from your profile.')],
@@ -217,12 +224,13 @@
   const size=18,page=Math.max(1,Math.min(9999,parseInt(query.page,10)||1));
   const moderating=queues.includes(feed),mine=moderating||['mine','following','saved'].includes(feed),title=names()[feed];
   const explore=['featured','latest','popular'].includes(feed);
+  const themes=feed==='workshop'&&query.kind==='ui';
   const container=el('section','explore'),loading=el('p','loading',t('正在加载…','Loading…'));
   if(!creator){
    if(mine)container.append(personalNav(feed));
    const top=row(mine?'compact-heading':'collection-heading',heading(moderating?t('管理中心','Moderation'):title));
    if(moderating)top.append(opBadge());
-   if(!mine)top.append(feed==='workshop'?editor(t('在编辑器中制作','Create in editor')):tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
+   if(!mine)top.append(themes?editor(t('设计主题','Design a theme'),'appearance'):feed==='workshop'?editor(t('在编辑器中制作','Create in editor')):tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
    container.append(top);
   }
   const search=el('form','search-form'),choices=row('search-row');
@@ -232,7 +240,9 @@
   const submit=el('button','small-search',t('搜索','Search'));submit.type='submit';
   const more=el('div','refine');
   const types=Object.keys(kindNames).filter(k=>feed!=='workshop'||k!=='cover');
-  const filter=select('kind',{'':t('全部分类','All types'),...Object.fromEntries(types.map(k=>[k,kindName(k)]))},query.kind||'');
+  if(feed==='workshop')types.push('ui');
+  const displayType=k=>k==='ui'?t('界面主题','UI themes'):kindName(k);
+  const filter=select('kind',{'':t('全部分类','All types'),...Object.fromEntries(types.map(k=>[k,displayType(k)]))},query.kind||'');
   const state=select('state',{'':t('全部状态','All statuses'),...stages()},query.state||'');
   filter.setAttribute('aria-label',t('按分类筛选','Category'));state.setAttribute('aria-label',t('按状态筛选','Status'));
   if(feed==='mine')more.append(state);
@@ -257,22 +267,28 @@
   if(feed==='workshop'){
    const chips=row('types');
    for(const k of ['',...types]){
-    const a=action(k?kindName(k):t('全部','All'),()=>{filter.value=k;apply()},'chip');
+    const a=action(k?displayType(k):t('全部','All'),()=>{filter.value=k;apply()},'chip');
+    if(k==='ui')a.id='ui-collection';
     a.setAttribute('aria-pressed',String(k===filter.value));chips.append(a);
    }
    container.append(chips);
   }
-  if(query.q)container.append(tagLink(t('清除搜索','Clear search'),'#'+path,'text-link clear-filter','close'));
+  if(query.q)container.append(tagLink(t('清除搜索','Clear search'),'#'+path+(themes?'?kind=ui':''),'text-link clear-filter','close'));
   container.append(loading);
   if(creator)screen.append(container);else screen.replaceChildren(container);
   const local=creator?.id==='studio';
   let result={items:[],total:0},offline=false;
-  const seed=page===1&&(!creator||local)?filterExamples(feed,query):[];
+  const seed=!themes&&page===1&&(!creator||local)?filterExamples(feed,query):[];
   if(!local){
    const opts={feed:creator||feed==='published'?'latest':feed==='picks'?'featured':feed,page,size};
    if(creator)opts.creator=creator.id;
    if(query.q)opts.q=query.q;
    if(filter.value)opts.kind=filter.value;
+   // Only public artwork. Validate the full recipe before offering a download.
+   if(themes){
+    opts.kind='cover';opts.feed='latest';
+    opts.q=(uiSpec.prefix+' '+(query.q||'')).trim().slice(0,64);
+   }
    if(state.value&&feed==='mine')opts.state=state.value;
    try{result=await read('posts?'+new URLSearchParams(opts))}
    catch(e){
@@ -287,11 +303,24 @@
    choices.querySelector('.queues [aria-current]').append(count);
   }
   if(offline)container.append(el('p','warn',message({code:'offline'})));
+  if(themes){
+   result.items=result.items.filter(post=>looks.extract(post).theme);
+   container.append(desc('在编辑器的「外观」里搭配颜色和字体，点「分享主题」投稿。','Open Appearance in the editor, choose colors and a font, then select Share theme.'));
+  }
   const filled=seed.length&&result.items.length>0;
   if(result.items.length)container.append(row('work-grid',...result.items.map(tile)));
   if(filled)container.append(el('h2','subheading',t('官方示例','Sample projects')));
   if(seed.length)container.append(row('work-grid samples',...seed.map(tile)));
-  if(!seed.length&&!result.items.length){
+  if(themes&&page===1&&!query.q){
+   const shelf=row('ui-samples');
+   for(const name of ['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic']){
+    const theme=uiSpec.preset(name),thumb=el('img'),entry=editor(looks.name(theme),'look-'+name,'ui-try');
+    thumb.loading='lazy';thumb.alt='';thumb.src=name==='studio'?'../editor.png':'../art/ui-'+name+'.webp';
+    entry.prepend(thumb);
+    shelf.append(row('ui-choice',entry,looks.jsonLink(theme)));
+   }
+   container.append(el('h2','subheading',t('内置风格与配色','Built-in looks')),shelf);
+  }else if(!seed.length&&!result.items.length){
    const empty=query.q||filter.value||state.value;
    const cta=empty?tagLink(t('清除筛选','Clear filters'),'#'+path):
     feed==='mine'||(creator&&creator.id===session.user?.id)?tagLink(t('投稿','Submit'),'#submit','btn','plus'):
@@ -499,12 +528,14 @@
    screen.replaceChildren(form);return;
   }
   const lead=el('img');lead.src=image(p);lead.alt=p.title;
-  const published=p.state==='published',view=p.project?'projects':p.kind==='cover'?'latest':'workshop';
+  const {theme,text}=looks.extract(p);
+  const published=p.state==='published',view=theme?'workshop':p.project?'projects':p.kind==='cover'?'latest':'workshop';
   const entry=published?(p.example&&view!=='workshop'?'featured':view):p.author.id===session.user?.id?'mine':'review';
   const info=row('post-info',row('kicker',
-   el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):kindName(p.kind)):stages()[p.state]),
+   el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):theme?t('界面主题','UI theme'):kindName(p.kind)):stages()[p.state]),
    p.example?null:el('time','subtle',when(p.published||p.updated))),heading(p.title),author(p.author));
-  if(p.caption)info.append(el('p','caption',p.caption));
+  if(text)info.append(el('p','caption',text));
+  if(theme)info.append(looks.details(theme,true));
   if(p.source)info.append(tagLink(t('源自 · ','Based on · ')+p.source.title,'#post/'+p.source.id,'text-link','layers'));
   if(p.tags.length)info.append(row('tag-list',...p.tags.map(word=>link('#'+word,'#latest?q='+encodeURIComponent(word)))));
   const files=attachments(p);if(files)info.append(files);
@@ -516,7 +547,7 @@
    extras.append(tagLink(t('举报','Report'),'#report/'+id,'text-link','flag'));
    info.append(extras);
   }
-  screen.replaceChildren(tagLink(names()[entry],'#'+entry,'text-link crumb','back'),row('post',row('viewer',lead),info));
+  screen.replaceChildren(tagLink(names()[entry],'#'+entry+(theme&&published?'?kind=ui':''),'text-link crumb','back'),row('post',row('viewer',lead),info));
   if(!p.example){
    const controls=manage(ctx,p);if(controls)screen.append(controls);
   }
@@ -531,10 +562,10 @@
   if(typeof text!=='string'||text.length>2359296)throw problem('transfer');
   let pack;
   try{pack=JSON.parse(text)}catch{throw problem('transfer')}
-  if(pack?.format!=='athumbnail-submission'||pack.version!==1||!Object.hasOwn(kindNames,pack.kind)||pack.kind==='cover'||
+  if(pack?.format!=='athumbnail-submission'||pack.version!==1||!Object.hasOwn(kindNames,pack.kind)||(pack.kind==='cover'&&(pack.code??'')!=='')||
      typeof pack.title!=='string'||typeof pack.caption!=='string'||typeof pack.image!=='string'||
      !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(pack.image)||pack.image.length>2097174)throw problem('transfer');
-  return {title:pack.title.slice(0,48),caption:pack.caption.slice(0,500),kind:pack.kind,image:pack.image,code:safeCode(pack.code)};
+  return {title:pack.title.slice(0,48),caption:pack.caption.slice(0,500),kind:pack.kind,image:pack.image,code:pack.kind==='cover'?'':safeCode(pack.code)};
  }
  function discard(){try{sessionStorage.removeItem(draftKey)}catch{}}
  function transfer(id){
@@ -554,134 +585,169 @@
   }catch{}
   discard();return null;
  }
- async function previewImage(file){
-  if(file.size>10*1024*1024)throw problem('size');
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw problem('image');
-  const url=URL.createObjectURL(file),img=new Image();
-  try{
-   img.src=url;
-   try{await img.decode()}catch{throw problem('image')}
-   const {naturalWidth:w,naturalHeight:h}=img;
-   if(!w||!h||w*h>50000000)throw problem('size');
-   let scale=Math.min(1,1600/Math.max(w,h),Math.sqrt(1440000/(w*h)));
-   const canvas=el('canvas');
-   for(let i=0;i<8;i++){
-    canvas.width=Math.floor(w*scale);canvas.height=Math.floor(h*scale);
-    if(Math.min(canvas.width,canvas.height)<32)throw problem('image');
-    const g=canvas.getContext('2d');
-    g.imageSmoothingQuality='high';g.drawImage(img,0,0,canvas.width,canvas.height);
-    const uri=canvas.toDataURL('image/png');
-    if(uri.length>100&&uri.length<=2097174)return uri;
-    scale*=.8;
-   }
-   throw problem('size');
-  }finally{URL.revokeObjectURL(url)}
- }
- async function submitForm(ctx,id,remix){
+ let intake=null;
+ async function submitForm(ctx,id,remix,incomingTheme=null){
   if(id&&!nID.test(id)||remix&&!nID.test(remix))throw problem('missing');
   const post=id?await read('posts/'+id):null,source=remix?await read('posts/'+remix):post?.source;
   if(!ctx.active())return;
   if(post&&(post.author.id!==session.user.id||!['draft','returned'].includes(post.state)))throw problem('withdraw');
   if(remix&&(source.state!=='published'||!source.code))throw problem('missing');
   const form=el('form','submission');
-  const title=input('title',48,post?.title),caption=input('caption',500,post?.caption,'textarea');
+  const parsed=looks.extract(post),theme=incomingTheme||parsed.theme,recipe=theme?uiSpec.recipe(theme):'';
+  const title=input('title',48,post?.title||(theme?looks.name(theme):'')),caption=input('caption',500-recipe.length-(theme?1:0),parsed.text,'textarea');
   const tags=input('tags',90,post?.tags.join(', '));
-  const kind=select('kind',Object.fromEntries(Object.keys(kindNames).map(k=>[k,kindName(k)])),post?.kind||'cover');
-  title.required=true;caption.rows=4;
+  const types=Object.keys(kindNames).filter(k=>k!=='cover'||post?.kind==='cover'&&post.code);
+  const kind=select('kind',Object.fromEntries(types.map(k=>[k,kindName(k)])),types.includes(post?.kind)?post.kind:'template');
+  title.required=true;title.autocomplete='off';caption.rows=3;
   title.placeholder=t('为作品取名','Name your work');
   caption.placeholder=t('制作思路、素材出处或使用方法','How you made it, credits or instructions');
   tags.placeholder=t('用逗号分开，最多 5 个','Up to 5, separated by commas');
-  const code=input('code',61030,post?.code||'','textarea');code.spellcheck=false;code.rows=3;
+  const code=input('code',61030,post?.code||'','textarea');code.spellcheck=false;code.rows=2;
   code.placeholder='ATW1:…';
-  const preview=el('img');preview.alt=t('预览图','Preview');
-  const cover=el('input');cover.type='file';cover.accept='image/png,image/jpeg,image/webp';cover.id='artwork';
+  const preview=el('img');preview.alt=t('作品预览','Artwork preview');
+  const cover=el('input');cover.type='file';cover.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';cover.id='artwork';
   const bundle=el('input');bundle.type='file';bundle.accept='.atwork.json,.atw,application/json';bundle.id='package';
-  const lead=row('upload-preview',icon('photo'),el('strong','',t('选择预览图','Choose artwork')),el('small','','PNG / JPG / WebP · 10 MB'));
-  const change=el('span','upload-label',t('更换图片','Replace image'));change.hidden=true;
-  const browse=group('label','file-art',lead,change,cover);
-  const loadPack=group('label','btn border file-button',icon('layers'),el('span','',t('导入编辑器投稿包','Import editor package')),bundle);
-  const consent=tick(t('我有权分享预览图及所用素材，并同意社区规则。','I have the right to share this work and agree to the community rules.'));
-  const share=tick(t('允许其他用户下载和套用附带的工程或素材。','Allow others to download and use the attached project or resource.'));
-  const how=desc('在编辑器的「创意工坊 → 投稿」导出 .atwork.json，或粘贴投稿码。','Export .atwork.json via Workshop → Submit in the editor, or paste a code.');
+  const pick=t('选择本地图片','Choose a local image'),replace=t('更换图片','Replace image');
+  const pasteKey=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl + V';
+  const lead=row('upload-preview',row('upload-emblem',icon('photo')),
+   el('strong','',pick),el('span','drop-copy',t('拖入图片，或按 '+pasteKey+' 粘贴','Drop an image or paste with '+pasteKey)),
+   el('small','','PNG · JPG · WebP  /  32 MB'));
+  const change=el('span','upload-label',replace);change.hidden=true;
+  const browse=group('label','file-art',lead,change,cover);browse.id='upload-target';cover.setAttribute('aria-label',pick);
+  const status=el('span','file-status');status.setAttribute('role','status');
+  const size=el('span','file-size');size.dir='ltr';
+  const loadPack=group('label','btn border file-button',icon('layers'),el('span','',t('导入投稿包','Import package')),bundle);
+  const consent=tick(t('我有权分享这份作品，并同意','I can share this work and agree to the '));
+  const rules=tagLink(t('社区规则','community rules'),'#rules','text-link');
+  rules.target='_blank';rules.rel='noopener';consent.node.lastChild.append(rules);
+  const share=tick(t('允许他人下载和套用所附工程或素材。','Allow others to download and use the attached project or resource.'));
+  const how=desc('从创意工坊导出 .atwork.json，或粘贴 ATW1 投稿码。','Use an .atwork.json from Workshop or paste an ATW1 code.');
   const custom=group('details','code-area',el('summary',''),how,labelled(t('投稿码','Submission code'),code));
+  const workshop=group('div','resource-options',row('resource-line',labelled(t('分类','Type'),kind),loadPack),custom);
+  const optional=group('details','extra-fields',el('summary','',t('说明和标签（可选）','Description and tags (optional)')),
+   labelled(t('说明','Description'),caption),labelled(t('标签','Tags'),tags));
+  optional.open=!!(caption.value||tags.value);
   const note=el('p','warn');note.setAttribute('role','alert');note.hidden=true;
   const save=el('button','btn border',t('保存草稿','Save draft')),send=el('button','btn',t('提交审核','Submit for review'));
   save.type=send.type='submit';save.value='draft';send.value='pending';
-  let data='',working=false;
-  function showArt(src){
-   preview.src=src;lead.replaceChildren(preview);change.hidden=false;
-  }
-  function sync(){
-   const required=kind.value!=='cover',has=!!code.value.trim();
-   share.node.hidden=!has;code.required=required;
-   custom.querySelector('summary').textContent=has?t('已附投稿码','Code attached'):
-    required?t('需要投稿码','Submission code required'):t('附带可编辑工程（可选）','Attach an editable project (optional)');
-   if(required&&!has)custom.open=true;
-  }
-  function importPack(pack){
-   title.value=pack.title;caption.value=pack.caption;kind.value=pack.kind;code.value=pack.code;
-   data=pack.image;showArt(data);custom.open=false;consent.field.checked=false;share.field.checked=false;sync();
-  }
-  const dirty=()=>{formChanged=true;note.hidden=true};
+  let data='',working=false,suggested='',assets=!!(post&&(post.kind!=='cover'||post.code));
+  const photoTab=action(t('发作品','Post an image'),()=>switchMode(false),'','photo');
+  const assetTab=action(t('分享素材','Share a resource'),()=>switchMode(true),'','layers');
+  const modes=row('publish-modes',photoTab,assetTab);
+  modes.setAttribute('role','group');modes.setAttribute('aria-label',t('投稿方式','Submission type'));
+  const privateHint=t('只分享成品图，无需工程或投稿码。','Share a finished image. No project or code needed.');
   const busy=value=>{
    working=value;save.disabled=send.disabled=value;
    form.setAttribute('aria-busy',String(value));form.querySelectorAll('fieldset').forEach(n=>{n.disabled=value});
+   photoTab.disabled=assetTab.disabled=value;
   };
-  function error(e){note.textContent=message(e);note.hidden=false;note.scrollIntoView({block:'nearest'})}
-  const withFile=async field=>{
-   const file=field.files[0];if(!file||working)return;
-   field.value='';busy(true);note.hidden=true;
+  function showArt(src,dimensions=''){
+   preview.onload=()=>{if(preview.naturalWidth)size.textContent=preview.naturalWidth+' × '+preview.naturalHeight};
+   preview.src=src;lead.replaceChildren(preview);change.hidden=false;size.textContent=dimensions;
+   browse.classList.add('has-file');cover.setAttribute('aria-label',replace);
+  }
+  function sync(){
+   const has=!!code.value.trim();
+   photoTab.setAttribute('aria-pressed',String(!assets));assetTab.setAttribute('aria-pressed',String(assets));
+   workshop.hidden=!assets;share.node.hidden=!assets&&!theme;
+   custom.querySelector('summary').textContent=has?t('已附投稿码','Code attached'):t('粘贴投稿码','Paste a code');
+   status.textContent=theme?t('配色示意图','Palette preview'):assets?t('图片将作为素材预览。','This image previews the resource.'):privateHint;
+  }
+  function switchMode(next){
+   if(next===assets||working)return;
+   assets=next;consent.field.checked=share.field.checked=false;note.hidden=true;
+   if(post||code.value)dirty();
+   sync();
+  }
+  function importPack(pack){
+   assets=pack.kind!=='cover'||!!pack.code;
+   title.value=pack.title;caption.value=pack.caption;kind.value=pack.kind==='cover'?'template':pack.kind;code.value=pack.code;
+   if(caption.value)optional.open=true;
+   data=pack.image;showArt(data);custom.open=false;consent.field.checked=false;share.field.checked=false;sync();
+  }
+  const dirty=()=>{formChanged=true;note.hidden=true};
+  function error(e){
+   note.textContent=message(e);note.hidden=false;note.scrollIntoView({block:'nearest'});
+  }
+  async function loadFiles(files,via){
+   if(!ctx.active()||!files.length||working)return;
+   if(files.length!==1){error(problem('oneFile'));return}
+   const file=files[0],isPack=via==='package'||via==='drop'&&/\.(?:json|atw)$/i.test(file.name);
+   busy(true);note.hidden=true;status.textContent=t('正在本机处理…','Preparing on this device…');
    try{
-    if(field===cover){data=await previewImage(file);showArt(data);consent.field.checked=false}
-    else{
+    if(!isPack){
+     const art=await ATHArtwork.fromFile(file);
+     if(!ctx.active())return;
+     if(!title.value.trim()||title.value===suggested){
+      suggested=ATHArtwork.title(file)||t('新作品','New artwork');title.value=suggested;
+     }
+     data=art.image;showArt(data,art.w+' × '+art.h);consent.field.checked=false;
+    }else{
      if(file.size>2359296)throw problem('size');
      const text=(await file.text()).trim();
+     if(!ctx.active())return;
      if(text.startsWith('ATW1:')){
-      code.value=safeCode(text);share.field.checked=false;sync();
+      code.value=safeCode(text);assets=true;share.field.checked=consent.field.checked=false;
       toast(t('已载入投稿码，请确认分类并添加预览图。','Code loaded. Check the category and add artwork.'));
      }else importPack(validatePack(text));
     }
-    if(ctx.active())dirty();
-   }catch(e){error(e)}finally{busy(false)}
+    dirty();
+   }catch(e){if(ctx.active())error(e)}finally{busy(false);sync()}
+  }
+  cover.onchange=bundle.onchange=e=>{
+   const files=[...e.target.files];e.target.value='';
+   loadFiles(files,e.target===cover?'cover':'package');
   };
-  cover.onchange=bundle.onchange=e=>withFile(e.target);
   if(post)showArt(image(post));
-  const pack=!post&&!source&&recall();
+  const pack=!theme&&!post&&!source&&recall();
   if(pack)importPack(pack);
+  if(theme){
+   if(!post){data=await looks.preview(theme);if(!ctx.active())return;showArt(data)}
+   modes.hidden=true;change.hidden=true;cover.disabled=true;browse.classList.add('palette-preview');
+   share.node.lastChild.textContent=t('允许其他人下载和套用这份界面主题。','Allow others to download and use this theme.');
+  }
   sync();
   code.oninput=kind.onchange=()=>{share.field.checked=false;sync()};
   form.oninput=e=>{if(e.target.type!=='file')dirty()};
-  const left=group('fieldset','file-rail',browse,loadPack,desc('支持 .atwork.json 或 .atw 文件。图片会在本机缩小，最长边 1600 像素。','Choose an .atwork.json or .atw file. Artwork is resized on this device to at most 1600 px.'));
-  const main=group('fieldset','compact fields',labelled(t('分类','Type'),kind),labelled(t('作品名称','Title'),title),
-   labelled(t('说明','Description'),caption),labelled(t('标签','Tags'),tags),custom);
+  form.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&(e.target===title||e.target===tags))e.preventDefault()};
+  const left=group('fieldset','file-rail',browse,row('preview-foot',status,size));
+  const main=group('fieldset','compact fields',workshop,labelled(t('作品名称','Title'),title),optional);
+  if(theme)main.append(looks.details(theme,false));
   if(source)main.append(tagLink(t('源自 · ','Based on · ')+source.title,'#post/'+source.id,'text-link','layers'));
-  main.append(consent.node,share.node,tagLink(t('社区规则与隐私','Community rules & privacy'),'#rules','text-link'));
-  form.append(left,row('compact',main,note,row('buttons',save,send,action(t('取消','Cancel'),async()=>{
-   if(formChanged&&!await confirmBox(t('放弃编辑？','Discard changes?'),t('本次未保存的修改将丢失。','Unsaved changes will be lost.'),t('放弃','Discard')))return;
-   formChanged=false;discard();goto('mine');
-  },'text-link'))));
+  main.append(consent.node,share.node);
+  form.append(left,row('compact submission-info',main,note,row('buttons',send,save)));
   form.onsubmit=async e=>{
-   e.preventDefault();if(working)return;
+   e.preventDefault();if(working||!e.submitter||!ctx.active())return;
+   // Only a click on the primary action can send a submission to review.
    const state=e.submitter===send?'pending':'draft';
    const content={title:title.value.trim(),caption:caption.value.trim(),tags:[...new Set(tags.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean))],
-    kind:kind.value,consent:consent.field.checked,share:share.field.checked,code:code.value.trim(),state};
+    kind:assets?kind.value:'cover',consent:consent.field.checked,share:assets&&share.field.checked,code:assets?code.value.trim():'',state};
    if(id)content.version=post.version;
    if(remix)content.source=Number(remix);
    if(data)content.image=data;
    try{
-    if(!post&&!data)throw problem('image');
-    if(!content.title||content.tags.length>5||content.tags.some(x=>x.length>16))throw problem('invalid');
-    if(content.code||kind.value!=='cover')safeCode(content.code);
+    if(!post&&!data){cover.focus();throw problem('chooseImage')}
+    if(!content.title||content.tags.length>5||content.tags.some(x=>x.length>16)){optional.open=true;throw problem('invalid')}
+    if(assets){
+     if(!content.code){custom.open=true;code.focus();throw problem('attach')}
+     safeCode(content.code);
+    }
+    if(theme){
+     if(!share.field.checked)throw problem('consent');
+     content.caption=[content.caption,recipe].filter(Boolean).join('\n');
+    }
     if(!content.consent||(content.code&&!content.share))throw problem('consent');
     busy(true);
     const result=await write('posts'+(id?'/'+id:''),content);
     if(!ctx.active())return;
-    formChanged=false;discard();
+    formChanged=false;if(!theme)discard();
     toast(state==='draft'?t('草稿已保存','Draft saved'):t('已提交审核','Submitted for review'));
     goto('post/'+result.id,true);
    }catch(err){error(err)}finally{busy(false)}
   };
-  screen.replaceChildren(row('compact-heading',heading(post?t('编辑稿件','Edit post'):t('投稿','Submit work')),tagLink(t('我的稿件','My posts'),'#mine','text-link','next')),form);
+  const headingRow=row('compact-heading submission-title',heading(theme?t('分享主题','Share theme'):post?t('编辑稿件','Edit post'):t('投稿','Submit work')),modes,tagLink(t('我的稿件','My posts'),'#mine','text-link','next'));
+  screen.replaceChildren(headingRow,form);
+  if(!theme){intake=new AbortController();ATHArtwork.bind(browse,loadFiles,intake.signal)}
  }
 
  let current='',refreshIndex=0;
@@ -693,7 +759,8 @@
    if(!active())return;
    if(!ok){history.replaceState(null,'','#'+current);run=turn-1;return}
   }
-  formChanged=false;
+  formChanged=false;intake?.abort();intake=null;
+  if(requested==='submit/image'){discard();requested='submit';history.replaceState(null,'','#submit')}
   const token=transferred.exec(requested);
   if(token){
    requested='submit';
@@ -722,6 +789,11 @@
    if(route==='settings')return settings(ctx);
    if(route==='post'||route==='report')return await detail(ctx,id,route==='report');
    if(route==='edit'&&id)return await submitForm(ctx,id);
+   if(route==='submit'&&id==='ui'){
+    const theme=uiSpec.readRecipe(from);
+    if(!theme)throw problem('missing');
+    return await submitForm(ctx,null,null,theme);
+   }
    if(route==='submit'&&(!id||id==='from'&&from))return await submitForm(ctx,null,from);
    if(!id&&route!=='creator'&&Object.hasOwn(names(),route))return await gallery(ctx,route);
    throw problem('missing');

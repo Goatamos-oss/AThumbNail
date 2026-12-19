@@ -5,6 +5,8 @@
 const C=window.CoverStudio,A=C.app,{$,esc,icon,btn}=A;
 A.focusSpaceTool=key=>{
  if(!A.space)return;
+ if(key==='block')A.studioSpace?.showPane('assets');
+ if(['outliner','focus','team','erase','air','build'].includes(key))A.studioSpace?.showPane('properties');
  if(key==='render'||key==='output')A.space.renderPanel?.show(key==='output'?'output':'preview');
  else if(key==='outliner')A.space.outliner?.open();
  else if(key==='team')A.space.staging.openTeams();
@@ -12,8 +14,8 @@ A.focusSpaceTool=key=>{
  else if(key==='air'||key==='build')A.space.staging.openBuild(key==='air'?'air':'surface');
  else if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
- else if(key==='quality')$('preview-quality').focus();
- else if(key==='graphics')$('preview-backend').focus();
+ else if(key==='quality')A.studioSpace.reveal('preview-quality');
+ else if(key==='graphics')A.studioSpace.reveal('preview-backend');
  else if(key==='block'){
   document.querySelector('#space-categories [data-shelf="block"]')?.click();
   $('space-search').focus();
@@ -72,10 +74,11 @@ function shortcuts(d){
  if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 配方书 自动匹配成品 自定义合成 合成表 recipe crafting 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
  add('工程','工程设置','tune','调整画幅、构图和导出分辨率','画布 尺寸 画幅 比例 横屏 竖屏 横版 竖版 裁剪 裁切 16:9 4:3 1:1 3:4 9:16 ratio','project-settings');
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
- else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
+ else add('布景','取景键位设置','tune','支持自定义 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
  if(d)add('布景','调整移动速度','move','飞行时滚轮调速 · 室内慢速','灵敏度 飞行速度 滚轮 快速 慢速 走路 前进 建筑 室内 speed',()=>{if(d.pane==='light')A.run('finder-pane','stage');if($('rate-menu').hidden)$('fly-rate').click()});
  add('布景',d?'镜头与取景':'重新取景','camera',d?'取景 · 角度和视野':A.canReframe(A.s.background)?'保留上次的机位、光照和站位':'选择可转动的 3D 世界','摄影机 相机 自由飞行 镜头 透视 机位 视角 视野 FOV camera qujing',pane('camera'));
  add('镜头','镜头效果','camera','旋转模糊、变焦模糊、方向模糊、移轴和色散','运动 动感 径向 旋转 模糊 推拉 速度线 镜头 虚化 色差 spin motion zoom blur tilt shift lens chromatic aberration',()=>A.openLens());
+ if(!d)add('后期','2D 天气','weather','风雪、斜雨、雷暴、雾、落樱与余烬','天气 下雪 暴风雪 轻雪 大雪 雪花 风向 下雨 暴雨 斜雨 雷暴 闪电 晨雾 飘花 落樱 余烬 飘雪 weather snow rain storm lightning fog petal ember',()=>A.openWeather());
  if(d)add('布景','希区柯克变焦','camera','固定主体大小，改变背景透视','镜头 变焦 推拉 希区柯克 dolly zoom vertigo hitchcock',()=>A.openLens('dolly'));
  if(d)add('布景','放置摄像机','camera','复制当前视角，设为 2D 输出镜头','机位 相机 摄像机 镜头 焦距 监看 多机位 camera',()=>d.cameras.command('add'));
  add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
@@ -99,7 +102,7 @@ function shortcuts(d){
  });
  add('编辑','界面语言','tune','简体中文 / English','英文 中文 切换语言 language english chinese locale',()=>C.i18n.show());
  if(d){
-  add('布景','移动预览分辨率','screen','画面下方 · 自动、完整、1/2 或 1/4','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>$('preview-quality').focus());
+  add('布景','移动预览分辨率','screen','自动、完整、1/2 或 1/4','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>A.studioSpace.reveal('preview-quality'));
   add('布景','放置对象与站位','feet','布景 · 放置和拖动角色','地面 脚底 落脚 站脚 站不稳 朝向 朝向点 高度 位置 坐标 透视 选择对象',pane('stage'));
   add('角色','添加生物','users','左侧 → 生物','怪物 动物 幻翼 乐魂 村民 苦力怕 怪物 mob animal shengwu',shelf('mob'));
   add('角色','添加玩家','user','左侧 → 玩家','角色 人物 皮肤 玩家 steve player skin',shelf('player'));
@@ -117,6 +120,7 @@ function shortcuts(d){
   add('角色','添加生物','users','角色 → 生物','迷你生物 动物 幻翼 乐魂 怪物 苦力怕 mob shengwu','actor-tab','mob');
   add('角色','我的角色','user','查看保存在本机的角色搭配','保存角色 角色库 自定义角色 搭配 外观 人设 衣柜 closet','closet');
   add('后期','2D 光影与特效','sun','光影效果 · 光源、粒子和辉光','光影 后期 光效 特效 打光 光源 渲染 阴影 曝光 粒子 辉光 光晕 跟随 颜色 light guangying','look');
+  if(hasPlayer)add('后期','局部补光','brush','在人物身上画高光、暗部和反光','画笔 盔甲 亮部 阴影 光影 上色 补光 局部 brush shade relight paint highlight dodge burn',()=>A.openRelight());
   add('布景','3D 布景','box','转动镜头，把人物放到方块上','3d 切换3d 3d布局 编辑器 透视 点击放人 布置场景 站位 3d世界','space');
   if(A.canvasStand.available())add('编辑','在画布调整 3D 站位','feet','按 G · 贴地、等距平移或升降','移动 3d图层 2d 坐标 站位 解锁 位置 拖动 调整 高度 平移',()=>{if(!A.canvasStand.active())A.run('canvas-stand')});
   add('布景','取景键位设置','tune','3D 布景 → 键位设置','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>A.openSpace('camera','','keys'));
@@ -156,6 +160,7 @@ function shortcuts(d){
    target=$('lens').querySelector('[data-section="'+section+'"] summary');
   }else{
    if(!A.actor())return A.run('actor-tab','skin');
+   if(A.desk.active())A.playerView='appearance';
    A.run('select',A.actor().id);
    $('editor').classList.remove('no-right');
    target=$('properties').querySelector('[data-field="a.'+field+'"]')?.closest('details')?.querySelector('summary');

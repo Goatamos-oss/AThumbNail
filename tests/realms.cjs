@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Change atmosphere on a finished shot, then import a ZIP with distinct
 // legacy and modern dimension directories and switch the real terrain.
 const study=require('../tools/block-study.cjs'),{zipSync,unzipSync}=require('../editor/vendor/fflate-0.8.2.js');
@@ -41,7 +42,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await change('#realm-select','auto');assert.deepEqual(await sample(),before);
  await change('#realm-select','nether');await change('[data-sky=netherType]','valley');
  await shot(p,'sky-valley');
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  const restored=await p.evaluate(async()=>{
   const s=await C.restore(C.serialise(A.s,true)),v=s.background.view;
@@ -74,7 +75,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  files['Block-Study/DIM-1/region/r.0.0.mca']=chunk;
  files['Block-Study/dimensions/minecraft/the_end/region/r.0.0.mca']=chunk;
  const zip={name:'dimensions.zip',mimeType:'application/zip',buffer:Buffer.from(zipSync(files))};
- await press('space-world');await p.waitForSelector('#world-load-size');
+ await p.click('#space-project');await press('space-world');await p.waitForSelector('#world-load-size');
  await p.evaluate(()=>C.vanilla.prepareModels(C.pack.version));
  const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.evaluate(()=>A.run('world-file'))]);await picker.setFiles(zip);
  await ready('minecraft:overworld');await pane('camera');

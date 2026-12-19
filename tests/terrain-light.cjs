@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // A terrain-only fixture, without any bundled game textures. Exercise a
 // lava ridge from ZIP to final image and three distinct light receivers.
 require('./editor-page.cjs')(async({p,open,assert})=>{
@@ -117,7 +118,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   assert(painted.diff.all[3]<8&&painted.diff.sky[3]<3);
   for(const region of ['magma','blaze','golem','ghost','crowd'])assert(painted.diff[region][3]<16,region);
  }
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.teams?.length&&document.getElementById('busy').hidden);
  if(folder)fs.writeFileSync(path.join(folder,'Ember-Ridge.zip'),zip.buffer);

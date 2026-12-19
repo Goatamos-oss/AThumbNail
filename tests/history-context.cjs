@@ -3,6 +3,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(16000);
  await open('F056');
  await p.setViewportSize({width:1366,height:768});
+ await p.click('#properties [data-action=player-view][data-val=pose]');
  await p.click('#properties>details[data-id="朝向"]>summary');
  const yaw='#properties input[type=range][data-field="a.yaw"]';
  const before=await p.evaluate(()=>A.actor().yaw);

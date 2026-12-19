@@ -580,6 +580,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
  const castActors=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
  const spots=C.spots(state,castActors);
+ const orbs=solo?[]:C.orbSources(state,castActors);
  const jobs=castActors.sort(C.actorDrawOrder).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
@@ -594,6 +595,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
    lamp=C.localStageLight(lamp,v,a.id);
   }
   if(spots.length)lamp=C.spotLamp(lamp,a,spots);
+  if(orbs.length)lamp=C.orbLamp(lamp,a,orbs,state.background.keptFeet?.[a.id]);
   if(titleParts&&!a.stageLabel)lamp={...lamp,titleParts:true};
   const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
@@ -618,6 +620,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=C.lookLight(state),light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const lens=!solo&&!b.inMotion&&C.lensActive(state.lensFX)?state.lensFX:null;
+ const weather=!solo&&!b.inMotion&&state.weather2D?.enabled?state.weather2D:null;
  const sorted=jobs.map(job=>job.a);
  const underPlatform=a=>!a.sceneLens&&a.layer2d==='under';
  const lastUnder=sorted.findLast(underPlatform);
@@ -675,7 +678,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  // When the crowd is the first layer over the live GPU terrain,
  // composite a copy of its pixels instead of a put/get round trip.
- const sharedPixels=teams&&bg?.framePixels&&directFrame(g,bg,b)&&!state.duel?.enabled&&
+ const sharedPixels=!weather&&teams&&bg?.framePixels&&directFrame(g,bg,b)&&!state.duel?.enabled&&
   !state.army.show&&!l.upperFade&&!state.fx.length&&!labels.length?bg.framePixels:null;
  g.save();if(!sharedPixels)g.clearRect(0,0,width,h);g.scale(k,k);
  if(!solo){
@@ -686,6 +689,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(gradeDuel)gradeBackground(g,b);
   }
   if(lens?.scope==='background')C.lensPass(g,lens,interactive);
+  if(weather)C.paintWeather2D(g,weather,false);
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
   for(const d of labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
@@ -795,6 +799,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    depth?.record(sprite,a,x,y,scale);
   }
   coverage?.record(a,sprite,x,y,scale,edge,side,state.duel);
+  if(a.relight?.length&&!b.inMotion)sprite=C.relight.paint(sprite,a.relight);
   const outline=Math.ceil(a.outline*scale);
   const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
   const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
@@ -844,6 +849,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  if(!solo){
   finishDepth();
+  if(weather)C.paintWeather2D(g,weather,true,C.weatherHeads(sorted,anchors));
   if(state.duel?.enabled)C.duelHaze(g,state.duel);
   effects(g,state.fx,false,k,anchors,state.duel);
   if(state.duel?.enabled&&!lineDrawn)C.duelSeam(g,state.duel,k);

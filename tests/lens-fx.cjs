@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(65000);
@@ -47,7 +48,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(stats.valid&&!stats.invalid.some(Boolean));
  const wait=async()=>{await p.waitForSelector('#lens-apply:enabled');await p.waitForTimeout(200)};
  const apply=async()=>{await wait();await p.click('#lens-apply');await p.waitForSelector('#lens-dialog',{state:'detached'})};
- await p.click('#cover-lens');await wait();
+ await ui.tool(p,'#cover-lens');await wait();
  assert.equal(await p.inputValue('#lens-scope'),'background');
  await shot(p,'lens-backdrop');
  const box=await p.locator('#lens-image').boundingBox();
@@ -60,7 +61,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('#lens-before');assert.equal(await p.getAttribute('#lens-before','aria-pressed'),'true');
  await p.keyboard.press('Escape');await p.waitForSelector('#lens-dialog',{state:'detached'});
  assert.equal(await p.evaluate(()=>A.s.lensFX),undefined);
- await p.click('#cover-lens');await p.selectOption('#lens-scope','scene');
+ await ui.tool(p,'#cover-lens');await p.selectOption('#lens-scope','scene');
  await p.click('[data-blur="zoom"]');await apply();
  const only=await p.evaluate(()=>{
   const s=A.s,original={...s,lensFX:null};C.validateScene(s);
@@ -92,8 +93,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal(await p.evaluate(()=>f.cameras.output().lensFX),undefined);
  await p.selectOption('#camera-active',ids[0]);await ready();
  assert.equal(await p.evaluate(()=>f.cameras.output().lensFX.mode),'tilt');
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const save=async selector=>{
+  if(selector.includes('space-save'))await p.click('#space-project');
   const [down]=await Promise.all([p.waitForEvent('download'),p.locator(selector).first().click()]);
   await ready();return fs.readFile(await down.path());
  };
@@ -110,8 +112,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return [A.s.lensFX?.mode,different];
  },png.toString('base64'));
  assert.deepEqual(match,['tilt',0]);
- await p.click('#cover-lens');await p.click('[data-blur=pan]');await apply();
- await p.click('#reframe');await ready();
+ await ui.tool(p,'#cover-lens');await p.click('[data-blur=pan]');await apply();
+ await ui.tool(p,'#reframe');await ready();
  assert.equal(await p.evaluate(()=>f.cameras.output().lensFX.mode),'pan');
  console.log('Independent lens, cancel/apply, history, 3D → project and identical PNG, 2D → reframe passed');
 });

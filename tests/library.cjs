@@ -29,6 +29,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  assert.equal(await p.evaluate(()=>A.selected().obj.style),'island');
  await p.selectOption('[data-field="o.style"]','metal');
  await p.waitForFunction(()=>A.selected().obj.style==='metal');
+ assert.equal(await p.evaluate(()=>A.step),'resources','Keep the broad library instead of reopening a 2D-only shelf');
  await click('vault');await group('star');
  assert.equal(await el.locator('canvas').count(),1);
  await group('recent');await card('font-island').waitFor();await group('');

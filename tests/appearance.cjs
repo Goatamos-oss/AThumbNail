@@ -4,7 +4,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await open('T005');
  const read=()=>p.evaluate(()=>A.appearance.read());
  const style=()=>p.evaluate(()=>[document.documentElement.dataset.ui,document.documentElement.dataset.palette]);
- const preview=()=>p.click('#appearance');
+ const preview=()=>require('./workspace-controls.cjs').tool(p,'#appearance');
  const fill=(k,s)=>p.fill('[data-ui-hex='+k+']',s);
  await preview();
  await p.click('[data-theme="classic"]');
@@ -18,11 +18,11 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal((await read()).palette,'mint');
  await p.click('#skin-apply');
  const stored=await read();
- assert.deepEqual(stored,{layout:'classic',palette:'custom',custom:{accent:'#d479fa',card:'#261e35',bg:'#191520'}});
+ assert.deepEqual(stored,{density:'standard',radius:null,fontSize:14,blur:true,motion:true,follow:false,layout:'classic',palette:'custom',custom:{accent:'#d479fa',card:'#261e35',bg:'#191520'}});
  await open('T005');
  assert.deepEqual(await style(),['classic','custom']);
  await preview();await p.click('#skin-reset');
- assert.deepEqual(await style(),['ore','mint']);
+ assert.deepEqual(await style(),['studio','mint']);
  await p.keyboard.press('Escape');
  assert.deepEqual(await style(),['classic','custom']);
  await preview();await p.click('[data-palette-pick=paper]');await p.click('[data-theme=ore]');

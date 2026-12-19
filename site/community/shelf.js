@@ -25,7 +25,10 @@
   return [
    ['ice-rush','冰谷疾行','Ice Rush','在人物前后各放一层标题。选中文字层，试着换成你的名字。','Two type layers frame the runner. Edit them to put your own name in the scene.',['标题','动作','type','action']],
    ['solstice','圣诞雪夜','Snow Day','雪松、灯串和木屋。换一段祝福，或者隐藏文字图层使用雪景。','A pine dressed in lights outside a snowy cabin. Add a greeting or hide the lettering to use just the scene.',['冬季','圣诞','winter','Christmas']],
-   ['end-flight','末地飞行','End Flight','选中飞行的人物，调整鞘翅和身体的角度。','Select the player and try adjusting the angle of the wings and body.',['鞘翅','末地','elytra','end']]
+   ['end-flight','末地飞行','End Flight','选中飞行的人物，调整鞘翅和身体的角度。','Select the player and try adjusting the angle of the wings and body.',['鞘翅','末地','elytra','end']],
+   ['snowbound','风雪归途','Snowbound','在「天气」里改风向，播放后选一帧，让雪花掠过手里的雪球。','Change the wind direction in Weather. Play the preview and freeze a flurry around the snowball.',['天气','风雪','weather','snow']],
+   ['pulse','脉冲之心','Pulse','选中掌心光球，改变颜色，看看脸颊和袖口的反光。','Select the orb and change its color. Watch how the light falls on the cheek and sleeve.',['光影','光球','lighting','orb']],
+   ['stormlight','电光破夜','Stormlight','在人物的「局部补光」里对比三叉戟受光前后的效果。','Open the character’s Light brush to compare the highlights on the trident.',['补光','雷暴','light brush','storm']]
   ].map(([id,zh,en,copy,english,tags])=>({
    id,title:tr(zh,en),caption:tr(copy,english),author:studio,example:true,kind:'cover',
    project:true,state:'published',tags:document.documentElement.lang==='en'?tags.slice(2):tags.slice(0,2),
@@ -84,7 +87,8 @@
   }
   const caption=el('div','work-title');
   const title=link(p.title,href);title.title=p.title;
-  caption.append(title,el('small',null,p.project?tr('含工程','Project included'):kindName(p.kind)));
+  const appearance=window.athUiPost?.extract(p).theme;
+  caption.append(title,el('small',null,appearance?tr('界面主题','UI theme'):p.project?tr('含工程','Project included'):kindName(p.kind)));
   const meta=el('div','work-caption');
   meta.append(author(p.author));
   if(!p.example){

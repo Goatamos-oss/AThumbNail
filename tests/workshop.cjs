@@ -71,7 +71,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await choose(3);await choose(2);await p.click('#work-apply');await applied();
  assert.equal(await p.evaluate(()=>A.s.ref),'T005');assert.equal(await p.evaluate(()=>A.s.actors[0].x),501);
  await click('undo');await p.waitForFunction(()=>A.s.ref==='F001');assert.equal(await p.evaluate(()=>A.actor().angles.ra[0]),118);
- await online();await p.click('#work-publish');
+ await online();await p.click('#work-publish');await p.click('#art-resource');
  await p.waitForSelector('#publish-check:enabled');assert.equal(await p.locator('#publish-community').count(),0);
  await p.check('#publish-check');assert.equal((new URL(await p.locator('#publish-community').getAttribute('href'))).searchParams.get('body'),null);
  assert.ok((await p.locator('#publish-body').inputValue()).includes('ATW1:'));

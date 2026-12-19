@@ -2,7 +2,7 @@
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(20000);
  await open('F056');
- await p.click('#properties [data-id="受击变红"] summary');
+ await p.click('#properties [data-id="特殊状态"] summary');
  await p.check('[data-field="a.hurt"]');
  await p.waitForSelector('[data-field="a.hurtFrame"]');
  const pixels=await p.evaluate(()=>{

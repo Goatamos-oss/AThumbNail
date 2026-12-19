@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot,click})=>{
  await p.setViewportSize({width:1366,height:768});await open('F056');
  const ready=()=>p.locator('.mob-editor #rig-canvas[data-ready=yes]').waitFor();
@@ -59,7 +60,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,click})=>{
  await open('F001');await p.evaluate(()=>A.run('add-mob','mob-phantom'));
  await p.keyboard.press('p');await ready();await p.selectOption('#rig-presets','local-0');await ready();
  await p.click('#rig-apply');assert.deepEqual((await picked()).mobBones,bones);
- await p.click('[data-action="new-document"]:visible');await p.locator('[data-action="begin-3d"]:visible').first().click();
+ await p.click('#desk-more');await p.click('[data-action="new-document"]:visible');await p.locator('[data-action="begin-3d"]:visible').first().click();
  await p.click('[data-action="choose-world"][data-val="orchard"]');
  const settle=()=>p.waitForFunction(()=>A.space?.frame&&!A.space.frame.live&&A.space.presented===A.space.seq&&!A.space.raf&&!A.space.inFlight);
  await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);await settle();
@@ -78,7 +79,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,click})=>{
  await p.keyboard.press('Control+z');await settle();assert.equal((await fox()).mobPose,'idle');assert.equal((await fox()).mobBones,undefined);
  await p.keyboard.press('Control+y');await settle();assert.equal((await fox()).mobPose,'sit');
  await p.click('#stand-pose');await ready();assert.equal(await p.inputValue('#rig-presets'),'sit');await p.keyboard.press('Escape');
- await shot(p,'mob-3d-result');await p.selectOption('#world-output','1280');
+ await shot(p,'mob-3d-result');await ui.choose(p,'#world-output','1280');
  await p.click('#accept-view');await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length===2);
  const data=await p.evaluate(async()=>{
   const state=await C.restore(C.serialise(A.s,true));
@@ -96,6 +97,6 @@ require('./editor-page.cjs')(async({p,open,assert,shot,click})=>{
   return {diff,changed,placed,bones:rig.mobBones};
  });
  assert.equal(data.diff,0);assert.ok(data.changed>1000);assert.ok(data.placed);assert.deepEqual(data.bones,{tail:[0,46,0]});
- await p.click('#reframe');await settle();assert.deepEqual((await fox()).mobBones,data.bones);
+ await ui.tool(p,'#reframe');await settle();assert.deepEqual((await fox()).mobBones,data.bones);
  console.log('PASS creature gallery, wing IK, cancel, linked angles and offsets, local poses, workshop, validation, camera, 3D undo, reframe and project pixels',data);
 });

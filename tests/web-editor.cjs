@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Exercise the shipped browser bundle through the public entry points, with
 // real downloads. ATH_WEB_NETWORK=1 enables a fresh-profile Mojang test.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
@@ -68,7 +69,7 @@ async function run(){
    console.log('Web entry',state,Array.from(failed));
    assert(state.ready);assert.equal(state.version,meta.version);assert(!state.desktop);
    assert.deepEqual(await p.evaluate(()=>[document.documentElement.lang,localStorage.getItem('athumbnail.editor.language'),localStorage.getItem('athumbnail.site.language')]),['en','en','zh-CN']);
-   assert.match(await p.innerText('#host'),/Get Windows app/);
+   assert.match(await p.textContent('#desk-menu .web-install'),/Get Windows app/);
    if(!network)assert.equal(state.unavailable,0);
    assert.equal(await p.locator('.web-install').getAttribute('download'),meta.windows.file);
    assert.equal(await p.locator('.web-install').evaluate(a=>a.href),new URL('downloads/'+meta.windows.file+'?v='+meta.windows.sha256,base).href);
@@ -98,6 +99,7 @@ async function run(){
    return fs.readFileSync(await file.path());
   };
   const title='网页版 '+meta.version;
+  await p.click('#desk-more');assert(await p.isVisible('#desk-menu .web-install'));await p.keyboard.press('Escape');
   await act('rename');await p.fill('#doc-name',title);await act('rename-ok');
   await act('project');
   const project=await save('save-project');
@@ -115,7 +117,7 @@ async function run(){
    await p.setViewportSize({width,height:850});
    const clipped=await p.evaluate(()=>{
     const bar=document.querySelector('#command');
-    return bar.scrollWidth>bar.clientWidth+1||Array.from(document.querySelectorAll('#host .web-install,#host [data-action=help],#command [data-action=export]')).some(a=>a.getBoundingClientRect().right>innerWidth+1);
+    return bar.scrollWidth>bar.clientWidth+1||Array.from(document.querySelectorAll('#host #desk-more,#host #project,#command [data-action=export]')).some(a=>a.getBoundingClientRect().right>innerWidth+1);
    });
    assert.equal(clipped,false,'Toolbar exceeds '+width);
   }
@@ -130,11 +132,11 @@ async function run(){
   }
   await p.setViewportSize({width:375,height:667});
   await p.locator('#query').waitFor();
-  assert.equal(await p.locator('#filter [data-action=template-filters]').isVisible(),false);
-  assert.equal(await p.locator('#template-options').isVisible(),false);
-  await p.click('#web-extra');
-  await p.locator('[data-action=template-group][data-val="PVP 对决"]').click();
-  await p.click('#web-extra');
+  assert.equal(await p.isVisible('#web-extra'),false);
+  await p.click('#filter [data-action=template-filters]');
+  assert(await p.isVisible('#template-options'));
+  await p.keyboard.press('Escape');
+  await p.selectOption('#filter [data-list=category]','PVP 对决');
   assert.equal(await p.locator('#template-options').isVisible(),false);
   await p.fill('#query','SH006');
   await p.click('.template-card[data-val=SH006]');
@@ -144,10 +146,8 @@ async function run(){
    await p.click('#steps [data-val='+step+']');
    assert(await p.locator('#choices').evaluate(el=>el.clientHeight>=100),'Collapsed '+step+' picker');
   }
-  await p.click('#web-extra');
   await p.click('#filter [data-action=element-mode][data-val=particle]');
   await p.locator('#filter [data-list=particle-group]').waitFor();
-  await p.click('#web-extra');
   assert(await p.locator('#choices').evaluate(el=>el.clientHeight>=100));
   console.log('Narrow shelves, search, template selection and extra controls passed');
   await p.close();
@@ -161,13 +161,14 @@ async function run(){
   await start.click('[data-rp=close]');
   const view=()=>start.evaluate(()=>JSON.stringify([CoverStudio.app.space.frame.cam,CoverStudio.app.space.stands]));
   const sceneState=await view();
-  await start.click('.space-top [data-choose-language]');
+  await start.click('#space-more');
+  await start.click('#space-menu [data-choose-language]');
   await start.click('#editor-language [data-locale=zh-CN]');
   assert.match(await start.innerText('.space-top'),/3D 布景/);
   assert.equal(await view(),sceneState);
   assert.equal(await start.evaluate(()=>localStorage.getItem('athumbnail.editor.language')),'zh-CN');
   await snapshot(start,'web-3d-zh');
-  await start.selectOption('#world-output','1280');
+  await ui.choose(start,'#world-output','1280');
   const [image]=await Promise.all([start.waitForEvent('download'),start.click('#save-view')]);
   const scene=fs.readFileSync(await image.path());
   assert.equal(scene.readUInt32BE(16),1280);assert.equal(scene.readUInt32BE(20),720);assert(scene.length>60000);

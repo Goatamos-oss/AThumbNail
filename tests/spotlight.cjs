@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(65000);
@@ -91,8 +92,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal((await stage()).uid,initial.uid);
  await p.click('#spot-panel [data-action=spot-delete-3d]');await ready();
  await shot(p,'spot-3d');
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const save=async selector=>{
+  if(selector.includes('space-save'))await p.click('#space-project');
   const [down]=await Promise.all([p.waitForEvent('download'),p.locator(selector).first().click()]);
   await ready();return fs.readFile(await down.path());
  };

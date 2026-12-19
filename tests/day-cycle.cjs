@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  const idle=()=>p.waitForFunction(()=>{const d=A.space;return d?.frame&&!d.frame.live&&d.presented===d.seq&&d.frame.pic.width===d.quality.width(false)});
  const control=key=>p.locator('[data-action="'+key+'"]:visible').first();
@@ -45,7 +46,7 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  assert.equal(await p.inputValue('[data-sky=weather]'),'snow');
  assert.equal(await p.inputValue('[data-sky=cloud]'),'flat');
  await shot(p,'clock-golden');
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  assert.deepEqual(await p.evaluate(async()=>{const s=await C.restore(C.serialise(A.s,true));return s.background.view.tune}),saved);
  await control('space').click();await idle();assert.deepEqual(await tune(),saved);

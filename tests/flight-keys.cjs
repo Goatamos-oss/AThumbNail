@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const finder=async()=>{
   await open('F001');
@@ -10,7 +11,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   await p.waitForSelector('#accept-view:enabled');
  };
  const save=()=>p.click('#flight-settings [data-pref="save"]');
- const settings=()=>p.click('#flight-config');
+ const settings=()=>ui.tool(p,'#flight-config');
  const label=k=>p.textContent('[data-bind="'+k+'"] kbd');
  const bind=async(k,key)=>{
   await p.click('[data-bind="'+k+'"]');await p.keyboard.press(key);

@@ -38,7 +38,7 @@ function proxy(port,requests,r){
  }
  const key=name.endsWith('/')?name+'index.html':name;
  if(!/^[A-Za-z0-9._/-]+$/.test(key)||key.includes('..'))return r.abort();
- const local=pack?path.join(pack,key):key==='icon.svg'?path.join(root,'editor/icon.svg'):key.startsWith('editor/')?path.join(root,key):
+ const local=pack?path.join(pack,key):key==='editor.png'?path.join(root,'docs/editor.png'):key==='icon.svg'?path.join(root,'editor/icon.svg'):key.startsWith('editor/')?path.join(root,key):
   key.endsWith('.athumb')?path.join(root,'docs/guide',path.basename(key)):path.join(root,'site',key);
  if(!fs.existsSync(local)){missing.push(key);return r.abort()}
  const headers={'content-type':mime[path.extname(key)]||'application/octet-stream'};
@@ -106,7 +106,7 @@ async function run(){
   await setup.context().close();
   const anonymous=await visit(-1,'featured');
   await anonymous.locator('.samples').waitFor();
-  assert.equal(await anonymous.locator('article').count(),3);await shot(anonymous,'club-featured');
+  assert.equal(await anonymous.locator('article').count(),6);await shot(anonymous,'club-featured');
   await route(anonymous,'workshop','.samples');
   assert.equal(await anonymous.locator('article').count(),6);await shot(anonymous,'club-workshop');
   await click(anonymous,'模型');await anonymous.waitForFunction(()=>document.querySelectorAll('article').length===1);
@@ -133,11 +133,45 @@ async function run(){
   const scene=await openAttachment(anonymous);
   const restored=await scene.evaluate(()=>({labels:CoverStudio.app.s.labels.length,title:CoverStudio.app.s.name}));
   assert(restored.labels>0);await scene.close();
+  for(const [key,title] of [['snowbound','风雪归途'],['pulse','脉冲之心'],['stormlight','电光破夜']]){
+   await route(anonymous,'post/'+key,'.attachments [download$=".athumb"]');
+   await anonymous.locator('.attachments [href$="/'+key+'.athumb"]').waitFor();
+   const studio=await openAttachment(anonymous);
+   const features=await studio.evaluate(()=>{
+    const s=CoverStudio.app.s;
+    return [s.name,s.weather2D?.preset||'',s.fx.some(f=>f.id==='orb'&&f.bind===s.actors[0].id),!!s.actors[0].relight?.length];
+   });
+   assert.deepEqual(features,[title,key==='snowbound'?'snow':key==='stormlight'?'thunder':'',key==='pulse',key==='stormlight']);
+   await studio.close();
+  }
   await route(anonymous,'submit','.signcard');
   assert.equal(await anonymous.locator('form.submission').count(),0);assert.deepEqual(writes,[]);
   await route(anonymous,'creator/studio','.profile');await anonymous.locator('article').first().waitFor();
-  assert.equal(await anonymous.locator('article').count(),9);await shot(anonymous,'club-studio');
+  assert.equal(await anonymous.locator('article').count(),12);await shot(anonymous,'club-studio');
   const maker=await visit(0,'me');
+  await route(maker,'post/pulse','.attachments [download$=".athumb"]');
+  const artEditor=await openAttachment(maker),beforeImage=writes.length;
+  await artEditor.evaluate(()=>CoverStudio.app.workshopActions['publish-artwork']());
+  await artEditor.waitForSelector('#art-post[aria-busy=false] #art-preview img');
+  const originalImage=await artEditor.getAttribute('#art-preview img','src');
+  const [imagePost]=await Promise.all([maker.context().waitForEvent('page'),artEditor.click('#art-continue')]);
+  await imagePost.waitForURL(app+'#submit');await imagePost.waitForSelector('.upload-preview img');
+  assert.equal(await imagePost.getAttribute('.upload-preview img','src'),originalImage);
+  assert.equal(await imagePost.inputValue('input[name=title]'),'脉冲之心');
+  assert.equal(await imagePost.inputValue('textarea[name=code]'),'');
+  assert.equal(await imagePost.locator('#package').isVisible(),false);
+  assert.equal(await imagePost.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('ath.work.transfer.')).length),0);
+  assert.equal(writes.length,beforeImage);
+  await shot(imagePost,'club-from-editor');await imagePost.close();
+  await artEditor.evaluate(()=>{CoverStudio.app.close();CoverStudio.app.openAppearance()});
+  await artEditor.click('[data-theme="ore-plus"]');
+  await artEditor.click('[data-palette-pick="christmas"]');
+  await artEditor.selectOption('#skin-type','mono');
+  const themeLink=await artEditor.getAttribute('#skin-share','href');
+  assert(themeLink.startsWith(app+'#submit/ui/ATUI1_ore-plus_christmas_'));
+  assert.match(themeLink,/_mono_/);
+  assert(!themeLink.includes('pulse'));
+  await artEditor.close();
   await route(maker,'settings','input[name=name]');
   await maker.fill('[name=name]','小雪');await maker.fill('[name=bio]','雪季的创作者。');await click(maker,'保存资料');
   await maker.getByRole('heading',{name:'小雪'}).waitFor();
@@ -204,11 +238,86 @@ async function run(){
   await mod.waitForURL(app+'#reports');await maker.reload();await maker.locator('.notice').waitFor();
   await anonymous.reload();await anonymous.locator('.signcard').waitFor();
   await route(maker,'submit','#artwork');
-  await maker.locator('#artwork').setInputFiles(path.join(root,'site/art/solstice.webp'));
+  const writesBefore=writes.length;
+  assert.equal(await maker.locator('#package').isVisible(),false);
+  await shot(maker,'club-compose');
+  for(const width of [320,390,768,980,1366]){
+   await maker.setViewportSize({width,height:810});
+   await shot(maker,'club-compose-'+width);
+  }
+  await click(maker,'分享素材');
+  assert.equal(await maker.locator('#package').isVisible(),true);
+  await maker.locator('.code-area summary').click();
+  await maker.fill('textarea[name=code]','ATW1:private-should-never-appear-on-a-photo');
+  await click(maker,'发作品');
+  await maker.evaluate(async()=>{
+   const c=document.createElement('canvas');c.width=1920;c.height=1080;
+   c.getContext('2d').fillRect(0,0,128,128);
+   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg'));
+   const dataTransfer=new DataTransfer();
+   dataTransfer.items.add(new File([blob],'群山.jpg'));
+   document.body.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  });
   await maker.locator('.upload-preview img').waitFor();
+  await maker.getByText('1600 × 900',{exact:true}).waitFor();
+  assert.equal(await maker.inputValue('input[name=title]'),'群山');
+  await maker.fill('input[name=title]','山与月');await maker.press('input[name=title]','Enter');
+  await maker.locator('#artwork').setInputFiles({buffer:Buffer.from('<svg/>'),mimeType:'image/png',name:'fake.png'});
+  await maker.locator('form [role=alert]:visible').waitFor();
+  assert.equal(await maker.locator('.upload-preview img').count(),1);
+  await maker.evaluate(async()=>{
+   const c=document.createElement('canvas');c.width=240;c.height=360;
+   const data=new DataTransfer();data.items.add(new File([await new Promise(ok=>c.toBlob(ok))],'image.png',{type:'image/png'}));
+   document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  });
+  await maker.getByText('240 × 360',{exact:true}).waitFor();
+  assert.equal(await maker.inputValue('input[name=title]'),'山与月');
+  assert.equal(writes.length,writesBefore);
+  await maker.locator('#artwork').setInputFiles(path.join(root,'site/art/solstice.webp'));
+  await maker.waitForFunction(()=>document.querySelector('.upload-preview img').naturalWidth>240);
+  await shot(maker,'club-ready');
   await maker.fill('input[name=title]','单张作品');
   await check(maker);await click(maker,'提交审核');await maker.getByText('审核中',{exact:true}).waitFor();
   assert.equal(await maker.locator('.attachments').count(),0);
+  // A theme has no user artwork or private workspace capture. It goes through
+  // the ordinary consent, moderation and withdrawal flow in this local fixture.
+  const beforeTheme=writes.length;
+  await route(fan,themeLink.slice(app.length+1),'.ui-recipe');
+  await shot(fan,'club-theme-form');
+  assert.equal(await fan.locator('.upload-preview img').evaluate(n=>n.naturalWidth),1120);
+  assert.equal(await fan.locator('.publish-modes').isVisible(),false);
+  assert.equal(await fan.locator('label.tick:visible').count(),2);
+  await fan.locator('label.tick input').first().check();await click(fan,'提交审核');
+  await fan.locator('form [role=alert]:visible').waitFor();
+  assert.equal(writes.length,beforeTheme);
+  await check(fan);await click(fan,'保存草稿');await fan.locator('.post-info .ui-code').waitFor();
+  const uiId=fan.url().split('/').pop();
+  await route(fan,'edit/'+uiId,'form .ui-recipe');
+  assert.equal(await fan.inputValue('textarea[name=caption]'),'');
+  await check(fan);await click(fan,'提交审核');await fan.getByText('审核中',{exact:true}).waitFor();
+  await route(anonymous,'workshop?kind=ui','.ui-samples');
+  assert.equal(await anonymous.locator('.ui-try').count(),9);
+  assert.equal(await anonymous.locator('article').count(),0);
+  await route(mod,'post/'+uiId,'.manage');await click(mod,'通过');await click(mod.locator('#ask'),'通过');
+  await mod.waitForURL(app+'#review');await anonymous.reload();await anonymous.locator('.ui-samples').waitFor();
+  await shot(anonymous,'club-ui');
+  await anonymous.click('a[href="#post/'+uiId+'"]');await anonymous.locator('.post-info .ui-code').waitFor();
+  assert.equal(await anonymous.textContent('.ui-code code'),themeLink.split('/').pop());
+  await shot(anonymous,'club-theme-view');
+  const [file]=await Promise.all([anonymous.waitForEvent('download'),anonymous.click('.ui-recipe [download]')]);
+  const json=JSON.parse(fs.readFileSync(await file.path(),'utf8'));
+  assert.equal(json.font,'mono');assert.equal(json.appearance.palette,'christmas');
+  const [trial]=await Promise.all([anonymous.context().waitForEvent('page'),anonymous.click('.ui-recipe a[target=_blank]')]);
+  last=trial;await trial.locator('#skin-apply').waitFor({timeout:65000});
+  assert.equal(await trial.getAttribute('html','data-ui'),'ore-plus');
+  assert.equal(await trial.getAttribute('html','data-palette'),'christmas');
+  assert.equal(await trial.evaluate(()=>localStorage.getItem('athumbnail.appearance.v2')),null);
+  await trial.keyboard.press('Escape');
+  await trial.waitForSelector('html[data-ui=studio]');
+  await trial.close();
+  await anonymous.setViewportSize({width:320,height:700});
+  await route(anonymous,'workshop?kind=ui','.ui-samples');
+  await shot(anonymous,'club-themes-phone');
   for(const width of [390,320,768,1120]){
    await anonymous.setViewportSize({width,height:800});
    await route(anonymous,'workshop','.samples');

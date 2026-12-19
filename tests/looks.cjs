@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 const zip=require('../editor/vendor/fflate-0.8.2.js');
 const compress=data=>Buffer.from(zip.zipSync(Object.fromEntries(Object.entries(data).map(([k,v])=>[k,Buffer.from(v)]))));
@@ -104,7 +105,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  // correctly restores 2D instead of showing the first-launch chooser.
  await p.evaluate(()=>A.flushDraft());await open('');
  assert.equal(await p.evaluate(()=>A.s.look?.kind),'cube');
- await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val="orchard"]');
+ await p.click('#desk-more');await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val="orchard"]');
  await p.waitForFunction(()=>{window.f=A.space;return f?.stands.length&&f.frame?.cam.distance<10&&f.presented===f.seq&&f.frame?.pic.width===f.quality.width(false)});
  await p.click('[data-action="finder-pane"][data-val="light"]');
  const before=await p.evaluate(()=>JSON.stringify([f.opt,f.tune,f.finish,f.sky]));
@@ -123,8 +124,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.keyboard.press('Control+y');await ready();assert.equal(await p.evaluate(()=>f.draft.look.choice),3);
  await p.click('[data-action="finder-pane"][data-val="sky"]');await p.selectOption('[data-sky=cloud]','volume');await ready();
  assert.equal(await p.evaluate(()=>f.frame.light.atmosphere.cloud),'volume','explicit block clouds override the profile');
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const save=async name=>{
+  if(name==='space-save')await p.click('#space-project');
   const [d]=await Promise.all([p.waitForEvent('download'),press(name)]);
   return fs.readFile(await d.path());
  };

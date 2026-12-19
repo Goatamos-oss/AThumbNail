@@ -2,11 +2,11 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-**English** · [Download for Windows](https://github.com/Goatamos-oss/AThumbNail/releases/latest) or [open the web editor](https://amosgame.com/athumbnail/editor/). Pick **English** on first launch. Use the language button above the canvas to switch at any time. The web editor and desktop app remember your preferences separately. Your own text and project files stay as you wrote them.
+**English** · [Download for Windows](https://github.com/Goatamos-oss/AThumbNail/releases/latest) or [open the web editor](https://amosgame.com/athumbnail/editor/). Pick **English** on first launch. Switch languages in the top-right **More** menu or use the language button in Classic. The web editor and desktop app remember your preferences separately. Your own text and project files stay as you wrote them.
 
-**界面语言** · 官网、网页版编辑器和 Windows 版首次打开会分别询问语言。可以随时在顶部切换中英文。取消「记住选择」后，下次进入会重新询问。
+**界面语言** · 官网、网页版编辑器和 Windows 版首次打开会分别询问语言。编辑器里点右上角「⋯」切换语言，旧版可直接点顶部的语言按钮。取消「记住选择」后，下次进入会重新询问。
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 **[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
 
@@ -18,6 +18,8 @@ AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的
 
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
 
+**0.6.15**　新用户默认进入 Studio。点「⋯ → 外观」可以选 [Ore+](https://amosgame.com/athumbnail/editor/#look-ore-plus)、[圣诞松林](https://amosgame.com/athumbnail/editor/#look-christmas) 或 [Classic 旧版](https://amosgame.com/athumbnail/editor/#look-classic)。左侧找素材，右侧调属性，右下角同步预览小图。3D 取景时按 ? 查看键位，按 Tab 暂时藏起面板。
+
 ## 开始制作
 
 可以直接在[网页版](https://amosgame.com/athumbnail/editor/)打开模板。两端使用相同的工程格式。换设备或切换到桌面端之前，先用「工程 → 保存工程」下载 `.athumb`。自动草稿只在当前应用中保存。
@@ -28,7 +30,7 @@ AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
 2. 新建时选「2D 画布」或「3D 布景」。两边都有 **全局搜索**。按 Ctrl+K 搜「受击变红」「死亡倒地」「音波」「半砖」或模板编号，切换分类可以只看功能、已添加的对象或素材。支持英文 ID、拼音和模糊搜索。
-3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「选模板 → 封面参考库」里找到。扩展索引有 2,814 条。先选好背景时，点「保留背景」套用构图。只想增加人物和元素时，选「叠加前景」。原图仅作对照，点「原封面」可拖动分隔线比较。
+3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「资源 → 参考库」里找到。扩展索引有 2,814 条。先选好背景时，点「保留背景」套用构图。只想增加人物和元素时，选「叠加前景」。原图仅作对照，点「原封面」可拖动分隔线比较。
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。
 5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个角色动作和 91 个生物条目（Vanilla 26.2 / 26.3）。在 3D 里选中玩家，点左侧「换当前皮肤」或右侧「皮肤、装备与纹饰」。支持玩家名查询、导入 PNG、双手道具、披风、鞘翅和分部位纹饰。选中一位玩家，按 X 交换左右手物品。左侧皮肤卡用于添加新玩家。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
 6. 「素材库」支持 2D 和 3D 分类、拼音和模糊搜索。双击工作台、箱子或快捷栏编辑物品槽。点绿色配方书搜索成品和材料，也能手动搭配。开启「自动匹配成品」后按原版配方更新结果，手动改成品会关闭自动匹配。方块自动显示模型，剑、钻石等可勾选「立体」。可以同时试写 24 种像素字，或加名牌、生命值、站脚平台与箭头。选平台可按格改长宽，拖动站脚点移动人物，按住 Shift 对齐格子中心。主光、阴影、泛光可在「光影效果」中单独调整。「原版粒子」可以在 2D 和 3D 中直接选帧、设轨迹和绑定目标。部分效果可以跟随一只手或两个物件的中点。「进阶设置」提供钢笔蒙版、镂空与羽化。
@@ -79,13 +81,13 @@ Ctrl+K 可搜「第一人称」「背景滤镜」「瞄准环」「标题穿插�
 
 **图片工具**　粘贴图片后选「封面卡片」，或在 2D 画布中选中图片。支持裁切取景、圆角、描边、投影、混合和调色。换图保留样式。3D 中打开「方块 → 破坏」可移除地形方块，原存档不变。
 
-**[精选作品与创意工坊](https://amosgame.com/athumbnail/community/)**　浏览、套用和编辑器本机收藏免登录。社区投稿、点赞和举报使用 GitHub 登录。可分享封面、工程、动作、角色、文字样式、方块、物品、模型与盔甲材质。分享前请检查预览、权限和个人信息。详见[工坊说明](docs/WORKSHOP.md)。
+**[精选作品与创意工坊](https://amosgame.com/athumbnail/community/)**　浏览、套用和编辑器本机收藏免登录。社区投稿、点赞和举报使用 GitHub 登录。可分享封面、工程、动作、角色、文字样式、方块、物品、模型、盔甲材质和界面主题。支持直接选择本地封面图，也可点「导出封面 → 发作品」。分享前请检查预览、权限和个人信息。详见[工坊说明](docs/WORKSHOP.md)。
 
 **导入模组模型**　在 3D 布景左下角或「加元素 → 3D 对象」打开「导入模组模型」。选择本地 JAR，预览后再放入画面。支持一部分带长方体的 Java 方块和物品模型、GeckoLib 静态几何及像素物品。可手动重选贴图。不会执行 JAR 内的程序。特殊渲染、动画变形和代码生成几何不受支持。选中的自定义图集和几何会存入本地工程，分享工程前请确认许可。
 
 ### 试用 Hoplite 外观
 
-在「选模板」里搜索 `Hoplite`。选择 T046、T085 或 T094，点击「匹配 Hoplite 道具」。也可以从任意人物的「装备」进入「本地模型」，给左手和右手分别选择物品。
+在「模板」里搜索 `Hoplite`。选择 T046、T085 或 T094，点击「匹配 Hoplite 道具」。也可以从任意人物的「装备」进入「本地模型」，给左手和右手分别选择物品。
 
 1. Windows 版可点击「读取本机 Hoplite」。使用其他启动器时，展开「使用其他启动器，或找不到缓存？」并选择对应游戏目录的 `downloads` 或 `server-resource-packs` 文件夹。已有资源包也可以直接选择 ZIP。
 2. 点击「套用到模板」。查看「立体模型」或「像素加厚」标记，按需调节大小、角度与位置。可以关闭自动套用，或者点击「还原原版道具」保留其他编辑。

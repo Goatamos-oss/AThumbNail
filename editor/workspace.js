@@ -27,7 +27,7 @@ C.platformGuide=(el,state)=>{
  el.classList.toggle('platform-cut',width<1280);
  if(el.id==='frame-preview')return;
  if(el===document.querySelector('.space-stage .worldpic'))A.traceLayer?.sync();
- const scope=el.id==='surface'?$('command'):space;
+ const scope=el.id==='surface'?(A.desk?.active()?$('preview'):$('command')):space;
  const chip=scope.querySelector('.frame-settings b');
  if(chip)chip.textContent=(scope===space?A.space?.draft:state)?.platformRatio||'16:9';
 };
@@ -241,8 +241,10 @@ A.mountSpace=(d,title,content,footer)=>{
 A.unmountSpace=d=>{
  d.renderPanel?.close();d.observer?.disconnect();clearTimeout(d.resize);d.history?.close();
  if(A.space!==d)return;
+ A.studioSpace?.unmount();
  A.traceLayer.unmount(d);
  A.space=null;space.hidden=true;space.replaceChildren();document.body.classList.remove('in-space');
+ A.thumbnailReview?.sync();
  document.title=A.s.name+' · AThumbNail（测试版）';
 };
 A.requestExitSpace=()=>{

@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Production ZIP reader, End skybox and flash, independent eye emission and save/reframe.
 require('./editor-page.cjs')(async({p,open,assert})=>{
  const study=require('../tools/void-crossing.cjs')();
@@ -112,7 +113,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   assert(checks.movingEyes>10);
   assert(checks.diff.all<8&&checks.diff.sky<4&&checks.diff.dragon<12&&checks.diff.enderman<12);
  }
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length&&document.getElementById('busy').hidden);
  if(folder)fs.writeFileSync(path.join(folder,'Void-Crossing.zip'),zip.buffer);

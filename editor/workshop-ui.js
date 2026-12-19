@@ -71,7 +71,9 @@ async function show(){
   ${select('work-sort',{fresh:'最新发布',likes:'最多点赞'},'排序')}<span class="fill"></span>
   ${tool('work-paste-open','粘贴投稿码')}${tool('work-refresh','刷新','redo')}<button id="work-publish" class="primary">${icon('plus')}我要投稿</button>
  </div>
- <div class="work-tabs" id="work-types">${Object.entries({all:'全部',...W.types}).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${k==='all'}">${t}</button>`).join('')}</div>
+ <div class="work-tabs" id="work-types">${Object.entries({all:'全部',...W.types}).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${k==='all'}">${t}</button>`).join('')}
+  <a class="work-link" id="work-themes" target="_blank" rel="noopener noreferrer" href="${esc(W.base)}#workshop?kind=ui">${icon('paint')}<span>界面主题</span> ↗</a>
+ </div>
  <div class="work-split">
  <div class="work-list"><div class="work-toolbar minor">${select('work-source',{online:'社区与示例',saved:'本机收藏',muted:'已隐藏'},'来源')}<span class="fill"></span><span id="work-count"></span></div>
   <div class="scroll" id="work-cards"></div></div>
@@ -199,7 +201,7 @@ async function show(){
   cards.scrollTop=0;paint();
  };
  $('work-paste-open').onclick=pasted;
- $('work-publish').onclick=()=>publish(type==='all'?'template':type);
+ $('work-publish').onclick=()=>publishArtwork(type==='all'?'template':type);
  filter.oninput=paint;sort.onchange=src.onchange=paint;refresh.onclick=()=>feed();
  try{samples=W.sampleRecipes()}catch(e){say(e.message,true)}
  const [stored,cache]=await Promise.all([local.list().catch(()=>[]),C.workshopFeed().catch(()=>null)]);
@@ -209,6 +211,121 @@ async function show(){
  paint();
  if(cache?.source==='community'&&cache.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
  else feed();
+}
+
+function writeTransfer(share){
+ const prefix='ath.work.transfer.',now=Date.now();
+ for(const k of Object.keys(localStorage))if(k.startsWith(prefix)&&Number(k.slice(prefix.length).split('-')[0])<now-900000)localStorage.removeItem(k);
+ const id=now+'-'+crypto.randomUUID();
+ localStorage.setItem(prefix+id,JSON.stringify(share));
+ // A blocked popup must not leave a preview sitting in site storage indefinitely.
+ setTimeout(()=>{try{localStorage.removeItem(prefix+id)}catch{}},900000);
+ return W.base+'#submit/'+id;
+}
+const modes=resource=>`<div class="share-modes" role="group" aria-label="投稿方式">
+ <button id="art-photo" aria-pressed="${!resource}">${icon('image')}发作品</button>
+ <button id="art-resource" aria-pressed="${resource}">${icon('box')}分享素材</button>
+</div>`;
+function publishArtwork(prefer='template'){
+ const direct=location.origin==='https://amosgame.com'&&!A.desktop;
+ const paste=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl + V';
+ const visit=link('art-open',W.base+'#submit/image','打开投稿页');
+ A.modal('社区投稿',`<div id="art-post">
+  ${modes(false)}
+  <div id="art-picked">
+   <div id="art-preview" aria-live="polite"></div>
+   <div class="art-details">
+    <label class="atelier-label">作品名<input id="art-title" maxlength="48" placeholder="为作品命名" autocomplete="off"></label>
+    <div class="art-actions">
+     <button id="art-current">${icon('image')}使用当前封面</button>
+     <label id="art-local">${icon('upload')}选择本地图片<input id="art-file" aria-label="选择本地图片" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"></label>
+    </div>
+    <p class="art-help"><span>拖入图片或粘贴截图</span> <kbd>${paste}</kbd><br>PNG · JPG · WebP / 32 MB</p>
+    <p id="art-status" role="status"></p>
+   </div>
+  </div>
+  <div class="art-safe">
+   <strong>只分享成品图</strong>
+   <span>${direct?'带到社区后再确认提交。工程、皮肤文件和存档保留在本机。':'点击继续会复制图片并打开社区。在投稿页按 Ctrl + V 粘贴，再确认提交。'}</span>
+  </div>
+ </div>`,
+ tool('art-back','返回工坊')+'<span class="fill"></span>'+tool('art-download','保存 PNG','download')+
+ (direct?link('art-continue',W.base+'#submit/image','在社区继续',true):
+ '<button id="art-continue" class="primary">复制图片并打开投稿页</button>')+visit,790);
+ const root=$('art-post'),status=$('art-status'),view=$('art-preview'),title=$('art-title'),input=$('art-file'),open=$('art-open');
+ const submit=$('art-continue'),download=$('art-download'),controller=new AbortController();
+ let result=null,generation=0,suggested='',render=null;
+ A.disposePanel=()=>{generation++;controller.abort();render?.abort()};
+ $('art-resource').onclick=()=>publish(prefer);
+ $('art-back').onclick=()=>show();
+ const display=(label,alert=false)=>{
+  status.textContent=label;
+  status.classList.toggle('error',alert);
+ };
+ function update(preparing){
+  download.disabled=preparing||!result;
+  submit.toggleAttribute('disabled',download.disabled);
+  submit.setAttribute('aria-disabled',String(download.disabled));
+  submit.tabIndex=download.disabled?-1:0;
+  submit.hidden=false;open.hidden=true;
+  root.setAttribute('aria-busy',String(preparing));
+ }
+ const fallback=()=>{
+  submit.hidden=true;open.hidden=false;
+  display('请先保存 PNG，再到投稿页选择这张图片。',true);
+ };
+ const prepare=async file=>{
+  const turn=++generation;
+  render?.abort();render=new AbortController();
+  update(true);display('正在本机处理…');
+  try{
+   const next=file?await ATHArtwork.fromFile(file):await ATHArtwork.encode(
+    C.platformCrop(await C.exportAsync(A.s,A.background,1280,'cover',undefined,render.signal),A.s));
+   if(turn!==generation||!root.isConnected)return;
+   result=next;
+   if(!title.value.trim()||title.value===suggested){
+    suggested=(file?ATHArtwork.title(file):String(A.s.name||'').split(/[/\\]/).pop()).slice(0,48);
+    title.value=suggested;
+   }
+   const image=new Image();image.alt='作品预览';image.src=next.image;
+   view.replaceChildren(image);
+   display(next.w+' × '+next.h+' · PNG');
+  }catch(err){
+   if(turn!==generation||!root.isConnected)return;
+   display(err.code==='size'?'图片太大，请选择 32 MB、5000 万像素以内的图片。':file?'请选择有效的 PNG、JPG 或 WebP 图片。':'封面暂时无法生成，可以直接选择本地图片。',true);
+  }finally{
+   if(turn===generation)update(false);
+  }
+ };
+ const take=files=>{
+  if(!files.length)return;
+  if(files.length!==1){display('请一次选择一张图片。',true);return}
+  prepare(files[0]);
+ };
+ ATHArtwork.bind($('art-picked'),take,controller.signal);
+ input.onchange=()=>{take([...input.files]);input.value=''};
+ $('art-current').onclick=()=>prepare(null);
+ download.onclick=()=>{if(result)C.download(result.blob,C.filename(title.value.trim()||'AThumbNail').slice(0,48)+'.png')};
+ submit.onclick=async e=>{
+  if(!result||download.disabled){e.preventDefault();return}
+  if(direct){
+   try{
+    submit.href=writeTransfer({format:'athumbnail-submission',version:1,kind:'cover',
+     title:title.value.trim().slice(0,48),caption:'',image:result.image,code:''});
+   }catch{e.preventDefault();fallback()}
+   return;
+  }
+  const turn=generation;
+  submit.disabled=true;
+  try{
+   await navigator.clipboard.write([new ClipboardItem({'image/png':result.blob})]);
+   if(turn!==generation||!root.isConnected)return;
+   display('图片已复制。在社区按 Ctrl + V 粘贴。');
+   open.hidden=false;open.click();
+  }catch{if(turn===generation)fallback()}
+  finally{if(turn===generation)submit.disabled=false}
+ };
+ prepare(null);
 }
 
 const instructions={
@@ -227,7 +344,7 @@ function publish(type='template',name='',supplied=null){
  const raw=type==='pose'&&isArmy?C.guardActor({...A.s.army,lookUp:0}):actor;
  const title=name||(type==='template'?A.s.name:type==='pose'?C.poseById[raw?.pose]?.name:type==='character'?actor?.name:type==='text'?C.byLabel[selected.obj?.id]?.name:'')||'';
  const nophoto=['pose','text','character','template'].includes(type);
- A.modal('投稿到创意工坊',`<div id="work-post" class="work-split">
+ A.modal('社区投稿',`${modes(true)}<div id="work-post" class="work-split">
   <section class="work-form scroll">
    <label class="atelier-label">投稿分类${select('publish-type',W.types,'投稿分类',type)}</label>
    <label class="atelier-label">作品名<input id="publish-name" maxlength="40" value="${esc(title)}" placeholder="为作品命名"></label>
@@ -273,13 +390,8 @@ function publish(type='template',name='',supplied=null){
   if(direct)$('publish-community').onclick=e=>{
    const button=e.currentTarget;
    if(!share||!ready.checked){e.preventDefault();return}
-   try{
-    const prefix='ath.work.transfer.',now=Date.now();
-    for(const k of Object.keys(localStorage))if(k.startsWith(prefix)&&Number(k.slice(prefix.length).split('-')[0])<now-900000)localStorage.removeItem(k);
-    const id=now+'-'+crypto.randomUUID();
-    localStorage.setItem(prefix+id,JSON.stringify(share));
-    button.href=W.base+'#submit/'+id;
-   }catch{e.preventDefault();hint.textContent='无法在标签页之间传递，请保存投稿包并在社区打开。';button.onclick=null;button.href=W.base+'#submit'}
+   try{button.href=writeTransfer(share)}
+   catch{e.preventDefault();hint.textContent='无法在标签页之间传递，请保存投稿包并在社区打开。';button.onclick=null;button.href=W.base+'#submit'}
   };
   $('publish-copy').onclick=async e=>{
    const b=e.currentTarget;
@@ -327,6 +439,7 @@ function publish(type='template',name='',supplied=null){
    if(seq===mine){msg.textContent=e.message;msg.classList.add('error');art.textContent='请按提示调整再检查。'}
   }finally{if(root.isConnected&&seq===mine)build.disabled=false}
  };
+ $('art-photo').onclick=()=>publishArtwork(type);
  $('publish-type').onchange=e=>publish(e.target.value);
  $('publish-back').onclick=()=>show();
  for(const input of root.querySelectorAll('.work-form input'))input.oninput=invalidate;
@@ -352,5 +465,5 @@ A.openCommunityPost=async id=>{
  }finally{clearTimeout(timeout)}
 };
 A.workshopPublish=publish;
-A.workshopActions={workshop:()=>show(),'publish-template':()=>publish('template'),'publish-letter':()=>publish('text')};
+A.workshopActions={workshop:()=>show(),'publish-artwork':()=>publishArtwork(),'publish-template':()=>publish('template'),'publish-letter':()=>publish('text')};
 })();

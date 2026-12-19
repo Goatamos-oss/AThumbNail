@@ -1,0 +1,65 @@
+html[data-desk=true]{
+ & #thumbnail-review{
+  margin:0 var(--desk-space);border-top:1px solid var(--line);flex:none;display:grid;align-content:start;
+  color:var(--text);min-width:0
+ }
+ & #thumbnail-review.review-floating{
+  position:fixed;inset:auto 7px 54px auto;width:min(252px,88vw);margin:0;z-index:17;
+  padding:0 10px 10px;background:var(--card);border:1px solid var(--line-hi);
+  box-shadow:var(--desk-shadow);border-radius:calc(var(--desk-radius) + 2px)
+ }
+ & .review-line{display:flex;align-items:center;gap:2px;min-height:50px}
+ & #thumbnail-review .review-line button{
+  margin:0;display:flex;background:none;border:none;min-width:0;font-size:var(--desk-small);font-weight:400;gap:7px;
+  white-space:nowrap;padding:2px;color:var(--muted);min-height:31px;box-shadow:none
+ }
+ & #thumbnail-review .review-line button:hover{color:var(--text);background:var(--hover)}
+ & #thumbnail-review .review-line #review-toggle{color:var(--text);font-size:var(--desk-label);margin-right:auto}
+ & #thumbnail-review .review-line svg{width:15px;height:15px;flex:none}
+ & #review-paper{display:grid;justify-items:center;align-items:start;gap:0;overflow:hidden;background:#101013;
+  border-radius:var(--desk-radius);margin-bottom:var(--desk-space);padding:16px 5px;color:#f4f4f4}
+ & .review-day #review-paper{background:#fafafa;color:#131313}
+ & .review-print{max-width:100%;min-width:0;display:grid;justify-items:center}
+ & .review-frame{position:relative;max-width:100%;width:fit-content;min-width:0}
+ & #review-image{display:block;max-width:100%;height:auto;border-radius:2px}
+ & #review-clock{position:absolute;right:4px;bottom:4px;color:white;background:#060609da;padding:2px 3px;
+  font:600 10px/1.15 'Segoe UI',sans-serif;letter-spacing:.1px;border-radius:3px;max-width:98%;overflow:hidden}
+ & #review-clock:empty{display:none}
+ & #thumbnail-review.review-youtube #review-paper{padding:10px}
+ & #thumbnail-review.review-floating #review-paper{margin:0}
+ & .review-youtube #review-image{border-radius:9px}
+ & .review-youtube .review-print{width:100%}
+ & .review-info{display:none}
+ & .review-youtube .review-info{display:flex;gap:8px;margin:10px 0 0;align-items:flex-start;width:100%;min-width:0}
+ & .review-avatar{display:grid;place-content:center;flex:none;overflow:hidden;border-radius:50%;
+  background:#28759f;width:28px;height:28px;color:white;font-size:14px}
+ & .review-avatar img{width:28px;height:28px;object-fit:cover}
+ & .review-info>div{display:grid;gap:3px;flex:1;min-width:0;line-height:1.28}
+ & .review-info strong{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;overflow:hidden}
+ & .review-info #review-author{font-size:12px;opacity:.73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & #review-settings{gap:10px;width:min(268px,95vw);padding:13px;font-size:var(--desk-label)}
+ & #review-settings label,& .review-avatar-controls{display:flex;align-items:center;margin:0;gap:8px;color:var(--text);font-size:inherit}
+ & #review-settings input[type=text]{min-width:0;flex:1;padding:5px 8px;font-size:inherit;height:33px}
+ & #review-settings input#review-time{max-width:95px;flex:0 0 auto;margin-left:auto;text-align:center;font-variant-numeric:tabular-nums}
+ & #review-settings .review-duration{white-space:nowrap}
+ & #review-settings small{font-size:var(--desk-small);color:var(--muted)}
+ & #review-settings .review-segment{display:flex;border-radius:var(--desk-radius);background:var(--field);padding:3px;gap:4px}
+ & #review-settings .review-segment button{flex:1;min-width:0;box-shadow:none;background:none;color:var(--muted);min-height:32px;border:0;
+  padding:3px 8px;white-space:nowrap;font-size:inherit}
+ & #review-settings .review-segment button[aria-pressed=true]{background:var(--desk-soft);color:var(--text)}
+ & #review-card-settings{display:grid;gap:9px}
+ & #review-settings .review-avatar-controls button{flex:auto;min-width:0;padding-inline:6px}
+}
+@container inspector (max-width:226px){
+ html[data-desk=true] #thumbnail-review .review-line button{font-size:11px;gap:3px}
+}
+@media(max-height:820px){
+ html[data-desk=true] #thumbnail-review .review-line{min-height:40px}
+ html[data-desk=true] #thumbnail-review #review-paper{padding-block:9px;margin-bottom:10px}
+}
+@media(max-height:655px){
+ html[data-desk=true] #thumbnail-review:not(.review-floating) #review-paper{max-height:145px;overflow:auto}
+}
+@media(max-height:475px){
+ html[data-desk=true] #thumbnail-review.review-floating{inset:auto 6px 5px auto;max-height:calc(100dvh - 10px);overflow:auto}
+}

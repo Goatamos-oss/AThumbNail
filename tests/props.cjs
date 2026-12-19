@@ -3,7 +3,27 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const press=k=>p.locator('[data-action="'+k+'"]:visible').first().click();
  const hand=async side=>p.locator('[data-action=hand][data-val='+side+']:visible').first().click();
  const pick=key=>p.locator('[data-action=choose-item][data-val="'+key+'"]').click();
- await open('F001');await press('gear');await hand('right');
+ await open('F001');
+ const lights=await p.evaluate(async()=>{
+  const keys=['lantern','soul_lantern','copper_lantern','exposed_copper_lantern','weathered_copper_lantern','oxidized_copper_lantern'];
+  const lamp=async key=>{
+   await C.prepareItems([key]);
+   const a=C.blankActor('test','Steve');
+   Object.assign(a,{right:key,pose:'light',yaw:330});
+   C.fitHand(a,'right');
+   return [330,291].map(yaw=>C.actorRender({...a,yaw},160,{...C.defaultLight,skipProjection:true}).img.toDataURL());
+  };
+  const checks=[],results=new Set();
+  for(const key of keys){
+   const item=await lamp('item/'+key),block=await lamp('block/'+key);
+   checks.push(item.every((img,j)=>img===block[j]));
+   results.add(item[0]);
+  }
+  for(const key of ['sea_lantern','jack_o_lantern'])results.add((await lamp('block/'+key))[0]);
+  return {checks,unique:results.size};
+ });
+ assert.deepEqual(lights,{checks:[true,true,true,true,true,true],unique:8});
+ await p.click('[data-action=player-view][data-val=gear]');await hand('right');
  await p.fill('#item-q','紫晶重锤');
  await p.waitForFunction(()=>{
   const c=document.querySelector('[data-val=amethyst] canvas');
@@ -23,7 +43,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.deepEqual(check,['item/mace','together',4,true,true,true]);
  await hand('right');await p.fill('#item-q','mace');await pick('item/mace');
  await p.waitForFunction(()=>!A.actor().hands.right.amethyst3d);
- await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val="orchard"]');
+ await p.click('#desk-more');await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val="orchard"]');
  await p.waitForFunction(()=>A.space?.frame?.cam.distance<10&&A.space?.stands.length&&!A.space.loading);
  await hand('left');await pick('amethyst');await p.waitForSelector('#modal',{state:'hidden'});
  const after=()=>p.evaluate(()=>A.space.draft.actors[0].hands.left.amethyst3d);

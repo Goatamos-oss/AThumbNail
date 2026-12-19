@@ -15,7 +15,7 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
   await p.evaluate(()=>{window.C=CoverStudio;window.A=C.app});
  };
  const prefs=()=>p.evaluate(()=>[localStorage.getItem('athumbnail.site.language'),localStorage.getItem('athumbnail.editor.language')]);
- const change=async(l,save=true)=>{await p.click('#change-language');await select(l,save)};
+ const change=async(l,save=true)=>{await require('./workspace-controls.cjs').tool(p,'#change-language');await select(l,save)};
  await p.addInitScript(()=>{
   if(location.origin==='https://editor.athumbnail.invalid')localStorage.setItem('athumbnail.site.language','zh-CN');
  });
@@ -32,7 +32,9 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  await select('en');await ready();
  assert.equal(await p.evaluate(()=>A.s.ref),'F056');
  assert.deepEqual(await prefs(),['zh-CN','en']);
- assert.match(await p.innerText('#host'),/Pose Studio/);
+ assert.match(await p.innerText('#host'),/3D scene/);
+ await p.click('[data-action=player-view][data-val=pose]');
+ assert.match(await p.innerText('#properties'),/Pose Studio/i);
  assert.match(await p.innerText('#command'),/Export/);
  assert.equal(await p.evaluate(()=>C.gameUI.initial('gui-craft').title),'Crafting');
  await p.keyboard.press('Control+k');
@@ -52,7 +54,8 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  const project=await p.evaluate(()=>JSON.stringify(C.serialise(A.s,true)));
  await change('zh-CN');
  assert.deepEqual(await prefs(),['zh-CN','zh-CN']);
- assert.match(await p.innerText('#host'),/动作编排/);
+ assert.match(await p.innerText('#host'),/3D 布景/);
+ assert.match(await p.innerText('#properties'),/动作编排/);
  assert.equal(await p.evaluate(()=>C.gameUI.initial('gui-craft').title),'合成');
  assert.equal(await data(),state);
  assert((await image())===pixels,'Switching languages must not alter a single exported pixel');

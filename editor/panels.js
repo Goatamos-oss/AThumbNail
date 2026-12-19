@@ -2,6 +2,19 @@
 'use strict';
 const C=window.CoverStudio;
 const paths={
+ more:'M5 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0M21 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+ shapes:'M12 3 7 11h10l-5-8ZM3 14h7v7H3zM21 17.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ spark:'M14 3q0 9-8 9 8 .2 8 9 0-8.8 8-9-8 0-8-9ZM5 3v5M2.5 5.5h5M5 17v4M3 19h4',
+ pane:'M4 4h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1V5q0-1 1-1ZM15 4v16M8 9l3 3-3 3',
+ tiles:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ cloudDone:'M8 18H6a4.5 4.5 0 0 1-.3-9 6.2 6.2 0 0 1 12.1-.4A5 5 0 0 1 20 17M10 16l3 3 6-7',
+ film:'M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM10 9l5 3-5 3V9Z',
+ brush:'M9 13 19 3a1.6 1.6 0 0 1 2 2L11 15M3 21c4-4-1-6 5-8 4 0 5 5 1 7-2 1-4 1-6 1Z',
+ erase:'M4 17L15 4l6 6-9 11H8l-4-4ZM9 11l6 6m-4 4h10',
+ orb:'M7 11a5 5 0 1 0 10 0 5 5 0 1 0-10 0M5 7a8 8 0 0 0 12 10M3 16h4m-2-2v4M17 4h5m-2.5-2.5v5M19 12a8 8 0 0 0-4-8',
+ weather:'M5 14a4 4 0 1 1 .7-7.94A6.5 6.5 0 0 1 18 8a3.1 3.1 0 1 1 1 6H5ZM7 17l-1 2m6-2-1 4m6-4-1 2',
+ pause:'M8 5v14M16 5v14',
+ dice:'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1Zm3.5 4.5h.6m3.6 4.5h.6m3.6 4.5h.6',
  spotlight:'M8 3h8v3H8zM8 8l-5 9M16 8l5 9M12 9v3M2 18a10 2.7 0 1 0 20 0 10 2.7 0 1 0-20 0',
  cursor:'M4 3l16 10-7 1-3 7zM14 14l5 6',bone:'M5 20l4-7 3-4 5 3 4-5M3 6l7 3 6-4M8 13l7 4 1 4M13 3a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  paste:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8m-8 4h6',
@@ -54,7 +67,11 @@ const paths={
  play:'M5 3.5v17L20 12 5 3.5Z',
  focus:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
 };
-const icon=k=>paths[k]?`<svg aria-hidden="true" viewBox="0 0 24 24" class="svg"><path d="${paths[k]}"/></svg>`:'';
+const icon=k=>{
+ const shape=(document.documentElement.dataset.desk==='true'||!paths[k])&&C.uiIcons&&Object.hasOwn(C.uiIcons,k)?C.uiIcons[k]:paths[k]?`<path d="${paths[k]}"/>`:'';
+ const pixel=C.oreSymbols&&Object.hasOwn(C.oreSymbols,k)?`<path class="ore-mark" fill="currentColor" stroke="none" d="${C.oreSymbols[k]}"/>`:'';
+ return shape?`<svg aria-hidden="true" viewBox="0 0 24 24" class="svg${pixel?' has-ore':''}">${shape}${pixel}</svg>`:'';
+};
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const btn=(action,name,ic='',val='',cls='',title='')=>`<button type="button" data-action="${action}" data-val="${esc(val)}" class="${cls}" ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${icon(ic)}${esc(name)}</button>`;
 const act=(action,ic,title,val='')=>btn(action,'',ic,val,'icon',title);
@@ -283,12 +300,15 @@ function trimLibrary(a,stage){
 A.library=()=>{
  C.prepareSearch();
  const s=A.s,st=A.step,plate=A.bgGroup==='plates';
- $('steps').innerHTML=steps.map(([key,name,ic])=>`<button data-action="step" data-val="${key}" aria-pressed="${st===key}">${icon(ic)}${name}</button>`).join('');
+ $('library').dataset.step=st;
+ $('library-title').textContent=({templates:'模板库',backgrounds:'背景库',actors:'角色库',elements:'画面元素'})[st]||'封面制作';
+ const desk=A.desk.active();
+ $('steps').innerHTML=desk?A.desk.shelf():steps.map(([key,name,ic])=>`<button data-action="step" data-val="${key}" aria-pressed="${st===key}">${A.oreIcon(key)}${icon(ic)}${name}</button>`).join('');
  const next=({templates:'换背景',backgrounds:'调整人物',actors:'加元素',elements:'光影效果'})[st];
- $('advance').innerHTML=A.right==='look'?btn('export','导出封面','export'):btn('next','下一步 · '+next,'start');
+ $('advance').innerHTML=desk?A.desk.modeFooter():A.right==='look'?btn('export','导出封面','export'):btn('next','下一步 · '+next,'start');
  let html='';
  if(st==='templates'){
-  html='<div class="template-search">'+search('搜作者、标题、题材或编号',A.query)+
+  html=desk?A.desk.templates():'<div class="template-search">'+search('搜作者、标题或编号',A.query)+
    `<button type="button" data-action="template-filters" aria-expanded="${!!A.templateFilters}" aria-controls="template-options">${icon('tune')}${A.templateFilters?'收起筛选':'筛选与套用'}</button></div>`+
    '<div id="template-options"><div class="template-filter">'+bar('template-group',[['','全部'],...C.templateGroups.map(n=>[n,n])],A.category)+'</div>'+A.templateTools()+'</div>';
  }
@@ -318,21 +338,24 @@ A.library=()=>{
    line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
    (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide')));
  }
- $('filter').innerHTML=html;A.choices();
+ $('filter').innerHTML=html;A.desk.bindTemplates();A.choices();
 };
 A.choices=()=>{
  A.cancelPlayer?.();
  const q=A.query.toLowerCase().trim(),s=A.s,st=A.step;
  const filtered=arr=>C.findNamed(arr.filter(d=>!A.category||A.category==='*'||A.category===d.group),q);
  const target=$('choices');let html='';
+ if(st==='resources')html=A.desk.resources();
  if(st==='templates'){
   const arr=filtered(C.templateOptions).filter(t=>!A.favoritesOnly||A.favorites.has(t.id));
-  html=section(arr.length+' 套模板',q||A.category||A.favoritesOnly?btn('all-templates','显示全部','','','flat'):'')+'<div class="template-list">'+
+  A.desk.filterCount(arr.length);
+  html=(A.desk.active()?'':section(arr.length+' 套模板',q||A.category||A.favoritesOnly?btn('all-templates','显示全部','','','flat'):''))+'<div class="template-list">'+
    arr.map(d=>{
     const chosen=d.id===s.ref,src=C.local.cards[d.id]||C.local.photos[d.plate];
     return `<div class="template-row"><button class="template-card" data-action="apply-template" data-val="${d.id}" aria-pressed="${chosen}" title="${esc(d.creator+' · '+d.title)}">${src?img(src,d.name):'<span class="missing-preview">模板预览</span>'}<span><b class="cut">${esc(d.name)}</b><small>${esc(d.creator)} · ${d.id}${C.hasModelFit(d.id)?' · Hoplite':''}</small></span></button>${A.favoriteButton(d.id)}</div>`;
    }).join('')+'</div>';
-  if(C.modelMatches(s).length)html=A.modelButton(A.actor(),true)+html;
+  if(C.modelMatches(s).length)html=A.desk.active()?html+A.modelButton(A.actor(),true):A.modelButton(A.actor(),true)+html;
+  if(!arr.length&&A.desk.active())html+=btn('all-templates','显示全部','undo','','wide');
   if(!arr.length)html+=blank(A.favoritesOnly&&!A.favorites.size?'还没有收藏。点模板左上角的星标添加。':'没有找到匹配的模板，请试试别的关键词。');
  }
  if(st==='backgrounds'){
@@ -451,6 +474,7 @@ function handControls(a,side,stage=null){
 }
 function outlinePanel(a){
  return details('轮廓与融合',
+  line(btn('relight','局部补光','brush'))+
   slide('人物亮度 (%)','a.exposure',35,180)+slide('面部亮度 (%)','a.faceExposure',15,200)+slide('人物对比度 (%)','a.contrast',40,190)+slide('人物饱和度 (%)','a.saturation',0,190)+slide('脚下阴影 (%)','a.shadow',0,135)+
   (A.s.background.view&&!A.pinned(a.id)?ctrl('按地形裁切阴影',`<input type="checkbox" data-field="a.autoShadow" ${a.autoShadow!==false?'checked':''}>`):'')+
   slide('投影下移 (像素)','a.shadowDrop',0,720)+slide('投影水平偏移','a.shadowShift',-640,640)+
@@ -543,21 +567,27 @@ function tonePanel(d){
 }
 A.objectPanel=()=>{
  const {obj:d,kind,name}=A.selected(),a=A.actor(),s=A.s,p=C.plateByRef[s.background.ref];
- let html=`<div class="object-head"><b class="cut">${esc(name)}</b><div class="fill"></div>`;
+ const mark=kind==='actor'?thumb('actor',a.id,76,66):icon(({army:'users',label:'sticker',bg:'mountain'})[kind]||'layers');
+ let html=`<div class="object-head"><span class="ore-object">${mark}</span><b class="cut">${esc(name)}</b><div class="fill"></div>`;
  const locked=kind!=='bg'&&A.locked(A.selection);
  if(kind!=='bg')html+=act('canvas-lock',locked?'lock':'unlock',locked?'解除画布锁定 (L)':'锁定画布操作 (L)',A.selection);
  if(['label','actor'].includes(kind))html+=act('duplicate','copy','复制')+act('toggle',d.visible?'eye':'hide','显示或隐藏',A.selection)+act('remove','trash','删除');
  html+='</div>';
  if(locked)html+=note('已锁定画布操作。仍可在右侧调整参数，按 L 解锁。');
- if(kind==='actor'||kind==='label')html+=A.layerOrder.panel(d,kind==='actor'?'a':'o');
+ const studio=kind==='actor'&&A.desk.active();
+ let layerOrder='',lane='',standing='';
+ if(kind==='actor'||kind==='label')layerOrder=A.layerOrder.panel(d,kind==='actor'?'a':'o');
+ if(!studio)html+=layerOrder;
  if(s.duel?.enabled&&(kind==='actor'||kind==='label'&&d.id!=='platform')){
-  html+=select('分屏显示',kind==='actor'?'a.lane':'o.lane',{'':'整幅',...laneOptions(s.duel)},'');
+  lane=select('分屏显示',kind==='actor'?'a.lane':'o.lane',{'':'整幅',...laneOptions(s.duel)},'');
+  if(!studio)html+=lane;
  }
  if(!s.duel&&kind==='bg')html+=btn('canvas-split','开启左右分屏','split','','wide');
  if(kind==='actor'||kind==='label'&&C.spatialLabel(d)){
   const anchored=C.placedStand(s.background,d);
   if(anchored)html+=A.canvasStand.panel();
-  html+=line(btn('stage-object',anchored?'进入 3D 布景':'放进 3D 场景','box'),anchored?btn('release-object','移回 2D','layers'):'');
+  standing=line(btn('stage-object',anchored?'进入 3D 布景':'放进 3D 场景','box'),anchored?btn('release-object','移回 2D','layers'):'');
+  if(!studio||anchored)html+=standing;
   if(anchored&&!A.canvasStand.active())html+='<div class="pin-note">'+icon('lock')+'<span><b>3D 站位已锁定</b>　按 G 调整站位，按 P 摆动作。移回 2D 后会解除与场景的关联。</span></div>';
  }
  let duel='';
@@ -577,8 +607,10 @@ A.objectPanel=()=>{
   if(kind==='bg')html+=duel;
  }
  if(kind==='actor'){
-  const person=A.step==='actors',gear=person&&A.tab==='gear',trim=person&&A.tab==='trim',posing=person&&A.tab==='pose';
-  html+='<div class="actor-tabs">'+line(btn('skin','皮肤','user','',person&&A.tab==='skin'?'chosen':''),btn('action','动作库','bone','',posing?'chosen':''),btn('gear','装备','box','',gear||trim?'chosen':''))+'</div>';
+  const person=A.step==='actors',page=studio?A.playerView||'appearance':person?A.tab:'';
+  const gear=page==='gear',trim=page==='trim',posing=page==='pose';
+  if(studio)html+='<div class="desk-pages">'+bar('player-view',[['appearance','外观'],['pose','姿势'],['gear','装备']],trim?'gear':page)+'</div>';
+  else html+='<div class="actor-tabs">'+line(btn('skin','皮肤','user','',person&&A.tab==='skin'?'chosen':''),btn('action','动作库','bone','',posing?'chosen':''),btn('gear','装备','box','',gear||trim?'chosen':''))+'</div>';
   const aiming=a.facing==='point';
   const support=s.labels.find(v=>v.id==='platform'&&v.bind===a.id);
   const heading=details('朝向',
@@ -592,41 +624,59 @@ A.objectPanel=()=>{
   const sleeve=A.joint==='ra'?'a.hands.right':A.joint==='la'?'a.hands.left':'';
   const pose=details('动作',
    btn('pose-studio','3D 动作编排','bone','','wide rig-open')+
-   (posing?'':btn('motion-picker','原版动作定格','play','','wide mf-open'))+
+   (posing&&!studio?'':btn('motion-picker','原版动作定格','play','','wide mf-open'))+
    line(mirrorButton(a),btn('plant','站稳','feet'))+
    line(joint,btn('joint-reset','重置关节'))+
    ['前后','左右','摆动'].map((t,i)=>slide(t+' (°)','joint.'+A.joint+'.'+i,-180,180)).join('')+
    (sleeve?slide('手臂扭转 (°)',sleeve+'.twist',-90,90)+slide('手臂粗细 (%)',sleeve+'.armWidth',70,160):''),posing,'bone');
   if(gear||trim){
-   if(gear)html+=bar('active-hand',[['right','右手'],['left','左手']],A.hand)+handControls(a,A.hand);
+   if(studio)html+='<div class="desk-wear">'+section('手持物品',A.swapButton(a))+A.handButtons(a)+
+    bar('active-hand',[['right','微调右手'],['left','微调左手']],A.hand)+handControls(a,A.hand)+
+    line(btn('gear','盔甲与道具','box'),btn('actor-tab','纹饰','layers','trim'))+'</div>';
+   else if(gear)html+=bar('active-hand',[['right','右手'],['left','左手']],A.hand)+handControls(a,A.hand);
    html+=glintControls(a,gear,trim);
    html+=armorControls(a,trim);
   }
-  html+=posing?pose+heading:heading+pose;
-  const damage=details('受击变红',toggle('受击变红','a.hurt')+
+  if(studio&&posing)html+=line(btn('pose-browser','浏览动作库','bone'),btn('personal-poses','我的动作','folder'))+pose+heading;
+  if(!studio)html+='<div class="ore-sub">姿态与站位</div>'+(posing?pose+heading:heading+pose);
+  const stateSection=studio?((name,fields)=>'<div class="desk-state">'+fields+'</div>'):details;
+  const damage=stateSection('受击变红',toggle('受击变红','a.hurt')+
    (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+A.frameStrip('hurtFrame',0,9)+
     toggle('盔甲同步变红','a.hurtArmor')+note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):''),false,'hit')+
-   details('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
+   stateSection('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
    select('倒地方向','a.deathSide',{right:'向右倒',left:'向左倒'})+slide('倒地帧','a.deathFrame',1,20)+A.frameStrip('deathFrame',1,20)+
    toggle('死亡泛红','a.deathRed')+(a.deathRed?toggle('盔甲同步泛红','a.deathArmor')+(!a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100):''):'')+
    note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。')+btn('attached-particle','添加死亡白烟','sun','poof','wide'):''),false,'fall');
-  html+=details('站位与透视',
-   (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
+  const depth=(p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
    (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):
-    slide('近大远小','a.perspective',0,100)+(a.perspective?slide('镜头横移','a.lensShift',-32,32):''))+
+    slide('近大远小','a.perspective',0,100)+(a.perspective?slide('镜头横移','a.lensShift',-32,32):''));
+  if(!studio)html+=details('站位与透视',depth+
    slide('人物高度','a.size',55,1550)+slide('头部大小 (%)','a.headScale',60,180)+slide('水平位置','a.x',-480,1760)+slide('脚底高度坐标','a.y',-200,1600)+
    slide('画布旋转 (°)','a.rotation',-180,180)+textField('名称','a.name',24),false,'move');
-  html+=details('站脚与遮挡',
-   (C.placedStand(s.background,a)?'':select('前后层级','a.layer2d',{auto:'自动 · 按脚底排序',front:'人物前排',back:'人物后排',under:'站脚平台后方'},'auto'))+
+  const masking=(C.placedStand(s.background,a)?'':select('前后层级','a.layer2d',{auto:'自动 · 按脚底排序',front:'人物前排',back:'人物后排',under:'站脚平台后方'},'auto'))+
    (support?btn('select','调整站脚平台','box',support.uid,'wide'):btn('label','添加站脚平台','box','platform','wide'))+
-   line(btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'),btn('advanced','钢笔蒙版','pen'))+A.maskPanel(a,true),false,'layers');
-  html+=outlinePanel(a);
-  html+=duel;
-  html+=damage+line(btn('nameplate','加名牌','sticker'),btn('army',s.army.show?'调整人群':'添加人群','users'));
+   line(btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'),btn('advanced','钢笔蒙版','pen'))+A.maskPanel(a,true);
+  if(studio){
+   if(page==='appearance'){
+    const field=(label,key,min,max,unit='')=>`<label><span>${label}</span><input type="number" min="${min}" max="${max}" step="1" data-field="a.${key}" value="${Math.round(a[key]||0)}">${unit?'<i>'+unit+'</i>':''}</label>`;
+    const xy='<div class="desk-xy">'+field('X','x',-480,1760)+field('Y','y',-200,1600)+field('高度','size',55,1550)+field('旋转','rotation',-180,180,'°')+'</div>';
+    const anchored=C.placedStand(s.background,a);
+    html+=details('位置与大小',xy+lane,true,'move')+
+     details('皮肤与装饰',line(btn('skin','更换皮肤','user'),btn('capes','选择披风','sticker'))+toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer')+
+      slide('头部大小 (%)','a.headScale',60,180)+textField('名称','a.name',24)+line(btn('nameplate','加名牌','type'),btn('save-character','保存角色','save')),false,'user')+
+     outlinePanel(a)+details('遮挡与透视',depth+layerOrder+masking+(anchored?'':standing),false,'layers')+
+     details('特殊状态',damage,false,'hit')+duel;
+   }
+  }else{
+   html+='<div class="ore-sub">画面融合</div>'+details('站脚与遮挡',masking,false,'layers');
+   html+=outlinePanel(a)+duel;
+   html+='<div class="ore-sub">受击与倒地</div>'+damage+line(btn('nameplate','加名牌','sticker'),btn('army',s.army.show?'调整人群':'添加人群','users'));
+  }
  }else if(kind==='army'){
   html+=A.maskPanel(d);
   const actorList=Object.fromEntries(s.actors.filter(a=>a.visible).map(a=>[a.id,a.name]));
   const pool=new Set(d.skins);
+  if(A.desk.active())html+=line(btn('pose-studio','动作编排','bone'),btn('army-tab','动作库','move','pose'));
   html+=details('全队朝向',bar('facing',[['fixed','统一朝向'],['point','面向目标'],['actor','看向人物']],d.facing)+
    (d.facing==='fixed'?slide(d.shape==='clash'?'双方偏转 (°)':'朝向 (°)','g.direction',0,360):
     d.facing==='point'?note('拖动画面上的橙色靶心，每个人都会看向它。')+
@@ -801,6 +851,20 @@ A.spotFields=(f,actors,stage=false)=>{
   s(f.bind?'水平偏移':'水平位置','x',-1500,1750)+s(f.bind?'垂直偏移':'垂直位置','y',-1200,1250)+
   (stage?'':s('旋转 (°)','angle',-180,180));
 };
+A.orbFields=(f,follow)=>{
+ const s=(label,key,min=0,max=100)=>slide(label,'f.'+key,min,max);
+ const tones=C.orbPalette.map((c,i)=>{
+  const label=['紫罗兰','冰川蓝','翡翠绿','暖金','熔岩橙','玫瑰红'][i];
+  return `<button type="button" data-action="orb-color" data-val="${c}" title="${label}" aria-label="${label}" aria-pressed="${c===f.color}"><i style="--tone:${c}"></i></button>`;
+ }).join('');
+ return `<div class="orb-tones">${tones}</div>`+color('光球颜色','f.color')+
+  s('强度','opacity')+s('范围','width',40,2800)+s('人物受光','spill')+
+  s('光晕','halo')+s('流光位置','phase')+
+  `<details class="scene-more" data-orb-extra><summary>光核与光线</summary>${s('光核大小','core')+
+    s('反光范围 (%)','reach',20,180)+s('能量弧','arcs')+s('放射光','rays')+s('细小火花','sparks')+s('镜头光斑','flare')}</details>`+
+  follow+ s(f.bind?'水平偏移':'水平位置','x',f.bind?-1500:-500,1750)+s(f.bind?'垂直偏移':'垂直位置','y',f.bind?-1200:-400,1250)+
+  s('旋转 (°)','angle',-180,180)+A.layerOrder.panel(f,'f')+(A.layerOrder.applies(f)?'':toggle('放在人物身后','f.behind'));
+};
 A.lookPanel=()=>{
  const s=A.s,layer=s.fx.find(v=>v.uid===A.fx);
  const actorList=(none,except)=>Object.fromEntries([['',none],...s.actors.filter(a=>a.id!==except).map(a=>[a.id,a.name])]);
@@ -811,8 +875,10 @@ A.lookPanel=()=>{
  const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
  let html=A.lookButton(s.look)+details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
  const l=s.light;
- html=line(btn('open-lens','镜头效果','camera'),btn('fx','舞台聚光','spotlight','spotlight'),
-  ...(C.lensActive(s.lensFX)?[act('clear-lens','trash','移除镜效')]:[]))+html;
+ html='<div class="finish-tools">'+line(btn('open-weather','2D 天气','weather','',s.weather2D?.enabled?'weather-on':''),btn('open-lens','镜头效果','camera'),
+  ...(C.lensActive(s.lensFX)?[act('clear-lens','trash','移除镜效')]:[]))+
+  line(btn('fx','舞台聚光','spotlight','spotlight'),btn('fx','掌心光球','orb','orb'))+
+  (A.actor()?.visible?line(btn('relight','局部补光','brush')):'')+'</div>'+html;
  if(C.canGradeReference(s))html=details('参考图光色',slide('校准强度 (%)','l.referenceGrade',0,100)+note('只调整模板的色调、分区明暗和对比度。设为 0 关闭。'),true,'sun')+html;
  html+=details('主光位置',note('拖动画布上的太阳移动光源。前后距离决定迎光或逆光。')+
   bar('source-mode',[['sun','平行光'],['point','定点光']],l.source)+
@@ -830,6 +896,7 @@ A.lookPanel=()=>{
  html+=details('叠加效果 · '+s.fx.length,
    '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
    (C.isSpot(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.spotFields(layer,s.actors):
+   C.isOrb(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.orbFields(layer,fxFollow):
    layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
    (s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+
    A.layerOrder.panel(layer,'f')+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(C.fxById[layer.id].tiles?
@@ -837,7 +904,7 @@ A.lookPanel=()=>{
      slide('单颗大小 (%)','f.particleSize',10,400)+slide('随机种子','f.seed',0,999):
      layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
     fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+(A.layerOrder.applies(layer)?'':toggle('放在人物身后','f.behind')):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
-   bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','天气'],['air','氛围'],['motion','动感'],['studio','封面']],A.effectType)+
+   bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','飘散'],['air','氛围'],['motion','动感'],['studio','封面']],A.effectType)+
    groupTiles(C.fx.filter(f=>f.family===A.effectType).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
  return html;
 };
@@ -914,18 +981,22 @@ A.inspector=(keep=false)=>{
  const item=lighting?A.s.light:group?A.s:obj;
  if(!panelState.has(item))panelState.set(item,new Map());
  const map=panelState.get(item);
- const key=lighting?'light':group?'group':kind==='actor'&&A.step==='actors'?['gear','pose','trim'].includes(A.tab)?A.tab:kind:kind;
+ const key=lighting?'light':group?'group':kind==='actor'&&A.desk.active()?'desk-'+(A.playerView||'appearance'):
+  kind==='actor'&&A.step==='actors'?['gear','pose','trim'].includes(A.tab)?A.tab:kind:kind;
  const same=lastPanel?.map===map&&lastPanel?.key===key;
  const keepBeam=same&&lighting&&A.fx===lastPanel.fx&&panel.querySelector('[data-spot-extra]')?.open;
+ const keepOrb=same&&lighting&&A.fx===lastPanel.fx&&panel.querySelector('[data-orb-extra]')?.open;
  const focus=keep&&same?A.keepFocus(panel):null;
  let active=map.get(key);
  if(lighting&&A.fxActive&&A.fx&&(!same||A.fx!==lastPanel.fx))active='叠加效果';
- if(key==='gear'&&same&&lastPanel.hand!==A.hand)active=undefined;
- if(A.maskTool&&kind==='actor')active='站脚与遮挡';
+ if(['gear','desk-gear','desk-trim'].includes(key)&&same&&lastPanel.hand!==A.hand)active=undefined;
+ if(A.maskTool&&kind==='actor')active=A.desk.active()?'遮挡与透视':'站脚与遮挡';
  lastPanel={map,key,fx:A.fx,hand:A.hand};
  $('right-switch').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(A.right===btn.dataset.action)));
  panel.innerHTML=lighting?A.lookPanel():group?A.groupPanel():A.objectPanel();
+ A.desk.decorateInspector(panel,lighting,group,kind);
  if(keepBeam)panel.querySelector('[data-spot-extra]')?.setAttribute('open','');
+ if(keepOrb)panel.querySelector('[data-orb-extra]')?.setAttribute('open','');
  A.canvasStand.readout();
  A.guardFields(panel);
  const groups=Array.from(panel.querySelectorAll(':scope > details'));
@@ -956,7 +1027,10 @@ A.track=()=>{
  if(s.army.show||A.selection==='army')items.push(chip('army','army','人群',true,s.army.show));
  const layers=A.layerOrder.ordered(),spatial=!!s.background.view?.stage?.length;
  const first=items.length;
- for(const a of layers)items.push(a.uid?chip(a.uid,'current-label',C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.name,true,a.visible));
+ for(const a of layers){
+  const label=A.desk.active()&&a.uid&&typeof a.text==='string'&&a.text.trim()?a.text.trim().replace(/\s+/g,' ').slice(0,40):'';
+  items.push(a.uid?chip(a.uid,'current-label',label||C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.name,true,a.visible));
+ }
  row.innerHTML=items.join('');$('layer-count').textContent=A.many()?'已选 '+selected.size:items.length+' 项'+(spatial?' · 左后右前':'');row.scrollLeft=scroll;
  if(spatial)layers.forEach((obj,i)=>{
   const el=row.children[i+first],button=el.querySelector('[data-action=select]'),id=C.subjectId(obj);

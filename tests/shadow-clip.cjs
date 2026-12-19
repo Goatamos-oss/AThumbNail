@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert})=>{
  const press=name=>p.locator('[data-action="'+name+'"]:visible').first().click({timeout:4500});
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame&&f.presented===f.seq&&f.frame.pic.width===f.quality.width(false)});
@@ -21,7 +22,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   f.opt.elevation=27;f.opt.distance=3.1;f.opt.at[1]=18.61;f.opt.angle=21;f.opt.side=-210;
   f.render()
  });
- await ready();await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ready();await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  const pics=await p.evaluate(async()=>{
   const s=A.s,b=s.background,block=b.view.stage.find(v=>v.cut);

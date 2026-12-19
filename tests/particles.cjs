@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('');await p.evaluate(()=>A.close());
  const counts=await p.evaluate(async()=>{
@@ -119,7 +120,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  console.log('3D endpoint tracking',tied);
  assert.deepEqual([tied[0],tied[1],Math.round(tied[2]),tied[3],tied[4]],[11,'face',2,true,true]);
  await shot(p,'particles-stage');
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length);
  assert(await p.evaluate(()=>C.isParticle(A.selected().obj)));
  await p.waitForSelector('#properties [data-section="particles-path"][open] [data-field="o.particleTo"]');

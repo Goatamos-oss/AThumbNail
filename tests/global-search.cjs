@@ -40,7 +40,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.deepEqual(await p.evaluate(()=>[A.selected().obj.id,A.s.labels.filter(d=>d.id==='mob-ender-dragon').length]),['mob-ender-dragon',1]);
  await search('鱼');await scope('item');await fill('fishing_rod');await p.click('#tool-extra [data-hold=solid]');
  await p.waitForFunction(()=>A.selected().obj.solid&&A.selected().obj.resource==='item/fishing_rod');
- await p.click('[data-action=vault]:visible');await p.click('#vault-nav [data-dimension="all"]');await p.click('#vault-nav [data-group="方块贴图"]');await p.click('#vault [data-sub="建筑材料"]');
+ await p.click('#steps [data-val=resources]');await p.click('#choices [data-action=vault]');await p.click('#vault-nav [data-dimension="all"]');await p.click('#vault-nav [data-group="方块贴图"]');await p.click('#vault [data-sub="建筑材料"]');
  await p.fill('#vault-search','羊毛');
  assert(await p.locator('[data-asset-id="block/red_wool"]').count());
  await p.waitForTimeout(220);await shot(p,'query-block');await esc();

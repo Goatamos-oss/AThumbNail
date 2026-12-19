@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,click,shot,assert})=>{
  const get=()=>p.evaluate(()=>structuredClone(A.currentPlayer()));
  const key=code=>p.keyboard.press(code);
@@ -36,7 +37,7 @@ require('./editor-page.cjs')(async({p,open,click,shot,assert})=>{
  assert.deepEqual((await get()).hands,src.hands,'swap twice restores grips');
  assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before);
  await swap3.click();await swapped(true);
- await p.selectOption('#world-output','1280');await ready();await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await ready();await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  await p.evaluate(id=>{A.run('select',id);A.run('actor-tab','gear')},src.id);
  await swapped(true);

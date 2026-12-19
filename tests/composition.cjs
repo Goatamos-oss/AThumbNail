@@ -16,7 +16,7 @@ await p.locator('[data-action=composition-guide]:visible').first().click();await
  await open('');await p.locator('[data-action="begin-3d"]:visible').first().click();
 await p.click('[data-action="choose-world"][data-val="orchard"]'); await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10&&!A.space.frame.live);
 await p.waitForTimeout(450);
- await p.click('#space-editor [data-action=composition-guide]');await p.click('[data-guide-style=diagonal]');
+ await p.click('#space-extra');await p.click('#space-tools-menu [data-action=composition-guide]');await p.click('[data-guide-style=diagonal]');
  await p.click('#compose-apply');
  assert.equal(await p.locator('.world-grid .composition-lines svg:visible').count(),1);
  const action=(key,val)=>p.locator('#space-editor [data-action="'+key+'"]'+(val?'[data-val="'+val+'"]':'')+':visible').first().click();

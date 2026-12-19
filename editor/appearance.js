@@ -1,33 +1,19 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,icon,btn}=A,key='athumbnail.appearance',root=document.documentElement;
-const layouts={ore:'Ore',classic:'Classic'};
-const colors=(accent,card,bg)=>({accent,card,bg});
-const palettes={
- mint:colors('#7de6a8','#1c2127','#101316'),blue:colors('#5369e8','#191e29','#0e1118'),
- graphite:colors('#89a6d9','#202123','#131415'),paper:colors('#285dd2','#ffffff','#e7e9ed'),
- berry:colors('#f38dc0','#271f31','#18131e'),amber:colors('#f4aa55','#27241f','#161411')
-};
-const names={mint:'薄荷',blue:'靛蓝',graphite:'石墨',paper:'纸白',berry:'莓果',amber:'琥珀',custom:'自定义'};
+const {layouts,palettes,names,density,hex,defaults,normalize,color:actual}=C.themeSpec;
 const parts={accent:'主题色',card:'面板色',bg:'工作区底色'};
-const defaults=()=>({layout:'ore',palette:'mint',custom:null});
-const hex=s=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s);
 function read(){
  try{
   const saved=localStorage.getItem(key+'.v2');
-  if(!saved){
-   const old=localStorage.getItem(key);
-   if(['graphite','paper','classic'].includes(old))return {layout:'classic',palette:old==='classic'?'blue':old,custom:null};
-   return defaults();
+  if(saved)return normalize(JSON.parse(saved));
+  const old=localStorage.getItem(key);
+  if(['graphite','paper','classic'].includes(old)){
+   return normalize({layout:'classic',palette:old==='classic'?'blue':old});
   }
-  const p=JSON.parse(saved),custom=p?.custom;
-  if(!p||!Object.hasOwn(layouts,p.layout)||!Object.hasOwn(names,p.palette))return defaults();
-  const valid=Object.keys(parts).every(k=>hex(custom?.[k]));
-  return {layout:p.layout,palette:p.palette==='custom'&&!valid?'mint':p.palette,
-   custom:valid?colors(custom.accent,custom.card,custom.bg):null};
- }catch{return defaults()}
+ }catch{}
+ return defaults();
 }
-const actual=p=>p.palette==='custom'?p.custom:palettes[p.palette];
 const lum=c=>C.rgb(c).map(n=>n/255).reduce((t,v,i)=>t+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
 const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
 const ink=c=>lum(c)>.179?'#000000':'#ffffff';
@@ -44,6 +30,7 @@ function readable(c,bg,ratio=4.5){
  return C.mix(c,target,high);
 }
 function paint(p){
+ p=normalize(p);
  const {accent,card,bg}=actual(p),light=ink(card)==='#000000',base=light?'#171d25':'#f1f5fb';
  const text=readable(base,card,7),on=readable(accent,card,5.7);
  const shade=t=>C.mix(card,text,t);
@@ -59,42 +46,131 @@ function paint(p){
   select,green:on,action:on,'active-bg':select,interactive:shade(.10),ink:text,control:field,aqua:on,structure:shade(.13),
   gold:readable('#ffbd5f',card)
  };
+ if(p.palette==='mint')Object.assign(vars,{line:'#303136',hover:'#292b30',text:'#f1f2f4',muted:'#9b9fa9',
+  'on-fill':'#253d33',select:'#253d33','active-bg':'#253d33',field:'#111215',head:'#212227'});
  root.dataset.ui=p.layout;root.dataset.palette=p.palette;root.dataset.tone=light?'light':'dark';
+ root.dataset.desk=String(!['classic','ore'].includes(p.layout));
+ const [name,,,radius]=layouts[p.layout];
+ root.dataset.density=p.density;root.dataset.motion=String(p.motion);root.dataset.blur=String(p.blur);
+ root.dataset.radius=p.radius===null?'auto':'custom';root.dataset.uiSize=String(p.fontSize);
+ const px=n=>n+'px';
+ root.style.setProperty('--ui-radius',px(p.radius??radius));
+ root.style.setProperty('--ui-label',px(Math.max(12,p.fontSize-1)));
+ root.style.setProperty('--ui-small',px(Math.max(12,p.fontSize-2)));
+ root.style.setProperty('--ui-body',px(p.fontSize));
+ root.style.setProperty('--ui-heading',px(p.fontSize+2));
+ root.style.setProperty('--ui-gap',px(p.density==='compact'?10:p.density==='comfortable'?20:16));
+ root.style.setProperty('--ui-unit',px(Math.max(p.fontSize+13,p.density==='compact'?30:p.density==='comfortable'?40:35)));
  root.style.colorScheme=root.dataset.tone;
  for(const [k,v] of Object.entries(vars))root.style.setProperty('--'+k,v);
- $('appearance').title='界面风格 · '+layouts[p.layout];
+ $('appearance').title='界面风格 · '+name;
+ A.desk?.sync();
 }
 let current=read();
 paint(current);
 A.appearance={paint,read};
 const syncSize=()=>window.dispatchEvent(new Event('resize'));
-A.openAppearance=()=>{
- let draft=structuredClone(current);
- const preview=k=>`<span class="skin-demo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-  <span class="skin-name" translate="no">${layouts[k]}${icon('check')}</span>`;
- const layout=Object.keys(layouts).map(k=>`<button data-theme="${k}">${preview(k)}</button>`).join('');
+
+A.openAppearance=(imported=null)=>{
+ let draft=imported?.appearance?normalize(imported.appearance):structuredClone(current);
+ const layout=Object.entries(layouts).map(([k,[name,subtitle,p]])=>{
+  const {accent,card,bg}=palettes[p];
+  return `<button type="button" data-theme="${k}">
+   <span class="skin-demo" aria-hidden="true" style="--sample-card:${card};--sample-ink:${ink(card)};--sample-bg:${bg};--sample-hue:${accent}">
+    <i></i><i></i><i></i><i></i>
+   </span>
+   <span class="skin-name"><b translate="no">${name}</b><small>${subtitle}</small>${icon('check')}</span>
+  </button>`;
+ }).join('');
  const swatches=Object.keys(names).map(k=>`<button type="button" data-palette-pick="${k}"><i>${icon('check')}</i><span>${names[k]}</span></button>`).join('');
  const pickers=Object.entries(parts).map(([k,name])=>`<div class="skin-picker"><label for="ui-${k}">${name}</label>
   <div><input id="ui-${k}" type="color" data-ui-color="${k}"><input type="text" aria-label="${name} HEX" data-ui-hex="${k}" maxlength="7" translate="no" spellcheck="false" autocomplete="off"></div></div>`).join('');
+ const densityMenu=Object.entries(density).map(([k,name])=>`<button type="button" data-density-pick="${k}">${name}</button>`).join('');
  A.modal('外观',`<div id="appearance-list">
-  <h3>界面风格</h3><div class="skin-layout">${layout}</div>
-  <h3>配色</h3><div class="skin-palette">${swatches}</div>
+  <div class="skin-row"><h3>界面风格</h3><div class="theme-files">
+   <button type="button" id="skin-import">${icon('upload')}导入主题</button>
+   <input id="skin-file" type="file" accept=".json,application/json" hidden>
+   <button type="button" id="skin-export">${icon('export')}导出主题</button>
+   <a id="skin-share" target="_blank" rel="noopener noreferrer" title="前往工坊预览，确认后再投稿。只带界面设置。">${icon('users')}分享主题</a>
+  </div></div>
+  <p id="skin-message" role="status" hidden></p>
+  <div class="skin-layout">${layout}</div>
+  <div class="skin-row"><h3>配色</h3><label><input type="checkbox" id="skin-follow">跟随风格配色</label></div>
+  <div class="skin-palette">${swatches}</div>
   <div class="skin-pickers">${pickers}</div>
-  <p role="status" id="skin-note">文字颜色自动适配。仅改变编辑界面。</p>
+  <div class="skin-adjust">
+   <div class="skin-spaces"><h3>界面密度</h3>
+    <div class="skin-density" role="group" aria-label="界面密度">${densityMenu}</div>
+    <div class="skin-scale"><label for="skin-radius">圆角</label><input id="skin-radius" type="range" min="0" max="20" step="1"><output id="radius-readout" for="skin-radius"></output>
+     <button type="button" id="radius-reset" title="跟随风格圆角" aria-label="跟随风格圆角">${icon('undo')}</button>
+    </div>
+   </div>
+   <div class="skin-text">${A.typeface.markup()}
+    <div class="skin-scale"><label for="skin-size">界面字号</label><input id="skin-size" type="range" min="12" max="18" step="1"><output id="size-readout" for="skin-size"></output>
+     <button type="button" id="size-reset" title="恢复默认字号" aria-label="恢复默认字号">${icon('undo')}</button>
+    </div>
+   </div>
+   <div class="skin-switches">
+    <label><input type="checkbox" id="skin-motion">界面动画</label>
+    <label title="只在 Frost 的 2D 画布启用，3D 布景自动关闭"><input type="checkbox" id="skin-blur">Frost 背景模糊</label>
+    <p role="status" id="skin-note"></p>
+   </div>
+  </div>
  </div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
-  <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
-  <span class="fill"></span>${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,542);
- const list=$('appearance-list'),apply=$('skin-apply');
- A.disposePanel=()=>{paint(current);syncSize()};
+   <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
+   <span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
+   ${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,830);
+ const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
+ const font=A.typeface.mount(validate);
+ let busy=false,ended=false;
+ if(imported?.font)font.choose(imported.font);
+ const message=(value='',error=false)=>{
+  const m=$('skin-message');
+  m.hidden=!value;m.textContent=value;m.classList.toggle('invalid',error);
+  if(value)m.scrollIntoView({block:'nearest'});
+ };
+ function peek(show){
+  modal.classList.toggle('skin-preview',show);
+  $('skin-peek').setAttribute('aria-pressed',String(show));
+  $('skin-peek').querySelector('span').textContent=show?'返回设置':'预览';
+ }
+ const back=e=>{
+  if(e.key==='Escape'&&modal.classList.contains('skin-preview')){
+   e.preventDefault();e.stopPropagation();peek(false);
+  }
+ };
+ $('skin-peek').onclick=()=>peek(!modal.classList.contains('skin-preview'));
+ modal.addEventListener('keydown',back,true);
+ A.disposePanel=()=>{
+  ended=true;modal.classList.remove('skin-preview');modal.removeEventListener('keydown',back,true);
+  font.dispose();paint(current);syncSize();
+ };
  function validate(){
   const ok=!list.querySelector('[aria-invalid=true]');
-  apply.disabled=!ok;
-  $('skin-note').textContent=ok?'文字颜色自动适配。仅改变编辑界面。':'请输入六位十六进制颜色，如 #7DE6A8';
+  apply.disabled=$('skin-export').disabled=!ok||busy||font.busy();
+  const share=$('skin-share');
+  if(apply.disabled)share.removeAttribute('href');
+  else share.href=C.workshop.base+'#submit/ui/'+C.themeSpec.recipe({appearance:draft,font:font.value()});
+  $('skin-import').disabled=$('skin-reset').disabled=busy||font.busy();
+  $('skin-note').textContent=ok?'仅改变编辑界面。':'请输入六位十六进制颜色，如 #7DE6A8';
  }
+ $('skin-type').addEventListener('change',validate);
+ $('skin-type-clear').addEventListener('click',validate);
  function sync(skip=null){
-  const resize=root.dataset.ui!==draft.layout;
+  const resize=root.dataset.ui!==draft.layout||root.dataset.density!==draft.density||root.dataset.uiSize!==String(draft.fontSize);
   paint(draft);
+  $('skin-motion').checked=draft.motion;
+  $('skin-blur').checked=draft.blur;
+  $('skin-follow').checked=draft.follow;
+  const radius=draft.radius??layouts[draft.layout][3];
+  $('skin-radius').value=radius;$('skin-radius').style.setProperty('--pct',radius*5+'%');
+  $('radius-readout').textContent=radius+' px';
+  $('radius-reset').disabled=draft.radius===null;
+  $('skin-size').value=draft.fontSize;$('skin-size').style.setProperty('--pct',(draft.fontSize-12)*100/6+'%');
+  $('size-readout').textContent=draft.fontSize+' px';
+  $('size-reset').disabled=draft.fontSize===14;
   for(const b of list.querySelectorAll('[data-theme]'))b.setAttribute('aria-pressed',String(draft.layout===b.dataset.theme));
+  for(const b of list.querySelectorAll('[data-density-pick]'))b.setAttribute('aria-pressed',String(draft.density===b.dataset.densityPick));
   for(const b of list.querySelectorAll('[data-palette-pick]')){
    const k=b.dataset.palettePick,p=k==='custom'?draft.custom:palettes[k];
    b.hidden=!p;if(!p)continue;
@@ -102,7 +178,7 @@ A.openAppearance=()=>{
    b.style.setProperty('--swatch',p.accent);b.style.setProperty('--tick',ink(p.accent));
    b.style.setProperty('--swatch-card',p.card);
   }
-  for(const input of list.querySelectorAll('input'))if(input!==skip){
+  for(const input of list.querySelectorAll('[data-ui-color],[data-ui-hex]'))if(input!==skip){
    const c=actual(draft)[input.dataset.uiColor||input.dataset.uiHex];
    input.value=input.type==='color'?c:c.toUpperCase();
    input.removeAttribute('aria-invalid');
@@ -111,16 +187,30 @@ A.openAppearance=()=>{
  }
  list.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.theme)draft.layout=b.dataset.theme;
-  if(b.dataset.palettePick)draft.palette=b.dataset.palettePick;
+  if(b.dataset.theme){
+   draft.layout=b.dataset.theme;
+   if(draft.follow)draft.palette=layouts[draft.layout][2];
+  }else if(b.dataset.palettePick){
+   draft.palette=b.dataset.palettePick;draft.follow=false;
+  }else if(b.dataset.densityPick)draft.density=b.dataset.densityPick;
+  else if(b.id==='radius-reset')draft.radius=null;
+  else if(b.id==='size-reset')draft.fontSize=14;
+  else return;
   sync();
  };
  list.oninput=e=>{
   const el=e.target,k=el.dataset.uiColor||el.dataset.uiHex;
+  if(el.id==='skin-size'){draft.fontSize=el.valueAsNumber;sync();return}
+  if(el.id==='skin-radius'){draft.radius=el.valueAsNumber;sync();return}
   if(!Object.hasOwn(parts,k))return;
   const c='#'+el.value.trim().replace(/^#/,'').toLowerCase();
   if(!hex(c)){el.setAttribute('aria-invalid','true');validate();return}
-  el.removeAttribute('aria-invalid');draft.custom={...actual(draft),[k]:c};draft.palette='custom';sync(el);
+  el.removeAttribute('aria-invalid');draft.custom={...actual(draft),[k]:c};draft.palette='custom';draft.follow=false;sync(el);
+ };
+ for(const k of ['motion','blur','follow'])$('skin-'+k).onchange=e=>{
+  draft[k]=e.target.checked;
+  if(k==='follow'&&draft.follow)draft.palette=layouts[draft.layout][2];
+  sync();
  };
  list.addEventListener('focusout',e=>{
   const k=e.target.dataset.uiHex;
@@ -129,14 +219,35 @@ A.openAppearance=()=>{
  list.onkeydown=e=>{
   if(e.target.dataset.uiHex&&e.key==='Enter'&&!e.isComposing){e.preventDefault();apply.click()}
  };
- $('skin-reset').onclick=()=>{draft=defaults();sync()};
- apply.onclick=()=>{
+ $('skin-import').onclick=()=>$('skin-file').click();
+ $('skin-file').onchange=async e=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file||busy||font.busy())return;
+  busy=true;validate();
+  try{
+   if(file.size>C.themeSpec.maxBytes)throw Error();
+   const v=C.themeSpec.readFile(JSON.parse(await file.text()));
+   if(ended)return;
+   draft=v.appearance;font.choose(v.font);sync();
+   message('已载入主题，点击应用后保存。');
+  }catch{if(!ended)message('无法读取。请选择 AThumbNail 导出的主题 JSON。',true)}
+  finally{busy=false;if(!ended)validate()}
+ };
+ $('skin-export').onclick=()=>{
+  const portable=C.themeSpec.portable(draft,font.value());
+  C.download(new Blob([JSON.stringify(portable,null,2)],{type:'application/json'}),'AThumbNail-'+draft.layout+'-'+draft.palette+'.theme.json');
+  message(font.value()==='local'?'导出的主题使用系统字体，不含本地字体文件。':'已导出当前主题，可以发给朋友。');
+ };
+ $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();sync()};
+ apply.onclick=async()=>{
   if(apply.disabled)return;
-  current=structuredClone(draft);
+  if(!await font.save()||ended)return;
+  current=normalize(draft);
   try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机')}
   A.close();
  };
  sync();
+ if(imported)message('已载入主题，点击应用后保存。');
 };
-$('appearance').onclick=A.openAppearance;
+$('appearance').onclick=()=>A.openAppearance();
 })();

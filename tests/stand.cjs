@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const press=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame&&f.presented===f.seq&&f.frame.pic.width===f.quality.width(false)});
@@ -30,7 +31,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.locator('[data-entry]').first().click();if(!await p.isVisible('#stand-frame'))await p.click('#lens [data-section=framing] summary');
  await p.click('#stand-frame');await ready();
  await shot(p,'on-upper');
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  await p.evaluate(async()=>{
   C.validateScene(A.s);

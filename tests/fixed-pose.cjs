@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Turning in place must not move a single joint, even on a tilted player.
 // The fast mesh, its hit tests and the precision pass must also agree.
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
@@ -97,7 +98,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.mouse.move(x,y);await p.mouse.down({button:'right'});
  await p.mouse.move(x+46,y-15,{steps:6});await p.mouse.up({button:'right'});await ready();
  assert.equal(await p.evaluate(()=>JSON.stringify([f.stands,f.draft.actors])),initial);
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&A.$('busy').hidden);
  const saved=await p.evaluate(async()=>{
   const next=await C.restore(C.serialise(A.s,true));C.syncStands(next);C.validateScene(next);

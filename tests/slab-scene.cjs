@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Use the real ZIP and project pickers, the on-canvas hit test and exported
 // frame. A support height alone does not prove that the saved feet agree.
 const fs=require('node:fs/promises');
@@ -11,6 +12,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   await picker.setFiles(file);
  };
  const save=async action=>{
+  if(action==='space-save')await p.click('#space-project');
   const [file]=await Promise.all([p.waitForEvent('download'),press(action)]);
   return fs.readFile(await file.path());
  };
@@ -38,7 +40,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   await p.mouse.click(b.x+b.width*x,b.y+b.height*y);await ready();
   assert.deepEqual(await positions(),expected.slice(0,i+1));
  }
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const project=await save('space-save'),png=await save('save-view');
  const {view}=JSON.parse(project).project.background;
  assert.equal(view.workspace,'3d');assert.deepEqual(view.stage.map(p=>p.at),expected);

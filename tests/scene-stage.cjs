@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises');
 require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const press=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
@@ -33,7 +34,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  });
  assert.deepEqual(perf,[.25,1]);
  for(const [mode,fraction] of [['quarter',.25],['half',.5],['full',1]]){
-  await p.selectOption('#preview-quality',mode);
+  await ui.choose(p,'#preview-quality',mode);
   assert.equal(await p.evaluate(()=>f.quality.width(true)/f.quality.width(false)),fraction);
  }
  const orig=await p.evaluate(()=>structuredClone(f.stands[0]));
@@ -50,7 +51,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.keyboard.press('Control+z');await ready();assert.equal(await p.evaluate(()=>f.stands.length),3);
  await p.keyboard.press('Control+y');await ready();assert.equal(await p.evaluate(()=>f.stands.length),2);
  const before=await p.evaluate(()=>JSON.stringify(f.stands));
- await press('space-world');await p.waitForSelector('#world-load-size');
+ await p.click('#space-project');await press('space-world');await p.waitForSelector('#world-load-size');
  await p.keyboard.press('Escape');await ready();
  assert.equal(await p.evaluate(()=>JSON.stringify(f.stands)),before,'cancel ZIP replacement keeps the current draft');
  await p.click('[data-shelf="block"]');await p.click('#build-prop');await p.locator('[data-add^="block/"]').first().click();
@@ -58,11 +59,12 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await point(.18,.8);assert.equal(await p.evaluate(()=>f.stands.length),3);
  await p.click('[data-shelf="item"]');await p.click('[data-add="floating-crystal"]');
  await point(.87,.6);assert.equal(await p.evaluate(()=>f.stands.length),4);
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  await shot(p,'scene-objects');
- await press('space-back');await p.waitForSelector('.leave-space[open]');await p.click('.leave-space [value=cancel]');
+ await p.click('#space-project');await press('space-back');await p.waitForSelector('.leave-space[open]');await p.click('.leave-space [value=cancel]');
  assert.equal(await p.evaluate(()=>f.stands.length),4);
  const save=async kind=>{
+  if(kind==='space-save')await p.click('#space-project');
   const [download]=await Promise.all([p.waitForEvent('download'),press(kind)]);
   return fs.readFile(await download.path());
  };
@@ -99,7 +101,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await point(.45,.5,false);await p.mouse.down({button:'right'});await point(.55,.44,false);await p.mouse.up({button:'right'});
  await p.waitForFunction(old=>f.frame.cam.yaw!==old,oldAngle);await ready();
  assert.deepEqual(await p.evaluate(()=>f.stands.map(s=>s.at)),view.stage.map(s=>s.at),'camera moves independently');
- await press('space-back');await p.click('.leave-space [value=discard]');
+ await p.click('#space-project');await press('space-back');await p.click('.leave-space [value=discard]');
  const checks=await p.evaluate(()=>{
   const s=structuredClone(A.s),b=s.background,p=b.view.stage[0];
   const q=C.stageProjection(b,p);
@@ -118,7 +120,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.ok(checks.error<1e-6);assert.equal(checks.detached,true);
  assert.equal(checks.bad,false);assert.equal(checks.moved,false);
  assert.deepEqual(checks.depth,[0,0,255],'terrain and nearer actor occlude independently');
- await press('new-document');await press('begin-2d');
+ await p.click('#desk-more');await press('new-document');await press('begin-2d');
  await p.waitForFunction(()=>A.s.background.kind!=='scene');
  assert.equal(await p.evaluate(()=>A.step),'templates');
  console.log('Scene OK · player, mob, block, crystal · history · camera · quality · ZIP cancel · depth · 3D PNG = 2D = .athumb');

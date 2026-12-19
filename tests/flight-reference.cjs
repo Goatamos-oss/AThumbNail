@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // A fixed output camera watches a player flying past a newly built arch.
 // The working eye, construction guides and a tracing sheet are editor-only.
 const fs=require('node:fs/promises'),path=require('node:path');
@@ -33,10 +34,11 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  });
  await ready();
  const save=async selector=>{
+  if(selector.includes('space-save'))await p.click('#space-project');
   const [dl]=await Promise.all([p.waitForEvent('download'),p.click(selector)]);
   const buf=await fs.readFile(await dl.path());await ready();return buf;
  };
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  const png=await save('#save-view');assert.equal(png.readUInt32BE(16),1280);
  const monitor=()=>p.evaluate(()=>document.querySelector('#camera-monitor canvas').toDataURL());
  await p.waitForFunction(()=>document.querySelector('#camera-monitor canvas')?.getContext('2d').getImageData(166,90,1,1).data[3]>0);
@@ -93,7 +95,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
   await write('athumb',doc);await write('png',png);
  }
  await shot(p,'end-flight-3d');
- await p.click('#space-trace-tool');
+ await ui.tool(p,'#space-trace-tool');
  const choose=p.waitForEvent('filechooser');await p.click('#trace-pick');
  await (await choose).setFiles({name:'reference.png',mimeType:'image/png',buffer:png});
  await p.waitForFunction(()=>A.space?.draft.trace?.file);
@@ -136,7 +138,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert(await p.evaluate(point=>Math.hypot(...f.opt.at.map((n,i)=>n-point[i]))<1e-6,fit.local));
  assert.ok(png.equals(await save('#save-view')),'F on the working eye moved a locked camera');
  // Exercise the same gesture on machines without WebGL navigation.
- await p.selectOption('#preview-backend','cpu');await ready();
+ await ui.choose(p,'#preview-backend','cpu');await ready();
  const still=await pose(),angle=await p.evaluate(()=>f.frame.cam.yaw);
  const eye=await p.locator('#worldview').boundingBox();
  await p.mouse.move(eye.x+.48*eye.width,eye.y+.49*eye.height);await p.mouse.down({button:'right'});

@@ -65,6 +65,10 @@ Hoplite 是第三方服务器。T046 的[原视频简介](https://www.youtube.co
 
 内置字形来自 [Google Fonts](https://github.com/google/fonts/tree/main/ofl)，包括 Montserrat、Anton、Lilita One、Outfit、Russo One、Barlow Condensed Black 和 Bangers。字体文件未经改动，以 gzip 压缩后打包在 vendor/cover-fonts.js。各项目的版权声明和 SIL Open Font License 随包提供。参考编号对应原视频，仅用作字形、颜色和排版研究。
 
+## 工作区图标
+
+Studio 等工作区使用 [Lucide](https://lucide.dev/) 的部分图标，来自 lucide-static 1.94.0，采用 ISC 和 MIT 许可。完整声明随[图标代码](editor/ui-icons.js)分发。
+
 ## 联网范围
 
-首次加载、补齐缺失的玩家皮肤和切换未缓存的原版材质需要联网。通过校验的素材保存在本机缓存，之后可以离线编辑和导出。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，并行查询 Amosgame 和 GitHub Releases。编辑不需要登录。打开创意工坊会从 GitHub Issues 读取公开作品。用户主动投稿、点赞和举报时会转到 GitHub，提交后内容公开可见。投稿不会自动附加本地工程、世界存档或模组 JAR。文件类投稿会公开选中的图像像素和相应模型参数，详见[工坊说明](docs/WORKSHOP.md)。
+首次加载、补齐缺失的玩家皮肤和切换未缓存的原版材质需要联网。通过校验的素材保存在本机缓存，之后可以离线编辑和导出。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，并行查询 Amosgame 和 GitHub Releases。编辑不需要登录。打开创意工坊会从 AThumbNail 社区读取公开作品。投稿、点赞和举报使用 GitHub 授权登录，投稿经审核后公开。界面主题只分享设置值，不会附带本地字体。投稿不会自动附加本地工程、世界存档或模组 JAR。文件类投稿会公开选中的图像像素和相应模型参数，详见[工坊说明](docs/WORKSHOP.md)。

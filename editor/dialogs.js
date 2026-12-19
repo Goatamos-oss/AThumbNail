@@ -155,6 +155,10 @@ const saveButtons=(action,title='确认')=>btn('close','取消')+btn(action,titl
 function chooseExport(){
  const s=A.s,sel=A.selected(),formats={cover:'完整封面',background:'仅背景',people:'全部人物 · 透明 PNG'};
  if(s.army.show)formats.army='仅人群 · 透明 PNG';
+ if(s.weather2D?.enabled){
+  formats['@weather-far']='天气远景 · 透明 PNG';
+  formats['@weather-near']='天气前景 · 透明 PNG';
+ }
  if(!s.actors.some(a=>a.visible))delete formats.people;
  if(sel.kind==='actor'&&sel.obj.visible)formats[sel.obj.id]='当前人物 · 透明 PNG';
  if(sel.kind==='label')formats.label='当前元素 · 透明 PNG';
@@ -162,9 +166,10 @@ function chooseExport(){
  <div class="ctrl"><span>导出内容</span><select id="out-type" aria-label="导出内容">${option(formats,'cover')}</select></div>
  ${A.outputSettings()}
  <div id="out-models"></div>
- <p class="caption" id="out-caption"></p>`,btn('close','取消')+btn('save-image','保存图片','download','','primary'),500);
+ <p class="caption" id="out-caption"></p>`,btn('publish-artwork','发作品','upload')+'<span class="fill"></span>'+btn('close','取消')+btn('save-image','保存图片','download','','primary'),500);
  function change(){
   const part=$('out-type').value,label=part==='label',allow=['cover','background'].includes(part);
+  $('modal-actions').querySelector('[data-action="publish-artwork"]').hidden=part!=='cover';
   A.syncOutput(allow,label);
   const missing=C.missingModels(s,part);
   $('out-models').innerHTML=missing.length?note('未载入的手持模型会在导出时留空 · '+missing.map(C.modelName).join('、'))+btn('local-models','补齐本地模型','box','right'):'';
@@ -179,7 +184,9 @@ function chooseExport(){
    const h=Math.round(Number(opt.value)*9/16);
    opt.textContent=C.platformWidth(s.platformRatio,h)+' × '+h;
   }
-  $('out-caption').textContent=label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
+  $('out-caption').textContent=part==='@weather-near'?'放在人物上方，保留面部避让。':
+   part==='@weather-far'?'放在背景与人物之间，保留雾气、夜色和闪电。':
+   label?'去除周围空白，单独保存透明图片。':'预览辅助线、选框和时长不会导出。背景细节取决于原始分辨率。';
  }
  if(s.renderWidth)$('out-width').value=s.renderWidth;
  $('out-type').onchange=change;$('out-format').onchange=()=>A.syncOutput();change();
@@ -207,7 +214,7 @@ async function saveImage(){
    $('modal').addEventListener('close',cancel,{signal});
   }
   const c=C.platformCrop(await C.exportAsync(s,A.background,w,type,report,signal),s);
-  const suffix=({background:'-背景',army:'-人群',cover:''})[type]??'-人物';
+  const suffix=({background:'-背景',army:'-人群',cover:'','@weather-near':'-weather-front','@weather-far':'-weather-back'})[type]??'-人物';
   const filename=C.filename(s.name).slice(0,50)+suffix+'-'+w+'.'+settings.ext;
   const blob=await C.encodeExport(c,settings,()=>signal.aborted);
   cancel();signal.throwIfAborted();

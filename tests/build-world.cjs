@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Exercise the ZIP picker, Java angle convention and region transitions.
 // All blocks are edited inside the project. Reattaching the original ZIP
 // reconstructs the edited region without writing to the source.
@@ -87,14 +88,14 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.deepEqual(await verify(),[true,true]);
  await change('world-dimension','minecraft:overworld');
  assert.deepEqual(await current(),mixed);assert.deepEqual(await verify(),[true,true]);
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.view?.build?.length&&A.$('busy').hidden);
  assert.deepEqual(await p.evaluate(()=>A.s.background.view.build),mixed);
  await p.evaluate(async()=>{
   C.validateScene(A.s);const doc=JSON.parse(JSON.stringify(C.serialise(A.s,true)));
   A.worldData=null;await A.openSavedScene(doc);
  });
- await p.click('#reframe');await pick();
+ await ui.tool(p,'#reframe');await pick();
  assert.deepEqual(await current(),mixed);assert.deepEqual(await verify(),[true,true]);
  await change('world-dimension','minecraft:the_end');
  assert.deepEqual(await current(),mixed);assert.deepEqual(await verify(),[true,true]);

@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 // Open both examples through the real launcher. Save and reframe after an
 // edit to ensure that the starter poses and teams are never seeded twice.
 const fs=require('node:fs'),path=require('node:path');
@@ -11,7 +12,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  });
  const select=async id=>{await p.click('[data-action=choose-world][data-val="'+id+'"]');await ready()};
  const accept=async()=>{
-  await p.selectOption('#world-output','1280');await p.click('#accept-view');
+  await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
   await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length&&document.getElementById('busy').hidden);
  };
  for(const [id,realm,count,team] of [['void-crossing','end',6,0],['ember-ridge','nether',4,81]]){

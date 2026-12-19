@@ -1,5 +1,9 @@
 /* Web edition uses the same workspace, with the installer one click away. */
 #host a.brand,#host .web-install{text-decoration:none}
+#desk-menu .web-install{display:flex;align-items:center;gap:10px;padding:6px 10px;min-height:37px;border-radius:var(--desk-radius);
+ color:var(--text);text-decoration:none;font-size:var(--desk-label);font-weight:500}
+#desk-menu .web-install:hover,#desk-menu .web-install:focus-visible{background:var(--hover)}
+#desk-menu .web-install .svg{color:var(--muted)}
 #host .web-install{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:1px solid #65cdb875;border-radius:7px;background:#299f8714;color:var(--text,inherit);white-space:nowrap;font-weight:600;font-size:12px}
 #host .web-install:hover{background:#299f8738}
 #host .web-install svg{width:15px;height:15px}
@@ -17,6 +21,7 @@
 
 /* Make room for the actual results even when all the filters are available. */
 #web-extra {display:none}
+html[data-desk=false]{
 @media(min-width:851px) and (max-width:980px){
  #host .brand{width:29px;margin:0}
  #host .brand b{display:none}
@@ -111,4 +116,5 @@
 }
 @media(min-width:548px) and (max-width:750px) and (max-height:530px){
  html[lang=en] #library #steps button{font-size:10.5px}
+}
 }

@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 const fs=require('node:fs/promises'),path=require('node:path');
 require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  const apply=async(key,value='')=>{
@@ -80,7 +81,7 @@ require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  await p.selectOption('[data-sky=cloud]','billow');await idle();
  await capture('billow');
  const saved=await p.evaluate(()=>[f.sky,f.style,f.profile,f.tune,{...f.opt,extend:f.extend!==false}]);
- await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await ui.choose(p,'#world-output','1280');await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);
  const stored=await p.evaluate(()=>{
   const b=A.s.background.view;

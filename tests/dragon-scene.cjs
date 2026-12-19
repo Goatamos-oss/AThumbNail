@@ -1,4 +1,5 @@
 'use strict';
+const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(24000);
  await open('');
@@ -48,7 +49,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    material:motion?.data.groups.some(g=>g.receive?.[1]>.35)};
  });
  assert.notDeepEqual(track.actor,track.camera);assert.deepEqual(track.other,track.manual);assert(track.gpu&&track.material);
- await p.selectOption('#world-output','1280');
+ await ui.choose(p,'#world-output','1280');
  await p.click('#accept-view');await p.waitForFunction(()=>!A.space&&A.s.background.view?.stage?.length===2);
  const check=await p.evaluate(async()=>{
   const s=await C.restore(C.serialise(A.s,true)),d=s.labels.find(a=>a.gazeTarget);
