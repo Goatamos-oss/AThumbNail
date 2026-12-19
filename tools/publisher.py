@@ -2,8 +2,9 @@
 """Forced command for the unprivileged AThumbNail release key.
 
 Only public release archives under the project's fixed GitHub repository are
-accepted. There is no shell, inherited stdin, user-defined URL or executable
-hook. No code from the archive is ever run by the publisher.
+accepted. No shell, user-defined URL or executable hook. The optional upload
+accepts one bounded archive on stdin after a GitHub release metadata check.
+No code from the archive is ever run by the publisher.
 """
 import contextlib
 import errno
@@ -13,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -23,6 +25,7 @@ HOME = Path('/var/lib/athumbnail-publish')
 ROOT = HOME / 'site'
 CURL = '/usr/bin/curl'
 SOURCE = 'https://github.com/Goatamos-oss/AThumbNail/releases/download/'
+RELEASE = 'https://api.github.com/repos/Goatamos-oss/AThumbNail/releases/tags/'
 MAX = 128 * 1024 * 1024
 VERSION = r'[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}'
 SHA = r'[0-9a-f]{64}'
@@ -123,6 +126,45 @@ def download(directory, version, suffix, checksum):
     return dest
 
 
+def published_size(version, suffix, checksum):
+    """Never trust an uploaded archive's local hash as proof of publication."""
+    tag = 'v' + version
+    name = 'AThumbNail-' + version + '-amosgame' + suffix + '.tar.gz'
+    url = SOURCE + tag + '/' + name
+    data = subprocess.check_output(
+        [CURL, '-q', '--fail', '--silent', '--proto', '=https', '--max-filesize', '2097152',
+         '--connect-timeout', '12', '--max-time', '25', '--retry', '1',
+         '--header', 'Accept: application/vnd.github+json',
+         '--user-agent', 'AThumbNail-release', RELEASE + tag],
+        stdin=subprocess.DEVNULL, env={'PATH': '/usr/bin:/bin'}, timeout=55)
+    meta = json.loads(data)
+    check(meta.get('tag_name') == tag and meta.get('draft') is False and meta.get('prerelease') is False,
+          'Not a public stable release')
+    matches = [a for a in meta['assets'] if a.get('name') == name]
+    check(len(matches) == 1, 'Site asset is missing or ambiguous')
+    a = matches[0]
+    check(a.get('browser_download_url') == url and a.get('state') == 'uploaded'
+          and a.get('digest') == 'sha256:' + checksum, 'Site asset metadata mismatch')
+    size = a.get('size')
+    check(type(size) is int and 0 < size <= MAX, 'Invalid published size')
+    return size
+
+
+def receive(directory, version, suffix, checksum, stream):
+    size = published_size(version, suffix, checksum)
+    dest = directory / 'site.tar.gz'
+    digest = hashlib.sha256()
+    with dest.open('xb') as out:
+        while size:
+            block = stream.read(min(262144, size))
+            check(block, 'Upload truncated')
+            size -= len(block)
+            digest.update(block)
+            out.write(block)
+    check(not stream.read(1) and digest.hexdigest() == checksum, 'Upload size or checksum mismatch')
+    return dest
+
+
 def release(root, item):
     check(re.fullmatch(ID, item), 'Unknown release')
     return root / 'releases' / item
@@ -184,17 +226,33 @@ def stage(root, previous, dest, version, suffix, sha, fetch):
         tmp.rename(dest)
 
 
-def command(root, cmd, fetch=download, probe=verify_live):
+def command(root, cmd, fetch=download, probe=verify_live, stream=None, receive_timeout=None):
     previous = current(root)
     if cmd == 'status':
-        return {'active': previous.name, 'version': validate(previous),
+        return {'active': previous.name, 'version': validate(previous), 'direct': True,
                 'releases': sorted(p.name for p in (root / 'releases').iterdir() if re.fullmatch(ID, p.name))}
-    send = re.fullmatch(r'publish (' + VERSION + r')(-r[1-9][0-9]{0,2})? (' + SHA + ')', cmd)
+    send = re.fullmatch(r'publish (' + VERSION + r')(-r[1-9][0-9]{0,2})? (' + SHA + r')( --direct)?', cmd)
     back = re.fullmatch('rollback (' + ID + ')', cmd)
     if send:
-        version, rev, sha = send.groups()
+        version, rev, sha, direct = send.groups()
         dest = release(root, sha)
-        if not dest.exists():
+        if direct:
+            check(stream is not None, 'Missing upload')
+            def upload(folder, v, suffix, checksum):
+                if receive_timeout:
+                    signal.alarm(receive_timeout)
+                try:
+                    return receive(folder, v, suffix, checksum, stream)
+                finally:
+                    if receive_timeout:
+                        signal.alarm(0)
+            if not dest.exists():
+                stage(root, previous, dest, version, rev or '', sha, upload)
+            else:
+                # Drain and verify a repeated upload before reusing the snapshot.
+                with tempfile.TemporaryDirectory(dir=root) as work:
+                    upload(Path(work), version, rev or '', sha)
+        elif not dest.exists():
             stage(root, previous, dest, version, rev or '', sha, fetch)
         validate(dest, version, True)
     elif back:
@@ -219,9 +277,21 @@ def main():
     check(not sys.stdin.isatty(), 'Terminal disabled')
     check(os.getuid() != 0 and pwd.getpwuid(os.getuid()).pw_name == 'athpublish', 'Restricted account only')
     check(ROOT.resolve() == ROOT and (ROOT / 'releases').resolve() == ROOT / 'releases', 'Not a release root')
+    cmd = os.environ.get('SSH_ORIGINAL_COMMAND', '')
     with (ROOT / 'publish.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        print(json.dumps(command(ROOT, os.environ.get('SSH_ORIGINAL_COMMAND', ''))))
+        # Active is an atomically replaced pointer to immutable directories.
+        # Status can still inspect the site during a slow transfer.
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            check(cmd == 'status', 'Another publication is in progress')
+            print(json.dumps(dict(command(ROOT, 'status'), busy=True)))
+            return
+        # Limit a stalled upload without interrupting the live check/rollback.
+        def timeout(signum, frame):
+            raise ValueError('Upload timed out')
+        signal.signal(signal.SIGALRM, timeout)
+        print(json.dumps(command(ROOT, cmd, stream=sys.stdin.buffer, receive_timeout=600)))
 
 
 if __name__ == '__main__':

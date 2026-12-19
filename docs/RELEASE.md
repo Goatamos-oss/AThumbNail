@@ -164,6 +164,8 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 3. 从已配置的本机运行 `pwsh -File tools/publish.ps1 -Status` 记下旧的 active。再运行 `pwsh -File tools/publish.ps1 -Version X.Y.Z -Archive dist/AThumbNail-X.Y.Z-amosgame.tar.gz`。有修订号时加 `-Revision 1` 并使用相应文件名。经固定来源下载、路径和摘要检查后切换。检查 HTTPS 返回的下载、清单、编辑器和社区页面。
 4. 若发布连接中断，先查询状态。需要回退时运行 `pwsh -File tools/publish.ps1 -Rollback <此前记录的 active>`。这只切换网站快照，GitHub 最新版标记和用户已下载的程序需单独处理。
 
+服务器访问 GitHub 大文件较慢时，可用 `-Status` 确认返回 `direct: True`。在上面的发布命令末尾加 `-Direct`，用 PowerShell 7 从这台电脑直传同一份压缩包。仍需先在 GitHub 发布为正式版，服务端从 GitHub API 独立读取对应附件的文件名、下载地址、大小和 SHA-256。元数据不可用、内容不符或中途断开时保留当前站点。上传只接受一个有大小限制的文件，不提供交互式终端、SFTP 或任意路径写入。
+
 发布用户仅能查状态、发布和回滚。密钥与固定服务器指纹留在本机的 `~/.ssh/AThumbNail`，不得随包分发。管理员可在独立的可信会话中将 `/var/lib/athumbnail-publish/.ssh/authorized_keys` 改名为 `authorized_keys.disabled` 来撤销后续连接。不要修改其他用户的密钥。更换机器或服务器时请重新核实指纹。
 
 ### 首次启用社区登录

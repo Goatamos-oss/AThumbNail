@@ -125,6 +125,51 @@ class Policy(unittest.TestCase):
         self.assertEqual(self.publish()['version'], new)
         self.assertEqual(self.request('rollback ' + self.digest)['version'], new)
 
+    def push(self, content=None, override=None, **changes):
+        raw = self.archive.read_bytes()
+        name = 'AThumbNail-' + new + '-amosgame-r2.tar.gz'
+        asset = dict(name=name, state='uploaded', digest='sha256:' + self.digest,
+                     browser_download_url=pub.SOURCE+'v'+new+'/'+name, size=len(raw))
+        asset.update(changes)
+        data = dict(tag_name='v' + new, draft=False, prerelease=False, assets=[asset])
+        data.update(override or {})
+        with patch.object(pub.subprocess, 'check_output', return_value=json.dumps(data).encode()) as lookup:
+            memo = pub.command(self.root, 'publish ' + new + '-r2 ' + self.digest + ' --direct',
+                               probe=lambda p: None, stream=io.BytesIO(raw if content is None else content))
+            self.assertEqual(lookup.call_args[0][0][-1], pub.RELEASE + 'v' + new)
+            self.assertEqual(lookup.call_args[1]['stdin'], pub.subprocess.DEVNULL)
+            return memo
+
+    def test_direct_release_and_replay(self):
+        self.assertTrue(self.request('status')['direct'])
+        self.assertTrue(self.push()['verified'])
+        self.assertEqual(self.request('rollback initial')['version'], old)
+        with self.assertRaises(ValueError):
+            self.push(content=b'x')
+        self.assertEqual(self.request('status')['active'], 'initial')
+        self.assertEqual(self.push()['active'], self.digest)
+        self.assertEqual(self.request('status')['version'], new)
+
+    def test_direct_release_metadata(self):
+        for args in [dict(name='another.tar.gz'), dict(digest='sha256:'+'0'*64), dict(state='new'),
+                     dict(browser_download_url='https://example.invalid/'), dict(size=pub.MAX+1),
+                     dict(size=0), dict(size=-1), dict(size=True), dict(override={'draft': True}),
+                     dict(override={'prerelease': True}), dict(override={'tag_name': 'v'+old})]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.push(**args)
+        self.assertEqual(self.request('status')['active'], 'initial')
+        self.assertFalse(pub.release(self.root, self.digest).exists())
+
+    def test_direct_stream_boundary(self):
+        content = self.archive.read_bytes()
+        for damaged in [content[:-2], content+b'x', b'x'+content[1:], b'']:
+            with self.assertRaises(ValueError):
+                self.push(content=damaged)
+        with self.assertRaises(ValueError):
+            self.request('publish ' + new + '-r2 ' + self.digest + ' --direct')
+        self.assertFalse(pub.release(self.root, self.digest).exists())
+        self.assertEqual(self.request('status')['active'], 'initial')
+
     def test_failure_recovery(self):
         def fail(path):
             self.assertEqual(pub.current(self.root), path)
