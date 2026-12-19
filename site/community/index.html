@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#0a2933">
+ <meta name="referrer" content="no-referrer">
+ <title>创作社区 · AThumbNail</title>
+ <link rel="icon" href="../icon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="../system.css">
+ <link rel="stylesheet" href="styles.css">
+ <script src="shelf.js" defer></script>
+ <script src="app.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols">
+ <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.4c.57.11.78-.25.78-.55v-2.14c-3.2.7-3.88-1.35-3.88-1.35-.53-1.34-1.28-1.69-1.28-1.69-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.12 11.12 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.43-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.15c0 .3.2.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H5Q3 3 3 5v10h2"/></symbol>
+ <symbol id="i-world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+ <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M15 5a3 3 0 0 1 0 6m2 2a6 6 0 0 1 5 6v2"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="i-fav" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.1.9-5.3 5 1.4 7-6.3-3.5-6.3 3.5 1.4-7-5.3-5 7.1-.9z"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 13 5 5L21 6"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z"/></symbol>
+ <symbol id="i-like" viewBox="0 0 24 24"><path d="M12 21 3.4 12.4a5.9 5.9 0 0 1 8.6-8 5.9 5.9 0 0 1 8.6 8z"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4c7-5 9 4 15 0v11c-6 4-8-5-15 0"/></symbol>
+ <symbol id="i-photo" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 18 6-6 5 5 4-4 5 5"/><circle cx="16" cy="9" r="2"/></symbol>
+ <symbol id="i-badge" viewBox="0 0 24 24"><path d="M12 2 15 5l4-.1.1 4L22 12l-3 3-.1 4-4 .1-2.9 3-3-3-4 .1-.1-4L2 12l3-3 .1-4 4-.1zM8 12l3 3 5-6"/></symbol>
+</svg>
+<header class="top">
+ <div class="wrap bar">
+  <a class="brand" href="../"><img src="../icon.svg" width="34" height="34" alt=""><b>AThumbNail</b></a>
+  <nav id="routes" aria-label="社区"></nav>
+  <div class="bar-actions">
+   <button id="lang" type="button"><svg aria-hidden="true"><use href="#i-world"/></svg><span>EN</span></button>
+   <a id="post-new" href="#submit"><svg aria-hidden="true"><use href="#i-plus"/></svg><span>投稿</span></a>
+   <a class="sign-in" id="account" href="#login">登录</a>
+  </div>
+ </div>
+</header>
+<main id="screen" class="wrap" tabindex="-1">
+ <p class="loading" role="status">正在打开社区…</p>
+ <noscript>请开启 JavaScript。Enable JavaScript to use the gallery.</noscript>
+</main>
+<footer class="wrap" id="footer"></footer>
+<div role="status" id="toast" hidden></div>
+<dialog id="ask" aria-labelledby="ask-title"></dialog>
+<dialog id="site-language" aria-labelledby="language-title">
+ <div class="language-brand"><img src="../icon.svg" alt="" width="27" height="27"> AThumbNail <svg aria-hidden="true"><use href="#i-world"/></svg></div>
+ <h2 id="language-title"><span lang="zh-CN">选择语言</span> <span lang="en">Choose a language</span></h2>
+ <div class="language-options">
+  <button type="button" data-language="zh-CN" lang="zh-CN">简体中文 <svg aria-hidden="true"><use href="#i-next"/></svg></button>
+  <button type="button" data-language="en" lang="en">English <svg aria-hidden="true"><use href="#i-next"/></svg></button>
+ </div>
+ <label><input type="checkbox" checked id="remember-site-language"><span lang="zh-CN">记住选择</span><span lang="en">Remember my choice</span></label>
+</dialog>
+</body>
+</html>

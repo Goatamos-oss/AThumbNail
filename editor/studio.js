@@ -473,7 +473,10 @@ function reset(){
    Object.assign(obj,C.labelLayer(obj.id,{uid:obj.uid}));
    if(obj.id==='first-person')C.povHome(obj,s);
   }
-  else if(kind==='label')Object.assign(obj,{width:400,x:640,y:360,angle:0,flip:false,opacity:100,bind:''});
+  else if(kind==='label'){
+   delete obj.picture;
+   Object.assign(obj,{width:400,x:640,y:360,angle:0,flip:false,opacity:100,bind:''});
+  }
   else if(kind==='bg'&&s.ref&&s.background.ref===base.background.ref){s.background=base.background;if(base.duel)s.duel=base.duel}
   else{
    delete s.background.snow;
@@ -487,7 +490,15 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
- ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,
+  ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,
+  'picture-tools':()=>{
+   editView();
+   const d=A.selected().obj.id==='file'?A.selected().obj:A.s.labels.findLast(d=>d.visible&&d.id==='file');
+   if(!d){dispatch('image-label');return}
+   select(d.uid);A.refresh();
+   const block=$('properties').querySelector('[data-picture-tools]')?.closest('details');
+   if(block){block.open=true;block.scrollIntoView({block:'nearest'})}
+  },
  appearance:()=>A.openAppearance(),
  'trace-layer':()=>{if(!A.space)editView();A.traceLayer.toggle()},
  'title-overlap':()=>{
@@ -783,6 +794,10 @@ function field(el,finishing=false){
  const key=el.dataset.field;if(!key||!A.s||el.disabled)return;
  if(fieldEdit&&fieldEdit.key!==key)completeEdit();
  if(!fieldEdit)fieldEdit={key,snap:snap(),live:el.type==='range'||el.type==='color'};
+ if(key.startsWith('o.picture.')){
+  const d=A.selected().obj;if(d.id!=='file')return;
+  d.picture??={...C.pictures.defaults};
+ }
  const [obj,k]=A.scope(key);if(!obj)return;
  let v=el.type==='checkbox'?el.checked:el.value;
  if(el.type==='range'||el.type==='number'){
@@ -1113,6 +1128,10 @@ async function start(version=C.local.defaultVersion){
  try{
   await Promise.all([C.selectPack(version),C.loadRecentSkins(),C.coverFontsReady]);
   const hash=location.hash.slice(1),requested=Object.hasOwn(C.layoutAliases,hash)?C.layoutAliases[hash]:Object.hasOwn(C.templateById,hash)?hash:'';
+  const publicLink=!A.desktop&&location.protocol==='https:';
+  const example=publicLink&&/^project-(solstice|ice-rush|end-flight)$/.exec(hash);
+  const post=publicLink&&/^post-([1-9][0-9]{0,14})$/.exec(hash);
+  const starter=publicLink&&/^sample-(model|block|pose|item|text|character)$/.exec(hash);
   let draft=null;
   try{draft=await C.draft()}catch{/* Use project files if browser storage is disabled. */}
   A.previous=draft;
@@ -1131,6 +1150,21 @@ async function start(version=C.local.defaultVersion){
     if(C.pack!==preset)await C.selectPack(preset.version,preset.custom);
    }
   }
+  // Site samples are fixed local assets. A community URL cannot name a file,
+  // point at a remote host, or silently overwrite the user's draft.
+  if(example&&!A.s){
+   const preset=C.pack,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+   try{
+    const asset=await fetch('../projects/'+example[1]+'.athumb',{signal:controller.signal,credentials:'omit',redirect:'error'});
+    if(!asset.ok)throw Error('示例工程暂时无法访问。');
+    const file=await asset.blob();
+    if(file.size>5*1024*1024)throw Error('示例工程过大。');
+    await A.replace(await C.restore(JSON.parse(await file.text())));saved('工程已打开');
+   }catch(e){
+    issue=e;
+    if(C.pack!==preset)await C.selectPack(preset.version,preset.custom);
+   }finally{clearTimeout(timeout)}
+  }
   if(!A.s&&!requested&&draft?.project){  // A direct template link starts a new editable draft.
    try{
     await A.replace(await C.restore(draft));saved('已恢复草稿');
@@ -1141,6 +1175,12 @@ async function start(version=C.local.defaultVersion){
   else if(!C.vanilla.storage)A.toast('本机缓存不可用，下次打开需要重新获取 Vanilla。',true);
   if(!C.local.plates.length)goto('backgrounds');
   if(issue)A.warn(issue);
+  else if(post){
+   try{await A.openCommunityPost(Number(post[1]))}catch(e){A.warn(e)}
+  }
+  else if(starter){
+   try{await A.openCommunitySample(starter[1])}catch(e){A.warn(e)}
+  }
   else if(initial)A.startScreen();
   else if(A.s.background.view?.workspace==='3d'&&A.canReframe(A.s.background))await A.viewActions.reframe();
   A.desktop?.ready();

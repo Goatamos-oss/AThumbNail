@@ -1,7 +1,7 @@
 'use strict';
 require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('T005');
- await p.route('https://api.github.com/**',r=>r.fulfill({json:[],headers:{'Access-Control-Allow-Origin':'*'}}));
+ await p.route('https://amosgame.com/athumbnail/api/community/feed?**',r=>r.fulfill({json:{page:1,next:false,items:[]},headers:{'Access-Control-Allow-Origin':'*'}}));
  const {atlas,json,posts}=await p.evaluate(async()=>{
   const W=C.workshop;
   function png(w,h){

@@ -8,6 +8,7 @@ A.focusSpaceTool=key=>{
  if(key==='render'||key==='output')A.space.renderPanel?.show(key==='output'?'output':'preview');
  else if(key==='outliner')A.space.outliner?.open();
  else if(key==='team')A.space.staging.openTeams();
+ else if(key==='erase')A.space.staging.openBuild(null,'erase');
  else if(key==='air'||key==='build')A.space.staging.openBuild(key==='air'?'air':'surface');
  else if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
@@ -56,6 +57,8 @@ function shortcuts(d){
  if(!d){
   add('角色','添加第一人称动作','camera','角色 → 动作 · 独立前景','第一人称 POV first person 手持 手臂 持剑 挥剑 格挡 瞄准 视角手 fps','label','first-person');
   add('后期','背景滤镜','paint','换背景 → 背景滤镜','背景蓝色滤镜 冰蓝 单色 调色 纯色叠加 蓝色染色 tint filter','bg-tones');
+  add('素材','导入图片元素','image','加元素 → 2D 元素 → 图片','图片 相片 截图 上传 画中画 素材 picture image photo overlay','image-label');
+  add('后期','图片处理','image','选择图片 → 圆角与边框','圆边 原边 圆角 画中画 卡片 阴影 投影 描边 边框 相框 裁剪 裁切 混合模式 图片滤镜 头像 crop frame round radius corners shadow photo border image','picture-tools');
   add('素材','添加瞄准环','focus','加元素 → 箭头与标注','准星 红色 十字 aim guide crosshair reticle','label','aim-ring');
   add('后期','标题穿插','type','选择标题 → 元素内容 · 没有标题时添加一个','标题遮挡 人物压字 文字穿插 手臂 武器 手持物 遮住字 抠图 蒙版 标题前后关系','title-overlap');
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
@@ -164,6 +167,7 @@ function shortcuts(d){
  const stageTool=key=>()=>d?A.focusSpaceTool(key):A.openSpace('stage','',key);
  add('构图','对照图','layers','导入参考图，叠加、差值或左右对比','临摹 复刻 对照图层 参考图 透明度 融合方式 混合模式 差值 正片叠底 跟图 原图 参考线 tracing overlay reference','trace-layer');
  add('布景','连续搭建方块','box','3D 布景 → 搭建 · B','存档 放置 搭方块 铺路 平台 笔刷 拉墙 直线 围框 擦除 替换 还原 建造 build blocks',stageTool('build'));
+ add('布景','破坏方块','box','3D 布景 → 方块 → 破坏','挖方块 挖掉 拆除 拆方块 删方块 删除方块 擦除 移除方块 破坏地形 存档 delete remove erase dig mine break blocks',stageTool('erase'));
  add('布景','悬空放置方块','box','搭建 → 悬空 · 滚轮调距离','凭空 空中 浮空 方块 高度 定高 fangkuai air',stageTool('air'));
  add('角色','交换左右手物品','swap','选中一位玩家 · X','快速换手 互换 切换左右手 主手 副手 手持物品 交换武器 huanshou swap hands','swap-hands');
  add('角色','受击变红','heart','玩家 → 受击帧与强度','受伤 掉血 红闪 红色 伤害 变色 hurt damage hit hong shouji',reveal('hurt','hurt'));

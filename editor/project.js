@@ -264,6 +264,7 @@ function validate(s){
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&typeof l.file==='string'&&l.file.startsWith('file-'),'所选工程的元素版本不可用');
    if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
+   if(l.picture!==undefined)check(l.id==='file'&&C.pictures.valid(l.picture),'图片裁切或外观参数无效');
    if(C.byLabel[l.id]?.type==='name'){
     if(l.nameFont!=null)check(typeof l.nameFont==='string'&&Object.hasOwn(C.nameFonts,l.nameFont),'名牌字体无效');
     for(const [k,limit] of [['prefix',12],['sender',24],['suffix',12]])if(l[k]!=null)check(typeof l[k]==='string'&&l[k].length<=limit);

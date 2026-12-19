@@ -156,7 +156,7 @@ function candidates(field,draw,settings,stands=[]){
   if(!field.within(at)){fail(at,'超出已读取区域，可扩大范围或调近距离');continue}
   const k=F.key(at),edit=field.edits.get(k),current=field.lookup(at),id=field.sourceID(at);
   const replaceable=edit===undefined&&(v.models?.[id]===1||v.models?.[id]===2||v.decals?.[id]);
-  if(action!=='add'&&draw.start.source?.object){fail(at,'这是独立道具，请用选择工具调整');continue}
+  if(action!=='add'&&draw.start.source?.object){fail(at,action==='erase'?'独立方块请按 Esc，选中后按 Delete 删除':'这是独立道具，请用选择工具调整');continue}
   if(action==='restore'&&edit===undefined){fail(at,'这里已是原地形');continue}
   if((action==='erase'||action==='replace')&&current==='air'){fail(at,'此处没有方块');continue}
   let value=action==='erase'?'air':action==='restore'?null:chosen;

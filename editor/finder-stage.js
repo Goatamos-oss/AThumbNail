@@ -667,15 +667,16 @@ C.setupStaging=(d,restore,opts)=>{
   if(mode!=='build')return;
   mode='select';builder.exit();last='';browse();
  }
- function openBuild(anchor){
+ function openBuild(anchor,action='add'){
   if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
   if(mode==='place'&&d.newIDs.includes(id)&&!stand())remove();
   selectionRun++;closeTeams();d.nav.release();d.history.flush();
   d.pane='stage';category='block';mode='build';hover=null;last='';
-  $('space-search').value='';builder.enter(anchor);
+  $('space-search').value='';builder.enter(anchor,action);
   browse();controls();showTrack();status(hint());view.focus({preventScroll:true});
  }
  on($('build-enter'),'click',()=>openBuild());
+ on($('build-break'),'click',()=>openBuild(null,'erase'));
  on($('build-prop'),'click',()=>{setTool('select');status('独立方块可以旋转、缩放和移动 · 左侧选择方块')});
  function closeTeams(){
   if(category!=='team')return;
@@ -693,7 +694,7 @@ C.setupStaging=(d,restore,opts)=>{
  let mobGroup='',particleGroup='',blockGroup='',itemGroup='',limits={},priorQuery='';
  function browse(){
   $('build-switch').hidden=category!=='block';
-  $('build-enter').setAttribute('aria-pressed',String(mode==='build'));
+  builder.markMode();
   $('build-prop').setAttribute('aria-pressed',String(mode!=='build'));
   const building=mode==='build';
   $('space-search').placeholder=building?'搜索搭建材质、拼音或 ID':'跨分类搜名称、拼音或 ID';

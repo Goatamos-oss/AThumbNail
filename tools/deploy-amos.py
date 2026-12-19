@@ -271,6 +271,14 @@ def publish(opts):
         for source in payload.rglob('*'):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
+        assets.update(('system.css', 'community/index.html', 'community/app.js', 'community/styles.css',
+                       'community/shelf.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',
+                       'fonts/fraunces.txt', 'art/solstice.webp', 'art/solstice-cover.webp',
+                       'projects/solstice.athumb', 'projects/ice-rush.athumb', 'projects/end-flight.athumb'))
+        for example in ('picture-tools', 'motion-step', 'lens-spin'):
+            assets.update((f'art/{example}.webp', f'guide/{example}.png'))
+        for kind in ('model', 'item', 'block', 'text', 'pose', 'character'):
+            assets.update((f'art/sample-{kind}.webp', f'projects/sample-{kind}.atw'))
         assets.update(('art/aim-guide.webp', 'art/end-flight.webp', 'art/ice-rush.webp',
                        'guide/aim-compare.png', 'guide/end-build.png', 'guide/ice-rush.png'))
         require('href="editor/"' in (payload / 'index.html').read_text(encoding='utf-8'), 'Missing web launch link')

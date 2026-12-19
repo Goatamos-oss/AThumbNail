@@ -4,13 +4,17 @@
 // from the signed-off build number in release.json, never from this order.
 module.exports={
  '0.6.14':{
-  date:'2026-12-19',title:['动作库与镜头效果','Player actions and lens effects'],
+  date:'2026-12-19',title:['动作定格、图片工具与社区','Actions, images and community'],
   items:[
-   ['选挥锤、吃东西或举盾，切换步伐和姿态，停在想用的那一帧。','Swing a mace, eat or block. Choose a stride and posture, then freeze the frame you like.','diamond','18 种原版行为','18 vanilla actions'],
-   ['浏览 71 个社区动作，或从本机导入 Mine-imator、Blockbench 和 Emotecraft 玩家关键帧。','Explore 71 community clips and poses or import player keyframes from Mine-imator, Blockbench and Emotecraft.','grass','新动作库','Player library'],
-   ['只让背景旋转模糊，或在 3D 里锁定主体，推拉镜头改变背景透视。','Apply spin blur to the background or use a 3D dolly zoom to change perspective while keeping the subject in frame.','sun','镜头效果','Lens effects']
+   ['挥锤、进食或举盾，停在想用的那一帧。另有 71 个社区动作可供选择。','Freeze a swing, a bite or a block. Choose from 71 more community clips and poses.','diamond','18 种原版行为','18 vanilla actions'],
+   ['粘贴图片就能做封面卡片，拖动取景，调圆角、描边和阴影。','Paste a picture, drag to reframe it and adjust the corners, border and shadow.','grass','圆角图片卡片','Picture cards'],
+   ['看精选封面，打开作者分享的工程。动作、模型和文字样式也能直接套用。','Explore featured covers, open shared projects and try poses, models and text styles.','sun','精选作品与工坊','Gallery and Workshop']
   ],
   details:[
+   ['从本机导入 Mine-imator、Blockbench 和 Emotecraft 玩家关键帧。','Import player keyframes from Mine-imator, Blockbench and Emotecraft.'],
+   ['只让背景旋转模糊，或在 3D 里锁定主体，推拉镜头改变背景透视。','Use spin blur on the background or a 3D dolly zoom that keeps the subject in frame.'],
+   ['网页版和桌面端都能从「方块」直接切换到「破坏」。修改保留在工程里，原存档不变。','Use Break in the web editor or desktop app. Block edits stay in the project and leave the original world intact.'],
+   ['换图保留样式，支持调色、混合模式和单独导出透明 PNG。','Replace images without losing styles, blend layers, adjust colors and export transparent PNGs.'],
    ['动作库保留 52 个经典动作。可按类别和来源筛选，收藏常用动作。','Filter by category or source, save favorites and keep all 52 classic poses.'],
    ['新增变焦模糊、方向模糊、移轴虚化和色散。可选择仅背景、场景或整张图。','Use zoom blur, directional blur, tilt shift and color fringing on the background, scene or whole frame.'],
    ['新建布景提高了方块云的默认高度。飞行时会显示相对云层的位置。','New scenes have higher block clouds. The flight readout shows your position relative to them.'],

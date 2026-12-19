@@ -154,7 +154,7 @@ C.resourceIcon=key=>{
  }
  return (C.handBlock(key)?.[0]||C.tex(key))?.image;
 };
-C.elementName=d=>d.id==='file'&&d.pixelArt?d.name||'像素画':d.id==='resource-icon'?C.resourceName(d.resource):
+C.elementName=d=>d.id==='file'?(d.pixelArt?d.name||'像素画':'图片'):d.id==='resource-icon'?C.resourceName(d.resource):
  d.id==='atlas-model'&&typeof d.name==='string'&&d.name?d.name.slice(0,64):C.byLabel[d.id]?.name;
 C.labelGroups=[...new Set(list.map(d=>d.group))];
 C.addStatusIcons=names=>{
@@ -436,7 +436,7 @@ function asset(d,f,sz){
  }
 }
 C.labelImage=(d,width=384,light)=>{
- const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
+ const f=C.byLabel[d.id];if(!f)return d.id==='file'&&d.picture?C.pictures.raster(d,width):C.images.get(d.file);
  if(d.id==='first-person')return C.povPNG({...d,angle:0,flip:false,opacity:100},width);
  if(f.type==='game-ui')return C.gameUI.image(d);
  if(d.id==='atlas-model')return C.atlasImage(d,width,light);
@@ -473,10 +473,12 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null)=>{
     g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
    }
   }
-  g.drawImage(t,-w/2,-h/2,w,h);g.restore();
+  if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
+  else g.drawImage(t,-w/2,-h/2,w,h);
+  g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
-  ...(C.isParticle(d)||d.id==='aim-ring'||wrap?{cutout:t}:{})};
+  ...(C.isParticle(d)||d.id==='aim-ring'||wrap||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{})};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
  if(d.id==='first-person')return C.povPNG(d,width,scene);
@@ -484,7 +486,7 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
  const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
- const pad=C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):0;
+ const pad=d.id==='file'?C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):0;
  const scale=Math.min(1,4050/(Math.max(x,y)+2*pad)),c=C.canvas(Math.ceil((x+2*pad)*scale),Math.ceil((y+2*pad)*scale));
  // Thumbnails show the reusable asset. The standalone export instead
  // applies the same screen-space mask and lighting as the project.

@@ -2,7 +2,7 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,W=C.workshop,{$,btn,esc,icon,search}=A;
 const badge={template:'image',pose:'move',character:'user',text:'type',item:'sticker',block:'box',model:'box',texture:'paint'};
-const local=C.personalCatalog('workshop'),hiddenKey='athumbnail.hidden.issues.v1';
+const local=C.personalCatalog('workshop'),hiddenKey='athumbnail.hidden.posts.v1';
 const hidden=new Set();
 try{for(const n of JSON.parse(localStorage.getItem(hiddenKey)||'[]'))if(Number.isSafeInteger(n))hidden.add(n)}catch{}
 const hide=(n,flag)=>{
@@ -24,13 +24,13 @@ async function use(recipe,opt){
  catch(e){A.toast(e.message,true)}
  finally{A.busy('')}
 }
-function pasted(){
- A.modal('从 GitHub 投稿正文套用',`<div id="work-paste">
-  <label class="atelier-label">从 GitHub 已发布的作品复制整段正文或 ATW1 代码
+function pasted(code=''){
+ A.modal('粘贴投稿码',`<div id="work-paste">
+  <label class="atelier-label">粘贴 ATW1 投稿码，或旧版 GitHub 作品正文
   <textarea maxlength="65536" id="work-raw" rows="4" spellcheck="false" placeholder="ATW1:…"></textarea></label>
-  <div class="work-line">${link('paste-source',W.base+'?q=is%3Aissue+is%3Aopen+%22AThumbNail%22+in%3Atitle','浏览 GitHub 原帖')}
+  <div class="work-line">${link('paste-source',W.base+'#workshop','浏览社区')}
   <span class="fill"></span>${tool('work-read','检查并预览')}</div>
-  <div class="work-stage" id="paste-art">仅在本机读取，不会发布或修改原帖。</div>
+  <div class="work-stage" id="paste-art">只在本机预览，确认后才套用。</div>
   <span class="work-hint" id="paste-hint" role="status"></span></div>`,tool('paste-return','返回工坊')+'<span class="fill"></span><span id="paste-options"></span><button class="primary" id="paste-use" disabled>套用</button>',650);
  const input=$('work-raw'),go=$('paste-use'),art=$('paste-art'),tip=$('paste-hint'),opts=$('paste-options');
  let seq=0;
@@ -49,24 +49,17 @@ function pasted(){
    go.disabled=false;go.onclick=()=>use(q,$('paste-choice').value);
   }catch(e){if(n===seq){art.textContent='无法预览';tip.textContent=e.message}}
  };
+ if(typeof code==='string'&&code){input.value=code;$('work-read').click()}
 }
 function report(item){
- const options=['搬运或侵权','骚扰或不当内容','广告和垃圾内容','虚假描述或无法使用','其他'];
  A.modal('举报作品 #'+item.number,`<div class="work-report">
  <b>${esc(item.name)}</b>
- <label class="atelier-label">举报原因${select('work-reason',Object.fromEntries(options.map(s=>[s,s])),'举报原因')}</label>
- <p>仅隐藏会立即在本机屏蔽这件作品。举报会打开 GitHub 的公开反馈页，你可以补充说明，再登录提交。请勿填写个人信息。</p>
- <p>维护者核查后可关闭原投稿，刷新后它将从公开列表移除。</p>
- <div id="work-report-link"></div></div>`,
+ <p>仅本机隐藏会立即移除列表里的作品。举报会在社区打开填写页面，只有你和审核员能看到举报内容。</p>
+ <div id="work-report-link">${link('work-flag',W.communityPost(item.number,true),'去社区举报',true)}</div></div>`,
  tool('work-cancel-report','返回工坊')+tool('work-hide','仅本机隐藏'),458);
- const update=()=>{
-  $('work-report-link').innerHTML=link('work-flag',W.report(item.number,$('work-reason').value),'去 GitHub 举报并在本机隐藏',true);
-  $('work-flag').onclick=()=>{hide(item.number,true);setTimeout(()=>{if($('work-flag'))show()},0)};
- };
  $('work-cancel-report').onclick=()=>show();$('work-hide').onclick=()=>{hide(item.number,true);show()};
- $('work-reason').onchange=update;update();
 }
-const keyOf=row=>row.number?'issue-'+row.number:'example-'+row.type;
+const keyOf=row=>row.number?(row.community?'post-':'issue-')+row.number:'example-'+row.type;
 const copyHint='浏览和套用免登录，投稿与点赞需要登录 GitHub。';
 function valid(row){
  try{return (row.number===0||Number.isSafeInteger(row.number)&&row.number>0)&&W.decode(row.code).type===row.type}catch{return false}
@@ -125,16 +118,16 @@ async function show(){
    art.textContent=src.value==='muted'?'这里会列出你隐藏的投稿。':src.value==='saved'?'点击作品下方的收藏，保存一份到本机。':'这个分类还没有匹配的作品。';
    return;
   }
-  const isReal=item.number>0,muted=hidden.has(item.number);
+  const isReal=item.number>0&&item.community,muted=hidden.has(item.number)&&isReal;
   info.innerHTML=`<div class="work-line">${label(item.type)}<b class="cut">${esc(item.name)}</b><span class="fill"></span>
-   ${isReal?'#'+item.number+' · '+esc(item.author):'内置示例'}</div>
+   ${isReal?'#'+item.number+' · '+esc(item.author):item.number?'GitHub · '+esc(item.author):'内置示例'}</div>
    <p>${esc(item.desc||'作者未填写说明。')}</p>
    <div class="work-line wrap">${tool('work-save','收藏','star')}
-    ${isReal?link('work-like',W.base+'/'+item.number,'GitHub 点赞 · '+item.likes):''}
+    ${isReal?link('work-like',W.communityPost(item.number),'社区点赞 · '+item.likes):''}
     ${item.type==='pose'?tool('work-keep','存到我的动作'):item.type==='character'?tool('work-keep','存到我的角色'):''}
     <span class="fill"></span>${isReal?tool(muted?'work-unhide':'work-report',muted?'取消隐藏':'举报 / 隐藏'):''}
    </div>
-   <div class="work-hint">${isReal?'在 GitHub 原帖上点 👍，返回后点刷新查看票数。':copyHint}</div>`;
+   <div class="work-hint">${isReal?'在社区查看创作者、点赞或收藏。这里的收藏只存在本机。':copyHint}</div>`;
   actions.innerHTML=select('work-choice',W.actions(item.type),'套用方式');
   $('work-choice').onchange=()=>preview(item);
   star(item);
@@ -157,7 +150,7 @@ async function show(){
   const q=filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const muted=src.value==='muted',favorites=src.value==='saved';
   const from=favorites?[...saved.values()]:muted?[...new Map([...saved.values(),...posts].map(i=>[keyOf(i),i])).values()]:[...posts,...samples];
-  visible=from.filter(item=>(type==='all'||item.type===type)&&hidden.has(item.number)===muted&&q.every(k=>
+  visible=from.filter(item=>(type==='all'||item.type===type)&&Boolean(item.community&&hidden.has(item.number))===muted&&q.every(k=>
    (item.name+' '+W.types[item.type]+' '+item.author+' '+item.desc+' #'+item.number).toLowerCase().includes(k)));
   if(sort.value==='likes')visible.sort((a,b)=>(b.likes||0)-(a.likes||0)||b.number-a.number);
   const online=visible.filter(v=>v.number).length;
@@ -176,7 +169,7 @@ async function show(){
   loading=true;refresh.disabled=true;
   const ctrl=new AbortController(),stop=()=>ctrl.abort();
   signal.addEventListener('abort',stop,{once:true});timeout=setTimeout(stop,12000);
-  say('正在从 GitHub 读取公开投稿…');
+  say('正在读取审核通过的作品…');
   try{
    const data=await W.fetchPage(n,ctrl.signal);
    if(dead)return;
@@ -188,7 +181,7 @@ async function show(){
    say((data.skipped?'已跳过 '+data.skipped+' 件格式异常的投稿。':'')+(posts.length?'已同步 '+posts.length+' 件公开作品。':'目前没有公开投稿，先试试内置示例。')+copyHint);
   }catch(e){
    if(dead)return;
-   say((ctrl.signal.aborted?'连接 GitHub 超时。':e.message)+'正在显示本机缓存与示例。',true);
+   say((ctrl.signal.aborted?'连接工坊超时。':e.message)+'正在显示本机缓存与示例。',true);
   }finally{
    clearTimeout(timeout);signal.removeEventListener('abort',stop);loading=false;refresh.disabled=false;
   }
@@ -212,9 +205,9 @@ async function show(){
  const [stored,cache]=await Promise.all([local.list().catch(()=>[]),C.workshopFeed().catch(()=>null)]);
  if(dead)return;
  saved=new Map(stored.filter(valid).map(item=>[keyOf(item),item]));
- if(cache?.cards?.length){posts=cache.cards.filter(valid);more=cache.next;page=1}
+ if(cache?.source==='community'&&cache.cards?.length){posts=cache.cards.filter(valid);more=cache.next;page=1}
  paint();
- if(cache?.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
+ if(cache?.source==='community'&&cache.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
  else feed();
 }
 
@@ -248,14 +241,14 @@ function publish(type='template',name='',supplied=null){
   <section class="work-post-result">
    <div class="work-stage" id="publish-art">检查后显示要公开的内容</div>
    <div class="work-consent">
-    <label class="atelier-check"><input type="checkbox" id="publish-check" disabled>我有权分享这件作品，并同意公开到 GitHub。</label>
-    <p id="publish-hint">只在本机准备。打开 GitHub 后，请检查发布内容，登录并亲自提交。</p>
+    <label class="atelier-check"><input type="checkbox" id="publish-check" disabled>我有权分享这件作品，确认预览里没有私人内容。</label>
+    <p id="publish-hint">先在本机检查，登录社区后再提交。</p>
     <textarea id="publish-body" spellcheck="false" aria-label="投稿正文" rows="3" readonly hidden></textarea>
     <div class="work-line" id="publish-link"></div>
    </div>
   </section>
  </div>`,
- tool('publish-back','返回工坊')+'<span class="fill"></span><span class="atelier-help">发布后回到工坊点刷新。关闭 GitHub 原帖即可从公共列表撤下。</span>'+btn('close','取消'),980);
+ tool('publish-back','返回工坊')+'<span class="fill"></span><span class="atelier-help">投稿后可以在社区「我的稿件」查看审核进度或撤回。</span>'+btn('close','取消'),980);
  const root=$('work-post'),art=$('publish-art'),msg=$('publish-status'),ready=$('publish-check'),out=$('publish-body'),hint=$('publish-hint'),
   submit=$('publish-link'),build=$('publish-build'),n=$('publish-name'),desc=$('publish-desc');
  let seq=0,share=null;
@@ -263,15 +256,35 @@ function publish(type='template',name='',supplied=null){
   seq++;share=null;ready.checked=false;ready.disabled=true;submit.replaceChildren();out.value='';out.hidden=true;msg.textContent='';
   art.textContent='检查后显示要公开的内容';hint.textContent='先检查预览，再决定是否公开。';build.disabled=false;
  };
+ // Web users transfer a single reviewed package through same-origin storage.
+ // The desktop WebView never shares a login or its private storage with a browser.
  function controls(){
   if(!share||!ready.checked){submit.replaceChildren();out.hidden=true;return}
-  out.hidden=!share.paste;
-  submit.innerHTML=(share.paste?tool('publish-copy','复制投稿正文','copy'):'')+
-   link('publish-github',share.href,share.paste?'去 GitHub 粘贴发布':'去 GitHub 确认发布',true);
-  if($('publish-copy'))$('publish-copy').onclick=async e=>{
+  const direct=location.origin==='https://amosgame.com'&&!A.desktop;
+  out.hidden=true;
+  const save=tool('publish-file','保存投稿包','download');
+  const visit=link('publish-community',W.base+'#submit',direct?'在社区继续':'打开投稿页',true);
+  submit.innerHTML=(direct?visit+save:save+visit)+tool('publish-copy','复制投稿码','copy');
+  hint.textContent=direct?'点击「在社区继续」会带入本次预览和投稿码，确认后才上传。':'保存投稿包，在社区的投稿页选择这个 JSON 文件。';
+  $('publish-file').onclick=()=>{
+   if(!share||!ready.checked)return;
+   C.download(new Blob([JSON.stringify(share)],{type:'application/json'}),C.filename(share.title).slice(0,40)+'.atwork.json');
+  };
+  if(direct)$('publish-community').onclick=e=>{
+   const button=e.currentTarget;
+   if(!share||!ready.checked){e.preventDefault();return}
+   try{
+    const prefix='ath.work.transfer.',now=Date.now();
+    for(const k of Object.keys(localStorage))if(k.startsWith(prefix)&&Number(k.slice(prefix.length).split('-')[0])<now-900000)localStorage.removeItem(k);
+    const id=now+'-'+crypto.randomUUID();
+    localStorage.setItem(prefix+id,JSON.stringify(share));
+    button.href=W.base+'#submit/'+id;
+   }catch{e.preventDefault();hint.textContent='无法在标签页之间传递，请保存投稿包并在社区打开。';button.onclick=null;button.href=W.base+'#submit'}
+  };
+  $('publish-copy').onclick=async e=>{
    const b=e.currentTarget;
-   try{await navigator.clipboard.writeText(share.body);b.textContent='已复制正文'}
-   catch{out.focus();out.select();b.textContent='请按 Ctrl+C 复制'}
+   try{await navigator.clipboard.writeText(share.code);b.textContent='已复制投稿码'}
+   catch{out.hidden=false;out.focus();out.select();b.textContent='请按 Ctrl+C 复制'}
   };
  }
  const form=async()=>{
@@ -306,9 +319,9 @@ function publish(type='template',name='',supplied=null){
    const im=await W.preview(q);
    if(seq!==mine||!root.isConnected)return;
    append(art,im,type);
-   share=W.share(q);out.value=share.body;ready.disabled=false;
-   hint.textContent=share.paste?'内容较长。请复制正文，在 GitHub 新建页面的正文框粘贴，登录后确认提交。':'打开 GitHub 将预填标题和正文。登录后请确认提交。';
-   msg.textContent='已检查 · '+W.types[type]+' · '+share.body.length.toLocaleString()+' 字符。';
+   share=W.transfer(q,im);out.value=share.code;ready.disabled=false;
+   hint.textContent='确认预览后，前往社区提交审核。';
+   msg.textContent='已检查 · '+W.types[type]+' · '+share.code.length.toLocaleString()+' 字符。';
    controls();
   }catch(e){
    if(seq===mine){msg.textContent=e.message;msg.classList.add('error');art.textContent='请按提示调整再检查。'}
@@ -320,6 +333,24 @@ function publish(type='template',name='',supplied=null){
  ready.onchange=controls;build.onclick=form;
  if(nophoto&&title)form();
 }
+A.openCommunitySample=async type=>{
+ if(!['model','block','pose','item','text','character'].includes(type))throw Error('未找到此工坊示例。');
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch('../projects/sample-'+type+'.atw',{signal:controller.signal,credentials:'omit',redirect:'error'});
+  if(!r.ok||Number(r.headers.get('content-length'))>61032)throw Error('未找到此工坊示例。');
+  const code=(await r.text()).trim();
+  if(W.decode(code).type!==type)throw Error('工坊示例分类不符。');
+  pasted(code);
+ }finally{clearTimeout(timeout)}
+};
+A.openCommunityPost=async id=>{
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const item=await W.fetchPost(id,controller.signal);
+  pasted(item.code);
+ }finally{clearTimeout(timeout)}
+};
 A.workshopPublish=publish;
 A.workshopActions={workshop:()=>show(),'publish-template':()=>publish('template'),'publish-letter':()=>publish('text')};
 })();

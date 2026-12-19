@@ -40,22 +40,24 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   if(!W.readIssue({...first,body:first.body.replaceAll('\n','\r\n')}))throw Error('Windows newlines');
   return [...entries,{...first,number:5,body:'Invalid'}, {...first,number:6,title:'other'}];
  });
+ const rows=issues.map(i=>({id:i.number,state:'published',title:'Entry '+i.number,kind:['pose','template','character','text','text','model'][i.number-1],
+  author:{login:i.user.login},likes:i.reactions['+1'],code:i.body.trim()}));
  const calls=[];let offline=false,limited=false;
- await p.route('https://api.github.com/**',route=>{
+ await p.route('https://amosgame.com/athumbnail/api/community/feed?**',route=>{
   const r=route.request();calls.push([r.method(),r.url(),r.headers().authorization,r.headers().cookie]);
   if(offline)return route.abort();
-  if(limited)return route.fulfill({status:403,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'x-ratelimit-remaining,x-ratelimit-reset','x-ratelimit-remaining':'0','x-ratelimit-reset':String(Date.now()/1000+200)}});
-  return route.fulfill({json:issues,headers:{'Access-Control-Allow-Origin':'*'}});
+  if(limited)return route.fulfill({status:429,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'retry-after','retry-after':'200'}});
+  return route.fulfill({json:{items:rows,page:1,next:false},headers:{'Access-Control-Allow-Origin':'*'}});
  });
- const online=async()=>{await click('workshop');await p.waitForSelector('[data-entry="issue-1"]');await p.waitForSelector('#work-apply:enabled')};
- const choose=async n=>{await p.click('[data-entry="issue-'+n+'"]');await p.waitForSelector('#work-apply:enabled')};
+ const online=async()=>{await click('workshop');await p.waitForSelector('[data-entry="post-1"]');await p.waitForSelector('#work-apply:enabled')};
+ const choose=async n=>{await p.click('[data-entry="post-'+n+'"]');await p.waitForSelector('#work-apply:enabled')};
  const applied=async()=>{await p.locator('#modal').waitFor({state:'hidden'});await p.locator('#busy').waitFor({state:'hidden'})};
  const cancel=async()=>{await p.keyboard.press('Escape');await p.locator('#modal').waitFor({state:'hidden'})};
- await online();assert.equal(await p.locator('#work-cards [data-entry^=issue-]').count(),4);
- await p.selectOption('#work-sort','likes');assert.equal(await p.locator('#work-cards button').first().getAttribute('data-entry'),'issue-4');
+ await online();assert.equal(await p.locator('#work-cards [data-entry^=post-]').count(),4);
+ await p.selectOption('#work-sort','likes');assert.equal(await p.locator('#work-cards button').first().getAttribute('data-entry'),'post-4');
  await p.fill('#work-query','fixture-1');assert.equal(await p.locator('#work-cards [data-entry]').count(),1);
  await p.fill('#work-query','');await choose(1);
- assert.equal(await p.locator('#work-like').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/issues/1');
+ assert.equal(await p.locator('#work-like').getAttribute('href'),'https://amosgame.com/athumbnail/community/#post/1');
  await p.click('#work-save');await p.waitForSelector('#work-save[aria-pressed=true]');
  await p.click('#work-keep');await p.waitForFunction(async()=>(await C.personalPoses()).length===1);
  await shot(p,'work-qa-only');
@@ -63,21 +65,26 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await online();await choose(3);await p.click('#work-keep');await p.waitForFunction(async()=>(await C.myCharacters.list()).length===1);
  await p.click('#work-report');await p.waitForSelector('#work-flag');
  const flag=new URL(await p.locator('#work-flag').getAttribute('href'));
- assert.ok(flag.searchParams.get('body').includes('/issues/3'));assert.equal(flag.host,'github.com');
- await p.click('#work-hide');await p.waitForSelector('[data-entry="issue-1"]');assert.equal(await p.locator('[data-entry="issue-3"]').count(),0);
+ assert.equal(flag.hash,'#report/3');assert.equal(flag.host,'amosgame.com');
+ await p.click('#work-hide');await p.waitForSelector('[data-entry="post-1"]');assert.equal(await p.locator('[data-entry="post-3"]').count(),0);
  await p.selectOption('#work-source','muted');await p.click('#work-unhide');await p.selectOption('#work-source','online');
  await choose(3);await choose(2);await p.click('#work-apply');await applied();
  assert.equal(await p.evaluate(()=>A.s.ref),'T005');assert.equal(await p.evaluate(()=>A.s.actors[0].x),501);
  await click('undo');await p.waitForFunction(()=>A.s.ref==='F001');assert.equal(await p.evaluate(()=>A.actor().angles.ra[0]),118);
  await online();await p.click('#work-publish');
- await p.waitForSelector('#publish-check:enabled');assert.equal(await p.locator('#publish-github').count(),0);
- await p.check('#publish-check');assert.equal((new URL(await p.locator('#publish-github').getAttribute('href'))).searchParams.get('body'),null);
+ await p.waitForSelector('#publish-check:enabled');assert.equal(await p.locator('#publish-community').count(),0);
+ await p.check('#publish-check');assert.equal((new URL(await p.locator('#publish-community').getAttribute('href'))).searchParams.get('body'),null);
  assert.ok((await p.locator('#publish-body').inputValue()).includes('ATW1:'));
  await shot(p,'work-reviewed');
- await p.fill('#publish-name','Edited title');assert.equal(await p.locator('#publish-github').count(),0);
+ await p.fill('#publish-name','Edited title');assert.equal(await p.locator('#publish-community').count(),0);
  await p.selectOption('#publish-type','pose');await p.waitForSelector('#publish-check:enabled');await p.check('#publish-check');
- const link=new URL(await p.locator('#publish-github').getAttribute('href'));
- assert.equal(link.pathname,'/Goatamos-oss/AThumbNail/issues/new');assert.ok(link.searchParams.get('body').includes('ATW1:'));
+ const link=new URL(await p.locator('#publish-community').getAttribute('href'));
+ assert.equal(link.pathname,'/athumbnail/community/');assert.equal(link.hash,'#submit');assert.equal(link.search,'');
+ const file=p.waitForEvent('download');await p.click('#publish-file');const packageFile=await file;
+ assert.ok(packageFile.suggestedFilename().endsWith('.atwork.json'));
+ const submission=JSON.parse(await require('node:fs/promises').readFile(await packageFile.path(),'utf8'));
+ assert.match(submission.image,/^data:image\/png;base64,/);assert.equal(submission.kind,'pose');assert.equal(submission.format,'athumbnail-submission');
+ assert.equal(await p.evaluate(c=>C.workshop.decode(c).type,submission.code),'pose');
  await cancel();
  await online();await choose(4);await p.click('#work-apply');await applied();
  assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
@@ -88,6 +95,6 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  offline=false;limited=true;await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');
  assert.ok(await p.evaluate(()=>C.workshop.cooldown>Date.now()));const count=calls.length;await p.click('#work-refresh');assert.equal(calls.length,count);
  assert.equal(calls.length,3);
- for(const [method,url,auth,cookie] of calls){assert.equal(method,'GET');assert.match(url,/^https:\/\/api\.github\.com\/repos\/Goatamos-oss\/AThumbNail\/issues\?/);assert.equal(auth,undefined);assert.equal(cookie,undefined)}
- console.log('PASS Workshop 50 recipes, text styles, privacy, preview + undo, GitHub links, cache, report, paste and throttling. No writes.');
+ for(const [method,url,auth,cookie] of calls){assert.equal(method,'GET');assert.equal(url,'https://amosgame.com/athumbnail/api/community/feed?page=1');assert.equal(auth,undefined);assert.equal(cookie,undefined)}
+ console.log('PASS Workshop 50 recipes, text styles, privacy, preview + undo, community links, portable submission, cache, report, paste and throttling. No writes.');
 });

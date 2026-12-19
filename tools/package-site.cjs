@@ -67,6 +67,21 @@ async function build(){
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
  out('icon.svg',read('editor/icon.svg'));
+ for(const item of ['system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js',
+  'fonts/fraunces.woff2','fonts/fraunces.txt','fonts/outfit.woff2','fonts/outfit.txt']){
+  out(item,fs.readFileSync(path.join(repo,'site',item)));
+ }
+ for(const id of ['solstice','end-flight','ice-rush']){
+  const name=id+'.athumb',data=fs.readFileSync(path.join(repo,'docs','guide',name));
+  const doc=JSON.parse(data);
+  if(data.length>5242880||doc.format!=='athumbnail'||!doc.project||doc.project.trace?.file)throw Error('Invalid example project '+name);
+  out('projects/'+name,data);
+ }
+ for(const kind of ['model','item','block','text','pose','character']){
+  const key='projects/sample-'+kind+'.atw',code=read('site/'+key).trim();
+  if(!/^ATW1:\d{1,6}:[a-f0-9]{8}:[A-Za-z0-9_-]+$/.test(code)||code.length>61030)throw Error('Invalid workshop sample '+kind);
+  out(key,code+'\n');
+ }
  for(const name of ['void-crossing','ember-ridge'])for(const sky of ['overworld','nether','end']){
   const asset='realms/'+name+'-'+sky+'.webp';
   const data=fs.readFileSync(path.join(repo,'site',asset));
@@ -75,7 +90,7 @@ async function build(){
  }
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','guide/wardrobe.png','guide/inventory.png','guide/hands.png','guide/headwear.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
- for(const name of ['aim-compare','end-build','ice-rush'])
+ for(const name of ['aim-compare','end-build','ice-rush','picture-tools','motion-step','lens-spin'])
   out('guide/'+name+'.png',fs.readFileSync(path.join(repo,'docs/guide',name+'.png')));
  const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{

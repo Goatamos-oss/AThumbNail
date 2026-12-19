@@ -5,20 +5,22 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>AThumbNail · Minecraft 封面编辑器</title>
  <meta name="description" content="免费的 Minecraft 封面编辑器。下载 Windows 版或在线编辑，使用 50 套模板、3D 布景、Java 存档和第一人称动作。">
- <meta name="theme-color" content="#fff5dc">
+ <meta name="theme-color" content="#081e31">
  <meta property="og:title" content="AThumbNail · Minecraft 封面编辑器">
  <meta property="og:description" content="50 个可编辑构图，支持 Java 版存档取景、人物与军团、光影和分层导出。">
  <meta property="og:type" content="website">
  <meta property="og:url" content="https://amosgame.com/athumbnail/">
- <meta property="og:image" content="https://amosgame.com/athumbnail/layers/7.webp">
+ <meta property="og:image" content="https://amosgame.com/athumbnail/art/solstice.webp">
  <link rel="canonical" href="https://amosgame.com/athumbnail/">
  <link rel="icon" type="image/svg+xml" href="icon.svg">
- <link rel="preload" href="layers/7.webp" as="image">
- <link rel="preload" href="art/valley.webp" as="image">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-community1">
+ <link rel="preload" href="art/solstice.webp" as="image" fetchpriority="high">
+ <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="stylesheet" href="system.css?v={{VERSION}}">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow2">
+ <script src="community/shelf.js?v={{VERSION}}" defer></script>
  <script src="gallery.js" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-community1" defer></script>
+ <script src="app.js?v={{VERSION}}-snow2" defer></script>
  <script src="playground.js" defer></script>
 </head>
 <body data-release="{{VERSION}}">
@@ -59,10 +61,12 @@
   <a class="brand" href="#top" aria-label="AThumbNail"><img src="icon.svg" width="37" height="37" alt=""><b>A<span>Thumb</span>Nail</b></a>
   <nav id="links" aria-label="主导航" data-label="Main menu">
    <a href="editor/" target="_blank" rel="noopener" data-en="Web editor">网页版</a>
+   <a href="#featured" data-en="Showcase">精选作品</a>
+   <a href="community/#workshop" data-en="Workshop">创意工坊</a>
    <a href="#templates" data-en="Templates">模板库</a>
    <a href="#workflow" data-en="Workflow">制作流程</a>
    <a href="#updates" data-en="Updates">版本更新</a>
-   <a href="#faq" data-en="FAQ">常见问题</a>
+   <a class="mobile-access" href="community/#me" data-en="My account">我的主页</a>
   </nav>
   <div class="bar-actions">
    <button type="button" id="toggleSnow" aria-label="飘雪" data-label="Snowfall" aria-pressed="false" hidden>
@@ -71,7 +75,7 @@
    </button>
    <button type="button" id="lang" aria-label="Switch to English"><svg aria-hidden="true"><use href="#i-world"/></svg><span>EN</span></button>
    <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg aria-hidden="true"><use href="#i-git"/></svg><span>GitHub</span></a>
-   <a class="btn small" href="#download"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download">下载</span></a>
+   <a class="sign-in" href="community/#me" id="community-account"><svg aria-hidden="true"><use href="#i-users"/></svg><span data-en="Sign in">登录</span></a>
    <button type="button" class="icon-button" id="menu" aria-label="菜单" data-label="Menu" aria-controls="links" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
  </div>
@@ -79,38 +83,33 @@
 <main>
  <div class="cover">
   <div class="sky" aria-hidden="true">
-   <div class="print-dots"></div>
+   <img id="treeLine" src="art/solstice.webp" width="2660" height="1140" fetchpriority="high" alt="">
    <div id="stars"></div>
-   <canvas id="treeLine"></canvas>
    <canvas id="snowfall"></canvas>
-   <svg id="festoon" xmlns="http://www.w3.org/2000/svg"></svg>
   </div>
   <section class="hero wrap" aria-labelledby="headline">
    <div class="hero-copy">
-    <a class="release" href="#updates"><b class="mono"><span data-en="Latest">最新版</span> v{{VERSION}}</b><span data-en="Free to use">免费使用</span><span class="beta" data-en="Beta">测试版</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
-    <h1 id="headline">
-     <span class="title-art">
-      <img alt="AThumbNail" class="wordmark" src="art/wordmark.svg" width="526" height="88">
-      <svg aria-hidden="true" class="px santa-hat" viewBox="0 0 32 23">
-       <path d="M3 14h2V9h2V6h2V4h3V2h4V1h8v2h3v4h2v2h2v6h-2v2h-6v-2h-2v1h2v6H1v-7h2z" fill="#0a2524"/>
-       <path d="M5 15v-4h2V7h3V5h4V3h9v2h3v4h-4V8h-3v4h2v4z" fill="#b82037"/>
-       <path d="M6 13h2V8h3V6h4V4h7v1h-3v2h-3v2h-2v5H6z" fill="#ff4955"/>
-       <path d="M3 15h18v5H3zM23 10h2V8h3v2h2v4h-2v1h-4v-1h-1z" fill="#fff3da"/>
-       <path d="M3 19h18v1H3zM17 16h4v3h-4zM25 13h4v2h-4z" fill="#b5d8d3"/>
-       <path d="M4 15h7v2H4zM25 9h2v2h-2z" fill="#fff"/>
-      </svg>
-     </span>
-     <span data-en="Minecraft thumbnail editor">Minecraft 封面编辑器</span>
+    <a href="#updates" class="release"><i aria-hidden="true"></i><span>v{{VERSION}}</span><span data-en="Release notes">版本更新</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+    <h1 id="headline"><span translate="no">AThumbNail</span>
+     <strong data-en="Minecraft thumbnail editor">Minecraft 封面编辑器</strong>
     </h1>
     <p class="lead" data-en="Edit 50 templates or frame a shot in your own Java world.">50 套可编辑模板，支持导入 Java 版存档取景。</p>
     <div class="hero-actions">
      <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
      <a class="btn secondary" href="editor/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-world"/></svg><span data-en="Open in browser">在线使用</span></a>
     </div>
-    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No login required">免登录</span></p>
+    <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span></p>
+   </div>
+   <a href="community/#post/solstice" class="snow-project">
+    <svg aria-hidden="true"><use href="#i-layers"/></svg><span data-en="Open the winter project">使用这张雪景</span><svg aria-hidden="true"><use href="#i-next"/></svg>
+   </a>
+  </section>
+ </div>
+ <div class="social-line">
+  <div class="wrap">
     <div class="community-row">
     <details id="user-count" hidden>
-     <summary><svg aria-hidden="true"><use href="#i-users"/></svg><span data-en="Users ≈">用户人数：约</span><strong id="user-total" aria-live="polite"></strong></summary>
+     <summary><svg aria-hidden="true"><use href="#i-users"/></svg><span data-en="Users ≈">用户人数约 </span><strong id="user-total" aria-live="polite"></strong></summary>
      <p class="user-periods"><span data-en="Earlier downloads (estimated)">历史下载用户估算</span> <b id="user-previous">304</b> <span aria-hidden="true">+</span> <span data-en="Browsers since counting began">统计上线后</span> <b id="user-current"></b></p>
      <p data-en="Before Dec 19, 2026 at 16:23 (UTC+8), we estimated users from this site’s download logs starting Dec 13. Since then, opening the web editor or starting a Windows download here counts once per browser using a first-party cookie. The two periods can overlap. Switching devices or clearing cookies can count again.">12 月 13 日至 2026 年 12 月 19 日 16:23（北京时间）按本站下载记录估算。此后打开网页版或从本站开始下载 Windows 版，用本站 Cookie 去重，同一浏览器只计一次。跨时段、换设备或清除 Cookie 可能重复计数。</p>
     </details>
@@ -121,14 +120,31 @@
      <span role="status" id="qq-status"></span>
     </div>
     </div>
-    <p class="platform-tip"><svg class="px" aria-hidden="true"><use href="#p-diamond"/></svg><span data-en="Windows keeps 3D scenes ready for faster repeat exports.">Windows 版缓存 3D 场景，换动作再出图更快。</span></p>
     <div class="byline">
      <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的 B 站</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
      <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
+  </div>
+ </div>
+ <section class="wrap featured" id="featured" aria-labelledby="picked-title">
+  <div class="section-title">
+   <h2 id="picked-title" data-en="Featured work">精选作品展示</h2>
+   <div class="featured-links">
+    <a href="community/#submit" class="share-work"><svg aria-hidden="true"><use href="#i-plus"/></svg><span data-en="Submit">投稿</span></a>
+    <a href="community/" class="all-works"><span data-en="Explore community">进入社区</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+   </div>
+  </div>
+  <div id="front-picks" class="work-grid"></div>
+  <noscript><a class="text-link" href="community/">浏览精选作品 / Featured work</a></noscript>
+ </section>
+ <section class="try-desk">
+  <div class="wrap demo">
+   <div class="demo-intro">
+    <h2 data-en="Try a cover">试做一张封面</h2>
+    <p data-en="Move a player, change the lighting, then save a PNG.">拖动人物，切换光影，满意后保存 PNG。</p>
+    <a class="demo-link" href="editor/" data-open-demo target="_blank" rel="noopener"><span data-en="Edit the template">打开这套模板</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
    </div>
    <div class="showcase" id="play">
-    <div class="glints" aria-hidden="true"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg></div>
     <div class="studio" id="bench" aria-label="在线体验封面编辑" data-label="Interactive cover demo" role="region">
      <div class="tools">
       <b class="live"><i></i><span data-en="Live preview">实时预览</span></b>
@@ -144,7 +160,7 @@
       </div>
      </div>
      <div class="frame" id="frame">
-      <img fetchpriority="high" src="layers/7.webp" alt="两界交锋" data-alt="War of Worlds" width="1280" height="720" id="scene">
+      <img loading="lazy" src="layers/7.webp" alt="两界交锋" data-alt="War of Worlds" width="1280" height="720" id="scene">
       <canvas width="1280" height="720" id="artwork" hidden></canvas>
       <div class="stage-objects" id="people" role="group" aria-label="拖动人物，方向键微调，加减键缩放" data-label="Drag players, use arrows to move and plus or minus to resize"></div>
       <div class="split" id="split" hidden>
@@ -168,8 +184,8 @@
      </div>
     </div>
    </div>
-  </section>
- </div>
+  </div>
+ </section>
  <section class="wrap library" id="templates" aria-labelledby="library-title">
   <div class="section-title">
    <h2 id="library-title"><svg aria-hidden="true" class="px"><use href="#p-grass"/></svg><span data-en="Template library">封面模板库</span><small class="mono">50</small></h2>
@@ -239,7 +255,6 @@
       <div class="news-meta"><strong data-en="Release">更新公告</strong><time class="mono" datetime="{{RELEASE_DATE}}">{{RELEASE_DATE}}</time><span>v{{VERSION}}</span></div>
       <h3 id="release-heading">{{HEADLINE}}</h3>
      </div>
-     <div class="grooves" aria-hidden="true"><i>✦</i></div>
     </div>
     <ul class="news-items">
      {{NOTES}}
@@ -255,13 +270,13 @@
      <button id="showControls" type="button" aria-haspopup="dialog"><span data-en="View controls">查看面板</span> <svg aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
     <button type="button" class="proof-photo" id="viewProof" aria-haspopup="dialog" aria-label="放大实机渲染" data-label="Enlarge render">
-     <img id="proofImage" src="art/aim-guide.webp" width="1280" height="720" alt="蓝色背景前，准星对着紫甲玩家，右下角是第一人称持剑动作" loading="lazy" decoding="async">
-     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
-    </button>
-    <div class="proof-strip" role="group" aria-label="实机预览" data-label="Editor previews">
-     <button data-proof="aim-guide" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/aim-guide.webp"><span data-en="First person">第一人称</span></button>
-     <button data-proof="end-flight" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/end-flight.webp"><span data-en="3D building">3D 搭建</span></button>
-     <button data-proof="ice-rush" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/ice-rush.webp"><span data-en="Title layers">标题穿插</span></button>
+      <img id="proofImage" src="art/picture-tools.webp" width="1280" height="720" alt="深色背景中，带圆角投影的雪夜封面和右侧玩家" loading="lazy" decoding="async">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+     </button>
+     <div class="proof-strip" role="group" aria-label="实机预览" data-label="Editor previews">
+      <button data-proof="picture-tools" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/picture-tools.webp"><span data-en="Cover card">图片卡片</span></button>
+      <button data-proof="motion-step" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/motion-step.webp"><span data-en="Action frame">动作定格</span></button>
+      <button data-proof="lens-spin" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/lens-spin.webp"><span data-en="Lens effects">镜头效果</span></button>
     </div>
    </div>
   </div>
@@ -283,7 +298,7 @@
    <details><summary data-en="Can I import a shader pack or a LUT?">游戏里的光影能用吗？</summary><p data-en="Choose a ZIP under Lighting → Import, optionally with its .zip.txt file. Also accepts .cube LUTs. The editor approximates supported settings without running GLSL.">在「光影 → 导入光影」选 ZIP，可附同名 .zip.txt。支持 .cube 调色表。部分光影参数会近似还原，不运行 GLSL。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/LOOKS.md" data-en="Import guide in Chinese ↗">光影与对焦图解 ↗</a></details>
    <details><summary data-en="How do I reduce lag?">3D 取景卡顿怎么办？</summary><p data-en="Set motion preview to 1/2 or 1/4. Export resolution stays the same. For driver issues, search for GPU with Ctrl+K and switch to CPU only.">把「移动预览」调到 1/2 或 1/4，不影响导出。显卡不兼容时，按 Ctrl+K 搜「显卡加速」，选择「仅 CPU」。</p></details>
    <details><summary data-en="How do I bring in a world?">怎么导入存档？</summary><p data-en="Close the world. Zip the Java save containing level.dat and region, then open it in 3D Stage. Reselect that ZIP to reframe after restarting. Bedrock, LZ4 chunks and some modded blocks are unsupported.">退出游戏，把含 level.dat 和 region 的 Java 版存档压成 ZIP，再从「3D 布景」打开。重启后重新取景要选回原 ZIP。暂不支持基岩版、LZ4 区块和部分模组方块。</p></details>
-   <details><summary data-en="Do I need GitHub?">创意工坊需要登录吗？</summary><p data-en="Browse and apply designs freely. Posting, liking and public reports require GitHub.">浏览和套用免登录。投稿、点赞和公开举报需要 GitHub 账号。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
+    <details><summary data-en="Do I need GitHub?">创意工坊需要登录吗？</summary><p data-en="Browse, download and apply without signing in. Posting, liking and reporting use GitHub. Only the moderator sees report details.">浏览、下载和套用免登录。投稿、点赞和举报需要 GitHub 账号，举报说明仅审核员可见。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
    <details><summary data-en="What does first launch change?">首次运行会改哪些设置？</summary><p data-en="Adds a shortcut and registers .athumb without changing an existing default. Manage both in Project or skip setup with --portable.">创建桌面快捷方式并注册 .athumb，保留已有默认应用。可在「工程 → 桌面与打开方式」修改，或用 --portable 跳过。</p></details>
    <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 building plans are marked CC0. Some backgrounds use generative fill. Check rights for thumbnails, skins and channel artwork separately.">16 份建筑蓝图标注为 CC0。部分背景经生成式补画。原封面、皮肤和频道素材需另行核实授权。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
    <details><summary data-en="Can I keep editing on Windows?">网页版的工程能在桌面端接着做吗？</summary><p data-en="Save an .athumb project in the web editor, then open it on Windows. Drafts stay in each app. Windows includes the backgrounds and can reuse terrain when the camera and lighting stay the same.">可以。在网页版保存 .athumb 工程，再用 Windows 版打开。两边的自动草稿各自保存。桌面端自带背景，机位和光影不变时可以复用地形渲染。</p></details>
@@ -303,7 +318,7 @@
    </div>
   </div>
   <div class="verify">
-   <p><span data-en="Adds a desktop shortcut. Unsigned beta. Requires ">首次运行会创建桌面快捷方式。测试版未签名，需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=". The desktop editor is currently in Chinese.">。</span></p>
+   <p><span data-en="Adds a desktop shortcut. Unsigned beta. Requires ">首次运行会创建桌面快捷方式。测试版未签名，需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=".">。</span></p>
    <details>
     <summary>SHA-256</summary>
     <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>

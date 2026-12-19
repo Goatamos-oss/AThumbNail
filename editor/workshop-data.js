@@ -151,7 +151,7 @@ W.create=(type,name,desc,data)=>{
  return validate({version:1,type,name,desc,data});
 };
 
-// One bounded line inside a fenced GitHub issue. Never execute data or fetch
+// Bounded, portable workshop data shared by the website, editor and older GitHub posts. Never execute data or fetch
 // URLs from the post. A checksum catches accidental edits and incomplete pastes.
 const max=512*1024,limit=61000;
 function sum(bytes){
@@ -163,7 +163,7 @@ W.encode=data=>{
  const bytes=ff.strToU8(JSON.stringify(validate(data)));
  check(bytes.length<=max,'投稿内容太大，请减少元素或缩小贴图。');
  const code=btoa(ff.strFromU8(ff.deflateSync(bytes,{level:7}),true)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
- check(code.length<=limit,'超过 GitHub 的单条上限，请缩小贴图或简化模型。');
+ check(code.length<=limit,'超过工坊单条上限，请缩小贴图或简化模型。');
  return 'ATW1:'+bytes.length+':'+sum(bytes)+':'+code;
 };
 W.decode=code=>{
@@ -175,16 +175,15 @@ W.decode=code=>{
  check(data.length===+m[1]&&m[2]===sum(data),'投稿内容不完整，可能复制时漏了一段。');
  return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data)));
 };
-const repo='Goatamos-oss/AThumbNail',base=W.base='https://github.com/'+repo+'/issues',marker='[AThumbNail 工坊]';
-const safeTitle=s=>clean(s).replace(/[@#\[\]]/g,'').trim();
+const marker='[AThumbNail 工坊]';
+W.base='https://amosgame.com/athumbnail/community/';
+const urlAPI='https://amosgame.com/athumbnail/api/community/';
 W.share=data=>{
  const q=validate(data),code=W.encode(q);
- const title=marker+' '+types[q.type]+' · '+(safeTitle(q.name)||types[q.type]);
- const body=['AThumbNail · '+types[q.type],'    '+q.desc.replace(/[@#`]/g,' '),'','```text',code,'```','','在 AThumbNail 的创意工坊套用，点 👍 喜欢这个作品。'].join('\n');
- const url=base+'/new?title='+encodeURIComponent(title),full=url+'&body='+encodeURIComponent(body);
- const paste=full.length>1850;
- return {body,title,code,href:paste?url:full,paste};
+ return {title:marker+' '+types[q.type]+' · '+q.name,body:code+'\n',code};
 };
+// Older posts can still be opened from a saved code. New entries come only
+// from the publication queue on amosgame.com.
 function readIssue(issue){
  if(issue?.state!=='open'||issue.pull_request||typeof issue.title!=='string'||!issue.title.startsWith(marker)||
   !Number.isSafeInteger(issue.number)||issue.number<=0||issue.user?.type!=='User'||!/^[-a-zA-Z0-9]{1,39}$/.test(issue.user?.login))return null;
@@ -198,39 +197,66 @@ function readIssue(issue){
  }catch{return null}
 }
 W.readIssue=readIssue;
-W.report=(number,reason)=>{
+W.communityPost=(number,report=false)=>{
  check(Number.isSafeInteger(number)&&number>0);
- const title='[工坊举报] 作品 #'+number,body='作品链接 '+base+'/'+number+'\n原因 '+clean(reason,40)+'\n\n请维护者核查该投稿。';
- return base+'/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
+ return W.base+(report?'#report/':'#post/')+number;
 };
-W.waitText=()=> 'GitHub 读取次数已用完，预计 '+new Date(W.cooldown).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 可刷新。仍可打开收藏或粘贴投稿码。';
-W.fetchPage=async(page=1,signal)=>{
- check(Number.isInteger(page)&&page>0&&page<=9999);
- const url='https://api.github.com/repos/'+repo+'/issues?state=open&sort=created&direction=desc&per_page=100&page='+page;
- const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{Accept:'application/vnd.github+json'}});
- if([403,429].includes(response.status)){
-  const reset=Number(response.headers.get('x-ratelimit-reset'))*1000,delay=Number(response.headers.get('retry-after'))*1000;
-  if(response.headers.get('x-ratelimit-remaining')==='0'||response.status===429||delay){
-   W.cooldown=Date.now()+Math.min(3600000,Math.max(reset-Date.now(),delay,60000));throw Error(W.waitText());
-  }
-  throw Error('GitHub 暂时未能提供工坊列表。');
+function readPost(post){
+ if(!Number.isSafeInteger(post?.id)||post.id<=0||post.state!=='published'||typeof post.author?.login!=='string'||
+    !/^[-a-zA-Z0-9]{1,39}$/.test(post.author.login)||typeof post.title!=='string'||!post.title.trim())return null;
+ try{
+  const data=W.decode(post.code);
+  if(post.kind!==data.type&&!(post.kind==='cover'&&data.type==='template'))return null;
+  return {number:post.id,community:true,author:post.author.login,likes:Number.isSafeInteger(post.likes)&&post.likes>=0?post.likes:0,
+   code:post.code,type:data.type,name:clean(post.title,48),desc:clean(post.caption,500)||data.desc};
+ }catch{return null}
+}
+W.waitText=()=> '工坊暂时限制读取，预计 '+new Date(W.cooldown).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 可刷新。仍可打开收藏或粘贴投稿码。';
+async function get(path,signal){
+ const response=await fetch(urlAPI+path,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{Accept:'application/json'}});
+ if(response.status===429){
+  const delay=Number(response.headers.get('retry-after'))*1000;
+  W.cooldown=Date.now()+Math.min(3600000,Math.max(delay||0,60000));throw Error(W.waitText());
  }
- check(response.ok,'暂时无法连接 GitHub。');
+ if(response.status===404)throw Error('这件作品尚未公开或已撤回。');
+ check(response.ok,'暂时无法连接创意工坊。');
  const reader=response.body.getReader(),parts=[];let total=0;
  for(;;){
   const {done,value}=await reader.read();if(done)break;
   total+=value.length;
-  if(total>12*1024*1024){await reader.cancel();throw Error('创意工坊响应过大。')}
+  if(total>3*1024*1024){await reader.cancel();throw Error('创意工坊响应过大。')}
   parts.push(value);
  }
- const rows=JSON.parse(await new Blob(parts).text());check(Array.isArray(rows)&&rows.length<=100,'无法读取工坊列表。');
+ return JSON.parse(await new Blob(parts).text());
+}
+W.fetchPage=async(page=1,signal)=>{
+ check(Number.isInteger(page)&&page>0&&page<=9999);
+ const feed=await get('feed?page='+page,signal);
+ check(feed?.page===page&&Array.isArray(feed.items)&&feed.items.length<=24&&typeof feed.next==='boolean','无法读取工坊列表。');
  const cards=[];let skipped=0;
- for(const row of rows){
-  if(!row?.title?.startsWith?.(marker)||row.pull_request)continue;
-  const card=readIssue(row);
+ for(const row of feed.items){
+  const card=readPost(row);
   if(card)cards.push(card);else skipped++;
   if((cards.length+skipped)%4===0)await new Promise(done=>setTimeout(done,0));
  }
- return {cards,next:rows.length===100,skipped,page,time:Date.now()};
+ return {source:'community',cards,next:feed.next,skipped,page,time:Date.now()};
+};
+W.fetchPost=async(id,signal)=>{
+ check(Number.isSafeInteger(id)&&id>0);
+ const item=readPost(await get('posts/'+id,signal));
+ check(item&&item.number===id,'无法读取这个工坊作品，请更新编辑器。');
+ return item;
+};
+// Explicit local hand-off only. Neither a GitHub credential nor a private
+// project file belongs in a share URL.
+W.transfer=(q,preview)=>{
+ const code=W.encode(q),canvas=C.canvas(800,450),g=canvas.getContext('2d');
+ const fill=g.createLinearGradient(0,0,800,450);
+ fill.addColorStop(0,'#254155');fill.addColorStop(1,'#101628');g.fillStyle=fill;g.fillRect(0,0,800,450);
+ const ratio=Math.min(800/preview.width,450/preview.height)*(q.type==='template'?1:.86);
+ const w=Math.round(preview.width*ratio),h=Math.round(preview.height*ratio);
+ g.imageSmoothingEnabled=preview.width>256;
+ g.drawImage(preview,Math.round((800-w)/2),Math.round((450-h)/2),w,h);
+ return {format:'athumbnail-submission',version:1,kind:q.type,title:q.name,caption:q.desc,code,image:canvas.toDataURL('image/png')};
 };
 })();

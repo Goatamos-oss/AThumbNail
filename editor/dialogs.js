@@ -312,11 +312,24 @@ async function getPlayer(recent){
 const pictures='image/png,image/jpeg,image/webp';
 async function usePicture(file,kind){
  if(kind==='trace')return A.traceLayer.importFile(file);
- const actor=A.actor(),role=kind==='skin'&&!actor?'background':kind;
+ const actor=A.actor(),role=kind==='card'?'label':kind==='skin'&&!actor?'background':kind;
  const id=await C.imageFile(file,role);
  if(role==='skin')return skinFor(actor,id);
  if(role==='label'){
-  A.addLabel({id:'file',file:id,x:640,y:356,width:404,angle:0,uid:C.uid(),visible:true,opacity:100,bind:'',color:'#ffffff',flip:false,behind:false});
+  const layer={id:'file',file:id,x:640,y:356,width:404,angle:0,uid:C.uid(),visible:true,opacity:100,bind:'',color:'#ffffff',flip:false,behind:false};
+  if(kind==='card'){
+   const frame=C.platformBounds(A.s),im=C.images.get(id);
+   const aspect=im.width/im.height;
+   layer.picture=C.pictures.style({...C.pictures.defaults},'card');
+   // Start in the lower left of the current export frame, not the master
+   // canvas. A very tall screenshot can be reframed without losing pixels.
+   if(aspect<.2)layer.picture.ratio='9:16';
+   const ratio=C.pictures.ratio(im,layer.picture);
+   layer.width=Math.round(Math.min(frame.width*.54,381*ratio));
+   layer.x=Math.round(frame.x+frame.width*.05+layer.width/2);
+   layer.y=Math.round(639-layer.width/ratio/2);
+  }
+  A.addLabel(layer);
   return;
  }
  await A.setBackground(id,{kind:'image',name:cleanText(file.name||'粘贴的图片',100)});
@@ -333,12 +346,12 @@ async function offerPicture(file){
  try{pic=await C.loadImage(url)}catch(e){URL.revokeObjectURL(url);throw e}
  if($('modal').open||!$('busy').hidden){URL.revokeObjectURL(url);return}
  const skin=A.actor()&&file.type==='image/png'&&pic.width<=1024&&pic.width%64===0&&(pic.width===pic.height||pic.width===pic.height*2);
- const options=[['background','换背景','mountain'],['label','加为元素','sticker'],['trace','对照图','layers']];
+ const options=[['background','换背景','mountain'],['label','加为元素','sticker'],['card','封面卡片','image'],['trace','对照图','layers']];
  if(skin)options.push(['skin','套到人物','user']);
  const preferred=skin&&A.step==='actors'?'skin':A.step==='elements'?'label':'background';
  dropped={url,file};
  A.modal('要把这张图用在哪里？',`<img src="${url}" class="export-check" alt="导入的图片">`+section(pic.width+' × '+pic.height)+
-  line(...options.map(([k,n,i])=>btn('apply-drop',n,i,k,k===preferred?'primary':''))),'',548);
+  '<div class="picture-import">'+options.map(([k,n,i])=>btn('apply-drop',n,i,k,k===preferred?'primary':'')).join('')+'</div>','',548);
 }
 const dropZone=$('stage');
 document.addEventListener('dragover',e=>{
@@ -370,7 +383,7 @@ document.addEventListener('drop',e=>{
  offerPicture(first).catch(A.warn);
 });
 document.addEventListener('paste',e=>{
- if(e.target.closest('input,textarea,[contenteditable]')||$('modal').open)return;
+ if(e.defaultPrevented||e.target.closest?.('input,textarea,[contenteditable]')||$('modal').open||A.space)return;
  const file=Array.from(e.clipboardData?.files||[]).find(f=>pictures.split(',').includes(f.type));
  if(file){e.preventDefault();offerPicture(file).catch(A.warn)}
 });

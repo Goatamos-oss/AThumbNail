@@ -337,7 +337,7 @@ async function checkWinter(browser,url){
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
   }
   const previews=new Set();
-  for(const key of ['aim-guide','end-flight','ice-rush']){
+  for(const key of ['picture-tools','motion-step','lens-spin']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
@@ -346,7 +346,7 @@ async function checkWinter(browser,url){
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
    previews.add(sha(data));
-   const guide='guide/'+({'aim-guide':'aim-compare','end-flight':'end-build','ice-rush':'ice-rush'})[key]+'.png';
+   const guide='guide/'+key+'.png';
    for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
     await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
     const full=phone.locator('#full img');

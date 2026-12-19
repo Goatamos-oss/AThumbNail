@@ -3,7 +3,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const site=process.argv.includes('--site');
 const base=path.resolve(__dirname,site?'../dist/amosgame':'../editor');
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',webp:'image/webp',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',zip:'application/zip',txt:'text/plain; charset=utf-8',sha256:'text/plain'};
+const mime={woff2:'font/woff2',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',webp:'image/webp',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',zip:'application/zip',txt:'text/plain; charset=utf-8',sha256:'text/plain'};
 const server=http.createServer((req,res)=>{
  const fail=code=>{res.writeHead(code);res.end()};
  if(!['GET','HEAD'].includes(req.method))return fail(405);
@@ -12,6 +12,10 @@ const server=http.createServer((req,res)=>{
  if(/[\x00-\x1f\\:]/.test(url)||url.split('/').includes('..'))return fail(400);
  if(site&&url==='/athumbnail'){res.writeHead(308,{Location:'/athumbnail/'});res.end();return}
  if(site&&url==='/athumbnail/api/users'){res.writeHead(204);res.end();return}
+ if(site&&/^\/athumbnail\/api\/community\/(session|posts|feed)$/.test(url)){
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  res.end(JSON.stringify(url.endsWith('/session')?{configured:false,user:null}:{items:[],total:0,page:1}));return
+ }
  if(url.endsWith('/'))url+='index.html';
  const file=path.resolve(base,'.'+url);
  if(!file.startsWith(base+path.sep))return fail(403);

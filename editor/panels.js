@@ -691,6 +691,7 @@ A.objectPanel=()=>{
  }else{
   const f=C.byLabel[d.id],editable=f?.type;
   if(editable==='first-person')html+=povPanel(d);
+   if(d.id==='file')html+=A.picturePanel(d,formFields);
   html+=A.maskPanel(d);
   let prop='';
   if(editable==='game-ui'){
@@ -704,7 +705,6 @@ A.objectPanel=()=>{
    }else prop+=textField('界面标题','o.gui.title',48);
    prop+=slide('字号 (%)','o.gui.size',50,180)+toggle('文字阴影','o.gui.shadow');
   }
-  if(d.id==='file'&&d.pixelArt)prop+=btn('pixel-edit','编辑像素画','pixel','','wide');
   if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
   if(editable==='name')prop+=select('名牌字体','o.nameFont',C.nameFonts,'pixel');
   if(editable==='name'||editable==='title')prop+=btn('publish-letter','投稿文字样式','export','','wide');
@@ -780,7 +780,7 @@ A.objectPanel=()=>{
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
   if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
   html+=details('摆放',(['particle','first-person'].includes(editable)?'':select(d.id==='aim-ring'?'瞄准人物':'跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))}))+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
-   (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob','layers');
+   (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob'&&d.id!=='file','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }

@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc}=A,F=C.buildField,B=C.buildBrush;
-const actions={add:'搭建',replace:'替换',erase:'擦除',restore:'还原'};
+const actions={add:'搭建',replace:'替换',erase:'破坏',restore:'还原'};
 const shapes={brush:'画笔',line:'直线',rect:'铺面',frame:'围框'};
 const anchors={surface:'贴面',air:'悬空',level:'定高'};
 const colors={add:'#70ffde',replace:'#ffcd6b',erase:'#ff7586',restore:'#94b8ff'};
@@ -40,7 +40,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  const props=()=>d.stands.filter(p=>p.cut&&isShown(p.id));
  const settings=()=>alt&&tool.action==='add'?{...tool,anchor:'air'}:tool;
  const hint=()=>tool.action!=='add'?
-  ({erase:'擦除场景方块 · 选「还原」可恢复存档地形',replace:'拖动更换材质 · 保留已有半砖的朝向',restore:'指向修改处恢复原地形 · 包括被擦掉的方块'})[tool.action]:
+  ({erase:'左键破坏方块 · 选「还原」可恢复存档地形',replace:'拖动更换材质 · 保留已有半砖的朝向',restore:'指向修改处恢复原地形 · 包括被擦掉的方块'})[tool.action]:
   ({surface:'左键连续搭建 · 拖动成笔 · 中键取样 · R 悬空',air:'对准空中放置 · 滚轮调远近 · R 回到贴面',level:'在同一高度搭建 · 滚轮升降 · H 回到贴面'})[tool.anchor];
  function mark(){
   for(const tile of shelf.querySelectorAll('[data-kind=block]'))tile.setAttribute('aria-pressed',String(tile.dataset.add==='block/'+tool.block));
@@ -61,8 +61,14 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   try{localStorage.setItem(beltKey,JSON.stringify({items:recent,slot}))}catch{}
   material();update();
  }
+ function markMode(){
+  $('build-enter').setAttribute('aria-pressed',String(active()&&tool.action!=='erase'));
+  $('build-break').setAttribute('aria-pressed',String(active()&&tool.action==='erase'));
+ }
  function show(){
+  markMode();
   const add=tool.action==='add',host=$('lens');
+  const brushTip={add:'单击放一格，按住左键拖动绘制。',replace:'单击替换一格，按住左键拖动替换。',erase:'左键破坏一格，拖动可连续挖。用「还原」补回原地形。',restore:'点击挖掉或修改过的位置，恢复存档里的方块。'}[tool.action];
   const anchor=add?`<div class="build-group"><b>落点</b>${buttons('anchor',anchors,tool.anchor)}
    ${tool.anchor==='air'?range('距离','distance',1,64,tool.distance):tool.anchor==='level'?range('高度 Y','level',f.low,f.high,tool.level):''}</div>`:'';
   const shape=add?`<div class="build-group"><b>方块</b>${buttons('cut',{full:'整块',lower:'下半砖',upper:'上半砖'},tool.cut)}
@@ -73,7 +79,8 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
     <small id="build-size">本工程修改 ${f.size} 格</small></div><button type="button" id="build-done" title="回到选择工具 (Esc)">完成</button></div>
     <div class="build-group">${buttons('action',actions,tool.action)}${buttons('shape',shapes,tool.shape)}</div>
     ${anchor}${shape}
-    <div class="build-tips"><span>${tool.shape==='brush'?'单击放一格，按住左键拖动绘制。':tool.shape==='line'?'拖动连成直线，Shift 锁定在轴上。':'从一个角拖到对角，Shift 画正方形。'}</span>
+    <div class="build-tips"><span>${tool.shape==='brush'?brushTip:tool.shape==='line'?'拖动连成直线，Shift 锁定在轴上。':'从一个角拖到对角，Shift 画正方形。'}</span>
+    <span>Delete 切换搭建 / 破坏</span>
     <span>右键转镜头　中键取样　1–9 选材质</span>
     <span>R 悬空　H 定高　Ctrl+Z 撤销整笔</span></div>
     <small>仅保存在工程里，原存档保持不变。</small>
@@ -279,8 +286,12 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  on(belt,'click',e=>{
   const btn=e.target.closest('[data-quick]');if(btn)choose(recent[+btn.dataset.quick]);
  });
- return {active,hint,mark,choose,materials,busy,show,visibility,paint,wheel,key,
-  enter(anchor){if(anchor){tool.anchor=anchor;tool.action='add'}material();visibility()},
+ return {active,hint,mark,markMode,choose,materials,busy,show,visibility,paint,wheel,key,
+  enter(anchor,action='add'){
+   if(anchor)tool.anchor=anchor;
+   if(action==='erase')tool.shape='brush';
+   tool.action=action;receipt='';material();visibility();
+  },
   exit(){cancel();visibility()},
   close(){closed=true;cancel();cancelAnimationFrame(frame);pending=[];belt.remove();hud.remove()}
  };

@@ -27,6 +27,15 @@ foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T03
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
 $parts += 'art/aim-guide.webp','art/ice-rush.webp','art/end-flight.webp',
     'guide/aim-compare.png','guide/end-build.png','guide/ice-rush.png','editor/files.json'
+$parts += 'system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js',
+    'fonts/outfit.woff2','fonts/outfit.txt','fonts/fraunces.woff2','fonts/fraunces.txt',
+    'art/solstice.webp','art/solstice-cover.webp','projects/solstice.athumb','projects/end-flight.athumb','projects/ice-rush.athumb'
+foreach ($name in @('picture-tools','motion-step','lens-spin')) {
+    $parts += "art/$name.webp","guide/$name.png"
+}
+foreach ($kind in @('model','item','block','text','pose','character')) {
+    $parts += "art/sample-$kind.webp","projects/sample-$kind.atw"
+}
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $site 'editor/files.json') -Encoding utf8 | ConvertFrom-Json -AsHashtable
 if ($manifest.version -cne $v -or $manifest.files.Count -lt 76) { throw 'Missing web editor' }
 foreach ($key in @('index.html','app.js','app.css','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {

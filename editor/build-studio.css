@@ -6,7 +6,8 @@
 #build-switch{margin:0 10px 9px}
 #build-switch button,.build-options button{min-width:0;flex:1;padding:5px 2px;font-size:12px;white-space:nowrap}
 #build-switch [aria-pressed=true],#build-inspector [aria-pressed=true],#space-editor .building #stage-tools [data-stage-tool=build],#build-belt [aria-pressed=true]{background:#194846;color:#bcfff1;border-color:#4ab8a8}
-#build-inspector [data-value=erase][aria-pressed=true]{background:#502832;border-color:#ec7685;color:#ffd2df}
+#build-switch #build-break[aria-pressed=true],#build-inspector [data-value=erase][aria-pressed=true]{background:#502832;border-color:#ec7685;color:#ffd2df}
+#build-switch #build-prop{flex:1.4}
 .building #space-shelf .tile[aria-pressed=true]{border-color:#5accb9;background:#214042;box-shadow:inset 0 0 0 1px #48cbb2}
 #build-inspector,.build-group,.build-tips{display:grid;gap:8px;font-size:12px}
 #build-inspector{margin:7px 0 10px;gap:12px}

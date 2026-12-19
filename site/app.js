@@ -286,13 +286,13 @@
  const selectedProof=()=>proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.proof;
  const describeProof=()=>{
   proofImage.alt={
-   'aim-guide':tr('蓝色背景前，准星对着紫甲玩家，右下角是第一人称持剑动作','A first-person sword and a crosshair aimed at a player in purple armor.'),
-   'end-flight':tr('史蒂夫展开鞘翅，飞过末地的海晶灯拱门','Steve glides past an arch lit by sea lanterns in the End.'),
-   'ice-rush':tr('冰谷疾行，三叉戟掠过 RUSH 标题前方','ICE RUSH — a runner’s trident crosses in front of the title.')
+   'picture-tools':tr('深色背景中，带圆角投影的雪夜封面和右侧玩家','Rounded corners and a drop shadow frame a winter scene beside a player.'),
+   'motion-step':tr('手持重锤的玩家迈步突击，挥击动作定格','A player steps into a mace swing, frozen mid-stride.'),
+   'lens-spin':tr('三叉戟和玩家保持清晰，背景有变焦模糊','A zoom blur streaks the ice behind a sharp player and trident.')
   }[selectedProof()];
  };
  $('showControls').onclick=()=>{
-  const guide={'aim-guide':'aim-compare','end-flight':'end-build','ice-rush':'ice-rush'}[selectedProof()];
+  const guide=selectedProof();
   enlarge('guide/'+guide+'.png',tr('编辑器实拍','Editor screenshot'));
  };
  describeProof();document.addEventListener('ath-language',describeProof);

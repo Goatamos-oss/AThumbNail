@@ -1,0 +1,133 @@
+/* The cover gallery and community use the same URLs, cards and translations.
+   Bundled projects are real examples, never synthetic community accounts. */
+(()=>{
+ 'use strict';
+ const front=document.getElementById('front-picks');
+ const root=front?'':'../',route=front?'community/#':'#';
+ const api=root+'api/community/';
+ const tr=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+ const el=(tag,cls,content)=>{
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(content!=null)node.textContent=content;
+  return node;
+ };
+ function icon(id){
+  const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+  g.setAttribute('aria-hidden','true');use.setAttribute('href','#i-'+id);g.append(use);return g;
+ }
+ function link(label,href,cls){
+  const a=el('a',cls,label);a.href=href;return a;
+ }
+ const colors={mint:'#226759',rose:'#a23b55',blue:'#275e93',gold:'#94571a',iris:'#6c52a4',coral:'#bd4837'};
+ const studio={id:'studio',name:'AThumbNail',official:true,login:'Goatamos-oss'};
+ function examples(){
+  return [
+   ['ice-rush','冰谷疾行','Ice Rush','在人物前后各放一层标题。选中文字层，试着换成你的名字。','Two type layers frame the runner. Edit them to put your own name in the scene.',['标题','动作','type','action']],
+   ['solstice','圣诞雪夜','Snow Day','雪松、灯串和木屋。换一段祝福，或者隐藏文字图层使用雪景。','A pine dressed in lights outside a snowy cabin. Add a greeting or hide the lettering to use just the scene.',['冬季','圣诞','winter','Christmas']],
+   ['end-flight','末地飞行','End Flight','选中飞行的人物，调整鞘翅和身体的角度。','Select the player and try adjusting the angle of the wings and body.',['鞘翅','末地','elytra','end']]
+  ].map(([id,zh,en,copy,english,tags])=>({
+   id,title:tr(zh,en),caption:tr(copy,english),author:studio,example:true,kind:'cover',
+   project:true,state:'published',tags:document.documentElement.lang==='en'?tags.slice(2):tags.slice(0,2),
+   keywords:[zh,en,...tags].join(' ')
+  }));
+ }
+ function starterKit(){
+  return [
+   ['model','铜灯','Winter Lantern','独立灯框与铜色提手，能放进场景或让角色提着。','Place the lantern in a scene or put its brass handle in a character’s hand.'],
+   ['item','北极星','North Star','24 像素的手持星星，可调整角度和发光效果。','A 24-pixel star. Change its angle or try a glow effect.'],
+   ['block','礼物盒','Gift Box','把红底金缎带用作方块，或替换站脚平台的纹理。','Use the red and gold wrap on a block or a platform.'],
+   ['text','冰晶标题','Snow Type','双层冰蓝渐变，保留可编辑的文字和厚度。','An icy blue gradient with editable lettering and depth.'],
+   ['pose','雪地疾跑','Trail Run','将跑动姿势套在自己的角色上，可保留当前装备。','Try a running pose on your character with your own equipment.'],
+   ['character','冬日装扮','Noel','选择新建人物，或只替换当前角色的装束。','Add a new player or apply just the outfit to a character.']
+  ].map(([kind,zh,en,copy,english])=>({
+   id:'sample-'+kind,title:tr(zh,en),caption:tr(copy,english),author:studio,example:true,kind,
+   project:false,state:'published',tags:[kindName(kind)],keywords:[zh,en,kind,...kindNames[kind]].join(' ')
+  }));
+ }
+ const kindNames={
+  cover:['作品','Artwork'],template:['模板','Template'],pose:['动作','Pose'],character:['角色','Character'],
+  text:['文字','Type'],model:['模型','Model'],block:['方块','Block'],item:['物品','Item'],texture:['材质','Texture']
+ };
+ const kindName=id=>tr(...(kindNames[id]||kindNames.cover));
+ const image=p=>p.example?root+'art/'+(p.id==='solstice'?'solstice-cover':p.id)+'.webp':api+'posts/'+p.id+'/image?v='+p.version;
+ const project=p=>p.example?root+'projects/'+p.id+'.athumb':api+'posts/'+p.id+'/project?v='+p.version;
+ function avatar(u){
+  const node=el('span','avatar');node.setAttribute('aria-hidden','true');
+  if(u.id==='studio'){
+   const img=el('img');img.alt='';img.src=root+'icon.svg';
+   node.classList.add('official');node.append(img);
+  }else{
+   node.style.backgroundColor=colors[u.color]||colors.mint;
+   node.textContent=Array.from(u.name||u.login||'A')[0].toUpperCase();
+  }
+  return node;
+ }
+ function author(u){
+  const a=link(null,route+'creator/'+u.id,'by-author');
+  a.append(avatar(u),el('span',null,u.name));
+  if(u.official){a.append(icon('check'));a.title=tr('项目作者','Project author')}
+  else a.title='@'+u.login;
+  return a;
+ }
+ function tile(p){
+  const container=el('article'),href=route+'post/'+p.id;
+  const shot=link(null,href,'work-image'),img=el('img');
+  img.loading='lazy';img.decoding='async';img.alt=p.title;img.src=image(p);img.width=640;img.height=360;shot.append(img);
+  if(p.state!=='published'||p.featured||p.example){
+   const label=el('span','feature-tag');
+   const state={draft:tr('草稿','Draft'),pending:tr('审核中','Pending'),returned:tr('已退回','Returned')};
+   if(p.state==='published'&&!p.example)label.append(icon('fav'));
+   label.append(state[p.state]||(p.example?tr('官方示例','Sample project'):tr('精选','Featured')));
+   shot.append(label);
+  }
+  const caption=el('div','work-title');
+  const title=link(p.title,href);title.title=p.title;
+  caption.append(title,el('small',null,p.project?tr('含工程','Project included'):kindName(p.kind)));
+  const meta=el('div','work-caption');
+  meta.append(author(p.author));
+  if(!p.example){
+   const score=el('small');score.append(icon('fav'),String(p.likes));score.setAttribute('aria-label',p.likes+tr(' 个赞',' likes'));meta.append(score);
+  }
+  container.append(shot,caption,meta);return container;
+ }
+ async function read(path,data,csrf=''){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),data?30000:9500);
+  try{
+   const opts={cache:'no-store',credentials:'same-origin',redirect:'error',signal:ctl.signal};
+   if(data){
+    opts.method='POST';opts.body=JSON.stringify(data);
+    opts.headers={'Content-Type':'application/json'};
+    if(csrf)opts.headers['X-Ath-CSRF']=csrf;
+   }
+   const res=await fetch(api+path,opts);
+   const json=await res.json();
+   if(!res.ok)throw Object.assign(new Error('community'),{code:json.error,status:res.status});
+   return json;
+  }finally{clearTimeout(timer)}
+ }
+ window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api});
+ if(!front)return;
+ let picks=[],member=null;
+ function show(){
+  front.replaceChildren(...picks.concat(examples()).slice(0,3).map(tile));
+  const login=document.getElementById('community-account');
+  if(member){
+   login.querySelector('span').textContent=member.name;
+   login.title=tr('我的主页','My page');login.href='community/#me';
+  }else{
+   login.querySelector('span').textContent=tr('登录','Sign in');login.href='community/#login';
+  }
+ }
+ async function sync(){
+  if(location.protocol==='file:')return;
+  await Promise.allSettled([
+   read('posts?feed=featured&size=3').then(r=>{if(Array.isArray(r.items)){picks=r.items;show()}}),
+   read('session').then(r=>{member=r.user;show()})
+  ]);
+ }
+ show();
+ document.addEventListener('ath-language',show);
+ window.addEventListener('pageshow',sync);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+})();

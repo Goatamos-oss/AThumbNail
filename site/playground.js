@@ -33,6 +33,7 @@
  }
  function handleTools(){
   $('sceneName').textContent=titleFor(scene().id);
+  document.querySelector('[data-open-demo]').href='editor/#'+scene().id;
   for(const button of toggles){
    const on=!!(current().mask&Number(button.dataset.mask));
    button.setAttribute('aria-pressed',String(on));
