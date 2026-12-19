@@ -11,6 +11,32 @@ html[data-ui]{
   outline-color:var(--active-line)
  }
 }
+/* Use the surface that actually sits beneath each label. The camera
+   thumbnails are the exception, their labels sit over a dark scrim. */
+html[data-ui]:is([data-desk=true],[data-tone=light]){
+ & #modal-body>.ctrl>span,& #modal-body>.slide span{color:var(--text)}
+ & #space-editor #lens .stand-pair>span{color:var(--head-text)}
+ & :is(#space-track,#space-shelf,#lens,#properties) button[aria-pressed=true] .cut{color:var(--on-text)}
+ & :is(#properties,#lens) .look-entry button:first-child{
+  color:var(--accent);background:var(--head);border-color:var(--line)
+ }
+ & :is(#properties,#lens) .look-entry button:first-child:hover{background:var(--hover);border-color:var(--on-line)}
+ & :is(#properties,#lens) .look-entry strong{color:var(--head-text)}
+ & #space-editor :is(#camera-inspector,.rig-optics){
+  background:var(--head);border-color:var(--line);border-radius:var(--ui-radius)
+ }
+ & #space-editor :is(#camera-inspector,.rig-optics) :is(.rig-caption,.rig-xyz label,.rig-caption b){color:var(--head-text)}
+ & #space-editor :is(#camera-inspector,.rig-optics) :is(.rig-caption small,p){color:var(--muted)}
+ & #space-editor .stage-coords label{
+  background:var(--field);border-color:var(--line);border-radius:var(--ui-radius)
+ }
+ & #space-editor .stage-coords label:focus-within{border-color:var(--active-line)}
+ & #space-editor .stage-coords label input[type=number]{color:var(--field-text);background:none}
+}
+html[data-tone=light] #space-editor .stage-coords label b{color:var(--field-text)}
+@media(min-width:851px){
+ html[data-ui] .finder #shots button>span{color:white}
+}
 html[data-desk=true]{
  --desk-radius:var(--ui-radius);--desk-small:var(--ui-small);--desk-label:var(--ui-label);
  --desk-body:var(--ui-body);--desk-heading:var(--ui-heading);--desk-control:var(--ui-unit);
@@ -179,7 +205,7 @@ html[data-ui=ore-plus]{
   border:2px solid var(--ore-edge);box-shadow:var(--ore-slot)
  }
  & #inspector #properties>details.block>summary{font-weight:600}
- & :is(#editor,#space-editor,#modal,.desk-pop) input[type=range]:not(#clock-time)::-webkit-slider-thumb{
+ & :is(#editor,#space-editor,#modal,.desk-pop) input[type=range]:not(#day-minute,#compare-position)::-webkit-slider-thumb{
   width:14px;height:17px;border:2px solid var(--ore-edge);margin-top:-7px;border-radius:0;
   background:var(--blue);box-shadow:inset 2px 2px #fff5,inset -2px -2px #0003
  }
@@ -187,6 +213,8 @@ html[data-ui=ore-plus]{
   font-family:ATHGrid,var(--ui-type);font-size:var(--ui-label);letter-spacing:0
  }
  & #thumbnail-review #review-paper{border-radius:var(--ui-radius);border:2px solid var(--ore-edge);box-shadow:var(--ore-slot)}
+ & #modal .start-layout>button{border:2px solid var(--ore-edge);border-radius:var(--ui-radius);box-shadow:var(--ore-slot)}
+ & #modal .start-layout>button:is(:hover,:focus-visible){border-color:var(--accent)}
  & :is(#host,#editor,#space-editor) button:enabled:active{translate:0 2px;box-shadow:var(--ore-slot)!important}
  & .desk-pop,& #modal{border-radius:var(--ui-radius);border:2px solid var(--ore-edge);box-shadow:inset 2px 2px var(--ore-hi),inset -2px -2px var(--ore-low),0 8px 0 #08091160}
 }
@@ -269,6 +297,10 @@ html[data-ui=pop]{
  --pop-shadow:3px 3px 0 var(--pop-shade);
  --desk-transition:.1s;--desk-rule:var(--pop-key);
  &[data-tone=dark]{--pop-key:color-mix(in srgb,var(--text) 70%,var(--card));--pop-shade:#040509}
+ & #modal{border:2px solid var(--pop-key);border-radius:var(--ui-radius);box-shadow:var(--pop-shadow)}
+ & #modal .start-layout>button{border:2px solid var(--pop-key);border-radius:var(--ui-radius);box-shadow:var(--pop-shadow)}
+ & #modal .start-layout>button:is(:hover,:focus-visible){border-color:var(--pop-key);background:var(--pop-select)}
+ & #modal .start-layout strong svg{background:var(--pop-4);color:#272230;border-radius:50%;outline:2px solid var(--pop-4)}
  & :is(#host,#space-editor .space-top){border-bottom:2px solid var(--pop-key)}
  & :is(#host,#space-editor .space-top) .brand b{font-weight:830;letter-spacing:-.4px;rotate:-2deg}
  & #editor #preview,& #space-editor .space-stage{background-image:radial-gradient(var(--desk-dot) 1.2px,transparent 1.45px);background-size:14px 14px}

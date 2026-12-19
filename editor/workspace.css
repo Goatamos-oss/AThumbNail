@@ -20,16 +20,61 @@
 .light-presets button:first-child{grid-column:1 / -1}
 #space-actions .match-light{color:#c0cede}
 /* Two work surfaces share the editor's proportions and navigation. */
-.start-layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.start-layout>button{display:flex;flex-flow:column;align-items:stretch;text-align:left;white-space:normal;justify-content:flex-start;gap:9px;padding:9px 9px 14px;border-radius:12px;background:#171d29;transition:background .15s,border-color .15s}
-.start-layout>button:hover{background:#202a40;border-color:#8297ff}
-.start-layout>button:hover .layout-art>:first-child{transform:scale(1.035)}
-.layout-art{display:block;background:#10151c;position:relative;width:100%;overflow:hidden;border-radius:7px;aspect-ratio:16/9}
-.layout-art>:first-child{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s}
-.layout-art i{position:absolute;top:10px;left:10px;display:grid;place-items:center;font:800 14px/1 system-ui;background:#101420df;border:1px solid #b3c9ff55;color:#e7f4ff;border-radius:6px;width:39px;height:28px}
-.start-layout>button:nth-child(2) i{color:#82ffe7;border-color:#54e9cf70}
-.start-layout strong{font-size:17px;padding:2px 6px;display:flex;align-items:center;justify-content:space-between}
-.start-layout>button>span:last-child,.start-tip{color:#bdc8dd;font-size:12px;line-height:1.7;padding:0 6px}
+.start-config{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;color:var(--text)}
+.start-config label{font-size:var(--ui-label,13px);font-weight:600}
+#new-ratio{width:clamp(148px,30%,192px);max-width:100%;min-width:0;height:34px}
+#ratio-info{margin-left:auto;color:var(--muted);font-size:var(--ui-small,12px);line-height:1.5}
+.start-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.start-layout>button{
+ display:flex;flex-flow:column;align-items:stretch;text-align:left;white-space:normal;justify-content:flex-start;
+ min-width:0;gap:9px;padding:8px 8px 14px;border-radius:12px;transition:background .15s,border-color .15s
+}
+#modal .start-layout>button{background:var(--head);border-color:var(--line);color:var(--text)}
+#modal .start-layout>button:is(:hover,:focus-visible){background:var(--hover);border-color:var(--active-line)}
+.layout-art{display:block;background:var(--field);position:relative;width:100%;overflow:hidden;border-radius:max(0px,min(var(--ui-radius,7px),11px) - 3px);aspect-ratio:16/9}
+.layout-art img{display:block;width:100%;height:100%;object-fit:cover}
+.start-layout.cropped .layout-art:after{
+ content:"";position:absolute;inset:0 var(--crop-right) 0 var(--crop-left);box-shadow:0 0 0 100vw #060710b5;
+ border-inline:1px solid #fffe;pointer-events:none
+}
+.start-layout strong{font-size:var(--ui-heading,17px);padding:4px 6px 0;display:flex;align-items:center;justify-content:space-between}
+.start-layout strong svg{color:var(--accent)}
+.start-layout>button>span:last-child{color:var(--muted);font-size:var(--ui-label,13px);line-height:1.6;padding:0 6px;text-wrap:pretty}
+@media(max-width:650px){
+ #modal:has(#new-ratio) #modal-body{padding:12px}
+ .start-config{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin-bottom:10px}
+ .start-config #new-ratio{width:100%}
+ #ratio-info{grid-column:1/-1;margin:0;font-size:12px}
+ .start-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+ #modal .start-layout>button{
+  display:grid;grid-template-columns:minmax(78px,35%) minmax(0,1fr);align-items:center;
+  gap:3px 10px;padding:8px;min-height:84px
+ }
+ .start-layout .layout-art{grid-area:1/1/3/2}
+ .start-layout strong{align-self:end;font-size:15px;padding:0}
+ .start-layout>button>span:last-child{align-self:start;padding:0;font-size:12px;line-height:1.45}
+ #modal:has(#new-ratio) #modal-actions{gap:6px;padding:10px 12px;justify-content:space-between}
+ #modal:has(#new-ratio) #modal-actions button{padding-inline:7px;font-size:12px}
+}
+@media(max-width:385px){
+ #modal:has(#new-ratio) #modal-actions .fill,#modal:has(#new-ratio) #modal-actions svg{display:none}
+ #modal:has(#new-ratio) #modal-actions button{padding-inline:4px;min-width:0}
+}
+@media(max-height:485px) and (min-width:500px){
+ #modal:has(#new-ratio) .cap{height:38px;min-height:38px}
+ #modal:has(#new-ratio) #modal-body{padding:8px 12px}
+ #modal:has(#new-ratio) #modal-actions{padding:7px 12px}
+ .start-config{display:flex;gap:6px 9px;margin-bottom:7px}
+ .start-config #new-ratio{width:152px}
+ #ratio-info{margin-left:auto;font-size:12px;max-width:42%;line-height:1.2}
+ .start-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #modal .start-layout>button{display:flex;gap:4px;min-height:0;padding:6px}
+ .start-layout .layout-art{
+  width:min(100%,calc(clamp(46px,100svh - 247px,182px)*16/9));align-self:center;flex-shrink:0
+ }
+ .start-layout strong{padding:1px 4px;font-size:14px;width:100%}
+ .start-layout>button>span:last-child{font-size:12px;line-height:1.35;padding-inline:4px}
+}
 .source-zip{display:flex;gap:10px;align-items:center;padding:13px;text-align:left;width:100%;background:#17363b;border-color:#288a88;color:#bdfff4}
 .source-zip small{color:#c1dbec;margin-left:auto}
 .source-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
@@ -176,9 +221,6 @@ body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
  #space-actions button{font-size:12px;min-height:27px;padding:4px}
  #space-actions #accept-view{min-width:85px}
  #space-actions label{font-size:11px}
- .start-layout>button{padding:6px}
- .start-layout strong{font-size:14px}
- .start-tip{display:none}
 }
 
 /* Keyboard-accessible tool search, shared by the canvas and world view. */

@@ -4,6 +4,16 @@
 'use strict';
 const S=window.ATHTheme;
 const {el,tr:t}=window.athShelf;
+const fontNames={system:'System',yahei:'YaHei',sans:'Source Han',rounded:'Rounded',song:'Song',mono:'Mono'};
+const fontName=theme=>fontNames[theme.font]||fontNames.system;
+function matches(query){
+ const words=(query||'').toLowerCase().trim().split(/\s+/);
+ return ['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic'].filter(id=>{
+  const p=S.preset(id).appearance, [label,zh]=S.layouts[p.layout];
+  const values=[id,label,zh,p.palette,S.names[p.palette],S.color(p).accent];
+  return words.every(word=>values.some(v=>v.toLowerCase().includes(word)));
+ });
+}
 function extract(post){
  const caption=post?.caption||'';
  if(post?.kind==='cover'&&!post.project&&!post.code){
@@ -32,6 +42,9 @@ function details(theme,canOpen){
  const row=el('div','ui-sample');
  row.append(swatch,el('b','',name(theme)));
  group.append(row);
+ const density={standard:t('标准','Standard'),compact:t('紧凑','Compact'),comfortable:t('舒适','Comfortable')};
+ group.append(el('small','subtle',[fontName(theme),p.fontSize+' px',density[p.density],
+  t('圆角 ','Radius ')+(p.radius??S.layouts[p.layout][3])+' px'].join(' · ')));
  if(canOpen){
   const trial=el('a','btn border',t('在网页版预览','Preview in editor'));
   trial.href='../editor/#look-'+S.recipe(theme);trial.target='_blank';trial.rel='noopener';
@@ -75,7 +88,7 @@ async function preview(theme){
  box(315,184,535,340,bg,radius);
  box(357,231,66,10,accent,3);
  text(title,352,348,'bold 86px',white);
- text(accent.toUpperCase()+'   /   '+p.fontSize+' px   /   '+p.font,356,404,'600 24px',white);
+ text(accent.toUpperCase()+'   /   '+p.fontSize+' px   /   '+fontName(theme),356,404,'600 24px',white);
  for(let i=0;i<4;i++)box(357+i*106,449,96,24,accent,radius,1-i*.22);
  const values=[p.fontSize*6,radius*4+22,p.density==='compact'?42:p.density==='standard'?84:112,
   p.motion?100:18,p.blur?108:22,p.follow?110:24];
@@ -86,5 +99,5 @@ async function preview(theme){
  }
  return (await ATHArtwork.encode(canvas)).image;
 }
-window.athUiPost={extract,name,details,preview,jsonLink};
+window.athUiPost={extract,name,details,preview,jsonLink,matches};
 })();

@@ -4,7 +4,7 @@
 .scene-tree :is(button,.tree-icon){padding:3px 5px;gap:5px;font-size:12px;min-width:0;white-space:nowrap;border:1px solid transparent;background:transparent;height:26px;border-radius:5px;box-shadow:none}
 .scene-tree button:hover{background:var(--hover);border-color:var(--line-hi)}
 .scene-tree button:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
-.scene-tree summary button{float:right;color:var(--muted);height:20px;font-size:11px}
+#scene-tree .tree-scroll summary button{float:right;color:var(--muted);min-height:24px;height:24px;margin:1px 0;font-size:var(--ui-small,12px);padding:0 5px}
 .scene-tree svg{flex:none;width:14px;height:14px}
 .scene-tree [data-tree-action=toggle],.tree-row .tree-name{flex:1;justify-content:flex-start}
 .scene-tree [aria-expanded=true] svg{transform:rotate(90deg)}
@@ -22,8 +22,8 @@
 .tree-meta{position:sticky;top:0;z-index:2;padding:6px 2px;font-size:11px;color:var(--muted);background:var(--field)}
 .tree-meta span:first-child{flex:1;display:flex;align-items:center;gap:4px}
 .tree-scroll details{margin:1px 0;padding:0;border:none;background:none}
-.scene-tree .tree-scroll summary{display:list-item;min-height:20px;height:22px;font-size:11px;margin:0;padding:1px 3px;line-height:21px;color:var(--muted);list-style:revert;cursor:pointer;overflow:hidden}
-.tree-scroll summary span{display:inline-block;max-width:75%;vertical-align:top}
+.scene-tree .tree-scroll summary{display:list-item;min-height:28px;font-size:var(--ui-small,12px);margin:0;padding:1px 3px;line-height:26px;color:var(--muted);list-style:revert;cursor:pointer;overflow:hidden}
+.tree-scroll summary span{display:inline-block;max-width:70%;vertical-align:top;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tree-row{padding:0 2px;border-radius:5px}
 .tree-row.is-selected{background:var(--select)}
 .tree-row.dim .tree-name{opacity:.55}

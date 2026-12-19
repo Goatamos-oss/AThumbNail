@@ -36,8 +36,14 @@ html[data-ui]{
  & :is(.tile,.template-card)[aria-pressed=true] small{color:var(--on-text)}
  & :is(#preview,#lens,#properties,#library,.space-top,#space-actions,#command,#modal) button.primary{background-color:var(--blue);border-color:var(--blue);color:var(--button-text)}
  & :is(#preview,#lens,#properties,#library,.space-top,#space-actions,#command,#modal) button.primary:enabled:hover{background-color:var(--hot-button);color:var(--button-text)}
- & :is(#space-editor,#editor,#modal) .slide input[type=range]{background:linear-gradient(to right,var(--active-line) var(--pct),var(--line-hi) var(--pct))}
- & :is(#space-editor,#editor,#modal) .slide input[type=range]::-webkit-slider-thumb{background:var(--active-line)}
+ /* Keep the full pointer target, but paint the value only on the track. */
+ & :is(#space-editor,#editor,#modal) .slide input[type=range]{
+   --track:linear-gradient(to right,var(--active-line) var(--pct,50%),var(--line-hi) var(--pct,50%));background:transparent
+ }
+ & :is(#space-editor,#editor,#modal) .slide input[type=range]::-webkit-slider-runnable-track{background:var(--track)}
+ & :is(#space-editor,#editor,#modal) .slide input[type=range]::-webkit-slider-thumb{background:var(--active-line);border-color:var(--card);box-shadow:0 0 0 1px var(--active-line)}
+ & :is(#space-editor,#editor,#modal) .slide input[type=range]::-moz-range-track{background:var(--track);height:3px}
+ & :is(#space-editor,#editor,#modal) .slide input[type=range]::-moz-range-thumb{background:var(--active-line);border:2px solid var(--card);width:10px;height:10px}
  & #modal:has(#appearance-list){background:var(--card);color:var(--text);border-color:var(--line-hi)}
 }
 html[data-ui=classic]{

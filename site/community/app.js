@@ -311,9 +311,10 @@
   if(result.items.length)container.append(row('work-grid',...result.items.map(tile)));
   if(filled)container.append(el('h2','subheading',t('官方示例','Sample projects')));
   if(seed.length)container.append(row('work-grid samples',...seed.map(tile)));
-  if(themes&&page===1&&!query.q){
+  const presets=themes&&page===1?looks.matches(query.q):[];
+  if(presets.length){
    const shelf=row('ui-samples');
-   for(const name of ['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic']){
+   for(const name of presets){
     const theme=uiSpec.preset(name),thumb=el('img'),entry=editor(looks.name(theme),'look-'+name,'ui-try');
     thumb.loading='lazy';thumb.alt='';thumb.src=name==='studio'?'../editor.png':'../art/ui-'+name+'.webp';
     entry.prepend(thumb);

@@ -43,6 +43,7 @@
  & .skin-name{display:flex;flex-wrap:nowrap;gap:6px;text-align:left;white-space:normal;line-height:1.15;padding:0 4px;height:22px}
  & .skin-name b{font-size:14px;font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;color:var(--text)}
  & .skin-name small{color:var(--muted);font-size:12px}
+ & .skin-layout button[aria-pressed=true] small{color:var(--on-text)}
  & .skin-name svg{width:16px;height:16px;color:var(--on-text);flex:none}
  & .skin-layout .skin-demo{
   --ghost:color-mix(in srgb,var(--sample-ink) 16%,var(--sample-card));--preview-radius:3px;

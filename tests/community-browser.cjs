@@ -282,7 +282,20 @@ async function run(){
   // A theme has no user artwork or private workspace capture. It goes through
   // the ordinary consent, moderation and withdrawal flow in this local fixture.
   const beforeTheme=writes.length;
+  await fan.evaluate(()=>{
+   const proto=CanvasRenderingContext2D.prototype,draw=proto.fillText;
+   window.themeLabels=[];
+   proto.fillText=function(s,...args){
+    if(this.canvas.width===1120&&this.canvas.height===630)window.themeLabels.push(s);
+    return draw.call(this,s,...args);
+   };
+   window.endCapture=()=>{proto.fillText=draw;return window.themeLabels};
+  });
   await route(fan,themeLink.slice(app.length+1),'.ui-recipe');
+  const labels=await fan.evaluate(()=>window.endCapture());
+  assert(labels.some(l=>/14 px\s+\/\s+Mono$/.test(l)));
+  assert(labels.every(l=>!/undefined|null/.test(l)));
+  assert.match(await fan.innerText('.ui-recipe small'),/Mono · 14 px/);
   await shot(fan,'club-theme-form');
   assert.equal(await fan.locator('.upload-preview img').evaluate(n=>n.naturalWidth),1120);
   assert.equal(await fan.locator('.publish-modes').isVisible(),false);
@@ -318,6 +331,11 @@ async function run(){
   await anonymous.setViewportSize({width:320,height:700});
   await route(anonymous,'workshop?kind=ui','.ui-samples');
   await shot(anonymous,'club-themes-phone');
+  await anonymous.fill('input[name=q]','圣诞');
+  await anonymous.locator('.small-search').click();
+  await anonymous.waitForFunction(()=>document.querySelectorAll('.ui-try').length===1);
+  assert.equal(await anonymous.getAttribute('.ui-try','href'),'../editor/#look-christmas');
+  assert.equal(await anonymous.evaluate(()=>athUiPost.matches('ore+ 翡翠').join(',')),'ore-plus');
   for(const width of [390,320,768,1120]){
    await anonymous.setViewportSize({width,height:800});
    await route(anonymous,'workshop','.samples');

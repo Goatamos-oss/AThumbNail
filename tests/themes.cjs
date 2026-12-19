@@ -116,5 +116,18 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal(await p.getAttribute('html','data-ui-type'),'system');
  assert.deepEqual(await layout(),['studio','mint']);
  assert.equal(await p.evaluate(()=>C.interfaceFont().then(v=>!!v)),false);
+ await show();await p.click('[data-theme=paper]');await p.uncheck('#skin-motion');await p.click('#skin-apply');
+ await p.waitForSelector('#modal',{state:'hidden'});
+ await ui.action(p,'export');
+ const labels=await p.evaluate(()=>{
+  const pairs=[...document.querySelectorAll('#modal-body>.ctrl>span')];
+  const lum=rgb=>{
+   return rgb.reduce((n,v,i)=>n+[.2126,.7152,.0722][i]*(v<=10?v/3294.6:((v/255+.055)/1.055)**2.4),0);
+  };
+  const background=lum(C.rgb(C.themeSpec.color(A.appearance.read()).card));
+  return pairs.map(el=>(background+.05)/(lum(getComputedStyle(el).color.match(/\d+/g).slice(0,3).map(Number))+.05));
+ });
+ assert(labels.length>=3&&labels.every(r=>r>=4.5),'Export settings must stay legible on the warm white panel');
+ await escape();
  console.log('PASS all eight layouts, preview, JSON round trip, '+bad.length+' invalid themes, persistence, font removal and export isolation');
 });

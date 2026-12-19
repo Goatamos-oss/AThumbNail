@@ -77,7 +77,23 @@ async function run(){
   };
   const start=await visit('.hero-actions .secondary');
   await start.locator('[data-action=begin-3d]:visible').first().waitFor();
+  const images=start.locator('.start-layout .layout-art img');
+  assert.equal(await images.count(),2);
+  assert(await images.evaluateAll(async els=>{
+   await Promise.all(els.map(img=>img.decode()));
+   return els.every(img=>img.naturalWidth>0);
+  }),'Both workspace previews must be available on first launch');
   await snapshot(start,'web-start');
+  for(const [ratio,margin,right=margin] of [['4:3',12.5],['1:1',21.875],['3:4',28.90625],['9:16',34.21875,34.140625],['16:9',0]]){
+   await start.selectOption('#new-ratio',ratio);
+   const preview=await start.locator('.start-layout').evaluate(el=>{
+    const css=getComputedStyle(el);
+    return [el.classList.contains('cropped'),parseFloat(css.getPropertyValue('--crop-left')),
+     parseFloat(css.getPropertyValue('--crop-right')),document.querySelector('#ratio-info').innerText];
+   });
+   assert.deepEqual(preview.slice(0,3),[!!margin,margin,right]);
+   assert.match(preview[3],margin?/editable/i:/switch/i);
+  }
   for(const width of [320,360,390,428]){
    await start.setViewportSize({width,height:800});
    const overflow=await start.locator('#new-ratio').evaluate(el=>{

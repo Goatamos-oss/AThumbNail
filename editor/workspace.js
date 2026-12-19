@@ -84,21 +84,33 @@ function start2d(step){
  return A.replace(s,true).then(()=>A.run('step',step));
 }
 function launch(initial=false){
- const card=Object.keys(C.local.cards).find(k=>k==='W028')||C.templateOptions[0].id;
- const picture=C.local.cards[card];
- A.modal(initial?'开始制作封面':'新建工程',`<label class="ctrl" style="margin-bottom:12px"><span>视频比例</span><select id="new-ratio" aria-label="视频比例" style="min-width:210px">
+ // Both previews are already available locally. We don't need a world
+ // worker or a fresh terrain render before the user chooses a workspace.
+ const picture=C.local.cards.P001||C.local.cards[C.templateOptions[0].id];
+ A.modal(initial?'开始制作封面':'新建工程',`<div class="start-config"><label for="new-ratio">视频比例</label><select id="new-ratio" aria-label="视频比例" aria-describedby="ratio-info">
   <option value="16:9" selected>宽屏（16:9）</option><option value="4:3">横版（4:3）</option><option value="1:1">方形（1:1）</option><option value="3:4">竖版（3:4）</option><option value="9:16">全屏竖版（9:16）</option>
-  </select></label><p class="caption">两侧暗区保留在工程中，导出只取亮区。原图不拉伸。</p><div class="start-layout">
+  </select><span id="ratio-info" aria-live="polite"><span>同一工程可以来回切换</span><span hidden>导出亮区，暗区仍可编辑。</span></span></div><div class="start-layout">
   <button data-action="begin-2d">
-   <span class="layout-art">${picture?`<img src="${picture}" alt="">`:''}<i>2D</i></span>
-   <strong>2D 画布 ${icon('next')}</strong><span>从模板或图片开始。换皮肤、加文字，直接拖动图层。</span>
+   <span class="layout-art">${picture?`<img src="${picture}" alt="" fetchpriority="high">`:''}</span>
+   <strong>2D 画布 ${icon('next')}</strong><span>套用模板或导入图片，调整图层、文字和特效。</span>
   </button>
   <button data-action="begin-3d">
-   <span class="layout-art">${thumb('scene','orchard',432,243)}<i>3D</i></span>
-   <strong>3D 布景 ${icon('next')}</strong><span>从地形或存档开始。摆角色和生物，转镜头、调天空和光影。</span>
+   <span class="layout-art"><img src="assets/ember-ridge.webp" alt="" fetchpriority="high"></span>
+   <strong>3D 布景 ${icon('next')}</strong><span>选择地形或导入存档，摆放角色、调整镜头。</span>
   </button></div>`,
   btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+
-  '<span class="fill"></span><span class="start-tip">同一工程可以来回切换</span><button type="button" class="flat" aria-haspopup="dialog" data-choose-language translate="no">中文 / English</button>',708);
+  '<span class="fill"></span><button type="button" class="flat" aria-haspopup="dialog" data-choose-language translate="no">中文 / English</button>',708);
+ const select=$('new-ratio'),layout=$('modal-body').querySelector('.start-layout');
+ function updateCrop(){
+  const {width,x,right}=C.platformBounds({platformRatio:select.value});
+  layout.style.setProperty('--crop-left',x/12.8+'%');
+  layout.style.setProperty('--crop-right',right/12.8+'%');
+  layout.classList.toggle('cropped',width<1280);
+  $('ratio-info').firstElementChild.hidden=width<1280;
+  $('ratio-info').lastElementChild.hidden=width>=1280;
+ }
+ select.onchange=updateCrop;
+ updateCrop();
 }
 A.startScreen=()=>launch(true);
 function chooseScene(fresh=false,pane='stage',focus='',tool=''){

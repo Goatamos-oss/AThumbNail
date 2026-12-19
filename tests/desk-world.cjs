@@ -33,6 +33,11 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  for(const name of ['classic','studio','ore','frost','paper','ore-plus','end','pop','studio']){
   await p.click('[data-theme="'+name+'"]');await intact();
   assert.equal(await p.isVisible('#space-more'),!['classic','ore'].includes(name));
+  const counts=await p.evaluate(()=>[...document.querySelectorAll('#scene-tree summary button')].filter(b=>b.offsetHeight).map(b=>{
+   const row=b.closest('summary').getBoundingClientRect(),box=b.getBoundingClientRect();
+   return box.top>=row.top-.5&&box.bottom<=row.bottom+.5;
+  }));
+  assert(counts.length&&counts.every(Boolean),name+' group count overlaps the next object');
  }
  await p.click('[data-theme=classic]');await esc();
  assert.equal(await p.getAttribute('html','data-ui'),'studio');
