@@ -402,7 +402,7 @@ async function checkEntrance(browser,url){
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto(url.href+'?a11y=2#download');
   assert.equal(await page.evaluate(()=>effects.length),0);
-  assert.ok(await page.locator('#download').evaluate(e=>e.getBoundingClientRect().top<innerHeight));
+  await page.waitForFunction(()=>document.querySelector('#download').getBoundingClientRect().top<innerHeight,null,{timeout:3000});
   console.log('Intro stagger, scroll once, language, reduced motion and direct download passed');
  }finally{await page.close()}
 }

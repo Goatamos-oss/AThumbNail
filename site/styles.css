@@ -218,6 +218,7 @@
 .release-index{margin:18px 0 24px}
 
 /* Help, desktop download and footer */
+:root:has(#download:target){scroll-behavior:auto}
 .faq{display:grid;align-items:start;grid-template-columns:minmax(0,.56fr) minmax(0,1.6fr);gap:6%}
 .faq>div{border-block:1px solid var(--line)}
 .faq details+details{border-top:1px solid var(--line)}
