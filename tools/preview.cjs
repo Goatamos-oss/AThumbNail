@@ -11,6 +11,7 @@ const server=http.createServer((req,res)=>{
  try{url=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{return fail(400)}
  if(/[\x00-\x1f\\:]/.test(url)||url.split('/').includes('..'))return fail(400);
  if(site&&url==='/athumbnail'){res.writeHead(308,{Location:'/athumbnail/'});res.end();return}
+ if(site&&url==='/athumbnail/api/users'){res.writeHead(204);res.end();return}
  if(url.endsWith('/'))url+='index.html';
  const file=path.resolve(base,'.'+url);
  if(!file.startsWith(base+path.sep))return fail(403);

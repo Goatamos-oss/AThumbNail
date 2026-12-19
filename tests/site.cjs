@@ -356,20 +356,47 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
  try{
   const page=await b.newPage({viewport:{width:1280,height:830},reducedMotion:'reduce',acceptDownloads:true});
+  if(process.env.ATHUMBNAIL_SITE)await page.route(url.href+'downloads/**',r=>r.continue({headers:{...r.request().headers(),'x-athumbnail-probe':'1'}}));
   page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
+  let count=null;
+  if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>route.fulfill({json:{users:count}}));
   await page.goto(url.href);
   const picker=page.locator('#site-language');
   assert(await picker.isVisible());
+  const meter=page.locator('#user-count'),total=page.locator('#user-total');
+  if(!process.env.ATHUMBNAIL_SITE){
+   assert(await meter.isHidden());
+   count=0;
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await meter.waitFor();
+   assert.equal(await total.innerText(),'0');
+   count=12345;
+  }else if(process.env.ATH_LIVE_COUNTER){
+   await meter.waitFor();
+   assert.match(await total.innerText(),/^\d{1,3}(?:,\d{3})*$/);
+  }
   await page.locator('#remember-site-language').uncheck();
   await page.click('[data-language=en]');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  if(!process.env.ATHUMBNAIL_SITE){
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await page.waitForFunction(()=>document.getElementById('user-total').textContent==='12,345');
+   assert.match(await meter.innerText(),/Users/);
+   await meter.locator('summary').click();
+   assert.match(await meter.innerText(),/browser/);
+  }
   await page.reload();assert(await picker.isVisible());
   await page.locator('#remember-site-language').check();
   await page.click('[data-language=zh-CN]');
   await page.reload();assert.equal(await picker.isVisible(),false);
   assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  if(!process.env.ATHUMBNAIL_SITE||process.env.ATH_LIVE_COUNTER){
+   await meter.waitFor();assert.match(await meter.innerText(),/用户人数：/);
+   await meter.locator('summary').click();assert.match(await meter.innerText(),/浏览器只计一次/);
+   await meter.locator('summary').click();
+  }
   console.log('Language dialog, one-time choice and remembered locale verified');
   assert.deepEqual(errors,[],'landing page failed to load');
   await verifyDownloads(page,url);

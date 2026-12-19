@@ -142,6 +142,32 @@
   else fn();
  }
  afterLanguage(reveal);
+ // The same-origin endpoint only reads the total. nginx records entry into
+ // the editor and actual requests for an EXE, independent of button clicks.
+ const counter=$('user-count');
+ let loadingUsers=false,lastCount=-1;
+ async function updateUsers(){
+  if(loadingUsers||document.hidden||location.protocol==='file:')return;
+  loadingUsers=true;
+  try{
+   const res=await fetch('api/users',{cache:'no-store',credentials:'same-origin',redirect:'error'});
+   if(res.status!==200)return;
+   const {users}=await res.json();
+   if(!Number.isSafeInteger(users)||users<0)return;
+   if(lastCount!==users)$('user-total').textContent=users.toLocaleString('en-US');
+   lastCount=users;counter.hidden=false;
+  }catch{/* Keep a static mirror independent of server features. */}
+  finally{loadingUsers=false}
+ }
+ document.addEventListener('visibilitychange',updateUsers);
+ window.addEventListener('pageshow',updateUsers);
+ window.addEventListener('focus',updateUsers);
+ document.addEventListener('click',e=>{
+  if(e.target.closest('a[download$=".exe"],a[href^="editor/"]')){
+   for(const delay of [1300,5000])setTimeout(updateUsers,delay);
+  }
+ });
+ updateUsers();
  window.athSite={titleFor:id=>title(lookup.get(id)),tr,glyph};
  $('query').addEventListener('input',()=>{expanded=false;gallery()});
  $('favorites').addEventListener('click',()=>{favorites=!favorites;expanded=false;gallery()});

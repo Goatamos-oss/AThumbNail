@@ -68,14 +68,16 @@ foreach ($name in $entries) {
 $suffix = if ($Winter) { 'winter' } else { 'amosgame' }
 $archive = Join-Path $root "dist/AThumbNail-$v-$suffix.tar.gz"
 $source = Join-Path $root 'site'
-& tar.exe -czf $archive -C $web @entries -C $source home-link.html home-link.css -C $PSScriptRoot deploy-amos.py
+$deployTools = @('deploy-amos.py','install-users.py','site-users.py')
+& tar.exe -czf $archive -C $web @entries -C $source home-link.html home-link.css -C $PSScriptRoot @deployTools
 if ($LASTEXITCODE) { throw 'Failed to pack site' }
 $actual = @(& tar.exe -tzf $archive)
-$wanted = $entries + @('home-link.html','home-link.css','deploy-amos.py')
+$wanted = $entries + @('home-link.html','home-link.css') + $deployTools
 if ($LASTEXITCODE -or ($actual.Count -ne $wanted.Count) -or (Compare-Object $wanted $actual -CaseSensitive)) {
     throw 'Archive membership differs from intended file set'
 }
 Write-Output "Verified $($actual.Count) public entries in $archive"
-foreach($file in $archive,(Join-Path $site 'release.json'),(Join-Path $PSScriptRoot 'deploy-amos.py')) {
+$checks = @($archive,(Join-Path $site 'release.json')) + @($deployTools | ForEach-Object {Join-Path $PSScriptRoot $_})
+foreach($file in $checks) {
     Write-Output ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + [IO.Path]::GetFileName($file))
 }

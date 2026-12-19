@@ -26,6 +26,7 @@ async function run(){
  let tab;
  try{
   const context=await browser.newContext({viewport:{width:1512,height:932},acceptDownloads:true,reducedMotion:'reduce'});
+  if(live)await context.route(base.href+'**',r=>r.continue({headers:{...r.request().headers(),'x-athumbnail-probe':'1'}}));
   context.setDefaultTimeout(85000);
   if(!network)await context.route(/^https:\/\/(?:piston-data\.mojang\.com|textures\.minecraft\.net)\//,require('../tools/vanilla-cache.cjs').resources);
   context.on('page',p=>{

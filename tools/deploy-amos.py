@@ -41,6 +41,68 @@ ROUTES = r'''# AThumbNail begin
   }
 # AThumbNail end
 '''
+
+# Only mirror successful browser entry points, never hits on the landing page,
+# scripts, previews, bots that fetch release metadata or the desktop updater.
+# Static downloads and the editor still work if the optional counter is down.
+def user_routes(routes):
+    visitor = r'''
+      set $ath_browser $cookie_ath_browser;
+      set $ath_set "";
+      if ($ath_browser !~ "^[a-f0-9]{32}$") {
+        set $ath_browser $request_id;
+        set $ath_set "ath_browser=$ath_browser; Path=/athumbnail/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax";
+      }
+      add_header Set-Cookie $ath_set;
+'''
+    record = visitor + r'''
+      if (!-f $request_filename) { return 404; }
+      if ($request_method != GET) { set $ath_browser ""; }
+      if ($http_sec_fetch_mode = "") { set $ath_browser ""; }
+      if ($http_sec_purpose ~* "prefetch|prerender") { set $ath_browser ""; }
+      if ($http_purpose = prefetch) { set $ath_browser ""; }
+      if ($http_x_athumbnail_probe = 1) { set $ath_browser ""; }
+      mirror /athumbnail/_record;
+      mirror_request_body off;
+'''
+    proxy = r'''
+      set $args "";
+      access_log off;
+      proxy_connect_timeout 1s;
+      proxy_read_timeout 3s;
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_set_header Host localhost;
+      proxy_method GET;
+'''
+    api = r'''
+    # AThumbNail anonymous count
+    location = /athumbnail/api/users {
+      if ($request_method != GET) { return 405; }
+''' + proxy + visitor + r'''
+      proxy_pass http://unix:/run/athumbnail-users.sock:/users;
+    }
+    location = /athumbnail/_record {
+      internal;
+''' + proxy + r'''
+      proxy_set_header X-Ath-Browser $ath_browser;
+      proxy_pass http://unix:/run/athumbnail-users.sock:/record;
+    }
+    location = /athumbnail/editor/index.html {
+''' + record + r'''
+      add_header X-Content-Type-Options nosniff always;
+      add_header Cache-Control "private, no-cache" always;
+      add_header Referrer-Policy "no-referrer" always;
+      try_files $uri =404;
+    }
+'''
+    marker = '    location ^~ /athumbnail/downloads/ {'
+    downloads = record + r'''
+      if ($uri !~ "^/athumbnail/downloads/AThumbNail-[0-9]+[.][0-9]+[.][0-9]+-win-x64[.]exe$") { set $ath_browser ""; }
+'''
+    return routes.replace(marker, api + marker + downloads)
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -142,6 +204,9 @@ def publish(opts):
     old_home = (prev / 'portal/index.html').read_text(encoding='utf-8')
     require('href="/cutecube/"' in old_home and '/cutecube/' in routes, 'Unexpected site')
     fragment = ROUTES.replace('__BASE__', str(base))
+    counting = getattr(opts, 'user_count', False) or '# AThumbNail anonymous count' in routes
+    if counting:
+        fragment = user_routes(fragment)
     if '# AThumbNail begin' in routes:
         require(routes.count('# AThumbNail begin') == routes.count('# AThumbNail end') == 1, 'Check current routes')
         routes = routes.split('# AThumbNail begin')[0] + fragment + routes.split('# AThumbNail end')[1].lstrip('\n')
@@ -244,6 +309,9 @@ def publish(opts):
         return subprocess.check_output(curl(url))
     def check():
         require(probe('/athumbnail/release.json')==manifest, 'Manifest check failed')
+        if counting:
+            n = json.loads(probe('/athumbnail/api/users')).get('users')
+            require(type(n) is int and n >= 0, 'Invalid user counter')
         with subprocess.Popen(curl('/athumbnail/downloads/'+file), stdout=subprocess.PIPE) as child:
             result = hash_stream(child.stdout, expected[0])
             require(child.wait() == 0 and result == expected, 'Download check failed')
@@ -282,6 +350,7 @@ if __name__ == '__main__':
     ap.add_argument('bundle',type=Path)
     ap.add_argument('manifest', help='Expected SHA-256 of release.json')
     ap.add_argument('--downloads-only',action='store_true')
+    ap.add_argument('--user-count', action='store_true', help='Enable the separately installed local user counter')
     args=ap.parse_args()
     os.umask(0o022)
     publish(args)

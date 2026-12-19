@@ -155,8 +155,16 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 ## 发布和验证
 
+### 官网用户人数
+
+- 在正式主机使用随站点包提供的独立计数服务。先用发布记录里的摘要核对整个归档及三个 Python 脚本。运行 `sudo python3 install-users.py <site-users.py 的 SHA-256>`，给 `deploy-amos.py` 加上 `--user-count`。已启用的配置后续部署会保留。服务由本机 Unix 套接字激活，只允许 Nginx 用户连接。状态目录为 `/var/lib/athumbnail-users`，独立于各版网页。不要把数据库或这三个脚本放进站点公开目录。
+- 仅当浏览器请求网页编辑器入口或本站 EXE 时计一次。发起下载不等于完成安装。匿名标记使用站点路径下的一年期 HttpOnly Cookie。数据库只保存标记的摘要，不保存 IP、账号、工程、设备信息或访问时间。同一浏览器重复下载、续传、再进网页版不会重复计数。不同设备、清除 Cookie 或无痕会话会影响准确度。普通主页访问、更新器、预取和校验探测不增加人数。校验时加请求头 `X-AThumbNail-Probe: 1`。
+- `python tests/site-users.py` 测试去重和持久化，设置 `ATH_NGINX_PATH` 为本机 Nginx 可执行文件绝对路径可额外运行隔离的端到端测试。加上 `ATH_TEST_COUNTER_BROWSER=1` 同时测试两套独立 Chrome 用户环境。服务器只在回环地址临时监听。`python tests/install-users.py` 用 pyfakefs 测试安装和回退。
+
+### 站点切换
+
 - 在对应的 Git 提交上创建版本标签和 GitHub Release。常规发布仅上传本次生成的 EXE、同名 `.sha256`、`release.json` 和经过检查的公开站点包。逐项核对远端文件大小及摘要后再发布。同版修订保留原有标签，另附用 `git archive` 从修订提交生成的 `AThumbNail-版本号-source.zip`，便于核对对应源码。
-- `tools/pack-web.ps1` 只打包本次构建的白名单资源、首页入口和 `tools/deploy-amos.py`。勿直接打包整个 `dist`。上线前核对清单和站点包摘要，保留上一版回退入口。
+- `tools/pack-web.ps1` 只打包本次构建的白名单资源、首页入口、部署脚本和计数服务。勿直接打包整个 `dist`。上线前核对清单和站点包摘要，保留上一版回退入口。
 - 用 `df -h /var/tmp` 确认暂存位置在磁盘上，有充足空间容纳压缩包和解包文件。可用 `mktemp -d /var/tmp/ath-release.XXXXXXXX` 单独建目录。小内存主机的 `/tmp` 可能挂在 tmpfs 上，堆积的压缩包会直接占用内存。
 - 部署时以 256 KiB 为单位校验 EXE。只对符合文件名、属主和权限条件的历史下载建立硬链接。替换本次安装包使用独立文件，保留回滚版本的原始内容。
 - 上线后使用下列命令检查官网，从旧版「检查更新」下载文件并比对摘要，再启动新版本确认更新状态。验证 Amosgame 首页保留其他项目。

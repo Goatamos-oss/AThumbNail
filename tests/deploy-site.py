@@ -37,6 +37,8 @@ with tarfile.open(dist / ('AThumbNail-' + version + ('-winter' if '--winter' in 
         assert '\\' not in entry.name and ':' not in entry.name
         payload[entry.name] = archive.extractfile(entry).read()
 assert payload['deploy-amos.py'] == src.read_bytes()
+for tool in ('install-users.py', 'site-users.py'):
+    assert payload[tool] == (src.parent / tool).read_bytes()
 assert payload['athumbnail/release.json'] == manifest
 
 with Patcher() as fake:
@@ -60,7 +62,7 @@ with Patcher() as fake:
         (root / name).chmod(0o644)
     current = hub / 'current'
     current.symlink_to(root, target_is_directory=True)
-    opts = SimpleNamespace(hub=hub, bundle=incoming, manifest=digest, downloads_only=False)
+    opts = SimpleNamespace(hub=hub, bundle=incoming, manifest=digest, downloads_only=False, user_count=True)
     calls = []
     broken = 'realms/ember-ridge-nether.webp'
 
@@ -73,6 +75,8 @@ with Patcher() as fake:
         rel = argv[-1][len('https://amosgame.com/'):]
         if broken and rel.endswith(broken):
             return b'out-of-date'
+        if rel == 'athumbnail/api/users':
+            return b'{"users": 17}'
         if not rel:
             rel = 'portal/index.html'
         elif rel.endswith('/'):
@@ -156,4 +160,7 @@ with Patcher() as fake:
     assert (current / 'cutecube/index.html').read_bytes() == b'partner'
     assert (current / 'portal/index.html').read_text(encoding='utf-8').count('href="/athumbnail/"') == 1
     assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail begin') == 1
+    assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail anonymous count') == 1
+    for tool in ('deploy-amos.py', 'site-users.py', 'install-users.py'):
+        assert not (current / 'athumbnail' / tool).exists()
     print('PASS simulated stale image, bad installer and web app rollback, portal, historical links, streamed check and', len(payload), 'package files')
