@@ -55,6 +55,10 @@ with Patcher() as fake:
     fake.fs.create_file(str(root / 'routes.inc'), contents='# /cutecube/\n' + deployer.ROUTES.replace('__BASE__', str(hub)))
     fake.fs.create_file(str(root / 'cutecube/index.html'), contents=b'partner')
     fake.fs.create_file(str(root / 'athumbnail/downloads/previous.exe'), contents=b'older')
+    retired = ['athumbnail/art/final-boss.webp', 'athumbnail/guide/final-boss.png']
+    for name in retired:
+        assert name not in payload
+        fake.fs.create_file(str(root / name), contents=b'retired example')
     historical = 'athumbnail/downloads/AThumbNail-0.5.6-win-x64.exe'
     existing = 'athumbnail/downloads/' + json.loads(manifest)['windows']['file']
     for name in [historical, existing]:
@@ -157,6 +161,9 @@ with Patcher() as fake:
         if rel.startswith('athumbnail/'):
             assert (current / rel).read_bytes() == content, rel
     assert (current / 'athumbnail/downloads/previous.exe').read_bytes() == b'older'
+    for name in retired:
+        assert not (current / name).exists()
+        assert (root / name).read_bytes() == b'retired example'
     assert (current / 'cutecube/index.html').read_bytes() == b'partner'
     assert (current / 'portal/index.html').read_text(encoding='utf-8').count('href="/athumbnail/"') == 1
     assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail begin') == 1

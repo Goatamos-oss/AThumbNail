@@ -145,6 +145,9 @@
  // The same-origin endpoint only reads the total. nginx records entry into
  // the editor and actual requests for an EXE, independent of button clicks.
  const counter=$('user-count');
+ // One fixed estimate from the logs before cookies were introduced.
+ // Keep the server's count and its deduplication keys independent.
+ const previousUsers=Number($('user-previous').textContent);
  let loadingUsers=false,lastCount=-1;
  async function updateUsers(){
   if(loadingUsers||document.hidden||location.protocol==='file:')return;
@@ -153,8 +156,11 @@
    const res=await fetch('api/users',{cache:'no-store',credentials:'same-origin',redirect:'error'});
    if(res.status!==200)return;
    const {users}=await res.json();
-   if(!Number.isSafeInteger(users)||users<0)return;
-   if(lastCount!==users)$('user-total').textContent=users.toLocaleString('en-US');
+   if(!Number.isSafeInteger(users)||users<0||!Number.isSafeInteger(previousUsers+users))return;
+   if(lastCount!==users){
+    $('user-current').textContent=users.toLocaleString('en-US');
+    $('user-total').textContent=(previousUsers+users).toLocaleString('en-US');
+   }
    lastCount=users;counter.hidden=false;
   }catch{/* Keep a static mirror independent of server features. */}
   finally{loadingUsers=false}
@@ -282,11 +288,11 @@
   proofImage.alt={
    'aim-guide':tr('蓝色背景前，准星对着紫甲玩家，右下角是第一人称持剑动作','A first-person sword and a crosshair aimed at a player in purple armor.'),
    'end-flight':tr('史蒂夫展开鞘翅，飞过末地的海晶灯拱门','Steve glides past an arch lit by sea lanterns in the End.'),
-   'final-boss':tr('Alex 站在 FINAL 和 BOSS 两行标题之间','Alex stands between the two lines of the FINAL BOSS title.')
+   'ice-rush':tr('冰谷疾行，三叉戟掠过 RUSH 标题前方','ICE RUSH — a runner’s trident crosses in front of the title.')
   }[selectedProof()];
  };
  $('showControls').onclick=()=>{
-  const guide={'aim-guide':'aim-compare','end-flight':'end-build','final-boss':'final-boss'}[selectedProof()];
+  const guide={'aim-guide':'aim-compare','end-flight':'end-build','ice-rush':'ice-rush'}[selectedProof()];
   enlarge('guide/'+guide+'.png',tr('编辑器实拍','Editor screenshot'));
  };
  describeProof();document.addEventListener('ath-language',describeProof);

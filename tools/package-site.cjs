@@ -58,6 +58,10 @@ async function build(){
   const theme=f==='app.js'?'winter.js':f==='styles.css'?'winter.css':'';
   out(f,read('site/'+f)+(theme?'\n'+read('site/'+theme):''));
  }
+ for(const obsolete of ['art/final-boss.webp','guide/final-boss.png']){
+  const old=path.join(publicDir,obsolete);
+  if(fs.existsSync(old)&&fs.realpathSync(old)===old)fs.unlinkSync(old);
+ }
  for(const file of fs.readdirSync(path.join(repo,'site','art'))){
   if(file==='pixels.svg'||!/^[a-z][a-z0-9-]*\.(svg|webp)$/.test(file))continue;
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
@@ -71,7 +75,7 @@ async function build(){
  }
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','guide/wardrobe.png','guide/inventory.png','guide/hands.png','guide/headwear.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
- for(const name of ['aim-compare','end-build','final-boss'])
+ for(const name of ['aim-compare','end-build','ice-rush'])
   out('guide/'+name+'.png',fs.readFileSync(path.join(repo,'docs/guide',name+'.png')));
  const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{

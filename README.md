@@ -54,7 +54,7 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 
 ### 第一人称对战封面
 
-[AIM GUIDE 工程](docs/guide/aim-guide.athumb) · [FINAL BOSS 工程](docs/guide/final-boss.athumb) · [使用图解与 PS 教程对照](docs/guide/first-person.md)
+[AIM GUIDE 工程](docs/guide/aim-guide.athumb) · [ICE RUSH 工程](docs/guide/ice-rush.athumb) · [使用图解与 PS 教程对照](docs/guide/first-person.md)
 
 1. 先在 2D 画布摆好对手。选「角色 → 动作 → 添加第一人称动作」，或在「加元素 → 2D 元素」里选「第一人称动作」。3D 布景完成后也可以回到画布加这一层。
 2. 点「换物品」，切换左右手，在持握、挥击、格挡、前伸和举起之间选择。拖「动作进度」定格。展开「手臂与物品」可以换手臂皮肤、隐藏手臂或改握姿。改完画幅，点「贴边」把手臂放回取景框边缘。

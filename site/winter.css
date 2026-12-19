@@ -157,4 +157,6 @@ footer .bili{color:#ffc4b7}
 #user-count summary::-webkit-details-marker{display:none}
 #user-count summary strong{font:800 16px var(--mono);color:var(--lemon);letter-spacing:.5px}
 #user-count p{max-width:38em;font-size:13px;padding:8px 0 2px;color:#d1ead8}
+#user-count .user-periods{font-weight:650;color:inherit}
+#user-count .user-periods b{color:var(--lemon);font-variant-numeric:tabular-nums}
 @media(max-width:900px){#user-count{text-align:center}#user-count p{margin:auto}}

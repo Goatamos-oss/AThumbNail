@@ -334,7 +334,7 @@ async function checkWinter(browser,url){
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
   }
   const previews=new Set();
-  for(const key of ['aim-guide','end-flight','final-boss']){
+  for(const key of ['aim-guide','end-flight','ice-rush']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
@@ -343,7 +343,7 @@ async function checkWinter(browser,url){
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
    previews.add(sha(data));
-   const guide='guide/'+({'aim-guide':'aim-compare','end-flight':'end-build','final-boss':'final-boss'})[key]+'.png';
+   const guide='guide/'+({'aim-guide':'aim-compare','end-flight':'end-build','ice-rush':'ice-rush'})[key]+'.png';
    for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
     await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
     const full=phone.locator('#full img');
@@ -380,7 +380,7 @@ async function main(){
    count=0;
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await meter.waitFor();
-   assert.equal(await total.innerText(),'0');
+   assert.equal(await total.innerText(),'304');
    count=12345;
   }else if(process.env.ATH_LIVE_COUNTER){
    await meter.waitFor();
@@ -391,10 +391,12 @@ async function main(){
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   if(!process.env.ATHUMBNAIL_SITE){
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-   await page.waitForFunction(()=>document.getElementById('user-total').textContent==='12,345');
+   await page.waitForFunction(()=>document.getElementById('user-total').textContent==='12,649');
    assert.match(await meter.innerText(),/Users/);
    await meter.locator('summary').click();
    assert.match(await meter.innerText(),/browser/);
+   assert.equal(await meter.locator('#user-current').innerText(),'12,345');
+   assert.match(await meter.innerText(),/two periods can overlap/);
   }
   await page.reload();assert(await picker.isVisible());
   await page.locator('#remember-site-language').check();
@@ -404,6 +406,11 @@ async function main(){
   if(!process.env.ATHUMBNAIL_SITE||process.env.ATH_LIVE_COUNTER){
    await meter.waitFor();assert.match(await meter.innerText(),/用户人数：/);
    await meter.locator('summary').click();assert.match(await meter.innerText(),/浏览器只计一次/);
+   assert.match(await meter.innerText(),/约/);
+   const [previous,current,combined]=await Promise.all(['previous','current','total'].map(async name=>
+    Number((await meter.locator('#user-'+name).innerText()).replaceAll(',',''))));
+   assert.equal(previous,304);
+   assert.equal(combined,current+previous);
    await meter.locator('summary').click();
   }
   console.log('Language dialog, one-time choice and remembered locale verified');

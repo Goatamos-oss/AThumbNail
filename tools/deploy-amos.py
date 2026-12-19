@@ -269,9 +269,15 @@ def publish(opts):
         for source in payload.rglob('*'):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
-        assets.update(('art/aim-guide.webp', 'art/end-flight.webp', 'art/final-boss.webp',
-                       'guide/aim-compare.png', 'guide/end-build.png', 'guide/final-boss.png'))
+        assets.update(('art/aim-guide.webp', 'art/end-flight.webp', 'art/ice-rush.webp',
+                       'guide/aim-compare.png', 'guide/end-build.png', 'guide/ice-rush.png'))
         require('href="editor/"' in (payload / 'index.html').read_text(encoding='utf-8'), 'Missing web launch link')
+        # The new tree inherits earlier downloads. Retire both obsolete
+        # screenshots here only, keeping the rollback tree unchanged.
+        for obsolete in ('art/final-boss.webp', 'guide/final-boss.png'):
+            old = site / obsolete
+            require(not old.parent.is_symlink() and not old.is_symlink(), 'Linked legacy image')
+            old.unlink(missing_ok=True)
         for rel in sorted(assets):
             source = payload/rel
             require(source.is_file() and source.stat().st_size > 0, 'Missing asset ' + rel)
@@ -321,7 +327,7 @@ def publish(opts):
             require(probe('/athumbnail/editor/')==(site/'editor/index.html').read_bytes(), 'Web editor check failed')
             for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
                          'editor/app.js','editor/app.css','editor/files.json','editor/photos/cabin.webp',
-                         'art/aim-guide.webp','art/end-flight.webp','art/final-boss.webp','guide/end-build.png',
+                         'art/aim-guide.webp','art/end-flight.webp','art/ice-rush.webp','guide/end-build.png',
                          'app.js','styles.css','art/wordmark.svg','guide/headwear.png','art/head-horn.webp','art/head-crown.webp','art/head-pumpkin.webp',
                          'guide/inventory.png','guide/hands.png',
                          'art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp',
