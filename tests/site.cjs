@@ -206,7 +206,7 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Made in this release/);
+ assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/^Try the projects$/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
  assert.equal(await page.locator('#editTemplate').getAttribute('href'),'editor/#'+await page.locator('.tile').first().getAttribute('data-id'));
