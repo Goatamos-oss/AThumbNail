@@ -4,10 +4,13 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const origin='https://editor.athumbnail.invalid',root=path.resolve(__dirname,'..');
 const cache=require('../tools/vanilla-cache.cjs');
 const shot=(page,name)=>process.env.ATH_QA_DIR?page.screenshot({path:path.join(process.env.ATH_QA_DIR,name+'.png'),animations:'disabled'}):Promise.resolve();
-async function test(run){
+async function test(run,{firstLaunch=false}={}){
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1480,height:910},acceptDownloads:true});
+  if(!firstLaunch)await page.addInitScript(()=>{
+   if(location.origin==='https://editor.athumbnail.invalid'&&!localStorage.getItem('athumbnail.editor.language'))localStorage.setItem('athumbnail.editor.language','zh-CN');
+  });
   page.setDefaultTimeout(23000);
   const errors=[],outgoing=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -33,4 +36,4 @@ async function test(run){
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }
-module.exports=run=>test(run).catch(e=>{console.error(e);process.exitCode=1});
+module.exports=(run,options)=>test(run,options).catch(e=>{console.error(e);process.exitCode=1});

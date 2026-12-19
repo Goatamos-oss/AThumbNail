@@ -3,6 +3,19 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.13':{
+  date:'2026-12-19',title:['中英双语编辑器','The editor now speaks English'],
+  items:[
+   ['网页版和 Windows 版首次打开时都可以选简体中文或 English，各自记住选择。','Choose English or Simplified Chinese on first launch. The web and Windows editors remember your choices separately.','diamond','首次选择语言','Pick your language'],
+   ['在 2D 画布或 3D 布景顶部点 EN 或「中」。切换时，画面、文字和镜头留在原处。','Select EN or 中 above the 2D canvas or 3D scene. Your text, composition and camera stay put.','sun','随时切换','Switch while editing'],
+   ['按 Ctrl+K，用英文名称、中文或物品 ID 找工具和素材。','Press Ctrl+K to find tools and assets by English name, Chinese name or item ID.','grass','双语搜索','Search both languages']
+  ],
+  details:[
+   ['官网、网页版编辑器和 Windows 应用分别保存语言偏好。取消「记住选择」，下次打开会再问。','The website, web editor and Windows app use separate preferences. Clear “Remember my choice” to be asked next time.'],
+   ['3D 布景的英文分类、摄像机栏和左右手物品分行展示。','The English 3D scene layout gives more room to categories, camera controls and held items.'],
+   ['官网显示累计用户人数。用同一浏览器打开网页版和下载 Windows 版只计一次，访问首页不计入。','The site shows a cumulative user count. Opening the web editor and downloading from this site count once per browser. Landing page visits do not count.']
+  ]
+ },
  '0.6.12':{
   date:'2026-12-19',title:['第一人称、3D 搭建与桌面加速','First person, 3D building and faster exports'],
   items:[

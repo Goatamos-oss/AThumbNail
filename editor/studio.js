@@ -1133,5 +1133,5 @@ function recover(error){
  };
  box.showModal();
 }
-start().catch(recover);
+C.i18n.ready().then(()=>start()).catch(recover);
 })();

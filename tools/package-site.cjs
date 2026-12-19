@@ -25,6 +25,7 @@ async function renderDemo(){
   const errors=[];page.on('pageerror',e=>errors.push(e));
   await page.route(/^https?:/,require('./vanilla-cache.cjs').resources);
   await page.goto(pathToFileURL(path.join(repo,'editor','index.html')).href+'#P001');
+  await page.locator('#editor-language [data-locale="zh-CN"]').click();
   await page.locator('#steps button').first().waitFor();
   await page.locator('#busy').waitFor({state:'hidden'});
   await require('./website-scenes.cjs')(page,writeWebP,out);

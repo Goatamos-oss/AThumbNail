@@ -72,13 +72,13 @@ async function preview(page){
  assert.match(await announce.innerText(),/更新公告/);
  assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
  assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
- if(version==='0.6.12'){
-  assert.match(await announce.innerText(),/第一人称/);assert.match(await announce.innerText(),/桌面加速/);
+ if(version==='0.6.13'){
+  assert.match(await announce.innerText(),/中英双语/);assert.match(await announce.innerText(),/Ctrl\+K/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),3);
-  assert.doesNotMatch(await announce.innerText(),/对照图/);
+  assert.doesNotMatch(await announce.innerText(),/累计用户人数/);
   await fine.locator('summary').click();
-  assert.match(await fine.innerText(),/对照图/);
+  assert.match(await fine.innerText(),/累计用户人数/);
   assert.match(await fine.innerText(),/网页版/);
   await page.locator('#lang').click();assert.match(await fine.innerText(),/web editor/);
   await page.locator('#lang').click();
@@ -86,6 +86,7 @@ async function preview(page){
   assert.equal(await fine.locator('ul').isVisible(),false);
   assert.equal(await page.locator('#release-0-6-10 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.10');
   assert.match(await page.locator('#release-0-6-11').textContent(),/头部佩戴与原版彩蛋/);
+  assert.match(await page.locator('#release-0-6-12').textContent(),/第一人称、3D 搭建与桌面加速/);
  }
  assert.ok((await page.locator('.lead').innerText()).length<35);
  assert.equal(await page.locator('.walkthrough li').count(),3);

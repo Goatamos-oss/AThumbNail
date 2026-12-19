@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-language-pending>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="head-picker.css">
 <link rel="stylesheet" href="build-studio.css">
 <link rel="stylesheet" href="trace-layer.css">
+<link rel="stylesheet" href="language.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -175,6 +176,8 @@
 <script defer src="display-styles.js"></script>
 <script defer src="game-ui-editor.js"></script>
 <script defer src="appearance.js"></script>
+<script defer src="language-en.js"></script>
+<script defer src="language.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
@@ -189,6 +192,7 @@
   <button data-action="workshop"><i data-icon="users"></i>创意工坊</button>
  </nav>
  <div class="fill"></div>
+ <button type="button" id="change-language" class="flat language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button>
  <button type="button" id="appearance" class="flat" title="切换界面风格"><i data-icon="paint"></i><span>外观</span></button>
  <span class="localflag">免费开源</span><button data-action="update" class="flat update-check"><i data-icon="redo"></i>检查更新</button>
  <button class="icon" title="使用说明" data-action="help" aria-label="使用说明"><i data-icon="info"></i></button>
@@ -279,11 +283,20 @@
   <div id="properties" class="scroll"></div>
  </aside>
 </main>
-<div id="mobile"><button data-action="library">素材选择</button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button></div>
+<div id="mobile"><button data-action="library">素材选择</button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button><button type="button" class="language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button></div>
 <main id="space-editor" hidden aria-label="3D 布景编辑器"></main>
 <dialog id="modal" aria-labelledby="modal-name"><div class="cap"><strong id="modal-name"></strong><span class="fill"></span><button data-action="close" class="icon" aria-label="关闭"><i data-icon="close"></i></button></div>
 <div class="scroll" id="modal-body"></div><div id="modal-actions"></div></dialog>
 <div id="toast" role="status" hidden></div>
+<dialog id="editor-language" aria-labelledby="editor-language-title" translate="no">
+ <div class="language-brand"><img alt="" src="icon.svg" width="26" height="26"><b>A<span>Thumb</span>Nail</b></div>
+ <h1 id="editor-language-title"><span lang="zh-CN">选择界面语言</span><span lang="en">Choose your language</span></h1>
+ <div class="language-options">
+  <button type="button" lang="zh-CN" data-locale="zh-CN"><b aria-hidden="true">中</b>简体中文</button>
+  <button type="button" lang="en" data-locale="en"><b aria-hidden="true">EN</b>English</button>
+ </div>
+ <label><input type="checkbox" id="remember-editor-language" checked><span lang="zh-CN">记住选择</span> · <span lang="en">Remember my choice</span></label>
+</dialog>
 <input hidden id="file" type="file">
 <noscript>请在支持 JavaScript 的 Chrome 或 Edge 中打开。</noscript>
 </body></html>

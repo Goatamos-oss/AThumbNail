@@ -60,7 +60,18 @@ add('hotbar','自定义快捷栏','hotbar',920,{progress:1,slots:['item/diamond_
 const specs=Object.values(G.specs);
 C.gameItems=[...new Set(specs.flatMap(t=>t.gui.slots.map(s=>s.resource)).filter(Boolean))];
 G.items=labels=>labels.flatMap(l=>l.gui?.slots?.map(s=>s.resource).filter(Boolean)||[]);
-G.initial=id=>structuredClone(G.specs[id].gui);
+G.initial=id=>{
+ const gui=structuredClone(G.specs[id].gui);
+ // Translate the sample fields only when creating/resetting a widget.
+ // Opening a saved layer or changing language never rewrites its text.
+ if(C.i18n?.english){
+  for(const k of ['title','caption','rename','cost'])gui[k]=C.i18n.text(gui[k]);
+  for(const entry of gui.rows)for(const k of ['text','em']){
+   entry[k]=entry[k]==='进度'?'Advancements':C.i18n.text(entry[k]);
+  }
+ }
+ return gui;
+};
 G.check=(d,ok,range,color)=>{
  const f=G.specs[d.id],u=d.gui;
  const str=(s,max=48)=>typeof s==='string'&&s.length<=max&&!/[<>\x00-\x1f]/.test(s);

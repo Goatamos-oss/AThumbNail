@@ -146,6 +146,7 @@ function translated(key){
 C.textureLabel=key=>{
  if(cache.has(key))return cache.get(key);
  const title=translated(key);
+ C.i18n?.item(title,key);
  if(cache.size>=4096)cache.clear();
  cache.set(key,title);return title;
 };

@@ -108,7 +108,7 @@ A.mountOutliner=(d,controls)=>{
    list.get(id).items.push(x);
   }
   const shot=esc(cams().find(k=>k.id===active())?.name||'主视角');
-  const heading=`<div class="tree-meta"><span class="cut" title="输出机位">${icon('camera')} ${shot}</span><span>编辑</span><span>输出</span><span>机位</span><span>锁定</span></div>`;
+  const heading=`<div class="tree-meta"><span class="cut" title="输出机位">${icon('camera')} ${shot}</span><span title="编辑器可见">编辑</span><span data-en-short="Out" title="参与最终渲染">输出</span><span data-en-short="Cam" title="当前摄像机可见">机位</span><span title="锁定变换">锁定</span></div>`;
   scroll.innerHTML=heading+camerasHTML(q)+[...list].map(([k,g])=>section(g.label,k,g.items.map(x=>rowHTML(x,selected.includes(x.key))).join(''),g.items.map(x=>x.key))).join('')+
    (q&&!list.size?'<small>没有匹配的场景对象</small>':'');
   scroll.scrollTop=top;

@@ -98,7 +98,7 @@ function launch(initial=false){
    <strong>3D 布景 ${icon('next')}</strong><span>从地形或存档开始。摆角色和生物，转镜头、调天空和光影。</span>
   </button></div>`,
   btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+
-  '<span class="fill"></span><span class="start-tip">同一工程可以来回切换</span>',708);
+  '<span class="fill"></span><span class="start-tip">同一工程可以来回切换</span><button type="button" class="flat" aria-haspopup="dialog" data-choose-language translate="no">中文 / English</button>',708);
 }
 A.startScreen=()=>launch(true);
 function chooseScene(fresh=false,pane='stage',focus='',tool=''){
@@ -164,6 +164,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>
   </nav>
   <span class="world-title cut" id="space-name">${esc(title)}</span><span class="fill"></span>
+  <button type="button" class="flat language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no" lang="${C.i18n.english?'zh-CN':'en'}">${C.i18n.english?'中':'EN'}</b></button>
   <button class="find-tool" title="全局搜索 (Ctrl+K)" aria-label="全局搜索" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>全局搜索</span><kbd>Ctrl K</kbd></button>
   <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
   <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
@@ -198,7 +199,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <button id="stage-snap" title="切换整格与自由摆放 (N) · 按住 Shift 临时切换">${icon('magnet')}<span>整格</span></button>
   <span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
-  <button type="button" id="render-open" aria-label="渲染设置" aria-controls="render-panel" aria-expanded="false">${icon('tune')}<span>渲染设置</span></button>
+  <button type="button" id="render-open" title="渲染设置" aria-label="渲染设置" aria-controls="render-panel" aria-expanded="false">${icon('tune')}<span data-en-short="Render">渲染设置</span></button>
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
   <button class="icon" id="space-grid" title="显示或隐藏构图辅助线" aria-label="显示构图辅助" aria-pressed="false">${icon('grid')}</button>
   <button class="flat composition-menu" data-action="composition-guide" title="辅助线和时长安全区">构图</button>

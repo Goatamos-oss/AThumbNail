@@ -21,7 +21,9 @@ A.focusSpaceTool=key=>{
 function shortcuts(d){
  const list=[];
  const add=(group,name,glyph,hint,words,action,arg='')=>{
-  const terms=C.searchTerms(name,[words,group,hint].join(' '));
+  const aliases=[words,group,hint].join(' ').split(/\s+/);
+  const translated=aliases.map(k=>C.i18n.englishLabel(k)).filter((v,i)=>v!==aliases[i]);
+  const terms=C.searchTerms(name,[...aliases,...translated]);
   list.push({name,group,hint,glyph,terms,exec:typeof action==='function'?action:()=>A.run(action,arg)});
  };
  const pane=key=>()=>d?A.run('finder-pane',key):A.openSpace(key);
@@ -74,7 +76,8 @@ function shortcuts(d){
  add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
- add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
+ add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose studio posestudio 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
+ add('编辑','界面语言','tune','简体中文 / English','英文 中文 切换语言 language english chinese locale',()=>C.i18n.show());
  if(d){
   add('布景','移动预览分辨率','screen','画面下方 · 自动、完整、1/2 或 1/4','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>$('preview-quality').focus());
   add('布景','放置对象与站位','feet','布景 · 放置和拖动角色','地面 脚底 落脚 站脚 站不稳 朝向 朝向点 高度 位置 坐标 透视 选择对象',pane('stage'));
@@ -110,7 +113,7 @@ function shortcuts(d){
    if(!have)A.run('add-actor');A.run('actor-tab','gear');A.run('head-picker');
   });
   tab('盔甲纹饰','paint','人物 → 纹饰 · 图案和材料','锻造 装饰 纹饰材质 trim wenshi','trim');
-  tab('动作与镜像','mirror','人物 → 动作 · 按 M 镜像选中对象','左右翻转 翻面 镜像 朝向 姿势 动作库 摆动作 站稳 mirror','pose');
+  tab('动作与镜像','mirror','人物 → 动作 · 按 M 镜像选中对象','左右翻转 翻面 镜像 朝向 姿势 动作库 摆动作 站稳 mirror flip','pose');
   add('布景','维度示例地形','sun','保留当前图层，打开末地或下界地形','虚空长桥 熔岩山脊 末地地图 地狱地图 下界地形 示例场景 realm examples',()=>A.run('examples-3d'));
   add('布景','建筑蓝图','box','3D 布景 → 16 个建筑，可重新取景','建筑存档 房子 建筑库 蓝图 建筑物 castle build',()=>A.run('buildings-3d'));
   add('布景','背景库','mountain','换背景 · 图片和内置场景','背景图 地形 建筑 现成背景 自然地形 background','step','backgrounds');

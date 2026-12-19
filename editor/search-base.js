@@ -25,7 +25,9 @@ function reading(title){
 C.searchTerms=(name,labels='',id='')=>{
  const title=clean(name),[py,abbr]=reading(title);
  const words=[...new Set((Array.isArray(labels)?labels:String(labels).split(/\s+/)).filter(Boolean).map(clean).filter(Boolean))];
- return {title,labels:words,all:title+words.join(''),py,abbr,code:clean(id)};
+ const translated=C.i18n?.englishLabel(name);
+ const en=translated&&translated!==name?clean(translated):'';
+ return {title,labels:words,all:title+words.join(''),py,abbr,code:clean(id),en};
 };
 // Single edit or adjacent transposition. Do not fuzzy-match numeric
 // references (e.g. T031 must not also suggest T013 and T030).
@@ -40,8 +42,8 @@ function pattern(q){
  return {q,latin:/^[a-z]{2,}$/.test(q),approx:q.length>=4&&q.length<=30&&/^[a-z]+$/.test(q),
          chinese:/^[\u3400-\u9fff]{2,8}$/.test(q)};
 }
-function rank({title,labels,all,py,abbr,code},{q,latin,approx,chinese}){
- if(title===q)return 110;
+function rank({title,labels,all,py,abbr,code,en},{q,latin,approx,chinese}){
+ if(title===q||en===q)return 110;
  if(code===q)return 108;
  if(latin&&py){
   if(py===q)return 105;
@@ -49,6 +51,11 @@ function rank({title,labels,all,py,abbr,code},{q,latin,approx,chinese}){
  }
  if(title.startsWith(q))return 85;
  if(title.includes(q))return 70;
+ if(en&&latin){
+  if(en.startsWith(q))return 82;
+  if(en.includes(q))return 68;
+  if(approx&&near(q,en))return 66;
+ }
  if(latin&&q.length>=3&&py){
   if(py.startsWith(q))return 76;
   if(py.includes(q)||abbr.startsWith(q))return 65;

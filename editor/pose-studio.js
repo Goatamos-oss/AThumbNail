@@ -68,7 +68,7 @@ function studio(){
     ${army?A.note('套用到整队，保留每位队员的朝向。'):tick('adopt',point?'同时调整人物朝向，保持机位':'同时应用当前视角',false)}
    </div>
    <div class="atelier-section">
-    <label class="atelier-label">保存到我的动作<input type="text" id="rig-name" maxlength="30" value="${esc((C.poseById[draft.pose]?.name||'动作')+' · 自定义')}"></label>
+    <label class="atelier-label">保存到我的动作<input type="text" id="rig-name" maxlength="30" value="${esc((C.i18n.text(C.poseById[draft.pose]?.name||'动作')+' · '+C.i18n.text('自定义')).slice(0,30))}"></label>
     <div class="atelier-actions">${tool('save','保存动作','save')}${A.workshopPublish?tool('share','存后投稿','export'):''}</div>
     <div class="atelier-hint" id="rig-result" role="status">只保存动作和视角参数，皮肤与装备留在角色里。</div>
    </div>

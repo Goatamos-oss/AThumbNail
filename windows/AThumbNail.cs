@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.12.0")]
-[assembly: AssemblyFileVersion("0.6.12.0")]
+[assembly: AssemblyVersion("0.6.13.0")]
+[assembly: AssemblyFileVersion("0.6.13.0")]
 
 internal static class Program {
     // A coarse, local RAM budget. Never send an inventory of the machine
@@ -108,11 +108,11 @@ internal static class Program {
                 if (!portable && project == null) {
                     try {
                         if (DesktopIntegration.ForUser().UpgradeWhileOpen())
-                            MessageBox.Show("已更新桌面版。保存工程，退出旧版后从快捷方式打开新版。", Title);
+                            MessageBox.Show("已更新桌面版。保存工程，退出旧版后从快捷方式打开新版。\nDesktop update installed. Save your project, close the old version and reopen it from the shortcut.", Title);
                     } catch (Exception) { /* Still try to activate the running window. */ }
                 }
                 if (!ProjectPipe.Forward(project))
-                    MessageBox.Show("另一个版本正在运行或没有响应。请保存工程，退出原窗口后再打开。", Title);
+                    MessageBox.Show("另一个版本正在运行或没有响应。请保存工程，退出原窗口后再打开。\nAnother version is running or unresponsive. Save your project and close that window before trying again.", Title);
                 return;
             }
             try {
@@ -120,12 +120,12 @@ internal static class Program {
                 if (installed != null && installed.PreferInstalled()) Relaunch = installed;
                 else Run(Loader(), project, portable);
             }
-            catch (Exception error) { MessageBox.Show("启动失败，请检查本机文件和可用空间。\n" + error.Message, Title); }
+            catch (Exception error) { MessageBox.Show("启动失败，请检查本机文件和可用空间。\nCould not start. Check the app files and free disk space.\n" + error.Message, Title); }
         }
         // Release the project pipe and single-instance mutex before restart.
         if (Relaunch != null) {
             try { Relaunch.Restart(); }
-            catch (Exception) { MessageBox.Show("无法重启。请从桌面快捷方式打开新版。", Title); }
+            catch (Exception) { MessageBox.Show("无法重启。请从桌面快捷方式打开新版。\nCould not restart. Use the desktop shortcut to open the new version.", Title); }
         }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -383,6 +383,9 @@ internal sealed class Window : Form {
     void PostDesktopState() {
         view.CoreWebView2.PostWebMessageAsString("desktop:state:" + (desktop == null ? "portable" : desktop.State));
     }
+    private bool english;
+    private string Local(string zh, string en) { return english ? en : zh; }
+    private string DialogTitle { get { return Local(Program.Title, "AThumbNail (Beta)"); } }
     void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs args) {
         if (!Library.IsEditor(args.Source) || !Library.IsEditor(view.CoreWebView2.Source)) return;
         string message;
@@ -395,7 +398,9 @@ internal sealed class Window : Form {
             update.Cancel();
             return;
         }
-        if (message == "desktop:ready") {
+        if (message == "desktop:language:en" || message == "desktop:language:zh-CN") {
+            english = message == "desktop:language:en";
+        } else if (message == "desktop:ready") {
             editorReady = true;
             PostDesktopState();
             Deliver();
@@ -409,8 +414,9 @@ internal sealed class Window : Form {
                 desktop.Configure(true);
                 PostDesktopState();
             } else if (message == "desktop:remove") {
-                if (MessageBox.Show(this, "移除 AThumbNail 创建的桌面快捷方式和 .athumb 打开方式？工程、草稿和本机程序副本会保留。",
-                    Program.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+                if (MessageBox.Show(this, Local("移除 AThumbNail 创建的桌面快捷方式和 .athumb 打开方式？工程、草稿和本机程序副本会保留。",
+                    "Remove AThumbNail's desktop shortcut and .athumb file association? Your projects, drafts and local copy of the app will be kept."),
+                    DialogTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
                     == DialogResult.Yes) desktop.Remove();
                 PostDesktopState();
             } else if (message == "desktop:defaults") {
@@ -439,7 +445,7 @@ internal sealed class Window : Form {
             core.DocumentTitleChanged += delegate {
                 if (String.IsNullOrWhiteSpace(core.DocumentTitle)) return;
 #if PREVIEW_BUILD
-                Text = core.DocumentTitle.Replace("（测试版）", "（功能预览版）");
+                Text = core.DocumentTitle.Replace("（测试版）", "（功能预览版）").Replace("(Beta)", "(Preview)");
 #else
                 Text = core.DocumentTitle;
 #endif
@@ -463,12 +469,12 @@ internal sealed class Window : Form {
             if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
         } catch (WebView2RuntimeNotFoundException) {
-            if (MessageBox.Show("此电脑缺少 Microsoft Edge WebView2 运行时。打开微软官方下载页？", Program.Title,
+            if (MessageBox.Show("此电脑缺少 Microsoft Edge WebView2 运行时。打开微软官方下载页？\nMicrosoft Edge WebView2 is required. Open Microsoft's download page?", Program.Title,
                     MessageBoxButtons.YesNo) == DialogResult.Yes)
                 OpenLink("https://developer.microsoft.com/microsoft-edge/webview2/");
             allowClose = true; Close();
         } catch (Exception error) {
-            MessageBox.Show("编辑器未能启动。\n" + error.Message, Program.Title);
+            MessageBox.Show("编辑器未能启动。\nCould not start the editor.\n" + error.Message, Program.Title);
             allowClose = true; Close();
         }
     }
@@ -493,10 +499,10 @@ internal sealed class Window : Form {
                     if (extension == ".exe" && !Regex.IsMatch(filename, @"^AThumbNail-[0-9]+\.[0-9]+\.[0-9]+-win-x64\.exe$")) { args.Cancel = true; return; }
                     if (!Regex.IsMatch(extension, @"^\.(athumb|cccover|jpg|jpeg|png|webp|zip|json|csv|litematic|nbt|exe)$")) {
                         args.Cancel = true;
-                        MessageBox.Show("请在视频封面中选择支持的导出格式。", Program.Title);
+                        MessageBox.Show(Local("请在视频封面中选择支持的导出格式。", "Choose a supported export format in the editor."), DialogTitle);
                         return;
                     }
-                    dialog.Title = extension == ".athumb" ? "保存封面工程" : "保存到电脑";
+                    dialog.Title = extension == ".athumb" ? Local("保存封面工程", "Save thumbnail project") : Local("保存到电脑", "Save to computer");
                     dialog.FileName = filename;
                     dialog.InitialDirectory = lastFolder;
                     dialog.Filter = extension.Substring(1).ToUpperInvariant() + " (*" + extension + ")|*" + extension;
@@ -508,11 +514,11 @@ internal sealed class Window : Form {
                     var transfer = args.DownloadOperation;
                     transfer.StateChanged += delegate {
                         if (transfer.State == CoreWebView2DownloadState.Interrupted && !IsDisposed)
-                            BeginInvoke(new Action(delegate { MessageBox.Show("保存中断，请检查目标文件夹和可用空间后重试。", Program.Title); }));
+                            BeginInvoke(new Action(delegate { MessageBox.Show(Local("保存中断，请检查目标文件夹和可用空间后重试。", "Saving was interrupted. Check the destination and free disk space, then try again."), DialogTitle); }));
                     };
                 }
             } catch (Exception error) {
-                args.Cancel = true; MessageBox.Show("保存失败。\n" + error.Message, Program.Title);
+                args.Cancel = true; MessageBox.Show(Local("保存失败。\n", "Save failed.\n") + error.Message, DialogTitle);
             } finally { deferral.Complete(); }
         }));
     }
@@ -533,10 +539,10 @@ internal sealed class Window : Form {
         flushed = null;
         if (!ok && restarting) {
             closing = restarting = false;
-            MessageBox.Show(this, "草稿没有保存成功，已取消重启。请手动保存工程。", Program.Title);
+            MessageBox.Show(this, Local("草稿没有保存成功，已取消重启。请手动保存工程。", "Your draft could not be saved. Restart canceled. Save the project manually."), DialogTitle);
             return;
         }
-        if (!ok && MessageBox.Show(this, "无法确认草稿已保存。仍然退出吗？选择“否”可返回并手动保存工程。", Program.Title,
+        if (!ok && MessageBox.Show(this, Local("无法确认草稿已保存。仍然退出吗？选择“否”可返回并手动保存工程。", "Your draft may not be saved. Quit anyway? Choose No to go back and save manually."), DialogTitle,
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) {
             closing = false; return;
         }

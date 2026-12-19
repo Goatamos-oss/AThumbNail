@@ -21,6 +21,7 @@ async function main(){
   });
   p.setDefaultTimeout(16000);
   await p.goto(origin+'/editor/index.html#F001');
+  await p.locator('#editor-language [data-locale="zh-CN"]').click();
   await p.locator('#steps button').first().waitFor();
   await p.locator('#busy').waitFor({state:'hidden'});
   await p.evaluate(require('./flat-save.cjs'));

@@ -1,6 +1,6 @@
 {
   "name": "athumbnail",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "windowsRevision": 0,
   "private": true,
   "description": "Open source, local-first Minecraft thumbnail editor for Windows and the web",

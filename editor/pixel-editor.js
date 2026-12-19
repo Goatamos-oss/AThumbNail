@@ -18,7 +18,7 @@ function open(original=null){
   '<button id="pixel-undo" title="撤销 Ctrl+Z">'+icon('undo')+'</button><button id="pixel-redo" title="重做 Ctrl+Y">'+icon('redo')+'</button>'+
   '<span class="fill"></span><output id="pixel-xy"></output><button aria-pressed="true" id="pixel-grid">'+icon('grid')+'网格</button></div>'+
   '<div id="pixel-board"><canvas id="pixel-paint" width="'+n+'" height="'+n+'" tabindex="0" aria-label="像素画布，左键绘制、右键擦除、Alt 取色"></canvas></div></div>'+
-  '<aside><label>图层名称<input id="pixel-name" type="text" maxlength="32" value="'+esc(original?.name||'像素画')+'"></label>'+
+  '<aside><label>图层名称<input id="pixel-name" type="text" maxlength="32" value="'+esc(original?.name||C.i18n.text('像素画'))+'"></label>'+
   A.section('工具')+'<div class="pixel-tools">'+toolset+'</div>'+
   '<div class="pixel-top"><input id="pixel-ink" type="color" aria-label="画笔颜色" value="#5af1ec"><input id="pixel-hex" aria-label="色值" value="#5AF1EC" maxlength="7">'+
   '<select id="pixel-brush" aria-label="笔刷大小">'+A.option({1:'1 px',2:'2 px',3:'3 px',4:'4 px'},1)+'</select></div>'+

@@ -4,6 +4,7 @@ const steps=document.getElementById('steps'),filter=document.getElementById('fil
 const btn=document.createElement('button');
 btn.id='web-extra';btn.type='button';btn.setAttribute('aria-controls','filter');steps.after(btn);
 btn.title='显示或收起分类、筛选和更多工具';
+btn.setAttribute('aria-label',btn.title);
 function show(expanded){
  btn.setAttribute('aria-expanded',String(expanded));
  btn.textContent=expanded?'收起 ▴':'更多 ▾';

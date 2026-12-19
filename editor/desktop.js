@@ -97,6 +97,7 @@ bridge.addEventListener('message',e=>{
 });
 A.desktop={
  acceleration,
+ setLanguage:v=>send('desktop:language:'+(v==='en'?'en':'zh-CN')),
  managed:()=>state==='ready',
  initial:async()=>{
   const match=/^#open-([0-9a-f]{32})$/.exec(location.hash);

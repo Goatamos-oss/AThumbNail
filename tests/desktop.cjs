@@ -29,7 +29,7 @@ require('./editor-page.cjs')(async({p,open,click,origin,assert,shot})=>{
  assert.equal(await ref(),'F001');
  assert.equal(await p.evaluate(()=>A.previous.project.ref),'P001');
  assert.equal(await p.evaluate(()=>location.hash),'');
- assert.deepEqual(await p.evaluate(()=>sent),['project:done:'+a,'desktop:ready']);
+ assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:zh-CN','project:done:'+a,'desktop:ready']);
  await click('project');await click('desktop');
  assert.match(await p.innerText('#desktop-state'),/注册/);
  await shot(p,'desktop-integration');

@@ -45,10 +45,19 @@ async function run(){
   await home.locator('#scene').waitFor();
   await home.evaluate(()=>document.fonts.ready);
   await snapshot(home,'web-home');
+  let launched=false;
   const visit=async selector=>{
    const [p]=await Promise.all([context.waitForEvent('page'),home.locator(selector).click()]);
    tab=p;
    await p.waitForURL(editor.href+'**',{waitUntil:'domcontentloaded'});
+   const language=p.locator('#editor-language');
+   if(!launched){
+    await language.waitFor();
+    assert.equal(await p.evaluate(()=>localStorage.getItem('athumbnail.site.language')),'zh-CN');
+    await snapshot(p,'web-language');
+    await language.locator('[data-locale="en"]').click();
+    launched=true;
+   }else assert(!await language.isVisible(),'A remembered editor language should skip the prompt');
    await p.waitForFunction(()=>window.CoverStudio?.app?.s||document.querySelector('input[accept=".jar"]')?.closest('dialog[open]'));
    await p.locator('#busy').waitFor({state:'hidden'});
    const state=await p.evaluate(()=>{
@@ -58,6 +67,8 @@ async function run(){
    });
    console.log('Web entry',state,Array.from(failed));
    assert(state.ready);assert.equal(state.version,meta.version);assert(!state.desktop);
+   assert.deepEqual(await p.evaluate(()=>[document.documentElement.lang,localStorage.getItem('athumbnail.editor.language'),localStorage.getItem('athumbnail.site.language')]),['en','en','zh-CN']);
+   assert.match(await p.innerText('#host'),/Get Windows app/);
    if(!network)assert.equal(state.unavailable,0);
    assert.equal(await p.locator('.web-install').getAttribute('download'),meta.windows.file);
    assert.equal(await p.locator('.web-install').evaluate(a=>a.href),new URL('downloads/'+meta.windows.file+'?v='+meta.windows.sha256,base).href);
@@ -70,7 +81,7 @@ async function run(){
    await start.setViewportSize({width,height:800});
    const overflow=await start.locator('#new-ratio').evaluate(el=>{
     const d=el.closest('dialog');
-    return d.scrollWidth>d.clientWidth+1||el.getBoundingClientRect().right>Math.min(d.getBoundingClientRect().right,innerWidth)+1;
+    return d.scrollWidth>d.clientWidth+1||el.getBoundingClientRect().right>Math.min(d.getBoundingClientRect().right,innerWidth)+1||el.clientWidth<140;
    });
    assert.equal(overflow,false,'New project settings exceed '+width);
   }
@@ -112,9 +123,10 @@ async function run(){
    await p.setViewportSize({width,height});
    const fit=await p.evaluate(()=>{
     const pane=document.getElementById('library'),list=document.getElementById('choices'),header=document.getElementById('host');
-    return {height:list.clientHeight,overflow:pane.scrollHeight-pane.clientHeight,header:header.scrollWidth-header.clientWidth};
+    const steps=document.getElementById('steps');
+    return {height:list.clientHeight,overflow:pane.scrollHeight-pane.clientHeight,header:header.scrollWidth-header.clientWidth,steps:steps.scrollWidth-steps.clientWidth};
    });
-   assert(fit.height>=80&&fit.overflow<=1&&fit.header<=1,'Inaccessible shelf '+width+' × '+height+' '+JSON.stringify(fit));
+   assert(fit.height>=80&&fit.overflow<=1&&fit.header<=1&&fit.steps<=1,'Inaccessible shelf '+width+' × '+height+' '+JSON.stringify(fit));
   }
   await p.setViewportSize({width:375,height:667});
   await p.click('#web-extra');
@@ -143,6 +155,14 @@ async function run(){
   await start.click('#render-open');
   assert.equal(await start.locator('[data-render=acceleration]').count(),0);
   await start.click('[data-rp=close]');
+  const view=()=>start.evaluate(()=>JSON.stringify([CoverStudio.app.space.frame.cam,CoverStudio.app.space.stands]));
+  const sceneState=await view();
+  await start.click('.space-top [data-choose-language]');
+  await start.click('#editor-language [data-locale=zh-CN]');
+  assert.match(await start.innerText('.space-top'),/3D 布景/);
+  assert.equal(await view(),sceneState);
+  assert.equal(await start.evaluate(()=>localStorage.getItem('athumbnail.editor.language')),'zh-CN');
+  await snapshot(start,'web-3d-zh');
   await start.selectOption('#world-output','1280');
   const [image]=await Promise.all([start.waitForEvent('download'),start.click('#save-view')]);
   const scene=fs.readFileSync(await image.path());

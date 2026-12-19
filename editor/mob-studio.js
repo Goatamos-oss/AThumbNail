@@ -201,7 +201,7 @@ A.mobStudio=()=>{
  function forget(){
   if(!chosen)return;
   const pos=+chosen.slice(6);
-  if(!localPoses[pos]||!confirm('从我的动作里移除「'+localPoses[pos].name+'」？当前姿势会保留。'))return;
+  if(!localPoses[pos]||!confirm(C.i18n?.english?'Remove “'+localPoses[pos].name+'” from My poses? Your current pose will stay.':'从我的动作里移除「'+localPoses[pos].name+'」？当前姿势会保留。'))return;
   if(!write(localPoses.filter((_,i)=>i!==pos)))return;
   for(const record of [...undo,...redo])record.chosen='';
   chosen='';$('rig-name').value='';sync();alert('已从本机动作列表移除。',true);

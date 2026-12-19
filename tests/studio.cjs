@@ -13,6 +13,7 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
   const page=await b.newPage({viewport:{width:1318,height:810}}),problems=[],requests=[];
+  await page.addInitScript(()=>localStorage.setItem('athumbnail.editor.language','zh-CN'));
   const get=fn=>page.evaluate(fn);
   page.on('pageerror',e=>problems.push(e.message));
   page.setDefaultTimeout(13000);

@@ -13,6 +13,7 @@ async function main(){
   p.on('pageerror',e=>errors.push(e.message));
   await p.route(/^https?:/,require('../tools/vanilla-cache.cjs').resources);
   await p.goto(pathToFileURL(html).href+'#F001');
+  await p.locator('#editor-language [data-locale="zh-CN"]').click();
   await p.locator('#steps button').first().waitFor();await p.locator('#busy').waitFor({state:'hidden'});
   await p.evaluate(()=>{
    window.C=CoverStudio;window.A=C.app;
