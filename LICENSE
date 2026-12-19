@@ -1,21 +1,139 @@
-MIT License
+AThumbNail 免费分发与署名许可协议 1.0
+AThumbNail Free Distribution and Attribution License 1.0
 
 Copyright (c) 2026 AThumbNail contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+中文
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. 范围与许可
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+本协议适用于随附本协议发布、且权利人有权按本协议许可的 AThumbNail
+软件代码和配套文档，以下合称“本软件”。“衍生版”包括修改版、移植版、
+重新打包版，以及复制或改编本软件受版权保护的代码而形成的软件或功能。
+独立实现相同想法，或仅使用本软件制作作品，不因此构成衍生版。
+
+在遵守本协议的前提下，权利人授予你全球性、非独占、免许可费的许可，
+允许使用、研究、复制、修改、构建本软件和制作衍生版，允许以源码或
+可执行形式分发，也允许向他人提供在线使用。
+
+2. 免费提供
+
+你必须允许用户免费获取和使用你向他们提供的本软件或衍生版及其功能。
+不得直接或间接收费，包括出售副本、收取下载或激活费、按次计费、
+收取订阅费、设置付费功能或收费提供网页版、托管版或接口。不得要求
+用户购买其他商品、加入付费会员或先行捐款，作为获取、使用或解锁
+这些软件或功能的条件。
+
+你可以接受完全自愿且不换取功能或访问权限的捐赠。单独收费的服务
+（如培训或技术支持）须为可选项，并且不得成为软件收费的替代方式。
+
+3. 标明出处
+
+向他人分发本软件或衍生版时，须保留适用的版权和许可声明，随附本协议
+全文，并将本协议的免费和署名条件传递给接收者。衍生版须注明已修改。
+提供在线使用时须提供可访问的本协议全文链接。
+
+在项目说明或随附文档中，以及有用户界面时在“关于”、帮助或其他便于
+用户查看的位置，清晰标明原项目名、原作者账号和仓库地址。网络界面
+应提供可点击的链接。可采用以下格式或含义相同的表述。
+
+    基于 AThumbNail，由 Goatamos-oss 发布
+    https://github.com/Goatamos-oss/AThumbNail
+
+上述要求同样适用于仅在线提供的软件。仅在本地私用无须公开项目或发布
+说明。本协议不要求公开修改后的源代码。
+
+4. 创作成果和第三方内容
+
+你可以使用本软件或衍生版有偿制作、交付和销售封面等创作成果，或将
+成果用于商业视频。本协议不要求在这些作品中为软件署名或添加水印。
+作品中包含的软件代码仍受适用的软件许可约束。
+
+第三方组件、字体、游戏资源、图片、商标和用户导入的内容分别遵循
+各自的权利和许可。请参阅 THIRD_PARTY.md。本协议不授予额外的第三方
+权利，也不改变以前版本已经授予的许可。以前按 MIT 许可取得的版本
+仍可按当时的许可使用。
+
+5. 其他
+
+未明确授予的权利由各权利人保留。如需超出本协议的授权，请另行取得
+相关权利人的许可。违反上述条件的行为不在本协议授权范围内。在适用
+法律允许的最大范围内，本软件按现状提供，不作任何明示或默示保证，
+权利人不承担因使用或无法使用本软件而产生的损失责任。
+
+下附英文译文。如中英文表述不一致，以中文为准。
+
+English translation
+
+1. Scope and permission
+
+"Software" means the AThumbNail code and accompanying documentation
+released with this license to the extent the rights holders may license
+them on these terms. A "Derivative" includes a modified version, port,
+repackaging, or software or functionality made by copying or adapting
+copyrightable code from the Software. Independently implementing an idea
+or using the Software to make creative work does not by itself create a
+Derivative.
+
+Subject to these terms, the rights holders grant you a worldwide,
+non-exclusive, royalty-free license to use, study, copy, modify and build
+the Software, create Derivatives, distribute either in source or binary
+form, and make either available to others online.
+
+2. Free access
+
+Users must be able to obtain and use the Software, Derivatives, and
+their features as offered by you free of charge. You may not charge
+directly or indirectly, including through sales of copies, download or
+activation fees, metered charges, subscriptions, paid features, or paid
+web, hosted or API access. You may not require a purchase, paid membership
+or donation to obtain, use or unlock the software or its features.
+
+You may accept entirely voluntary donations that confer no features or
+access. Separately paid services such as training or support must be
+optional and may not serve as a substitute for software fees.
+
+3. Attribution
+
+When distributing the Software or a Derivative, preserve applicable
+copyright and license notices, include this license in full, and pass
+on its free-access and attribution conditions to recipients. Identify
+Derivatives as modified. When offering online use, provide a working
+link to this license in full.
+
+Clearly credit the original project, author account and repository in the
+project description or accompanying documentation and, for software with
+a user interface, in an accessible place such as About or Help. Provide
+a clickable link in web interfaces. This credit or its equivalent will do.
+
+    Based on AThumbNail by Goatamos-oss
+    https://github.com/Goatamos-oss/AThumbNail
+
+These requirements also apply to online-only offerings. Private local
+use requires no public notice. This license does not require disclosure
+of modified source code.
+
+4. Creative works and third-party content
+
+You may charge for creating, delivering and selling thumbnails and other
+creative works with the Software or a Derivative, and use them in
+monetized videos. This license requires no software credit or watermark
+on those works. Any software code included in them remains subject to
+its applicable license.
+
+Third-party components, fonts, game assets, images, trademarks and user
+imports remain subject to their respective rights and terms. See
+THIRD_PARTY.md. This license grants no additional third-party rights and
+does not change prior grants. Versions obtained under the MIT License
+remain usable under those terms.
+
+5. Other terms
+
+Rights not expressly granted are reserved. Other uses require separate
+permission from the relevant rights holders. Conduct in breach of these
+conditions falls outside this license. To the maximum extent permitted
+by applicable law, the Software is provided as is, without express or
+implied warranties, and the rights holders accept no liability for loss
+arising from use of or inability to use the Software.
+
+If the two language versions differ, the Chinese text controls.

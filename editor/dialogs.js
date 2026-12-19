@@ -483,7 +483,7 @@ A.dialogActions={
   section('换背景')+note('可导入图片，或在 3D 布景中打开内置场景、Java 存档 ZIP。先点方块放人物，再取景、调光和天空。回到 2D 后可以从「重新取景」继续改。')+
   section('人物和装备')+note('上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。')+
   section('调光与导出')+note('选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。')+
-  note('AThumbNail 是独立开源项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),
+  note('AThumbNail 是独立项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),
   btn('credits','素材与许可','info')+btn('close','继续制作','','','primary'),480)
 };
 })();

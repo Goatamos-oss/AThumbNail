@@ -8,9 +8,13 @@
 
 [下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
+**[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
+
+**[License](LICENSE)**　Paid thumbnail work is allowed. Forks must remain free to use and credit AThumbNail.
+
 ![AThumbNail 编辑器](docs/editor.png)
 
-AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图，换上自己的皮肤、场景和道具，调整光源，导出图片。无需账号或激活码。
+AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的构图，换上自己的皮肤、场景和道具，调整光源，导出图片。无需账号或激活码。
 
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
 
@@ -173,6 +177,17 @@ npm run test:site
 
 ## 许可
 
-项目代码按 [MIT](LICENSE) 分发。建筑、基础材质、第三方组件和参考素材分别见[许可说明](THIRD_PARTY.md)。本工具与 Mojang 或 Microsoft 无关联，未获得其认可。
+本仓库当前代码按 [AThumbNail 免费分发与署名许可协议 1.0](LICENSE) 提供。源码公开，可修改、再分发和提供在线服务。
+
+- **开发者**须免费提供原版和衍生版。不得出售软件、收费下载、设置付费功能或收取网页版使用费。请保留许可和版权声明，在项目说明或随附文档以及软件「关于」等可见位置标明出处，并注明已修改。网页版须附可点击的来源和许可链接。
+- **创作者**可以接单做封面、出售成图或用于商业视频。无需为软件添加署名或水印。素材本身的使用条件请查看[第三方许可说明](THIRD_PARTY.md)。
+
+署名示例
+
+> 基于 [AThumbNail](https://github.com/Goatamos-oss/AThumbNail)，由 Goatamos-oss 发布。本项目为修改版。
+
+本次变更从引入新协议的提交起适用。此前按 MIT 发布的版本（含 v0.6.13）仍适用[原许可](https://github.com/Goatamos-oss/AThumbNail/blob/63db0327acfc729cc60440b7ea8d3c9124d90369/LICENSE)。
+
+The current source is available under the [AThumbNail Free Distribution and Attribution License 1.0](LICENSE). Keep distributions, features and hosted access free. Retain notices, identify modifications and credit [AThumbNail by Goatamos-oss](https://github.com/Goatamos-oss/AThumbNail) in the documentation and the interface. You may sell finished thumbnails without software credits or watermarks. Third-party assets have their own terms. Previous MIT releases retain their original license.
 
 AThumbNail is an independent, local-first thumbnail editor. The Windows beta is free. This is an unofficial Minecraft project, not approved by or associated with Mojang or Microsoft.

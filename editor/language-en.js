@@ -3,6 +3,7 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "软件许可":"Software license",
  // Editor
  "撤销":"Undo",
  "重做":"Redo",
@@ -142,7 +143,7 @@ C.englishLabels={
  "单独打开角色编排窗口":"Open Pose Studio",
  "按领域、配色和构图找封面参考":"Explore references by topic, color and composition",
  "切换界面风格":"Change theme",
- "免费开源":"Free & open source",
+ "免费使用":"Free to use",
  "使用说明":"Help",
  "新建工程或选择布局":"Create a project or pick a layout",
  "正在打开":"Opening",
@@ -1359,7 +1360,7 @@ C.englishLabels={
  "上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。":"Upload a skin or enter a Java username. Add a platform, set its width and length, then drag the cyan footprints to place a player.",
  "调光与导出":"Light and export",
  "选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。":"Drag the key light under Lighting. H hides handles and Ctrl+S saves the project. PNG, JPG and WebP exports never include handles.",
- "AThumbNail 是独立开源项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。":"AThumbNail is an independent open-source project. It is not an official Minecraft product and is neither approved by nor affiliated with Mojang or Microsoft.",
+ "AThumbNail 是独立项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。":"AThumbNail is an independent project. It is not an official Minecraft product and is neither approved by nor affiliated with Mojang or Microsoft.",
  "素材与许可":"Assets & licenses",
  "继续制作":"Back to editor",
  "工程数据不完整或格式不兼容":"Incomplete or incompatible project",
@@ -4415,7 +4416,7 @@ C.englishLabels={
  "当前模板 ·":"Current template ·",
  "关于与素材来源":"About & sources",
  "软件与图像":"Software and images",
- "编辑器代码使用 MIT 许可。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。50 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。":"Editor code is MIT licensed. Built-in players use Vanilla skins and verified Java profile snapshots. You can replace them by username or PNG. Project documentation lists all 50 reference layouts. Some backgrounds use generative removal and reconstruction. Creators keep their rights. Check the licenses before commercial use.",
+ "AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。50 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。":"AThumbNail is published by Goatamos-oss. Derivatives must give credit and offer the software and its features free of charge. You may sell thumbnails without software credits. Built-in players use Vanilla skins and verified Java profile snapshots. You can replace them by username or PNG. Project documentation lists all 50 reference layouts. Some backgrounds use generative removal and reconstruction. Creators keep their rights. Check the licenses before commercial use.",
  "项目源码":"Source code",
  "50 张原封面索引":"50 original thumbnails",
  "建筑蓝图 · CC0":"Blueprints · CC0",

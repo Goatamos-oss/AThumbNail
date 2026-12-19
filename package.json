@@ -3,8 +3,8 @@
   "version": "0.6.13",
   "windowsRevision": 0,
   "private": true,
-  "description": "Open source, local-first Minecraft thumbnail editor for Windows and the web",
-  "license": "MIT",
+  "description": "Source-available, local-first Minecraft thumbnail editor for Windows and the web",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "build:windows": "pwsh.exe -NoProfile -File windows/build.ps1",
     "assets": "node tools/pack-buildings.cjs",

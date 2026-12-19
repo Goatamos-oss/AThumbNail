@@ -1,6 +1,6 @@
 # AThumbNail 素材与软件许可说明
 
-[MIT](LICENSE) 适用于项目贡献者编写的代码。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
+[AThumbNail 免费分发与署名许可协议](LICENSE) 适用于本版本中项目权利人有权授权的代码和文档。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
 
 ## 中文点阵字体
 
@@ -12,7 +12,7 @@
 
 封面参考库另含 2,814 条公开作品的索引、缩略图校验值和视频链接，发布包不附带原图。另两个可编辑构图参考 [DO005](https://www.youtube.com/watch?v=osUmHcBZMqQ) 与 [DO017](https://www.youtube.com/watch?v=aVerKM-ZFy4)。紫晶道具外观由编辑器自行绘制和建模。
 
-其中新增 1,000 条作品的索引、作者、视频编号及来源图校验值见 [inspirations.js](editor/assets/inspirations.js)。原图及缩略图的版权归原作者，不在 MIT 许可范围内。可离线查阅作品信息和调色板。关联本机文件或主动选择联网预览后可以查看图片。构图、文字区域、颜色和推荐字效为近似分析。
+其中新增 1,000 条作品的索引、作者、视频编号及来源图校验值见 [inspirations.js](editor/assets/inspirations.js)。原图及缩略图的版权归原作者，不在软件许可范围内。可离线查阅作品信息和调色板。关联本机文件或主动选择联网预览后可以查看图片。构图、文字区域、颜色和推荐字效为近似分析。
 
 ## 建筑蓝图
 
@@ -32,7 +32,7 @@
 - 原版方块、装备、盔甲纹饰、生物、粒子、界面精灵和 9 个默认角色取自上述版本的游戏纹理。Minecraft 名称、标识及图像的使用请参考 [Minecraft 使用准则](https://www.minecraft.net/usage-guidelines) 与 [EULA](https://www.minecraft.net/eula)。
 - [玩家皮肤记录](editor/profiles.js)保存 Java 玩家名、UUID、纹理哈希和手臂模型。启动时按哈希从 `textures.minecraft.net` 获取缺失的皮肤。它们是整理时的外观快照，可能与视频发布时和当前外观不同。相同游戏名也不能证明频道身份。
 - AiroKun 的经典外观与当前外观共用同一个账号 UUID。历史造型参考 [AiroKun 的皮肤页](https://namemc.com/skin/4cf4ff239e28960f)。原版披风按需从游戏资源服务读取，自定义号码披风和导入的 PNG 仅用于出图。
-- 用户自己的图片、皮肤、材质包、工程和存档保留各自的权利与使用条件。请勿将软件的 MIT 许可当作这些素材的授权。
+- 用户自己的图片、皮肤、材质包、工程和存档保留各自的权利与使用条件。请勿将软件的许可当作这些素材的授权。
 
 ## 本地 Java 模型包
 
