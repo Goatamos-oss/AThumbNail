@@ -31,6 +31,7 @@ const notice=(text)=>{$('hint').textContent=text};
 const isMobile=()=>innerWidth<=850;
 page.dataset.fold='library';
 function title(){
+ $('cover-lens').classList.toggle('lens-on',C.lensActive(A.s.lensFX));
  $('title').textContent=A.s.name;document.title=A.s.name+' · AThumbNail（测试版）';
  $('pack-name').textContent=C.pack.custom?C.pack.custom.name.slice(0,22):C.pack.version?'Vanilla '+C.pack.version:'选择材质包';
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
@@ -87,7 +88,7 @@ function paint(){
  try{
   if(drag||fieldEdit)syncAims();
   if(clean){
-   const s={...A.s,actors:[],army:{...A.s.army,show:false},labels:[],fx:[],light:{...A.s.light,vignette:0,bloom:0,contrast:100,saturation:100}};
+   const s={...A.s,lensFX:null,actors:[],army:{...A.s.army,show:false},labels:[],fx:[],light:{...A.s.light,vignette:0,bloom:0,contrast:100,saturation:100}};
    A.frame=C.drawCover(photo,s,A.background);
   }else{
    const live=!!(drag&&!drag.pan||fieldEdit?.live||A.previewClip||A.directPose?.busy2D());
@@ -486,7 +487,8 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
- ...A.headActions,...A.povActions,
+ ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,
+ appearance:()=>A.openAppearance(),
  'trace-layer':()=>{if(!A.space)editView();A.traceLayer.toggle()},
  'title-overlap':()=>{
   editView();
@@ -520,6 +522,8 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  'edit-gui':()=>A.editGameUI(),
  'canvas-pose':()=>{editView();if(A.mobTarget())return A.mobStudio();A.directPose.toggle2D()},
  'open-looks':()=>A.openLooks(),
+ 'open-lens':()=>A.openLens(),
+ 'clear-lens':()=>A.applyCoverLens(),
  'pixel-open':()=>A.pixels(), 'pixel-edit':()=>A.pixels(A.selected().obj),
  'copy-layers':()=>A.copyLayers(),'paste-layers':()=>A.pasteLayers(),
  'align-picks':key=>A.alignPicks(key),'clear-picks':()=>{A.setPicks([]);A.refresh(true)},
@@ -606,7 +610,10 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const a=A.actor();delete a.angles[A.joint];
   if(['ra','la'].includes(A.joint))Object.assign(a.hands[A.joint==='ra'?'right':'left'],{twist:0,armWidth:100});
  }),
- pose:id=>A.editPlayer(A.currentPlayer(),a=>{C.changePose(a,id,true);if(!A.space)a.visible=true}),
+ pose:id=>A.editPlayer(A.currentPlayer(),a=>{
+  const staged=!!A.space||C.placedStand(A.s.background,a);
+  C.pickPose(a,id,!staged);A.seenPose(id);if(!A.space)a.visible=true;
+ }),
  suit:key=>A.editPlayer(A.currentPlayer(),a=>a.armor=C.armorSet(key)),
  settle:()=>placeInFrame(String(Math.max(0,A.s.actors.indexOf(A.actor())))),
  put:val=>placeInFrame(val),
@@ -616,12 +623,12 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   page.classList.remove('no-right');fold('properties');
  },
  shape:shape=>A.change(()=>{C.setFormation(A.s.army,shape);A.showGuides=true},false),
- 'army-tab':key=>{A.armyTab=key;A.refresh(false);fold('library')},
- 'army-action':key=>A.change(()=>Object.assign(A.s.army,{pose:key,angles:{},offsets:copy(C.poseById[key].offsets||{}),show:true})),
+ 'army-tab':key=>{A.armyTab=key;A.query='';A.category='';A.page=48;A.refresh(false);fold('library')},
+ 'army-action':key=>A.change(()=>{C.setPoseBones(A.s.army,C.poseChoices[key]);A.s.army.show=true}),
  'army-skin':()=>{if(A.actor())A.change(()=>Object.assign(A.s.army,{skin:A.actor().skin,skins:[A.actor().skin],show:true}))},
  'army-pose':()=>{if(A.actor())A.change(()=>{
-  const {pose,angles,offsets,mirror}=A.actor();
-  Object.assign(A.s.army,{pose,angles:copy(angles),offsets:copy(offsets||{}),mirror,show:true});
+  const {pose,angles,offsets,mirror,flex,motionFrame,clipFrame}=A.actor();
+  Object.assign(A.s.army,{pose,angles:copy(angles),offsets:copy(offsets||{}),mirror,show:true,flex:flex&&copy(flex),motionFrame:motionFrame&&copy(motionFrame),clipFrame:clipFrame&&copy(clipFrame)});
  })},
  'army-mirror':()=>A.change(()=>A.s.army.mirror=!A.s.army.mirror),
  'army-mix':()=>A.change(()=>{
@@ -724,7 +731,11 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  'toggle-fx':id=>A.change(()=>{const fx=A.s.fx.find(f=>f.uid===id);fx.visible=!fx.visible}),
  fx:id=>{
   if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
-  A.change(()=>{const v=C.fxLayer(id,{opacity:C.fxById[id].family==='glow'?56:68});A.s.fx.push(v);A.fx=v.uid;A.fxActive=true;A.showGuides=true},true);
+  A.change(()=>{
+   const v=id==='spotlight'?C.spotFor(A.selected().kind==='actor'?A.actor():null):
+    C.fxLayer(id,{opacity:C.fxById[id].family==='glow'?56:68});
+   A.s.fx.push(v);A.fx=v.uid;A.fxActive=true;A.showGuides=true;
+  },true);
   $('properties').querySelector('[data-field="f.color"]')?.scrollIntoView({block:'nearest'});
  }
 };
@@ -790,7 +801,7 @@ function field(el,finishing=false){
  if(key==='a.yaw'){pickAim();A.actor().facing='fixed'}
  if(key==='f.bind'&&obj.bind!==v){
   if(v){
-   obj.anchor='center';obj.x=0;obj.y=0;
+   obj.anchor=C.isSpot(obj)?'feet':'center';obj.x=0;obj.y=0;
    delete obj.pair;delete obj.pairAnchor;delete obj.align;
   }else C.releaseFx(obj,A.frame?.anchors);
  }
@@ -840,7 +851,7 @@ function field(el,finishing=false){
  if(key.startsWith('f.'))A.fxActive=true;
  if(key==='g.show')delete obj.overflow;
  if(key==='duel.enabled')$('canvas-tools').querySelector('[data-action=canvas-split]').setAttribute('aria-pressed',String(v));
- if(key==='g.pose'){obj.angles={};obj.offsets=copy(C.poseById[obj.pose]?.offsets||{})}
+ if(key==='g.pose')C.setPoseBones(obj,C.poseChoices[obj.pose]);
  if(key==='g.skin'){
   if(v==='mixed')obj.skin=obj.skins[0];
   else obj.skins=[v];
@@ -872,6 +883,7 @@ document.addEventListener('change',e=>{
   if(el.dataset.list==='particle-group'){A.particleGroup=el.value;A.page=48;A.choices()}
   if(el.dataset.list==='mob-group'){A.mobGroup=el.value;A.choices()}
   if(el.dataset.list==='category'){A.category=el.value;A.page=48;A.choices()}
+  if(el.dataset.list==='pose-field'){A.poseField=el.value;A.page=48;A.choices()}
   if(el.dataset.list==='trim-part'){A.trimPart=el.value;A.choices()}
   if(el.dataset.list==='joint'){A.joint=el.value;A.inspector(true)}
   if(el.dataset.list==='actor')dispatch('select',el.value);
@@ -923,7 +935,7 @@ surface.onpointerdown=event=>{
  if(operation){
   drag=A.startControl(operation,x,y,snap(),event.target.closest('[data-drag]').hasAttribute('data-proxy'));if(!drag)return;
   hover=null;surface.style.cursor='grabbing';
- }else if(fx&&(!A.s.duel?.enabled||!fx.lane||C.laneAt(A.s.duel,x,y)===fx.lane)&&C.pickAt([{x:fx.x,y:fx.y,w:fx.width,h:fx.width/C.fxById[fx.id].ratio,angle:fx.angle}],x,y)){
+ }else if(fx&&(!A.s.duel?.enabled||!fx.lane||C.laneAt(A.s.duel,x,y)===fx.lane)&&C.pickAt([C.fxBox(fx)],x,y)){
   drag=A.startControl('slide',x,y,snap());
  }else{
   const hit=pickMovable(x,y);

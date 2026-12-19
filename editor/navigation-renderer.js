@@ -272,6 +272,13 @@ function gpuWorker(buildTile,makePass){
   gl.useProgram(program);flag('displayFrame',!!m.appearance);
   if(m.appearance)pass.buffer(w,h);else buffers(w,2*h);
   configure(cam,lighting,w,h,!!m.appearance);
+  const spots=m.appearance?.spots;
+  flag('spotsCount',spots?.length||0);
+  spots?.forEach((spot,i)=>{
+   set('spotOrigin['+i+']',...spot.origin);set('spotAxes['+i+']',...spot.axes);
+   set('spotTint['+i+']',...spot.tint);set('spotShape['+i+']',...spot.shape);
+   set('spotPower['+i+']',...spot.strength);
+  });
   gl.drawArrays(gl.TRIANGLES,0,3);
   if(m.appearance){
    const bitmap=pass.display(m);

@@ -33,10 +33,10 @@ const mask=m=>{
  return data;
 };
 const lightFields='referenceGrade upperFade lowerFade fill cool bounce occlusion self specular skyReflection shadowMode shadowColor shadow shadowSoft shadowDepth shadowLength contact source lightX lightY lightZ falloff id angle elevation ambient key vignette saturation contrast tint bloom';
-const crowdFields='show shape x y bottom top shift tilt lean pitch rows columns size armor secondArmor trim trimColor secondTrim secondTrimColor bank item left carry pose angles mirror skin skins glint glintAmount secondGlintAmount direction visor lowerShade gap depthCurve farScale blockRows blockCols depthGap exposure saturation fade spread perspective sideDepth armorOnly shieldHorizontal shieldTurn shieldGlint shieldBrightness cast shield shieldInk shieldPattern shieldText facing targetX targetY targetId variation seed scatter rankScatter lookUp canvasLocked';
-const actorFields='id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
+const crowdFields='show shape x y bottom top shift tilt lean pitch rows columns size armor secondArmor trim trimColor secondTrim secondTrimColor bank item left carry pose angles offsets flex mirror skin skins glint glintAmount secondGlintAmount direction visor lowerShade gap depthCurve farScale blockRows blockCols depthGap exposure saturation fade spread perspective sideDepth armorOnly shieldHorizontal shieldTurn shieldGlint shieldBrightness cast shield shieldInk shieldPattern shieldText facing targetX targetY targetId variation seed scatter rankScatter lookUp canvasLocked';
+const actorFields='id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets flex motionFrame clipFrame yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
 const labelFields='id uid mobGlow mobLight mobCast bodyPitch mobRoll wingSpread wingLift neckCurl neckPitch tailCurl tailPitch lane x y visible bind flip behind width opacity color angle edge border text bracket bg slant shadow playerName block span depth rise standU standV azimuth tilt convergence brightness blockScale crystalYaw crystalPitch crystalPhase exposure mobLook mobState mobTint mobYaw mobPitch headTurn headNod mobPose mobBones phase depthBlur softShadow harness goggles riders riderSkin riderArmor riderScale behindCrowd eyeLight icon fill rows cols wide lineStep textBorder inventory amount brightBorder slot path style bottom prefix badgeColor sender suffix shine pixelBold nameFont titleFont sideColor lean vanish fringe drop resource solid blockCut modelYaw modelPitch modelRoll canvasLocked';
-const fxFields='id uid lane color x y width opacity angle behind amount text anchor bind pair pairAnchor align flip flipY visible distribution particleSize seed';
+const fxFields='id uid lane color x y width opacity angle behind amount text anchor bind pair pairAnchor align flip flipY visible distribution particleSize seed beam dim spill pool spread soft depth incline dust';
 const validSkin=id=>typeof id==='string'&&C.skinStyles.some(s=>s.id===id);
 function layer(src,fx=false){
  check(!src.file,'请先移除本机图片、外部模型或自定义平台贴图。');
@@ -74,7 +74,7 @@ function recipe(scene,name){
  const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color toneMode toneColor toneAmount','keptFeet');
  if(b.kind==='plate')check(safe(C.plateByRef,b.ref));
  if(scene.ref)check(safe(C.templateById,scene.ref)||safe(C.plateByRef,scene.ref),'请选择当前版本中的模板。');
- const s={version:1,renderVersion:4,name,background:bg,ref:scene.ref||'',light:pick(scene.light,lightFields),army:pick(army,crowdFields,'angles offsets skins')};
+ const s={version:1,renderVersion:4,name,background:bg,ref:scene.ref||'',light:pick(scene.light,lightFields),army:pick(army,crowdFields,'angles offsets flex skins')};
  if(army.mask)s.army.mask=mask(army.mask);
  if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
  if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
@@ -83,7 +83,7 @@ function recipe(scene,name){
  check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=24);
  s.actors=scene.actors.map((a,index)=>{
   const look=C.publicCharacter({format:'athumbnail-character',version:1,name:'角色',look:a}).look;
-  const obj={...pick(a,actorFields,'angles offsets'),name:'人物 '+(index+1),...look};
+  const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame'),name:'人物 '+(index+1),...look};
   if(a.mask)obj.mask=mask(a.mask);
   return obj;
  });

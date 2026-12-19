@@ -2,6 +2,7 @@
 'use strict';
 const C=window.CoverStudio;
 const paths={
+ spotlight:'M8 3h8v3H8zM8 8l-5 9M16 8l5 9M12 9v3M2 18a10 2.7 0 1 0 20 0 10 2.7 0 1 0-20 0',
  cursor:'M4 3l16 10-7 1-3 7zM14 14l5 6',bone:'M5 20l4-7 3-4 5 3 4-5M3 6l7 3 6-4M8 13l7 4 1 4M13 3a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  paste:'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 12h8m-8 4h6',
  pixel:'M3 3h6v6H3zM9 9h6v6H9zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z',
@@ -40,6 +41,8 @@ const paths={
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5',
  close:'M5 5l14 14M19 5 5 19',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
  templates:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ hit:'M13 2l-8 11h6l-1 9 9-12h-7zM3 4l2 2m14 12 2 2m-2-15 2-2M3 20l2-2',
+ fall:'M3 21h18M4 10l6 4 5-6m-5 6 5 3 5-4m-6 0-2-6m-1-4a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
  sticker:'M15 21H6q-3 0-3-3V6q0-3 3-3h12q3 0 3 3v9zM15 21v-6h6M8 8v1m7-1v1m-7 3q2 2 4 1',
  eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  hide:'M3 3l18 18M5 8l-3 4q7 10 15 6M9 5q7-2 13 7l-2 3',
@@ -48,6 +51,7 @@ const paths={
  copy:'M8 8h13v13H8zM4 16H3V3h13v1',
  trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  check:'M4 13l5 5L20 6',start:'M4 12h16m-6-6 6 6-6 6',move:'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3',
+ play:'M5 3.5v17L20 12 5 3.5Z',
  focus:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
 };
 const icon=k=>paths[k]?`<svg aria-hidden="true" viewBox="0 0 24 24" class="svg"><path d="${paths[k]}"/></svg>`:'';
@@ -137,7 +141,14 @@ A.synchronise=(el,val)=>{
 A.photoPath=d=>C.local.photos[d.ref];
 const groupList=(arr,label)=>({'':label,...Object.fromEntries([...new Set(arr.map(d=>d.group))].map(k=>[k,k]))});
 const img=(url,alt)=>`<img loading="lazy" src="${esc(url)}" alt="${esc(alt)}" draggable="false">`;
-const poseGroups=groupList(C.poses,'全部动作'),poses=Object.fromEntries(C.poses.map(p=>[p.id,p.name]));
+const poseGroups={'':'全部动作',...C.poseKinds},poses=C.poseOptions();
+const poseFields={'':'全部来源',...C.poseFields,classic:'经典动作'};
+function poseTiles(a,army=false){
+ const arr=C.findPoses({kind:A.category,field:A.poseField,query:A.query});
+ const more=A.page<arr.length?btn('more','显示更多','down','','wide'):'';
+ return section(arr.length+' 个可调动作')+(arr.length?groupTiles(arr.slice(0,A.page).map(d=>card(army?'army-action':'pose',d.id,
+  thumb(army?'pose-army':'pose',d.id,133,157,d.name),d.name,a.pose===d.id)),true)+more:blank('没有找到动作，试试其他关键词。'));
+}
 const armors={none:'不穿',...C.armors,tint:'自定义色'};
 const gearOptions={none:'空手',...Object.fromEntries(C.defaultItems.map(key=>['item/'+key,C.resourceName('item/'+key)]))};
 const skinList=()=>Object.fromEntries(C.skinStyles.map(v=>[v.id,v.name]));
@@ -276,7 +287,11 @@ A.library=()=>{
  const next=({templates:'换背景',backgrounds:'调整人物',actors:'加元素',elements:'光影效果'})[st];
  $('advance').innerHTML=A.right==='look'?btn('export','导出封面','export'):btn('next','下一步 · '+next,'start');
  let html='';
- if(st==='templates')html=search('搜作者、标题、题材或编号',A.query)+'<div class="template-filter">'+bar('template-group',[['','全部'],...C.templateGroups.map(n=>[n,n])],A.category)+'</div>'+A.templateTools();
+ if(st==='templates'){
+  html='<div class="template-search">'+search('搜作者、标题、题材或编号',A.query)+
+   `<button type="button" data-action="template-filters" aria-expanded="${!!A.templateFilters}" aria-controls="template-options">${icon('tune')}${A.templateFilters?'收起筛选':'筛选与套用'}</button></div>`+
+   '<div id="template-options"><div class="template-filter">'+bar('template-group',[['','全部'],...C.templateGroups.map(n=>[n,n])],A.category)+'</div>'+A.templateTools()+'</div>';
+ }
  if(st==='backgrounds'){
   const resume=A.canReframe(s.background);
   html=(resume?line(btn('reframe','重新取景','camera','','primary')):'')+
@@ -291,7 +306,8 @@ A.library=()=>{
   else if(A.tab==='mob')html+=bar('actor-tab',[['skin','皮肤'],['pose','动作'],['mob','生物']],A.tab);
   else html+=bar('army-tab',[['shape','队形'],['skin','队员皮肤'],['pose','动作']],A.armyTab);
   if(A.tab==='mob')html+=search('搜索动物、怪物或英文 ID',A.query)+line(choose('生物分类',{'':'全部生物',...C.mobGroups},A.mobGroup||'','mob-group'));
-  if(A.tab==='pose'&&A.selection!=='army')html+=line(choose('动作类别',poseGroups,A.category,'category'));
+  if(A.selection==='army'?A.armyTab==='pose'&&A.tab!=='mob':A.tab==='pose')html+=
+   search('搜动作、作者、道具…',A.query)+line(choose('动作类别',poseGroups,A.category,'category'),choose('动作来源',poseFields,A.poseField||'','pose-field'));
  }
  if(st==='elements'){
   const particle=A.elementMode==='particle',three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
@@ -350,7 +366,7 @@ A.choices=()=>{
      groupTiles(skins.map(d=>card('army-pick',d.id,thumb('pick-skin',d.id,134,150),d.name,marked.includes(d.id))),true);
    }else if(A.armyTab==='pose'){
     html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+line(btn('army-pose','套用主角动作','user'),mirrorButton(v,'army-mirror'))+
-     btn('personal-poses','我的动作','folder','','wide')+section('全队动作')+groupTiles(C.poses.map(d=>card('army-action',d.id,thumb('pose-army',d.id,130,144),d.name,v.pose===d.id)),true);
+     line(btn('pose-browser','浏览动作库','maximize'),btn('personal-poses','我的动作','folder'))+poseTiles(v,true);
    }else{
     html=section('常用构图')+'<div class="audience-pick">'+card('shape','audience',thumb('shape','audience',384,120),'前景围观 · 背对镜头',v.shape==='audience')+'</div>'+
      section('排列方式')+groupTiles([['clash','两军对冲'],['terrace','阶梯看台'],['blocks','分组方阵'],['ranks','整排队列'],['arc','弧形包围'],['crowd','自由散布']].map(([key,name])=>card('shape',key,thumb('shape',key,202,126),name,v.shape===key)))+
@@ -360,11 +376,11 @@ A.choices=()=>{
    }
   }else if(!a)html=blank('还没有人物')+btn('add-actor','添加主角','plus','','wide primary')+btn('closet','我的角色','user','','wide');
   else if(A.tab==='pose'){
-   const arr=filtered(C.poses);
-   html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+
+   html=btn('pose-browser','浏览动作库','maximize','','wide rig-open')+
+    line(btn('pose-studio','动作编排','bone'),btn('motion-picker','原版动作定格','play','','mf-open'))+
     btn('label','添加第一人称动作','camera','first-person','wide')+line(mirrorButton(a),btn('plant','站稳','focus'))+
     line(btn('personal-poses','我的动作','folder'),btn('stash-pose','保存动作','plus'))+
-    toggle('换动作保留视角','a.keepView')+section(arr.length+' 个可调动作')+groupTiles(arr.map(d=>card('pose',d.id,thumb('pose',d.id,133,157),d.name,a.pose===d.id)),true);
+    toggle('换动作保留视角','a.keepView')+poseTiles(a);
   }else html=A.playerPanel(a,A.tab);
  }
  if(st==='elements'){
@@ -576,6 +592,7 @@ A.objectPanel=()=>{
   const sleeve=A.joint==='ra'?'a.hands.right':A.joint==='la'?'a.hands.left':'';
   const pose=details('动作',
    btn('pose-studio','3D 动作编排','bone','','wide rig-open')+
+   (posing?'':btn('motion-picker','原版动作定格','play','','wide mf-open'))+
    line(mirrorButton(a),btn('plant','站稳','feet'))+
    line(joint,btn('joint-reset','重置关节'))+
    ['前后','左右','摆动'].map((t,i)=>slide(t+' (°)','joint.'+A.joint+'.'+i,-180,180)).join('')+
@@ -586,13 +603,13 @@ A.objectPanel=()=>{
    html+=armorControls(a,trim);
   }
   html+=posing?pose+heading:heading+pose;
-  html+=details('受击变红',toggle('受击变红','a.hurt')+
+  const damage=details('受击变红',toggle('受击变红','a.hurt')+
    (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+A.frameStrip('hurtFrame',0,9)+
-    toggle('盔甲同步变红','a.hurtArmor')+note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):''),false,'user');
-  html+=details('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
+    toggle('盔甲同步变红','a.hurtArmor')+note('第 0 帧最强，随后逐渐恢复。手持物不变色。'):''),false,'hit')+
+   details('死亡倒地',toggle('死亡倒地','a.dying')+(a.dying?
    select('倒地方向','a.deathSide',{right:'向右倒',left:'向左倒'})+slide('倒地帧','a.deathFrame',1,20)+A.frameStrip('deathFrame',1,20)+
    toggle('死亡泛红','a.deathRed')+(a.deathRed?toggle('盔甲同步泛红','a.deathArmor')+(!a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100):''):'')+
-   note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。')+btn('attached-particle','添加死亡白烟','sun','poof','wide'):''),false,'user');
+   note('第 1 帧站立，第 14 帧倒地。保持当前装备和肢体姿势。')+btn('attached-particle','添加死亡白烟','sun','poof','wide'):''),false,'fall');
   html+=details('站位与透视',
    (p?.stands.length?line(btn('settle','吸附到站位','focus'),btn('place','选位置','move')):'')+
    (C.placedStand(s.background,a)?note('由 3D 输出镜头控制。按 G 调整站位，进入 3D 布景可重新取景。'):
@@ -605,7 +622,7 @@ A.objectPanel=()=>{
    line(btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'),btn('advanced','钢笔蒙版','pen'))+A.maskPanel(a,true),false,'layers');
   html+=outlinePanel(a);
   html+=duel;
-  html+=line(btn('nameplate','加名牌','sticker'),btn('army',s.army.show?'调整人群':'添加人群','users'));
+  html+=damage+line(btn('nameplate','加名牌','sticker'),btn('army',s.army.show?'调整人群':'添加人群','users'));
  }else if(kind==='army'){
   html+=A.maskPanel(d);
   const actorList=Object.fromEntries(s.actors.filter(a=>a.visible).map(a=>[a.id,a.name]));
@@ -770,6 +787,20 @@ A.objectPanel=()=>{
  return html;
 };
 
+// Both workspaces edit the same light. Stage input must never update the
+// canvas that stays mounted underneath a 3D draft.
+A.spotFields=(f,actors,stage=false)=>{
+ const {slide,color,select}=stage?formFields(key=>f[key.slice(2)],'spot'):canvasFields;
+ const options=Object.fromEntries([['','自由放置'],...actors.map(a=>[a.id,a.name])]);
+ const s=(label,key,min=0,max=100)=>slide(label,'f.'+key,min,max);
+ return (actors.length?select('跟随人物','f.bind',options):'')+
+  color('灯光颜色','f.color')+s('强度','opacity')+s('光圈宽度','width',80,2400)+s('灯光倾角 (°)','incline',-55,55)+
+  s('背景压暗','dim')+s('人物受光','spill')+
+  `<details class="scene-more" data-spot-extra><summary>光束与地面</summary>${s('雾中光束','beam')+s('光束收窄','spread')+
+   s('边缘柔化','soft')+s('地面亮度','pool')+s('光圈纵深','depth',2,42)+s('浮尘','dust')}</details>`+
+  s(f.bind?'水平偏移':'水平位置','x',-1500,1750)+s(f.bind?'垂直偏移':'垂直位置','y',-1200,1250)+
+  (stage?'':s('旋转 (°)','angle',-180,180));
+};
 A.lookPanel=()=>{
  const s=A.s,layer=s.fx.find(v=>v.uid===A.fx);
  const actorList=(none,except)=>Object.fromEntries([['',none],...s.actors.filter(a=>a.id!==except).map(a=>[a.id,a.name])]);
@@ -780,6 +811,8 @@ A.lookPanel=()=>{
  const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
  let html=A.lookButton(s.look)+details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
  const l=s.light;
+ html=line(btn('open-lens','镜头效果','camera'),btn('fx','舞台聚光','spotlight','spotlight'),
+  ...(C.lensActive(s.lensFX)?[act('clear-lens','trash','移除镜效')]:[]))+html;
  if(C.canGradeReference(s))html=details('参考图光色',slide('校准强度 (%)','l.referenceGrade',0,100)+note('只调整模板的色调、分区明暗和对比度。设为 0 关闭。'),true,'sun')+html;
  html+=details('主光位置',note('拖动画布上的太阳移动光源。前后距离决定迎光或逆光。')+
   bar('source-mode',[['sun','平行光'],['point','定点光']],l.source)+
@@ -796,7 +829,8 @@ A.lookPanel=()=>{
   slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('背景上方压暗','l.upperFade',0,100)+slide('下方压暗','l.lowerFade',0,100)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');
  html+=details('叠加效果 · '+s.fx.length,
    '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
-   (layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
+   (C.isSpot(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.spotFields(layer,s.actors):
+   layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
    (s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+
    A.layerOrder.panel(layer,'f')+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(C.fxById[layer.id].tiles?
      select('粒子分布','f.distribution',{cloud:'散布',ring:'环形',trail:'轨迹'})+slide('粒子数量','f.amount',1,850)+
@@ -882,6 +916,7 @@ A.inspector=(keep=false)=>{
  const map=panelState.get(item);
  const key=lighting?'light':group?'group':kind==='actor'&&A.step==='actors'?['gear','pose','trim'].includes(A.tab)?A.tab:kind:kind;
  const same=lastPanel?.map===map&&lastPanel?.key===key;
+ const keepBeam=same&&lighting&&A.fx===lastPanel.fx&&panel.querySelector('[data-spot-extra]')?.open;
  const focus=keep&&same?A.keepFocus(panel):null;
  let active=map.get(key);
  if(lighting&&A.fxActive&&A.fx&&(!same||A.fx!==lastPanel.fx))active='叠加效果';
@@ -890,6 +925,7 @@ A.inspector=(keep=false)=>{
  lastPanel={map,key,fx:A.fx,hand:A.hand};
  $('right-switch').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(A.right===btn.dataset.action)));
  panel.innerHTML=lighting?A.lookPanel():group?A.groupPanel():A.objectPanel();
+ if(keepBeam)panel.querySelector('[data-spot-extra]')?.setAttribute('open','');
  A.canvasStand.readout();
  A.guardFields(panel);
  const groups=Array.from(panel.querySelectorAll(':scope > details'));
@@ -1058,7 +1094,10 @@ A.preview=async canvas=>{
    return;
   }
  }
- if(type==='pose'||type==='pose-army')C.changePose(person,key,true);
+ if(type==='pose'||type==='pose-army'){
+  person.keepView=false;person.facing='fixed';person.dying=false;
+  C.pickPose(person,key,true);
+ }
  if(type==='suit'||type==='pick-skin'||type==='skinface'){
   if(type==='suit')person.armor=C.armorSet(key);
   else{

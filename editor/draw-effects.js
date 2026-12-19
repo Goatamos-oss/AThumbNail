@@ -433,6 +433,7 @@ const cache=new Map();let area=0;
 C.effectImage=(layer,width=720)=>{
  const f=C.fxById[layer.id];if(!f)throw Error('素材不存在');
  const w=Math.max(40,Math.min(4096,Math.round(width),Math.floor(4096*f.ratio))),h=Math.round(w/f.ratio);
+ if(layer.id==='spotlight')return C.spotPreview(layer,w,h);
  const key=JSON.stringify([C.pack?.key,f.id,w,layer.text,layer.amount,layer.color,layer.particleSize,layer.distribution,layer.seed]);
  if(cache.has(key)){const a=cache.get(key);cache.delete(key);cache.set(key,a);return a}
  // Render gradients in the same CPU path as the compositor. Switching
@@ -445,6 +446,7 @@ C.effectImage=(layer,width=720)=>{
  return img;
 };
 C.renderLayer=(g,layer,x,y,scale=1)=>{
+ if(layer.id==='spotlight'){C.paintSpot(g,{...layer,x,y});return}
  const asset=C.fxById[layer.id],img=asset?C.effectImage(layer,layer.width*scale):C.images.get(layer.file);
  if(!img)return;
  const w=layer.width,h=w/(asset?.ratio||img.width/img.height);

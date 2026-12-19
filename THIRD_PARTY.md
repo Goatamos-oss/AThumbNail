@@ -2,6 +2,15 @@
 
 [AThumbNail 免费分发与署名许可协议](LICENSE) 适用于本版本中项目权利人有权授权的代码和文档。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
 
+## 玩家动作关键帧
+
+以下两组动作的数值轨道按 [CC0 1.0](editor/vendor/actions-CC0-LICENSE.txt) 提供。项目自身的免费分发与署名条款不改变这两组数据的授权。
+
+- McVader34 的 [Serious Player Animations Template Resource Pack](https://github.com/McVader34/Serious-Player-Animations-Template-Resource-Pack/tree/e559b58b35d2a0caa77e7030f7d68d45ad1ab27f/player_animation) 提供 52 组轨道。[作者许可](https://github.com/McVader34/Serious-Player-Animations-Template-Resource-Pack/blob/e559b58b35d2a0caa77e7030f7d68d45ad1ab27f/LICENSE)适用于该模板资源包。程序不含模组本体。
+- [Emotecraft-emotes](https://github.com/KosmX/Emotecraft-emotes/tree/3a0b644eb896542dc6c2c8fe519bf5a9e00a8a5f/emotes) 提供 19 组轨道。作者和原文件链接显示在动作预览下方。[仓库许可](https://github.com/KosmX/Emotecraft-emotes/blob/3a0b644eb896542dc6c2c8fe519bf5a9e00a8a5f/LICENSE)仅对应这份集合，不覆盖其他作者发布的表情文件。
+
+离线数据由 [pack-actions.cjs](tools/pack-actions.cjs) 提取，编辑器将数值动画转换到自己的骨架。用户导入的动作留在本机。Mine-imator 论坛包、商业 Blender 动作库和测试用玩家文件均未打包。
+
 ## 中文点阵字体
 
 编辑器离线使用 [GNU Unifont 16.0.04](https://unifoundry.com/pub/unifont/unifont-16.0.04/font-builds/unifont-16.0.04.hex.gz) 的原始压缩字形。字体依据 [SIL Open Font License 1.1](editor/vendor/unifont-LICENSE.txt) 分发，版权声明及许可全文随程序提供。英文字母与数字仍可使用已选资源包的字形。

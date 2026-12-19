@@ -164,6 +164,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>
   </nav>
   <span class="world-title cut" id="space-name">${esc(title)}</span><span class="fill"></span>
+  <button type="button" class="icon" data-action="appearance" title="外观" aria-label="外观" aria-haspopup="dialog">${icon('paint')}</button>
   <button type="button" class="flat language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no" lang="${C.i18n.english?'zh-CN':'en'}">${C.i18n.english?'中':'EN'}</b></button>
   <button class="find-tool" title="全局搜索 (Ctrl+K)" aria-label="全局搜索" aria-keyshortcuts="Control+k Meta+k" data-action="find-tool" aria-haspopup="dialog">${icon('search')}<span>全局搜索</span><kbd>Ctrl K</kbd></button>
   <button class="icon" data-action="space-undo" disabled title="撤销布景 Ctrl+Z" aria-label="撤销布景">${icon('undo')}</button>
@@ -200,11 +201,13 @@ A.mountSpace=(d,title,content,footer)=>{
   <span class="fill"></span>
   <span id="space-instruction">左键放置 · 右键转动镜头</span>
   <button type="button" id="render-open" title="渲染设置" aria-label="渲染设置" aria-controls="render-panel" aria-expanded="false">${icon('tune')}<span data-en-short="Render">渲染设置</span></button>
+  <button type="button" id="space-lens" title="镜头效果" aria-label="镜头效果">${icon('camera')}<span>镜头</span></button>
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
   <button class="icon" id="space-grid" title="显示或隐藏构图辅助线" aria-label="显示构图辅助" aria-pressed="false">${icon('grid')}</button>
   <button class="flat composition-menu" data-action="composition-guide" title="辅助线和时长安全区">构图</button>
   <button class="flat trace-tool" id="space-trace-tool" data-action="trace-layer" title="叠加参考图调整取景" aria-expanded="false">对照图</button>
   <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
+ $('space-lens').onclick=()=>A.openLens();
  $('space-dof').onclick=()=>{
   if(d.loading)return;
   if(d.pane!=='camera')A.run('finder-pane','camera');
@@ -265,7 +268,7 @@ A.spaceHistory=(d,capture,restore)=>{
   space.querySelector('[data-action="space-undo"]').disabled=current<=0;
   space.querySelector('[data-action="space-redo"]').disabled=current>=history.length-1;
  };
- const flush=()=>{
+ const flush=(cameraEdit=null)=>{
   clearTimeout(timeout);
   if(locked||A.space!==d||d.loading)return;
   if(d.staging?.busy?.())return;
@@ -279,12 +282,12 @@ A.spaceHistory=(d,capture,restore)=>{
   scene.stage=v.stage.map(({daylight,brightness,grid,...position})=>position);
   scene.cameraRig=rig&&{items:rig.items,active:rig.active};
   scene.extend=rig?.editing?rig.main.extend:cam.extend!==false;
-  if(rig?.editing)scene.focus=rig.main.focus;
+  if(rig?.editing){scene.focus=rig.main.focus;scene.lensFX=rig.main.lensFX}
   const {selectedIDs,selectedTeam,...project}=data;
   const key=JSON.stringify({...project,view:scene});
   const selection={focusActor,selectedIDs,selectedTeam};
-  if(key===history[current]?.key){history[current].selection=selection;return}
-  history.splice(current+1);history.push({key,selection});
+  if(!cameraEdit&&key===history[current]?.key){history[current].selection=selection;return}
+  history.splice(current+1);history.push({key,selection,cameraEdit});
   if(history.length>50)history.shift();
   current=history.length-1;render();
  };
@@ -304,10 +307,12 @@ A.spaceHistory=(d,capture,restore)=>{
  function go(delta){
   if(d.loading||d.staging?.busy?.())return;
   flush();const state=history[current+delta];if(!state)return;
+  const step=(delta<0?history[current]:state).cameraEdit;
   current+=delta;locked=true;d.nav.release();
-  try{restore({...JSON.parse(state.key),...state.selection});render()}finally{locked=false}
+  try{restore({...JSON.parse(state.key),...state.selection,lensEye:step&&structuredClone(delta<0?step.before:step.after)});render()}finally{locked=false}
  }
- reset();return {schedule,flush,reset,go,dirty:()=>history[current]?.key!==initial||eye()!==startEye,close:()=>clearTimeout(timeout)};
+ const commitLens=before=>flush(before&&{before,after:structuredClone({opt:d.opt,selected:d.selected})});
+ reset();return {schedule,flush:()=>flush(),commitLens,reset,go,dirty:()=>history[current]?.key!==initial||eye()!==startEye,close:()=>clearTimeout(timeout)};
 };
 document.addEventListener('keydown',e=>{
  const d=A.space;

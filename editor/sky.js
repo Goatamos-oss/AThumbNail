@@ -12,7 +12,7 @@ const bounds={height:[-128,512],thickness:[1,24],cloudDepth:[4,128],cell:[4,48],
 const realmSliders=[['realmFog',130],['realmTint',100],['realmHeat',150],['endSky',200],['endFlash',100]];
 C.newSky=(d,prior={})=>{
  // Keep the user's daylight settings dormant while a different sky is active.
- const sky={realm:'auto',realmFog:85,realmTint:46,realmHeat:62,endSky:100,endFlash:0,netherType:'wastes',weather:'clear',cloud:'volume',height:d.data.place?192:84,thickness:4,cloudDepth:44,cell:12,coverage:50,opacity:82,
+ const sky={realm:'auto',realmFog:85,realmTint:46,realmHeat:62,endSky:100,endFlash:0,netherType:'wastes',weather:'clear',cloud:'volume',height:192,thickness:4,cloudDepth:44,cell:12,coverage:50,opacity:82,
   east:0,south:0,body:'auto',moon:'full_moon',disc:100,stars:70,amount:68};
  for(const [key,[lo,hi]] of Object.entries(bounds))if(Number.isFinite(prior?.[key]))sky[key]=C.clamp(prior[key],lo,hi);
  for(const [k,items] of Object.entries({weather,cloud:clouds,body:bodies,moon:moons}))if(Object.hasOwn(items,prior?.[k]))sky[k]=prior[k];
@@ -22,6 +22,16 @@ C.newSky=(d,prior={})=>{
  for(const [k,hi] of realmSliders)if(Number.isFinite(prior?.[k]))sky[k]=C.clamp(prior[k],0,hi);
  if(prior?.lookClouds===false)sky.lookClouds=false;
  return sky;
+};
+C.cloudRelation=(d,y)=>{
+ const s=d.sky;
+ if(!s||s.cloud==='off'||!s.opacity||!s.coverage&&s.weather==='clear'||C.environmentRealm(d)!=='overworld')return '';
+ const look=d.draft?.look;
+ const pack=look?.kind==='iris'&&look.amount&&s.lookClouds!==false?C.measureLook(look,d.weather==='night',d.weather==='sunset'):null;
+ if(pack?.a===1&&!pack.coverage)return '';
+ const bank=s.cloud==='billow'||s.cloud==='volume'&&pack?.cloudStyle===3;
+ const top=s.height+(s.cloud==='flat'?.01:bank?s.cloudDepth??44:s.thickness);
+ return y<s.height?'云层下方':y>top?'云层上方':'云层内';
 };
 C.validSky=s=>{
  if(s===undefined)return true;
@@ -77,7 +87,8 @@ C.skyPanel=(d,maker,commit)=>{
   panel('天气',sel('weather','天气',weather)+
     (['rain','snow','storm'].includes(s.weather)?slide('amount','强度 (%)'):''))+
   panel('云层',sel('cloud','云样式',packClouds?{pack:'跟随光影包',...clouds}:clouds,follows?'pack':s.cloud)+(s.cloud!=='off'?
-   slide('height','云底高度 Y')+(billow?slide('cloudDepth','云层厚度 (格)'):s.cloud!=='flat'?slide('thickness','厚度 (格)'):'')+slide('coverage','云量 (%)')+
+   slide('height','云底高度 Y')+'<small id="cloud-altitude"></small>'+btn('sky-above','把云层移到镜头上方','up','','wide')+
+   (billow?slide('cloudDepth','云层厚度 (格)'):s.cloud!=='flat'?slide('thickness','厚度 (格)'):'')+slide('coverage','云量 (%)')+
    slide('opacity','不透明度 (%)')+slide('cell',billow?'云团大小':'云格大小')+
    `<details class="cloud-move" ${d.cloudMove?'open':''}><summary>移动云层</summary>${slide('east','东西偏移')+slide('south','南北偏移')}</details>`:''))+
   panel('日月与星空',sel('body','天体',bodies)+(visible?sel('moon','月相',moons):'')+
@@ -352,9 +363,17 @@ C.createSky=(V,cam,l,hash,buildTile=C.cloudTile)=>{
     }
    }
   }
-  if(s.cloud!=='off'&&opacity&&density&&Math.abs(dy)>.00001){
-   const start=Math.max(0,(dy>0?base-oy:top-oy)/dy);
-   const end=Math.min(radius/dist,(dy>0?top-oy:base-oy)/dy);
+  if(hasClouds)return clouds(dx,dy,dz,r,g,b,Infinity,dist);
+  result[0]=r;result[1]=g;result[2]=b;return result;
+ }
+ const hasClouds=s.cloud!=='off'&&opacity&&density&&!l.realm;
+ // Cloud and terrain intersections use the same (non-normalized) ray.
+ // A hit on distant ground must not cut a hole through a nearer cloud.
+ function clouds(dx,dy,dz,r,g,b,limit,dist=Math.hypot(dx,dy,dz)){
+  const parallel=Math.abs(dy)<1e-7;
+  if(!parallel||oy>=base&&oy<=top){
+   const start=parallel?0:Math.max(0,(dy>0?base-oy:top-oy)/dy);
+   const end=Math.min(limit,radius/dist,parallel?Infinity:(dy>0?top-oy:base-oy)/dy);
    if(end>start&&bank)return volume(dx,dy,dz,dist,start,end,r,g,b);
    if(end>start&&s.cloud==='soft'){
     const t=start+(end-start)*.36;
@@ -373,11 +392,15 @@ C.createSky=(V,cam,l,hash,buildTile=C.cloudTile)=>{
    }else if(end>start){
     let t=start,x=Math.floor((ox+dx*t)/cell),z=Math.floor((oz+dz*t)/cell),face=dy>0?.86:1;
     const sx=dx>0?1:-1,sz=dz>0?1:-1;
-    let tx=((x+(sx>0?1:0))*cell-ox)/dx,tz=((z+(sz>0?1:0))*cell-oz)/dz;
+    let tx=Math.abs(dx)<1e-7?Infinity:((x+(sx>0?1:0))*cell-ox)/dx;
+    let tz=Math.abs(dz)<1e-7?Infinity:((z+(sz>0?1:0))*cell-oz)/dz;
     const vx=Math.abs(cell/dx),vz=Math.abs(cell/dz);
     for(let n=0;n<80&&t<end;n++){
      if(cellFilled(x,z)){
-      const m=opacity*clamp((radius-dist*t)/(radius*.38));
+      // At grazing angles a ray may touch only the edge of one cell.
+      const edge=span<.1?1:clamp((end-t)*dist*2);
+      const m=opacity*edge*clamp((radius-dist*t)/(radius*.38));
+      if(!t)face=.86+.14*clamp((oy-base)/span);
       const brightness=face*(1-rain*.44),shade=night?.33:1;
       r+=((210+l.air[0]*.19)*brightness*shade-r)*m;
       g+=((210+l.air[1]*.19)*brightness*(night?.4:1)-g)*m;
@@ -412,6 +435,6 @@ C.createSky=(V,cam,l,hash,buildTile=C.cloudTile)=>{
   }
   return clamp(value*s.amount*.013);
  }
- return {sky,weather:active?weather:null,snow};
+ return {sky,weather:active?weather:null,snow,clouds:hasClouds?clouds:null,base:base-oy,top:top-oy};
 };
 })();

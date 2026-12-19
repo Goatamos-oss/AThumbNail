@@ -67,22 +67,24 @@ label[for=pen-feather]{margin-top:15px;font-size:12px}
 .rig-mode{margin:5px 0 7px}
 #rig-mode-hint{min-height:34px}
 .rig-parts button{padding:4px;font-size:12px;min-height:29px}
-.rig-axis{--axis:#ff8c99;display:flex;align-items:center;gap:7px;padding:5px 0;border-radius:5px}
+:is(.rig-axis,.rig-flex){--axis:#ff8c99;display:flex;align-items:center;gap:7px;padding:5px 0;border-radius:5px}
 .rig-axis[data-axis="1"]{--axis:#70e2bc}
 .rig-axis[data-axis="2"]{--axis:#83b2ff}
-.rig-axis label{display:flex;align-items:center;font-size:12px;gap:6px;white-space:nowrap}
-.rig-axis b{display:inline-block;font:700 11px/20px "Segoe UI";width:20px;text-align:center;border-radius:4px;color:var(--axis);background:#141820}
+#rig-flex{--axis:#f3c468}
+#rig-flex[hidden]{display:none}
+:is(.rig-axis,.rig-flex) label{display:flex;align-items:center;font-size:12px;gap:6px;white-space:nowrap}
+:is(.rig-axis,.rig-flex) b{display:inline-block;font:700 11px/20px "Segoe UI";width:20px;text-align:center;border-radius:4px;color:var(--axis);background:#141820}
 .rig-axis.is-axis b{background:var(--axis);color:#11192b}
-.rig-axis input[type=number]{width:58px;min-width:58px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;padding:5px 6px}
-.rig-axis input[type=range]{min-width:48px;margin:0}
-.rig-axis input::-webkit-slider-thumb{border-color:var(--axis)}
-.rig-axis input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--axis) var(--pct,50%),#485467 var(--pct,50%))}
+:is(.rig-axis,.rig-flex) input[type=number]{width:58px;min-width:58px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;padding:5px 6px}
+:is(.rig-axis,.rig-flex) input[type=range]{min-width:48px;margin:0}
+:is(.rig-axis,.rig-flex) input::-webkit-slider-thumb{border-color:var(--axis)}
+:is(.rig-axis,.rig-flex) input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--axis) var(--pct,50%),#485467 var(--pct,50%))}
 .rig-editor .atelier-check{margin:5px 0}
 .rig-editor #rig-name{padding:7px 9px}
 #rig-result.saved{color:var(--green)}
 #rig-presets{max-width:100%;text-overflow:ellipsis}
 @media(max-width:1010px){.rig-editor{grid-template-columns:minmax(0,1fr) 254px}.rig-readout{top:8px;left:8px}}
-@media(max-height:760px){.rig-editor .atelier-actions{margin:4px 0}.rig-parts{margin:6px 0}.rig-axis{padding:2px 0}.rig-editor .atelier-section{margin-top:8px;padding-top:6px}}
+@media(max-height:760px){.rig-editor .atelier-actions{margin:4px 0}.rig-parts{margin:6px 0}:is(.rig-axis,.rig-flex){padding:2px 0}.rig-editor .atelier-section{margin-top:8px;padding-top:6px}}
 .closet,.closet-save{display:grid;gap:14px}
 .closet-head,.closet-info{display:flex;align-items:center;gap:9px}
 .closet-head input{width:min(330px,56%)}

@@ -36,6 +36,35 @@ uniform ivec3 special;
 uniform int celestial, rainTile, waterTile, cloudStyle, ceiling;
 uniform bool vanilla, night, indirect, cloudMap, flow, snow;
 uniform float fadeWidth;
+uniform int spotsCount;
+uniform vec4 spotOrigin[8],spotAxes[8],spotTint[8],spotShape[8],spotPower[8];
+// In motion, integrate the shaft and its floor analytically before the
+// depth-tested mesh pass. The final still also has fine rays and dust.
+vec3 stageFloor(vec3 col,vec2 pos){
+ float dim=0.;
+ vec3 trans=vec3(1.);
+ for(int i=0;i<8;i++){
+  if(i>=spotsCount)break;
+  vec4 o=spotOrigin[i],axes=spotAxes[i],shape=spotShape[i],lamp=spotPower[i];
+  dim=max(dim,lamp.a);
+  vec2 dp=pos-o.xy;
+  float x=dot(dp,axes.xy)/o.z,y=dot(dp,axes.zw),v=-y/o.w;
+  vec2 uv=vec2(x,y/(shape.w*o.z));
+  vec3 tint=spotTint[i].rgb;
+  float alpha=spotTint[i].a;
+  float u=abs(x+y*shape.x/o.z)/max(.015,1.-v*shape.y*1.84);
+  float fall=smoothstep(0.,shape.z,1.+shape.z*.42-u)*(1.-smoothstep(.875,1.,v));
+  float path=max(0.,1.-.46*u*u)*fall*(.51+.44*v+.35*exp(-max(v,0.)*14.))*step(uv.y,.22);
+  float hz=(v-.39)/.74,hx=x+y*shape.x/o.z;
+  float haze=.32*exp(-2.8*hz*hz-1.87*hx*hx);
+  trans*=1.-mix(tint,vec3(1.),.79)*clamp(path+haze,0.,1.)*alpha*lamp.x;
+  float edge=length(uv),pool=1.-smoothstep(.86-.4*shape.z,1.03+.2*shape.z,edge);
+  float glow=.79*exp(-1.5*x*x-.35*uv.y*uv.y)+.46*exp(-x*x-.13*uv.y*uv.y)+.9*exp(-.77*x*x-90.*uv.y*uv.y);
+  trans*=1.-mix(tint,vec3(1.),.91)*pool*alpha*lamp.y;
+  trans*=1.-tint*clamp(glow,0.,1.)*alpha*lamp.y;
+ }
+ return 1.-(1.-mix(col,vec3(8.,9.,15.)/255.,dim))*trans;
+}
 const float inf=1e18;
 float sat(float a){return clamp(a,0.,1.);}
 float hash3(ivec3 p){
@@ -232,10 +261,21 @@ vec3 atmosphere(vec3 dir){
    else if(max(abs(uv.x-.5),abs(uv.y-.5))<.135)rgb+=vec3(210,210,206)*(1.-rain)*disc.w;
   }
  }
- if(cloudStyle==0||climate.y<=0.||climate.x<=0.||abs(dir.y)<.00001)return rgb;
+ return rgb;
+}
+vec3 cloudLayer(vec3 dir,vec3 rgb,float limit){
+ if(cloudStyle==0||climate.y<=0.||climate.x<=0.||horizon.w>0.)return rgb;
+ vec2 slab=cloudBank.xy-skyOffset.y;
+ if(max(0.,dir.y*limit)<slab.x||min(0.,dir.y*limit)>slab.y)return rgb;
+ float d=length(dir),rain=climate.w,dp=dot(dir,sun)/d;
  float radius=cloudStyle==3?max(1210.,132.*cloudBank.z):65.*cloudBank.z;
- float t=max(0.,((dir.y>0.?cloudBank.x:cloudBank.y)-skyOffset.y)/dir.y);
- float end=min(radius/d,((dir.y>0.?cloudBank.y:cloudBank.x)-skyOffset.y)/dir.y);
+ float t=0.,end=min(limit,radius/d);
+ if(abs(dir.y)<1e-7){
+  if(slab.x>0.||slab.y<0.)return rgb;
+ }else{
+  t=max(0.,(dir.y>0.?slab.x:slab.y)/dir.y);
+  end=min(end,(dir.y>0.?slab.y:slab.x)/dir.y);
+ }
  if(t>=end)return rgb;
  if(cloudStyle==3)return cloudVolume(dir,d,t,end,radius,dp,rgb);
  if(cloudStyle==2){
@@ -252,11 +292,16 @@ vec3 atmosphere(vec3 dir){
   }
  }else{
   ivec2 p=ivec2(floor((skyOffset.xz+dir.xz*t)/cloudBank.z)),s=ivec2(sign(dir.xz));
-  vec2 change=((vec2(p+max(s,ivec2(0)))*cloudBank.z)-skyOffset.xz)/dir.xz,delta=abs(cloudBank.z/dir.xz);
+  vec2 delta=cloudBank.z/max(vec2(1e-7),abs(dir.xz));
+  vec2 change=abs((vec2(p+max(s,ivec2(0)))*cloudBank.z)-skyOffset.xz)*delta/cloudBank.z;
+  change=mix(change,vec2(1e20),lessThan(abs(dir.xz),vec2(1e-7)));
   float face=dir.y>0.?.86:1.;
   for(int j=0;j<80&&t<end;j++){
    if(occupied(p)){
-    float m=climate.y*sat((radius-d*t)/(radius*.38));
+    float span=cloudBank.y-cloudBank.x;
+    float edge=span<.1?1.:sat((end-t)*d*2.);
+    float m=climate.y*edge*sat((radius-d*t)/(radius*.38));
+    if(t==0.)face=.86+.14*sat(-slab.x/span);
     vec3 cloud=(vec3(210,210,211)+air*vec3(.19,.19,.18))*face*(1.-rain*.44);
     return mix(rgb,cloud*(night?vec3(.33,.4,.54):vec3(1.)),m);
    }
@@ -502,13 +547,16 @@ void main(){
  vec3 rgb;
  if(id!=0)rgb=lightBlock(q,id,axis,stepDir,eye+t*dir-vec3(q),tex,t,plant);
  else{t=0.;rgb=atmosphere(dir);}
+ rgb=cloudLayer(dir,rgb,id!=0?t:1e20);
  if(visibility<1.)rgb=glass+rgb*visibility;
  if(rainTile>=0)rgb=mix(rgb,snow?vec3(255.):vec3(168,203,255),drops(dir,t));
  if(glow.w>0.&&!vanilla){
   vec2 v=(pos-hotspot)/glow.w;
   rgb+=exp(-dot(v,v))*glow.rgb;
  }
- colour=vec4(rgb*(grading.x/255.),1.);
+ vec3 outRGB=rgb*(grading.x/255.);
+ if(spotsCount>0)outRGB=stageFloor(clamp(outRGB,0.,1.),pos);
+ colour=vec4(outRGB,1.);
 }
 `;
 })();

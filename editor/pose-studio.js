@@ -32,8 +32,8 @@ function studio(){
   lighting=C.localStageLight(C.stageLamp(C.lightFor(A.s.light,target),view.cam),view,target.id);
  }
  ui.lighting=lighting;
- const groups=[...new Set(C.poses.map(p=>p.group))];
- const options=groups.map(k=>' <optgroup label="'+esc(k)+'">'+C.poses.filter(p=>p.group===k).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')+'</optgroup>').join('');
+ const groups=Object.values(C.poseKinds);
+ const options=groups.map(k=>' <optgroup label="'+esc(k)+'">'+C.poseCatalog.filter(p=>p.group===k).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')+'</optgroup>').join('');
  const jointNames=Object.entries(C.joints);
  const parts=jointNames.map(([key,name])=>`<button data-joint="${key}">${name}</button>`).join('');
  const sliders=['前后','扭转','侧倾'].map((label,i)=>`<div class="rig-axis" data-axis="${i}">
@@ -54,12 +54,18 @@ function studio(){
   </section>
   <aside class="atelier-inspector scroll">
    <label class="atelier-label">起始动作<select id="rig-presets"><option value="">当前动作</option>${options}<optgroup id="rig-personal" label="我的动作" hidden></optgroup></select></label>
+   <div class="atelier-actions">${tool('browse','浏览动作库','maximize')}${army?'':tool('motion','原版动作定格','play')}</div>
    <div class="atelier-section">
     <div class="atelier-sub"><b>选择关节</b><span class="fill"></span><small id="rig-bone"></small></div>
     <div class="rig-parts">${parts}</div>
     <div class="bar rig-mode">${tool('rotate','旋转关节')}${tool('translate','自由移动','move')}</div>
     <div class="atelier-hint" id="rig-mode-hint"></div>
-    <div class="rig-sliders">${sliders}</div>
+    <div class="rig-sliders">${sliders}
+     <div class="rig-flex" id="rig-flex" hidden>
+      <label for="rig-flex-number"><b>∠</b><span id="rig-flex-name"></span></label>
+      <input type="range" min="0" max="${C.flexLimit}" step="1" id="rig-flex-range" aria-labelledby="rig-flex-name">
+      <input type="number" min="0" max="${C.flexLimit}" step="0.1" id="rig-flex-number"></div>
+    </div>
     <div class="atelier-actions">${tool('reset-joint','还原关节')}${tool('straight','角度归零')}</div>
    </div>
    <div class="atelier-section">
@@ -80,7 +86,7 @@ function studio(){
  const error=err=>{msg.textContent=err.message||'无法绘制人物，请尝试还原动作';msg.className='error'};
  const surface=C.poseViewport.create(canvas,ui,source,onViewport,error);
  let previousPreset='';
- const record=()=>({draft:structuredClone(draft),swapped,preset:field.value});
+ const record=()=>({draft:structuredClone(draft),swapped,preset:field.value,view:{...ui.view},adopt:$('rig-adopt')?.checked});
  const begin=()=>{pending??=record()};
  function finish(cancel=false){
   const item=pending;pending=null;if(!item)return;
@@ -90,6 +96,7 @@ function studio(){
   }
  }
  function restore(r){
+  if(r.restoreView){ui.view={...r.view};if($('rig-adopt'))$('rig-adopt').checked=r.adopt}
   draft=r.draft;swapped=r.swapped;field.value=previousPreset=r.preset;surface.render();sync();
  }
  function edit(fn){
@@ -107,6 +114,15 @@ function studio(){
   action('straight').textContent=off?'全部归位':'角度归零';
   $('rig-mode-hint').textContent=off?'拖动肢体可脱离关节。拖彩色箭头沿单轴移动，空心圆标记原位。':'拖动白点摆姿势，拖彩环微调角度。';
   const lim=off?C.moveLimit:180;
+  const bend=C.flexJoints[ui.joint];
+  $('rig-flex').hidden=off||!bend;
+  if(!off&&bend){
+   $('rig-mode-hint').textContent='拖白点摆姿势，左右拖橙点弯曲关节。';
+   $('rig-flex-name').textContent=bend;
+   const value=C.flexOf(draft)[ui.joint]||0;
+   for(const input of [$('rig-flex-number'),$('rig-flex-range')])if(input!==except)input.value=value;
+   $('rig-flex-range').style.setProperty('--pct',100*value/C.flexLimit+'%');
+  }
   $('rig-bone').textContent=C.joints[ui.joint];
   $('rig-readout').textContent=C.joints[ui.joint]+' · '+'XYZ'[ui.axis]+'  '+ +current[ui.axis].toFixed(2)+(off?' 像素':'°');
   for(let i=0;i<3;i++){
@@ -143,6 +159,7 @@ function studio(){
   if(kind==='view'){view();return}
   if(kind==='start')begin();
   if(kind==='angle')setAxis(ui.axis,data);
+  if(kind==='bend')C.setFlex(draft,ui.joint,data);
   if(kind==='offset')C.setJointOffset(draft,ui.joint,data);
   if(kind==='limb')draft.angles[ui.joint]=data.slice();
   if(kind==='end'||kind==='cancel')finish(kind==='cancel');
@@ -175,10 +192,19 @@ function studio(){
  // Equipment changes belong only to this player. Saved and shared poses
  // still contain just the pose and its grip parameters.
  function commitSwap(){
-  if(!swapped)return;
+  if(army)return;
+  if(draft.clipFrame)target.dying=false;
+  if(draft.motionFrame){
+   target.motionFrame={...draft.motionFrame};
+   target.dying=false;
+  }
+  if(draft.elytra!==initial.elytra||draft.wingSpread!==initial.wingSpread){
+   target.elytra=draft.elytra;target.wingSpread=draft.wingSpread;
+  }
+  if(!swapped&&!draft.motionFrame&&draft.right===initial.right&&draft.left===initial.left&&JSON.stringify(draft.hands)===JSON.stringify(initial.hands))return;
   target.left=draft.left;target.right=draft.right;
   target.hands=structuredClone(draft.hands);
-  A.followSwappedHand(target);
+  if(swapped)A.followSwappedHand(target);
  }
  function apply(){
   if(surface.active())return;
@@ -201,6 +227,24 @@ function studio(){
  }
  function command(key){
   if(surface.active())return;
+  if(key==='browse'){
+   finish();
+   A.openPoseBrowser({actor:draft,army,view:{...ui.view},commit:(next,match)=>edit(()=>{
+    pending.restoreView=true;A.acceptPoseDraft(draft,next);
+    previousPreset=field.value=next.pose;
+    if(match){ui.view=camera(next);if($('rig-adopt'))$('rig-adopt').checked=true}
+    ui.gear=$('rig-gear').checked=true;view();
+   })});
+   return;
+  }
+  if(key==='motion'&&!army){
+   finish();
+   A.openMotion({actor:draft,view:{...ui.view},commit:next=>edit(()=>{
+    A.acceptPoseDraft(draft,next);previousPreset=field.value='';
+    ui.gear=$('rig-gear').checked=true;
+   })});
+   return;
+  }
   if(key==='translate'||key==='rotate'){
    ui.move=key==='translate';ui.guides=true;$('rig-guides').checked=true;
    surface.draw();sync();canvas.focus({preventScroll:true});return;
@@ -210,7 +254,7 @@ function studio(){
    // Ctrl+Z never skips past it into the preceding pose.
    finish();
    const [from,to]=key==='undo'?[undo,redo]:[redo,undo];
-   if(from.length){to.push(record());restore(from.pop())}else sync();
+   if(from.length){const item=from.pop();to.push({...record(),restoreView:item.restoreView});restore(item)}else sync();
    return;
   }
   if(key==='save'||key==='share'){save(key==='share');return}
@@ -221,10 +265,15 @@ function studio(){
   }
   edit(()=>{
    if(key==='reset-joint'){
-    if(ui.move)C.setJointOffset(draft,ui.joint,[0,0,0]);else delete draft.angles[ui.joint];
+    if(ui.move)C.setJointOffset(draft,ui.joint,[0,0,0]);
+    else{
+     delete draft.angles[ui.joint];
+     C.setFlex(draft,ui.joint,C.poseById[draft.pose]?.flex?.[ui.joint]||0);
+    }
    }
    if(key==='straight'){
-    if(ui.move)draft.offsets={};else draft.angles[ui.joint]=[0,0,0];
+    if(ui.move)draft.offsets={};
+    else{draft.angles[ui.joint]=[0,0,0];C.setFlex(draft,ui.joint,0)}
    }
    if(key==='swap'&&!army){
     C.swapHands(draft);swapped=!swapped;
@@ -244,7 +293,7 @@ function studio(){
   else if(key.startsWith('saved-')){
    const item=saved.find(v=>v.id===key.slice(6));if(item)C.applyPose(draft,item.data,{camera:true});
   }else{
-   draft.keepView=false;draft.facing='fixed';C.changePose(draft,key,true);
+   draft.keepView=false;draft.facing='fixed';C.pickPose(draft,key,true);
   }
   ui.view=camera(draft);finish();surface.render();sync();
  });
@@ -258,6 +307,13 @@ function studio(){
   const end=()=>{if(pending){finish();surface.render()}sync()};
   el.addEventListener('change',end);el.addEventListener('blur',end);
  }
+ for(const el of [$('rig-flex-number'),$('rig-flex-range')]){
+  el.oninput=()=>{
+   if(el.value===''||!Number.isFinite(+el.value))return;
+   begin();C.setFlex(draft,ui.joint,+el.value);sync(el);surface.render(true);
+  };
+  el.onchange=el.onblur=()=>{if(pending){finish();surface.render()}sync()};
+ }
  for(const key of ['guides','floor','gear','skeleton'])$('rig-'+key).onchange=e=>{
   ui[key]=e.target.checked;if(key==='gear')surface.render();else surface.draw();
  };
@@ -268,7 +324,7 @@ function studio(){
  });
  $('rig-apply').onclick=apply;
  A.draftKeys(controller.signal,e=>{
-  if(surface.active())return;
+  if(surface.active()||document.getElementById('motion-picker')||document.getElementById('pose-browser'))return;
   const historyKey=A.historyCommand(e);
   if(historyKey){e.preventDefault();e.stopPropagation();command(historyKey);return}
   if(e.target.matches('input,select,textarea'))return;

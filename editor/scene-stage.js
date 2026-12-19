@@ -10,6 +10,7 @@ const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
  if(view?.build!=null&&!C.buildField.valid(view.build))return false;
+ if(!C.validLensFX(view?.lensFX))return false;
  if(view?.objects!=null&&!C.validSceneObjects(view.objects)||view?.working||view?.solo||view?.outputID!=null)return false;
  if(view?.embers!=null&&(!Array.isArray(view.embers)||view.embers.length>8||!view.embers.every(row=>
    Array.isArray(row)&&row.length===4&&row.every((n,i)=>i===3?ranges(n,0,2):ranges(n,-6e7,6e7)))))return false;

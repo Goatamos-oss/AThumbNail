@@ -120,6 +120,9 @@ uniform highp sampler3D irradiance;
 in float opacity;
 uniform highp sampler2D actors;
 uniform vec3 air,dir,tint,fill,blockTint;
+uniform int spotsCount;
+uniform vec2 stagePixel;
+uniform vec4 spotOrigin[8],spotAxes[8],spotTint[8],spotShape[8];
 uniform vec4 power,world,camera;
 uniform vec3 fogRange;
 uniform vec2 extra;
@@ -185,6 +188,27 @@ void main(){
  }
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
  if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
+ if(spotsCount>0&&kind!=2.&&groundLight.y<0.){
+  float strongest=0.;
+  vec3 key=rgb;
+  for(int i=0;i<8;i++){
+   if(i>=spotsCount)break;
+   vec4 o=spotOrigin[i],axes=spotAxes[i],shape=spotShape[i];
+   vec2 dp=gl_FragCoord.xy*stagePixel-o.xy;
+   float x=dot(dp,axes.xy),y=dot(dp,axes.zw);
+   float r=max(.16,1.+y/o.w*1.84*shape.y)*o.z;
+   float amount=smoothstep(0.,.14+.75*shape.z,1.13-abs(x+y*shape.x)/r)*smoothstep(-.2,0.,-y/o.z)*
+    smoothstep(0.,160.,o.w+y)*spotTint[i].a;
+   if(amount<=strongest)continue;
+   strongest=amount;
+   vec3 top=normalize(vec3(vec2(1.,-1.)*(shape.x*axes.xy-axes.zw),-.24));
+   float d=max(dot(n,top),0.),rim=pow(max(0.,1.-abs(n.z)),1.25);
+   vec3 tone=spotTint[i].rgb;
+   key=src.rgb*(.39*base*mix(tone,vec3(1.),.85)+.96*d*mix(tone,vec3(1.),.43))+
+    tone*((.12+.24*d)*rim+.12*max(0.,n.y));
+  }
+  rgb=mix(rgb,key,strongest);
+ }
  // Roll off added light as a surface approaches white; saved block
  // light already contributes to the diffuse term.
  vec3 ember=(rgb*vec3(.54,.21,.05)+vec3(.307,.091,.019))*max(vec3(0.),1.-rgb)*fogRange.z*(1.-.45*warm);
@@ -489,6 +513,14 @@ void main(){
   gl.depthFunc(gl.LEQUAL);
   mesh.bind();
   const {set,flag}=mesh,{lamp,match,shadow}=a;
+  flag('spotsCount',a.spots?.length||0);
+  if(a.spots?.length){
+   set('stagePixel',1280/width,720/height);
+   a.spots.forEach(({origin,axes,tint,shape,strength},i)=>{
+    set('spotOrigin['+i+']',...origin);set('spotAxes['+i+']',...axes);
+    set('spotShape['+i+']',...shape);set('spotTint['+i+']',tint[0],tint[1],tint[2],tint[3]*strength[2]);
+   });
+  }
   const rad=Math.PI/180,bank=(cam.bank||0)*rad,yaw=cam.yaw*rad,pitch=cam.pitch*rad;
   const colour=rgb=>rgb.map(x=>x/255);
   const lens=[...(cam.shift||[640,360]),cam.f||775,cam.java?-1:1],roll=[Math.cos(bank),Math.sin(bank)];

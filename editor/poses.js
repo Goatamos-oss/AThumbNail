@@ -52,6 +52,19 @@ C.moveLimit=24;
 C.validOffsets=values=>values===undefined||!!values&&typeof values==='object'&&!Array.isArray(values)&&
  Object.entries(values).every(([id,v])=>Object.hasOwn(C.joints,id)&&Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=C.moveLimit));
 C.jointOffset=(a,key)=>a.offsets?.[key]||[0,0,0];
+// Positive input always means flexion. The model's X axis points the
+// other way at an elbow than at a knee. Old rigid poses have no flex map.
+C.flexJoints={ra:'右肘',la:'左肘',rl:'右膝',ll:'左膝'};
+C.flexLimit=120;
+C.validFlex=values=>values===undefined||!!values&&typeof values==='object'&&!Array.isArray(values)&&
+ Object.entries(values).every(([k,n])=>Object.hasOwn(C.flexJoints,k)&&Number.isFinite(n)&&n>=0&&n<=C.flexLimit);
+C.flexOf=a=>a.flex??C.poseById[a.pose]?.flex??{};
+C.jointBend=(a,k)=>(C.flexOf(a)[k]||0)*(k.endsWith('a')?-1:1);
+C.setFlex=(a,k,value)=>{
+ if(!Object.hasOwn(C.flexJoints,k)||!Number.isFinite(value))return;
+ a.flex={...C.flexOf(a)};
+ if(value>0)a.flex[k]=C.clamp(value,0,C.flexLimit);else delete a.flex[k];
+};
 C.setJointOffset=(a,key,v)=>{
  if(!Object.hasOwn(C.joints,key))return;
  const values=v.map(n=>Math.round(C.clamp(n,-C.moveLimit,C.moveLimit)*100)/100);
@@ -114,12 +127,27 @@ C.mirrorActor=a=>{
 C.plantFeet=a=>{
  if(C.poseById[a.pose]?.recumbent)C.changePose(a,'calm',true);
  if(a.offsets){delete a.offsets.rl;delete a.offsets.ll}
+ if(a.flex){delete a.flex.rl;delete a.flex.ll}
  a.angles.rl=[0,0,0];a.angles.ll=[0,0,0];
  a.angles.body=[0,C.actorAngles(a).body[1],0];a.roll=0;
 };
-C.changePose=(actor,id,angle=false)=>{
- const p=C.poseById[id];if(!p)return;
- actor.pose=p.id;actor.angles={};actor.offsets=structuredClone(p.offsets||{});
+C.setPoseBones=(actor,p)=>{
+ delete actor.motionFrame;
+ delete actor.clipFrame;
+ if(p.clip)return C.clips.bake(actor,p);
+ actor.pose=p.id;actor.angles={};
+ actor.offsets=structuredClone(p.offsets||{});
+ if(p.flex)actor.flex={...p.flex};else delete actor.flex;
+};
+C.pickPose=(actor,id,angle=true,settings)=>C.changePose(actor,id,angle,true,settings);
+C.changePose=(actor,id,angle=false,fromLibrary=false,clipSettings)=>{
+ const p=(fromLibrary?C.poseChoices:C.poseById)[id];if(!p)return;
+ C.applyPreset(actor,p,angle,clipSettings);
+};
+C.applyPreset=(actor,p,angle=false,clipSettings)=>{
+ const id=p.id;
+ if(p.clip)C.clips.bake(actor,p,clipSettings);
+ else C.setPoseBones(actor,p);
  if(angle&&!actor.keepView){
   const sign=actor.mirror?-1:1;
   actor.yaw=C.turn(sign*p.yaw);actor.roll=sign*(p.shot?.roll||0);
@@ -133,6 +161,7 @@ C.changePose=(actor,id,angle=false)=>{
 // always authoritative. Removing the item restores the original pose.
 C.actorAngles=a=>{
  const joints={...C.poseById[a.pose].angles,...a.angles};
+ if(a.clipFrame||a.motionFrame)return joints;
  for(const side of ['left','right']){
   const sign=side==='left'?1:-1,key=sign>0?'la':'ra';
   if(!a.hands?.[side]?.brace||a[side]!=='item/shield'||a.angles?.[key])continue;

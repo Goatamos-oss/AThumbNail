@@ -113,7 +113,7 @@ C.setupTeamStudio=(d,api)=>{
   palette();
   const t=current(),count=t.points.length,all=d.draft.actors;
   const roles=Object.fromEntries(all.filter(a=>d.stands.some(q=>q.id===a.id&&q.dim===dim())).map(a=>[a.id,a.name]));
-  const poses=Object.fromEntries(C.poses.map(p=>[p.id,p.name]));
+  const poses=C.poseOptions();
   const pool=Object.fromEntries(C.skinStyles.map(p=>[p.id,p.name]));
   const gear=Object.fromEntries([...new Set(['none',t.item,t.left,...C.defaultItems.map(s=>'item/'+s)])].map(k=>[k,k==='none'?'空手':C.resourceName(k)]));
   const looks=saved(),disabled=t.locked||!t.visible||t.dim!==dim();
@@ -264,6 +264,7 @@ C.setupTeamStudio=(d,api)=>{
    t.skins=s;
   }else if(k==='name')t.name=v.replace(/[<>]/g,'').trim().slice(0,30)||t.name;
   else if(k==='carry'||Object.hasOwn(t,k))t[k]=v;
+  if(k==='pose')t.catalogPose=true;
   if(k==='armor'&&v==='none')t.armorOnly=false;
   if(k==='follow'){
    if(v==='team'){

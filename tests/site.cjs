@@ -81,13 +81,16 @@ async function preview(page){
  assert.match(await announce.innerText(),/更新公告/);
  assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
  assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
- if(version==='0.6.13'){
-  assert.match(await announce.innerText(),/中英双语/);assert.match(await announce.innerText(),/Ctrl\+K/);
+ if(version==='0.6.13'||version==='0.6.14'){
+  const actions=version==='0.6.14',hidden=actions?/方块云/:/累计用户人数/;
+  assert.match(await announce.innerText(),actions?/18 种原版行为/:/中英双语/);
+  assert.match(await announce.innerText(),actions?/71 个社区动作/:/Ctrl\+K/);
+  if(actions)assert.match(await page.locator('#release-0-6-13').textContent(),/中英双语/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),3);
-  assert.doesNotMatch(await announce.innerText(),/累计用户人数/);
+  assert.doesNotMatch(await announce.innerText(),hidden);
   await fine.locator('summary').click();
-  assert.match(await fine.innerText(),/累计用户人数/);
+  assert.match(await fine.innerText(),hidden);
   assert.match(await fine.innerText(),/网页版/);
   await page.locator('#lang').click();assert.match(await fine.innerText(),/web editor/);
   await page.locator('#lang').click();

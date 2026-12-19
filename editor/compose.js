@@ -393,7 +393,7 @@ function drawEffect(g,pos,k,duel){
  try{C.renderLayer(g,pos,pos.x,pos.y,k)}finally{if(side)g.restore()}
 }
 function effects(g,layers,behind,k,anchors,duel){
- for(const layer of layers)if(layer.visible&&!layer.occlusion&&layer.behind===behind){
+ for(const layer of layers)if(layer.visible&&!layer.occlusion&&layer.behind===behind&&!C.isSpot(layer)){
   const pos=C.resolvedFx(layer,anchors);
   if(pos)drawEffect(g,pos,k,duel);
  }
@@ -578,8 +578,9 @@ function stackOrder(jobs,overlays=[]){
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
- const jobs=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
-  .sort(C.actorDrawOrder).map(a=>{
+ const castActors=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
+ const spots=C.spots(state,castActors);
+ const jobs=castActors.sort(C.actorDrawOrder).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
   // blurring the source texture. Keep full-size frames and drag previews
@@ -592,6 +593,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
    lamp=C.stageLamp(lamp,v.cam);
    lamp=C.localStageLight(lamp,v,a.id);
   }
+  if(spots.length)lamp=C.spotLamp(lamp,a,spots);
   if(titleParts&&!a.stageLabel)lamp={...lamp,titleParts:true};
   const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
@@ -615,6 +617,7 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)
 function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=C.lookLight(state),light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
+ const lens=!solo&&!b.inMotion&&C.lensActive(state.lensFX)?state.lensFX:null;
  const sorted=jobs.map(job=>job.a);
  const underPlatform=a=>!a.sceneLens&&a.layer2d==='under';
  const lastUnder=sorted.findLast(underPlatform);
@@ -682,6 +685,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    C.drawDuel(g,state.duel,k,!!bg);
    if(gradeDuel)gradeBackground(g,b);
   }
+  if(lens?.scope==='background')C.lensPass(g,lens,interactive);
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
   for(const d of labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
@@ -706,7 +710,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    fade.addColorStop(0,'#01030a');fade.addColorStop(.55,'#01030a44');fade.addColorStop(1,'#01030a00');
    g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
-  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind&&!fx.occlusion)marks(fx);
+  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind&&!fx.occlusion&&!C.isSpot(fx))marks(fx);
   effects(g,state.fx,true,k,earlyMarks,state.duel);
   for(const d of labels)if(d.visible){
    if(d.id==='platform'){
@@ -735,6 +739,24 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   }
  }
  if(teams)C.drawWorldTeams(g,b,l,k,occupied,interactive,sharedPixels);
+ if(!solo&&state.fx.some(C.isSpot)){
+  const spots=C.spots(state,sorted);
+  if(spots.length){
+   // Share one curtain between lamps. Two players can each have a pool
+   // of light without an extra dark matte covering the first player.
+   const split=state.duel?.enabled;
+   const dim=lane=>Math.max(0,...spots.filter(f=>!split||!f.lane||f.lane===lane).map(C.spotDark));
+   const base=dim('');
+   C.dimStage(g,base);
+   if(split&&base<1)for(const lane of new Set(spots.map(f=>f.lane).filter(Boolean))){
+    g.save();C.clipLane(g,state.duel,lane);C.dimStage(g,(dim(lane)-base)/(1-base));g.restore();
+   }
+   for(const spot of spots){
+    g.save();if(split&&spot.lane)C.clipLane(g,state.duel,spot.lane);
+    C.paintSpot(g,spot,false);g.restore();
+   }
+  }
+ }
  let lineDrawn=false;
  if(teams&&depth)depth.teams(occupied);
  for(const job of schedule){
@@ -787,7 +809,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
     }
     const subject=kept?{...a,x:a.x-kept*s,y:a.y+kept*c}:a;
     if(!support&&b.view&&l.shadowMode!=='none')C.clipStageShadow(g,b,subject,receivers,interactive);
-    ground(g,subject,sprite,l,k,support?null:plate,edge);
+    const top=job.light.spotPower||0;
+    ground(g,subject,sprite,top?{...l,shadowDepth:(l.shadowDepth??28)*(1-.62*top),
+     shadowSoft:(l.shadowSoft??5)+top*3,shadow:l.shadow*(1-.38*top)}:l,k,support?null:plate,edge);
     g.restore();
    }
    g.save();if(a.stageLabel)g.globalAlpha*=a.stageAlpha*.01;C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
@@ -860,12 +884,14 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    }else if(l.saturation!==100||l.contrast!==100||l.bloom||l.lookGrade)C.gradeCover(g,width,h,l,interactive);
   if(state.light.referenceGrade)C.gradeReference?.(g,width,h,state);
   if(state.look?.kind==='cube'&&state.look.amount)C.lookupCube(g,width,h,state.look);
+  if(lens?.scope==='scene')C.lensPass(g,lens,interactive);
   g.save();g.scale(k,k);
   for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
    const layer=C.resolvedLabel(d,C.isParticle(d)?marks(d):anchors);if(!layer)continue;
    paintLabel(layer);
   }
   g.restore();
+  if(lens?.scope==='frame')C.lensPass(g,lens,interactive);
  }
  if(depth&&track)for(const box of boxes)if(box.plane)box.depthAt=depth.at;
  return {boxes,anchors,depthAt:depth?.at};

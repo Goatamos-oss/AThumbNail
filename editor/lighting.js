@@ -37,7 +37,7 @@ function depthFace(q,proj,zbuf,w,h){
   const py=j+.5-y,px=loX+.5-x;
   let s=px*ds-py*ex/det,r=px*dt+py*dx/det;
   for(let i=loX,k=j*w+i;i<hiX;i++,k++,s+=ds,r+=dt){
-   if(s<0||s>=1||r<0||r>=1)continue;
+   if(s<0||s>=1||r<0||r>=1||q.triangle&&s+r>1.00001)continue;
    const depth=z+s*(z1-z)+r*(z2-z);
    if(depth<=zbuf[k])continue;
    if(!q.base&&t.p[(Math.floor((v+(q.side?s:r)*b)*m)*t.width+Math.floor((u+s*a)*m))*4+3]<104)continue;
@@ -93,6 +93,10 @@ function lightSurface(q,light,actor){
  const fresnel=Math.pow(1-n[2],3);
  const bright=light.intensity*light.specular*(q.metal?92:q.prop?22:9)*spec;
  const highlight=tint.map((t,i)=>t/255*bright+(q.metal?fill[i]*fresnel*light.specular*.18:0));
+ if(light.spotRim&&!q.luminous){
+  const gain=(.12+.24*clamp(ld))*Math.pow(1-Math.abs(n[2]),1.25)+.12*clamp(n[1]);
+  for(let i=0;i<3;i++)highlight[i]+=light.spotRim[i]*gain;
+ }
  // In the End and Nether a dark nonmetal surface otherwise disappears
  // even when it faces a bright sky. Add a broad, grazing-angle reflection
  // in world space. It remains on the visible face, behind normal occluders.
@@ -229,7 +233,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     const inv=1/(1+ss*(du-1)+tt*(dv-1));
     s=ss*du*inv;t=tt*dv*inv;
    }
-   if(s<-.00001||s>1.00001||t<-.00001||t>1.00001)continue;
+   if(s<-.00001||s>1.00001||t<-.00001||t>1.00001||q.triangle&&s+t>1.00001)continue;
    const z=z0+s*axz+t*bxz;
    if(z<=zBuf[k]&&!q.mote)continue;
    const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(q.side?s:t,.000001,.999999);

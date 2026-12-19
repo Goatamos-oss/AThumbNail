@@ -202,7 +202,9 @@ C.formation=(v,target=null)=>{
 };
 C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
  const a=C.blankActor('unit','队员',skin);
- Object.assign(a,{pose:v.pose,angles:v.angles||{},offsets:v.offsets||{},pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
+ if(v.motionFrame)a.motionFrame=v.motionFrame;
+ if(v.clipFrame)a.clipFrame=v.clipFrame;
+ Object.assign(a,{pose:v.pose,angles:v.angles||{},offsets:v.offsets??C.poseById[v.pose]?.offsets??{},flex:v.flex,pitch,yaw:direction,roll:-(v.lean||0),mirror:v.mirror,unit:true,
   armorOnly:!!v.armorOnly,trim:v.trim||'none',trimColor:v.trimColor||'redstone',glint:v.glint,glintAmount:v.glintAmount,right:v.item,left:v.left,armor:C.armorSet(v.armor),
   shield:v.shield,shieldText:v.shieldText??'MC',shieldPattern:v.shieldPattern,shieldInk:v.shieldInk,visor:v.visor,lowerShade:v.lowerShade,rim:7});
  if(v.shape==='audience'){
@@ -260,7 +262,7 @@ C.guardActor=(v,skin=v.skin,direction=v.direction,pitch=v.pitch)=>{
 // Preserve the current 1280px preview's orientations for pointer drags.
 // Nearest-neighbour cache substitution never affects a final frame.
 function viewStyle(v,l){
- return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.carry,v.shield,v.shieldText,v.shieldPattern,
+ return JSON.stringify([C.pack?.key,l,v.shape,v.lookUp,v.armor,v.secondArmor,v.pose,v.angles,v.offsets,v.flex,v.motionFrame,v.clipFrame,v.mirror,v.trim,v.trimColor,v.secondTrim,v.secondTrimColor,v.item,v.left,v.carry,v.shield,v.shieldText,v.shieldPattern,
   v.armorOnly,v.shieldHorizontal,v.shieldInk,v.shieldTurn,v.shieldGlint,v.shieldBrightness,v.lean,v.glint,v.glintAmount,v.secondGlintAmount,v.visor,v.lowerShade,v.exposure,v.saturation,v.cast>0]);
 }
 function closest(pool,view){

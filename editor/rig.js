@@ -57,7 +57,8 @@ function restRotation(a){
 // Express an authored display rotation in wrist-local coordinates once on
 // equip. Later body or camera rotations never recompute this transform.
 C.wristRotation=(a,side,display,shield=false)=>{
- const j=C.actorAngles(a),arm=fn(...j[side==='left'?'la':'ra']),body=fn(...j.body);
+ const j=C.actorAngles(a),key=side==='left'?'la':'ra',[lift,turnY,swing]=j[key];
+ const arm=fn(lift+C.jointBend(a,key),turnY,swing),body=fn(...j.body);
  const sign=a.mirror?-1:1,turn=fn(0,sign*a.yaw,0),view=fn(a.pitch,0,sign*a.roll);
  const rest=restRotation(a);
  const basis=[[1,0,0],[0,1,0],[0,0,1]].map(v=>view(turn(rest?rest(body(arm(v))):body(arm(v)))));
@@ -109,6 +110,21 @@ function liftedUp(a){
  const local=fn(0,-heading)(fn(-pitch)(up));
  return fn(a.pitch)(fn(0,a.yaw)(local));
 }
+// The distal transform uses the original limb's local coordinates. Attaching
+// the item or the sole to it therefore preserves all existing offsets.
+function hinged(upper,delta,centre){
+ if(!delta)return upper;
+ const rotate=fn(delta);
+ upper.fold={
+  centre,slope:Math.tan(delta*DEG/2),depth:p=>p[2],
+  lower:([x,y,z])=>{
+   const q=rotate([x,y-centre,z]);
+   return upper([q[0],q[1]+centre,q[2]]);
+  }
+ };
+ return upper;
+}
+const distal=bone=>bone.fold?.lower||bone;
 function skeleton(a){
  const angles=C.actorAngles(a),arm=a.slim?3:4;
  const yaw=fn(0,a.yaw%360,0),view=fn(a.pitch,0,a.roll),rest=restRotation(a);
@@ -125,6 +141,9 @@ function skeleton(a){
  const ra=bone(body,'ra',[-4-arm/2,10,0]);
  const la=bone(body,'la',[4+arm/2,10,0]);
  const rl=bone(root,'rl',[-2,0,0]),ll=bone(root,'ll',[2,0,0]);
+ if(!a.mob&&!a.viewHand){
+  for(const [k,f] of Object.entries({ra,la,rl,ll}))hinged(f,C.jointBend(a,k),k.endsWith('a')?-4:-6);
+ }
  return {arm,angles,root,world,view,rest,body,head,ra,la,rl,ll};
 }
 // Control points and Euler rings use the very same parent transforms as
@@ -148,7 +167,8 @@ C.poseRig=(a,measure=false)=>{
   const basis=[[1,0,0],[0,1,0],[0,0,1]].map(vector);
   const shift=vector(C.jointOffset(a,key));
   const anchor=center.map((x,i)=>x-shift[i]);
-  joints[key]={center,tip:bone(tip),ring,basis,anchor};
+  joints[key]={center,tip:distal(bone)(tip),ring,basis,anchor};
+  if(Object.hasOwn(C.flexJoints,key))joints[key].hinge=bone([0,key.endsWith('a')?-4:-6,0]);
  }
  return {joints,root:s.root,world:s.world};
 };
@@ -161,12 +181,15 @@ function geometry(a){
   const width=(hand.armWidth??100)*.01;
   if(!hand.twist&&width===1)return bone;
   const twist=fn(0,hand.twist||0,0);
-  return ([x,y,z])=>bone(twist([x*width,y,z*width]));
+  const shape=([x,y,z])=>twist([x*width,y,z*width]);
+  const f=p=>bone(shape(p));
+  if(bone.fold)f.fold={...bone.fold,lower:p=>bone.fold.lower(shape(p)),depth:p=>shape(p)[2]};
+  return f;
  };
  const rightArm=sleeve(ra,a.hands.right),leftArm=sleeve(la,a.hands.left);
  const faces=[],contacts=[{bottom:0},{bottom:0}];
  const addFace=(f,A,B,D,src,uv,normal,options)=>{
-  const p=f(A),p1=f(B),p2=f(D),p3=p1.map((v,i)=>v+p2[i]-p[i]);
+  const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
   if(options.side||options.cloth){
@@ -189,6 +212,15 @@ function geometry(a){
   // Only leg meshes participate in locating the visible sole. A long prop
   // below the knee must not move the whole character.
   const contact=f===rl?contacts[0]:f===ll?contacts[1]:null;
+  // Miter the two halves on their shared angle bisector. The cut is
+  // different for each atlas layer (skin, sleeve, trim, armor). At extreme
+  // thickness a slight taper keeps the inside from folding through itself.
+  const fold=f.fold;
+  let taper=1;
+  if(fold){
+   const depth=Math.max(Math.abs(fold.depth([X,0,z])),Math.abs(fold.depth([X,0,Z])));
+   taper=Math.min(1,(h/2-.2)/(Math.abs(fold.slope)*depth||1));
+  }
   const face=(name,A,B,D,U,V,W,H,axis)=>{
    if(options.faces&&!options.faces.includes(name))return;
    const uv=options.tiles?(options.tiles[name]||options.tiles.side).slice():options.repeat?[0,0,src.width,src.height]:[U,V,W,H];
@@ -196,7 +228,26 @@ function geometry(a){
    // the *last* texture row. The base, outer layer and helmet agree.
    if(f===head&&name==='bottom'&&!options.repeat&&!options.tiles){uv[1]+=uv[3];uv[3]*=-1}
    if(flip){uv[0]+=uv[2];uv[2]*=-1}
-   addFace(f,A,B,D,src,uv,axis,{name,contact,head:f===head,arm:f===rightArm||f===leftArm,...options});
+   const meta={name,contact,head:f===head,arm:f===rightArm||f===leftArm,...options};
+   if(!fold||axis[1]){
+    addFace(axis[1]<0?distal(f):f,A,B,D,src,uv,axis,meta);
+    return;
+   }
+   const seam=(p,sign)=>[p[0]*taper,fold.centre+sign*fold.slope*fold.depth(p)*taper,p[2]*taper];
+   const [tu,tv,tw,th]=uv,half=th/2;
+   const strip=(bone,a,b,c,d,start)=>{
+    const tile=[tu,start,tw,half];
+    if(taper===1&&a[1]===b[1]&&c[1]===d[1]){
+     addFace(bone,a,b,c,src,tile,axis,meta);return;
+    }
+    // A side panel becomes a trapezoid. Both renderers draw the same
+    // triangle pair, reversing the UVs at the opposite corner.
+    const tri={...meta,triangle:true};
+    addFace(bone,a,b,c,src,tile,axis,tri);
+    addFace(bone,d,c,b,src,[tu+tw,start+half,-tw,-half],axis,tri);
+   };
+   strip(f,A,B,seam(A,-1),seam(B,-1),tv);
+   strip(fold.lower,seam(A,1),seam(B,1),D,[B[0],D[1],B[2]],tv+half);
   };
   face('front',[x,Y,Z],[X,Y,Z],[x,y,Z],u+d,v+d,w,h,[0,0,1]);
   face('back',[X,Y,z],[x,Y,z],[X,y,z],u+d+w+d,v+d,w,h,[0,0,-1]);
@@ -311,6 +362,7 @@ function geometry(a){
  }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
+ if(a.motionFrame)C.motion.bites(a,head,box);
  const headModel=a.headItem&&C.headModel(a.headItem);
  if(headModel){
   const start=faces.length;
@@ -417,11 +469,11 @@ function geometry(a){
     .map(q=>[q.p,q.p1,q.p3,q.p2]):[rl,ll].map(bone=>{
   const pad=a.armor.boots&&a.armor.boots!=='none'?.64:a.outer&&!legacy?.225:0;
   const e=2+pad;
-  return [[-e,-e],[e,-e],[e,e],[-e,e]].map(([x,z])=>bone([x,-12-pad,z]));
+  return [[-e,-e],[e,-e],[e,e],[-e,e]].map(([x,z])=>distal(bone)([x,-12-pad,z]));
  });
  const low=Math.min(...soles.flat().map(v=>v[1]));
  const hands={},axes={};
- for(const [side,arm,sign] of [['right',ra,-1],['left',la,1]]){
+ for(const [side,arm,sign] of [['right',distal(ra),-1],['left',distal(la),1]]){
   const start=faces.length;
   const grip=hands[side]=C.heldModel({a,side,arm,sign,box,addFace,fn,add});
   if(!a.unit&&faces.length>start){
@@ -729,6 +781,19 @@ C.mobShotPoints=pose=>{
  const a={...pose,sceneLens:{forward:1000,horizontal:0,vertical:0,unit:1}};
  const mesh=geometry(a),{origin}=camera(a,mesh).scene;
  return mesh.all.map(v=>v.map((q,i)=>q-origin[i]));
+};
+// Measure projected geometry, including long tools and wings. No pixel
+// buffers are allocated and sampling a clip doesn't fill the sprite cache.
+C.poseBounds=actors=>{
+ let x=Infinity,y=x,X=-x,Y=-y;
+ for(const a of actors){
+  const mesh=geometry(a),lens=camera(a,mesh);
+  for(const point of mesh.all){
+   const [u,v]=lens.project(point);
+   x=Math.min(x,u);X=Math.max(X,u);y=Math.min(y,v);Y=Math.max(Y,v);
+  }
+ }
+ return {center:[(x+X)*.5,(y+Y)*.5],width:Math.max(X-x,17),height:Math.max(Y-y,23)};
 };
 C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,remember=!lane)=>{
  // Nominal height is fixed at 32 model units so pose edits keep the feet planted.

@@ -74,7 +74,8 @@ function standState(d,pic,cam,light,personLight,live){
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
  const shown=new Set(d.stands.map(p=>p.id));
  const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...C.sampleActor(d,a)}));
- const s={background:b,look:d.draft.look,actors:placed(d.draft.actors),army:{show:false},light:l,fx:[],labels:placed(d.draft.labels)};
+ const s={background:b,look:d.draft.look,lensFX:d.lensFX,actors:placed(d.draft.actors),army:{show:false},light:l,
+  fx:(d.draft.fx||[]).filter(f=>C.isSpot(f)&&f.visible),labels:placed(d.draft.labels)};
  C.applyStands(s);
  return s;
 }
@@ -131,7 +132,7 @@ C.stageCast=d=>{
  return {prime,close(){closed=true;stripes.close();for(const lane of pool)lane.close();pool.length=0}};
 };
 C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null,destination=null)=>{
- if(!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
+ if(!d.draft.fx?.some(f=>C.isSpot(f)&&f.visible)&&!C.lensActive(d.lensFX)&&!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&!d.stands.length&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
  const s=standState(d,pic,cam,light,personLight,live);
  // Transient frames can reuse a compositor surface. PNG and project
  // captures own their canvas and never alias the next moving frame.
@@ -591,6 +592,7 @@ C.setupStaging=(d,restore,opts)=>{
   d.newIDs=d.newIDs.filter(k=>!pending.has(k));
   d.draft.actors=d.draft.actors.filter(a=>!pending.has(a.id));
   d.draft.labels=d.draft.labels.filter(a=>!pending.has(a.uid));
+  d.draft.fx=d.draft.fx.filter(f=>!C.isSpot(f)||!pending.has(f.bind));
   changeSelection(d.stands.at(-1)?.id||'');
   draw();d.history?.flush();
   status(pending.size===keys.size?'已移除 '+keys.size+' 项 · Ctrl+Z 撤销':'已取消站位，原有图层保留在 2D 画布');
@@ -1046,7 +1048,7 @@ C.setupStaging=(d,restore,opts)=>{
   const k=e.target.dataset.setting,v=e.target.value,a=subject();if(!k||!a||!canEdit())return;
   d.history.flush();
   if(C.isParticle(a)&&k.startsWith('particle'))C.particleEdit(a,k,k==='particleTile'?+v:v);
-  else if(k==='pose')C.changePose(a,v);
+  else if(k==='pose'){C.pickPose(a,v,false);A.seenPose(v)}
   else if(k==='skin')return A.run('pick-skin',v);
   else if(['hurt','hurtArmor','mobCast','dying','deathRed','deathArmor'].includes(k))a[k]=v==='yes';
   else a[k]=v;
@@ -1121,8 +1123,9 @@ C.setupStaging=(d,restore,opts)=>{
     ${objectBar(a,p,options)}
     <div id="stand-point"></div>
     ${outfit(a)}
-    ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.poses),a.pose)+
-     '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>':''}
+    ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.quickPoses(a.pose)),a.pose)+
+     '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>'+
+     '<div class="line stage-actions">'+A.btn('pose-browser','浏览动作库','maximize')+A.btn('motion-picker','原版动作定格','play','','mf-open')+'</div>':''}
     ${particle?styling(a,maker):''}
     ${a&&!mob?wardrobe(a):''}
     ${p&&character?framing():''}

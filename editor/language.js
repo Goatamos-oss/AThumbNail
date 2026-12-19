@@ -6,6 +6,7 @@ const C=window.CoverStudio,root=document.documentElement;
 const picker=document.getElementById('editor-language'),remember=document.getElementById('remember-editor-language');
 const key='athumbnail.editor.language',han=/[\u3400-\u9fff]/;
 const terms=new Map(Object.entries(C.englishLabels));
+for(const pose of C.poseCatalog)if(pose.en)terms.set(pose.name,pose.en);
 const cache=new Map();
 const human=id=>id.split('/').at(-1).replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
 function item(label,id){

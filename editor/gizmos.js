@@ -37,7 +37,7 @@ function selection(){
  if(A.right==='look'){
   const f=A.fxActive&&A.s.fx.find(f=>f.visible&&f.uid===A.fx);
   const pos=f&&C.resolvedFx(f,A.frame?.anchors);
-  if(pos)return {target:f,box:{x:pos.x,y:pos.y,w:f.width,h:f.width/C.fxById[f.id].ratio,angle:pos.angle,kind:'fx',uid:f.uid}};
+  if(pos)return {target:f,box:C.fxBox(pos)};
   return null;
  }
  const box=A.frame.boxes.find(b=>b.uid===A.selection);
@@ -200,7 +200,14 @@ A.drawControls=(hover,hide=false)=>{
  if(selected){reframe(active.box,true);if(!A.positionLocked(A.selection)||A.right==='look')d.handles(active.box)}
  else reframe(!army&&A.right==='object'?A.frame.boxes.find(b=>b.uid===hover):null,false);
  let tip='拖动人物或元素';
- if(A.right==='look'){
+ if(A.right==='look'&&C.isSpot(active?.target)){
+  const f=active.target,b=active.box;
+  const h=clamp(b.y-70,165,540);
+  const [dx,dy]=turnPoint(h*Math.tan(f.incline*rad)*(f.flip?-1:1),f.flipY?h:-h,b.angle*rad);
+  d.line(b.x,b.y,b.x+dx,b.y+dy,pinColors.light,.62,'5 6');
+  d.point('spot-axis',b.x+dx,b.y+dy,'聚光方向','spotlight',{name:true,cls:'lamp'});
+  tip='拖灯头改变角度 · 拖光圈移动';
+ }else if(A.right==='look'){
   const [x,y]=A.lightPin();
   d.line(...centerOfLight(),x,y,pinColors.light,.88,'4 5');
   d.point('light',x,y,A.s.light.source==='point'?'主光源':'平行光','sun',{name:true,cls:'lamp'});
@@ -263,6 +270,7 @@ A.startControl=(op,x,y,before,proxy=false)=>{
  if(op==='far'||op==='near')return {...base,initial:[proxy&&op==='near'?x-v.x:v.shift,proxy?y:op==='far'?v.top:v.bottom]};
  const active=selection();if(!active)return null;
  const {target:t}=active, b=boundBox(active.box);
+ if(op==='spot-axis')return {...base,target:t,angle:t.incline,h:clamp(active.box.y-70,165,540)};
  const angle=b.angle||0;
  if(op==='stand'&&b.platform)return {...base,box:b,target:t,initial:proxy?[x,y]:b.stand};
  if(op==='actor-aim')return {...base,target:t,initial:proxy?[x,y]:[t.targetX,t.targetY]};
@@ -317,6 +325,11 @@ A.moveControl=(d,x,y,e)=>{
    const f='xyz'[i];
    t.hands[d.hand][f]=Math.round(clamp(d.values[f]+(a*U+b*V)/d.scale,-12,12)*10)/10;
   });
+ }else if(op==='spot-axis'){
+  const [du,dv]=turnPoint(dx,dy,-t.angle*rad);
+  const rise=d.h+(t.flipY?dv:-dv);
+  const angle=Math.atan2(d.h*Math.tan(d.angle*rad)+(t.flip?-du:du),Math.max(24,rise))/rad;
+  t.incline=clamp(e.shiftKey?Math.round(angle/5)*5:Math.round(angle),-55,55);
  }else if(op==='slide'){
   t.x=Math.round(clamp(d.x+dx,-1300,2600));t.y=Math.round(clamp(d.y+dy,-1100,1850));
  }else if(op==='rotate'){

@@ -43,7 +43,7 @@ C.toBlob=(canvas,type='image/png',quality=.96)=>new Promise((yes,no)=>canvas.toB
 C.exportCanvas=(state,bg,width,part='cover',paint)=>{
  const canvas=C.canvas(width,Math.round(width*9/16));
  if(part==='background'){
-  const s={...state,look:null,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
+  const s={...state,look:null,lensFX:null,actors:[],army:{...state.army,show:false},labels:[],fx:[],light:{...state.light,vignette:0,upperFade:0,lowerFade:0,bloom:0,saturation:100,contrast:100}};
   C.drawCover(canvas,s,bg,width);
  }else if(part==='army'){
   if(!state.army.show)throw Error('请先显示人群');
@@ -120,6 +120,7 @@ function validate(s){
   for(const [k,[lo,hi]] of Object.entries(checks))if(obj[k]!=null)check(range(obj[k],lo,hi));
  };
  check(C.validLook(s.look),'光影参数不完整或超出支持范围');
+ check(C.validLensFX(s.lensFX),'镜头效果参数无效');
  if(s.duel)C.checkDuel(s.duel,check,range,color);
  if(s.ref)check(typeof s.ref==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(s.ref));
  const keys=new Set(['army','bg']);
@@ -188,6 +189,8 @@ function validate(s){
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
   if(a.lane)check(C.splitSideValid(s.duel,a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
+  if(a.motionFrame!==undefined)check(C.motion.valid(a.motionFrame),'动作帧无效');
+  if(a.clipFrame!==undefined)check(a.motionFrame===undefined&&C.clips.valid(a.clipFrame),'动作帧无效');
   check(a.armor&&Object.keys(C.gearSlots).every(k=>typeof a.armor[k]==='string'));
   if(a.disperseSide!=null)check(['left','right'].includes(a.disperseSide));
   if(a.deathFrame!=null)check(Number.isInteger(a.deathFrame)&&range(a.deathFrame,1,20),'倒地帧无效');
@@ -236,7 +239,7 @@ function validate(s){
    check((data.trimColor==='inherit'||material(data.trimColor))&&(!data.glint||['inherit','on','off'].includes(data.glint)));
   }
   for(const k of ['shield','shieldInk','glintColor','stroke','rimColor'])if(a[k])check(color(a[k]));
-  check(C.validOffsets(a.offsets));
+  check(C.validOffsets(a.offsets)&&C.validFlex(a.flex));
   for(const [key,v] of Object.entries(a.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  }
  for(const l of [...s.labels,...s.fx]){
@@ -247,6 +250,7 @@ function validate(s){
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
    check(Object.hasOwn(C.fxById,l.id));
+   if(l.id==='spotlight')check(C.validSpot(l),'舞台聚光参数无效');
    if(l.flipY!=null)check(typeof l.flipY==='boolean');
    if(l.bind)check(safeID(l.bind)&&Object.hasOwn(C.fxPoints,l.anchor));
    if(l.pair)check(l.bind&&safeID(l.pair)&&Object.hasOwn(C.fxPoints,l.pairAnchor));
@@ -341,7 +345,9 @@ function validate(s){
  else if(b.kind!=='empty')check(typeof b.file==='string'&&b.file.startsWith('file-'));
  check(c&&rect(c)&&Number.isInteger(c.rows)&&Number.isInteger(c.columns)&&range(c.rows,1,120)&&range(c.columns,1,180)&&range(c.size,8,C.maxCrowdSize)&&Object.hasOwn(C.poseById,c.pose));
  for(const pool of [c.skins,c.customSkins])if(pool)check(Array.isArray(pool)&&pool.length<=24&&pool.every(id=>typeof id==='string'));
- check(C.validOffsets(c.offsets));
+ check(C.validOffsets(c.offsets)&&C.validFlex(c.flex));
+ if(c.motionFrame!==undefined)check(C.motion.valid(c.motionFrame),'动作帧无效');
+ if(c.clipFrame!==undefined)check(c.motionFrame===undefined&&C.clips.valid(c.clipFrame),'动作帧无效');
  if(c.angles)for(const [key,v] of Object.entries(c.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  for(const key of ['blockRows','blockCols'])if(c[key]!=null)check(Number.isInteger(c[key])&&range(c[key],1,180));
  if(c.carry!=null)check(typeof c.carry==='string'&&Object.hasOwn(C.carryOptions,c.carry));

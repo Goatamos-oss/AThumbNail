@@ -58,7 +58,7 @@ A.favoritesOnly=false;
 A.templateTools=()=>`<div class="shelf-tools">
  <button type="button" data-action="favorites-only" aria-pressed="${A.favoritesOnly}" title="只看收藏的模板">${icon('star')}收藏${A.favorites.size?' '+A.favorites.size:''}</button>
  ${btn('variants','我的方案','layers')}
- ${btn('ideas','封面参考库 · '+C.ideaIndex.length+' 张','library','','open-ideas')}
+ <button type="button" data-action="ideas" class="open-ideas" title="封面参考库 · ${C.ideaIndex.length} 张">${icon('library')}<span>参考库</span><small>封面参考库 · ${C.ideaIndex.length} 张</small></button>
  </div>${placement()}<label class="carry-skin" title="沿用当前第一个人物的皮肤和手臂模型，使用新模板的站位、动作和装备">
  <input type="checkbox" id="keep-skin" ${A.keepSkin?'checked':''}>换模板时保留主角皮肤</label>`;
 A.favoriteButton=id=>{
@@ -148,6 +148,13 @@ async function compareVariant(id){
  if(live.isConnected)live.getContext('2d').drawImage(image,0,0);
 }
 A.variantActions={
+ 'template-filters':()=>{
+  const btn=document.querySelector('[data-action="template-filters"]');
+  if(!btn)return;
+  A.templateFilters=!A.templateFilters;
+  btn.setAttribute('aria-expanded',String(A.templateFilters));
+  btn.innerHTML=icon('tune')+(A.templateFilters?'收起筛选':'筛选与套用');
+ },
  favorite:id=>{
   if(!Object.hasOwn(C.refIndex,id))return;
   if(A.favorites.has(id))A.favorites.delete(id);else A.favorites.add(id);

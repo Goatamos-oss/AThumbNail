@@ -16,7 +16,9 @@ const fields=(src,ranges)=>Object.fromEntries(Object.entries(ranges).map(([key,[
 C.readPose=data=>{
  check(data?.format==='athumbnail-pose'&&data.version===1&&clean(data.name));
  check(typeof data.pose==='string'&&Object.hasOwn(C.poseById,data.pose)&&typeof data.mirror==='boolean');
- check(C.validOffsets(data.offsets));
+ check(C.validOffsets(data.offsets)&&C.validFlex(data.flex));
+ if(data.motionFrame!==undefined)check(C.motion.valid(data.motionFrame));
+ if(data.clipFrame!==undefined)check(data.motionFrame===undefined&&C.clips.valid(data.clipFrame));
  const angles={};
  for(const key of groups.all){
   const v=data.angles?.[key];
@@ -24,24 +26,33 @@ C.readPose=data=>{
   angles[key]=v.slice();
  }
  const hands=Object.fromEntries(sides.map(side=>[side,fields({edgeLight:0,facet:0,...data.hands?.[side]},hand)]));
- return {format:'athumbnail-pose',version:1,name:clean(data.name),pose:data.pose,mirror:data.mirror,angles,offsets:structuredClone(data.offsets||{}),hands,view:fields(data.view,view)};
+ return {format:'athumbnail-pose',version:1,name:clean(data.name),pose:data.pose,mirror:data.mirror,angles,
+  offsets:structuredClone(data.offsets||{}),...(data.flex?{flex:{...data.flex}}:{}),
+  ...(data.motionFrame?{motionFrame:{...data.motionFrame}}:{}),
+  ...(data.clipFrame?{clipFrame:structuredClone(data.clipFrame)}:{}),hands,view:fields(data.view,view)};
 };
 C.capturePose=(a,name)=>C.readPose({
- format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),offsets:a.offsets,hands:a.hands,view:{...a,yaw:a.yaw<0||a.yaw>360?C.turn(a.yaw):a.yaw}
+ format:'athumbnail-pose',version:1,name,pose:a.pose,mirror:!!a.mirror,angles:C.actorAngles(a),offsets:a.offsets,flex:a.flex,motionFrame:a.motionFrame,clipFrame:a.clipFrame,hands:a.hands,view:{...a,yaw:a.yaw<0||a.yaw>360?C.turn(a.yaw):a.yaw}
 });
 C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
  const data=C.readPose(pose),keys=groups[part];
  check(Array.isArray(keys));
+ if(part!=='legs'){delete target.motionFrame;delete target.clipFrame}
  if(part==='all'){
+  if(data.motionFrame&&!army)target.motionFrame={...data.motionFrame};
+  if(data.clipFrame)target.clipFrame=structuredClone(data.clipFrame);
   target.pose=data.pose;target.mirror=data.mirror;
   if(camera&&!army)Object.assign(target,data.view,{facing:'fixed'});
  }
  target.angles={...target.angles};
  target.offsets={...target.offsets};
+ const flex=C.flexOf(data);
  for(const joint of keys){
   target.angles[joint]=data.angles[joint];
   if(data.offsets[joint])target.offsets[joint]=data.offsets[joint];else delete target.offsets[joint];
+  if((target.flex||Object.keys(flex).length)&&Object.hasOwn(C.flexJoints,joint))C.setFlex(target,joint,flex[joint]||0);
  }
+ if(part==='all'&&!data.flex)delete target.flex;
  if(army){target.show=true;return}
  C.syncActorFacing?.(target);
  for(const side of sides){

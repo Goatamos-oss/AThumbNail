@@ -40,7 +40,9 @@ function atlasBuilder(previous){
   const pixels=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);
   z.fill(-Infinity);
   const project=p=>[p===f.p1||p===f.p3?w:0,p===f.p2||p===f.p3?h:0,0];
-  C.drawRigFace(f,pixels,z,w,h,project,neutral,null,a,0,null);
+  // A mitered elbow or knee only needs three vertices. Fill the whole
+  // rectangular atlas tile so nearest sampling cannot leave diagonal holes.
+  C.drawRigFace(f.triangle?{...f,triangle:false}:f,pixels,z,w,h,project,neutral,null,a,0,null);
   let has=false;
   for(let i=3;i<pixels.length;i+=4)if(pixels[i]){has=true;break}
   if(!has)return;
@@ -56,7 +58,7 @@ function atlasBuilder(previous){
    vertices.push(p[0],p[1],p[2],...f.n,x+u*w,y+v*h,type);
   };
   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
-  corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1);
+  if(!f.triangle){corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1)}
   line=Math.max(line,h);x+=w;
  };
  function model(a,key=source(a)){
@@ -295,6 +297,8 @@ C.navigationCast=d=>{
    if(C.stageIncluded(v,a,v.stage[i]))cast.push(a.gazeTarget?C.lookMob(a,v,v.stage[i]):a);
   }
   if(l.source==='point'||cast.some(a=>a.mask?.points?.length&&a.mask.enabled!==false||a.disperse>0))return;
+  const spots=C.motionSpots(d.draft,v,cast);
+  if(spots?.length>8)return;
   if(look?.kind==='cube'&&look.amount&&!lut)return;
   const generation=C.pack?.key+'|'+C.rigGeneration();
   const signature=JSON.stringify([generation,v.dimension,v.origin,v.stage,cast,v.teams,v.teamLight,v.match,v.render?.environment,
@@ -314,7 +318,7 @@ C.navigationCast=d=>{
   if(!cache)return;
   const lamp=C.lightFor(l),scene=cache,camera=cameraBasis(cam);
   return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic,v.render?.depth!==false),
-   appearance:{lamp,focus,embers:C.eyeLights(v),profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
+   appearance:{lamp,focus,spots,embers:C.eyeLights(v),profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
     shadows:v.render?.cast!==false&&l.shadowMode==='cast'?cache.shadows:null,
     shade:C.rgb(l.shadowColor||'#100e21'),contact:(l.contact??70)/100,shadow:l.shadowMode==='none'?0:l.shadow/100,
     grade:[l.contrast/100,l.saturation/100,l.vignette/100,l.bloom/135],

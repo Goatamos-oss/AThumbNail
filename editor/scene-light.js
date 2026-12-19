@@ -126,12 +126,24 @@ C.changeMood=(d,action,index)=>{
  }
  d.moodOpen=true;return true;
 };
+function spotPanel(d){
+ const lights=d.draft.fx.filter(C.isSpot);
+ const f=lights.find(f=>f.uid===d.spotID)||lights.at(-1);
+ const add=btn('spot-add-3d','舞台聚光','spotlight');
+ if(!f)return line(add);
+ const actors=d.draft.actors.filter(a=>a.id===f.bind||d.stands.some(p=>p.id===a.id));
+ const list=lights.length<2?'':`<select id="spot-select" aria-label="选择聚光灯">${A.option(
+  Object.fromEntries(lights.map((item,i)=>[item.uid,(i+1)+' · '+(actors.find(a=>a.id===item.bind)?.name||C.i18n.text('自由放置'))])),f.uid)}</select>`;
+ return `<details id="spot-panel" class="scene-more" ${d.spotOpen?'open':''}><summary>舞台聚光</summary>${list}${
+  line(btn('spot-toggle-3d',f.visible?'隐藏':'显示',f.visible?'eye':'hide',f.uid),btn('spot-add-3d','添加','plus'),btn('spot-delete-3d','移除','trash',f.uid))+
+  (f.visible?A.spotFields(f,actors,true):'')}</details>`;
+}
 C.lightPanel=(d,maker)=>{
  const t=d.tune,full=d.style!=='vanilla';
  const trim=(name,k)=>maker(name,'finish-'+k,...settings[k],d.finish[k]);
  const choices=[['vanilla','原版'],['studio','增强']];
  const palettes=[['match','沿用 2D'],...C.lightPresets.map(p=>[p.id,p.name])];
- return A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
+ return spotPanel(d)+A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
    note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+

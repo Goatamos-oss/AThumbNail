@@ -160,11 +160,15 @@ function lightGuide(d,cam){
  marker.style.top=(50+dy*scale/7.2)+'%';
  marker.style.setProperty('--bearing',Math.atan2(dy,dx)+'rad');
  readout.hidden=false;
+ delete readout.dataset.coord;
  readout.textContent=(C.environmentRealm(d)==='overworld'&&d.lights[d.weather].night?'月光':'主光')+' · 方位 '+azimuth.toFixed(1)+'°　高度 '+altitude.toFixed(1)+'°'+
   (depth<=.08?'　镜头后方':outside?'　画外':'');
 }
 function updateMap(){
- const d=finder,map=$('map'),g=map.getContext('2d');
+ const d=finder;
+ updateFlightReadout(d);
+ if($('map-area').hidden)return;
+ const map=$('map'),g=map.getContext('2d');
  const [x0,z0,w,h]=d.area;
  const scale=Math.max(1,Math.min(8,Math.ceil(320/Math.max(w,h))));
  if(map.width!==w*scale||map.height!==h*scale){map.width=w*scale;map.height=h*scale}
@@ -195,19 +199,88 @@ function updateMap(){
   point(u,v,'#5587ff');
  }
  d.cameras?.map(g,unit);
- if(d.pane==='light'){lightGuide(d,c);return}
+ if(d.pane==='light')lightGuide(d,c);
+}
+// The map is hidden during staging and sky edits. The HUD still belongs
+// to the active camera, even when no pixels are being painted on the map.
+function updateFlightReadout(d){
+ if(d.pane==='light')return;
  $('world-light').hidden=true;
  const el=$('view-origin'),p=d.data.place;
  el.hidden=!p&&!d.opt.fly;
+ const alt=$('cloud-altitude');
+ const y=(d.opt.fly?d.opt.at:alt?camera(d.opt).pos:d.opt.at)[1]+d.data.origin[1];
+ const layer=(alt||d.opt.fly)&&C.cloudRelation(d,y);
+ if(alt){
+  const line='镜头高度 Y '+y.toFixed(1)+(layer?' · '+layer:'');
+  if(alt.dataset.value!==line){alt.textContent=line;alt.dataset.value=line}
+  alt.nextElementSibling.hidden=!layer||y<d.sky.height-12||y>=512;
+ }
  if(!el.hidden){
   const [ox,oy,oz]=d.data.origin;
   const coord=[d.opt.at[0]+ox,d.opt.at[1]+oy-(d.opt.eye?p?.eye||0:0),d.opt.at[2]+oz].map(n=>d.opt.fly?n.toFixed(1):Math.floor(n));
   const label=d.opt.fly?'飞行':d.opt.eye?'玩家视角':p?.kind==='spawn'?'出生点附近':'取景中心';
-  el.textContent=(p?C.dimensionName(p.dim)+' · ':'')+label+'　X '+coord[0]+'　Y '+coord[1]+'　Z '+coord[2];
+  const hint=d.opt.fly&&layer&&y>=d.sky.height-2?' · '+layer:'';
+  const text=(p?C.dimensionName(p.dim)+' · ':'')+label+'　X '+coord[0]+'　Y '+coord[1]+'　Z '+coord[2]+hint;
+  if(el.dataset.coord!==text){el.textContent=text;el.dataset.coord=text}
   if(d.opt.fly&&p){
    if(document.activeElement!==$('world-x'))$('world-x').value=Math.floor(d.opt.at[0]+ox);
    if(document.activeElement!==$('world-z'))$('world-z').value=Math.floor(d.opt.at[2]+oz);
   }
+ }
+}
+function editSpot(op,id){
+ const d=finder;if(!d||d.loading)return;
+ const lights=d.draft.fx;
+ d.nav.release();d.history.flush();
+ if(op==='add'){
+  if(lights.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
+  const actor=d.draft.actors.find(a=>a.id===d.staging.id()&&d.stands.some(p=>p.id===a.id));
+  const box=d.hitBoxes?.find(b=>b.uid===actor?.id);
+  const f=C.spotFor(actor&&{...actor,size:box?.h||actor.size});
+  d.spotID=f.uid;lights.push(f);
+ }else{
+  const i=lights.findIndex(f=>C.isSpot(f)&&f.uid===id);
+  if(i<0)return;
+  if(op==='delete')lights.splice(i,1);
+  else lights[i].visible=!lights[i].visible;
+ }
+ d.pane='light';d.spotOpen=true;
+ showControls();renderPeople(d);d.history.flush();
+ $('spot-panel')?.scrollIntoView({block:'nearest'});
+}
+function connectSpot(d){
+ const root=$('spot-panel');if(!root)return;
+ const lights=d.draft.fx.filter(C.isSpot);
+ const f=lights.find(f=>f.uid===d.spotID)||lights.at(-1);
+ root.ontoggle=()=>{if(root.isConnected)d.spotOpen=root.open};
+ const select=$('spot-select');
+ if(select)select.onchange=()=>{d.spotID=select.value;d.spotOpen=true;showControls()};
+ for(const el of root.querySelectorAll('[data-spot]')){
+  const k=el.dataset.spot.slice(2);
+  el.oninput=()=>{
+   if(finder!==d||d.loading||el.value==='')return;
+   if(k==='bind')return;
+   if(k==='color')f.color=el.value;
+   else{f[k]=C.clamp(+el.value,+el.min,+el.max);A.synchronise(el,f[k])}
+   d.history.schedule();
+   requestPeople(d);clearTimeout(d.peopleTimer);
+   if(!d.preview.active)d.peopleTimer=setTimeout(()=>renderPeople(d),130);
+  };
+  el.onchange=()=>{
+   if(finder!==d||d.loading)return;
+   if(k==='bind'){
+    d.history.flush();
+    if(el.value)Object.assign(f,{bind:el.value,anchor:'feet',x:0,y:0});
+    else{
+     const box=d.hitBoxes?.find(b=>b.uid===f.bind);
+     const marks=box?new Map([[f.bind,{feet:[box.x,box.y+box.h*.5]}]]):null;
+     C.releaseFx(f,marks);
+    }
+    d.spotOpen=true;showControls();
+   }else el.value=f[k];
+   d.history.flush();renderPeople(d);
+  };
  }
 }
 function showControls(){
@@ -239,6 +312,7 @@ function showControls(){
  if(staging)d.staging.show(maker);
  else if(light){
   $('lens').innerHTML=C.lightPanel(d,maker);
+  connectSpot(d);
   const el=$('lens').querySelector('.mood-library');
   el.ontoggle=()=>{if(el.isConnected)d.moodOpen=el.open};
  }
@@ -330,7 +404,7 @@ async function preview(width,live=false){
  width??=d.quality.width(live);
  const request=++d.seq,buildRevision=d.buildRevision,world=d.data.world;
  if(!live)d.lastStill=request;
- if(!$('map-area').hidden&&(!live||!d.mapTime||performance.now()-d.mapTime>60)){
+ if(!live||!d.mapTime||performance.now()-d.mapTime>60){
   updateMap();d.mapTime=performance.now();
  }
  const status=$('find-status');
@@ -464,6 +538,7 @@ async function showFinder(d,restore=null){
  const p=d.data.place;
  const intent=d.intent||{};
  d.draft=intent.draft||structuredClone(intent.fresh?C.emptyProject(false):A.s);
+ d.lensFX=structuredClone(restore?restore.lensFX:d.draft.lensFX);
  if(intent.fresh&&intent.platformRatio)d.draft.platformRatio=intent.platformRatio;
  d.newIDs=intent.newIDs||[];
  if(intent.fresh)d.draft.name=d.scene?C.sceneById[d.id].name:d.data.title.slice(0,100);
@@ -538,6 +613,19 @@ async function showFinder(d,restore=null){
  const remember=e=>{const section=e.target.closest('[data-section]');if(section)d.recentSection=section.dataset.section};
  $('lens').addEventListener('focusin',remember);$('lens').addEventListener('pointerdown',remember);
  d.render=()=>preview().catch(A.warn);
+ d.lensPreview=()=>{
+  const worker=C.makeRayWorker(1),base=d.cameras.output(),world=base.data.world;
+  let stopped=false;
+  return {stop(){stopped=true;worker.stop()},async frame(zoom,width){
+   const scene={...base,opt:zoom.opt,focus:C.newFocus(base.focus),lensFX:undefined};
+   if(scene.focus.mode==='manual')scene.focus.distance=C.clamp(scene.focus.distance-zoom.travel,.1,4096);
+   const cam=camera(scene.opt,scene),light=sceneLight(scene),lamp=actorLight(scene,cam,light);
+   const pic=await worker.render(world,cam,width,{...light,captureDepth:true});
+   if(!pic||stopped||finder!==d||world!==d.data.world)return null;
+   const matched=$('match-light').checked?lamp:null;
+   return fx=>C.renderStands({...scene,lensFX:fx},pic,cam,light,matched);
+  }};
+ };
  // Ask the compositor to present the opaque view without an extra
  // synchronisation frame. Browsers that don't support it keep normal 2D.
  view.getContext('2d',{alpha:false,desynchronized:true});
@@ -582,13 +670,14 @@ async function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,fx:d.draft.fx,newIDs:d.newIDs}),s=>{
   const keep=A.keepDesk(document.querySelector('.space-inspector'),$('space-shelf'),$('space-track'));
   const current=d.cameras.save(),hadTeams=new Set(d.teams.map(g=>g.id));
   for(const k of ['platformRatio','cropPosition','renderWidth','trace'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   A.traceLayer.sync();
-  d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
+  d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.draft.fx=s.fx;d.newIDs=s.newIDs;
   const t=s.view;
+  d.lensFX=t.lensFX;
   d.blocks.restore(t.build);
   d.outputProfile=t.render||C.defaultOutput();d.objects=t.objects||{};
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.focus=C.newFocus(t.focus);
@@ -597,7 +686,8 @@ async function showFinder(d,restore=null){
   const rig=t.cameraRig;
   const piloting=current?.editing&&rig?.items.find(k=>k.id===current.editing&&k.id===rig.active&&!k.locked);
   if(current?.editing&&!piloting){d.opt=current.main.opt;d.selected=current.main.selected}
-  if(piloting){rig.editing=piloting.id;rig.main={...current.main,extend:t.extend,focus:t.focus}}
+  if(piloting){rig.editing=piloting.id;rig.main={...current.main,extend:t.extend,focus:t.focus,lensFX:t.lensFX}}
+  if(s.lensEye)Object.assign(d,s.lensEye);
   d.cameras.load(rig,!!piloting);d.cameras.grid();d.renderPanel.sync();
   d.staging.select(s.focusActor,s.selectedIDs,s.selectedTeam,hadTeams);
   showControls();d.render();lightRefresh(d);keep();
@@ -616,7 +706,7 @@ function viewSettings(d){
  // Keep the volume's world origin, never a save path or directory handle.
  const region=d.data.place?{dim:d.data.place.dim,origin:d.data.origin.join(','),radius:d.data.radius}:undefined;
  const cam=camera(d.opt,d),light=sceneLight(d);
- return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
+ return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),lensFX:d.lensFX,selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
   style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
   ...C.sceneDraft(d,cam,light,true),build:d.buildPlan,focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
@@ -741,6 +831,7 @@ async function finishView(downloadOnly){
  const target=d.cameras.output(),view=viewSettings(target),{source,data,id,scene}=d;
  const syncLight=view.match?actorLight(target,view.cam,view.light):C.finishGrade(target);
  const draft=finalDraft(d);
+ if(target.lensFX)draft.lensFX=structuredClone(target.lensFX);else delete draft.lensFX;
  view.opt.extend=view.cam.extend;
  const name=scene?C.sceneById[id].name:data.title;
  // Keep the original viewport, undo stack and selection alive until the
@@ -914,10 +1005,21 @@ A.viewActions={
   const d=finder;if(!d||d.loading)return;
   d.sky=C.newSky(d);showControls();d.render();lightRefresh(d);
  },
+ 'sky-above':()=>{
+  const d=finder;if(!d||d.loading)return;
+  const y=camera(d.opt).pos[1]+d.data.origin[1];
+  if(y>=512)return;
+  d.history?.flush();
+  d.sky.height=Math.min(512,Math.max(192,Math.ceil(y+80)));
+  showControls();d.render();lightRefresh(d);d.history?.flush();
+ },
  'sky-frame':()=>{
   const d=finder;if(!d||d.loading)return;
   C.frameSun(d);showControls();d.render();lightRefresh(d);
  },
+ 'spot-add-3d':()=>editSpot('add'),
+ 'spot-delete-3d':id=>editSpot('delete',id),
+ 'spot-toggle-3d':id=>editSpot('toggle',id),
  'light-style':style=>{
   const d=finder;if(!d||d.loading)return;
   C.applyLightStyle(d,style);showControls();d.render();lightRefresh(d);

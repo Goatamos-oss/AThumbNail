@@ -24,7 +24,7 @@ C.worldTeam=(dim='local',i=0)=>({
 C.teamLook=t=>{
  const out=Object.fromEntries(styles.map(k=>[k,t[k]]));
  const skins=t.skins?.filter(namedSkin).slice(0,12)||[];
- return {...out,carry:t.carry??'auto',skins:skins.length?skins:['steve'],shiftPose:!!t.shiftPose};
+ return {...out,carry:t.carry??'auto',skins:skins.length?skins:['steve'],shiftPose:!!t.shiftPose,catalogPose:t.catalogPose===true};
 };
 C.applyTeamLook=(t,v)=>{
  const look=C.teamLook({...C.worldTeam(),...v});
@@ -90,8 +90,11 @@ C.memberLook=(t,p,target)=>{
 };
 // 2D crowd artwork deliberately pushes diamond saturation. In a staged
 // shot, a member and the same actor standing next to them share albedo.
-C.teamRecipe=(t,v)=>Object.assign(C.newCrowd(),C.teamLook(t),
- {cast:0,sceneTone:v.match!==false&&v.render?.environment!==false});
+C.teamRecipe=(t,v)=>{
+ const result=Object.assign(C.newCrowd(),C.teamLook(t),{cast:0,sceneTone:v.match!==false&&v.render?.environment!==false});
+ if(t.catalogPose&&C.poseChoices[t.pose])C.setPoseBones(result,C.poseChoices[t.pose]);
+ return result;
+};
 C.memberActor=(t,p,view,yaw,pitch)=>{
  const style=C.memberLook(t,p,C.teamTarget(t,view));
  const recipe={...C.teamRecipe(t,view),mirror:style.mirror};

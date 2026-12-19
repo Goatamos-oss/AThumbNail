@@ -26,6 +26,7 @@ function shortcuts(d){
   const terms=C.searchTerms(name,[...aliases,...translated]);
   list.push({name,group,hint,glyph,terms,exec:typeof action==='function'?action:()=>A.run(action,arg)});
  };
+ add('功能','外观','paint','选择界面风格和配色','主题 自定义 换色 主题色 界面皮肤 调色 外观设置 浅色 深色 ore classic UI skin color themes palette','appearance');
  const pane=key=>()=>d?A.run('finder-pane',key):A.openSpace(key);
  const shelf=key=>()=>{
   A.run('finder-pane','stage');
@@ -43,6 +44,13 @@ function shortcuts(d){
  };
  add('角色','生物骨骼与动作','bone','选择生物后打开 3D 动作编排','动物 骨架 怪物 翅膀 触手 尾巴 关节 预设 保存动作 mob bones creature',()=>A.mobTarget()?A.mobStudio():d?shelf('mob')():A.run('actor-tab','mob'));
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
+ add('角色','浏览动作库','maximize','按动作类别、来源或作者查找','动作预设 收藏 平视 推荐机位 动作库 导入动作 播放 定格 关键帧 poses browser library dongzuoku miframes mine-imator blockbench bbmodel geckolib emotecraft player animations',()=>{
+  if(!A.currentPlayer()&&(d||A.selection!=='army')){
+   if(d)return shelf('player')();
+   A.run('add-actor');
+  }
+  A.run('pose-browser');
+ });
  add('布景','绘制 3D 人群','users','地面画笔 · 路线 · 方阵 · 围圈 · 单独编辑队员','军队 士兵 部队 阵容 队伍 画笔 包围 散布 朝向队员 3d人群 crowd renqun',()=>d?d.staging.openTeams():A.openSpace('stage','','team'));
  add('布景','天空与天气','sun',d?'天空 · 维度、云层与环境光':'3D 布景 → 天空','维度 环境 切换维度 主世界 下界 地狱 末地 末地闪光 末地天幕 星空亮度 末地天空 end_flash end_sky DIM1 下界荒地 绯红森林 诡异森林 灵魂沙峡谷 环境雾 nether dimension overworld end 换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
  if(!d){
@@ -64,6 +72,8 @@ function shortcuts(d){
  else add('布景','取景键位设置','tune','画面下方 · 支持 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
  if(d)add('布景','调整移动速度','move','飞行时滚轮调速 · 室内慢速','灵敏度 飞行速度 滚轮 快速 慢速 走路 前进 建筑 室内 speed',()=>{if(d.pane==='light')A.run('finder-pane','stage');if($('rate-menu').hidden)$('fly-rate').click()});
  add('布景',d?'镜头与取景':'重新取景','camera',d?'取景 · 角度和视野':A.canReframe(A.s.background)?'保留上次的机位、光照和站位':'选择可转动的 3D 世界','摄影机 相机 自由飞行 镜头 透视 机位 视角 视野 FOV camera qujing',pane('camera'));
+ add('镜头','镜头效果','camera','旋转模糊、变焦模糊、方向模糊、移轴和色散','运动 动感 径向 旋转 模糊 推拉 速度线 镜头 虚化 色差 spin motion zoom blur tilt shift lens chromatic aberration',()=>A.openLens());
+ if(d)add('布景','希区柯克变焦','camera','固定主体大小，改变背景透视','镜头 变焦 推拉 希区柯克 dolly zoom vertigo hitchcock',()=>A.openLens('dolly'));
  if(d)add('布景','放置摄像机','camera','复制当前视角，设为 2D 输出镜头','机位 相机 摄像机 镜头 焦距 监看 多机位 camera',()=>d.cameras.command('add'));
  add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
   if(d){A.run('finder-pane','camera');A.focusSpaceTool('focus')}else A.openSpace('camera','','focus');
@@ -77,6 +87,13 @@ function shortcuts(d){
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose studio posestudio 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
+ add('角色','原版动作定格','play','播放玩家行为，截取一帧','逐帧 原版动画 播放 动作 截图 定格 蹲下 趴下 挥剑 挥砍 挥锤 格挡 行走 进食 拉弓 vanilla player actions freeze frame pose walk swing block eat',()=>{
+  if(!A.currentPlayer()){
+   if(d)return shelf('player')();
+   A.run('add-actor');
+  }
+  A.run('motion-picker');
+ });
  add('编辑','界面语言','tune','简体中文 / English','英文 中文 切换语言 language english chinese locale',()=>C.i18n.show());
  if(d){
   add('布景','移动预览分辨率','screen','画面下方 · 自动、完整、1/2 或 1/4','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>$('preview-quality').focus());

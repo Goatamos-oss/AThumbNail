@@ -93,8 +93,14 @@ const controls=['scale','pitch','yaw','roll','x','y','z'];
 // same wrist throughout a full turn. A user's offsets can be locked per hand.
 C.fitHand=(a,side)=>{
  const old=a.hands[side],h=C.handSettings(),group=kind(a[side]);
- const recipe=C.poseById[a.pose]?.shot?.[side];
+ const recipe=!a.flex&&C.poseById[a.pose]?.shot?.[side];
  const fitted=recipe&&kind('item/'+recipe[0])===group;
+ if((a.motionFrame||a.clipFrame)&&C.motion?.grip(a,side,h,C.packPath?.(a[side])||a[side],group,profile)){
+  if(a.clipFrame)C.clips.applyGrip(a,side,h);
+  delete old.brace;
+  for(const name of controls)old[name]=h[name];
+  old.auto=true;return old;
+ }
  if(group==='shield'&&!a.unit&&!fitted)old.brace=true;
  else delete old.brace;
  if(a.pose==='together'&&group==='mace'){
@@ -106,7 +112,8 @@ C.fitHand=(a,side)=>{
   Object.assign(h,recipe[1]);
  }else if(group!=='empty'){
   const left=side==='left',sign=left?1:-1,joints=C.actorAngles(a);
-  const [pitch,,swing]=left?joints.la:joints.ra;
+  const [upper,,swing]=left?joints.la:joints.ra;
+  const pitch=upper+C.jointBend(a,left?'la':'ra');
   const facing=((a.yaw*(a.mirror?-1:1)+540)%360)-180;
   const id=a.pose,front=Math.abs(facing)<100;
   const out=sign*(front||id==='chase'?1:-1);
@@ -311,7 +318,8 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
    return grip;
   }
  }
- const t=C.tex?.(key.replace(/_spear$/,'_spear_in_hand'))||C.tex?.(key)||C.propTexture(key);
+ const tile=a.motionFrame||a.clipFrame?C.motion.bowTexture(a,side,key):key;
+ const t=C.tex?.(tile.replace(/_spear$/,'_spear_in_hand'))||C.tex?.(key)||C.propTexture(key);
  if(['cube','box','ice','crystal'].includes(key)||key.startsWith('block/')&&!key.endsWith('torch')){
   const blocks=C.handBlock?.(key),turn=fn(12,handed*31,0);
   const frame=p=>at(add([0,.55*s,3.15*s],turn(p)));

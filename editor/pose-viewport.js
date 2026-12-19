@@ -9,10 +9,11 @@ const sq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const diff=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const turn=v=>Math.round(((v%360+540)%360-180)*10)/10;
 const mobUnit=(fit,w,h,zoom)=>Math.max(.15,Math.min((h-85)/(fit.height*1.17),(w-94)/(fit.width*1.16))*zoom);
-function screen(a,sprite,w,h,zoom,pan,rig){
+function screen(a,sprite,w,h,zoom,pan,rig,bounds){
  const {l,u,F,floor}=sprite.projection;
- const fit=a.mobFrame,unit=fit?mobUnit(fit,w,h,zoom):Math.min((h-44)/39,(w-80)/43)*zoom;
- const center=fit?(rig||C.poseRig(a)).world(fit.center):[0,4,0];
+ const fit=a.mobFrame,unit=bounds?Math.max(.1,Math.min((h-38)/bounds.height,(w-46)/bounds.width)*zoom*.926):
+  fit?mobUnit(fit,w,h,zoom):Math.min((h-44)/39,(w-80)/43)*zoom;
+ const center=bounds?bounds.center:fit?(rig||C.poseRig(a)).world(fit.center):[0,4,0];
  const origin=[w*.5+pan[0]-center[0]*unit,h*.5+unit*center[1]+pan[1]];
  const sx=a.lensShift||0;
  const project=([x,y,z])=>{
@@ -49,7 +50,7 @@ function floorGrid(g,rig,cam){
 function paint(g,w,h,frame,ui){
  g.clearRect(0,0,w,h);
  if(!frame)return null;
- const {a,sprite}=frame,rig=C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan,rig);
+ const {a,sprite}=frame,rig=C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan,rig,ui.bounds);
  const {project,unit,x,y}=cam,k=unit/sprite.sc;
  if(ui.floor)floorGrid(g,rig,cam);
  g.save();g.imageSmoothingEnabled=k<1.05;
@@ -59,14 +60,17 @@ function paint(g,w,h,frame,ui){
   g.drawImage(img,x-pad*k,y-pad*k,img.width*step*k,img.height*step*k);
  }
  g.restore();
- const joints=Object.entries(rig.joints).map(([id,b])=>({id,pivot:project(b.center),end:project(b.tip),bone:b})).sort((x,y)=>x.end[2]-y.end[2]);
+ const joints=Object.entries(rig.joints).map(([id,b])=>({id,pivot:project(b.center),end:project(b.tip),
+  hinge:b.hinge&&project(b.hinge),bone:b})).sort((x,y)=>x.end[2]-y.end[2]);
  const selected=joints.find(b=>b.id===ui.joint)||joints[0],rings=[],arrows=[];
  if(ui.guides){
   g.save();g.lineJoin='round';g.lineCap='round';
   for(const j of joints){
    const active=j.id===ui.joint;
    if(active||ui.skeleton){
-    line(g,[j.pivot,j.end],'#07112a9e',4);line(g,[j.pivot,j.end],active?'#ffedb5':'#e2ecff9a',1.65);
+    const chain=[j.pivot,j.end];
+    if(j.hinge)chain.splice(1,0,j.hinge);
+    line(g,chain,'#07112a9e',4);line(g,chain,active?'#ffedb5':'#e2ecff9a',1.65);
     disk(g,j.pivot,3,active?'#ffe3a1':'#eff4ff','#162840',1.4);
    }
   }
@@ -102,6 +106,10 @@ function paint(g,w,h,frame,ui){
    line(g,points,palette[axis],hot?3:2);
    for(let i=0;i<96;i+=24)disk(g,points[i],hot?3.4:2.5,palette[axis],'#16243b');
    g.globalAlpha=1;
+  }
+  if(selected.hinge&&!ui.move){
+   disk(g,selected.hinge,6,'#ffbd45','#17182b',2);
+   disk(g,selected.hinge,2,'#573108');
   }
   for(const b of joints){
    const on=b.id===ui.joint;
@@ -148,12 +156,15 @@ function pick(frame,p,state){
  }
  const ends=frame.joints.filter(j=>sq(j.end,p)<=12);
  if(ends.length)return {kind:state.move?'move':'limb',...ends.at(-1)};
+ if(!state.move&&frame.selected.hinge&&sq(p,frame.selected.hinge)<8)return {kind:'bend',...frame.selected};
  const rings=frame.rings.map(r=>({...r,...hitRing(p,r.points)})).sort((a,b)=>a.d-b.d);
  if(rings[0]?.d<7)return {kind:'ring',...rings[0]};
- const body=frame.joints.map(j=>{
-  const v=diff(j.end,j.pivot),t=clamp(((p[0]-j.pivot[0])*v[0]+(p[1]-j.pivot[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1),.15,.93);
-  return {...j,kind:state.move?'move':'select',d:sq(p,[j.pivot[0]+v[0]*t,j.pivot[1]+v[1]*t])};
- }).sort((a,b)=>a.d-b.d);
+ const distance=(a,b)=>{
+  const v=diff(b,a),t=clamp(((p[0]-a[0])*v[0]+(p[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1),0,1);
+  return sq(p,[a[0]+v[0]*t,a[1]+v[1]*t]);
+ };
+ const body=frame.joints.map(j=>({...j,kind:state.move?'move':'select',d:j.hinge?
+  Math.min(distance(j.pivot,j.hinge),distance(j.hinge,j.end)):distance(j.pivot,j.end)})).sort((a,b)=>a.d-b.d);
  return body[0].d<Math.max(10,frame.cam.unit*1.8)?body[0]:null;
 }
 // Damped least-squares solve for a rigid limb. The two image coordinates
@@ -220,7 +231,7 @@ function create(canvas,ui,source,onChange,onError){
   catch(e){waiting=false;onError(e);return}
   Promise.resolve(result).then(sprite=>{
    if(!sprite||closed)return;
-   frame={sprite,a};draw();
+   frame={sprite,a};draw();ui.onPresent?.(a);
    if(id===request){canvas.dataset.ready='yes';canvas.setAttribute('aria-busy','false')}
   }).catch(e=>{if(!closed)onError(e)}).finally(()=>{waiting=false;if(next&&!closed)pump()});
  }
@@ -253,13 +264,13 @@ function create(canvas,ui,source,onChange,onError){
   if(a.mob&&!Object.hasOwn(C.poseRig(a).joints,ui.joint))return;
   drag={...hit,kind,start:p,prev:p,pointer:e.pointerId,cam:guides.cam,progress:0,at:hit?.index,
    move:[0,0],startOffset:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
-   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:C.actorAngles(a)[ui.joint][ui.axis]};
+   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend'?C.flexOf(a)[ui.joint]||0:C.actorAngles(a)[ui.joint][ui.axis]};
   if(kind!=='view'&&kind!=='pan')onChange('start');
   canvas.setPointerCapture(e.pointerId);draw();
  });
  on(canvas,'pointermove',e=>{
   const p=pos(e);
-  if(!drag){canvas.style.cursor=pick(guides,p,ui)?'pointer':'grab';return}
+  if(!drag){const hit=pick(guides,p,ui);canvas.style.cursor=hit?.kind==='bend'?'ew-resize':hit?'pointer':'grab';return}
   if(e.pointerId!==drag.pointer)return;
   const speed=e.shiftKey?.2:1,[dx,dy]=diff(p,drag.prev);
   drag.prev=p;
@@ -272,6 +283,10 @@ function create(canvas,ui,source,onChange,onError){
   }else if(drag.kind==='move'||drag.kind==='axis'){
    drag.move[0]+=dx*speed;drag.move[1]+=dy*speed;
    onChange('offset',displacement(drag,...drag.move,e.ctrlKey));render(true);
+  }else if(drag.kind==='bend'){
+   drag.progress+=dx*speed;
+   const value=drag.startAngle+drag.progress;
+   onChange('bend',e.ctrlKey?Math.round(value/15)*15:Math.round(value*10)/10);render(true);
   }else if(drag.kind==='ring'){
    const i=hitRing(p,drag.points,drag.at).index;
    const dt=(i-drag.at+144)%96-48;

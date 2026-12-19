@@ -3,6 +3,22 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.14':{
+  date:'2026-12-19',title:['动作库与镜头效果','Player actions and lens effects'],
+  items:[
+   ['选挥锤、吃东西或举盾，切换步伐和姿态，停在想用的那一帧。','Swing a mace, eat or block. Choose a stride and posture, then freeze the frame you like.','diamond','18 种原版行为','18 vanilla actions'],
+   ['浏览 71 个社区动作，或从本机导入 Mine-imator、Blockbench 和 Emotecraft 玩家关键帧。','Explore 71 community clips and poses or import player keyframes from Mine-imator, Blockbench and Emotecraft.','grass','新动作库','Player library'],
+   ['只让背景旋转模糊，或在 3D 里锁定主体，推拉镜头改变背景透视。','Apply spin blur to the background or use a 3D dolly zoom to change perspective while keeping the subject in frame.','sun','镜头效果','Lens effects']
+  ],
+  details:[
+   ['动作库保留 52 个经典动作。可按类别和来源筛选，收藏常用动作。','Filter by category or source, save favorites and keep all 52 classic poses.'],
+   ['新增变焦模糊、方向模糊、移轴虚化和色散。可选择仅背景、场景或整张图。','Use zoom blur, directional blur, tilt shift and color fringing on the background, scene or whole frame.'],
+   ['新建布景提高了方块云的默认高度。飞行时会显示相对云层的位置。','New scenes have higher block clouds. The flight readout shows your position relative to them.'],
+   ['舞台聚光能跟着人物移动。可调光束方向、雾气、人物受光和脚下的光圈。','Stage spotlights can follow players. Adjust the angle, haze, subject lighting and pool of light.'],
+   ['外观可选 Ore 和 Classic。主题色、面板色和工作区底色可分别调整。','Choose Ore or Classic and customize your accent, panels and workspace colors.'],
+   ['本版起采用免费分发与署名许可。可接单制作封面。第三方素材保留各自的授权。','The new attribution and free distribution terms apply from this version. Paid thumbnail commissions are allowed. Third-party assets keep their own terms.']
+  ]
+ },
  '0.6.13':{
   date:'2026-12-19',title:['中英双语编辑器','The editor now speaks English'],
   items:[

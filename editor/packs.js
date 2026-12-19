@@ -117,6 +117,11 @@ C.prepareItems=async keys=>{
    return;
   }
   await C.loadTexture(k);
+  if(k==='item/bow'||k==='item/crossbow'||k==='item/crossbow_standby'){
+   const stem=k.replace('_standby','');
+   await Promise.all([0,1,2].map(i=>C.loadTexture(stem+'_pulling_'+i)));
+   if(stem==='item/crossbow')await C.loadTexture('item/crossbow_arrow');
+  }
   if(k.endsWith('_spear'))await C.loadTexture(k+'_in_hand');
   if(k==='item/spyglass')await C.loadTexture('item/spyglass_model');
   if(k.startsWith('item/')&&k.endsWith('lantern'))await C.loadTexture(k.replace('item/','block/'));

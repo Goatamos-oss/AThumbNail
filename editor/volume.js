@@ -397,6 +397,10 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
      const warm=strength*strength*.98*ao*(1-fog)*(1-.45*direct*(1-sm));
      r+=base[0]*warm*(torch?torch[0]:1);g+=base[1]*warm*(torch?torch[1]:.72);b+=base[2]*warm*(torch?torch[2]:.44);
     }
+    if(environment?.clouds&&Math.max(0,dy*t)>=environment.base&&Math.min(0,dy*t)<=environment.top){
+     const p=environment.clouds(dx,dy,dz,r,g,b,t);
+     r=p[0];g=p[1];b=p[2];
+    }
    }else{
     let a;
     if(lighting.realm){

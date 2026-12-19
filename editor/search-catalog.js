@@ -76,16 +76,15 @@ function catalog(d,tools){
    else{A.run('actor-tab','skin');A.run('pick-skin',a.id)}
   },{id:a.id,preview:['pick-skin',a.id]});
  }
- for(const a of C.poses){
+ for(const a of C.poseCatalog){
   add('poses',a.name,(a.group||'动作')+' · '+(current?'应用到「'+current.name+'」':'新建玩家并套用'),indexed(a,'玩家 动作 姿势 pose'),'套用动作',()=>{
    if(d){
     A.run('finder-pane','stage');
     if(!current&&!d.staging.addPlayer())return;
     if(current)d.staging.choose(current.id);
-    const pick=$('lens').querySelector('[data-setting="pose"]');
-    if(!pick)throw Error('请在场景里选中玩家后再套用动作');
-    pick.value=a.id;pick.dispatchEvent(new Event('change',{bubbles:true}));
-   }else if(!current)A.addCharacter('主角',actor=>C.changePose(actor,a.id,true));
+    if(!A.currentPlayer())throw Error('请在场景里选中玩家后再套用动作');
+    A.run('pose',a.id);
+   }else if(!current)A.addCharacter('主角',actor=>C.pickPose(actor,a.id,true));
    else{A.run('actor-tab','pose');A.run('pose',a.id)}
   },{id:a.id,preview:['pose',a.id]});
  }
@@ -102,8 +101,9 @@ function catalog(d,tools){
    equip:resource&&three&&selected?selected:null,solid:!d&&resource&&three&&!action?()=>place(a,d,true):null
   });
  }
- for(const a of C.fx)add('fx',a.name,a.category,indexed(a,'特效 '+a.category+' '+a.family),'添加特效',()=>{A.run('look');A.run('fx',a.id)},
-  {id:a.id,preview:['fx',a.id],flat:true});
+ for(const a of C.fx)add('fx',a.name,a.category,indexed(a,'特效 '+a.category+' '+a.family),'添加特效',()=>{
+  if(d&&C.isSpot(a))A.run('spot-add-3d');else{A.run('look');A.run('fx',a.id)}
+ },{id:a.id,preview:['fx',a.id],flat:!C.isSpot(a)});
  for(const hit of all){
   if(d&&hit.flat){
    hit.verb='转到 2D';hit.hint+=' · 2D 画布使用';

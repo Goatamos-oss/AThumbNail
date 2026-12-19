@@ -33,9 +33,9 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  const item=k=>p.locator('[data-gitem="'+k+'"]');
  const run=k=>p.click('[data-gdo="'+k+'"]');
  const fill=async(i,k)=>{await slot(i).click();await item(k).click();await p.locator('#gui-apply:enabled').waitFor()};
- for(const [width,height,tool] of [[1350,814,'classic'],[1200,720,'graphite'],[976,695,'paper']]){
+ for(const [width,height,tool] of [[1350,814,'blue'],[1200,720,'graphite'],[976,695,'paper']]){
   await p.setViewportSize({width,height});
-  await p.evaluate(v=>document.documentElement.dataset.ui=v,tool);
+  await p.evaluate(v=>A.appearance.paint({layout:v==='paper'?'ore':'classic',palette:v}),tool);
   const boxes=await p.evaluate(()=>{
    const rect=n=>n.getBoundingClientRect(),grid=document.querySelector('#gui-items');
    const buttons=[...grid.querySelectorAll('[data-gitem]')];
@@ -49,7 +49,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   assert.ok(boxes[0]>=3&&boxes[1]&&boxes[2]<.002,tool+': '+boxes);
  }
  await p.setViewportSize({width:1350,height:814});
- await p.evaluate(()=>document.documentElement.dataset.ui='classic');
+ await p.evaluate(()=>A.appearance.paint({layout:'classic',palette:'blue'}));
  for(const [i,k] of [[1,'grass_block'],[4,'tnt'],[7,'diamond_block']])await fill(i,'block/'+k);
  const preview=()=>p.locator('#gui-canvas canvas').evaluate(c=>c.toDataURL());
  const blocks=await preview();

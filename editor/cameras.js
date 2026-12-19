@@ -9,7 +9,7 @@ const xyz=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isFinite(n)&&Math
 function validCapture(k){
  const o=k?.opt;
  return !!o&&xyz(k.origin)&&xyz(o.at)&&typeof k.dim==='string'&&k.dim.length<=80&&
-  C.validFocus(k.focus)&&typeof k.extend==='boolean'&&Number.isInteger(k.selected)&&k.selected>=-1&&k.selected<=20&&
+  C.validFocus(k.focus)&&C.validLensFX(k.lensFX)&&typeof k.extend==='boolean'&&Number.isInteger(k.selected)&&k.selected>=-1&&k.selected<=20&&
   C.validStage({opt:o})&&Number.isFinite(o.f)&&o.f>=60&&o.f<=6500&&Math.abs(o.angle)<=720&&Math.abs(o.elevation)<=90&&
   Math.abs(o.side??0)<=1100&&Math.abs(o.shiftY??340)<=1600&&o.distance>=0&&o.distance<=16384&&
   Math.abs(o.bank??0)<=180&&(o.orbit==null||Number.isFinite(o.orbit)&&o.orbit>=0&&o.orbit<=16384);
@@ -28,7 +28,7 @@ C.validCameraRig=r=>{
 C.setupCameras=(d,initial,{controls,preview})=>{
  const body=$('space-editor'),pic=$('worldview').parentElement;
  const dim=()=>C.sceneDimension(d.data);
- const capture=()=>clone({opt:d.opt,focus:d.focus,extend:d.extend,selected:d.selected,origin:d.data.origin,dim:dim()});
+ const capture=()=>clone({opt:d.opt,focus:d.focus,lensFX:d.lensFX,extend:d.extend,selected:d.selected,origin:d.data.origin,dim:dim()});
  let items=[],active='',editing='',main=null,guide=true,mini=true,delay=0,serial=0,last='',stopped=false;
  const chosen=()=>items.find(k=>k.id===active&&k.dim===dim());
  const uid=()=>('cam-'+C.uid()).slice(0,64);
@@ -39,7 +39,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    opt.at[i]+=change;
    if(opt.borders){opt.borders[i*2]+=change;opt.borders[i*2+1]+=change}
   }
-  return {opt,focus:clone(k.focus),selected:k.selected,extend:k.extend};
+  return {opt,focus:clone(k.focus),lensFX:clone(k.lensFX),selected:k.selected,extend:k.extend};
  };
  const apply=k=>{Object.assign(d,current(k));d.picking=false};
  function write(){
@@ -135,6 +135,8 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   monitor.hidden=!k||!!editing||!mini||d.picking;
   grid();
   $('space-dof').disabled=!!k?.locked;
+  $('space-lens').disabled=!!k?.locked;
+  $('space-lens').classList.toggle('lens-on',C.lensActive(remote()?k.lensFX:d.lensFX));
   if(k)monitor.querySelector('span').textContent='输出 · '+k.name;
   $('accept-view').title=$('save-view').title=$('camera-dest').title='输出视角 · '+(k?.name||'主视角');
   $('accept-view').querySelector('span').textContent=k?'摄像机 → 2D':'回到 2D 画布';
@@ -168,7 +170,11 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   blk.innerHTML=`<div class="rig-caption"><b>${esc(chosen()?.name||'主视角')} · 镜头</b><small id="lens-mm"></small></div>
    <div class="rig-xyz">${[0,1,2].map(i=>`<label>${'XYZ'[i]}<input type="number" step="0.05" aria-label="镜头位置 ${'XYZ'[i]}" id="lens-pos-${i}"></label>`).join('')}</div>
    <div class="rig-line rig-mm">${[18,24,35,50,85,135].map(mm=>`<button type="button" title="全画幅横向等效焦距 ${mm} mm" data-mm="${mm}">${mm}</button>`).join('')}</div>`;
-  $('lens').prepend(blk);position();
+  const tools=document.createElement('div');tools.className='rig-line lens-tools';
+  tools.innerHTML='<button type="button" id="camera-fx">'+icon('camera')+'镜头效果</button><button type="button" id="camera-dolly">希区柯克变焦</button>';
+  tools.querySelector('#camera-fx').onclick=()=>A.openLens();
+  tools.querySelector('#camera-dolly').onclick=()=>A.openLens('dolly');
+  blk.append(tools);$('lens').prepend(blk);position();
   for(let i=0;i<3;i++)$('lens-pos-'+i).onchange=e=>command('coord',[i,e.target.valueAsNumber]);
  }
  function target(){
@@ -293,6 +299,21 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   }
  }
  load(initial);
+ function setLens(lensFX,zoom){
+  const k=chosen();if(stopped||d.loading||k?.locked)return;
+  d.history.flush();
+  const dst=remote()||d;
+  const before=!k&&zoom?.travel?clone({opt:d.opt,selected:d.selected}):null;
+  dst.lensFX=clone(lensFX);
+  if(zoom?.travel){
+   dst.opt=clone(zoom.opt);dst.selected=-1;
+   if(dst===k)k.origin=d.data.origin.slice();
+   if(dst.focus?.mode==='manual')dst.focus.distance=C.clamp(dst.focus.distance-zoom.travel,.1,4096);
+   d.maxDistance=Math.max(d.maxDistance,Math.ceil(dst.opt.distance));
+  }
+  write();last='';mini=true;controls();d.history.commitLens(before);
+  if(remote())changed();else d.render();
+ }
  function patch(id,change){
   const k=items.find(t=>t.id===id);if(!k||stopped||d.loading)return;
   d.nav.release();d.history.flush();write();
@@ -302,6 +323,6 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   if(change.name)k.name=change.name.slice(0,36);
   last='';controls();d.history.flush();d.render();
  }
- return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,patch,save,load,output,settings,lens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
+ return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
 };
 })();

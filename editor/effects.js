@@ -46,12 +46,15 @@ for(const [i,[sprite,name,color,amount,distribution='cloud']] of sprites.entries
 family('studio','封面光效','XPV001 XMD001','#ff7542',WIDE,1280,
  '熔岩逆光|紫蓝边光|双色隧道|漫画聚焦|暗角聚光|横向镜光|高亮弯箭头|升级对比标记',
  {0:{under:true,opacity:78},1:{under:true,opacity:87,color:'#cb65ff'},2:{under:true,color:'#4689ff',opacity:82},3:{color:'#f0ffff',opacity:65},4:{color:'#0c0717',opacity:93},5:{ratio:4.4,color:'#ffcdfb',width:680},6:{color:'#ff351c',ratio:1.7,width:270},7:{color:'#fff456',ratio:2.35,width:350}});
+list.push({id:'spotlight',family:'glow',index:27,category:'光源与辉光',name:'舞台聚光',keywords:'顶光 灯光 光柱 追光 聚光灯 射灯 光束 剪影 光圈 spotlight stage light god rays',refs:[],
+ color:'#ffdb99',width:896,ratio:WIDE,opacity:100,under:true});
 C.fx=list;C.fxById=Object.fromEntries(list.map(f=>[f.id,f]));C.fxGroups=[...new Set(list.map(f=>f.category))];
 C.fxLayer=(id,overrides={})=>{
  const f=C.fxById[id];
  const y=360;
  return {id,uid:C.uid(),color:f.color,x:640,y,width:f.width,opacity:f.opacity,angle:0,behind:f.under,
-  ...(f.tiles?{distribution:f.distribution,particleSize:100,seed:17}:{}),amount:f.amount??0,text:f.text||'',anchor:'free',bind:'',flip:false,visible:true,...overrides};
+  ...(f.tiles?{distribution:f.distribution,particleSize:100,seed:17}:{}),amount:f.amount??0,text:f.text||'',anchor:'free',bind:'',flip:false,visible:true,
+  ...(id==='spotlight'?C.spotDefaults:{}),...overrides};
 };
 C.uid=()=>Math.random().toString(36).slice(2,11);
 })();
