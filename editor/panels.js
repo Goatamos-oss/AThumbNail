@@ -829,7 +829,8 @@ A.objectPanel=()=>{
    html+=details('生物动作与外观',prop,true,'bone');prop='';
    if(d.id==='mob-ender-dragon')html+=details('双翼、颈部和尾巴',dials(C.dragonDials),false,'move');
    html+=details('生物受光与投影',slide('亮度 (%)','o.exposure',20,200)+slide('受光 (%)','o.mobLight',0,160)+slide('自发光 (%)','o.mobGlow',0,200)+
-    (pinned?toggle('参与投影','o.mobCast'):'')+slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100),false,'sun');
+    (pinned?toggle('参与投影','o.mobCast'):toggle('落地阴影','o.mobGround'))+
+    slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100),false,'sun');
   }
   if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
   if(['title','mark','arrow'].includes(editable)){

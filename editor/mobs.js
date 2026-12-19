@@ -94,14 +94,32 @@ C.mobScreenMarks=d=>{
  return {center:pos(joint('body'),[w/2,h*.46]),head:pos(null,[w/2,0]),feet:pos(null,[w/2,h]),
   face:pos(joint('head'),[w/2,.2*h]),right:pos(joint('rightArm'),[w*.21,h*.45]),left:pos(joint('leftArm'),[w*.79,h*.45])};
 };
-C.mobImage=(d,width,light=C.defaultLight)=>{
+// Set this when inserting a new 2D subject. Existing projects and template
+// backgrounds keep their original contact and glow choices.
+C.mobGroundDefault=id=>!['air','water'].includes(C.mobGroup[id])&&
+ !['mob-ender-dragon','mob-wither'].includes(id);
+C.mobSprite=(d,width,light=C.defaultLight,mode='',interactive=false)=>{
  const actor=C.mobActor(d);if(!actor)return null;
+ if(mode){
+  actor.mobFeet=true;
+  // The compositor mirrors the image after rasterisation. Reflect the
+  // projection ray as well, so the sun stays on the same side of the scene.
+  if(mode==='cast'&&d.flip){
+   const [x,y,z]=light.castDir||light.dir,t=actor.pitch*Math.PI/180;
+   const castDir=light.castDir?[-x,y,z]:[-x,y*Math.cos(t)+z*Math.sin(t),z*Math.cos(t)-y*Math.sin(t)];
+   light={...light,castDir};
+  }
+ }
  // Tall mobs need fewer samples per model unit. Tiny figures still get
  // enough resolution for the head, feet and one-texel accessories.
  const factor={'mob-ender-dragon':.28,'mob-tadpole':5,'mob-endermite':5,'mob-silverfish':3.6,'mob-cod':4,'mob-pufferfish':4.5,'mob-salmon':2.5,'mob-bat':3,'mob-tropical-fish':4,'mob-axolotl':2.4,'mob-allay':4,'mob-vex':4,'mob-parrot':3.7,'mob-ravager':1.1,'mob-sniffer':1.05,'mob-camel':1.2,'mob-camel-husk':1.2,'mob-phantom':1.14,'mob-happy-ghast':2.54,'mob-warden':1.2,'mob-iron-golem':1.28,'mob-spider':1,'mob-bee':2.2,'mob-magma':4,'mob-villager':2.3,'mob-enderman':2.5,'mob-wither':1.08,'mob-slime':4,hen:3.3,'mob-pig':1.9}[d.id]||2;
  const nominal=C.clamp(Math.round(width*factor),d.id==='mob-ender-dragon'?40:138,d.id==='mob-slime'?3360:1910);
- return C.actorRender(actor,nominal,{...light,skipProjection:true}).img;
+ // Reuse the full sprite on translation. Only a cache miss (pose change,
+ // point light or scale) needs a smaller raster while a control is held.
+ return C.actorRender(actor,interactive?Math.min(nominal,416):nominal,
+  {...light,skipProjection:mode!=='cast'},interactive);
 };
+C.mobImage=(d,width,light)=>C.mobSprite(d,width,light)?.img||null;
 // Freeze the chosen reaction in a single frame. Operate on the lit pixels
 // before the sprite is composited so a flash never washes out the background.
 C.mobReaction=(a,rgba)=>{

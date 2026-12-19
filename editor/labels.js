@@ -452,15 +452,20 @@ C.labelImage=(d,width=384,light)=>{
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
 };
-C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null)=>{
+C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>{
  if(d.id==='first-person')return C.paintPov(g,d,scale,lamp,interactive);
  const light=lamp&&(d.solid||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
- const image=C.labelImage(d,d.width*scale,light);
+ const mob=C.byLabel[d.id]?.type==='mob';
+ const mode=drawFloor&&d.mobGround&&d.opacity&&mob&&lamp?.shadowMode!=='none'?
+  (lamp?.shadowMode||'cast'):'';
+ const sprite=mob?C.mobSprite(d,d.width*scale,light,mode,interactive):null;
+ const image=mob?sprite?.img:C.labelImage(d,d.width*scale,light);
  if(!image)return null;
  const wrap=coverage&&C.interleavedTitle(d);
  const t=wrap?coverage.cut(d,image):image;
  const w=d.width,h=w*t.height/t.width;
  C.paintMasked(g,d.mask,g=>{
+  if(mode&&sprite?.mobFeet)drawFloor(g,d,sprite);
   g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
   if(d.flip)g.scale(-1,1);
   if(d.slant)g.transform(1,d.slant,0,1,0,0);

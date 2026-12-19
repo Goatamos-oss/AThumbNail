@@ -264,6 +264,20 @@ function geometry(a){
   const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
   if(!all.length)throw Error('无法预览此模型');
   const foot=all.reduce((l,r)=>l[1]<=r[1]?l:r),low=foot[1];
+  if(!a.sceneLens&&a.mob&&a.mobFeet){
+   // A forefoot can look lower just because it is nearer the camera.
+   // Identify support faces in the unpitched pose, then project their
+   // corners with the same camera as the body. Feet in mid-stride can lift.
+   let floor=Infinity;
+   for(const v of all)floor=Math.min(floor,unview(v)[1]);
+   const soles=[];
+   for(const q of faces){
+    if(unview(q.n)[1]>=-.18)continue;
+    const quad=[q.p,q.p1,q.p3,q.p2];
+    if(quad.some(p=>unview(p)[1]<=floor+1.25))soles.push(quad);
+   }
+   if(soles.length)return {view,unview,contacts,faces,all,low,soles,axes:{},anchors};
+  }
   if(!a.sceneLens)return {view,unview:v=>v,contacts,faces,all,low,soles:[[foot]],axes:{},anchors};
   let y=Infinity;
   for(const v of all)y=Math.min(y,unview(v)[1]);
@@ -669,7 +683,12 @@ function raster(C,params,data,lens){
   const {sx,sy,F,near,d}=lens.scene;
   proj.clip={sx,sy,F,unit:lens.scene.unit,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
  }
- const map=!a.motes&&!a.unit&&!light.vanilla&&size>=55?C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,12)):null;
+ // A 12-sample cap is visible as stair steps on a close-up. Only spend
+ // the extra samples on large stills. Drag previews, crowds and the 3D
+ // viewport keep the small maps and their existing frame budget.
+ const close=!lens.scene&&size>=640&&light.self>0;
+ const map=!a.motes&&!a.unit&&!light.vanilla&&size>=55?
+  C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,close?48:12),close?1664:800):null;
  // Look through the visor at an angle and the inside of the helmet
  // becomes visible behind the cheek. Keep the atlas cutouts and depth
  // test, so the rim pass cannot light the gap as empty background.
@@ -687,6 +706,7 @@ function raster(C,params,data,lens){
     Math.min(w,Math.ceil(Math.max(...x))),Math.min(h,Math.ceil(Math.max(...y)))];
  }
  if(!a.motes&&!light.vanilla)C.lightRim(buf,zBuf,w,h,sc,a,light,bounds);
+ if(!lens.scene&&!a.motes&&!a.unit&&size>=960)C.resolveRigEdges(buf,zBuf,w,h);
  return {buf,emission,map,contacts:data.contacts,depth:a.sceneLens?zBuf:null,parts:proj.parts};
 }
 function pixelsOnly(tex){
@@ -870,7 +890,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   const heights=data.soles.map(group=>group.map(p=>data.unview(p)[1]));
   const floor=Math.min(...heights.flat());
   const soles=lens.soles.map((group,i)=>{
-   const edge=data.recumbent?0:contacts[i].bottom;
+   const edge=data.recumbent||a.mobFeet?0:contacts[i].bottom;
    const expected=Math.min(...group.map(p=>p[1]));
    const delta=edge?-(edge+u)/sc-expected:0;
    return group.map(([x,y,z],j)=>[x-lens.cx,y+delta,z,heights[i][j]-floor]);
@@ -878,6 +898,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   const low=Math.min(...soles.flat().map(p=>p[1]));
   anchors.feet=[lens.cx*sc-l,-(lens.scene?lens.low:low)*sc-u];
   const sprite={img:c,w,h,anchors,fragments,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx,recumbent:data.recumbent,projection:{l,u,F:lens.F,floor}};
+  if(a.mobFeet)sprite.mobFeet=soles[0].length===4;
   if(parts)sprite.parts=parts;
   if(eyes){
    // Derive the glow from the visible eye pixels, never from the bounding

@@ -246,8 +246,11 @@ function ground(g,a,sprite,l,k,plate,ledge=null){
   g.drawImage(tinted(ground.mask,color),0,0);g.restore();
  }else if(opacity&&mode==='round'){
   g.globalAlpha=opacity;
-  const width=9.65*(l.shadowLength??100)*.01;
-  if(sprite.recumbent){
+  const width=(sprite.mobFeet?Math.max(1.6,(right-left)*.65):9.65)*(l.shadowLength??100)*.01;
+  if(sprite.mobFeet){
+   const centre=flat.reduce((total,p)=>total+p[1],0)/flat.length;
+   footprint(g,(left+right)*.5,centre,width,Math.max(.36,dim*width*.85),soft/sc,k*sc,color);
+  }else if(sprite.recumbent){
    const y=flat.reduce((total,p)=>total+p[1],0)/flat.length;
    footprint(g,(left+right)*.5,y,Math.max(width,(right-left)*.52),Math.max(.75,dim*5.5),soft/sc,k*sc,color);
   }else footprint(g,(left+right)*.5,bottom-.72,width,Math.max(.48,dim*5.4),soft/sc,k*sc,color);
@@ -668,11 +671,31 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   focus=null;
  }
  const coverage=!solo&&labels.some(C.interleavedTitle)?C.titleCoverage(width,h):null;
+ function mobFloor(ctx,d,sprite){
+  // Labels have a centre pivot. Player shadows, clipping and receivers
+  // work in cover coordinates around a planted foot.
+  const ratio=d.width/sprite.w,t=d.angle*Math.PI/180,flip=d.flip?-1:1;
+  const u=(sprite.anchors.feet[0]-sprite.w/2)*ratio;
+  const v=(sprite.anchors.feet[1]-sprite.h/2)*ratio+(d.slant||0)*u;
+  const x=d.x+flip*u*Math.cos(t)-v*Math.sin(t),y=d.y+flip*u*Math.sin(t)+v*Math.cos(t);
+  if(y>750||C.maskedAt(d.mask,x,y))return;
+  const subject={x,y,size:32*sprite.sc*ratio,rotation:d.angle*flip,shadow:d.opacity};
+  const support=boxes.findLast(box=>standingOn(box,subject));
+  ctx.save();
+  if(support){
+   ctx.beginPath();for(const p of support.top)ctx.lineTo(...p);
+   ctx.closePath();ctx.clip();
+  }else if(b.view)C.clipStageShadow(ctx,b,subject,receivers,interactive);
+  if(d.flip){ctx.translate(2*x,0);ctx.scale(-1,1)}
+  const pitch=Math.max(.14,Math.sin(d.mobPitch*Math.PI/180));
+  ground(ctx,subject,sprite,{...l,shadowDepth:Math.min(100,(l.shadowDepth??28)*pitch/.28)},k,support?null:plate);
+  ctx.restore();
+ }
  function paintLabel(d){
   const clip=state.duel?.enabled&&d.lane;
   if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
   try{
-   const info=C.paintLabel(g,d,k,l,interactive,coverage);
+   const info=C.paintLabel(g,d,k,l,interactive,coverage,mobFloor);
    if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
   }finally{if(clip)g.restore()}
  }

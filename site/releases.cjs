@@ -20,6 +20,8 @@ module.exports={
    ['雷暴会避开主体寻找落点。拖动预览可以指定闪电位置。','Storms suggest a clear spot for lightning. Drag on the preview to move it.'],
    ['光球的亮芯、光晕、电弧、光芒和反光范围可独立调节。','Adjust the core, halo, arcs, rays and reach of each orb.'],
    ['补光笔支持提亮、压暗、染色和擦除。工程会保存笔触，可以随时重调。','Dodge, burn, tint and erase. Projects save the strokes so you can revisit the lighting.'],
+   ['2D 画布新增的陆地生物会随光源投影。旧工程可在生物属性中开启「落地阴影」。','Land mobs added in 2D now cast shadows. Enable ground shadows in the mob properties for older projects.'],
+   ['改善 2D 特写里衣袖、武器的阴影和斜边锯齿。','Smoother diagonal edges and finer shadows on sleeves and weapons in 2D close-ups.'],
    ['修正提灯握姿、素材库搜索范围和复制粒子 ID 时多出的空格。','Fixed lantern grips, search scope in the library and trailing spaces in copied particle IDs.']
   ]
  },

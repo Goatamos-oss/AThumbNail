@@ -399,6 +399,7 @@ A.addLabel=layer=>{
    delete A.s.background.keptFeet?.[layer.bind];
   }
   const inMobs=A.step==='actors'&&A.tab==='mob'&&C.byLabel[layer.id]?.type==='mob';
+  if(C.byLabel[layer.id]?.type==='mob')layer.mobGround??=C.mobGroundDefault(layer.id);
   A.s.labels.push(layer);
   const inResources=A.desk.active()&&A.step==='resources';
   if(!inMobs&&!inResources){setStep('elements');A.elementMode=C.isParticle(layer)?'particle':C.isSpatial(layer)?'3d':'2d'}

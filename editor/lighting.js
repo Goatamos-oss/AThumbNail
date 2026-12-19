@@ -45,19 +45,85 @@ function depthFace(q,proj,zbuf,w,h){
   }
  }
 }
-C.shadowMap=(data,dir,scale)=>{
+C.shadowMap=(data,dir,scale,limit=800)=>{
  const [x,y,z]=dir,d=Math.hypot(x,z);
  const I=d>.0001?[z/d,0,-x/d]:[1,0,0],J=d>.0001?[-x*y/d,d,-z*y/d]:[0,0,-1];
  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
  for(const v of data.all){
   const i=dot(v,I),j=dot(v,J);l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,j);b=Math.max(b,j);
  }
- const f=Math.min(scale,800/Math.max(1,r-l,b-t));
+ const f=Math.min(scale,limit/Math.max(1,r-l,b-t));
  l-=3/f;t-=3/f;
  const w=Math.ceil((r-l)*f)+3,h=Math.ceil((b-t)*f)+3,depth=new Float32Array(w*h);depth.fill(-Infinity);
  const proj=v=>[(dot(v,I)-l)*f,(dot(v,J)-t)*f,dot(v,dir)];
  for(const q of data.faces)if(dot(q.n,dir)>.00001)depthFace(q,proj,depth,w,h);
  return {proj,w,h,depth,I,J,l,t,f,dir};
+};
+// Four bilinear samples of a 1:2:1 tent, combined into a 4 x 4 footprint.
+// Compare to the receiver plane at each tap, not to a constant depth.
+// This keeps the sleeve shadow smooth without filtering skin or item texels.
+function shadowRow(d,i,z,dx,u){
+ return (d[i-1]>z-dx)*(1-u)+(d[i]>z)*(2-u)+(d[i+1]>z+dx)*(1+u)+(d[i+2]>z+2*dx)*u;
+}
+function smoothShadow(d,i,w,z,dx,dy,u,v){
+ z-=u*dx+v*dy;
+ return (shadowRow(d,i-w,z-dy,dx,u)*(1-v)+shadowRow(d,i,z,dx,u)*(2-v)+
+  shadowRow(d,i+w,z+dy,dx,u)*(1+v)+shadowRow(d,i+2*w,z+2*dy,dx,u)*v)/16;
+}
+// Resolve diagonal stair steps at final size. Follow the two sides of
+// each colour boundary and blend only where it continues one pixel up
+// or down. Flat texel edges and true right-angle corners stay sharp.
+// The unused 2D depth buffer holds sparse writes until both scans finish.
+C.resolveRigEdges=(buf,z,w,h)=>{
+ const pixels=new Uint32Array(buf.buffer),pending=new Uint32Array(z.buffer);
+ const rgba=new Uint8ClampedArray(4),packed=new Uint32Array(rgba.buffer);
+ let n=0;
+ function difference(i,j){
+  if(pixels[i]===pixels[j])return 0;
+  i*=4;j*=4;
+  return Math.max(Math.abs(buf[i+3]-buf[j+3]),Math.abs(buf[i]-buf[j]),
+   Math.abs(buf[i+1]-buf[j+1]),Math.abs(buf[i+2]-buf[j+2]));
+ }
+ function mix(i,j,t){
+  const a=buf[i*4+3]*(1-t),b=buf[j*4+3]*t;
+  if(a+b<1||n>=pending.length-1)return;
+  for(let c=0;c<3;c++)rgba[c]=(buf[i*4+c]*a+buf[j*4+c]*b)/(a+b);
+  rgba[3]=a+b;
+  pending[n++]=i;pending[n++]=packed[0];
+ }
+ function step(i,k,d){
+  const limit=difference(i,i+d)*.45;
+  if(difference(i,k-d)<limit&&difference(i+d,k)<limit)return 1;
+  if(difference(i,k+d)<limit&&difference(i+d,k+d*2)<limit)return -1;
+  return 0;
+ }
+ function run(i,along,d,max){
+  if(difference(i-along,i-along+d)>36)return;
+  let len=1;
+  while(len<max&&difference(i+len*along,i+len*along+d)>36)len++;
+  if(len>=max||len===1&&along!==1)return;
+  const last=i+(len-1)*along;
+  const a=step(i,i-along,d),b=step(last,last+along,d);
+  if(a===b)return;
+  if(len===1){
+   if(a&&b){mix(i,i+d,.125);mix(i+d,i,.125)}
+   return;
+  }
+  for(let k=0;k<(len>>1);k++){
+   const t=.5-(k+.5)/len,l=i+k*along,r=last-k*along;
+   if(a)mix(a>0?l:l+d,a>0?l+d:l,t);
+   if(b)mix(b>0?r:r+d,b>0?r+d:r,t);
+  }
+ }
+ for(let y=2;y<h-2;y++){
+  for(let x=2,i=y*w+2;x<w-2;x++,i++){
+   if(pixels[i]===pixels[i+1]&&pixels[i]===pixels[i+w])continue;
+   if(difference(i,i+w)>36)run(i,1,w,Math.min(w-x-1,25));
+   if(difference(i,i+1)>36)run(i,w,1,Math.min(h-y-1,25));
+  }
+ }
+ if(n>=pending.length-1)return;
+ for(let i=0;i<n;i+=2)pixels[pending[i]]=pending[i+1];
 };
 function lightSurface(q,light,actor){
  const {dir,tint,fill}=light,n=q.n,ld=dot(n,dir);
@@ -185,7 +251,9 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const ds=by/det,dt=-ay/det,axz=z1-z0,bxz=z2-z0;
  const receives=ld>.02&&shadow&&light.self>0;
  const P=receives?shadow.proj(q.p):null,S=receives?shadow.proj(q.p1).map((x,i)=>x-P[i]):null,T=receives?shadow.proj(q.p2).map((x,i)=>x-P[i]):null;
- const bias=receives?(.047+1.22*(1-ld)/Math.max(.08,ld)/shadow.f):0;
+ const filter=receives&&shadow.f>12;
+ const planeX=filter?-dot(q.n,shadow.I)/(ld*shadow.f):0,planeY=filter?-dot(q.n,shadow.J)/(ld*shadow.f):0;
+ const bias=filter?.047:receives?(.047+1.22*(1-ld)/Math.max(.08,ld)/shadow.f):0;
  const edgeMode=a.glintFaces==='edges',
   edgeChest=edgeMode&&q.slot==='chest'&&q.name==='back';
  const faceGain=q.slot&&(edgeMode||a.glintFaces==='back')&&q.name!=='back'?.035:1;
@@ -209,14 +277,13 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const acrossU=polish&&!q.side?edgeStrength(q.p1):0,acrossV=polish?edgeStrength(q.p2):0;
  const glintEdge=polish*(.14+.86*light.specular)*(.38+light.intensity);
  const edgeSize=q.side?.145:.145*Math.max(1,src.width/32);
- // Plain faces have constant illumination across each source texel.
- // Reuse the previous opaque result along the scanline. Semitransparent
- // skin layers, shadows and position-dependent effects keep the full path.
+ // Reuse an opaque texel while the surface and light are unchanged.
+ // Include the shadow factor so that even a subpixel penumbra stays intact.
  const heat=clip&&light.embers?.length&&!q.luminous?light.embers:null;
  const orbs=!q.luminous&&!q.interior&&proj.orbs;
- const plain=!heat&&!orbs&&(!litMob||mobGain===1&&!mobEmission)&&!receives&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
+ const plain=!heat&&!orbs&&(!litMob||mobGain===1&&!mobEmission)&&!power&&!emission&&!polish&&!a.lowerShade&&!q.metal&&!q.shield&&
   !q.luminous&&!gradient&&!tip&&!(q.slot&&src.trimMask&&a.trimLight);
- let previous=-1,copy=0;
+ let previous=-1,copy=0,lastKey=0;
  const underHelmet=q.head&&!q.metal&&!a.headItem&&a.armor.helmet!=='none'?(a.visor||0)*.01:0;
  for(let j=y0i;j<y1i;j++){
   const py=j+.5-y0,px=x0i+.5-x0;
@@ -248,33 +315,35 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     for(let ch=0;ch<3;ch++)buf[o+ch]=(tex[idx+ch]*alpha+buf[o+ch]*prior)/sum;
     buf[o+3]=sum;zBuf[k]=z;continue;
    }
-   if(plain&&alpha===255){
-    const o=k*4;
-    if(idx===previous){
-     buf[o]=buf[copy];buf[o+1]=buf[copy+1];buf[o+2]=buf[copy+2];
-    }else{
-     const lum=tex[idx]*.24+tex[idx+1]*.65+tex[idx+2]*.11;
-     for(let ch=0;ch<3;ch++){
-      const albedo=lum+(tex[idx+ch]-lum)*sat;
-      let val=(albedo*(ambient[ch]+direct[ch])+highlight[ch])*strength;
-      if(underHelmet)val+=(light.fill[ch]*.023-val)*underHelmet;
-      if(contrast!==1)val=96+(val-96)*contrast;
-      if(hurt)val+=((ch?0:255)-val)*hurt;
-      buf[o+ch]=val;
-     }
-     previous=idx;copy=o;
-    }
-    buf[o+3]=255;zBuf[k]=z;
-    if(q.contact&&j>=q.contact.bottom)q.contact.bottom=j+1;
-    continue;
-   }
    let key=1;
    if(receives){
     const X=P[0]+s*S[0]+t*T[0]-.5,Y=P[1]+s*S[1]+t*T[1]-.5,Z=P[2]+s*S[2]+t*T[2]+bias;
     const i0=Math.floor(X),j0=Math.floor(Y),L=shadow.w,d=shadow.depth,offset=j0*L+i0;
     const fx=X-i0,fy=Y-j0;
-    const shade=((d[offset]>Z)*(1-fx)+(d[offset+1]>Z)*fx)*(1-fy)+((d[offset+L]>Z)*(1-fx)+(d[offset+L+1]>Z)*fx)*fy;
+    const shade=filter?smoothShadow(d,offset,L,Z,planeX,planeY,fx,fy):
+     ((d[offset]>Z)*(1-fx)+(d[offset+1]>Z)*fx)*(1-fy)+((d[offset+L]>Z)*(1-fx)+(d[offset+L+1]>Z)*fx)*fy;
     key=1-light.self*shade;
+   }
+   if(plain&&alpha===255){
+    const o=k*4;
+    if(idx===previous&&key===lastKey){
+     buf[o]=buf[copy];buf[o+1]=buf[copy+1];buf[o+2]=buf[copy+2];
+    }else{
+     const fill=1-(1-key)*.115;
+     const lum=tex[idx]*.24+tex[idx+1]*.65+tex[idx+2]*.11;
+     for(let ch=0;ch<3;ch++){
+      const albedo=lum+(tex[idx+ch]-lum)*sat;
+      let val=(albedo*(ambient[ch]*fill+direct[ch]*key)+highlight[ch]*key)*strength;
+      if(underHelmet)val+=(fill*light.fill[ch]*.023-val)*underHelmet;
+      if(contrast!==1)val=96+(val-96)*contrast;
+      if(hurt)val+=((ch?0:255)-val)*hurt;
+      buf[o+ch]=val;
+     }
+     previous=idx;lastKey=key;copy=o;
+    }
+    buf[o+3]=255;zBuf[k]=z;
+    if(q.contact&&j>=q.contact.bottom)q.contact.bottom=j+1;
+    continue;
    }
    let glintRim=0;
    if(polish){
