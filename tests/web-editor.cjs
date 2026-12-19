@@ -176,7 +176,7 @@ async function run(){
   const check=file=>context.request.get(new URL(file,editor).href,{headers:live?{'X-AThumbNail-Probe':'1'}:{}});
   const manifest=await check('files.json');
   assert.deepEqual(await manifest.json(),asset);
-  for(const file of ['index.html','app.js','app.css','icon.svg','LICENSES.txt','photos/cabin.webp']){
+  for(const file of ['index.html','app.js','app.css','artwork.js','theme-spec.js','icon.svg','LICENSES.txt','photos/cabin.webp']){
    const res=await check(file);
    assert.equal(res.status(),200,file);
    assert.equal(hash(await res.body()),asset.files[file],file);

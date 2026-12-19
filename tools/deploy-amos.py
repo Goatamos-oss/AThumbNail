@@ -142,9 +142,9 @@ def web_assets(payload, version):
     prefix = payload / 'editor'
     info = json.loads((prefix / 'files.json').read_bytes())
     files = info['files']
-    required = {'app.css', 'app.js', 'icon.svg', 'index.html', 'LICENSES.txt',
+    required = {'app.css', 'app.js', 'artwork.js', 'theme-spec.js', 'icon.svg', 'index.html', 'LICENSES.txt',
                 'assets/ember-ridge.webp', 'assets/void-crossing.webp'}
-    require(info['version'] == version and required <= files.keys() and 76 <= len(files) <= 500,
+    require(info['version'] == version and required <= files.keys() and 78 <= len(files) <= 500,
             'Wrong or incomplete editor')
     for name, expected in files.items():
         require(name in required or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
@@ -153,7 +153,7 @@ def web_assets(payload, version):
             length, actual = hash_stream(stream, 24 * 1024 * 1024)
         require(length > 0 and actual == expected, 'Wrong editor asset ' + name)
     html = (prefix / 'index.html').read_text(encoding='utf-8')
-    for name in ('app.css', 'app.js'):
+    for name in ('app.css', 'app.js', 'artwork.js'):
         require(name + '?v=' + files[name][:16] in html, 'Mismatched web entry')
     return {'editor/' + name for name in [*files, 'files.json']}
 
@@ -272,11 +272,16 @@ def publish(opts):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
         assets.update(('system.css', 'community/index.html', 'community/app.js', 'community/styles.css',
-                       'community/shelf.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',
+                       'community/shelf.js', 'community/themes.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',
                        'fonts/fraunces.txt', 'art/solstice.webp', 'art/solstice-cover.webp',
                        'projects/solstice.athumb', 'projects/ice-rush.athumb', 'projects/end-flight.athumb'))
         for example in ('picture-tools', 'motion-step', 'lens-spin'):
-            assets.update((f'art/{example}.webp', f'guide/{example}.png'))
+            assets.add(f'art/{example}.webp')
+        for demo in ('snowbound', 'pulse', 'stormlight'):
+            assets.update((f'art/{demo}.webp', f'art/{demo}-before.webp',
+                           f'guide/{demo}.png', f'projects/{demo}.athumb'))
+        for look in ('ore-plus', 'paper', 'pop', 'frost', 'end', 'classic', 'ore', 'christmas'):
+            assets.add(f'art/ui-{look}.webp')
         for kind in ('model', 'item', 'block', 'text', 'pose', 'character'):
             assets.update((f'art/sample-{kind}.webp', f'projects/sample-{kind}.atw'))
         assets.update(('art/aim-guide.webp', 'art/end-flight.webp', 'art/ice-rush.webp',

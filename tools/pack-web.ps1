@@ -27,22 +27,28 @@ foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T03
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
 $parts += 'art/aim-guide.webp','art/ice-rush.webp','art/end-flight.webp',
     'guide/aim-compare.png','guide/end-build.png','guide/ice-rush.png','editor/files.json'
-$parts += 'system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js',
+$parts += 'system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js','community/themes.js',
     'fonts/outfit.woff2','fonts/outfit.txt','fonts/fraunces.woff2','fonts/fraunces.txt',
     'art/solstice.webp','art/solstice-cover.webp','projects/solstice.athumb','projects/end-flight.athumb','projects/ice-rush.athumb'
 foreach ($name in @('picture-tools','motion-step','lens-spin')) {
-    $parts += "art/$name.webp","guide/$name.png"
+    $parts += "art/$name.webp"
+}
+foreach ($id in @('snowbound','pulse','stormlight')) {
+    $parts += "art/$id.webp","art/$id-before.webp","guide/$id.png","projects/$id.athumb"
+}
+foreach ($look in @('ore-plus','paper','pop','frost','end','classic','ore','christmas')) {
+    $parts += "art/ui-$look.webp"
 }
 foreach ($kind in @('model','item','block','text','pose','character')) {
     $parts += "art/sample-$kind.webp","projects/sample-$kind.atw"
 }
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $site 'editor/files.json') -Encoding utf8 | ConvertFrom-Json -AsHashtable
-if ($manifest.version -cne $v -or $manifest.files.Count -lt 76) { throw 'Missing web editor' }
-foreach ($key in @('index.html','app.js','app.css','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {
+if ($manifest.version -cne $v -or $manifest.files.Count -lt 78) { throw 'Missing web editor' }
+foreach ($key in @('index.html','app.js','app.css','artwork.js','theme-spec.js','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {
     if (!$manifest.files.ContainsKey($key)) { throw "Missing online editor file $key" }
 }
 foreach ($key in $manifest.files.Keys) {
-    if ($key -cnotmatch '^(index\.html|app\.(css|js)|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
+    if ($key -cnotmatch '^(index\.html|app\.(css|js)|(artwork|theme-spec)\.js|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
         (Get-FileHash -LiteralPath (Join-Path $site "editor/$key")).Hash.ToLowerInvariant() -cne $manifest.files[$key]) {
         throw "Unknown or modified web asset $key"
     }
