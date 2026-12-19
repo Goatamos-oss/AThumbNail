@@ -495,3 +495,80 @@ html[data-desk=true]:lang(en) #properties .desk-pages .bar{grid-template-columns
  html[data-desk=true] #library #steps button{height:36px}
  html[data-desk=true] #advance #desk-placement{min-height:34px}
 }
+/* Let a short shelf show the matches below the search box. Larger
+   type, including a local font, must never spill onto the first row. */
+html[data-desk=true] #library{
+ & #filter .desk-items{display:grid;gap:7px;min-width:0}
+ & #filter .desk-items :is(.bar,.line,.search){min-width:0;margin:0}
+ & #filter .desk-items .line{gap:5px}
+ & #filter .desk-items .bar{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:1px}
+ & #filter .desk-items :is(button,select){white-space:nowrap;font-size:var(--desk-small)}
+ & #filter .desk-items button{gap:4px;padding-inline:3px;min-width:0}
+ & #filter .desk-items .icon{width:35px;height:35px;flex:0 0 35px}
+ & #filter .desk-items .search{flex:1.3}
+ & #filter .desk-items .search input{min-width:0;width:100%}
+ & #filter .desk-items .line:has(.search) select{max-width:46%}
+ & #filter .desk-items .line:has([data-action=image-label]) button:last-child{flex:1.35}
+}
+@container library (max-width:335px){
+ html[data-desk=true] #library #filter .desk-items .line:last-child button:not(.icon) svg{display:none}
+ html[data-desk=true]:lang(en) #library #filter .desk-items .bar svg{display:none}
+ html[data-desk=true]:lang(en) #editor #library #filter button:not(.icon){padding-inline:2px;font-size:min(var(--desk-label),13px)}
+ html[data-desk=true]:lang(en) #library[data-step=backgrounds] #filter .line button svg{display:none}
+}
+@media(max-width:850px),(max-height:545px){
+ html[data-desk=true] #library{
+  & #filter{overflow-y:auto;overscroll-behavior:contain;min-height:0;max-height:max(60px,calc(100% - 136px));flex:none}
+  & #filter:not(:empty):not(:has(.desk-search)){padding:7px 10px 2px}
+  & #filter .desk-items{gap:4px}
+  & #filter .desk-items .line :is(button,select,.search){height:33px;min-height:32px;line-height:1.15}
+  & #filter .desk-items .bar{padding:1px}
+  & #filter .desk-items .bar button{height:30px;min-height:30px}
+  & #filter .desk-items .icon{flex-basis:33px}
+  & #filter .desk-items .search>svg{display:none}
+  & #filter .desk-items .search{padding:0}
+  & #filter .desk-items .search input{height:100%;padding:0 8px}
+  & #filter .desk-items .search input::placeholder{overflow:hidden;text-overflow:ellipsis}
+  & #filter .desk-items :is(button,select){font-size:12px}
+  & #choices>.section:first-child{margin-block:0 6px;min-height:21px}
+  & #choices>.section:first-child button{padding-block:2px;min-height:23px}
+  &[data-step=elements] #choices{padding-top:4px}
+  &[data-step=elements] #choices>.caption{display:none}
+ }
+ html[data-desk=true] #editor #library:is([data-step=actors],[data-step=backgrounds]){
+  & #filter{display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+  & #filter :is(.bar,.line,.search){min-width:0;width:100%;margin:0}
+  & #filter .bar{padding:1px;gap:1px}
+  & #filter .line{gap:4px}
+  & #filter .search{height:32px;min-height:32px;padding-inline:7px}
+  & #filter .search input{width:100%;height:100%;padding:0;font-size:12px;text-overflow:ellipsis}
+  & #filter :is(button,select){height:32px;min-height:31px;line-height:1.15;font-size:12px;padding:2px}
+  & #filter select{padding-left:5px}
+  & #filter button.icon{width:30px;flex:0 0 30px}
+  & #filter .bar button{height:29px;min-height:29px}
+  &[data-step=actors] #filter:has(.search){
+   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+   &>.line:first-child{grid-area:1/1}
+   &>.search{grid-area:1/2}
+   &>.search svg{display:none}
+   &>.bar,&>.line:not(:first-child){grid-column:1/-1}
+  }
+  &[data-step=backgrounds] #filter:has([data-action=reframe]){
+   grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+   &>.bar,&>.search{grid-column:1/-1}
+   & .line button svg{display:none}
+  }
+ }
+}
+@media(min-width:548px) and (max-width:850px) and (max-height:530px){
+ html[data-desk=true] #library #filter{max-height:max(68px,calc(100% - 111px))}
+ html[data-desk=true] #library #filter:not(:empty):not(:has(.desk-search)){padding:4px 9px 2px}
+ html[data-desk=true] #library #filter .desk-items{gap:3px}
+ html[data-desk=true] #library[data-step=elements] #choices>.section:first-child{font-size:12px;line-height:1.2;margin:0 0 3px}
+ html[data-desk=true] #library[data-step=elements] #choices>.section:first-child:not(:has(button)){display:none}
+ html[data-desk=true] #library[data-step=elements] #choices{padding-top:2px}
+}
+@media(min-width:851px) and (max-height:440px){
+ html[data-desk=true] #editor #library #steps button{height:40px;min-height:36px}
+ html[data-desk=true] #editor #library #steps button svg{display:none}
+}

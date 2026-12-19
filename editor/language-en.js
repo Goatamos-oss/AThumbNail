@@ -658,6 +658,7 @@ C.englishLabels={
  "人群":"Crowd",
  "搭建":"Build",
  "应用":"Apply",
+ "导入模型":"Import model",
  "导入模组模型":"Import mod models",
  "保存工程":"Save project",
  "打开工程":"Open project",

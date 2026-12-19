@@ -331,14 +331,29 @@ A.library=()=>{
  }
  if(st==='elements'){
   const particle=A.elementMode==='particle',three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
-  html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker'],['particle','粒子','sun']],A.elementMode)+
-   (particle?btn('vault','大屏浏览粒子','maximize','particles','wide vault-open')+search('搜监守者、音波、图腾、方块…',A.query)+
-    line(choose('粒子分类',C.particleOptions(),A.particleGroup||'','particle-group'),btn('pack','材质包','paint')):
-   btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+search(three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query)+
-   line(choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category'),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
+  const group=()=>particle?choose('粒子分类',C.particleOptions(),A.particleGroup||'','particle-group'):
+   choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category');
+  const query=search(particle?'搜监守者、音波、图腾、方块…':three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query);
+  if(desk){
+   const modes=bar('element-mode',[['3d','3D','box'],['2d','2D','sticker'],['particle','粒子','sun']],A.elementMode);
+   const vault=act('vault','maximize',particle?'大屏浏览粒子':'大屏浏览素材',particle?'particles':'sidebar');
+   const tools=particle?'':three?line(btn('space','3D 布景','box'),btn('mod-library','导入模型','box','','','导入模组模型 · JAR')):
+    line(btn('image-label','图片','plus'),btn('pixel-open','像素画','pixel'),btn('vault','游戏界面','screen','game-ui','','游戏界面 · 按钮与容器'));
+   html='<div class="desk-items">'+line(modes,vault)+line(query,group(),particle?act('pack','paint','材质包'):'')+tools+'</div>';
+  }else html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker'],['particle','粒子','sun']],A.elementMode)+
+   (particle?btn('vault','大屏浏览粒子','maximize','particles','wide vault-open')+query+line(group(),btn('pack','材质包','paint')):
+   btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+query+
+   line(group(),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
    (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide')));
  }
- $('filter').innerHTML=html;A.desk.bindTemplates();A.choices();
+ const filters=$('filter');
+ filters.innerHTML=html;
+ if(desk&&st==='backgrounds'){
+  for(const button of filters.querySelectorAll('[data-action=bg-group]')){
+   button.dataset.enShort=({plates:'Gallery',buildings:'Builds',scenes:'Terrain'})[button.dataset.val];
+  }
+ }
+ A.desk.bindTemplates();A.choices();
 };
 A.choices=()=>{
  A.cancelPlayer?.();

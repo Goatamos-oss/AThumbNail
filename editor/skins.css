@@ -498,3 +498,16 @@ html[data-motion=false] .desk-pop,html[data-motion=false] #template-demo figure{
  html[data-ui] :is(#host,#command,#editor,#space-editor,#modal,.desk-pop) :is(button,a,summary,input,.tile,select),
  html[data-ui] #host:after,html[data-ui] #host:before{transition:none!important;animation:none!important}
 }
+/* Landscape phones need room for three controls and the first row of
+   assets. Keep the finish of each theme without the desktop margins. */
+@media(min-width:548px) and (max-width:850px) and (max-height:530px){
+ html[data-desk=true][data-density]{
+  & #editor #library{margin:0;border-block:0}
+  & #editor #library #steps button{height:38px;min-height:34px;margin-block:0}
+  & #editor #library #steps{padding-block:0}
+  & #editor #library #filter .desk-items .bar{height:35px;display:grid;align-items:center}
+  & #editor #library #filter .desk-items .bar button{height:28px;min-height:28px}
+  & #mobile{padding-block:3px}
+  & #mobile button{min-height:32px;height:32px;line-height:1.2;padding-block:3px;font-size:min(14px,var(--desk-label))}
+ }
+}

@@ -149,6 +149,22 @@ async function run(){
   await p.click('#filter [data-action=element-mode][data-val=particle]');
   await p.locator('#filter [data-list=particle-group]').waitFor();
   assert(await p.locator('#choices').evaluate(el=>el.clientHeight>=100));
+  for(const [width,height] of [[320,568],[568,320],[812,375]]){
+   await p.setViewportSize({width,height});
+   for(const mode of ['particle','3d','2d']){
+    await p.click('#filter [data-action=element-mode][data-val="'+mode+'"]');
+    const state=await p.evaluate(()=>{
+     const filters=document.getElementById('filter'),matches=document.getElementById('choices');
+     return {available:matches.clientHeight,spill:filters.scrollHeight-filters.clientHeight,
+      covered:[...filters.querySelectorAll('button,input,select')].some(el=>{
+       const r=el.getBoundingClientRect();
+       return r.width>0&&!el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      })};
+    });
+    assert(!state.covered&&state.spill<=1&&state.available>=(width===568?72:100),
+     'Elements shelf '+mode+' '+width+' × '+height+' '+JSON.stringify(state));
+   }
+  }
   console.log('Narrow shelves, search, template selection and extra controls passed');
   await p.close();
   tab=start;
