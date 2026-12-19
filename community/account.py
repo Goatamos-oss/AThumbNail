@@ -93,7 +93,8 @@ def start(db, setup, destination):
             'manifest': {
                 'name': 'AThumbNail Creators', 'url': ORIGIN + HOME,
                 'redirect_url': SETUP_CALLBACK, 'callback_urls': [CALLBACK],
-                'hook_attributes': {'active': False}, 'public': True,
+                # GitHub validates the nested URL even for a disabled webhook.
+                'hook_attributes': {'active': False, 'url': ORIGIN + API + 'webhook'}, 'public': True,
                 'default_permissions': {}, 'default_events': []
             }
         }

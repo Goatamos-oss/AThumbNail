@@ -148,7 +148,13 @@
   prompt(t('开通社区登录','Enable community sign-in'),t('仅限 Goatamos-oss。确认后会在 GitHub 创建 AThumbNail Creators 应用。只使用公开身份，不申请仓库读写权限。密钥由 GitHub 直接交给服务器。','For Goatamos-oss only. Confirm the AThumbNail Creators app on GitHub. It uses public identity only. GitHub delivers its credentials directly to the server.'),
    action(t('在 GitHub 上确认','Confirm on GitHub'),async()=>{
     const registration=await read('setup',{}),url=new URL(registration.url);
-    if(url.origin!=='https://github.com'||url.pathname!=='/settings/apps/new')throw problem('provider');
+    const m=registration.manifest,root='https://amosgame.com/athumbnail/',callback=root+'api/community/';
+    if(url.origin!=='https://github.com'||url.pathname!=='/settings/apps/new'||!url.searchParams.get('state')||
+       m?.url!==root+'community/'||m.redirect_url!==callback+'registered'||m.callback_urls?.length!==1||
+       m.callback_urls[0]!==callback+'callback')throw problem('provider');
+    // 0.6.14 servers sent only active:false. GitHub also validates the hook URL.
+    m.hook_attributes={url:callback+'webhook',active:false};
+    m.default_permissions={};m.default_events=[];
     const form=el('form');form.method='POST';form.action=url.href;
     const field=el('input');field.type='hidden';field.name='manifest';field.value=JSON.stringify(registration.manifest);
     form.append(field);document.body.append(form);form.submit();

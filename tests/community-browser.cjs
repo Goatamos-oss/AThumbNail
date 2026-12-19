@@ -82,6 +82,28 @@ async function run(){
    await p.waitForURL(app+'#'+key);if(selector)await p.locator(selector).first().waitFor();
   };
   const click=(p,name)=>p.getByRole('button',{name,exact:true}).first().click();
+  // Inspect the actual encoded form without sending QA traffic to GitHub.
+  // The web client must work with the first API as well as the fixed API.
+  const setup=await visit(-1,'featured'),api=home+'api/community/';
+  for(const legacy of [true,false]){
+   const hook={active:false,url:api+'webhook'};
+   const endpoint='https://github.com/settings/apps/new?state=qa';
+   await setup.route(api+'session',r=>r.fulfill({json:{configured:false,user:null}}));
+   await setup.route(api+'setup',r=>r.fulfill({json:{url:endpoint,manifest:{
+    name:'AThumbNail Creators',url:app,public:true,default_permissions:{},default_events:[],
+    redirect_url:api+'registered',callback_urls:[api+'callback'],hook_attributes:legacy?{active:false}:hook
+   }}}));
+   await setup.route('https://github.com/**',r=>r.fulfill({status:204}));
+   await setup.goto(app+'?qa='+(legacy?1:2)+'#setup');
+   const [post]=await Promise.all([setup.waitForRequest(endpoint),click(setup,'在 GitHub 上确认')]);
+   assert.equal(post.method(),'POST');
+   assert.match(post.headers()['content-type'],/^application\/x-www-form-urlencoded/);
+   const m=JSON.parse(new URLSearchParams(post.postData()).get('manifest'));
+   assert.equal(m.url,app);assert.deepEqual(m.hook_attributes,hook);
+   assert.equal(m.redirect_url,api+'registered');assert.deepEqual(m.callback_urls,[api+'callback']);
+   assert.deepEqual(m.default_permissions,{});assert.deepEqual(m.default_events,[]);
+  }
+  await setup.context().close();
   const anonymous=await visit(-1,'featured');
   await anonymous.locator('.samples').waitFor();
   assert.equal(await anonymous.locator('article').count(),3);await shot(anonymous,'club-featured');

@@ -120,6 +120,12 @@ class CommunityTests(unittest.TestCase):
         for label, expected in [('invalid', '#login-error/owner'), ('correct', '#ready')]:
             data = self.a.call('/setup', {})
             self.assertEqual(data['manifest']['default_permissions'], {})
+            self.assertEqual(data['manifest']['default_events'], [])
+            self.assertEqual(data['manifest']['url'], 'https://amosgame.com/athumbnail/community/')
+            self.assertEqual(data['manifest']['hook_attributes'], {
+                'active': False, 'url': 'https://amosgame.com/athumbnail/api/community/webhook'})
+            self.assertEqual(data['manifest']['redirect_url'], account.SETUP_CALLBACK)
+            self.assertEqual(data['manifest']['callback_urls'], [account.CALLBACK])
             params = urllib.parse.urlsplit(data['url']).query
             self.a.call('/registered?code=' + label + '&' + params, status=303)
             self.assertTrue(self.a.last['Location'].endswith(expected))
