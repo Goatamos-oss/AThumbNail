@@ -389,6 +389,14 @@ async function main(){
   await page.locator('#remember-site-language').uncheck();
   await page.click('[data-language=en]');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  const qq=page.locator('#copy-qq');
+  assert.equal(await page.locator('#qq-number').innerText(),'1140346869');
+  assert.match(await qq.getAttribute('aria-label'),/QQ group number 1140346869/);
+  // Keep the browser test away from the system clipboard.
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.qqTest=text}}}));
+  await qq.click();
+  assert.equal(await page.evaluate(()=>window.qqTest),'1140346869');
+  assert.equal(await page.locator('#qq-status').innerText(),'Group number copied');
   if(!process.env.ATHUMBNAIL_SITE){
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await page.waitForFunction(()=>document.getElementById('user-total').textContent==='12,649');
@@ -403,6 +411,12 @@ async function main(){
   await page.click('[data-language=zh-CN]');
   await page.reload();assert.equal(await picker.isVisible(),false);
   assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  assert.match(await qq.getAttribute('aria-label'),/复制 QQ 用户群号 1140346869/);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+  await qq.focus();await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>getSelection().toString()),'1140346869');
+  assert.equal(await page.locator('#qq-status').innerText(),'已选中群号，请手动复制');
+  await page.evaluate(()=>{delete navigator.clipboard;getSelection().removeAllRanges()});
   if(!process.env.ATHUMBNAIL_SITE||process.env.ATH_LIVE_COUNTER){
    await meter.waitFor();assert.match(await meter.innerText(),/用户人数：/);
    await meter.locator('summary').click();assert.match(await meter.innerText(),/浏览器只计一次/);

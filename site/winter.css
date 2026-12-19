@@ -151,7 +151,17 @@ footer .bili{color:#ffc4b7}
 #site-language input{accent-color:var(--fir);height:17px;width:17px;margin:0}
 #site-language :focus-visible{outline-color:var(--berry)}
 @media(max-height:370px){#language-title{margin:10px 0}#site-language{padding:14px 20px}#site-language label{margin-top:8px}}
-#user-count{margin:9px 0 0;border:0;padding:0;background:none;color:#eefaea;font-size:14px}
+.community-row{margin-top:10px;display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#user-count{margin:0;border:0;padding:0;background:none;color:#eefaea;font-size:14px}
+.qq-contact{position:relative;display:inline-flex}
+#copy-qq{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;font-size:14px;font-weight:650;line-height:1.5;color:#e3fff1;background:#0b463ccc;border:1px solid #93d9b89e;border-radius:6px;padding:3px 10px;cursor:pointer}
+.community-row #user-count summary,#copy-qq{min-height:34px;box-sizing:border-box}
+#copy-qq strong{font:800 16px var(--mono);letter-spacing:.4px;color:#b6ffe6;user-select:all}
+#copy-qq svg{width:15px;height:15px}
+#copy-qq:is(:hover,:focus-visible){color:#fff;background:#146155;border-color:#aaffd7}
+#qq-status:not(:empty){position:absolute;z-index:4;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:13px;color:#132b25;font-weight:700;background:#fff4d4;border:2px solid #0b2722;padding:4px 10px;box-shadow:2px 2px #0009;border-radius:6px;white-space:nowrap;pointer-events:none}
+@media(max-width:900px){.community-row{justify-content:center}}
+@media(max-width:530px){.community-row{gap:6px}.community-row #user-count summary,#copy-qq{font-size:12px;padding-inline:7px;gap:5px;min-height:37px}.community-row #user-count summary strong,#copy-qq strong{font-size:14px}}
 #user-count summary{display:inline-flex;align-items:center;gap:7px;list-style:none;font:inherit;font-weight:650;color:inherit;padding:3px 11px;border-radius:6px;border:1px solid #77b99b88;background:#082e25b0}
 #user-count summary::after{content:'ⓘ';font-size:12px;color:#c6e4ce}
 #user-count summary::-webkit-details-marker{display:none}

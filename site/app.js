@@ -434,12 +434,19 @@
    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   });
  }
- $('copy').onclick=async()=>{
-  const code=$('digest'),status=$('copy-status');
-  try{await navigator.clipboard.writeText(code.textContent);status.textContent=tr('已复制','Copied')}
+ async function copyText(code,status,success,fallback){
+  try{await navigator.clipboard.writeText(code.textContent);status.textContent=success}
   catch{
    const range=document.createRange(),sel=getSelection();range.selectNodeContents(code);
-   sel.removeAllRanges();sel.addRange(range);status.textContent=tr('已选中校验值，请手动复制','Selected. Copy manually.');
+   sel.removeAllRanges();sel.addRange(range);status.textContent=fallback;
   }
+ }
+ $('copy').onclick=()=>copyText($('digest'),$('copy-status'),tr('已复制','Copied'),tr('已选中校验值，请手动复制','Selected. Copy manually.'));
+ let qqTimeout;
+ $('copy-qq').onclick=async()=>{
+  const status=$('qq-status');
+  await copyText($('qq-number'),status,tr('群号已复制','Group number copied'),tr('已选中群号，请手动复制','Selected. Copy manually.'));
+  clearTimeout(qqTimeout);
+  qqTimeout=setTimeout(()=>{status.textContent=''},2400);
  };
 })();
