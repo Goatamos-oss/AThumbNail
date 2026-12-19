@@ -5,6 +5,25 @@ const C=window.CoverStudio,A=C.app,{$,icon,btn,esc}=A;
 const query=new URLSearchParams(window.location.search);
 const page=$('editor'),photo=$('photo'),surface=$('surface'),stage=$('stage');
 if(query.has('embedded'))document.body.classList.add('embedded');
+// On Windows the context menu belongs to the element under the pointer at
+// release. Pointer capture on the canvas alone does not cover HUD controls.
+{
+ const nativeMenu=el=>el?.isContentEditable||el?.closest?.('textarea,select,a[href],input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=color])');
+ let rightDrag=null;
+ const clear=()=>{rightDrag=null};
+ document.addEventListener('pointerdown',e=>{
+  rightDrag=e.button===2&&!nativeMenu(e.target)?{id:e.pointerId,until:Infinity}:null;
+ },true);
+ document.addEventListener('pointerup',e=>{
+  if(rightDrag?.id===e.pointerId)rightDrag.until=e.timeStamp+350;
+ },true);
+ document.addEventListener('pointercancel',clear,true);
+ window.addEventListener('blur',clear);
+ document.addEventListener('contextmenu',e=>{
+  if(!nativeMenu(e.target)||(e.button===2&&rightDrag&&e.timeStamp<=rightDrag.until))e.preventDefault();
+  clear(); // Keep propagation for in-editor actions such as clearing a slot.
+ },true);
+}
 document.querySelectorAll('i[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
 const undo=[],redo=[];let pendingSave=0,version=0,raf=0,replacing=false,grid=false,mini=false,original=false,clean=false,zoom=1,offset=[0,0],drag=null,suppress=false,hover=null;
 const copy=structuredClone;
