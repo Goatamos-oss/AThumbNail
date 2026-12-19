@@ -159,6 +159,7 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 - 在正式主机使用随站点包提供的独立计数服务。先用发布记录里的摘要核对整个归档及三个 Python 脚本。运行 `sudo python3 install-users.py <site-users.py 的 SHA-256>`，给 `deploy-amos.py` 加上 `--user-count`。已启用的配置后续部署会保留。服务由本机 Unix 套接字激活，只允许 Nginx 用户连接。状态目录为 `/var/lib/athumbnail-users`，独立于各版网页。不要把数据库或这三个脚本放进站点公开目录。
 - 仅当浏览器请求网页编辑器入口或本站 EXE 时计一次。发起下载不等于完成安装。匿名标记使用站点路径下的一年期 HttpOnly Cookie。数据库只保存标记的摘要，不保存 IP、账号、工程、设备信息或访问时间。同一浏览器重复下载、续传、再进网页版不会重复计数。不同设备、清除 Cookie 或无痕会话会影响准确度。普通主页访问、更新器、预取和校验探测不增加人数。校验时加请求头 `X-AThumbNail-Probe: 1`。
+- Chromium 点击 `<a download>` 时可能绕过 Playwright 的请求拦截，导致测试下载计入人数。真实点击和去重测试在本地跑。线上测试使用带探测标记的请求，按页面上的完整下载地址检查响应头、文件大小和摘要。
 - `python tests/site-users.py` 测试去重和持久化，设置 `ATH_NGINX_PATH` 为本机 Nginx 可执行文件绝对路径可额外运行隔离的端到端测试。加上 `ATH_TEST_COUNTER_BROWSER=1` 同时测试两套独立 Chrome 用户环境。服务器只在回环地址临时监听。`python tests/install-users.py` 用 pyfakefs 测试安装和回退。
 
 ### 站点切换
@@ -171,7 +172,9 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 ```powershell
 $env:ATHUMBNAIL_SITE='https://amosgame.com/athumbnail/'
+$env:ATH_LIVE_COUNTER='1'
 npm run test:site
 npm run test:web
+Remove-Item Env:ATH_LIVE_COUNTER
 Remove-Item Env:ATHUMBNAIL_SITE
 ```

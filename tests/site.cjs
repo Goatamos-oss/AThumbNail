@@ -21,8 +21,9 @@ function start(){
  });
 }
 async function verifyDownloads(page,url){
+ const live=!!process.env.ATHUMBNAIL_SITE;
  const request=async file=>{
-  const resp=await page.request.get(new URL(file,url).href,{timeout:90000});
+  const resp=await page.request.get(new URL(file,url).href,{timeout:90000,headers:live?{'X-AThumbNail-Probe':'1'}:{}});
   assert.equal(resp.status(),200,file);
   return resp;
  };
@@ -30,13 +31,13 @@ async function verifyDownloads(page,url){
  assert.deepEqual(await (await request('release.json')).json(),meta);
  const {file,bytes,sha256}=meta.windows;
  assert.equal((await (await request('downloads/'+file+'.sha256')).text()).trim(),sha256+'  '+file);
- const res=await request('downloads/'+file);
+ const target='downloads/'+file+'?v='+sha256;
+ const res=await request(target);
  const blob=await res.body();
  assert.equal(blob.length,bytes);
  assert.equal(sha(blob),sha256);
  assert.equal(blob.toString('ascii',0,2),'MZ');
  assert.equal(page.url(),url.href);
- const target='downloads/'+file+'?v='+sha256;
  // The cache key on the URL must not change Chrome's filename to .txt.
  const installers=page.locator('a[download][href*=".exe?"]');
  assert.deepEqual(await installers.evaluateAll(list=>list.map(a=>[a.getAttribute('href'),a.download])),[[target,file],[target,file]]);
@@ -44,6 +45,14 @@ async function verifyDownloads(page,url){
  assert.equal(await page.locator('a[download][href*=".sha256?"]').getAttribute('href'),'downloads/'+file+'.sha256?v='+sha256);
  assert.equal(await page.locator('#digest').textContent(),sha256);
  assert.equal(await page.locator('[href*="{{"]').count(),0);
+ // Chromium sends <a download> outside Playwright route interception.
+ // A real click in production would create a new counter entry on every run.
+ // Check the exact link and HTTP response above. Test the click on loopback.
+ if(live){
+  assert.match(res.headers()['content-disposition']||'',/^attachment(?:;|$)/i);
+  console.log('Published EXE, both links, disposition and SHA-256 verified without a visitor',version,bytes);
+  return;
+ }
  const download=page.waitForEvent('download');
  await page.locator('.hero-actions [download]').click();
  const saved=await download;
@@ -357,7 +366,6 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
  try{
   const page=await b.newPage({viewport:{width:1280,height:830},reducedMotion:'reduce',acceptDownloads:true});
-  if(process.env.ATHUMBNAIL_SITE)await page.route(url.href+'downloads/**',r=>r.continue({headers:{...r.request().headers(),'x-athumbnail-probe':'1'}}));
   page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});

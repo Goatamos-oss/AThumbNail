@@ -168,14 +168,15 @@ async function run(){
   const scene=fs.readFileSync(await image.path());
   assert.equal(scene.readUInt32BE(16),1280);assert.equal(scene.readUInt32BE(20),720);assert(scene.length>60000);
   console.log('3D workspace, camera and PNG',scene.length,'bytes');
-  const manifest=await context.request.get(new URL('files.json',editor).href);
+  const check=file=>context.request.get(new URL(file,editor).href,{headers:live?{'X-AThumbNail-Probe':'1'}:{}});
+  const manifest=await check('files.json');
   assert.deepEqual(await manifest.json(),asset);
   for(const file of ['index.html','app.js','app.css','icon.svg','LICENSES.txt','photos/cabin.webp']){
-   const res=await context.request.get(new URL(file,editor).href);
+   const res=await check(file);
    assert.equal(res.status(),200,file);
    assert.equal(hash(await res.body()),asset.files[file],file);
   }
-  assert.equal((await context.request.get(new URL('assets/reference-previews.js',editor).href)).status(),404);
+  assert.equal((await check('assets/reference-previews.js')).status(),404);
   assert.deepEqual(errors,[]);
   console.log('PASS web editor, manifest, desktop download and public boundaries, '+loaded.size+' backgrounds loaded');
  }catch(e){
