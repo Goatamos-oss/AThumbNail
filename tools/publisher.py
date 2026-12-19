@@ -1,0 +1,233 @@
+#!/usr/bin/python3 -IB
+"""Forced command for the unprivileged AThumbNail release key.
+
+Only public release archives under the project's fixed GitHub repository are
+accepted. There is no shell, inherited stdin, user-defined URL or executable
+hook. No code from the archive is ever run by the publisher.
+"""
+import contextlib
+import errno
+import gzip
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+HOME = Path('/var/lib/athumbnail-publish')
+ROOT = HOME / 'site'
+CURL = '/usr/bin/curl'
+SOURCE = 'https://github.com/Goatamos-oss/AThumbNail/releases/download/'
+MAX = 128 * 1024 * 1024
+VERSION = r'[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}'
+SHA = r'[0-9a-f]{64}'
+ID = '(?:initial|' + SHA + ')'
+FILES = re.compile(r'athumbnail/(?:[a-zA-Z0-9_-]{1,64}/){0,5}[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}'
+                   r'\.(?:css|js|json|html|svg|webp|png|txt|woff2|athumb|atw|exe|exe\.sha256)')
+EXTRAS = {'home-link.html', 'home-link.css', 'deploy-amos.py', 'install-users.py', 'site-users.py'}
+
+
+def check(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def hashfile(file):
+    result = hashlib.sha256()
+    with file.open('rb') as stream:
+        for part in iter(lambda: stream.read(262144), b''):
+            result.update(part)
+    return result.hexdigest()
+
+
+def unpack(archive, directory, version):
+    exe = 'athumbnail/downloads/AThumbNail-' + version + '-win-x64.exe'
+    found, total = set(), 0
+    # Bound the uncompressed archive as well as the extracted files, including
+    # PAX headers. Construct target names ourselves and ignore metadata.
+    with tempfile.TemporaryFile(dir=directory) as tmp:
+        with gzip.open(archive, 'rb') as src:
+            while True:
+                block = src.read(262144)
+                if not block:
+                    break
+                check(tmp.tell() + len(block) <= MAX * 2, 'Archive too big')
+                tmp.write(block)
+        tmp.seek(0)
+        with tarfile.open(fileobj=tmp, mode='r:') as tar:
+            for entry in tar:
+                name = entry.name
+                check(entry.isfile() and not entry.issparse() and 0 < entry.size <= MAX,
+                      'Only ordinary site files accepted')
+                total += entry.size
+                check(name not in found and total <= MAX * 2 and len(found) < 2500, 'Bad bundle size')
+                found.add(name)
+                if name in EXTRAS:
+                    continue
+                check(FILES.fullmatch(name) and '..' not in name, 'Invalid path')
+                if name.startswith('athumbnail/downloads/') or '.exe' in name:
+                    check(name in (exe, exe + '.sha256'), 'Unexpected installer')
+                target = directory / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open('xb') as dest, tar.extractfile(entry) as src:
+                    shutil.copyfileobj(src, dest, 262144)
+                check(target.stat().st_size == entry.size, 'Truncated asset')
+                target.chmod(0o644)
+    validate(directory, version, True)
+
+
+def validate(directory, version=None, community=False):
+    check(directory.is_dir() and not directory.is_symlink(), 'Release missing')
+    site = directory / 'athumbnail'
+    check(not site.is_symlink() and site.is_dir(), 'Missing site root')
+    info = json.loads((site / 'release.json').read_bytes())
+    v = info['version']
+    check(info['project'] == 'AThumbNail' and re.fullmatch(VERSION, v) and (version is None or v == version),
+          'Wrong project or version')
+    name = 'AThumbNail-' + v + '-win-x64.exe'
+    meta, exe = info['windows'], site / 'downloads' / name
+    check(meta['file'] == name and exe.stat().st_size == meta['bytes'] and
+          hashfile(exe) == meta['sha256'], 'Wrong installer')
+    check(Path(str(exe) + '.sha256').read_text('ascii').split() == [meta['sha256'], name],
+          'Checksum file mismatch')
+    check(name in (site / 'index.html').read_text('utf-8'), 'Homepage mismatch')
+    editor = site / 'editor'
+    manifest = json.loads((editor / 'files.json').read_bytes())
+    files = manifest['files']
+    check(manifest['version'] == v and {'app.js','app.css','index.html','LICENSES.txt'} <= files.keys()
+          and 76 <= len(files) <= 500, 'Editor mismatch')
+    for item, digest in files.items():
+        check(FILES.fullmatch('athumbnail/editor/' + item) and '..' not in item and
+              hashfile(editor / item) == digest, 'Editor content mismatch')
+    if community:
+        for asset in ('community/index.html', 'community/shelf.js', 'community/app.js', 'system.css'):
+            check((site / asset).is_file(), 'Community missing')
+    return v
+
+
+def download(directory, version, suffix, checksum):
+    name = 'AThumbNail-' + version + '-amosgame' + suffix + '.tar.gz'
+    url = SOURCE + 'v' + version + '/' + name
+    dest = directory / 'site.tar.gz'
+    subprocess.run([CURL, '-q', '--fail', '--silent', '--show-error', '--location',
+                    '--max-redirs', '4', '--proto', '=https', '--proto-redir', '=https',
+                    '--retry', '1', '--max-filesize', str(MAX), '--connect-timeout', '20',
+                    '--max-time', '360', '--output', str(dest), url],
+                   stdin=subprocess.DEVNULL, env={'PATH': '/usr/bin:/bin'}, check=True, timeout=770)
+    check(dest.stat().st_size <= MAX and hashfile(dest) == checksum, 'Archive checksum mismatch')
+    return dest
+
+
+def release(root, item):
+    check(re.fullmatch(ID, item), 'Unknown release')
+    return root / 'releases' / item
+
+
+def current(root):
+    p = (root / 'active').resolve(strict=True)
+    check(p == release(root, p.name), 'Wrong active site')
+    return p
+
+
+def switch(root, new):
+    check(new == release(root, new.name) and new.is_dir() and not new.is_symlink(), 'Bad release')
+    pointer = root / '.next'
+    with contextlib.suppress(FileNotFoundError):
+        pointer.unlink()
+    pointer.symlink_to('releases/' + new.name, target_is_directory=True)
+    pointer.replace(root / 'active')
+
+
+def verify_live(directory):
+    def get(tail):
+        return subprocess.check_output([CURL, '-q', '--fail', '--silent', '--max-time', '18',
+                                        '--noproxy', '*', '--resolve', 'amosgame.com:443:127.0.0.1',
+                                        '--header', 'X-AThumbNail-Probe: 1',
+                                        'https://amosgame.com/athumbnail/' + tail],
+                                       stdin=subprocess.DEVNULL, env={'PATH': '/usr/bin:/bin'}, timeout=20)
+    site = directory / 'athumbnail'
+    for name, target in (('', 'index.html'), ('release.json', 'release.json'), ('editor/', 'editor/index.html')):
+        check(get(name) == (site / target).read_bytes(), 'Live verification failed')
+    info = json.loads((site / 'release.json').read_bytes())['windows']
+    check(hashlib.sha256(get('downloads/' + info['file'])).hexdigest() == info['sha256'],
+          'Download verification failed')
+    check(type(json.loads(get('api/users')).get('users')) is int, 'Counter unavailable')
+    if (site / 'community/index.html').is_file():
+        check(get('community/') == (site / 'community/index.html').read_bytes(), 'Community verification failed')
+        check('configured' in json.loads(get('api/community/session')), 'Community service unavailable')
+
+
+def stage(root, previous, dest, version, suffix, sha, fetch):
+    check(shutil.disk_usage(root).free >= MAX * 5, 'Not enough space to stage')
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        tmp = Path(work)
+        archive = fetch(tmp, version, suffix, sha)
+        unpack(archive, tmp, version)
+        archive.unlink()
+        folder = tmp / 'athumbnail/downloads'
+        for file in (previous / 'athumbnail/downloads').iterdir():
+            if (file.is_file() and not file.is_symlink() and
+                re.fullmatch('AThumbNail-' + VERSION + r'-win-x64\.exe(?:\.sha256)?', file.name) and
+                not (folder / file.name).exists()):
+                try:
+                    os.link(file, folder / file.name)
+                except OSError as why:
+                    if why.errno not in (errno.EPERM, errno.EXDEV, errno.EACCES):
+                        raise
+                    shutil.copyfile(file, folder / file.name)
+        tmp.chmod(0o755)
+        tmp.rename(dest)
+
+
+def command(root, cmd, fetch=download, probe=verify_live):
+    previous = current(root)
+    if cmd == 'status':
+        return {'active': previous.name, 'version': validate(previous),
+                'releases': sorted(p.name for p in (root / 'releases').iterdir() if re.fullmatch(ID, p.name))}
+    send = re.fullmatch(r'publish (' + VERSION + r')(-r[1-9][0-9]{0,2})? (' + SHA + ')', cmd)
+    back = re.fullmatch('rollback (' + ID + ')', cmd)
+    if send:
+        version, rev, sha = send.groups()
+        dest = release(root, sha)
+        if not dest.exists():
+            stage(root, previous, dest, version, rev or '', sha, fetch)
+        validate(dest, version, True)
+    elif back:
+        dest = release(root, back[1])
+        version = validate(dest)
+    else:
+        raise ValueError('Release key permits only status, publish and rollback')
+    switch(root, dest)
+    try:
+        probe(dest)
+    except BaseException:
+        switch(root, previous)
+        raise
+    return {'active': dest.name, 'previous': previous.name, 'version': version, 'verified': True}
+
+
+def main():
+    import fcntl
+    import pwd
+    os.umask(0o022)
+    check(sys.argv[1:] == ['-c', 'athumbnail-release'], 'Interactive login disabled')
+    check(not sys.stdin.isatty(), 'Terminal disabled')
+    check(os.getuid() != 0 and pwd.getpwuid(os.getuid()).pw_name == 'athpublish', 'Restricted account only')
+    check(ROOT.resolve() == ROOT and (ROOT / 'releases').resolve() == ROOT / 'releases', 'Not a release root')
+    with (ROOT / 'publish.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        print(json.dumps(command(ROOT, os.environ.get('SSH_ORIGINAL_COMMAND', ''))))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as err:
+        print('Publication refused:', str(err) if isinstance(err, ValueError) else type(err).__name__,
+              file=sys.stderr)
+        sys.exit(1)

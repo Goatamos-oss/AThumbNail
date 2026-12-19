@@ -1,0 +1,192 @@
+"""Test the actual release policy and failure recovery without credentials or network."""
+import base64
+from contextlib import contextmanager
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+TOOLS = Path(__file__).resolve().parents[1] / 'tools'
+sys.path.insert(0, str(TOOLS))
+import publisher as pub
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace('-', '_'), TOOLS / (name + '.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+owner = load('install-delivery')
+legacy = load('deploy-amos')
+old = '0.6.13'
+new = '0.6.14'
+
+
+def site(version):
+    files = {'index.html': 'editor', 'app.js': 'test', 'app.css': 'css', 'LICENSES.txt': 'text'}
+    files.update({'photos/file%d.webp' % i: 'image' for i in range(80)})
+    name = 'AThumbNail-' + version + '-win-x64.exe'
+    digest = hashlib.sha256(version.encode()).hexdigest()
+    info = {'project': 'AThumbNail', 'version': version,
+            'windows': {'file': name, 'sha256': digest, 'bytes': len(version)}}
+    result = {'athumbnail/editor/' + k: v.encode() for k, v in files.items()}
+    manifest = {k: hashlib.sha256(v.encode()).hexdigest() for k, v in files.items()}
+    result['athumbnail/editor/files.json'] = json.dumps({'files': manifest, 'version': version}).encode()
+    result['athumbnail/index.html'] = name.encode()
+    result['athumbnail/downloads/' + name] = version.encode()
+    result['athumbnail/downloads/' + name + '.sha256'] = (digest + '  ' + name).encode()
+    result['athumbnail/release.json'] = json.dumps(info).encode()
+    for path in ('community/index.html', 'community/app.js', 'community/shelf.js', 'system.css'):
+        result['athumbnail/' + path] = b'asset'
+    return result
+
+
+def archive(src, extra=None):
+    with tarfile.open(src, 'w:gz') as tar:
+        for k, v in site(new).items():
+            meta = tarfile.TarInfo(k)
+            meta.size = len(v)
+            tar.addfile(meta, io.BytesIO(v))
+        if extra:
+            tar.addfile(extra, io.BytesIO(b'x'))
+
+
+@contextmanager
+def links(root):
+    # Windows hosts without developer mode cannot create symlinks. Exercise
+    # switch() and current() using real symlinks on the deployment OS.
+    if os.name != 'nt':
+        yield
+        return
+    active = []
+
+    def switch(base, dest):
+        assert root == base
+        active[:] = [dest]
+
+    with patch.object(pub, 'current', lambda r: active[0]), patch.object(pub, 'switch', switch):
+        yield
+
+
+class Policy(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name).resolve()
+        link = links(self.root)
+        link.__enter__()
+        self.addCleanup(link.__exit__, None, None, None)
+        initial = self.root / 'releases' / 'initial'
+        for k, v in site(old).items():
+            file = initial / k
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(v)
+        pub.switch(self.root, initial)
+        self.archive = self.root / 'fixture.tar.gz'
+        archive(self.archive)
+        self.digest = pub.hashfile(self.archive)
+
+    def request(self, line, probe=lambda p: None):
+        def fetch(folder, version, suffix, digest):
+            self.assertEqual((version, suffix, digest), (new, '-r2', self.digest))
+            path = folder / 'bundle'
+            path.write_bytes(self.archive.read_bytes())
+            return path
+        return pub.command(self.root, line, fetch, probe)
+
+    def publish(self, **args):
+        return self.request('publish ' + new + '-r2 ' + self.digest, **args)
+
+    def test_only_supported_operations(self):
+        for cmd in ('', 'id', 'sh', 'sftp', 'scp -t /tmp', 'status x', 'status\n', 'status; echo 1',
+                    'rollback ../../x', 'publish https://invalid.tld', 'publish v0.2.1 ' + self.digest,
+                    'publish 0.6.14 ' + self.digest + ' next', 'publish 0.6.14-r0 ' + self.digest):
+            with self.subTest(cmd=cmd), self.assertRaises(ValueError):
+                self.request(cmd)
+        self.assertEqual(self.request('status')['active'], 'initial')
+
+    def test_publish_rollback_and_reuse(self):
+        result = self.publish()
+        self.assertTrue(result['verified'])
+        self.assertEqual(result['active'], self.digest)
+        self.assertEqual(self.request('status')['version'], new)
+        self.assertEqual(len(list((pub.current(self.root) / 'athumbnail/downloads').glob('*.exe'))), 2)
+        self.assertEqual(self.request('rollback initial')['version'], old)
+        self.archive.unlink()
+        self.assertEqual(self.publish()['version'], new)
+        self.assertEqual(self.request('rollback ' + self.digest)['version'], new)
+
+    def test_failure_recovery(self):
+        def fail(path):
+            self.assertEqual(pub.current(self.root), path)
+            raise RuntimeError('test failure')
+        with self.assertRaises(RuntimeError):
+            self.publish(probe=fail)
+        self.assertEqual(self.request('status')['active'], 'initial')
+        (pub.release(self.root, self.digest) / 'athumbnail/editor/app.js').write_bytes(b'altered')
+        with self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(self.request('status')['active'], 'initial')
+
+    def test_archive_bounds(self):
+        for name, kind in (('athumbnail/../escape.js', tarfile.REGTYPE),
+                           ('athumbnail/api/exec.py', tarfile.REGTYPE),
+                           ('athumbnail/file.js', tarfile.SYMTYPE), ('athumbnail/file.js', tarfile.LNKTYPE),
+                           ('athumbnail/index.html', tarfile.REGTYPE), ('/tmp/a.js', tarfile.REGTYPE),
+                           ('athumbnail/downloads/fake.exe', tarfile.REGTYPE)):
+            meta = tarfile.TarInfo(name)
+            meta.size, meta.type = 1, kind
+            archive(self.archive, meta)
+            self.digest = pub.hashfile(self.archive)
+            with self.subTest(name=name, kind=kind), self.assertRaises(ValueError):
+                self.publish()
+            self.assertEqual(self.request('status')['active'], 'initial')
+            self.assertFalse(pub.release(self.root, self.digest).exists())
+
+    def test_source_and_checksums(self):
+        def simulate(argv, **kwargs):
+            self.assertIn('--proto-redir', argv)
+            self.assertEqual(argv[-1], pub.SOURCE + 'v' + new + '/AThumbNail-' + new + '-amosgame-r2.tar.gz')
+            Path(argv[-2]).write_bytes(self.archive.read_bytes())
+        with patch.object(pub.subprocess, 'run', simulate):
+            pub.download(self.root, new, '-r2', self.digest)
+            with self.assertRaises(ValueError):
+                pub.download(self.root, new, '-r2', '0' * 64)
+        initial = pub.current(self.root)
+        next((initial / 'athumbnail/downloads').glob('*.exe')).write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            pub.validate(initial)
+
+    def test_key_and_nginx(self):
+        key = base64.b64encode(b'\0\0\0\x0bssh-ed25519\0\0\0\x20' + b'x' * 32).decode()
+        entry, fingerprint = owner.key_entry(key)
+        self.assertEqual(entry, 'restrict,command="athumbnail-release" ssh-ed25519 ' + key + ' AThumbNail-publish\n')
+        self.assertTrue(fingerprint.startswith('SHA256:'))
+        for bad in (key + '\n', key + ' extra', 'a' * 68, 'ssh-rsa ' + key):
+            with self.assertRaises(RuntimeError):
+                owner.key_entry(bad)
+        main = legacy.user_routes(legacy.ROUTES.replace('__BASE__', owner.BASE.as_posix()))
+        before, after = 'location /other { }\n', '\nlocation /cutecube { }'
+        result = owner.routes(before + main + after)
+        self.assertTrue(result.startswith(before) and result.endswith(after))
+        self.assertEqual(result.count('mirror /athumbnail/_record;'), 2)
+        self.assertIn('root /var/lib/athumbnail-publish/site/active;', result)
+        self.assertIn('proxy_pass http://unix:/run/athumbnail-community.sock:/;', result)
+        self.assertNotIn('Access-Control-Allow-Origin', owner.COMMUNITY)
+        with self.assertRaises(RuntimeError):
+            owner.routes(result)
+        self.assertIn('DynamicUser=yes', owner.SERVICE_CONFIG)
+        self.assertIn('SocketMode=0600', owner.SOCKET_CONFIG)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

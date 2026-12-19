@@ -201,6 +201,8 @@ def publish(opts):
     if (prev/'athumbnail').exists():
         require(not any(p.is_symlink() for p in (prev/'athumbnail').rglob('*')), 'Unexpected site symlink')
     routes = (prev / 'routes.inc').read_text(encoding='utf-8')
+    require('# AThumbNail restricted delivery' not in routes,
+            'This host uses restricted delivery. Run tools/publish.ps1 from the release workstation.')
     old_home = (prev / 'portal/index.html').read_text(encoding='utf-8')
     require('href="/cutecube/"' in old_home and '/cutecube/' in routes, 'Unexpected site')
     fragment = ROUTES.replace('__BASE__', str(base))

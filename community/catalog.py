@@ -1,0 +1,334 @@
+"""Account boundaries, publication lifecycle and public collections."""
+import hashlib
+import re
+import sqlite3
+import time
+from pathlib import Path
+
+from . import account
+from .wire import need, Problem, string, png_image, recipe, project, TYPES
+
+
+def connect(path):
+    db = sqlite3.connect(str(path), timeout=4)
+    db.row_factory = sqlite3.Row
+    db.execute('PRAGMA foreign_keys=ON')
+    db.execute('PRAGMA trusted_schema=OFF')
+    db.execute('PRAGMA secure_delete=ON')
+    return db
+
+
+def init(path):
+    db = connect(path)
+    try:
+        need(db.execute('PRAGMA user_version').fetchone()[0] in (0, 1), 'migration', 503)
+        db.executescript(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8'))
+    finally:
+        db.close()
+
+
+def number(value, limit=2 ** 53 - 1):
+    need(isinstance(value, (str, int)) and re.fullmatch('[1-9][0-9]{0,15}', str(value)) and int(value) <= limit)
+    return int(value)
+
+
+def user_card(a):
+    return dict(id=a['id'], login=a['login'], name=a['alias'] or a['login'], color=a['color'],
+                official=a['id'] == account.OWNER)
+
+
+def session(db, user, key):
+    resp = {'configured': bool(account.credentials(db)), 'user': None}
+    if user:
+        resp.update(user=dict(user_card(user), bio=user['bio'], blocked=bool(user['blocked'])),
+                    csrf=account.digest('csrf:' + key))
+    return resp
+
+
+def profile(db, uid, visitor):
+    user = db.execute('SELECT * FROM accounts WHERE id=?', (uid,)).fetchone()
+    need(user and (not user['blocked'] or uid in (visitor, account.OWNER)), 'missing', 404)
+    stats = db.execute('''SELECT COUNT(*) AS posts,COUNT(featured) AS featured,
+        COALESCE(SUM(has_project),0) AS projects FROM posts WHERE owner=? AND state='published' ''',
+                       (uid,)).fetchone()
+    fans = db.execute('SELECT COUNT(*),COUNT(CASE WHEN user=? THEN 1 END) FROM follows WHERE creator=?',
+                      (visitor, uid)).fetchone()
+    return dict(**user_card(user), bio=user['bio'], joined=user['joined'], **dict(stats),
+                followers=fans[0], following=bool(fans[1]))
+
+
+def limit(db, uid, action, count, seconds=86400):
+    now = int(time.time())
+    db.execute('DELETE FROM activity WHERE moment<?', (now - 86400,))
+    rows = db.execute('SELECT COUNT(*) FROM activity WHERE user=? AND action=? AND moment>?',
+                      (uid, action, now - seconds)).fetchone()[0]
+    need(rows < count, 'limit', 429)
+    db.execute('INSERT INTO activity VALUES (?,?,?)', (uid, action, now))
+
+
+def active(user):
+    need(user, 'auth', 401)
+    need(not user['blocked'], 'blocked', 403)
+    return user['id']
+
+
+def edit_profile(db, user, data):
+    uid = active(user)
+    name = string(data.get('name', ''), 39)
+    bio = string(data.get('bio', ''), 140, multiline=True)
+    color = data.get('color', 'mint')
+    need(color in ('mint', 'rose', 'blue', 'gold', 'iris', 'coral'))
+    if uid != account.OWNER:
+        need(not re.search(r'(?:athumbnail|goatamos[-_ ]?oss|官方|管理员|moderator|admin)', name, re.I),
+             'reserved')
+    with db:
+        limit(db, uid, 'profile', 24)
+        db.execute('UPDATE accounts SET alias=?,bio=?,color=? WHERE id=?', (name, bio, color, uid))
+    return profile(db, uid, uid)
+
+
+def toggle_follow(db, user, creator, on):
+    uid = active(user)
+    need(creator != uid and type(on) is bool)
+    with db:
+        limit(db, uid, 'follow', 120)
+        need(db.execute('SELECT 1 FROM accounts WHERE id=? AND blocked=0', (creator,)).fetchone(), 'missing', 404)
+        if on:
+            db.execute('INSERT OR IGNORE INTO follows VALUES(?,?,?)', (uid, creator, int(time.time())))
+        else:
+            db.execute('DELETE FROM follows WHERE user=? AND creator=?', (uid, creator))
+    return profile(db, creator, uid)
+
+
+def readable(row, uid):
+    # Moderators can only inspect content that has actually been submitted.
+    return row and (row['state'] == 'published' or row['owner'] == uid or
+                    row['state'] == 'pending' and uid == account.OWNER)
+
+
+def get_row(db, post, uid):
+    row = db.execute('SELECT * FROM posts WHERE id=?', (post,)).fetchone()
+    need(readable(row, uid), 'missing', 404)
+    return row
+
+
+def card(db, row, uid, with_code=False):
+    pid = row['id']
+    author = db.execute('SELECT * FROM accounts WHERE id=?', (row['owner'],)).fetchone()
+    likes = db.execute("SELECT COUNT(*) FROM reactions WHERE post=? AND action='like'", (pid,)).fetchone()[0]
+    mine = {r[0] for r in db.execute('SELECT action FROM reactions WHERE post=? AND user=?', (pid, uid))}
+    item = {k: row[k] for k in ('id', 'title', 'kind', 'caption', 'state', 'version', 'published', 'updated')}
+    item.update(author=user_card(author), tags=row['tags'].split('\n') if row['tags'] else [],
+                featured=bool(row['featured']), project=bool(row['has_project']),
+                likes=likes, liked='like' in mine, saved='save' in mine)
+    if row['owner'] == uid:
+        item['note'] = row['note']
+    if uid == account.OWNER:
+        item['reports'] = [r[0] for r in db.execute('SELECT reason FROM reports WHERE post=? ORDER BY created DESC LIMIT 20', (pid,))]
+    if row['parent']:
+        original = db.execute("SELECT id,title FROM posts WHERE id=? AND state='published'", (row['parent'],)).fetchone()
+        if original:
+            item['source'] = dict(original)
+    if with_code:
+        item['code'] = db.execute('SELECT code FROM assets WHERE post=?', (pid,)).fetchone()[0]
+    return item
+
+
+def listing(db, uid, query):
+    page = number(query.get('page', '1'), 10000)
+    size = number(query.get('size', '18'), 24)
+    feed = query.get('feed', 'latest')
+    kind = query.get('kind')
+    order = 'p.published DESC,p.id DESC'
+    filters, args = [], []
+    if feed in ('mine', 'saved', 'following', 'review', 'reports'):
+        need(uid, 'auth', 401)
+    if feed in ('review', 'reports'):
+        need(uid == account.OWNER, 'forbidden', 403)
+    if feed == 'mine':
+        filters.append('p.owner=?')
+        args.append(uid)
+        order = 'p.updated DESC,p.id DESC'
+        if query.get('state'):
+            need(query['state'] in ('draft', 'pending', 'published', 'returned'))
+            filters.append('p.state=?')
+            args.append(query['state'])
+    elif feed == 'review':
+        filters.append("p.state='pending'")
+        order = 'p.updated ASC,p.id ASC'
+    else:
+        filters.append("p.state='published'")
+        if feed == 'featured':
+            filters.append('p.featured IS NOT NULL')
+            order = 'p.featured DESC,p.id DESC'
+        elif feed == 'workshop':
+            filters.append("p.kind!='cover'")
+        elif feed == 'projects':
+            filters.append('p.has_project=1')
+        elif feed == 'reports':
+            filters.append('EXISTS(SELECT 1 FROM reports WHERE post=p.id)')
+        elif feed == 'saved':
+            filters.append("EXISTS(SELECT 1 FROM reactions WHERE post=p.id AND user=? AND action='save')")
+            args.append(uid)
+        elif feed == 'following':
+            filters.append('EXISTS(SELECT 1 FROM follows WHERE creator=p.owner AND user=?)')
+            args.append(uid)
+        elif feed == 'popular':
+            order = "(SELECT COUNT(*) FROM reactions WHERE post=p.id AND action='like') DESC," + order
+        else:
+            need(feed == 'latest')
+    if query.get('creator'):
+        filters.append('p.owner=?')
+        args.append(number(query['creator']))
+    if kind:
+        need(kind in TYPES + ('cover',))
+        filters.append('p.kind=?')
+        args.append(kind)
+    for term in string(query.get('q', ''), 64).lower().split()[:5]:
+        filters.append("instr(lower(p.title||' '||p.tags||' '||p.caption||' '||a.login||' '||a.alias),?)>0")
+        args.append(term)
+    clauses = ' FROM posts p JOIN accounts a ON a.id=p.owner WHERE ' + ' AND '.join(filters)
+    total = db.execute('SELECT COUNT(*)' + clauses, args).fetchone()[0]
+    rows = db.execute('SELECT p.*' + clauses + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?',
+                      args + [size, (page - 1) * size])
+    codes = feed == 'workshop' and query.get('format') == 'editor'
+    return dict(page=page, total=total, next=total > page * size,
+                items=[card(db, row, uid, codes) for row in rows])
+
+
+def asset(db, pid, uid, what):
+    row = get_row(db, pid, uid)
+    if what == 'image':
+        return db.execute('SELECT image FROM assets WHERE post=?', (pid,)).fetchone()[0]
+    code = db.execute('SELECT code FROM assets WHERE post=?', (pid,)).fetchone()[0]
+    need(code and (what == 'recipe' or row['has_project']), 'missing', 404)
+    return project(code) if what == 'project' else code.encode('ascii')
+
+
+
+def current(db, pid, data, uid):
+    row = get_row(db, pid, uid)
+    need(type(data.get('version')) is int and data['version'] == row['version'], 'changed', 409)
+    return row
+
+
+def quota(db, user):
+    if user['id'] == account.OWNER:
+        return
+    # Pending submissions and withdrawals count towards the same rolling limit.
+    established = db.execute("SELECT 1 FROM posts WHERE owner=? AND state='published' LIMIT 1",
+                             (user['id'],)).fetchone()
+    limit(db, user['id'], 'submit', 12 if established else 3)
+
+
+def save(db, user, data, pid=None):
+    uid = active(user)
+    kind = data.get('kind')
+    need(kind in TYPES + ('cover',))
+    title = string(data.get('title'), 48, True)
+    caption = string(data.get('caption', ''), 500, multiline=True)
+    tags = data.get('tags', [])
+    need(isinstance(tags, list) and len(tags) <= 5)
+    tags = '\n'.join(dict.fromkeys(string(t, 16, True) for t in tags))
+    code = data.get('code', '')
+    need(isinstance(code, str) and (code or kind == 'cover'), 'recipe')
+    if code:
+        code, _ = recipe(code, 'template' if kind == 'cover' else kind)
+    share = bool(code) and kind in ('cover', 'template')
+    need(data.get('consent') is True and (not code or data.get('share') is True), 'consent')
+    state = data.get('state')
+    need(state in ('draft', 'pending'))
+    parent = number(data['source']) if data.get('source') else None
+    image = png_image(data['image'])[0] if data.get('image') else None
+    now = int(time.time())
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        limit(db, uid, 'update', 60, 3600)
+        if state == 'pending':
+            quota(db, user)
+        if pid:
+            row = current(db, pid, data, uid)
+            need(row['owner'] == uid, 'forbidden', 403)
+            need(row['state'] in ('draft', 'returned'), 'withdraw', 409)
+            parent = row['parent']
+            if not image:
+                image = db.execute('SELECT image FROM assets WHERE post=?', (pid,)).fetchone()[0]
+        else:
+            need(image, 'image')
+            need(db.execute('SELECT COUNT(*) FROM posts WHERE owner=?', (uid,)).fetchone()[0] < 300, 'limit', 429)
+            if parent:
+                source = get_row(db, parent, uid)
+                need(source['state'] == 'published' and (source['has_project'] or source['kind'] != 'cover'))
+        fingerprint = hashlib.sha256(kind.encode() + (code.encode() if code else image)).hexdigest()
+        need(not db.execute('SELECT 1 FROM posts WHERE owner=? AND sha=? AND id<>?',
+                            (uid, fingerprint, pid or 0)).fetchone(), 'duplicate', 409)
+        if pid:
+            db.execute('''UPDATE posts SET kind=?,title=?,caption=?,tags=?,state=?,note='',version=version+1,
+                          updated=?,has_project=?,sha=? WHERE id=?''',
+                       (kind, title, caption, tags, state, now, share, fingerprint, pid))
+            db.execute('UPDATE assets SET image=?,code=? WHERE post=?', (image, code, pid))
+        else:
+            pid = db.execute('''INSERT INTO posts(owner,kind,title,caption,tags,parent,state,created,updated,has_project,sha)
+                                VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
+                             (uid, kind, title, caption, tags, parent, state, now, now, share, fingerprint)).lastrowid
+            db.execute('INSERT INTO assets VALUES(?,?,?)', (pid, image, code))
+    return card(db, get_row(db, pid, uid), uid)
+
+
+def transition(db, user, pid, data):
+    uid = active(user)
+    action = data.get('action')
+    now = int(time.time())
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        row = current(db, pid, data, uid)
+        state, published, featured, note = row['state'], row['published'], row['featured'], ''
+        if action in ('like', 'save', 'report'):
+            need(state == 'published', 'missing', 404)
+            if action == 'report':
+                reason = string(data.get('reason'), 240, True)
+                limit(db, uid, 'report', 12)
+                db.execute('INSERT OR REPLACE INTO reports VALUES(?,?,?,?)', (uid, pid, reason, now))
+            else:
+                need(type(data.get('on')) is bool)
+                limit(db, uid, 'reaction', 180, 3600)
+                if data['on']:
+                    db.execute('INSERT OR IGNORE INTO reactions VALUES(?,?,?,?)', (uid, pid, action, now))
+                else:
+                    db.execute('DELETE FROM reactions WHERE user=? AND post=? AND action=?', (uid, pid, action))
+            return card(db, row, uid)
+        if action in ('withdraw', 'submit', 'delete'):
+            need(row['owner'] == uid, 'forbidden', 403)
+            if action == 'delete':
+                db.execute('DELETE FROM posts WHERE id=?', (pid,))
+                return {'removed': pid}
+            if action == 'submit':
+                need(state in ('draft', 'returned') and data.get('consent') is True)
+                quota(db, user)
+                state = 'pending'
+            else:
+                need(state in ('published', 'pending'))
+                state, published, featured = 'draft', None, None
+        else:
+            need(uid == account.OWNER, 'forbidden', 403)
+            if action in ('publish', 'pick'):
+                need(state == 'pending', 'changed', 409)
+                state, published, featured = 'published', now, now if action == 'pick' else None
+            elif action == 'return':
+                need(state in ('pending', 'published'))
+                note = string(data.get('reason'), 240, True)
+                state, published, featured = 'returned', None, None
+            elif action in ('feature', 'unfeature', 'dismiss'):
+                need(state == 'published')
+                if action != 'dismiss':
+                    featured = now if action == 'feature' else None
+            else:
+                raise Problem(400, 'invalid')
+            if action in ('return', 'dismiss'):
+                db.execute('DELETE FROM reports WHERE post=?', (pid,))
+        db.execute('''UPDATE posts SET state=?,published=?,featured=?,note=?,updated=?,version=version+1
+                      WHERE id=?''', (state, published, featured, note, now, pid))
+        # Returning a pending entry removes the reviewer's read access immediately.
+        if action == 'return':
+            return {'returned': pid}
+    return card(db, get_row(db, pid, uid), uid)
