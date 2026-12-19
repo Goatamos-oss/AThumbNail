@@ -40,6 +40,7 @@ async function run(){
   });
   const home=await context.newPage();
   await home.goto(base.href,{waitUntil:'domcontentloaded'});
+  await home.click('#site-language [data-language=zh-CN]');
   await home.locator('#scene').waitFor();
   await home.evaluate(()=>document.fonts.ready);
   await snapshot(home,'web-home');

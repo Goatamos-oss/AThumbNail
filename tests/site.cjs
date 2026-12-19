@@ -196,6 +196,7 @@ async function checkRealms(browser,url){
  const folder=process.env.ATH_QA_DIR;
  try{
   await p.goto(new URL('#dimensions',url).href);
+  await p.tap('#site-language [data-language=zh-CN]');
   const dialog=p.locator('#realmReader[open]');
   await dialog.waitFor();
   async function check(scene,realm){
@@ -238,6 +239,7 @@ async function checkDuels(browser,url){
  page.on('pageerror',e=>errors.push(e.message));
  try{
   await page.goto(new URL('#pvp',url).href);
+  await page.tap('#site-language [data-language=zh-CN]');
   const dialog=page.locator('#duelReader[open]'),slider=dialog.locator('#duelRange');
   await dialog.waitFor();
   const ids=[];
@@ -297,6 +299,7 @@ async function checkWinter(browser,url){
  phone.on('pageerror',e=>errors.push(e.message));
  try{
   await phone.goto(url.href);
+  await phone.tap('#site-language [data-language=zh-CN]');
   const snow=phone.locator('#toggleSnow'),sky=phone.locator('#snowfall');
   assert.equal(await snow.getAttribute('aria-pressed'),'false');
   assert(await sky.isHidden());
@@ -357,6 +360,17 @@ async function main(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
   await page.goto(url.href);
+  const picker=page.locator('#site-language');
+  assert(await picker.isVisible());
+  await page.locator('#remember-site-language').uncheck();
+  await page.click('[data-language=en]');
+  assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await page.reload();assert(await picker.isVisible());
+  await page.locator('#remember-site-language').check();
+  await page.click('[data-language=zh-CN]');
+  await page.reload();assert.equal(await picker.isVisible(),false);
+  assert.equal(await page.locator('html').getAttribute('lang'),'zh-CN');
+  console.log('Language dialog, one-time choice and remembered locale verified');
   assert.deepEqual(errors,[],'landing page failed to load');
   await verifyDownloads(page,url);
   const interaction=require('./playground.cjs');

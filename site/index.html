@@ -15,10 +15,10 @@
  <link rel="icon" type="image/svg+xml" href="icon.svg">
  <link rel="preload" href="layers/7.webp" as="image">
  <link rel="preload" href="art/valley.webp" as="image">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow1">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-language1">
  <script src="gallery.js" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-snow1" defer></script>
+ <script src="app.js?v={{VERSION}}-language1" defer></script>
  <script src="playground.js" defer></script>
 </head>
 <body data-release="{{VERSION}}">
@@ -306,6 +306,15 @@
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立开源项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
 </footer>
+<dialog id="site-language" aria-labelledby="language-title">
+ <div class="language-brand"><img src="icon.svg" alt="" width="27" height="27"> AThumbNail <svg aria-hidden="true"><use href="#i-world"/></svg></div>
+ <h2 id="language-title"><span lang="zh-CN">选择语言</span> <span lang="en">Choose a language</span></h2>
+ <div class="language-options">
+  <button type="button" data-language="zh-CN" lang="zh-CN">简体中文 <svg aria-hidden="true"><use href="#i-next"/></svg></button>
+  <button type="button" data-language="en" lang="en">English <svg aria-hidden="true"><use href="#i-next"/></svg></button>
+ </div>
+ <label><input type="checkbox" checked id="remember-site-language"><span lang="zh-CN">记住选择</span><span lang="en">Remember my choice</span></label>
+</dialog>
 <dialog id="realmReader" aria-labelledby="realmTitle">
  <div class="modal-bar">
   <strong id="realmTitle" data-en="One camera, three dimensions">同一镜头，三个维度</strong>

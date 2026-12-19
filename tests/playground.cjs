@@ -86,7 +86,7 @@ async function touch(browser,url,errors){
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
  try{
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url.href);await scene(page,'P001');
+  await page.goto(url.href);await page.tap('#site-language [data-language=zh-CN]');await scene(page,'P001');
   const el=s=>page.locator(s).first(),tap=s=>el(s).tap();
   const cd=await page.context().newCDPSession(page);
   async function drag(x,y,dx,dy){

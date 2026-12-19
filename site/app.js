@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id);
  const all=selector=>Array.from(document.querySelectorAll(selector));
  const catalogue=window.athGallery;
- const key='amos.portal.lang';
+ const key='athumbnail.site.language';
  const titles=['Flame vs Clown','Ice and Fire','Crimson vs Azure','Storm Duel','War of Worlds','Grassland Chase','Over the Void','Aerial Clash','The Final Duel','Sky Arena',
  'Inferno Fortress','Through the Cave','A Sunset Army','Three Against All','Frozen Front','On the Run','Cold War','The Underground','The Citadel','Three Defenders',
  'Sky City','Twin Peaks','Prison in Red','Temple in the Mist','Hollow Castle','The Other Palace','Diamond Pyramid','Into the Abyss','Missing Friends','Floating City',
@@ -103,12 +103,26 @@
   gallery();
   document.dispatchEvent(new Event('ath-language'));
  }
- $('lang').addEventListener('click',()=>{
-  language(!en);
-  try{localStorage.setItem(key,document.documentElement.lang)}catch{}
- });
- let saved;try{saved=localStorage.getItem(key)}catch{}
- language(saved==='en');
+ const picker=$('site-language'),remember=$('remember-site-language');
+ let saved,preferred;
+ try{saved=localStorage.getItem(key);preferred=localStorage.getItem('amos.portal.lang')}catch{}
+ const valid=value=>value==='en'||value==='zh-CN';
+ const fallback=valid(preferred)?preferred:(navigator.language?.toLowerCase().startsWith('zh')?'zh-CN':'en');
+ language((valid(saved)?saved:fallback)==='en');
+ function chooseLanguage(next){
+  language(next==='en');
+  try{
+   if(remember.checked)localStorage.setItem(key,next);
+   else localStorage.removeItem(key);
+  }catch{}
+  if(picker.open)picker.close();
+ }
+ $('lang').addEventListener('click',()=>chooseLanguage(en?'zh-CN':'en'));
+ for(const button of picker.querySelectorAll('[data-language]')){
+  button.addEventListener('click',()=>chooseLanguage(button.dataset.language));
+  button.autofocus=button.dataset.language===fallback;
+ }
+ if(!valid(saved)&&typeof picker.showModal==='function')picker.showModal();
  // Opening a shared release fragment should reveal the correct version.
  // Keep the current download link outside this archive.
  const archive=$('history');
@@ -122,7 +136,12 @@
  }
  for(const a of all('a[href="#history"]'))a.addEventListener('click',()=>{archive.open=true});
  const reveal=()=>showArchive(location.hash)?.scrollIntoView({block:'start'});
- window.addEventListener('hashchange',reveal);reveal();
+ function afterLanguage(fn){
+  window.addEventListener('hashchange',()=>{if(!picker.open)fn()});
+  if(picker.open)picker.addEventListener('close',fn,{once:true});
+  else fn();
+ }
+ afterLanguage(reveal);
  window.athSite={titleFor:id=>title(lookup.get(id)),tr,glyph};
  $('query').addEventListener('input',()=>{expanded=false;gallery()});
  $('favorites').addEventListener('click',()=>{favorites=!favorites;expanded=false;gallery()});
@@ -323,8 +342,7 @@
     link.scrollIntoView({block:'center'});link.focus({preventScroll:true});openComparison(0);
    }
   };
-  window.addEventListener('hashchange',revealDuels);
-  revealDuels();
+  afterLanguage(revealDuels);
  }
  // Load only a requested still. Discard late decodes after rapid switches,
  // keeping the last good frame visible when the connection is slow.
@@ -374,9 +392,9 @@
    if(location.hash!=='#dimensions'||realms.open)return;
    realmLink.scrollIntoView({block:'center'});realmLink.focus({preventScroll:true});openWorld();
   };
-  window.addEventListener('hashchange',reveal);reveal();
+  afterLanguage(reveal);
  }
- for(const dialog of all('dialog')){
+ for(const dialog of all('dialog:not(#site-language)')){
   dialog.querySelector('.close').onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{
    if(e.target!==dialog)return;
