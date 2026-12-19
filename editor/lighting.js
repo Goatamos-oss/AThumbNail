@@ -158,6 +158,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const gradient=q.glint&&q.hand&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].gradient||0)*.01:0;
  const endTint=gradient?rgb(a.hands[q.hand].endTint||'#ff54af'):null;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
+ const parts=proj.parts,region=q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0;
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
  const clip=proj.clip;
@@ -236,6 +237,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    if(u<0||u>=src.width||v<0||v>=src.height)continue;
    const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];
    if(alpha<12)continue;
+   if(parts)parts[k]=region;
    if(q.mote){
     const o=k*4,prior=buf[o+3]*(1-alpha/255),sum=alpha+prior;
     for(let ch=0;ch<3;ch++)buf[o+ch]=(tex[idx+ch]*alpha+buf[o+ch]*prior)/sum;

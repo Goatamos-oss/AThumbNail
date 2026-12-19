@@ -38,7 +38,7 @@ A.mobStudio=()=>{
   if(point){
    const cam=scene.frame.cam,view=C.sceneDraft(scene,cam,scene.frame.light);
    const q=C.stageProjection({...C.backdropDefaults(),view},point);
-   if(!q.hidden)Object.assign(base,{yaw:q.yaw,pitch:q.pitch});
+   if(!q.hidden)Object.assign(base,C.navigationSubject(target,point),{yaw:q.yaw,pitch:cam.pitch});
    const grade={...C.lightDefaults,...scene.draft.light,...C.finishGrade(scene),...view.match?scene.frame.lamp:null};
    lamp=C.localStageLight(C.stageLamp(C.lightFor(grade,q.hidden?base:q),cam),view,target.uid);
   }

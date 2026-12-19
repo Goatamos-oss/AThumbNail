@@ -14,7 +14,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('');await press('begin-3d');
  await p.click('[data-action="choose-world"][data-val=orchard]');
  await p.waitForFunction(()=>A.space?.stands.length===1&&A.space.frame?.cam.distance<10);await ready();
- await p.click('[data-shelf=block]');await p.click('[data-add="block/stone"]');
+ await p.click('[data-shelf=block]');await p.click('#build-prop');await p.click('[data-add="block/stone"]');
  await p.waitForFunction(()=>f.draft.labels.length===1);
  await move(.5,.8);await p.mouse.down();await p.mouse.up();
  await check(1);

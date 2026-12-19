@@ -26,6 +26,8 @@ const aliases={
  [blockGroup]:'方块 材质 贴图 block blocks texture fangkuai'
 };
 const keywords={
+ 'first-person':'第一人称 主视角 视角手 手臂 手持 武器 持剑 挥剑 格挡 瞄准 pov first person fps',
+ 'aim-ring':'准星 瞄准 圆圈 红色 十字 pvp aim guide crosshair reticle',
  'gui-craft':'工作台 合成表 合成界面 自定义合成 配方书 自动匹配成品 recipe book crafting bench gongzuotai peifangshu','gui-anvil':'铁砧 重命名 anvil tiezhen',
  'gui-biome':'生物群系 选项 按钮 问号 biome','gui-difficulty':'和平 简单 普通 困难 难度按钮 difficulty nandu',
  'gui-main':'开始界面 标题画面 主菜单 menu','gui-pause':'退出游戏 暂停游戏 返回菜单 esc menu',

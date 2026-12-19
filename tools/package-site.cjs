@@ -1,5 +1,5 @@
 'use strict';
-// Assemble only the public landing page, app downloads and rendered WebPs.
+// Assemble the public landing page, web editor, downloads and rendered WebPs.
 // Local comparison archives and private source images stay outside the package.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {chromium}=require('playwright-core');
@@ -70,11 +70,14 @@ async function build(){
  }
  for(const name of ['editor.png','guide/scene.png','guide/pose.png','guide/vault.png','guide/crowd.png','guide/mob.png','guide/wardrobe.png','guide/inventory.png','guide/hands.png','guide/headwear.png'])
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
+ for(const name of ['aim-compare','end-build','final-boss'])
+  out('guide/'+name+'.png',fs.readFileSync(path.join(repo,'docs/guide',name+'.png')));
  const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });
  out('index.html',html);
+ require('./web-editor.cjs')(out,info);
  out('release.json',read('dist/release.json'));
  for(const name of [file,file+'.sha256'])out('downloads/'+name,fs.readFileSync(path.join(dist,name)));
  if(process.argv.includes('--reuse-demo')){

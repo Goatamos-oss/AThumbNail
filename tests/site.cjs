@@ -70,19 +70,22 @@ async function preview(page){
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
- if(version==='0.6.11'){
-  assert.match(await announce.innerText(),/头部佩戴与原版彩蛋/);assert.match(await announce.innerText(),/末地烛/);
+ assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
+ assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
+ if(version==='0.6.12'){
+  assert.match(await announce.innerText(),/第一人称/);assert.match(await announce.innerText(),/桌面加速/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),3);
-  assert.doesNotMatch(await announce.innerText(),/头盔和纹饰/);
+  assert.doesNotMatch(await announce.innerText(),/对照图/);
   await fine.locator('summary').click();
-  assert.match(await fine.innerText(),/头盔和纹饰/);
-  assert.match(await fine.innerText(),/模组模型/);
-  await page.locator('#lang').click();assert.match(await fine.innerText(),/helmet and trim/);
+  assert.match(await fine.innerText(),/对照图/);
+  assert.match(await fine.innerText(),/网页版/);
+  await page.locator('#lang').click();assert.match(await fine.innerText(),/web editor/);
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');
   assert.equal(await fine.locator('ul').isVisible(),false);
   assert.equal(await page.locator('#release-0-6-10 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.10');
+  assert.match(await page.locator('#release-0-6-11').textContent(),/头部佩戴与原版彩蛋/);
  }
  assert.ok((await page.locator('.lead').innerText()).length<35);
  assert.equal(await page.locator('.walkthrough li').count(),3);
@@ -170,9 +173,10 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
- assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Try on headwear/);
+ assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/Made in this release/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();
+ assert.equal(await page.locator('#editTemplate').getAttribute('href'),'editor/#'+await page.locator('.tile').first().getAttribute('data-id'));
  assert.match(await page.locator('#preview-title').innerText(),/[a-zA-Z]/);
  await click('#preview .close');await page.reload();assert.equal(await locale(),'en');
  for(const lang of ['en','zh-CN']){
@@ -317,16 +321,16 @@ async function checkWinter(browser,url){
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
   }
   const previews=new Set();
-  for(const key of ['horn','crown','pumpkin']){
+  for(const key of ['aim-guide','end-flight','final-boss']){
    const option=phone.locator('[data-proof="'+key+'"]');
    await option.tap();assert.equal(await option.getAttribute('aria-pressed'),'true');
    const item=phone.locator('#proofImage');
-   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith('head-'+k+'.webp')},key));
-   const file='art/head-'+key+'.webp';
+   assert(await item.evaluate(async (el,k)=>{await el.decode();return el.naturalWidth===1280&&el.naturalHeight===720&&el.src.endsWith(k+'.webp')},key));
+   const file='art/'+key+'.webp';
    const data=await (await phone.request.get(new URL(file,url).href)).body();
    assert.equal(sha(data),sha(fs.readFileSync(path.join(dir,'site',file))));
    previews.add(sha(data));
-   const guide='guide/headwear.png';
+   const guide='guide/'+({'aim-guide':'aim-compare','end-flight':'end-build','final-boss':'final-boss'})[key]+'.png';
    for(const [selector,src] of [['#viewProof',file],['#showControls',guide]]){
     await phone.locator(selector).tap();await phone.locator('#full[open]').waitFor();
     const full=phone.locator('#full img');

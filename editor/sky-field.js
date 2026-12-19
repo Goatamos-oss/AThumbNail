@@ -4,22 +4,60 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-// Structures and stripped-down ZIPs sometimes contain no BlockLight at all.
-// Estimate warm block illumination once, never overriding a saved light map.
-// Two opposing sweeps spread it through open cells, including around corners.
-// Only visit the elevations reached by a source. No queue per bright voxel.
-C.estimateBlockLight=async v=>{
- if(v.blockLight)return v.blockLight;
- const {cells,palette,models,transparent,width:w,depth:d,height:h,ids}=v,S=w*d;
+function lightMasks({palette,models,transparent,ids}){
  const emit=new Uint8Array(palette.length),solid=new Uint8Array(palette.length);
  for(const [key,id] of Object.entries(ids)){
   const name=key.split('@')[0].replace(/^(?:minecraft|mc):/,'');
   if(name==='magma'||name==='magma_block')emit[id]=3;
   else if(name==='redstone_torch'&&!key.includes('lit=false'))emit[id]=7;
   else if(/^(?:torch|wall_torch)$/.test(name))emit[id]=14;
-  else if(/^(?:lamp|fire|lava|lava_still|glowstone|shroomlight|campfire|lantern|jack_o_lantern)$/.test(name)&&!key.includes('lit=false'))emit[id]=15;
+  else if(/^(?:lamp|fire|lava|lava_still|glowstone|shroomlight|campfire|lantern|jack_o_lantern|sea_lantern)$/.test(name)&&!key.includes('lit=false'))emit[id]=15;
   else if(id&&!transparent[id]&&(!models[id]||models[id]===5))solid[id]=1;
  }
+ return {emit,solid};
+}
+// A changed solid also affects illumination behind it. Propagate changes
+// from edited cells only, keeping the rest of a Java light map intact.
+// The working copy is private until the edited volume is ready. Bit 4 is
+// a temporary queue flag above the original 0..15 samples.
+C.relightEdits=async(v,writes)=>{
+ const {blockLight:light,cells,width:w,depth:d}=v,S=w*d;
+ const {emit,solid}=lightMasks(v),adjacent=new Uint32Array(6);
+ let pending=[],next=[],tick=performance.now(),steps=0;
+ for(const [i] of writes){light[i]|=16;pending.push(i)}
+ while(pending.length){
+  for(const i of pending){
+   const id=cells[i],old=light[i]&15,x=i%w,z=Math.floor(i/w)%d;
+   let n=0;
+   if(x)adjacent[n++]=i-1;
+   if(x+1<w)adjacent[n++]=i+1;
+   if(z)adjacent[n++]=i-w;
+   if(z+1<d)adjacent[n++]=i+w;
+   if(i>=S)adjacent[n++]=i-S;
+   if(i+S<cells.length)adjacent[n++]=i+S;
+   let value=emit[id];
+   if(!value&&!solid[id])for(let k=0;k<n;k++)value=Math.max(value,(light[adjacent[k]]&15)-1);
+   light[i]=value;
+   if(old!==value)for(let k=0;k<n;k++){
+    const j=adjacent[k],prev=light[j];
+    if(prev>=16||solid[cells[j]]||emit[cells[j]])continue;
+    // Light travels one level per face. A dimming cell can only have
+    // been supporting its immediate lower neighbour.
+    if(prev+1<value||old>value&&prev>0&&prev+1===old){light[j]|=16;next.push(j)}
+   }
+   if(!(++steps&16383)&&performance.now()-tick>10){
+    await new Promise(resolve=>setTimeout(resolve,0));tick=performance.now();
+   }
+  }
+  pending.length=0;[pending,next]=[next,pending];
+ }
+};
+// Structures and stripped-down ZIPs sometimes contain no BlockLight at all.
+// Two opposing sweeps spread light through open cells around corners.
+C.estimateBlockLight=async v=>{
+ if(v.blockLight)return v.blockLight;
+ const {cells,width:w,depth:d,height:h}=v,S=w*d;
+ const {emit,solid}=lightMasks(v);
  if(!emit.some(Boolean))return null;
  let tick=performance.now(),lo=cells.length,hi=-1;
  const yieldFrame=async()=>{await new Promise(r=>setTimeout(r,0));tick=performance.now()};

@@ -21,6 +21,15 @@ ROUTES = r'''# AThumbNail begin
     add_header Access-Control-Allow-Origin "*" always;
     add_header Cache-Control "no-cache" always;
     add_header Referrer-Policy "no-referrer" always;
+    location = /athumbnail/editor { return 308 /athumbnail/editor/$is_args$args; }
+    location ^~ /athumbnail/editor/ {
+      try_files $uri $uri/ =404;
+      gzip on;
+      gzip_vary on;
+      gzip_min_length 1024;
+      gzip_comp_level 3;
+      gzip_types text/javascript application/javascript text/css application/json;
+    }
     location ^~ /athumbnail/downloads/ {
       types { }
       default_type application/octet-stream;
@@ -67,6 +76,25 @@ def require(ok, reason):
     if not ok:
         raise RuntimeError(reason)
 
+def web_assets(payload, version):
+    prefix = payload / 'editor'
+    info = json.loads((prefix / 'files.json').read_bytes())
+    files = info['files']
+    required = {'app.css', 'app.js', 'icon.svg', 'index.html', 'LICENSES.txt',
+                'assets/ember-ridge.webp', 'assets/void-crossing.webp'}
+    require(info['version'] == version and required <= files.keys() and 76 <= len(files) <= 500,
+            'Wrong or incomplete editor')
+    for name, expected in files.items():
+        require(name in required or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
+                'Unknown editor file')
+        with (prefix / name).open('rb') as stream:
+            length, actual = hash_stream(stream, 24 * 1024 * 1024)
+        require(length > 0 and actual == expected, 'Wrong editor asset ' + name)
+    html = (prefix / 'index.html').read_text(encoding='utf-8')
+    for name in ('app.css', 'app.js'):
+        require(name + '?v=' + files[name][:16] in html, 'Mismatched web entry')
+    return {'editor/' + name for name in [*files, 'files.json']}
+
 def patch_portal(original, card, style):
     html = original
     for slot, block, anchor in [
@@ -110,8 +138,8 @@ def publish(opts):
         require(not (prev / name).is_symlink(), 'Refusing linked path ' + name)
     if (prev/'athumbnail').exists():
         require(not any(p.is_symlink() for p in (prev/'athumbnail').rglob('*')), 'Unexpected site symlink')
-    routes = (prev / 'routes.inc').read_text()
-    old_home = (prev / 'portal/index.html').read_text()
+    routes = (prev / 'routes.inc').read_text(encoding='utf-8')
+    old_home = (prev / 'portal/index.html').read_text(encoding='utf-8')
     require('href="/cutecube/"' in old_home and '/cutecube/' in routes, 'Unexpected site')
     fragment = ROUTES.replace('__BASE__', str(base))
     if '# AThumbNail begin' in routes:
@@ -145,7 +173,7 @@ def publish(opts):
     if opts.downloads_only:
         if not (site/'index.html').exists():
             (site/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>AThumbNail</title>'
-                '<h1>AThumbNail</h1><a href="downloads/'+file+'">下载 Windows x64 · v'+v+'</a>')
+                '<h1>AThumbNail</h1><a href="downloads/'+file+'">下载 Windows x64 · v'+v+'</a>', encoding='utf-8')
     else:
         assets = {'index.html','app.js','gallery.js','styles.css','icon.svg','editor.png',
                   'scenes.js','playground.js','art/valley.webp','art/wordmark.svg',
@@ -175,6 +203,10 @@ def publish(opts):
         assets.update('gallery/' + name for name in gallery)
         for source in payload.rglob('*'):
             require(not source.is_symlink(), 'Linked bundle content')
+        assets.update(web_assets(payload, v))
+        assets.update(('art/aim-guide.webp', 'art/end-flight.webp', 'art/final-boss.webp',
+                       'guide/aim-compare.png', 'guide/end-build.png', 'guide/final-boss.png'))
+        require('href="editor/"' in (payload / 'index.html').read_text(encoding='utf-8'), 'Missing web launch link')
         for rel in sorted(assets):
             source = payload/rel
             require(source.is_file() and source.stat().st_size > 0, 'Missing asset ' + rel)
@@ -183,9 +215,9 @@ def publish(opts):
                     for parent in target.parents if site in parent.parents), 'Linked asset')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read_bytes())
-        home = patch_portal(old_home, (src/'home-link.html').read_text(), (src/'home-link.css').read_text())
-        require(file in (site/'index.html').read_text(), 'Wrong version in page')
-        (root/'portal/index.html').write_text(home)
+        home = patch_portal(old_home, (src/'home-link.html').read_text(encoding='utf-8'), (src/'home-link.css').read_text(encoding='utf-8'))
+        require(file in (site/'index.html').read_text(encoding='utf-8'), 'Wrong version in page')
+        (root/'portal/index.html').write_text(home, encoding='utf-8')
         for extra in ['index.html.gz','index.html.br']:
             (root/'portal'/extra).unlink(missing_ok=True)
     (site/'release.json').write_bytes(manifest)
@@ -199,7 +231,7 @@ def publish(opts):
         require(hash_stream(stream, expected[0]) == expected, 'Installer changed while staging')
     os.replace(temp, installer)
     (downloads/(file+'.sha256')).write_text(asset['sha256']+'  '+file+'\n', encoding='ascii')
-    (root/'routes.inc').write_text(routes)
+    (root/'routes.inc').write_text(routes, encoding='utf-8')
     for f in [site,*site.rglob('*')]:
         require(not f.is_symlink(), 'Unexpected symlink')
         mode = 0o755 if f.is_dir() else 0o644
@@ -218,7 +250,10 @@ def publish(opts):
         require(probe('/athumbnail/')==(site/'index.html').read_bytes(), 'Landing page check failed')
         require(probe('/')==(root/'portal/index.html').read_bytes(), 'Portal check failed')
         if not opts.downloads_only:
+            require(probe('/athumbnail/editor/')==(site/'editor/index.html').read_bytes(), 'Web editor check failed')
             for name in ('scenes.js','playground.js','art/valley.webp','studio/P001/hero-lit.webp','guide/scene.png',
+                         'editor/app.js','editor/app.css','editor/files.json','editor/photos/cabin.webp',
+                         'art/aim-guide.webp','art/end-flight.webp','art/final-boss.webp','guide/end-build.png',
                          'app.js','styles.css','art/wordmark.svg','guide/headwear.png','art/head-horn.webp','art/head-crown.webp','art/head-pumpkin.webp',
                          'guide/inventory.png','guide/hands.png',
                          'art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp',

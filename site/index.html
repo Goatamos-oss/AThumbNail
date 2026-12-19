@@ -4,7 +4,7 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>AThumbNail · Minecraft 封面编辑器</title>
- <meta name="description" content="免费开源的 Windows 版 Minecraft 封面编辑器。提供 50 套模板，支持 3D 布景、角色换装、Java 存档和 4K 导出。">
+ <meta name="description" content="免费开源的 Minecraft 封面编辑器。下载 Windows 版或在线编辑，使用 50 套模板、3D 布景、Java 存档和第一人称动作。">
  <meta name="theme-color" content="#fff5dc">
  <meta property="og:title" content="AThumbNail · Minecraft 封面编辑器">
  <meta property="og:description" content="50 个可编辑构图，支持 Java 版存档取景、人物与军团、光影和分层导出。">
@@ -57,7 +57,7 @@
  <div class="wrap bar">
   <a class="brand" href="#top" aria-label="AThumbNail"><img src="icon.svg" width="37" height="37" alt=""><b>A<span>Thumb</span>Nail</b></a>
   <nav id="links" aria-label="主导航" data-label="Main menu">
-   <a href="#play" data-en="Playground">在线体验</a>
+   <a href="editor/" target="_blank" rel="noopener" data-en="Web editor">网页版</a>
    <a href="#templates" data-en="Templates">模板库</a>
    <a href="#workflow" data-en="Workflow">制作流程</a>
    <a href="#updates" data-en="Updates">版本更新</a>
@@ -104,9 +104,10 @@
     <p class="lead" data-en="Edit 50 templates or frame a shot in your own Java world.">50 套可编辑模板，支持导入 Java 版存档取景。</p>
     <div class="hero-actions">
      <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg aria-hidden="true"><use href="#i-win"/></svg><span data-en="Get for Windows">下载 Windows 版</span></a>
-     <a class="btn secondary" href="#templates"><svg aria-hidden="true"><use href="#i-grid"/></svg><span data-en="Templates">浏览模板</span></a>
+     <a class="btn secondary" href="editor/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-world"/></svg><span data-en="Open in browser">在线使用</span></a>
     </div>
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="No login required">免登录</span></p>
+    <p class="platform-tip"><svg class="px" aria-hidden="true"><use href="#p-diamond"/></svg><span data-en="Windows keeps 3D scenes ready for faster repeat exports.">Windows 版缓存 3D 场景，换动作再出图更快。</span></p>
     <div class="byline">
      <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的 B 站</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
      <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
@@ -236,17 +237,17 @@
     </div>
    </article>
    <div class="render-sleeve">
-    <div class="proof-label"><h3><span data-en="Try on headwear">头饰试戴</span></h3>
+    <div class="proof-label"><h3><span data-en="Made in this release">新版实拍</span></h3>
      <button id="showControls" type="button" aria-haspopup="dialog"><span data-en="View controls">查看面板</span> <svg aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
     <button type="button" class="proof-photo" id="viewProof" aria-haspopup="dialog" aria-label="放大实机渲染" data-label="Enlarge render">
-     <img id="proofImage" src="art/head-horn.webp" width="1280" height="720" alt="史蒂夫额前有一根末地烛，Alex 戴着望远镜" loading="lazy" decoding="async">
+     <img id="proofImage" src="art/aim-guide.webp" width="1280" height="720" alt="蓝色背景前，准星对着紫甲玩家，右下角是第一人称持剑动作" loading="lazy" decoding="async">
      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
     </button>
     <div class="proof-strip" role="group" aria-label="实机预览" data-label="Editor previews">
-     <button data-proof="horn" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/head-horn.webp"><span data-en="Horn">原版彩蛋</span></button>
-     <button data-proof="crown" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/head-crown.webp"><span data-en="On top">放在头顶</span></button>
-     <button data-proof="pumpkin" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/head-pumpkin.webp"><span data-en="Pumpkin">南瓜头</span></button>
+     <button data-proof="aim-guide" aria-pressed="true"><img alt="" loading="lazy" width="160" height="90" src="art/aim-guide.webp"><span data-en="First person">第一人称</span></button>
+     <button data-proof="end-flight" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/end-flight.webp"><span data-en="3D building">3D 搭建</span></button>
+     <button data-proof="final-boss" aria-pressed="false"><img alt="" loading="lazy" width="160" height="90" src="art/final-boss.webp"><span data-en="Title layers">标题穿插</span></button>
     </div>
    </div>
   </div>
@@ -271,7 +272,8 @@
    <details><summary data-en="Do I need GitHub?">创意工坊需要登录吗？</summary><p data-en="Browse and apply designs freely. Posting, liking and public reports require GitHub.">浏览和套用免登录。投稿、点赞和公开举报需要 GitHub 账号。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
    <details><summary data-en="What does first launch change?">首次运行会改哪些设置？</summary><p data-en="Adds a shortcut and registers .athumb without changing an existing default. Manage both in Project or skip setup with --portable.">创建桌面快捷方式并注册 .athumb，保留已有默认应用。可在「工程 → 桌面与打开方式」修改，或用 --portable 跳过。</p></details>
    <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 building plans are marked CC0. Some backgrounds use generative fill. Check rights for thumbnails, skins and channel artwork separately.">16 份建筑蓝图标注为 CC0。部分背景经生成式补画。原封面、皮肤和频道素材需另行核实授权。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
-   <details><summary data-en="How do I update?">如何更新？</summary><p data-en="Choose Check for updates, then Download and update. Restart when ready. If you already have the first v0.6.10 build, download and open this revision once.">点「检查更新 → 下载并更新」，保存工程后重启。已安装首版 v0.6.10 的用户，请在本页重新下载并打开一次。</p></details>
+   <details><summary data-en="Can I keep editing on Windows?">网页版的工程能在桌面端接着做吗？</summary><p data-en="Save an .athumb project in the web editor, then open it on Windows. Drafts stay in each app. Windows includes the backgrounds and can reuse terrain when the camera and lighting stay the same.">可以。在网页版保存 .athumb 工程，再用 Windows 版打开。两边的自动草稿各自保存。桌面端自带背景，机位和光影不变时可以复用地形渲染。</p></details>
+   <details><summary data-en="How do I update?">如何更新？</summary><p data-en="On Windows, select Check for updates, then Download and update. Save your project before restarting or reloading the web editor.">Windows 版点「检查更新 → 下载并更新」，保存工程后重启。网页版保存工程后刷新页面即可。</p></details>
   </div>
  </section>
  <section id="download" class="wrap download" aria-labelledby="download-title">
@@ -358,7 +360,7 @@
  <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>
  <div class="modal-info">
   <div class="source-line"><p class="mono" id="source"></p><button type="button" id="showChanges" aria-haspopup="dialog" hidden data-en="Compare changes">对照旧版</button></div><p id="detail"></p>
-  <div class="modal-actions"><button type="button" id="tryIt" hidden class="btn mini" data-en="Try this scene">试试这个场景</button><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
+  <div class="modal-actions"><a id="editTemplate" href="editor/" class="btn mini" target="_blank" rel="noopener" data-en="Open in editor">在线编辑</a><button type="button" id="tryIt" hidden class="btn mini" data-en="Try this scene">试试这个场景</button><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
   <button type="button" id="prev" aria-label="上一个模板" data-label="Previous"><svg class="flip"><use href="#i-next"/></svg></button>
   <button type="button" id="next" aria-label="下一个模板" data-label="Next"><svg><use href="#i-next"/></svg></button></div>
  </div>

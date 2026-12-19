@@ -19,7 +19,7 @@ C.armorSet=mat=>Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,mat]));
 C.plateLight=plate=>({...C.lightDefaults,...C.lightPresets[0],bloom:7,...plate?.lighting,...C.coverSetups[plate?.ref]?.light});
 C.prepareActors=state=>{
  const b=state.background;
- const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon').map(d=>d.resource),state.army.item,state.army.left,...(b?.view?.teams||[]).flatMap(t=>[t.item,t.left])]);
+ const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon'||d.id==='first-person').map(d=>d.resource),state.army.item,state.army.left,...(b?.view?.teams||[]).flatMap(t=>[t.item,t.left])]);
  const capes=state.actors.filter(a=>a.cape&&!a.elytra&&Object.hasOwn(C.vanilla.capes,a.cape)).map(a=>a.cape);
  const cloth=[...new Set(capes)].map(id=>C.vanilla.loadCape(id).catch(()=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
@@ -309,29 +309,56 @@ function clarify(ctx,detail,k){
  ctx.putImageData(frame,0,0);
 }
 function directFrame(g,bg,b){
- return b.inMotion&&b.liveDepth===bg&&g.canvas.width===bg.width&&g.canvas.height===bg.height&&
+ return !b.toneAmount&&b.inMotion&&b.liveDepth===bg&&g.canvas.width===bg.width&&g.canvas.height===bg.height&&
   b.zoom===100&&!b.dx&&!b.dy&&!b.blur&&!b.detail&&!b.night&&!b.snow&&b.brightness===100&&b.saturation===100;
 }
+// Tint a plate exactly once, before entities, text or translucent effects.
+// A single-colour ramp keeps the light and dark parts of a building legible.
+function gradeBackground(ctx,b){
+ if(!b.toneAmount)return;
+ const {width:w,height:h}=ctx.canvas,amount=b.toneAmount/100;
+ if(b.toneMode==='solid'){
+  ctx.save();ctx.resetTransform();ctx.filter='none';ctx.globalCompositeOperation='source-atop';
+  ctx.globalAlpha=amount;ctx.fillStyle=b.toneColor;ctx.fillRect(0,0,w,h);ctx.restore();return;
+ }
+ const data=ctx.getImageData(0,0,w,h),p=data.data,base=C.rgb(b.toneColor);
+ const ramp=new Float32Array(768);
+ for(let i=0;i<256;i++){
+  const t=i/255,shade=.18+.82*Math.min(1,t/.54),high=Math.max(0,(t-.54)/.46)*.89;
+  for(let c=0;c<3;c++)ramp[i*3+c]=(base[c]*shade+(255-base[c])*high)*amount;
+ }
+ const original=1-amount;
+ for(let i=0;i<p.length;i+=4){
+  const k=((54*p[i]+183*p[i+1]+19*p[i+2]+128)>>8)*3;
+  p[i]=p[i]*original+ramp[k];p[i+1]=p[i+1]*original+ramp[k+1];p[i+2]=p[i+2]*original+ramp[k+2];
+ }
+ ctx.putImageData(data,0,0);
+}
 function drawPhoto(g,bg,b,k){
- if(!bg){g.fillStyle='#282d36';g.fillRect(0,0,1280,720);return}
+ if(!bg&&!b.toneAmount){g.fillStyle='#282d36';g.fillRect(0,0,1280,720);return}
  // A live terrain frame is already projected for this exact viewport.
  // Place its pixels once. Avoid flattening it as a resampled photograph
  // and evicting the 2D background from recentPhoto on every camera turn.
- if(directFrame(g,bg,b)){
+ if(bg&&directFrame(g,bg,b)){
   if(bg.framePixels)g.putImageData(bg.framePixels,0,0);
   else{g.save();g.resetTransform();g.drawImage(bg,0,0);g.restore()}
   return;
  }
- const key=[k,b.brightness,b.saturation,b.blur,b.zoom,b.dx,b.dy,b.detail,b.night,b.skyX,b.skyColor,b.snow,b.snow&&C.pack.key].join(',');
- if(recentPhoto?.src!==bg||recentPhoto.key!==key){
+ const key=[k,b.brightness,b.saturation,b.blur,b.zoom,b.dx,b.dy,b.detail,b.night,b.skyX,b.skyColor,b.snow,b.snow&&C.pack.key,b.toneAmount,b.toneMode,b.toneColor].join(',');
+ if(!recentPhoto||recentPhoto.src!==bg||recentPhoto.key!==key){
   const photo=C.canvas(1280*k,720*k),ctx=photo.getContext('2d',{willReadFrequently:true});
   ctx.scale(k,k);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=k>=1?'high':'medium';
   if(b.brightness!==100||b.saturation!==100||b.blur)ctx.filter='brightness('+b.brightness+'%) saturate('+b.saturation+'%) blur('+(b.blur*k)+'px)';
-  const box=photoBox(bg,b);
-  ctx.drawImage(bg,...box);
-  C.nightGrade(ctx,b,k);
-  C.drawRidges(ctx,b,box);
-  clarify(ctx,b.detail,k);
+  if(bg){
+   const box=photoBox(bg,b);
+   ctx.drawImage(bg,...box);
+   C.nightGrade(ctx,b,k);
+   C.drawRidges(ctx,b,box);
+   clarify(ctx,b.detail,k);
+  }else{
+   ctx.filter='none';ctx.fillStyle='#282d36';ctx.fillRect(0,0,1280,720);
+  }
+  gradeBackground(ctx,b);
   recentPhoto={src:bg,key,photo};
  }
  g.drawImage(recentPhoto.photo,0,0,1280,720);
@@ -376,7 +403,7 @@ C.resolvedLabel=(layer,actors)=>{
  if(!layer.bind)return layer;
  const target=actors.get(layer.bind);
  if(!target)return null;
- const [x,y]=layer.id==='platform'?target.feet:target.head;
+ const [x,y]=layer.id==='platform'?target.feet:layer.id==='aim-ring'&&target.center?target.center:target.head;
  return {...layer,x:x+layer.x,y:y+layer.y};
 };
 /* Downsample the bright pass, blur it with a separable Gaussian and sample
@@ -550,6 +577,7 @@ function stackOrder(jobs,overlays=[]){
 }
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
+ const titleParts=!solo&&state.labels.some(C.interleavedTitle);
  const jobs=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'))
   .sort(C.actorDrawOrder).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
@@ -564,6 +592,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
    lamp=C.stageLamp(lamp,v.cam);
    lamp=C.localStageLight(lamp,v,a.id);
   }
+  if(titleParts&&!a.stageLabel)lamp={...lamp,titleParts:true};
   const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
  });
@@ -632,11 +661,12 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   if(focus?.amount)C.focusPass(g,width,h,b,focus,occupied,interactive);
   focus=null;
  }
+ const coverage=!solo&&labels.some(C.interleavedTitle)?C.titleCoverage(width,h):null;
  function paintLabel(d){
   const clip=state.duel?.enabled&&d.lane;
   if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
   try{
-   const info=C.paintLabel(g,d,k,l);
+   const info=C.paintLabel(g,d,k,l,interactive,coverage);
    if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
   }finally{if(clip)g.restore()}
  }
@@ -646,8 +676,12 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   !state.army.show&&!l.upperFade&&!state.fx.length&&!labels.length?bg.framePixels:null;
  g.save();if(!sharedPixels)g.clearRect(0,0,width,h);g.scale(k,k);
  if(!solo){
-  if(!sharedPixels)drawPhoto(g,bg,b,k);
-  if(state.duel?.enabled)C.drawDuel(g,state.duel,k,!!bg);
+  const gradeDuel=state.duel?.enabled&&b.toneAmount;
+  if(!sharedPixels)drawPhoto(g,bg,gradeDuel?{...b,toneAmount:0}:b,k);
+  if(state.duel?.enabled){
+   C.drawDuel(g,state.duel,k,!!bg);
+   if(gradeDuel)gradeBackground(g,b);
+  }
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
   for(const d of labels)if(d.visible&&d.behind&&d.behindCrowd&&!d.bind&&d.id!=='platform'){
@@ -738,6 +772,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(sprite.hidden)continue;
    depth?.record(sprite,a,x,y,scale);
   }
+  coverage?.record(a,sprite,x,y,scale,edge,side,state.duel);
   const outline=Math.ceil(a.outline*scale);
   const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
   const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
@@ -776,7 +811,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   anchors.set(a.id,points);
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
-  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,stagePose:a.stagePose,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
   if(cut){
    if(track)boxes.at(-1).plane=order.z;
    g.restore();

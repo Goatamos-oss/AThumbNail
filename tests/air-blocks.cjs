@@ -34,7 +34,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.deepEqual(faces.world,faces.hits.map((v,i)=>i===4?null:v));
  assert.deepEqual(faces.raised,[117.5,-58,235.5]);
  assert.deepEqual(faces.overlap,[false,true,false,false,true,false]);
- await p.click('[data-shelf=block]');await p.click('[data-add="block/stone"]');await p.waitForFunction(()=>f.draft.labels.length===1);
+ await p.click('[data-shelf=block]');await p.click('#build-prop');await p.click('[data-add="block/stone"]');await p.waitForFunction(()=>f.draft.labels.length===1);
  await tap(.5,.8);await ready();
 
  await p.click('#stand-copy');await ready();

@@ -1,18 +1,26 @@
 # Inspect the release artifact without launching its interactive desktop host.
 [CmdletBinding()]
-param()
+param([string]$PreviewPath)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$meta = Get-Content -LiteralPath (Join-Path $root 'dist/release.json') -Encoding utf8 -Raw | ConvertFrom-Json
 $package = Get-Content -LiteralPath (Join-Path $root 'package.json') -Encoding utf8 -Raw | ConvertFrom-Json
 $version = $package.version
-if ($meta.windows.revision -ne $package.windowsRevision) { throw 'Unexpected Windows build revision' }
-$file = "AThumbNail-$version-win-x64.exe"
-if ($meta.version -ne $version -or $meta.windows.file -cne $file) { throw 'Unexpected release manifest' }
-$target = Join-Path $root "dist/$file"
-if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $meta.windows.sha256 -or
-    (Get-Item -LiteralPath $target).Length -ne $meta.windows.bytes) { throw 'EXE does not match manifest' }
+if ($PreviewPath) {
+    $target = (Resolve-Path -LiteralPath $PreviewPath).Path
+    $file = [IO.Path]::GetFileName($target)
+    $digest = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+    if ((Get-Content -LiteralPath "$target.sha256" -Raw).Trim() -ne "$digest  $file") { throw 'Preview hash mismatch' }
+} else {
+    $meta = Get-Content -LiteralPath (Join-Path $root 'dist/release.json') -Encoding utf8 -Raw | ConvertFrom-Json
+    if ($meta.windows.revision -ne $package.windowsRevision) { throw 'Unexpected Windows build revision' }
+    $file = "AThumbNail-$version-win-x64.exe"
+    if ($meta.version -ne $version -or $meta.windows.file -cne $file) { throw 'Unexpected release manifest' }
+    $target = Join-Path $root "dist/$file"
+    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $meta.windows.sha256 -or
+        (Get-Item -LiteralPath $target).Length -ne $meta.windows.bytes) { throw 'EXE does not match manifest' }
+}
 $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($target))
+if ($assembly.GetType('Program').GetField('Channel','NonPublic,Static').GetRawConstantValue() -ne $(if ($PreviewPath) { 'AThumbNail-Preview' } else { 'AThumbNail' })) { throw 'Unexpected desktop build channel' }
 if ($assembly.GetName().Version.ToString() -ne "$version.$($package.windowsRevision)") { throw 'Unexpected assembly version' }
 $names = $assembly.GetManifestResourceNames()
 foreach ($item in 'editor.zip','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2-LICENSE.txt') {

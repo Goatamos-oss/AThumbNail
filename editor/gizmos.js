@@ -45,6 +45,15 @@ function selection(){
  return {box,target:A.selected().obj};
 }
 function boundBox(b){
+ // A first-person sleeve intentionally extends outside the frame. Keep
+ // all four controls on the visible part without changing pixel picking.
+ if(b.pov){
+  const c=Math.abs(Math.cos(b.angle*rad)),s=Math.abs(Math.sin(b.angle*rad));
+  const w=(b.w*c+b.h*s)/2,h=(b.w*s+b.h*c)/2;
+  const l=Math.max(0,b.x-w),r=Math.min(1280,b.x+w),t=Math.max(0,b.y-h),d=Math.min(720,b.y+h);
+  if(r-l>12&&d-t>12&&(r-l<2*w-.01||d-t<2*h-.01))
+   return {...b,x:(l+r)/2,y:(t+d)/2,w:r-l,h:d-t,angle:0};
+ }
  const skew=Math.abs(b.slant||0)*b.w;
  return {...b,h:b.h+skew};
 }
@@ -68,7 +77,9 @@ function diagram(){
  const point=(kind,x,y,label,ic,opts={})=>{
   const color=pinColors[kind==='world-stand'?'stand':kind]||'#c2d9ff',margin=opts.corner?5:16;
   const rawX=x*w/1280,rawY=y*h/720;
-  const proxy=rawX<left||rawX>right||rawY<top||rawY>bottom;
+  // A fitted canvas can round a fraction of a CSS pixel past the stage.
+  const tolerance=opts.corner ? .5 : 0;
+  const proxy=rawX<left-tolerance||rawX>right+tolerance||rawY<top-tolerance||rawY>bottom+tolerance;
   // Resize handles stay attached to the exact corners. Guides for lighting
   // and perspective remain reachable even if their points are off screen.
   if(opts.corner&&proxy)return;
@@ -124,7 +135,7 @@ function diagram(){
   if(box.kind==='fx')point('slide',x,y,'移动效果','move',{cls:'fx-grab'});
   for(const [key,i,j,label] of [['nw',-1,-1,'左上'],['ne',1,-1,'右上'],['sw',-1,1,'左下'],['se',1,1,'右下']]){
    const [X,Y]=at(W*i/2,H*j/2);
-   if(X<0||X>1280||Y<0||Y>720)continue;
+   if(X<-.001||X>1280.001||Y<-.001||Y>720.001)continue;
    point(key,X,Y,label+'角缩放',null,{cls:'corner',corner:true});
   }
   const [topX,topY]=at(0,-H/2),offset=26*720/h;
@@ -257,7 +268,7 @@ A.startControl=(op,x,y,before,proxy=false)=>{
  if(op==='actor-aim')return {...base,target:t,initial:proxy?[x,y]:[t.targetX,t.targetY]};
  if(op==='grip')return {...base,axis:b.sprite.axes[A.hand],rot:angle,scale:t.size/32,hand:A.hand,values:{...t.hands[A.hand]},target:t};
  const size=b.kind==='actor'?'size':'width',rotation=b.kind==='actor'?'rotation':'angle';
- const drag={...base,target:t,box:b,x:t.x,y:t.y,size,rotation,value:t[size],angle};
+ const drag={...base,target:t,box:b,x:t.x,y:t.y,size,rotation,value:t[size],angle:b.pov?t.angle:angle};
  if(op==='rotate')drag.startAngle=Math.atan2(y-b.y,x-b.x)/rad;
  if(corners[op]){
   const [i,j]=corners[op],vector=turnPoint(i*b.w,j*b.h,angle*rad);
@@ -311,7 +322,7 @@ A.moveControl=(d,x,y,e)=>{
  }else if(op==='rotate'){
   const angle=(d.box.kind==='fx'?d.box.angle:d.angle)+Math.atan2(y-d.box.y,x-d.box.x)/rad-d.startAngle;
   t[d.rotation]=signed((e.shiftKey?Math.round(angle/15)*15:angle)+(d.box.kind==='fx'?d.angle-d.box.angle:0));
-  if(d.box.kind==='actor'){
+  if(d.box.kind==='actor'||d.box.pov){
    const [ox,oy]=turnPoint(d.x-d.box.x,d.y-d.box.y,(t[d.rotation]-d.angle)*rad);
    t.x=e.altKey?d.x:Math.round(d.box.x+ox);t.y=e.altKey?d.y:Math.round(d.box.y+oy);
   }

@@ -3,6 +3,20 @@
 // or name the release that included a local build. Newest is selected
 // from the signed-off build number in release.json, never from this order.
 module.exports={
+ '0.6.12':{
+  date:'2026-12-19',title:['第一人称、3D 搭建与桌面加速','First person, 3D building and faster exports'],
+  items:[
+   ['把手和武器放到镜头前，拖动进度选中挥剑的一瞬。蓝色滤镜可以只给背景。','Add a hand and weapon in front of the camera. Pick a frame of the swing and tint just the background.','duel','第一人称动作','First-person poses'],
+   ['按 B 开始搭建，按 R 切到悬空，拖出一排灯或一整面墙。','Press B to build, then R to place in midair. Drag out a row of lights or a wall.','grass','贴面与悬空搭建','Build on faces or in midair'],
+   ['Windows 版会按可用内存缓存地形。同一个机位换动作、换装备，再导出时少算一遍背景。','On Windows, unchanged terrain stays in memory when space allows. Change a pose or weapon and export again without retracing the background.','diamond','桌面渲染加速','Faster desktop rendering']
+  ],
+  details:[
+   ['从官网打开网页版，也可以在模板库里直接在线编辑。用 .athumb 文件把工程带到桌面端。','Open the web editor from this site or a gallery template. Save an .athumb file to continue on Windows.'],
+   ['2D 和 3D 都能叠加对照图，调整透明度、混合模式或拖动分隔线。对照图不会导出。','Compare a reference in 2D or 3D with opacity, blend and split controls. References stay out of exports.'],
+   ['标题可以穿插在人物前后。转动镜头时，悬空角色和鞘翅保持原来的姿势。','Place parts of a title in front of or behind the player. Flying poses and elytra now stay fixed as the camera turns.'],
+   ['拖动滑块时不再选中界面文字。输入框仍可复制粘贴，点击粒子 ID 就能复制。','Dragging controls no longer selects interface text. Text fields keep copy and paste, and particle IDs copy with one click.']
+  ]
+ },
  '0.6.11':{
   date:'2026-12-18',title:["头部佩戴与原版彩蛋","Headwear and vanilla Easter eggs"],
   items:[

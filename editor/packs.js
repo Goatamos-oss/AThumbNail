@@ -140,15 +140,8 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  if(candidate.src('entity/shield/shield_base_nopattern'))C.paletteItems.unshift('item/shield');
  overlaid.clear();handTiles.clear();C.resetRigCache();C.resetCrowdCache?.();C.resetTeamCache?.();
  const entries=await Promise.all([...new Set([...C.handBlocks,...C.platformBlocks])].map(async name=>{
-  const [side,up=side,down=up]=faces('mc:'+name);
-  const pieces=await Promise.all([side,up,down].map(k=>tile(k)));
-  if(!pieces[0])return;
-  const out=pieces.map(t=>{
-   const {p,w,h}=t||pieces[0],image=C.canvas(w,h);
-   image.getContext('2d').putImageData(new ImageData(p,w,h),0,0);
-   return {p,width:w,height:h,image};
-  });
-  return ['block/'+name,out];
+  const out=await C.cubeTiles(name);
+  if(out)return ['block/'+name,out];
  }));
  if(candidate.key!==serial)return false;
  for(const entry of entries)if(entry)handTiles.set(...entry);
@@ -363,6 +356,17 @@ function faces(id){
  return [side,top,has(name+'_bottom')?name+'_bottom':top];
 }
 C.blockFaces=faces;
+C.baseBlockName=key=>({marble:'quartz_block',magma:'magma',water:'water',lava:'lava',snow:'snow_block'})[key]||names[key]||key;
+C.cubeTiles=async name=>{
+ const [side,up=side,down=up]=faces('mc:'+name);
+ const pieces=await Promise.all([side,up,down].map(k=>tile(k)));
+ if(!pieces[0])return;
+ return pieces.map(t=>{
+  const {p,w,h}=t||pieces[0],image=C.canvas(w,h);
+  image.getContext('2d').putImageData(new ImageData(p,w,h),0,0);
+  return {p,width:w,height:h,image};
+ });
+};
 C.blockName=name=>{
  if(!/^[a-z0-9_]+$/.test(name))return null;
  if(name.startsWith('waxed_')&&name.includes('copper'))name=name.slice(6);
@@ -456,7 +460,7 @@ function blockBoxes(code){
  return a;
 }
 C.blockBoxes=blockBoxes;
-C.prepareVolume=async V=>{
+C.prepareVolume=async (V,parent=null)=>{
  const selected=active.key,version=active.version;
  if(V.packKey===selected&&(!V.missingRules||!C.vanilla.models(version)))return V;
  const hasDetails=Object.keys(V.ids).some(k=>k.indexOf('@')!==k.lastIndexOf('@'));
@@ -496,7 +500,15 @@ C.prepareVolume=async V=>{
  };
  const get=name=>lookup(name);
  const tex=[],transparent=new Uint8Array(V.palette.length),fluids=new Uint8Array(V.palette.length);
+ // Construction keeps the original palette indices. Reuse its immutable
+ // models and texture pyramids, even on a save with thousands of entries.
+ const reuse=parent&&parent.packKey===selected&&!parent.missingRules&&parent.models&&parent.tex;
  await Promise.all(Object.entries(V.ids).map(async([key,i])=>{
+  if(reuse&&parent.ids[key]===i){
+   tex[i]=parent.tex[i];geometry[i]=parent.geometry[i];regions[i]=parent.regions[i];transforms[i]=parent.transforms[i];
+   models[i]=parent.models[i];decals[i]=parent.decals[i];transparent[i]=parent.transparent[i];
+   fluids[i]=parent.water?.levels[i]||0;return;
+  }
   const [entry,water]=key.split('~'),[base,shape,state]=entry.split('@');
   const kind=state?.split(',')[0]||base.replace(/^mc:/,'');
   if(C.thinDetail(kind))decals[i]=1;

@@ -17,11 +17,11 @@ function studio(){
   scene.history.flush();scene.nav.release();
   if(point){
    const {cam,light,lamp}=scene.frame,view=C.sceneDraft(scene,cam,light);
-   const {yaw,pitch,x,y,size,hidden}=C.stageProjection({...C.backdropDefaults(),view},point);
+   const {yaw,x,y,size,hidden}=C.stageProjection({...C.backdropDefaults(),view},point);
    const grade={...C.lightDefaults,...scene.draft.light,...C.finishGrade(scene),...view.match?lamp:null};
    const src=C.lightFor(grade,hidden?initial:{x,y,size});
    lighting=C.localStageLight(C.stageLamp(src,cam),view,id);
-   Object.assign(initial,{yaw,pitch,facing:'fixed',roll:0,rotation:0,lensShift:0});
+   Object.assign(initial,C.worldRig(initial,point),{yaw,pitch:cam.pitch,facing:'fixed',roll:0,rotation:0,lensShift:0});
   }
  }
  let draft=structuredClone(initial),swapped=false,pending=null,saved=[],applying=false;

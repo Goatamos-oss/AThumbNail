@@ -3,6 +3,10 @@
  color-scheme:dark;font:13px/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
  color:var(--text);background:var(--bg);
 }
+/* Chromium restores text selection on modal dialogs in the top layer. */
+:root,dialog,select{user-select:none}
+input:not([type]),input:is([type=text],[type=search],[type=number],[type=url],[type=tel],[type=email],[type=password]),
+textarea,[contenteditable]:not([contenteditable=false]){user-select:text}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#4b4e5a transparent}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 button,input,select,textarea,a{font:inherit;color:inherit}

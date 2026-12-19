@@ -29,6 +29,8 @@ npm run test:windows
 
 ### 复现移动预览测试
 
+运行 `npm run bench:capture` 测量同一机位连续导出 1080p PNG 的耗时。测试在无界面 Chromium 中模拟 Windows 桌面桥和高内存档，按关闭、开启、开启、关闭的顺序各导出五种角色朝向。每轮首张单列，后四张取中位数比较。测试逐张核对两种模式的 PNG 摘要，并确认切换朝向确实改变了成片。结果反映固定机位下的重复出图速度，镜头帧率由下方的移动测试单独测量。
+
 运行 `node tests/navigation.cjs`，覆盖有水半砖、楼梯、透明方块、雨雪、高空及世界边缘、材质更换、并行人物、设备中断和 CPU 回退。没有硬件 WebGL 2 时仍会运行兼容模式和交互检查。在带显卡的发布机上先设 `$env:ATH_REQUIRE_GPU='1'`，显卡未实际启用会导致测试失败。
 
 运行 `npm run bench:3d` 在「樱之原野」以同一条轨迹连续转动镜头。脚本在 1480 × 910 窗口内按时间发送指针输入，记录完成合成的画布帧、真实像素宽度、帧间隔和恢复精绘的耗时。默认每档跑两轮，每轮 3.2 秒。JSON 存入 `dist/proof/<版本>/navigation.json`。
@@ -120,12 +122,21 @@ npm run release
 npm run test:package
 npm run site
 npm run test:site
+npm run test:web
 pwsh.exe -NoProfile -File tools/pack-web.ps1
 ```
 
 1. 确认 `dist/release.json` 里的文件名、文件长度和 SHA-256 都对应本次 EXE。构建后改过程序或打包内容时重新构建并核对内嵌资源与部署压缩包。
 2. 用独立的测试配置启动 EXE，检查首次获取素材、重启、保存和打开工程、PNG 导出与多方案 ZIP。手动载入本机模型，测试撤销、恢复原版、重新打开和缺包提醒。
 3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、语言、更新公告、历史版本和下载链接。页面示例使用当前版编辑器的 1512 × 932 实拍，更新时检查人群、生物等六个工作区。
+
+### 浏览器入口与桌面渲染
+
+网页版入口是 `/athumbnail/editor/`。`tools/web-editor.cjs` 按编辑器入口的依赖顺序打包脚本和样式，把背景拆成按需请求的 WebP。桌面桥接、本地校样和用户工程不进入网页版。`editor/files.json` 只记录网页依赖和摘要。站点包与部署脚本分别校验文件类型和内容。
+
+`npm run test:web` 从官网进入编辑器，再从模板库打开 F056，保存工程并分别从 2D、3D 导出 PNG。默认使用测试材质缓存。在干净的浏览器配置下验证真实联网首次加载时，设置 `$env:ATH_WEB_NETWORK='1'`。`ATHUMBNAIL_SITE` 和站点测试使用同一地址。用 `ATH_QA_DIR` 指定截图和输出目录。
+
+`node tests/desktop-render.cjs` 检查 Windows 的低开销共享网格和兼容回退、缓存命中、深度、场景变更、关闭加速与取消渲染。缓存只属于当前场景。关闭场景、切换世界或更换材质时清空。临时移动画面不进入缓存。
 
 ### 离线测试站点切换和回退
 
@@ -153,5 +164,6 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 ```powershell
 $env:ATHUMBNAIL_SITE='https://amosgame.com/athumbnail/'
 npm run test:site
+npm run test:web
 Remove-Item Env:ATHUMBNAIL_SITE
 ```

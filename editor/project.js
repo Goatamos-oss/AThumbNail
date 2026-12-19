@@ -64,13 +64,17 @@ function references(s){
  const roles=new Map();
  const file=(id,type)=>{if(typeof id==='string'&&id.startsWith('file-'))roles.set(id,type)};
  if(s.look?.kind==='cube')file(s.look.file,'cube');
+ if(s.trace?.file)file(s.trace.file,'reference');
  file(s.background.file,'background');file(s.background.depthFile,'depth');
  for(const a of s.actors){
   file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');
   if(a.headItem)file(a.headItem.key,'item');
   Object.values(a.armor).forEach(k=>file(k,'armor'));
  }
- for(const l of s.labels)file(l.file,'label');
+ for(const l of s.labels){
+  file(l.file,'label');
+  if(l.id==='first-person')file(l.povSkin,'skin');
+ }
  file(s.army.skin,'skin');file(s.army.item,'item');file(s.army.left,'item');
  for(const id of [...s.army.skins||[],...s.army.customSkins||[]])file(id,'skin');
  return roles;
@@ -101,6 +105,7 @@ function validate(s){
  check(s.platformRatio==null||typeof s.platformRatio==='string'&&Object.hasOwn(C.aspectRatios,s.platformRatio),'工程的画幅比例无效');
  check(s.cropPosition==null||Number.isFinite(s.cropPosition)&&s.cropPosition>=0&&s.cropPosition<=100,'工程的取景位置无效');
  check(s.renderWidth==null||C.renderWidths.includes(s.renderWidth),'工程的分辨率无效');
+ if(s.trace!=null)check(C.validTraceLayer(s.trace),'对照图设置无效');
  check(Array.isArray(s.actors)&&s.actors.length<=32&&Array.isArray(s.labels)&&s.labels.length<=120&&Array.isArray(s.fx)&&s.fx.length<=C.effectLimit);
  const safeID=k=>typeof k==='string'&&/^[\w-]{1,52}$/.test(k);
  const range=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
@@ -121,6 +126,10 @@ function validate(s){
  const id=k=>{check(safeID(k)&&!keys.has(k));keys.add(k)};
  const view=s.background?.view;
  const worldCoords=new Set([view?.origin,view?.light?.atmosphere?.origin,view?.focus?.at,...(Array.isArray(view?.stage)?view.stage.map(p=>p?.at):[])]);
+ if(view?.build!=null){
+  check(C.buildField.valid(view.build),'搭建数据无效或超过方块数量限制');
+  for(const row of view.build)worldCoords.add(row);
+ }
  if(view?.teams!=null){
   check(C.validWorldTeams(view.teams),'人群站位或外观参数无效');
   for(const t of view.teams){
@@ -175,7 +184,7 @@ function validate(s){
   }
  }
  for(const a of s.actors){
-  id(a.id);check(a.sceneLens==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null&&a.motes==null);
+  id(a.id);check(a.sceneLens==null&&a.stagePose==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null&&a.motes==null&&a.viewHand==null);
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
   if(a.lane)check(C.splitSideValid(s.duel,a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
@@ -259,6 +268,7 @@ function validate(s){
    }
    if(l.id==='caption-band')check(range(l.aspect,1,36));
    if(C.byLabel[l.id]?.type==='title'){
+    if(l.titleOverlap!=null)check(typeof l.titleOverlap==='string'&&Object.hasOwn(C.titleOverlaps,l.titleOverlap),'标题穿插选项无效');
     if(l.aspect!=null)check(range(l.aspect,.1,40),'字形比例无效');
     if(l.style!=null)check(Object.hasOwn(C.titleStyles,l.style)&&typeof l.style==='string');
     if(l.bottom!=null)check(color(l.bottom));
@@ -277,6 +287,7 @@ function validate(s){
     limits(l,{modelYaw:[0,360],modelPitch:[-90,90],modelRoll:[-180,180]});
    }
    if(l.id==='resource-icon')check(typeof l.resource==='string'&&C.resourcePattern.test(l.resource),'无效的物品图标');
+   if(l.id==='first-person')check(C.validPov(l),'第一人称动作、皮肤或手持物参数无效');
    if(l.id==='platform'){
     check(C.platformBlocks.includes(l.block)&&typeof l.bind==='string');
     if(l.file!=null)check(typeof l.file==='string'&&l.file.startsWith('file-'));
@@ -318,7 +329,9 @@ function validate(s){
  check(b.liveDepth==null&&C.validStage(b.view),'存档布景的机位或人物位置无效');
  if(b.depthFile!=null)check(typeof b.depthFile==='string'&&b.depthFile.startsWith('file-')&&['scene','world'].includes(b.kind));
  check(['plate','scene','world','image','empty'].includes(b.kind)&&range(b.zoom,100,300)&&range(b.blur,0,40));
- limits(b,{detail:[0,100],night:[0,100],skyX:[-1280,2560],snow:[0,100]});
+ limits(b,{detail:[0,100],night:[0,100],skyX:[-1280,2560],snow:[0,100],toneAmount:[0,100]});
+ if(b.toneColor!=null||b.toneAmount)check(color(b.toneColor),'无效的背景滤镜颜色');
+ if(b.toneMode!=null)check(['mono','solid'].includes(b.toneMode),'无效的背景滤镜类型');
  if(b.skyColor!=null)check(color(b.skyColor));
  if(b.keptFeet!=null){
   check(typeof b.keptFeet==='object'&&!Array.isArray(b.keptFeet));
@@ -361,6 +374,13 @@ C.restore=async data=>{
   if(l.particleNote===undefined)l.particleNote=6;
  }
  validate(s);
+ // Older projects only knew the saved view. Capture its axes once so
+ // subsequent camera edits cannot redefine an authored flight pose.
+ const view=s.background.view;
+ for(const p of view?.stage||[]){
+  const a=s.actors.find(row=>row.id===p.id);
+  C.restoreStagePose(a,p,view.cam);
+ }
  // Retired procedural scenes still carry the original full-size raster.
  // Keep it as a normal background without offering an invalid camera.
  if(s.background.kind==='scene'&&!Object.hasOwn(C.sceneById,s.background.scene)){
@@ -424,8 +444,12 @@ C.restore=async data=>{
    if(a.headItem)resolve(a.headItem,'key');
    for(const k in a.armor)resolve(a.armor,k);
   }
-  for(const l of s.labels)resolve(l,'file');
+  for(const l of s.labels){
+   resolve(l,'file');
+   if(l.id==='first-person')resolve(l,'povSkin');
+  }
   if(s.look?.kind==='cube')resolve(s.look,'file');
+  if(s.trace?.file)resolve(s.trace,'file');
   resolve(s.background,'file');resolve(s.background,'depthFile');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');
   for(const key of ['skins','customSkins'])if(s.army[key])s.army[key]=s.army[key].map(id=>remap.get(id)||id);
   const version=Object.hasOwn(C.local.packs,data.pack)?data.pack:C.local.defaultVersion;

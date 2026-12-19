@@ -112,13 +112,14 @@ for(const [style,text,color,bottom,edge,border,depth] of [
 for(const [id,name,ref,color,form] of [
  ['focus','红圈指示','','#ff0000','circle'],['identify','高亮选区','','#ffec00','box'],
  ['voice','语音声波','','#0d0d13','waves'],['corner','四角定位','','#ffdf00','corner'],
- ['split','斜分割线','','#ffffff','slash']
+ ['aim-ring','瞄准环','','#ff152e','reticle'],['split','斜分割线','','#ffffff','slash']
 ])entry(guide,'mark',id,name,ref,{color,form,width:id==='split'?186:206,border:id==='split'?20:10});
 for(const a of M.arrows)entry(guide,'arrow',a.id,a.name,a.ref,{arrow:a,width:C.clamp(a.w,132,455),color:a.color,edge:edge[a.edge[0]],border:+a.edge.slice(1),shadow:a.edge[0]==='s'});
 const groupHud=(id,name,path,width,ref='')=>entry(hud,'sprite',id,name,ref,{path:C.hud+path,width});
 for(const [id,f] of Object.entries(C.gameUI?.specs||{})){
  entry(hud,'game-ui',id,f.name,'',{width:f.width,...(f.kind==='button'?{y:120}:{})});
 }
+entry(hud,'first-person','first-person','第一人称动作','',C.povDefaults);
 groupHud('aim','准星','crosshair',106,'');
 groupHud('selected','物品栏选中框','hotbar_selection',170,'');
 groupHud('hotbar','九格快捷栏','hotbar',841,'');
@@ -418,6 +419,14 @@ function asset(d,f,sz){
   g.scale(sz/w,sz/w);g.lineWidth=d.border||1;g.strokeStyle=d.color;g.lineCap='square';g.beginPath();
   if(d.form==='slash'){g.moveTo(220,0);g.lineTo(20,h)}
   if(d.form==='circle')g.arc(120,120,103,0,2*Math.PI);
+  if(d.form==='reticle'){
+   g.arc(120,120,77,0,2*Math.PI);
+   const tip=Math.min(105,119-d.border*.5);
+   for(let i=0;i<4;i++){
+    const t=i*Math.PI/2,dx=Math.cos(t),dy=Math.sin(t);
+    g.moveTo(120+dx*63,120+dy*63);g.lineTo(120+dx*tip,120+dy*tip);
+   }
+  }
   if(d.form==='box')g.rect(14,14,212,212);
   if(d.form==='corner')for(const dx of [-1,1])for(const dy of [-1,1]){
    g.moveTo(120+dx*46,120+dy*100);g.lineTo(120+dx*100,120+dy*100);g.lineTo(120+dx*100,120+dy*46);
@@ -428,6 +437,7 @@ function asset(d,f,sz){
 }
 C.labelImage=(d,width=384,light)=>{
  const f=C.byLabel[d.id];if(!f)return C.images.get(d.file);
+ if(d.id==='first-person')return C.povPNG({...d,angle:0,flip:false,opacity:100},width);
  if(f.type==='game-ui')return C.gameUI.image(d);
  if(d.id==='atlas-model')return C.atlasImage(d,width,light);
  if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.resourceIcon(d.resource);
@@ -442,10 +452,13 @@ C.labelImage=(d,width=384,light)=>{
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
 };
-C.paintLabel=(g,d,scale=1,lamp)=>{
+C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null)=>{
+ if(d.id==='first-person')return C.paintPov(g,d,scale,lamp,interactive);
  const light=lamp&&(d.solid||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
- const t=C.labelImage(d,d.width*scale,light);
- if(!t)return null;
+ const image=C.labelImage(d,d.width*scale,light);
+ if(!image)return null;
+ const wrap=coverage&&C.interleavedTitle(d);
+ const t=wrap?coverage.cut(d,image):image;
  const w=d.width,h=w*t.height/t.width;
  C.paintMasked(g,d.mask,g=>{
   g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
@@ -463,9 +476,10 @@ C.paintLabel=(g,d,scale=1,lamp)=>{
   g.drawImage(t,-w/2,-h/2,w,h);g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
-  ...(C.isParticle(d)?{cutout:t}:{})};
+  ...(C.isParticle(d)||d.id==='aim-ring'||wrap?{cutout:t}:{})};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
+ if(d.id==='first-person')return C.povPNG(d,width,scene);
  if(C.isParticle(d)&&scene)d={...C.particleAnchored(d,scene.anchors),particleFrom:'',particleTo:''};
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
  const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;

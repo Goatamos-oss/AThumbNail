@@ -70,10 +70,12 @@ A.prepareHand=async(side,key,panel)=>{
  A.editPlayer(a,apply,false);
 };
 function itemPicker(key){
- if(!activePlayer())return A.toast('先选中玩家。');
+ const pov=key==='pov';
+ if(!pov&&!activePlayer())return A.toast('先选中玩家。');
  pickerRole=key;
- A.modal(key==='right'?'右手持有':'左手持有',search('搜名称、拼音或英文 ID，例如 钻石','', 'item-q')+
-  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+btn('import-item','导入 PNG','export',key)+(A.space?btn('mod-library','导入模组模型','box'):btn('local-models','本地模型','box',key))+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
+ const extra=pov?'':btn('import-item','导入 PNG','export',key)+(A.space?btn('mod-library','导入模组模型','box'):btn('local-models','本地模型','box',key));
+ A.modal(pov?'第一人称 · 手持物品':key==='right'?'右手持有':'左手持有',search('搜名称、拼音或英文 ID，例如 钻石','', 'item-q')+
+  `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+extra+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
 }
 function updateItems(){
@@ -81,7 +83,8 @@ function updateItems(){
  const pool=[...new Set([...fav.filter(k=>C.texSrc(k)||k==='item/shield'),...C.paletteItems])];
  const items=C.findElements(pool.map(C.searchResource),query).map(d=>d.id);
  const actor=activePlayer(),gem='紫晶重锤',wrapper=$('item-choice');
- const current=actor?.[pickerRole]==='item/mace'&&actor.hands[pickerRole].amethyst3d?'amethyst':actor?.[pickerRole];
+ const pov=pickerRole==='pov'?A.selected().obj:null;
+ const current=pov?(pov.povGem?'amethyst':pov.resource):actor?.[pickerRole]==='item/mace'&&actor.hands[pickerRole].amethyst3d?'amethyst':actor?.[pickerRole];
  if((gem+' amethyst mace 立体模型').includes(query))items.splice(query?0:2,0,'amethyst');
  wrapper.innerHTML=section(query?'找到 '+items.length+' 件':'常用物品优先 · '+items.length+' 件')+
   `<div class="tilegrid items">${items.slice(0,itemMax).map(k=>card('choose-item',k,thumb('item',k,64,64),k==='amethyst'?gem:C.resourceName(k),current===k)).join('')}</div>`+
@@ -132,14 +135,15 @@ async function switchPack(version,custom=null){
    const newImg=await A.rasterScene(b.scene,b.view);
    const depthFile=newImg.depth?await C.saveDepth(newImg):b.depthFile;
    await A.setBackground(newImg,{...b,depthFile,kind:'scene'},true,before);
-  }else if(b.kind==='world'&&A.worldData&&A.worldData.file===b.file){
-   const {data}=A.worldData;
-   await C.prepareVolume(data.world);
+  }else if(b.kind==='world'&&A.worldData?.frames.has(b.file)){
+   const base=C.buildField.baseData(A.worldData.data);
+   await C.prepareVolume(base.world);
+   const data=await C.buildField.bake(base,b.view?.build);
    const worker=C.makeRayWorker();
    try{
     const image=await worker.render(data.world,b.view.cam,b.view.width||1920,{...b.view.light,captureDepth:C.captureZ(b.view,A.s.look)});
     const depthFile=image.depth?await C.saveDepth(image):b.depthFile;
-    const next=await A.setBackground(image,{...b,depthFile},true,before);A.worldData.file=next.file;A.worldData.frames.add(next.file);
+    const next=await A.setBackground(image,{...b,depthFile},true,before);A.worldData.data=data;A.worldData.file=next.file;A.worldData.frames.add(next.file);
    }finally{worker.stop()}
   }else A.commitPack(before);
   A.toast('材质已切换 · '+(custom?.name||version));
@@ -240,7 +244,16 @@ async function restore(data){
  try{
   const project=await C.restore(data);
   await A.replace(project,true,before);
+  // A built-in 3D project has everything needed to resume the working
+  // camera. A Java archive is external, so keep its saved shot available
+  // until the user wants to reconnect the ZIP.
+  const b=project.background,stage=b.view?.workspace==='3d';
+  if(stage&&b.kind==='scene'&&A.s===project){
+   try{await A.viewActions.reframe()}
+   catch(e){A.warn(e);return}
+  }
   if(data.customName&&!data.custom)A.toast('草稿使用了自定义材质，请重新导入 '+data.customName);
+  else if(stage&&b.kind==='world')A.toast('已打开保存的画面。点「重新取景」选择原存档 ZIP，继续搭建。');
   else A.toast('工程已打开，可继续编辑');
  }catch(e){
   if(C.pack.version!==before.pack.version||C.pack.custom!==before.pack.custom){
@@ -298,6 +311,7 @@ async function getPlayer(recent){
 // Only consume user-initiated image paste/drop events. Text paste stays with the focused input.
 const pictures='image/png,image/jpeg,image/webp';
 async function usePicture(file,kind){
+ if(kind==='trace')return A.traceLayer.importFile(file);
  const actor=A.actor(),role=kind==='skin'&&!actor?'background':kind;
  const id=await C.imageFile(file,role);
  if(role==='skin')return skinFor(actor,id);
@@ -319,12 +333,12 @@ async function offerPicture(file){
  try{pic=await C.loadImage(url)}catch(e){URL.revokeObjectURL(url);throw e}
  if($('modal').open||!$('busy').hidden){URL.revokeObjectURL(url);return}
  const skin=A.actor()&&file.type==='image/png'&&pic.width<=1024&&pic.width%64===0&&(pic.width===pic.height||pic.width===pic.height*2);
- const options=[['background','换背景','mountain'],['label','加为元素','sticker']];
+ const options=[['background','换背景','mountain'],['label','加为元素','sticker'],['trace','对照图','layers']];
  if(skin)options.push(['skin','套到人物','user']);
  const preferred=skin&&A.step==='actors'?'skin':A.step==='elements'?'label':'background';
  dropped={url,file};
  A.modal('要把这张图用在哪里？',`<img src="${url}" class="export-check" alt="导入的图片">`+section(pic.width+' × '+pic.height)+
-  line(...options.map(([k,n,i])=>btn('apply-drop',n,i,k,k===preferred?'primary':''))),'',476);
+  line(...options.map(([k,n,i])=>btn('apply-drop',n,i,k,k===preferred?'primary':''))),'',548);
 }
 const dropZone=$('stage');
 document.addEventListener('dragover',e=>{
@@ -399,7 +413,8 @@ A.dialogActions={
  },
  'rename-ok':()=>{const name=cleanText($('doc-name').value);if(!name)throw Error('请输入名称');A.close();A.change(()=>A.s.name=name)},
  hand:key=>{itemMax=64;itemPicker(key)},
- 'choose-item':key=>$('item-choice')&&A.prepareHand(pickerRole,key,$('item-choice')),
+ 'pov-item':()=>{itemMax=64;itemPicker('pov')},
+ 'choose-item':key=>$('item-choice')&&(pickerRole==='pov'?A.preparePovItem(key,$('item-choice')):A.prepareHand(pickerRole,key,$('item-choice'))),
  'more-items':()=>{itemMax+=88;updateItems()},
  'import-item':key=>{
   const side=key||A.hand||'right',a=activePlayer();if(!a)return;

@@ -2,7 +2,7 @@
 <h1 align="center">AThumbNail</h1>
 <p align="center">在本机制作 Minecraft 视频封面 · 免费测试版</p>
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [新版变化](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [50 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -11,6 +11,10 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
 
 ## 开始制作
+
+可以直接在[网页版](https://amosgame.com/athumbnail/editor/)打开模板。两端使用相同的工程格式。换设备或切换到桌面端之前，先用「工程 → 保存工程」下载 `.athumb`。自动草稿只在当前应用中保存。
+
+多次修改同一机位的角色时，推荐使用 Windows 版。「3D 布景 → 渲染设置 → 桌面加速」按启动时的可用内存分配缓存。复用同一地形时仍会重新绘制人物、投影与遮挡。修改机位、地形、光照或材质后会重新计算背景。
 
 1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
 2. 新建时选「2D 画布」或「3D 布景」。两边都有 **全局搜索**。按 Ctrl+K 搜「受击变红」「死亡倒地」「音波」「半砖」或模板编号，切换分类可以只看功能、已添加的对象或素材。支持英文 ID、拼音和模糊搜索。
@@ -21,6 +25,12 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 7. 在「我的方案」中保存可编辑版本，拖动分隔线比较，勾选多张可导出 ZIP。Ctrl+S 另存 `.athumb` 工程。导出封面支持 720p 到 4K 的 PNG、JPG、WebP，后两种可以限制每张的文件大小。也可以单独导出背景，或把人物、人群、元素保存成透明 PNG。
 
 [查看 3D 布景](docs/guide/scene.png) · [人群布阵](docs/guide/crowd.png) · [动作编排](docs/guide/pose.png) · [生物动作](docs/guide/mob.png) · [像素字体](docs/guide/vault.png)
+
+### 搭建与对照图
+
+在 3D 里按 **B** 搭建，按 **R** 在空中放第一格，滚轮控制距离。选中滑翔角色按 **F**，环绕中心会落在躯干上。转动视角时，人物、鞘翅与手持物保持同一姿势。在 2D 或 3D 打开「对照图」，导入截图，调透明度、混合模式或拖动分隔线比对。对照图只在编辑器里显示。
+
+[操作图解](docs/guide/construction.md) · [末地飞行双机位工程](docs/guide/end-flight.athumb) · [第一人称对照练习](docs/guide/aim-compare.athumb)
 
 ### 下界和末地怎么拍
 
@@ -35,6 +45,18 @@ AThumbNail 是独立的开源静态封面编辑器。挑选一个喜欢的构图
 - 选中玩家，按 Ctrl+K 搜「死亡倒地」。点播放，再点一次定格。第 2～3 帧适合表现刚刚失去平衡的瞬间。关闭「盔甲同步泛红」可以保留装备颜色。单独的「受击变红」有 10 个衰减帧。
 - 选中监守者，点「添加音波攻击」。在「发射位置与目标」选择另一个角色，再到「动画与定格」选一帧。可以单独指定 16 张音波纹理中的一张。「原版着色」按粒子类型和帧数上色，也可选「自定义渐变」或「贴图原色」。
 - 预览只用于挑选画面。工程记录定格参数，导出静态图。粒子按本机 Java 版本读取，部分轨迹和复合发射器由编辑器近似模拟。详见 [0.6.7 说明](docs/releases/0.6.7.md)。
+
+### 第一人称对战封面
+
+[AIM GUIDE 工程](docs/guide/aim-guide.athumb) · [FINAL BOSS 工程](docs/guide/final-boss.athumb) · [使用图解与 PS 教程对照](docs/guide/first-person.md)
+
+1. 先在 2D 画布摆好对手。选「角色 → 动作 → 添加第一人称动作」，或在「加元素 → 2D 元素」里选「第一人称动作」。3D 布景完成后也可以回到画布加这一层。
+2. 点「换物品」，切换左右手，在持握、挥击、格挡、前伸和举起之间选择。拖「动作进度」定格。展开「手臂与物品」可以换手臂皮肤、隐藏手臂或改握姿。改完画幅，点「贴边」把手臂放回取景框边缘。
+3. 选「瞄准构图」给背景加冰蓝色，补上缺少的标题和瞄准环。瞄准环可以跟随对手的身体。按 Ctrl+Z 一次即可撤销这组修改。
+4. 单独调背景时，点「换背景 → 背景滤镜」。单色模式保留明暗，纯色叠加模式按强度覆盖底图。点「原色」关闭滤镜。
+5. 选中标题，在「元素内容 → 标题穿插」选择「双臂和手持物」。角色的手和武器会盖住文字，身体留在文字后。选「按图层顺序」恢复常规叠放。
+
+Ctrl+K 可搜「第一人称」「背景滤镜」「瞄准环」「标题穿插」。第一人称层可以单独保存为透明 PNG。
 
 ### 一张多人封面怎么做
 
@@ -118,6 +140,7 @@ npm run shots -- --studies
 预览重建会调用与最终导出相同的渲染器，`--proof` 还会在 `dist/proof` 写出 1280 × 720 校样和五组联系表。已提交渲染所需的背景，构建不需要下载原始视频或参考图片。`npm test` 首次运行会从官方地址读取并校验纹理和皮肤，缓存到 `dist/test-cache`。本机有已校验的 50 张参考图 ZIP 时，可用 `npm run compare -- 文件路径.zip --full` 生成仅供本地检查的对照页。
 
 在 Windows x64 上安装 PowerShell 7 后运行以下命令。脚本使用系统的 .NET Framework 4.x 编译器，并校验固定版本的 WebView2 SDK。输出位于 `dist/`。
+本地体验新功能可单独执行 `pwsh -File windows/build.ps1 -Preview`。预览包使用独立的草稿目录，保留现有桌面版、快捷方式和工程关联。用 `pwsh -File tests/package.ps1 -PreviewPath <预览包路径>` 校验打包内容。
 
 ```powershell
 npm run test:windows

@@ -2,12 +2,9 @@
    particle has an independent centre, perspective scale and depth. */
 (()=>{
 'use strict';
-const C=window.CoverStudio,rad=Math.PI/180,zero=[0,0,0];
+const C=window.CoverStudio,zero=[0,0,0];
 const points=new Map();
-function basis(p,v){
- const c=Math.cos(p.heading*rad),s=Math.sin(p.heading*rad),sign=v.cam.java?-1:1;
- return [[-sign*c,0,sign*s],[0,1,0],[s,0,c]];
-}
+const basis=(p,v)=>C.stageBasis(p,v.cam.java);
 function attachment(s,v,id,name){
  const p=id&&v.stage.find(p=>p.id===id&&p.dim===v.dimension);
  if(!p)return;
@@ -15,7 +12,7 @@ function attachment(s,v,id,name){
  if(!owner||C.isParticle(owner))return;
  const foot=C.subjectPoint(v,id,0);
  if(!foot||name==='feet')return foot;
- const body=C.navigationSubject(owner.gazeTarget?C.lookMob(owner,v,p):owner);
+ const body=C.navigationSubject(owner.gazeTarget?C.lookMob(owner,v,p):owner,p);
  if(!body)return;
  if(body.mob)body.mobHandles=true;
  const key=C.pack?.key+'|'+C.rigGeneration()+'|'+C.actorKey(body,32,null);

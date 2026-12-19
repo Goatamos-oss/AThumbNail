@@ -9,6 +9,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
 C.validStage=view=>{
+ if(view?.build!=null&&!C.buildField.valid(view.build))return false;
  if(view?.objects!=null&&!C.validSceneObjects(view.objects)||view?.working||view?.solo||view?.outputID!=null)return false;
  if(view?.embers!=null&&(!Array.isArray(view.embers)||view.embers.length>8||!view.embers.every(row=>
    Array.isArray(row)&&row.length===4&&row.every((n,i)=>i===3?ranges(n,0,2):ranges(n,-6e7,6e7)))))return false;
@@ -44,6 +45,8 @@ C.validStage=view=>{
   new Set(stage.map(p=>p?.id)).size===stage.length&&stage.every(p=>typeof p?.id==='string'&&p.id.length<=100&&array(p.at)&&
    typeof p.dim==='string'&&p.dim.length<81&&ranges(p.height,.3,16)&&ranges(p.heading,-720,720)&&
    (p.raise==null||ranges(p.raise,-8,48))&&(p.tilt==null||ranges(p.tilt,-270,270))&&
+   (p.poseAxes==null||array(p.poseAxes,2,360)&&ranges(p.poseAxes[1],-90,90))&&
+   (p.legacyLift==null||typeof p.legacyLift==='boolean')&&
    (p.offset==null||array(p.offset,2,16))&&
    (p.on==null||typeof p.on==='string'&&p.on!==p.id&&p.on.length<=100)&&
    (p.cut==null||Object.hasOwn(C.blockCuts,p.cut))&&
@@ -135,18 +138,43 @@ function crop(b){
  return {scale,sy,x:x+clamp(b.dx,x,-x)-b.blur*2,y:y+clamp(b.dy,y,-y)-b.blur*2};
 }
 C.stageHeading=(cam,yaw)=>C.turn(180+cam.yaw-(cam.java?-1:1)*yaw);
+// Model right, up and forward in the world's coordinate convention.
+C.stageBasis=(p,java)=>{
+ const c=Math.cos(p.heading*deg),s=Math.sin(p.heading*deg),sign=java?-1:1;
+ return [[-sign*c,0,sign*s],[0,1,0],[s,0,c]];
+};
+// Freeze the view that authored a 2D pose. It is a basis relative to
+// the stand, never the camera currently orbiting or monitoring it.
+C.stageAxes=(cam,p)=>[C.turn((cam.java?-1:1)*(180+cam.yaw-p.heading)),cam.pitch];
+C.restoreStagePose=(a,p,cam)=>{
+ if(!a||a.uid||p.poseAxes||!cam)return;
+ if(p.tilt==null&&p.pin&&Number.isFinite(a.pitch))p.tilt=a.pitch-cam.pitch;
+ if(!p.tilt&&!a.roll&&!a.rotation)return;
+ p.poseAxes=C.stageAxes(cam,p);
+ // Old airborne poses used the saved camera's tilted support plane.
+ // Retain its pivot on migration, without changing any world coordinates.
+ if(p.raise>0&&(p.tilt||a.rotation))p.legacyLift=true;
+};
+C.worldRig=(a,p)=>{
+ if(!p||!a||a.motes||a.stageBlock||a.modelOnly||a.crystalOnly)return a;
+ const tilt=p.tilt||0,roll=a.roll||0,spin=a.rotation||0;
+ if(!tilt&&!roll&&!spin)return a;
+ const stagePose=[tilt,roll,spin,...(p.poseAxes||[0,0])];
+ if(p.legacyLift&&p.raise>0&&!a.uid&&!a.mob)stagePose.push(true);
+ return {...a,stagePose,roll:0,rotation:0};
+};
 // The anchor can be behind the eye while a wing, a limb or a held
 // object is still in front of it. Cull a conservative pose envelope
 // against planes, not the 2D projection of the foot.
 const radii=new Map();
-function radiusOf(a){
+function radiusOf(a,p){
  if(!a)return 1.8; // crowd / handles without a rig
  if(C.isParticle(a)){
   const line=C.particleLine(a)?(a.particleVector?Math.hypot(...a.particleVector):a.particleLength):0;
   return 1+line+2*(a.particleSize+a.particleSpread)+Math.abs(a.particlePath)+Math.abs(a.particleLift)+Math.abs(a.particleGravity);
  }
  if(!a.uid&&!a.angles&&!a.hands)return 2;
- const model=C.navigationSubject(a);
+ const model=C.navigationSubject(a,p);
  if(!model)return 3;
  const key=C.rigGeneration()+'|'+C.actorKey({...model,yaw:0,pitch:0,roll:0,sceneLens:null},32,null);
  if(radii.has(key))return radii.get(key);
@@ -174,7 +202,7 @@ C.stageProjection=(b,p,a)=>{
  const sign=cam.java?-1:1,yaw=C.turn(sign*(180+cam.yaw-p.heading));
  let hidden=view.dimension!==p.dim;
  if(!hidden&&(forward<=.04||x<0||x>1280||y<0||y>720)){
-  const R=p.height*(p.id&&!a?5:radiusOf(a));
+  const R=p.height*(p.id&&!a?5:radiusOf(a,p));
   const outside=(dist,edge)=>dist*f>edge*forward+R*Math.hypot(f,edge);
   hidden=forward+R<=.04||outside(-u,cx)||outside(u,1280-cx)||outside(v,cy)||outside(-v,720-cy);
  }
@@ -182,7 +210,8 @@ C.stageProjection=(b,p,a)=>{
  if(reference!==forward)sceneLens.reference=reference;
  if(size>360||reference!==forward||a?.id==='mob-ender-dragon'||C.isParticle(a)){
   // Visible film rectangle in the local (unbanked) image, with a rim margin.
-  const r=((a?.rotation??a?.angle??0)+(cam.bank||0))*deg,cs=Math.cos(r),sn=Math.sin(r);
+  const spin=a?.uid&&!Object.hasOwn(C.mobs,a.id)?a.angle||0:0;
+  const r=(spin+(cam.bank||0))*deg,cs=Math.cos(r),sn=Math.sin(r);
   const dx=640-x,dy=360-y,w=Math.abs(640*cs)+Math.abs(360*sn)+14,h=Math.abs(640*sn)+Math.abs(360*cs)+14;
   const X=dx*cs+dy*sn,Y=dy*cs-dx*sn,k=32/size;
   sceneLens.viewport=[(X-w)*k,(Y-h)*k,(X+w)*k,(Y+h)*k];
@@ -207,6 +236,7 @@ function rayBox(pos,ray,lo,hi){
  }
  return axis>=0&&enter>.025?{axis,sign,t:enter}:null;
 }
+C.buildRayBox=rayBox;
 function blockShape(p){
  const r=p.height*.25,h=(p.heading-180)*deg,c=Math.cos(h),s=Math.sin(h);
  const axes=[[c,0,-s],[0,1,0],[s,0,c]],half=[r,!p.cut||p.cut==='full'?r:r/2,r];
@@ -214,6 +244,14 @@ function blockShape(p){
  return {centre,axes,half};
 }
 const basisDot=(axes,v)=>axes.map(axis=>dot(axis,v));
+C.pickBlockFace=(pos,ray,p)=>{
+ const b=blockShape(p);
+ const hit=rayBox(basisDot(b.axes,minus(pos,b.centre)),basisDot(b.axes,ray),b.half.map(n=>-n),b.half);
+ if(!hit)return null;
+ const normal=b.axes[hit.axis].map(v=>v*hit.sign);
+ const axis=normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs)));
+ return {axis,sign:Math.sign(normal[axis]),t:hit.t};
+};
 const spanOn=(shape,axis)=>dot(basisDot(shape.axes,axis).map(Math.abs),shape.half);
 function attachFace(base,next,face){
  const normal=base.axes[face.axis],move=blockShape(next);
@@ -356,7 +394,11 @@ C.syncStands=s=>{
    const cam=b.view.cam;
    p.heading=C.stageHeading(cam,yaw);
    const pitch=a.uid?a[orient(a)[1]]:a.pitch;
-   if(Number.isFinite(pitch))p.tilt=pitch-cam.pitch;
+   const max=a.uid?75:180;
+   if(Number.isFinite(pitch)&&pitch!==clamp(cam.pitch+(p.tilt||0),-max,max)){
+    p.tilt=pitch-cam.pitch;
+    if(!a.uid)p.poseAxes=C.stageAxes(cam,p);
+   }
   }
   return true;
  });
@@ -410,7 +452,7 @@ function renderProxy(d,q){
  }
  return a;
 }
-C.navigationSubject=d=>d.uid?renderProxy(d,{}):d;
+C.navigationSubject=(d,p)=>C.worldRig(d.uid?renderProxy(d,{}):d,p);
 C.solidResourceImage=(d,width,light=C.defaultLight)=>{
  const a=renderProxy(d,{yaw:d.modelYaw??328,pitch:d.modelPitch??17});
  if(!a)return C.resourceIcon(d.resource);
@@ -426,11 +468,12 @@ C.sceneActors=(s,solo)=>{
   if(!C.stageIncluded(b.view,a,p))return [];
   const q=C.stageProjection(b,p,a);
   if(q.hidden)return solo&&!a.uid?a:[];
-  const actor=a.uid?renderProxy(a.gazeTarget?C.lookMob(a,b.view,p):a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens};
+  const actor=C.worldRig(a.uid?renderProxy(a.gazeTarget?C.lookMob(a,b.view,p):a,q):{...a,x:q.x,y:q.y,size:q.size,sceneLens:q.sceneLens},p);
   if(!actor)return [];
   // Authored label angles describe the last 2D crop. The world heading
   // and camera projection win for a still, including a turn beyond 75°.
   if(a.uid){actor.yaw=q.yaw;actor.pitch=q.pitch}
+  if(actor.stagePose)actor.pitch=b.view.cam.pitch;
   if(b.view.cam.bank)actor.rotation=(actor.rotation||0)+b.view.cam.bank;
   return actor;
  });

@@ -6,6 +6,10 @@
 *.tmp
 *.athumb
 !/docs/guide/headwear.athumb
+!/docs/guide/aim-guide.athumb
+!/docs/guide/final-boss.athumb
+!/docs/guide/end-flight.athumb
+!/docs/guide/aim-compare.athumb
 *.cccover
 *.exe
 *.log

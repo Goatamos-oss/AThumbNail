@@ -59,7 +59,12 @@ internal sealed class ProjectInbox : IDisposable {
 internal sealed class ProjectPipe : IDisposable {
     const int MaxBytes = 65534;
     static readonly SecurityIdentifier Owner = WindowsIdentity.GetCurrent().User;
-    static readonly string Name = "AThumbNail.Projects." + Owner.Value + "." + Process.GetCurrentProcess().SessionId;
+#if PREVIEW_BUILD
+    const string Prefix = "AThumbNail-Preview.Projects.";
+#else
+    const string Prefix = "AThumbNail.Projects.";
+#endif
+    static readonly string Name = Prefix + Owner.Value + "." + Process.GetCurrentProcess().SessionId;
     static readonly Encoding Unicode = new UnicodeEncoding(false, false, true);
     readonly string endpoint;
     internal ProjectPipe() : this(Name) { }

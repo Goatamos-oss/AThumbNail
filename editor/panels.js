@@ -361,13 +361,14 @@ A.choices=()=>{
   }else if(!a)html=blank('还没有人物')+btn('add-actor','添加主角','plus','','wide primary')+btn('closet','我的角色','user','','wide');
   else if(A.tab==='pose'){
    const arr=filtered(C.poses);
-   html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+line(mirrorButton(a),btn('plant','站稳','focus'))+
+   html=btn('pose-studio','3D 动作编排','box','','wide rig-open')+
+    btn('label','添加第一人称动作','camera','first-person','wide')+line(mirrorButton(a),btn('plant','站稳','focus'))+
     line(btn('personal-poses','我的动作','folder'),btn('stash-pose','保存动作','plus'))+
     toggle('换动作保留视角','a.keepView')+section(arr.length+' 个可调动作')+groupTiles(arr.map(d=>card('pose',d.id,thumb('pose',d.id,133,157),d.name,a.pose===d.id)),true);
   }else html=A.playerPanel(a,A.tab);
  }
  if(st==='elements'){
-  const hot=['hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
+  const hot=['first-person','aim-ring','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
   const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d)),all=three||!!q||!!A.category;
   const arr=A.elementMode==='particle'?C.particleRows(A.particleGroup,q):all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
   html=A.elementMode==='particle'?section(arr.length+' 个粒子 · '+C.pack.version)+note('可直接用在 2D 画布，也能放进 3D 场景。'):section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
@@ -491,6 +492,39 @@ function splitTools(u){
   note('拖动分隔点可调位置和角度。选中人物、图片或文字后，在「分屏显示」里指定所在画面。')+
   '</div>';
 }
+function povPanel(d){
+ const active=d.resource!=='none',name=!active?'空手':d.povGem?'紫晶重锤':C.resourceName(d.resource);
+ const skins=skinList();
+ if(!Object.hasOwn(skins,d.povSkin))skins[d.povSkin]='本机皮肤';
+ for(const a of A.s.actors)if(a.skin.startsWith('file-'))skins[a.skin]=a.player||a.name+' · 本机皮肤';
+ const item=btn('pov-item',name+' · 换物品','box','','wide');
+ return details('第一人称动作',
+  line(item,btn('pov-home','贴边','focus','','','将手臂放回当前画幅边缘'))+
+  bar('pov-side',[['left','左手'],['right','右手']],d.povSide)+
+  bar('pov-pose',Object.entries(C.povPoses),d.povPose)+
+  slide('动作进度 (%)','o.povFrame',0,100)+
+  (active?toggle('物品附魔','o.povGlint')+(d.povGlint?color('附魔颜色','o.povTint'):''):'')+
+  line(btn('pov-reticle','加瞄准环','focus'),btn('pov-aim','瞄准构图','layers'))+
+  note('瞄准构图会套用冰蓝背景，添加可编辑的标题和准星。'),true,'camera')+
+  details('手臂与物品',
+   (active?toggle('显示手臂','o.povSleeve'):'')+
+   (!active||d.povSleeve?select('手臂皮肤','o.povSkin',skins)+
+     line(btn('pov-skin','导入皮肤','image'),btn('pov-borrow','沿用角色','user'))+
+     toggle('细手臂','o.povSlim')+toggle('皮肤外层','o.povOuter'):'')+
+   slide('亮度 (%)','o.povLight',20,180)+
+   (active?slide('物品大小 (%)','o.povScale',40,180)+
+    (/_(sword|spear)$/.test(d.resource)?slide('刃宽 (%)','o.povBlade',45,140)+(d.povGlint?slide('附魔染色 (%)','o.povWash',0,100):''):'')+
+    slide('俯仰 (°)','o.povPitch',-90,90)+
+    slide('左右转动 (°)','o.povYaw',-90,90)+slide('翻转 (°)','o.povRoll',-180,180)+
+    btn('pov-reset','重置握持','undo','','wide'):''),false,'box');
+}
+function tonePanel(d){
+ const key=d.toneAmount?Object.keys(C.backdropTones).find(k=>C.backdropTones[k][1]===d.toneColor):'off';
+ return details('背景滤镜',bar('bg-tone',[['off','原色'],...Object.entries(C.backdropTones).map(([k,v])=>[k,v[0]])],key)+
+  select('滤镜模式','b.toneMode',{mono:'单色 · 保留明暗',solid:'纯色叠加'},'mono')+
+  color('背景色','b.toneColor','#249bd9')+slide('滤镜强度 (%)','b.toneAmount',0,100)+
+  note('只改变底图，不影响人物、武器和文字。'),!!d.toneAmount,'paint');
+}
 A.objectPanel=()=>{
  const {obj:d,kind,name}=A.selected(),a=A.actor(),s=A.s,p=C.plateByRef[s.background.ref];
  let html=`<div class="object-head"><b class="cut">${esc(name)}</b><div class="fill"></div>`;
@@ -608,6 +642,7 @@ A.objectPanel=()=>{
     slide('横向偏移','g.shift',-800,800)+slide('地面倾斜','g.tilt',-60,60)+(d.shape==='audience'?'':slide('两翼抬高','g.bank',-400,400))+slide('俯仰角 (°)','g.pitch',-60,60)+slide('边缘透视 (%)','g.perspective',0,100)+slide('远排大小 (%)','g.farScale',25,140)+slide(d.shape==='audience'?'远处压暗 (%)':'远处淡化 (%)','g.fade',0,90)+slide('方阵投影 (%)','g.cast',0,100),false,'focus');
  }else if(kind==='bg'){
   const plate=d.kind==='plate'?p:null;
+  html+=tonePanel(d);
   html+=details(plate?.name||d.name||'自定义场景',(plate?note(plate.hint):note('双击画面中的人物，切换到对应的动作库。'))+
    line(btn('image','导入图片','image'),btn('world','存档取景','camera'))+
    (plate?line(btn('align-all','按背景重排人物','focus')):'')+
@@ -637,8 +672,9 @@ A.objectPanel=()=>{
    line(btn('move-back','下移一层'),btn('move-front','上移一层')),false,'layers');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }else{
-  html+=A.maskPanel(d);
   const f=C.byLabel[d.id],editable=f?.type;
+  if(editable==='first-person')html+=povPanel(d);
+  html+=A.maskPanel(d);
   let prop='';
   if(editable==='game-ui'){
    html+=btn('edit-gui',d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
@@ -660,6 +696,8 @@ A.objectPanel=()=>{
   else if(d.suffix!=null)prop+=textField('分数','o.suffix',12);
   if(['title','name','arrow','mark','callout'].includes(editable))prop+=color('颜色','o.color');
   if(editable==='title'){
+   prop+=select('标题穿插','o.titleOverlap',C.titleOverlaps,'none')+
+    note('选中的部位会盖住标题，身体留在字后。换动作时自动跟随。');
    prop+=btn('open-looks','浏览立体字与光效','type','','wide')+select('标题字形','o.style',C.titleStyles,'classic');
    if(Object.hasOwn(C.depthRecipes,d.style))prop+=select('字体','o.titleFont',C.depthFonts,'auto')+
     color('侧面颜色','o.sideColor',d.edge)+slide('立体收缩 (%)','o.vanish',0,45)+slide('斜体倾角 (%)','o.lean',-40,40)+
@@ -724,7 +762,7 @@ A.objectPanel=()=>{
   if(editable==='meter')prop+=slide('数值','o.amount',0,10,.5);
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
   if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
-  html+=details('摆放',(editable==='particle'?'':select('跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))}))+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
+  html+=details('摆放',(['particle','first-person'].includes(editable)?'':select(d.id==='aim-ring'?'瞄准人物':'跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))}))+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
    (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');
@@ -930,6 +968,7 @@ A.preview=async canvas=>{
   const d=C.fxLayer(key),pic=C.effectImage(d,200);
   g.fillStyle='#13161f';g.fillRect(0,0,w,h);scalePic(g,pic,false);return;
  }
+ if(type==='build-block')return C.buildThumb(g,key);
  if(type==='platform-block'){
   scalePic(g,C.platformImage({...C.platformDefaults,block:key},w),false);return;
  }

@@ -6,7 +6,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
  const tap=async(x,y)=>{await move(x,y);await p.mouse.down();await p.mouse.up()};
  await open('');await press('begin-3d');await p.click('[data-action="choose-world"][data-val=orchard]');
  await p.waitForFunction(()=>A.space?.stands.length===1&&A.space.frame?.cam.distance<10);await ready();
- await p.click('[data-shelf=block]');await p.click('[data-add="block/stone"]');await p.waitForFunction(()=>f.draft.labels.length===1);
+ await p.click('[data-shelf=block]');await p.click('#build-prop');await p.click('[data-add="block/stone"]');await p.waitForFunction(()=>f.draft.labels.length===1);
  await tap(.5,.8);await ready();
 
  await p.evaluate(async()=>{

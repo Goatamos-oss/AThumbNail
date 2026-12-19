@@ -8,6 +8,7 @@ A.focusSpaceTool=key=>{
  if(key==='render'||key==='output')A.space.renderPanel?.show(key==='output'?'output':'preview');
  else if(key==='outliner')A.space.outliner?.open();
  else if(key==='team')A.space.staging.openTeams();
+ else if(key==='air'||key==='build')A.space.staging.openBuild(key==='air'?'air':'surface');
  else if(key==='keys')$('flight-config').click();
  else if(key==='focus')$('focus-pick')?.focus();
  else if(key==='quality')$('preview-quality').focus();
@@ -43,6 +44,10 @@ function shortcuts(d){
  add('布景','绘制 3D 人群','users','地面画笔 · 路线 · 方阵 · 围圈 · 单独编辑队员','军队 士兵 部队 阵容 队伍 画笔 包围 散布 朝向队员 3d人群 crowd renqun',()=>d?d.staging.openTeams():A.openSpace('stage','','team'));
  add('布景','天空与天气','sun',d?'天空 · 维度、云层与环境光':'3D 布景 → 天空','维度 环境 切换维度 主世界 下界 地狱 末地 末地闪光 末地天幕 星空亮度 末地天空 end_flash end_sky DIM1 下界荒地 绯红森林 诡异森林 灵魂沙峡谷 环境雾 nether dimension overworld end 换天 换天空 云 方块云 体积云 时间 日夜 钟表 太阳 月亮 月相 星空 雪 雷暴 雨 天气 sky weather yuntian tiankong',pane('sky'));
  if(!d){
+  add('角色','添加第一人称动作','camera','角色 → 动作 · 独立前景','第一人称 POV first person 手持 手臂 持剑 挥剑 格挡 瞄准 视角手 fps','label','first-person');
+  add('后期','背景滤镜','paint','换背景 → 背景滤镜','背景蓝色滤镜 冰蓝 单色 调色 纯色叠加 蓝色染色 tint filter','bg-tones');
+  add('素材','添加瞄准环','focus','加元素 → 箭头与标注','准星 红色 十字 aim guide crosshair reticle','label','aim-ring');
+  add('后期','标题穿插','type','选择标题 → 元素内容 · 没有标题时添加一个','标题遮挡 人物压字 文字穿插 手臂 武器 手持物 遮住字 抠图 蒙版 标题前后关系','title-overlap');
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');
   add('素材','绘制像素对象','pixel','画笔、填色、取色、对称绘制 · B','画板 画图 像素画 自定义图标 pixel draw','pixel-open');
@@ -137,6 +142,9 @@ function shortcuts(d){
   target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
  };
  const stageTool=key=>()=>d?A.focusSpaceTool(key):A.openSpace('stage','',key);
+ add('构图','对照图','layers','导入参考图，叠加、差值或左右对比','临摹 复刻 对照图层 参考图 透明度 融合方式 混合模式 差值 正片叠底 跟图 原图 参考线 tracing overlay reference','trace-layer');
+ add('布景','连续搭建方块','box','3D 布景 → 搭建 · B','存档 放置 搭方块 铺路 平台 笔刷 拉墙 直线 围框 擦除 替换 还原 建造 build blocks',stageTool('build'));
+ add('布景','悬空放置方块','box','搭建 → 悬空 · 滚轮调距离','凭空 空中 浮空 方块 高度 定高 fangkuai air',stageTool('air'));
  add('角色','交换左右手物品','swap','选中一位玩家 · X','快速换手 互换 切换左右手 主手 副手 手持物品 交换武器 huanshou swap hands','swap-hands');
  add('角色','受击变红','heart','玩家 → 受击帧与强度','受伤 掉血 红闪 红色 伤害 变色 hurt damage hit hong shouji',reveal('hurt','hurt'));
  add('角色','死亡倒地','move','玩家 → 选择方向、播放或定格','死亡动画 死亡姿势 倒下 横躺 倒地帧 躺下 death fall siwang',reveal('dying','death'));

@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="scene-tree.css">
 <link rel="stylesheet" href="creature-stage.css">
 <link rel="stylesheet" href="head-picker.css">
+<link rel="stylesheet" href="build-studio.css">
+<link rel="stylesheet" href="trace-layer.css">
 <script defer src="poses.js"></script>
 <script defer src="textures.js"></script>
 <script defer src="held.js"></script>
@@ -78,6 +80,8 @@
 <script defer src="title-depth.js"></script>
 <script defer src="vendor/cover-fonts.js"></script>
 <script defer src="title-materials.js"></script>
+<script defer src="first-person.js"></script>
+<script defer src="title-overlap.js"></script>
 <script defer src="labels.js"></script>
 <script defer src="crowd.js"></script>
 <script defer src="catalog.js"></script>
@@ -116,6 +120,10 @@
 <script defer src="flight.js"></script>
 <script defer src="crowd-editor.js"></script>
 <script defer src="render-settings.js"></script>
+<script defer src="build-field.js"></script>
+<script defer src="build-brush.js"></script>
+<script defer src="build-preview.js"></script>
+<script defer src="build-studio.js"></script>
 <script defer src="finder-stage.js"></script>
 <script defer src="scene-light.js"></script>
 <script defer src="composition-guide.js"></script>
@@ -129,6 +137,7 @@
 <script defer src="gizmos.js"></script>
 <script defer src="duel-controls.js"></script>
 <script defer src="comparison.js"></script>
+<script defer src="trace-layer.js"></script>
 <script defer src="updater.js"></script>
 <script defer src="desktop.js"></script>
 <script defer src="export.js"></script>
@@ -156,6 +165,7 @@
 <script defer src="workshop-ui.js"></script>
 <script defer src="search-catalog.js"></script>
 <script defer src="head-picker.js"></script>
+<script defer src="pov-controls.js"></script>
 <script defer src="find-tool.js"></script>
 <script defer src="editing.js"></script>
 <script defer src="canvas-stage.js"></script>
@@ -240,6 +250,7 @@
     <button id="guides-btn" data-action="guides" class="icon" aria-pressed="true" aria-label="显示编辑控制点" title="显示或隐藏控制点 (H)"><i data-icon="focus"></i></button>
     <button data-action="grid" class="icon" aria-pressed="false" aria-label="显示构图辅助" title="显示或隐藏辅助线"><i data-icon="grid"></i></button>
     <button data-action="composition-guide" class="flat composition-menu" title="辅助线、时长安全区和拖动吸附">构图</button>
+    <button id="trace-tool" data-action="trace-layer" class="flat trace-tool" title="导入图片叠加对照 · 反斜杠切换显示" aria-expanded="false"><i data-icon="layers"></i>对照图</button>
     <button data-action="clean" class="icon" aria-pressed="false" aria-label="仅看背景" title="仅看背景"><i data-icon="mountain"></i></button>
     <span class="short-tip" id="cursor-tip">拖动人物调整站位</span>
     <div class="fill"></div>

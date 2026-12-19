@@ -35,7 +35,8 @@ A.rasterScene=async(id,customView)=>{
   await C.prepareVolume(scene.world);
   const cam=customView?.cam||scene.cam;
   const light={...(customView?.light||scene.light),captureDepth:C.captureZ(customView,A.s.look)};
-  return await renderer.render(scene.world,cam,[1280,1920,3840].includes(customView?.width)?customView.width:1920,light);
+  const world=customView?.build?(await C.buildField.bake(mapForScene(scene),customView.build)).world:scene.world;
+  return await renderer.render(world,cam,[1280,1920,3840].includes(customView?.width)?customView.width:1920,light);
  }finally{renderer.stop()}
 };
 A.useScene=async id=>{
@@ -327,7 +328,7 @@ async function preview(width,live=false){
  const d=finder;if(!d||d.loading)return;
  if(!live)stopMotion(d);
  width??=d.quality.width(live);
- const request=++d.seq;
+ const request=++d.seq,buildRevision=d.buildRevision,world=d.data.world;
  if(!live)d.lastStill=request;
  if(!$('map-area').hidden&&(!live||!d.mapTime||performance.now()-d.mapTime>60)){
   updateMap();d.mapTime=performance.now();
@@ -343,8 +344,8 @@ async function preview(width,live=false){
   d.preview.render(d.data.world,cam,width,{...light,quick:live,captureDepth:true},motion,request),
   request>1&&!motion?d.cast.prime(width,cam,light,matched,live):null
  ]);
- if(!pic||finder!==d||d.loading||request<=d.presented||request<d.lastStill||!live&&request!==d.seq){pic?.bitmap?.close();return}
- d.presented=request;d.frame={pic,cam,light,lamp,live};
+ if(!pic||finder!==d||d.loading||world!==d.data.world||request<=d.presented||request<d.lastStill||!live&&request!==d.seq){pic?.bitmap?.close();return}
+ d.presented=request;d.frame={pic,cam,light,lamp,live,buildRevision};
  const el=$('worldview');
  if(el.width!==pic.width||el.height!==pic.height){el.width=pic.width;el.height=pic.height}
  if(pic.accelerated){
@@ -410,6 +411,7 @@ function motionFrame(d){
  });
 }
 async function photos(){
+ if(finder)finder.shotsStale=false;
  const d=finder;if(!d||d.loading)return;
  const session=++d.photos;
  for(let i=0;i<d.suggestions.length;i++){
@@ -456,8 +458,9 @@ function pickInMap(e){
  if($('world-x')){$('world-x').value=x+d.data.origin[0];$('world-z').value=z+d.data.origin[2]}
  showControls();preview().catch(A.warn);photos().catch(A.warn);
 }
-function showFinder(d,restore=null){
+async function showFinder(d,restore=null){
  if(restore&&!C.validStage(restore))throw Error('布景机位无法读取，请重新选择场景');
+ if(restore?.build)d.data=await C.buildField.bake(d.data,restore.build);
  const p=d.data.place;
  const intent=d.intent||{};
  d.draft=intent.draft||structuredClone(intent.fresh?C.emptyProject(false):A.s);
@@ -476,7 +479,7 @@ function showFinder(d,restore=null){
  d.tune=restore?.tune?{...preset(d),...restore.tune}:preset(d);
  C.initFinish(d,restore);d.focus=C.newFocus(restore?.focus);d.sky=C.newSky(d,restore?.sky);
  const example=!restore&&d.scene?.realm?C.setupRealmExample(d):null;
- d.renderer=C.makeRayWorker();d.tiles=C.makeRayWorker(1);
+ d.renderer=C.makeSceneRenderer();d.tiles=C.makeRayWorker(1);
  const title=d.scene?C.sceneById[d.id].name:d.data.title;
  const regions=p?d.source.locations.filter(loc=>loc.regionDim):[];
  const dimensions=Object.fromEntries(regions.map(loc=>[loc.regionDim,C.dimensionName(loc.regionDim)]));
@@ -551,6 +554,15 @@ function showFinder(d,restore=null){
   if(!pic||finder!==d||d.loading)return null;
   return C.renderStands(scene,pic,cam,light,$('match-light').checked?lamp:null);
  }});
+ d.blocks=C.attachBuildField(d,restore?.build,data=>{
+  if(finder!==d)return;
+  d.data=data;d.detailedWorld=null;if(d.scene)d.scene.world=data.world;
+  d.map=C.worldMap(data);d.presented=d.seq;d.photos++;d.shotsStale=true;
+  if(!d.loading){
+   d.render();updateModelDetail(d).catch(A.warn);
+   if(d.pane==='camera')photos().catch(A.warn);
+  }
+ });
  d.staging=C.setupStaging(d,restore||example,{view,draw:()=>renderPeople(d),live:()=>requestPeople(d),controls:showControls,cam:()=>camera(d.opt),refresh:d.render});
  $('match-light').onchange=()=>{d.syncChanged=true;renderPeople(d);d.history.schedule()};
  d.outliner=A.mountOutliner(d,showControls);
@@ -559,6 +571,7 @@ function showFinder(d,restore=null){
  d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
  view.onwheel=e=>{
   e.preventDefault();if(d.loading||!e.deltaY)return;
+  if(d.staging.buildWheel(e))return;
   if(d.nav.speedWheel(e))return;
   const delta=Math.sign(e.deltaY)*(d.nav.slow(e)?1:3)*(d.nav.wheel??1);
   if(d.pane==='light'){
@@ -569,12 +582,14 @@ function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,newIDs:d.newIDs}),s=>{
   const keep=A.keepDesk(document.querySelector('.space-inspector'),$('space-shelf'),$('space-track'));
   const current=d.cameras.save(),hadTeams=new Set(d.teams.map(g=>g.id));
-  for(const k of ['platformRatio','cropPosition','renderWidth'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
+  for(const k of ['platformRatio','cropPosition','renderWidth','trace'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
+  A.traceLayer.sync();
   d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.newIDs=s.newIDs;
   const t=s.view;
+  d.blocks.restore(t.build);
   d.outputProfile=t.render||C.defaultOutput();d.objects=t.objects||{};
   d.style=t.style;d.profile=t.profile;d.finish=t.finish;d.focus=C.newFocus(t.focus);
   d.stands=t.stage;d.teams=t.teams||[];d.weather=t.weather;d.tune=t.tune;d.sky=t.sky;
@@ -603,7 +618,7 @@ function viewSettings(d){
  const cam=camera(d.opt,d),light=sceneLight(d);
  return {region,cameraRig:d.cameras?.save(),opt:structuredClone(d.opt),selected:d.selected,pane:d.pane,weather:d.weather,tune:{...d.tune},
   style:d.style,profile:d.profile,finish:{...d.finish},sky:{...d.sky},applied:actorLight(d,cam,light),
-  ...C.sceneDraft(d,cam,light,true),focusActor:d.staging.id(),
+  ...C.sceneDraft(d,cam,light,true),build:d.buildPlan,focusActor:d.staging.id(),
   width:Number($('world-output').value),match:$('match-light').checked};
 }
 async function relocate(mode){
@@ -645,7 +660,7 @@ async function relocate(mode){
    }
    if(place.dim!==previous.dim){delete view.weather;delete view.tune;view.sky.realm='auto'}
   }
-  showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
+  await showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
  }catch(e){
   if(d===finder){
    lock(false);if($('world-dimension'))$('world-dimension').value=previous.dim;
@@ -661,7 +676,7 @@ A.stopFinder=(keepSpace=false)=>{
  if(keepSpace){finder?.nav?.release();return}
  clearTimeout(refreshTimer);
  if(!finder)return;
- const f=finder;f.outliner?.close();A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
+ const f=finder;f.blocks?.close();f.outliner?.close();A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
  clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
  finder=null;f.seq++;f.photos++;
  f.preview?.stop();f.motionCast?.reset();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();
@@ -716,6 +731,12 @@ function canvasSelection(d,view,draft){
 }
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
+ if(d.staging.busy())return;
+ if(d.blocks.pending){
+  $('find-status').textContent='正在更新搭建的方块…';
+  await d.blocks.settle();
+  if(finder!==d||d.loading||d.staging.busy())return;
+ }
  d.nav.release();stopMotion(d);d.history.flush();
  const target=d.cameras.output(),view=viewSettings(target),{source,data,id,scene}=d;
  const syncLight=view.match?actorLight(target,view.cam,view.light):C.finishGrade(target);
@@ -724,8 +745,12 @@ async function finishView(downloadOnly){
  const name=scene?C.sceneById[id].name:data.title;
  // Keep the original viewport, undo stack and selection alive until the
  // export has succeeded. A cancelled 4K pass must not lose the draft.
- const renderer=C.makeRayWorker(),progress=document.createElement('dialog');
+ // Stop late GPU fallbacks from replacing this still in the CPU queue.
+ // On Windows a warmed scene can stay resident for the next pose or save.
+ d.lastStill=d.seq+1;
+ const renderer=A.desktop?.acceleration?.active?d.renderer:C.makeRayWorker(),progress=document.createElement('dialog');
  let cancelled=false;
+ const temporary=[];
  const working=downloadOnly==='project'?'正在保存工程':downloadOnly?'正在生成高清 PNG':'正在渲染 2D 背景';
  progress.className='leave-space space-render';
  progress.innerHTML='<b role="status">'+working+' · '+view.width+' × '+Math.round(view.width*9/16)+'</b>'+
@@ -745,12 +770,14 @@ async function finishView(downloadOnly){
    return;
   }
   const depthFile=pic.depth?await C.saveDepth(pic):undefined;
+  if(depthFile)temporary.push(depthFile);
   if(cancelled||finder!==d)return;
   const info={...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view,depthFile};
   if(downloadOnly==='project'){
    if(finder!==d)return;
    view.workspace='3d';
-   draft.background={...C.backdropDefaults(),...info,file:await C.registerImage(pic.toDataURL())};
+   draft.background={...C.backdropDefaults(),...C.backdropTone(draft.background),...info,file:await C.registerImage(pic.toDataURL())};
+   temporary.push(draft.background.file);
    C.applyStands(draft);if(syncLight)Object.assign(draft.light,syncLight);
    C.validateScene(draft);
    const blob=new Blob([JSON.stringify(C.serialise(draft,true))],{type:'application/json'});
@@ -759,13 +786,15 @@ async function finishView(downloadOnly){
    return;
   }
   const file=await C.registerImage(pic.toDataURL('image/png'));
+  temporary.push(file);
   if(cancelled||finder!==d)return;
   const desk=canvasSelection(d,view,draft);
   progress.close();A.close();
   const b=await A.setBackground(file,info,false,null,syncLight,[],draft,desk);
+  temporary.length=0;
   A.canvasStand.remember(b,scene?data:null);
   if(!scene){
-   const frames=A.worldData?.source===source&&A.worldData?.data===data?A.worldData.frames:new Set();
+   const frames=A.worldData?.source===source&&C.buildField.baseData(A.worldData.data)===C.buildField.baseData(data)?A.worldData.frames:new Set();
    frames.add(b.file);A.worldData={source,data,file:b.file,frames};
   }
   A.inspector();
@@ -774,9 +803,15 @@ async function finishView(downloadOnly){
    if(group){group.open=true;group.querySelector('summary').scrollIntoView({block:'center'})}
   }
  }finally{
-  renderer.stop();progress.close();progress.remove();
+  // A saved 3D project owns its embedded files. Keep no references to
+  // those files in the live editor or the bounded terrain cache.
+  for(const id of temporary)if(id!==A.s.background.file&&id!==A.s.background.depthFile)C.discardImage(id);
+  if(renderer!==d.renderer)renderer.stop();
+  progress.close();progress.remove();
   if(finder===d){
    d.loading=false;$('save-view').disabled=$('accept-view').disabled=false;$('find-status').textContent=describe(d);
+   if(d.presented<d.seq||d.frame?.live)d.render();
+   d.cameras?.paint();
    updateModelDetail(d).catch(A.warn);
   }
  }
@@ -808,8 +843,8 @@ A.readWorld=async files=>{
   let place,origin;
   if(old&&r.start){
    if(!/^-?\d{1,8},-?\d{1,5},-?\d{1,8}$/.test(old.origin)||![4,6,8].includes(old.radius)||
-      !['minecraft:overworld','minecraft:the_nether','minecraft:the_end'].includes(old.dim))
-    throw Error('缺少有效的取景位置，请改用「换存档」');
+      !C.buildField.validDimension(old.dim)||!r.locations.some(loc=>loc.regionDim===old.dim))
+    throw Error('存档缺少原取景的维度或位置，请选择原来的存档');
    origin=old.origin.split(',').map(Number);
    const x=origin[0]+old.radius*16,z=origin[2]+old.radius*16;
    place={key:'manual',kind:'manual',dim:old.dim,x,z};
@@ -826,7 +861,7 @@ A.readWorld=async files=>{
   await C.prepareVolume(data.world);
   signal.throwIfAborted();
   importTask=null;
-  showFinder({source:r,data,reframe:view?A.s.background:null,intent},view);
+  await showFinder({source:r,data,reframe:view?A.s.background:null,intent},view);
  }catch(e){
   if(signal.aborted)return;
   if(importTask===task)importTask=null;
@@ -850,7 +885,7 @@ A.viewActions={
  'scene-view':async(id,view,intent={})=>{
   A.close();A.busy('加载方块场景…');
   try{
-   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);showFinder({id,scene,data:mapForScene(scene),reframe:view?A.s.background:null,intent},view);
+   const scene=C.sceneBuilder(id);await C.prepareVolume(scene.world);await showFinder({id,scene,data:mapForScene(scene),reframe:view?A.s.background:null,intent},view);
   }finally{A.busy('')}
  },
  reframe:async(options={})=>{
@@ -858,8 +893,8 @@ A.viewActions={
   const b=A.s.background;
   if(b.kind==='scene')return A.viewActions['scene-view'](b.scene,b.view,intent);
   if(!A.worldData?.frames?.has(b.file))return A.worldIntro(b.view,intent);
-  const {source,data}=A.worldData;await C.prepareVolume(data.world);
-  showFinder({source,data,reframe:b,intent},b.view);
+  const {source}=A.worldData,data=C.buildField.baseData(A.worldData.data);await C.prepareVolume(data.world);
+  await showFinder({source,data,reframe:b,intent},b.view);
  },
  'turn-lens':degrees=>{
   if(!finder)return;
@@ -872,6 +907,7 @@ A.viewActions={
  'finder-pane':key=>{
   if(!finder||finder.loading)return;
   finder.nav.release();finder.pane=key;showControls();
+  if(key==='camera'&&finder.shotsStale)photos().catch(A.warn);
   $('worldview').focus({preventScroll:true});
  },
  'sky-reset':()=>{

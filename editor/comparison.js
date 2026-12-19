@@ -5,6 +5,7 @@
 const C=window.CoverStudio,A=C.app,{$,btn,esc,note,section}=A;
 let local=null,url='',epoch=0;
 const getLocal=async()=>local||=await C.offlineOriginals().catch(()=>null)||{};
+A.localProof=async id=>C.linkedOriginal?.(id)||(await getLocal())[id];
 const idFrom=f=>f.split(/[\\/]/).pop().match(/^([A-Z]{1,3}\d{3})(?:_[\w-]{11})?\.jpe?g$/i)?.[1]?.toUpperCase();
 const allowed=f=>Object.hasOwn(C.originalHashes,idFrom(f));
 async function take(files){

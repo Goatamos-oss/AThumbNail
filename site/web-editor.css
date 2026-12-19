@@ -1,0 +1,15 @@
+/* Web edition uses the same workspace, with the installer one click away. */
+#host a.brand,#host .web-install{text-decoration:none}
+#host .web-install{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;border:1px solid #65cdb875;border-radius:7px;background:#299f8714;color:var(--text,inherit);white-space:nowrap;font-weight:600;font-size:12px}
+#host .web-install:hover{background:#299f8738}
+#host .web-install svg{width:15px;height:15px}
+#host a:focus-visible{outline:2px solid #6cdece;outline-offset:2px}
+@media(max-width:1150px){#host .localflag{display:none}#host .web-install{font-size:11px;padding:0 6px}}
+@media(max-width:480px){
+ #new-ratio{min-width:0!important;max-width:60%}
+ #command #advanced{width:30px;min-width:30px;flex:none;gap:0;font-size:0;padding:0}
+ #command #advanced svg{display:block;width:15px;height:15px}
+ #command .frame-settings{padding-inline:5px;gap:0;flex:none}
+ #command>#title{max-width:25vw;font-size:13px}
+ #command #project,#command button.primary{flex:none;padding-inline:7px}
+}

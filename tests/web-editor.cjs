@@ -1,0 +1,139 @@
+'use strict';
+// Exercise the shipped browser bundle through the public entry points, with
+// real downloads. ATH_WEB_NETWORK=1 enables a fresh-profile Mojang test.
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const {spawn}=require('node:child_process'),{createHash}=require('node:crypto');
+const {chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'..'),meta=require('../dist/release.json');
+const qa=process.env.ATH_QA_DIR;
+const asset=require('../dist/amosgame/athumbnail/editor/files.json');
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const live=!!process.env.ATHUMBNAIL_SITE,network=process.env.ATH_WEB_NETWORK==='1';
+let server;
+async function start(){
+ if(live)return new URL(process.env.ATHUMBNAIL_SITE);
+ return new Promise((resolve,reject)=>{
+  server=spawn(process.execPath,['tools/preview.cjs','--site'],{cwd:root,env:{...process.env,PORT:'0'},windowsHide:true});
+  server.on('error',reject);server.on('exit',code=>reject(Error('HTTP server exited '+code)));
+  server.stdout.once('data',data=>resolve(new URL(data.toString().trim())));
+ });
+}
+async function run(){
+ const base=await start(),editor=new URL('editor/',base);
+ const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||'chrome'});
+ const errors=[],failed=new Set(),loaded=new Set();
+ const snapshot=async(p,name)=>{if(qa)await p.screenshot({path:path.join(qa,name+'.png'),animations:'disabled'})};
+ let tab;
+ try{
+  const context=await browser.newContext({viewport:{width:1512,height:932},acceptDownloads:true,reducedMotion:'reduce'});
+  context.setDefaultTimeout(85000);
+  if(!network)await context.route(/^https:\/\/(?:piston-data\.mojang\.com|textures\.minecraft\.net)\//,require('../tools/vanilla-cache.cjs').resources);
+  context.on('page',p=>{
+   p.on('pageerror',e=>errors.push(e.message));
+   p.on('response',res=>{
+    if(res.url().startsWith(base.href)&&res.status()>=400)errors.push(res.status()+' '+res.url());
+    if(res.ok()&&res.url().startsWith(editor.href+'photos/'))loaded.add(res.url());
+   });
+   p.on('requestfailed',req=>{
+    const u=new URL(req.url());if(u.protocol==='https:'&&u.origin!==base.origin)failed.add(u.hostname+' '+req.failure()?.errorText);
+   });
+  });
+  const home=await context.newPage();
+  await home.goto(base.href,{waitUntil:'domcontentloaded'});
+  await home.locator('#scene').waitFor();
+  await home.evaluate(()=>document.fonts.ready);
+  await snapshot(home,'web-home');
+  const visit=async selector=>{
+   const [p]=await Promise.all([context.waitForEvent('page'),home.locator(selector).click()]);
+   tab=p;
+   await p.waitForURL(editor.href+'**',{waitUntil:'domcontentloaded'});
+   await p.waitForFunction(()=>window.CoverStudio?.app?.s||document.querySelector('input[accept=".jar"]')?.closest('dialog[open]'));
+   await p.locator('#busy').waitFor({state:'hidden'});
+   const state=await p.evaluate(()=>{
+    const C=window.CoverStudio,A=C?.app;
+    return {version:C?.version,ref:A?.s?.ref,ready:!!A?.s,desktop:!!A?.desktop,unavailable:C?.vanilla?.missing()?.length,
+     error:document.querySelector('dialog[open] [role=alert]')?.innerText};
+   });
+   console.log('Web entry',state,Array.from(failed));
+   assert(state.ready);assert.equal(state.version,meta.version);assert(!state.desktop);
+   if(!network)assert.equal(state.unavailable,0);
+   assert.equal(await p.locator('.web-install').getAttribute('download'),meta.windows.file);
+   assert.equal(await p.locator('.web-install').evaluate(a=>a.href),new URL('downloads/'+meta.windows.file+'?v='+meta.windows.sha256,base).href);
+   return p;
+  };
+  const start=await visit('.hero-actions .secondary');
+  await start.locator('[data-action=begin-3d]:visible').first().waitFor();
+  await snapshot(start,'web-start');
+  for(const width of [320,360,390,428]){
+   await start.setViewportSize({width,height:800});
+   const overflow=await start.locator('#new-ratio').evaluate(el=>{
+    const d=el.closest('dialog');
+    return d.scrollWidth>d.clientWidth+1||el.getBoundingClientRect().right>Math.min(d.getBoundingClientRect().right,innerWidth)+1;
+   });
+   assert.equal(overflow,false,'New project settings exceed '+width);
+  }
+  await start.setViewportSize({width:1512,height:932});
+  assert(loaded.size<10,'Eagerly loaded the background library');
+  await home.locator('.tile[data-id=F056]').click();
+  await home.locator('#preview[open]').waitFor();
+  const p=await visit('#editTemplate');
+  assert.equal(await p.evaluate(()=>CoverStudio.app.s.ref),'F056');
+  assert.equal(new URL(p.url()).hash,'#F056');
+  const act=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
+  const save=async name=>{
+   const [file]=await Promise.all([p.waitForEvent('download'),act(name)]);
+   return fs.readFileSync(await file.path());
+  };
+  const title='网页版 '+meta.version;
+  await act('rename');await p.fill('#doc-name',title);await act('rename-ok');
+  await act('project');
+  const project=await save('save-project');
+  const data=JSON.parse(project.toString());
+  assert.equal(data.project.ref,'F056');assert.equal(data.project.name,title);
+  assert(!project.includes(Buffer.from('editor/photos/')));
+  if(qa)fs.writeFileSync(path.join(qa,'from-web.athumb'),project);
+  await act('export');await p.selectOption('#out-width','1280');await p.selectOption('#out-format','png');
+  const png=await save('save-image');
+  assert.equal(png.readUInt32BE(16),1280);assert.equal(png.readUInt32BE(20),720);assert(png.length>90000);
+  if(qa)fs.writeFileSync(path.join(qa,'from-web.png'),png);
+  await snapshot(p,'web-editor');
+  console.log('Template, project and PNG',project.length,png.length,hash(png).slice(0,16));
+  for(const width of [320,360,390,428,768,1024,1140,1280,1512]){
+   await p.setViewportSize({width,height:850});
+   const clipped=await p.evaluate(()=>{
+    const bar=document.querySelector('#command');
+    return bar.scrollWidth>bar.clientWidth+1||Array.from(document.querySelectorAll('#host .web-install,#host [data-action=help],#command [data-action=export]')).some(a=>a.getBoundingClientRect().right>innerWidth+1);
+   });
+   assert.equal(clipped,false,'Toolbar exceeds '+width);
+  }
+  await p.close();
+  tab=start;
+  await start.locator('[data-action=begin-3d]:visible').first().click();
+  await start.click('[data-action=choose-world][data-val=orchard]');
+  await start.waitForFunction(()=>{const f=CoverStudio.app.space;return f?.frame?.pic&&!f.frame.live&&f.presented===f.seq&&!f.inFlight&&!f.loading});
+  await snapshot(start,'web-3d');
+  await start.click('#render-open');
+  assert.equal(await start.locator('[data-render=acceleration]').count(),0);
+  await start.click('[data-rp=close]');
+  await start.selectOption('#world-output','1280');
+  const [image]=await Promise.all([start.waitForEvent('download'),start.click('#save-view')]);
+  const scene=fs.readFileSync(await image.path());
+  assert.equal(scene.readUInt32BE(16),1280);assert.equal(scene.readUInt32BE(20),720);assert(scene.length>60000);
+  console.log('3D workspace, camera and PNG',scene.length,'bytes');
+  const manifest=await context.request.get(new URL('files.json',editor).href);
+  assert.deepEqual(await manifest.json(),asset);
+  for(const file of ['index.html','app.js','app.css','icon.svg','LICENSES.txt','photos/cabin.webp']){
+   const res=await context.request.get(new URL(file,editor).href);
+   assert.equal(res.status(),200,file);
+   assert.equal(hash(await res.body()),asset.files[file],file);
+  }
+  assert.equal((await context.request.get(new URL('assets/reference-previews.js',editor).href)).status(),404);
+  assert.deepEqual(errors,[]);
+  console.log('PASS web editor, manifest, desktop download and public boundaries, '+loaded.size+' backgrounds loaded');
+ }catch(e){
+  console.error(errors.slice(0,5),[...failed].slice(0,5));
+  if(tab&&!tab.isClosed())await snapshot(tab,'web-error').catch(()=>{});
+  throw e;
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server?.kill());

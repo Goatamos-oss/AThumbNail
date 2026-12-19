@@ -14,7 +14,10 @@ const subject=id=>C.stageSubjects(A.s).find(a=>C.subjectId(a)===id);
 const enabled=id=>pin(id)&&!A.locked(id)&&!C.sceneLocked(A.s.background.view,id)&&subject(id)?.visible;
 let active=false,mode='floor',recent=null,message='';
 const available=()=>pins().length>0;
-const dataFor=b=>A.worldData?.frames?.has(b.file)?A.worldData.data:recent?.file===b.file?recent.data:null;
+const dataFor=b=>{
+ const data=recent?.file===b.file&&recent.data?recent.data:A.worldData?.frames?.has(b.file)?A.worldData.data:null;
+ return C.buildField.matches(data,b.view?.build)?data:null;
+};
 const selected=()=>A.right==='object'&&A.chosen().length&&A.chosen().every(id=>A.pinned(id));
 function sync(){
  if(active&&(!available()||!selected()||A.maskTool||A.space||A.aimPick))active=false;

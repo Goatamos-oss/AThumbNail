@@ -7,7 +7,8 @@
 .particle-sheet .tile-strip button[aria-pressed=true]{background:var(--select);color:var(--accent);border-color:var(--accent)}
 .particle-sheet button img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
 .particle-sheet small{font-size:10px;color:inherit}
-.particle-group .particle-ref{display:block;font:11px/1.5 Consolas,monospace;color:var(--muted);word-break:break-all;user-select:text}
+.particle-group .particle-ref{display:flex;max-width:100%;min-height:20px;padding:0;border:0;background:none;text-align:left;white-space:normal;overflow-wrap:anywhere;font:11px/1.5 Consolas,monospace;color:var(--muted)}
+.particle-group .particle-ref .svg{width:12px;height:12px}
 .particle-group select{min-width:0;text-overflow:ellipsis}
 .particle-group .ctrl select{width:100%;max-width:100%}
 .particle-group .stand-pair select{max-width:70%}

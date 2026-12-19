@@ -5,6 +5,39 @@
 const C=window.CoverStudio,{clamp}=C;
 const DEG=Math.PI/180;
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+// Both broad faces use the cut-out back of the elytra. A rectangular
+// cuboid rim can then float in empty texels. Trace the same alpha boundary
+// once per texture and join collinear edges before making the side walls.
+const wingEdges=new WeakMap();
+function elytraEdges(src){
+ if(wingEdges.has(src))return wingEdges.get(src);
+ const m=src.width/64;
+ function outline(scale){
+  const w=10*scale,h=20*scale,list=[],mask=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const u=Math.floor((36+(x+.5)/scale)*m),v=Math.floor((2+(y+.5)/scale)*m);
+   mask[y*w+x]=src.p[4*(u+v*src.width)+3]>=12;
+  }
+  for(const vertical of [true,false])for(const sign of [-1,1]){
+   const size=vertical?w:h,length=vertical?h:w;
+   const inside=(j,k)=>j>=0&&j<size&&k<length&&mask[vertical?k*w+j:j*w+k];
+   for(let j=0;j<size;j++){
+    let from=-1;
+    for(let k=0;k<=length;k++){
+     if(inside(j,k)&&!inside(j+sign,k)){if(from<0)from=k;continue}
+     if(from<0)continue;
+     const edge=(j+(sign>0?1:0))/scale,mid=(j+.5)/scale,start=from/scale,end=k/scale;
+     const uv=vertical?[36+mid,2+start,0,end-start]:[36+start,2+mid,end-start,0];
+     list.push({vertical,sign,edge,start,end,uv});from=-1;
+     if(list.length>256&&scale>1)return outline(1);
+    }
+   }
+  }
+  return list;
+ }
+ const edges=outline(Math.max(1,Math.min(4,Math.round(m))));
+ wingEdges.set(src,edges);return edges;
+}
 const fn=(x=0,y=0,z=0)=>{
  const sx=Math.sin(x*DEG),cx=Math.cos(x*DEG),sy=Math.sin(y*DEG),cy=Math.cos(y*DEG),sz=Math.sin(z*DEG),cz=Math.cos(z*DEG);
  return v=>{
@@ -56,12 +89,34 @@ function part(transform,origin,angle,offset=[0,0,0]){
  const rot=fn(...angle);
  return point=>transform(add(origin,rot(add(point,offset))));
 }
+// The GPU mesh, final photo, direct joint handles and attached particles
+// share these model-space axes. Applying the authored pitch after camera
+// yaw makes a stationary flying player follow every turn of the camera.
+function poseBasis([tilt,roll,spin,heading,pitch]){
+ // In the authored view roll is counterclockwise in model space, while
+ // layer rotation is clockwise in the image. Reconstruct both at once.
+ const start=fn(0,heading),incline=fn(tilt+pitch,0,roll-spin);
+ const unpitch=fn(-pitch),unturn=fn(0,-heading);
+ const [x,y,z]=[[1,0,0],[0,1,0],[0,0,1]].map(v=>unturn(unpitch(incline(start(v)))));
+ return ([a,b,c])=>[x[0]*a+y[0]*b+z[0]*c,x[1]*a+y[1]*b+z[1]*c,x[2]*a+y[2]*b+z[2]*c];
+}
+// Older airborne figures used their pitched camera plane to choose the
+// supporting boot edge. Carry that normal into player space once, then
+// project it into the current view. The chosen boot never changes on orbit.
+function liftedUp(a){
+ const [tilt,,spin,heading,pitch]=a.stagePose;
+ const up=fn(clamp(pitch+tilt,-180,180),0,-spin)([0,1,0]);
+ const local=fn(0,-heading)(fn(-pitch)(up));
+ return fn(a.pitch)(fn(0,a.yaw)(local));
+}
 function skeleton(a){
  const angles=C.actorAngles(a),arm=a.slim?3:4;
  const yaw=fn(0,a.yaw%360,0),view=fn(a.pitch,0,a.roll),rest=restRotation(a);
+ const local=a.stagePose?poseBasis(a.stagePose):null;
+ const world=v=>view(yaw(local?local(v):v));
  const root=v=>{
   if(rest)v=rest(v);
-  return view(yaw(a.mirror?[-v[0],v[1],v[2]]:v));
+  return world(a.mirror?[-v[0],v[1],v[2]]:v);
  };
  const bone=(parent,key,p)=>part(parent,add(p,C.jointOffset(a,key)),angles[key]);
  const body=bone(root,'body',[0,0,0]);
@@ -70,7 +125,7 @@ function skeleton(a){
  const ra=bone(body,'ra',[-4-arm/2,10,0]);
  const la=bone(body,'la',[4+arm/2,10,0]);
  const rl=bone(root,'rl',[-2,0,0]),ll=bone(root,'ll',[2,0,0]);
- return {arm,angles,root,world:v=>view(yaw(v)),view,rest,body,head,ra,la,rl,ll};
+ return {arm,angles,root,world,view,rest,body,head,ra,la,rl,ll};
 }
 // Control points and Euler rings use the very same parent transforms as
 // the textured boxes. No geometry, textures or pixels are made during IK.
@@ -141,7 +196,7 @@ function geometry(a){
    // the *last* texture row. The base, outer layer and helmet agree.
    if(f===head&&name==='bottom'&&!options.repeat&&!options.tiles){uv[1]+=uv[3];uv[3]*=-1}
    if(flip){uv[0]+=uv[2];uv[2]*=-1}
-   addFace(f,A,B,D,src,uv,axis,{name,contact,head:f===head,...options});
+   addFace(f,A,B,D,src,uv,axis,{name,contact,head:f===head,arm:f===rightArm||f===leftArm,...options});
   };
   face('front',[x,Y,Z],[X,Y,Z],[x,y,Z],u+d,v+d,w,h,[0,0,1]);
   face('back',[X,Y,z],[x,Y,z],[X,y,z],u+d+w+d,v+d,w,h,[0,0,-1]);
@@ -165,7 +220,7 @@ function geometry(a){
   // geometry and item atlases may instead have an offset origin.
   // The wing tips, neck and tail may dip under the feet. In flight
   // the dragon's torso must not jump upwards with every wing stroke.
-  let sole=root([0,a.mob==='mob-ender-dragon'?C.dragonBase:y,0]);
+  let sole=a.mob==='mob-ender-dragon'?root([0,C.dragonBase,0]):view([0,y,0]);
   if(!a.mob){
    const points=all.map(unview),centre=k=>{
     let min=Infinity,max=-Infinity;
@@ -243,10 +298,25 @@ function geometry(a){
    box(part,mid,sz,layer,...outer,{pad:part===head?.47:.225});
   }
  }
+ // The camera hand has a real skin sleeve and a depth-tested item, but no
+ // rest of the body. Keep its grip at the origin even when the wrist moves.
+ if(a.viewHand){
+  const left=a.viewHand==='left',bone=left?leftArm:rightArm,pivot=bone([0,-8.6,.35]);
+  const wrist=p=>bone(p).map((n,i)=>n-pivot[i]);
+  if(!a.hideSleeve||a[a.viewHand]==='none'){
+   skinBox(wrist,[0,-4,0],[arm,12,4],left&&!legacy?[32,48]:[40,16],left?[48,48]:[40,32],left&&legacy);
+  }
+  const grip=C.heldModel({a,side:a.viewHand,arm:wrist,sign:left?1:-1,box,addFace,fn,add});
+  return subjectMesh({grip});
+ }
  skinBox(body,[0,6,0],[8,12,4],[16,16],[16,32]);
  skinBox(head,[0,4,0],[8,8,8],[0,0],[32,0]);
  const headModel=a.headItem&&C.headModel(a.headItem);
- if(headModel)C.emitHeadItem({a,model:headModel,head,box,addFace,fn,add,hatLayer});
+ if(headModel){
+  const start=faces.length;
+  C.emitHeadItem({a,model:headModel,head,box,addFace,fn,add,hatLayer});
+  for(let i=start;i<faces.length;i++)faces[i].headPiece=true;
+ }
  if(!headModel&&a.helmetBand&&a.armor.helmet!=='none'){
   const band=C.swatch(a.hatColor),h=a.brimDepth??.52;
   // Four thin sides leave both ends open, like a ribbon over the shell.
@@ -331,8 +401,13 @@ function geometry(a){
    const wing=part(body,[side*5,11.8,-2.75],[14+9*spread,0,side*(15+66*spread)]);
    // Vanilla supplies the outer wing on the back UV. The inner side
    // shares its silhouette, as on a double-sided in-game surface.
-   const tiles={front:[46,2,-10,20],back:[36,2,10,20],top:[24,0,10,2],bottom:[34,0,10,2],side:[34,2,2,20]};
-   box(wing,[-side*5,-10,-1.08],[10,20,2],wings,22,0,{mirror:side<0,glint:a.glint,tiles});
+   const tiles={front:[46,2,-10,20],back:[36,2,10,20]};
+   box(wing,[-side*5,-10,-1.08],[10,20,2],wings,22,0,{mirror:side<0,glint:a.glint,tiles,faces:['front','back'],wing:true});
+   const at=(u,v,z)=>[-side*u,-v,z],rim={glint:a.glint,wing:true,wingEdge:true};
+   for(const {vertical,sign,edge,start,end,uv} of elytraEdges(wings)){
+    if(vertical)addFace(wing,at(edge,start,-.08),at(edge,start,-2.08),at(edge,end,-.08),wings,uv,[-side*sign,0,0],rim);
+    else addFace(wing,at(start,edge,-.08),at(end,edge,-.08),at(start,edge,-2.08),wings,uv,[0,-sign,0],rim);
+   }
   }
  }
  // For a recumbent figure find downward-facing surfaces across the whole
@@ -370,7 +445,8 @@ function geometry(a){
  const all=faces.flatMap(v=>[v.p,v.p1,v.p2,v.p3]);
  // Even an entirely empty outfit must have finite projection bounds.
  if(!all.length)all.push(...soles.flat(),head([0,8,0]));
- return {view,unview,recumbent:!!rest,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
+ const airUp=a.stagePose?.[5]&&!rest?liftedUp(a):null;
+ return {view,unview,recumbent:!!rest,airUp,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
 // Pinhole projection, in model units. A virtual film plane through the
 // pelvis keeps the scale near the reference value as the lens is changed.
@@ -379,15 +455,16 @@ function camera(a,data){
   // Locate the feet before perspective projection. A shift in the
   // camera's principal point must not change the planted world position.
   const q=a.sceneLens,{forward,horizontal,vertical,unit}=q;
-  const feet=data.soles.flat(),pitch=a.pitch*Math.PI/180,ct=Math.cos(pitch),st=Math.sin(pitch);
+  const feet=data.soles.flat(),pitch=a.pitch*Math.PI/180;
+  const up=data.airUp||[0,Math.cos(pitch),Math.sin(pitch)];
+  const height=p=>up[0]*p[0]+up[1]*p[1]+up[2]*p[2];
   let low=Infinity;
-  for(const p of feet)low=Math.min(low,ct*p[1]+st*p[2]);
-  const support=feet.filter(p=>ct*p[1]+st*p[2]<low+2.25);
-  const mean=fn=>support.reduce((s,v)=>s+fn(v),0)/support.length;
+  for(const p of feet)low=Math.min(low,height(p));
+  const support=feet.filter(p=>height(p)<low+2.25-1e-8);
   // Falling is a rotation around the planted feet. Keep their horizontal
   // pivot fixed even when an arm becomes the new supporting surface.
-  const pivot=data.fallPivot,z=pivot?ct*pivot[2]-st*pivot[1]:mean(p=>ct*p[2]-st*p[1]);
-  const origin=[pivot?pivot[0]:mean(p=>p[0]),low*ct-z*st,low*st+z*ct];
+  const pivot=data.fallPivot||[0,1,2].map(i=>support.reduce((s,v)=>s+v[i],0)/support.length);
+  const drop=height(pivot)-low,origin=pivot.map((v,i)=>v-up[i]*drop);
   const near=.04/unit,d=(q.reference??forward)/unit,F=forward/unit+origin[2],sx=origin[0]-horizontal/unit,sy=origin[1]-vertical/unit;
   const project=([x,y,z])=>{
    const k=d/Math.max(near,F-z);
@@ -521,6 +598,7 @@ function raster(C,params,data,lens){
  const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
+ if(light.titleParts)proj.parts=new Uint8Array(w*h);
  if(lens.scene){
   const {sx,sy,F,near,d}=lens.scene;
   proj.clip={sx,sy,F,unit:lens.scene.unit,near,f:d*sc,cx:sx*sc-l,cy:-sy*sc-u};
@@ -543,7 +621,7 @@ function raster(C,params,data,lens){
     Math.min(w,Math.ceil(Math.max(...x))),Math.min(h,Math.ceil(Math.max(...y)))];
  }
  if(!a.motes&&!light.vanilla)C.lightRim(buf,zBuf,w,h,sc,a,light,bounds);
- return {buf,emission,map,contacts:data.contacts,depth:a.sceneLens?zBuf:null};
+ return {buf,emission,map,contacts:data.contacts,depth:a.sceneLens?zBuf:null,parts:proj.parts};
 }
 function pixelsOnly(tex){
  if(!tex)return null;
@@ -560,14 +638,15 @@ function workerInput(params,data){
  for(const kind of ['armor','entity','item']){
   const key='misc/enchanted_glint_'+kind;glint[key]=pixelsOnly(C.tex?.(key));
  }
- const {all,soles,axes,anchors,contacts}=data;
- return {params,data:{all,soles,axes,anchors,contacts,faces},glint};
+ const {all,soles,axes,anchors,contacts,fallPivot,airUp}=data;
+ return {params,data:{all,soles,axes,anchors,contacts,faces,fallPivot,airUp},glint};
 }
 function receiveActor({data:{params,data,glint}}){
  try{
   C.tex=key=>glint[key];
   const result=raster(C,params,data,camera(params.a,data));
   const transfer=[result.buf.buffer];
+  if(result.parts)transfer.push(result.parts.buffer);
   if(result.depth)transfer.push(result.depth.buffer);
   if(result.emission)transfer.push(result.emission.buffer);
   if(result.map){
@@ -660,7 +739,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
  if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry}
  const data=geometry(a);let sc=size/32;
  const lens=camera(a,data),screen=data.all.map(lens.project);
- if((a.mob||a.headItem)&&!lens.scene){
+ if((a.mob||a.headItem||a.viewHand)&&!lens.scene){
   // Long tails or an offset wing must not allocate an oversized bitmap.
   let x=Infinity,y=x,X=-x,Y=-y;
   for(const v of screen){x=Math.min(x,v[0]);X=Math.max(X,v[0]);y=Math.min(y,v[1]);Y=Math.max(Y,v[1])}
@@ -699,7 +778,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   return finish(result||raster(C,params,data,lens));
  });
  return finish(raster(C,params,data,lens));
- function finish({buf,emission,map,contacts,depth}){
+ function finish({buf,emission,map,contacts,depth,parts}){
   const c=C.canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
   const frame=new ImageData(buf,w,h);
   const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
@@ -720,6 +799,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   const low=Math.min(...soles.flat().map(p=>p[1]));
   anchors.feet=[lens.cx*sc-l,-(lens.scene?lens.low:low)*sc-u];
   const sprite={img:c,w,h,anchors,fragments,alpha:buf,soles,low,sc,axes:lens.axes,groundX:lens.cx,recumbent:data.recumbent,projection:{l,u,F:lens.F,floor}};
+  if(parts)sprite.parts=parts;
   if(eyes){
    // Derive the glow from the visible eye pixels, never from the bounding
    // rectangle. Turning away or covering an eye removes that light.
@@ -750,7 +830,8 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   // A worker may finish after a pack switch, or two identical actors may
   // finish together. Never restore an obsolete entry or double-count area.
   if(remember&&generation===cacheGeneration&&w*h<5500000&&!cache.has(key)){
-   while(cache.size&&(pixelsUsed+w*h>10500000||cache.size>160)){
+   const budget=C.app?.desktop?.acceleration?.plan?.actorPixels||10500000;
+   while(cache.size&&(pixelsUsed+w*h>budget||cache.size>160)){
     const old=cache.keys().next().value,b=cache.get(old);pixelsUsed-=b.w*b.h;cache.delete(old);
    }
    cache.set(key,sprite);pixelsUsed+=w*h;

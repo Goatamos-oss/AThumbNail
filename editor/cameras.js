@@ -267,11 +267,14 @@ C.setupCameras=(d,initial,{controls,preview})=>{
    }
   }
   if(!k||monitor.hidden||live)return;
-  const token=JSON.stringify([k,d.outputProfile,d.objects,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
+  const token=JSON.stringify([k,d.buildRevision,d.outputProfile,d.objects,d.stands,d.teams,d.draft.actors,d.draft.labels,d.tune,d.sky,d.weather,d.finish,d.profile,d.draft.look,$('match-light').checked]);
   if(token===last)return;
   last=token;const id=++serial;
   clearTimeout(delay);delay=setTimeout(async()=>{
-   if(stopped||id!==serial||monitor.hidden||d.loading)return;
+   if(stopped||id!==serial)return;
+   // A quick Save can span the debounce window. Let the return to the
+   // editor retry the exact same camera instead of caching an empty image.
+   if(monitor.hidden||d.loading){last='';return}
    try{
     const scene=output(),image=await preview(scene);
     if(!stopped&&image&&id===serial&&!monitor.hidden)monitor.querySelector('canvas').getContext('2d').drawImage(image,0,0,320,180);

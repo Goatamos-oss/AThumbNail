@@ -7,6 +7,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -20,14 +21,38 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.11.0")]
-[assembly: AssemblyFileVersion("0.6.11.0")]
+[assembly: AssemblyVersion("0.6.12.0")]
+[assembly: AssemblyFileVersion("0.6.12.0")]
 
 internal static class Program {
+    // A coarse, local RAM budget. Never send an inventory of the machine
+    // to the web page or persist hardware information in project files.
+    [StructLayout(LayoutKind.Sequential)]
+    struct MemoryStatus {
+        internal uint Length, Load;
+        internal ulong Total, Available, TotalPage, AvailablePage, TotalVirtual, AvailableVirtual, Extended;
+    }
+    [DllImport("kernel32.dll")]
+    static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+    internal static int RenderTier() {
+        var status = new MemoryStatus();
+        status.Length = (uint)Marshal.SizeOf(typeof(MemoryStatus));
+        if (!GlobalMemoryStatusEx(ref status)) return 0;
+        ulong free = status.Available >> 20, total = status.Total >> 20;
+        if (free >= 6144 && total >= 22528) return 3;
+        if (free >= 3072 && total >= 12288) return 2;
+        return free >= 1536 && total >= 6144 ? 1 : 0;
+    }
     internal static DesktopIntegration Relaunch;
+#if PREVIEW_BUILD
+    internal const string Title = "AThumbNail · 视频封面（功能预览版）";
+    internal const string Channel = "AThumbNail-Preview";
+#else
     internal const string Title = "AThumbNail · 视频封面（测试版）";
+    internal const string Channel = "AThumbNail";
+#endif
     internal static readonly string Home = Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "AThumbNail");
+        Environment.SpecialFolder.LocalApplicationData), Channel);
     internal static Stream Resource(string name) {
         return typeof(Program).Assembly.GetManifestResourceStream(name);
     }
@@ -66,13 +91,17 @@ internal static class Program {
         Application.SetCompatibleTextRenderingDefault(false);
         bool portable = args.Length > 0 && args[0] == "--portable";
         int start = portable ? 1 : 0;
+#if PREVIEW_BUILD
+        // Keep experimental project files, shortcuts and drafts out of the release install.
+        portable = true;
+#endif
         string project = null;
         try {
             if (args.Length > start + 1) throw new InvalidDataException("请一次打开一个 .athumb 工程。");
             if (args.Length > start) project = ProjectInbox.Resolve(args[start]);
         } catch (Exception error) { MessageBox.Show(error.Message, Title); return; }
         bool first;
-        using (var single = new Mutex(true, @"Local\AThumbNail.Standalone", out first)) {
+        using (var single = new Mutex(true, @"Local\" + Channel + ".Standalone", out first)) {
             if (!first) {
                 // A freshly downloaded build can be opened while the previous
                 // one is still running. Never close that user's editing session.
@@ -213,6 +242,7 @@ internal static class Library {
         stream.Position = 0;
         args.Response = env.CreateWebResourceResponse(stream, 200, "OK",
             "Content-Type: " + type + "\r\nContent-Length: " + stream.Length +
+            (filename == "editor/index.html" ? "\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: credentialless" : "") +
             "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
     }
 }
@@ -407,7 +437,12 @@ internal sealed class Window : Form {
             core.AddWebResourceRequestedFilter(Library.Origin + "/*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += Serve;
             core.DocumentTitleChanged += delegate {
-                if (!String.IsNullOrWhiteSpace(core.DocumentTitle)) Text = core.DocumentTitle;
+                if (String.IsNullOrWhiteSpace(core.DocumentTitle)) return;
+#if PREVIEW_BUILD
+                Text = core.DocumentTitle.Replace("（测试版）", "（功能预览版）");
+#else
+                Text = core.DocumentTitle;
+#endif
             };
             core.DownloadStarting += Save;
             core.NewWindowRequested += delegate(object o, CoreWebView2NewWindowRequestedEventArgs a) {
@@ -421,6 +456,10 @@ internal sealed class Window : Form {
                 }
             };
             core.WebMessageReceived += Receive;
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                "if(self===top&&location.origin==='" + Library.Origin + "')Object.defineProperty(window,'athRenderTier',{value:" +
+                Program.RenderTier() + "});");
+            if (IsDisposed) return;
             if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
         } catch (WebView2RuntimeNotFoundException) {

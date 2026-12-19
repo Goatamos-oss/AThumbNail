@@ -26,6 +26,7 @@ C.platformGuide=(el,state)=>{
  el.style.setProperty('--cut-right',right/12.8+'%');
  el.classList.toggle('platform-cut',width<1280);
  if(el.id==='frame-preview')return;
+ if(el===document.querySelector('.space-stage .worldpic'))A.traceLayer?.sync();
  const scope=el.id==='surface'?$('command'):space;
  const chip=scope.querySelector('.frame-settings b');
  if(chip)chip.textContent=(scope===space?A.space?.draft:state)?.platformRatio||'16:9';
@@ -173,6 +174,7 @@ A.mountSpace=(d,title,content,footer)=>{
  <div class="space-body">
   <aside class="space-library panel"><div class="cap">${icon('plus')}<strong>放入场景</strong></div>
    <div id="space-categories"></div>
+   <div id="build-switch" hidden><button id="build-enter" title="在场景里连续画方块 (B)">连续搭建</button><button id="build-prop" title="单独旋转、移动、缩放一个方块">独立方块</button></div>
    <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="跨分类搜名称、拼音或 ID" aria-label="搜索 3D 素材"></div>
    <div id="space-shelf" class="scroll"></div>
    <button data-action="mod-library" class="space-mod">${icon('box')} 导入模组模型 <small>JAR</small></button>
@@ -189,6 +191,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <div class="edit-strip" id="stage-tools" role="group" aria-label="布景工具">
    <button type="button" data-stage-tool="select" title="选择与框选 (V)">${icon('cursor')}选择</button>
    <button type="button" data-stage-tool="place" title="点地面放置或移动 (G)">${icon('move')}放置</button>
+   <button type="button" data-stage-tool="build" title="在地形上或空中搭建方块 (B)">${icon('box')}搭建</button>
    <button type="button" data-stage-tool="pose" title="直接拖关节调整动作 (P)">${icon('bone')}动作</button>
    <button type="button" data-stage-tool="team" title="绘制人群，按地形布阵">${icon('users')}人群</button>
   </div>
@@ -199,6 +202,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <button type="button" id="space-dof" title="点画面中的角色或方块对焦" aria-pressed="false">${icon('focus')}<span>对焦</span></button>
   <button class="icon" id="space-grid" title="显示或隐藏构图辅助线" aria-label="显示构图辅助" aria-pressed="false">${icon('grid')}</button>
   <button class="flat composition-menu" data-action="composition-guide" title="辅助线和时长安全区">构图</button>
+  <button class="flat trace-tool" id="space-trace-tool" data-action="trace-layer" title="叠加参考图调整取景" aria-expanded="false">对照图</button>
   <button class="icon" id="space-focus" title="专注预览" aria-label="专注预览">${icon('maximize')}</button></div>`);
  $('space-dof').onclick=()=>{
   if(d.loading)return;
@@ -228,10 +232,12 @@ A.mountSpace=(d,title,content,footer)=>{
   d.resize=setTimeout(()=>{if(A.space===d&&d.frame&&d.frame.pic.width!==d.quality.width(false))d.render()},140);
  });
  resize.observe(viewport);d.observer=resize;
+ A.traceLayer.mount(d);
 };
 A.unmountSpace=d=>{
  d.renderPanel?.close();d.observer?.disconnect();clearTimeout(d.resize);d.history?.close();
  if(A.space!==d)return;
+ A.traceLayer.unmount(d);
  A.space=null;space.hidden=true;space.replaceChildren();document.body.classList.remove('in-space');
  document.title=A.s.name+' · AThumbNail（测试版）';
 };
@@ -241,7 +247,7 @@ A.requestExitSpace=()=>{
  if(!d.history.dirty())return A.close();
  d.nav.release();
  const el=document.createElement('dialog');el.className='leave-space';
- el.innerHTML='<b>退出 3D 布景？</b><p>可以把当前的镜头、角色和光影带回 2D，也可以放弃这次修改。</p>'+
+ el.innerHTML='<b>退出 3D 布景？</b><p>应用到 2D 会保留镜头、角色、光影、搭建和对照图，后续可以重新取景。</p>'+
   '<div><button value="cancel">继续编辑</button><button value="discard">放弃修改</button><button value="apply" class="primary">应用到 2D</button></div>';
  space.append(el);
  el.onclick=e=>{

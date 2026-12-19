@@ -59,11 +59,12 @@ const choice=(name,k,options,value)=>`<label class="stand-pair"><span>${esc(name
  <select data-setting="${k}" aria-label="${esc(name)}">${A.option(options,value)}</select></label>`;
 C.sceneDraft=(d,cam,light,save=false)=>{
  const grid=C.stageIrradiance(d,save),render=C.renderPrefs(d,save);
+ const axes=p=>p.poseAxes?.slice()||(save&&d.draft.actors.some(a=>a.id===p.id&&(p.tilt||a.roll||a.rotation))?[0,0]:undefined);
  return {
  ...C.sceneFlags(d,save),
  embers:C.localEmitters(d,save),teamLight:C.teamIrradiance(d,save),
  targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
- cam,light,render,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,grid:grid(p),brightness:render?.environment===false?[15,0]:C.standLight(d.data,p),daylight:render?.environment===false?1:C.standSun(d.data,p,light)})),
+ cam,light,render,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,poseAxes:axes(p),legacyLift:p.legacyLift,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,grid:grid(p),brightness:render?.environment===false?[15,0]:C.standLight(d.data,p),daylight:render?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
  };
 };
@@ -146,8 +147,8 @@ C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null,destination=n
 // Calculate a shot from this particular pose. Use the stand's actual origin
 // (feet), so a long tail, spread wing or offset head never shifts the anchor.
 C.frameCreature=(d,p,piece,opt,crop)=>{
- const a=C.mobActor(piece);if(!a)return;
- const unit=p.height/32,java=!!d.data.place,pose={...a,pitch:opt.elevation+(p.tilt||0),roll:0,
+ const a=C.navigationSubject(piece,p);if(!a)return;
+ const unit=p.height/32,java=!!d.data.place,pose={...a,pitch:opt.elevation,roll:0,
   yaw:C.turn((java?-1:1)*(180+opt.angle-p.heading)),mirror:!!piece.flip};
  const points=C.mobShotPoints(pose),bank=(opt.bank||0)*Math.PI/180,bx=Math.cos(bank),by=Math.sin(bank);
  const x=[],y=[],z=[];
@@ -176,6 +177,33 @@ C.frameCreature=(d,p,piece,opt,crop)=>{
  opt.at=C.unprojectPoint(camera,camera.shift[0]+dx*opt.f,camera.shift[1]-dy*opt.f,1);
  opt.distance=dist;
 };
+// A gliding player's body can be more than a block away from the
+// upright mid-point. Keep the orbit target in the rig, independent of
+// the angle of observation. Only the framing distance depends on the view.
+function framePosedPlayer(d,p,a,opt,crop){
+ const model=C.navigationSubject(a,p),{anchors,origin,faces}=C.navigationModel(model);
+ const java=!!d.data.place,axes=C.stageBasis(p,java),unit=p.height/32;
+ const foot=p.at.map((v,i)=>v-d.data.origin[i]+(i===1?p.raise||0:0));
+ const point=q=>foot.map((n,i)=>n+unit*((q[0]-origin[0])*axes[0][i]+(q[1]-origin[1])*axes[1][i]+(q[2]-origin[2])*axes[2][i]));
+ let focus=anchors.center;
+ if(crop!=='full'){
+  const neck=C.poseRig({...model,yaw:0,pitch:0,roll:0}).joints.head.center;
+  const k=crop==='close'?1:.54;
+  focus=focus.map((v,i)=>v+k*((neck[i]+anchors.head[i])*.5-v));
+ }
+ opt.at=point(focus);
+ if(crop!=='full')return;
+ const cam={...C.orbitCamera(opt),java},bounds=C.platformBounds(d.draft);
+ const halfWidth=.86*Math.max(1,Math.min(cam.shift[0]-bounds.x,1280-bounds.right-cam.shift[0]));
+ const halfHeight=720*.405,bank=(opt.bank||0)*Math.PI/180,cs=Math.cos(bank),sn=Math.sin(bank);
+ let back=0;
+ for(const face of faces)for(const q of [face.p,face.p1,face.p2,face.p3]){
+  const {horizontal:x,vertical:y,forward}=C.projectPoint(cam,point(q));
+  const need=cam.f*Math.max(Math.abs(x*cs+y*sn)/halfWidth,Math.abs(y*cs-x*sn)/halfHeight);
+  back=Math.max(back,Math.max(.12,need)-forward);
+ }
+ opt.distance+=back;
+}
 C.frameStanding=(d,p,side=0,crop='full')=>{
  const {origin}=d.data;
  const piece=C.stageSubjects(d.draft).find(a=>getID(a)===p.id);
@@ -189,15 +217,17 @@ C.frameStanding=(d,p,side=0,crop='full')=>{
  const f=C.clamp(d.opt.f,600,1400),distance=Math.max(.85,typical*f/pixels);
  d.selected=-1;d.opt={at,angle:d.opt.angle,elevation:8,distance,side,shiftY:360,f,extend:d.opt.extend,bank:d.opt.bank||0};
  if(creature)C.frameCreature(d,p,piece,d.opt,crop);
+ else if(piece&&!piece.uid&&(piece.elytra||piece.dying||piece.pose==='glide'||C.poseById[piece.pose]?.recumbent||
+  p.raise||p.tilt||piece.rotation||piece.roll))framePosedPlayer(d,p,piece,d.opt,crop);
 };
 C.setupStaging=(d,restore,opts)=>{
  const {view,draw,controls,cam,refresh}=opts;
  const controller=new AbortController(),on=(target,event,fn)=>target.addEventListener(event,fn,{signal:controller.signal,capture:true});
  const actors=visible(d);
  d.stands=(restore?.stage||[]).filter(p=>actors.some(a=>getID(a)===p.id)).map(p=>structuredClone(p));
- for(const p of d.stands)if(p.tilt==null&&p.pin&&restore?.cam){
+ for(const p of d.stands)if(restore?.cam){
   const a=actors.find(a=>getID(a)===p.id);
-  if(a&&!a.uid&&Number.isFinite(a.pitch))p.tilt=a.pitch-restore.cam.pitch;
+  C.restoreStagePose(a,p,restore.cam);
  }
  const stack=()=>C.restack(d.stands,C.stageSubjects(d.draft));
  stack();
@@ -240,7 +270,7 @@ C.setupStaging=(d,restore,opts)=>{
  const creature=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)?{a:subject(),p:stand()}:null;
  const handles=C.creatureHandles(d,{view,active:creature,locked:()=>locked(id),live:opts.live,
   done:()=>{controls();draw();d.history.flush()},exit:()=>setTool('select')});
- const hint=()=>creature()?'拖动关节圆点或画面下方的按钮 · Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
+ const hint=()=>mode==='build'?builder.hint():creature()?'拖动关节圆点或画面下方的按钮 · Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
   mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · 拖动一起移动 · Ctrl+D 创建副本':
   '左键选择或框选 · Shift 加选 · 右键转动镜头';
@@ -258,15 +288,16 @@ C.setupStaging=(d,restore,opts)=>{
     b.disabled=!canPose;b.title=canPose?(actor.uid?'编排生物动作 (P)':'预览中调整动作 (P)'):'先选中人物或生物';
    }
   }
-  grid.hidden=!active||mode==='pose';
+  grid.hidden=!active||mode==='pose'||mode==='build';
   grid.setAttribute('aria-pressed',String(snap));
   grid.querySelector('span').textContent=snap?'整格':'自由';
-  view.classList.toggle('placing',active&&mode==='place');
+  view.classList.toggle('placing',active&&(mode==='place'||mode==='build'));
   view.classList.toggle('selecting',active&&mode==='select');
-  if(active)$('space-instruction').textContent=mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
+  if(active)$('space-instruction').textContent=mode==='build'?'R 悬空 · 中键取样':mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
  }
  function setTool(tool,direct=false){
-  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy())return;
+  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
+  if(tool==='build'){openBuild();return}
   if(tool==='team'){openTeams();return}
   if(tool==='place'&&blocked()){explain();return}
   closeTeams();
@@ -275,7 +306,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(tool==='select'&&mode==='place'&&!stand()&&d.newIDs.includes(id)){
    remove();return;
   }
-  d.nav.release();mode=tool;hover=null;last='';d.pane='stage';
+  closeBuild();d.nav.release();mode=tool;hover=null;last='';d.pane='stage';
   if(tool!=='select')selection=id?[id]:[];
   controls();showTrack();status(hint());view.focus({preventScroll:true});
  }
@@ -340,6 +371,7 @@ C.setupStaging=(d,restore,opts)=>{
    const a=[...actors,...labels].find(v=>getID(v)===k),v=i-(need.length-1)/2;
    const at=ground.at.slice();at[0]+=dx*v;at[2]+=dz*v;
    ready.push({id:k,at,dim:dim(),height:a.uid?C.stageScale(a):1.84,heading:C.isStageBlock(a)?180:C.lookAtCamera(c,d.data.origin,{at}),tilt:a.uid?0:a.pitch-c.pitch,raise:a.uid?C.stageLift(a):0});
+   if(!a.uid)ready.at(-1).poseAxes=C.stageAxes(c,ready.at(-1));
   }
   d.history.flush();d.draft.actors.push(...actors);d.draft.labels.push(...labels);d.newIDs.push(...keys);
   d.stands.push(...ready);stack();packet.serial++;mode='select';changeSelection(keys.at(-1),keys);
@@ -347,6 +379,8 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function keys(e){
   const key=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
+  if(builder.active())return builder.key(e);
+  if(key==='b'&&!cmd&&!e.altKey){e.preventDefault();if(!e.repeat)openBuild();return true}
   if(teams.active())return teams.key(e);
   if(e.altKey||d.pane!=='stage')return false;
   const handled=()=>{e.preventDefault();return true};
@@ -424,6 +458,8 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function paint(){
   toolbar();pose.paint();handles.paint();
+  builder.visibility();
+  if(builder.active()){last='';builder.paint();return}
   if(teams.active()){last='';teams.paint();return}
   const active=d.pane==='stage'&&mode!=='pose';
   if(markers.hidden===active)markers.hidden=!active;
@@ -524,7 +560,7 @@ C.setupStaging=(d,restore,opts)=>{
   return verify(C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height,free));
  };
  function changeSelection(key,keys=key?[key]:[],tool=''){
-  closeTeams();
+  closeBuild();closeTeams();
   if(key!==id){A.cancelPlayer?.();expanded.clear();lookSections.clear();d.appearanceTab='skin';d.trimPart='all';d.particleFolds={};const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
   mode=tool||(id&&!stand()?'place':'select');view.style.cursor='';
@@ -534,6 +570,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  const canEdit=()=>!d.loading&&A.space===d;
  function remove(){
+  if(builder.active())return;
   if(teams.active())return teams.remove();
   if(!id||!canEdit()||grab||pose.busy()||handles.busy())return;
   if(blocked()){explain();return}
@@ -582,8 +619,9 @@ C.setupStaging=(d,restore,opts)=>{
    p={id,...hit,height:a.uid?C.stageScale(a):1.84,heading:a.resource?.startsWith('block/')?180:C.lookAtCamera(d.frame.cam,d.data.origin,hit),raise:a.uid?C.stageLift(a):0};
    if(!a.uid&&!d.newIDs.includes(id)){
     p.tilt=a.pitch-d.frame.cam.pitch;p.heading=C.stageHeading(d.frame.cam,a.yaw);
+    if(p.tilt||a.roll||a.rotation)p.poseAxes=C.stageAxes(d.frame.cam,p);
    }
-   if(copyPreset?.id===id){const {heading,height,raise,tilt}=copyPreset;Object.assign(p,{heading,height,raise,tilt});copyPreset=null}
+   if(copyPreset?.id===id){const {heading,height,raise,tilt,poseAxes,legacyLift}=copyPreset;Object.assign(p,{heading,height,raise,tilt,poseAxes,legacyLift});copyPreset=null}
    d.stands.push(p);
   }else{p.at=hit.at;p.dim=hit.dim;p.on=hit.on;p.offset=hit.offset}
   if(!dragging&&C.isStageBlock(a)){
@@ -622,12 +660,28 @@ C.setupStaging=(d,restore,opts)=>{
   player:['玩家','user'],mob:['生物','users'],team:['人群','users'],block:['方块','box'],item:['道具','sticker'],particle:['粒子','sun']
  };
  const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
+ const builder=C.setupBlockBuilder(d,{view,on,coords,markers,shelf,track,status,isShown,active:()=>mode==='build'&&d.pane==='stage',leave:()=>setTool('select')});
+ function closeBuild(){
+  if(mode!=='build')return;
+  mode='select';builder.exit();last='';browse();
+ }
+ function openBuild(anchor){
+  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
+  if(mode==='place'&&d.newIDs.includes(id)&&!stand())remove();
+  selectionRun++;closeTeams();d.nav.release();d.history.flush();
+  d.pane='stage';category='block';mode='build';hover=null;last='';
+  $('space-search').value='';builder.enter(anchor);
+  browse();controls();showTrack();status(hint());view.focus({preventScroll:true});
+ }
+ on($('build-enter'),'click',()=>openBuild());
+ on($('build-prop'),'click',()=>{setTool('select');status('独立方块可以旋转、缩放和移动 · 左侧选择方块')});
  function closeTeams(){
   if(category!=='team')return;
   category='player';teams.resetMode();last='';browse();
  }
  function openTeams(key){
   if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy())return;
+  closeBuild();
   if(mode==='place'&&d.newIDs.includes(id)&&!stand())remove();
   d.nav.release();d.history.flush();d.pane='stage';category='team';mode='select';hover=null;last='';
   $('space-search').value='';
@@ -636,6 +690,11 @@ C.setupStaging=(d,restore,opts)=>{
  }
  let mobGroup='',particleGroup='',blockGroup='',itemGroup='',limits={},priorQuery='';
  function browse(){
+  $('build-switch').hidden=category!=='block';
+  $('build-enter').setAttribute('aria-pressed',String(mode==='build'));
+  $('build-prop').setAttribute('aria-pressed',String(mode!=='build'));
+  const building=mode==='build';
+  $('space-search').placeholder=building?'搜索搭建材质、拼音或 ID':'跨分类搜名称、拼音或 ID';
   $('space-categories').innerHTML=`<div class="bar">${Object.entries(groups).map(([key,[name]])=>`<button data-shelf="${key}" aria-pressed="${category===key}">${name}</button>`).join('')}</div>`;
   if(category==='team'){teams.palette();return}
   const q=$('space-search').value.trim(),stamp=category+'|'+q;
@@ -645,13 +704,13 @@ C.setupStaging=(d,restore,opts)=>{
   const resources=(key,ids)=>{
    const filter=q?'':facet[key];
    const rows=ids.map(C.searchResource).filter(d=>!filter||C.assetFacet(d)===filter);
-   return C.findElements(rows,q).map(d=>[d.id,d.name,key==='block'?'platform-block':'item',key==='block'?d.id.slice(6):null]);
+   return C.findElements(rows,q).map(d=>[d.id,d.name,key==='block'?(building?'build-block':'platform-block'):'item',key==='block'?d.id.slice(6):null]);
   };
-  if(q||category==='player')data.player=C.findNamed(C.skinStyles,q).map(s=>[s.id,s.name,'pick-skin']);
-  if(q||category==='mob')data.mob=C.mobFilter(q?'':mobGroup,q).filter(C.mobAvailable).map(k=>[k,C.mobs[k][0],'label']);
-  if(q||category==='particle')data.particle=C.particleRows(q?'':particleGroup,q).map(el=>[el.id,el.name,'label']);
-  if(q||category==='block')data.block=resources('block',C.spatialChoices());
-  if(q||category==='item'){
+  if(q&&!building||category==='player')data.player=C.findNamed(C.skinStyles,q).map(s=>[s.id,s.name,'pick-skin']);
+  if(q&&!building||category==='mob')data.mob=C.mobFilter(q?'':mobGroup,q).filter(C.mobAvailable).map(k=>[k,C.mobs[k][0],'label']);
+  if(q&&!building||category==='particle')data.particle=C.particleRows(q?'':particleGroup,q).map(el=>[el.id,el.name,'label']);
+  if(q||category==='block')data.block=resources('block',building?builder.materials:C.spatialChoices());
+  if(q&&!building||category==='item'){
    data.item=resources('item',C.paletteItems.filter(k=>k.startsWith('item/')));
    const crystal=catalog.byId.get('floating-crystal');
    if(!itemGroup||q)if(crystal&&C.findElements([crystal],q).length)data.item.unshift([crystal.id,crystal.name,'label']);
@@ -660,7 +719,7 @@ C.setupStaging=(d,restore,opts)=>{
    const n=limits[key]||({particle:160,mob:120}[key]||72);
    const quick=key==='player'?'<button type="button" class="flat" data-edit-player>换当前皮肤</button>':'';
    return A.section((key==='player'?'添加玩家':groups[key][0])+' · '+rows.length,quick)+`<div class="shelf-grid">${rows.slice(0,n).map(([val,name,type,pic])=>
-    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="放入场景 · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
+    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="${building?'用来搭建':'放入场景'} · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
     (rows.length>n?`<button class="wide shelf-next" type="button" data-shelf-more="${key}">显示更多${groups[key][0]} · 还有 ${rows.length-n} 项</button>`:'');
   };
   const sections=Object.entries(data).filter(([,a])=>a.length);
@@ -674,7 +733,7 @@ C.setupStaging=(d,restore,opts)=>{
   const html=sections.map(([k,rows])=>section(k,rows)).join('');
   const asset=category==='item'||category==='block',title=groups[category][0];
   let picker='';
-  if(q)picker=`<button type="button" data-shelf-clear class="wide shelf-clear">跨分类搜索 · 清除${A.icon('close')}</button>`;
+  if(q)picker=`<button type="button" data-shelf-clear class="wide shelf-clear">${building?'搭建材质':'跨分类搜索'} · 清除${A.icon('close')}</button>`;
   else if(category==='particle')picker=A.particleFilter(particleGroup);
   else if(asset||category==='mob'){
    const opts=asset?Object.fromEntries(C.facetOptions(category==='item'?'物品图标':'方块贴图').map(k=>[k,k||'全部'+title])):{'':'全部生物',...C.mobGroups};
@@ -689,13 +748,14 @@ C.setupStaging=(d,restore,opts)=>{
    if(category==='block')blockGroup=select.value;
    limits={};browse();
   };
-  shelf.scrollTop=0;A.previews(shelf);
+  shelf.scrollTop=0;A.previews(shelf);if(building)builder.mark();
  }
  on($('space-categories'),'click',e=>{
   const key=e.target.closest('[data-shelf]')?.dataset.shelf;if(!key)return;
   if(key==='team'){openTeams();return}
-  const wasTeam=category==='team';closeTeams();category=key;$('space-search').value='';browse();
-  if(wasTeam){controls();showTrack();status(hint())}
+  if(key==='block'){openBuild();return}
+  const reset=category==='team'||mode==='build';closeTeams();closeBuild();category=key;$('space-search').value='';browse();
+  if(reset){controls();showTrack();status(hint())}
  });
  on($('space-search'),'input',browse);
  on(shelf,'click',e=>{
@@ -712,6 +772,7 @@ C.setupStaging=(d,restore,opts)=>{
   }
   const tile=e.target.closest('[data-add]');if(!tile||!canEdit())return;
   const {kind,add:key}=tile.dataset,run=++selectionRun;
+  if(kind==='block'&&mode==='build'){if(!builder.active())openBuild();builder.choose(key.slice(6));return}
   if(kind==='player'){add(key);return}
   if(kind==='mob'||kind==='particle'||key==='floating-crystal'){create(C.labelLayer(key));return}
   C.prepareItems([key]).then(()=>{
@@ -732,7 +793,7 @@ C.setupStaging=(d,restore,opts)=>{
   mode='select';changeSelection(ids.at(-1)||'',ids);
  }
  on(view,'pointermove',e=>{
-  if(d.pane!=='stage'||d.loading||pose.move(e))return;
+  if(d.pane!=='stage'||d.loading||mode==='build'||pose.move(e))return;
   if(grab&&e.pointerId===grab.pointer){
    if(!grab.moving&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)<4)return;
    grab.moving=true;
@@ -769,7 +830,7 @@ C.setupStaging=(d,restore,opts)=>{
    controls();draw();d.history?.flush();A.revealFocus();
    status(d.focus.mode==='subject'?'已跟随目标 · 移动镜头会自动对焦':'已锁定这个位置 · 移动镜头会自动对焦');return;
   }
-  if(d.pane!=='stage'||e.button!==0||!e.isPrimary||d.loading||grab)return;
+  if(d.pane!=='stage'||mode==='build'||e.button!==0||!e.isPrimary||d.loading||grab)return;
   e.preventDefault();e.stopImmediatePropagation();view.focus({preventScroll:true});
   d.nav.release();d.history?.flush();
   const xy=coords(e),found=C.pickAt(d.hitBoxes||[],...xy);
@@ -996,7 +1057,8 @@ C.setupStaging=(d,restore,opts)=>{
  browse();showTrack();
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
-  busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy(),close(){A.cancelPlayer?.();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
+  busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
+  openBuild,buildWheel:builder.wheel,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   followHand(){
@@ -1036,10 +1098,11 @@ C.setupStaging=(d,restore,opts)=>{
    selection=(stay?selection:keys||[]).filter(k=>ids.has(k));
    if(!stay)id=ids.has(v)?v:selection[0]||'';
    if(id&&!selection.includes(id))selection.push(id);
-   if(!stay||mode==='pose'&&(!stand()||!canPoseSubject(subject()))||mode==='place'&&stand()&&!copyPreset)mode=id&&!stand()?'place':'select';
+   if(mode!=='build'&&(!stay||mode==='pose'&&(!stand()||!canPoseSubject(subject()))||mode==='place'&&stand()&&!copyPreset))mode=id&&!stand()?'place':'select';
    hover=null;last='';showTrack()
   },
   show(maker){
+   if(builder.active()){builder.show();return}
    if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;
    const particle=C.isParticle(a),character=a&&(!mob||Object.hasOwn(C.mobs,a.id));
@@ -1067,9 +1130,9 @@ C.setupStaging=(d,restore,opts)=>{
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
       (mob&&Object.hasOwn(C.mobs,a.id)?Object.entries(C.creatureDials).map(([k,[title,lo,hi]])=>maker(title,'stand-mob-'+k,lo,hi,a[k]||0)).join(''):
-       maker('俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(cam().pitch+(p.tilt||0),mob?-75:-180,mob?75:180),.1))+
+       maker('身体俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(p.tilt||0,mob?-75:-180,mob?75:180),.1))+
       (!mob?maker('身体倾斜 (°)','stand-roll',-90,90,a.roll||0,.1)+
-       maker('画面旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
+       maker('定轴旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
        '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
     ${a&&!mob?group('hurt','受击变红',choice('受击变红','hurt',{no:'关闭',yes:'开启'},a.hurt?'yes':'no')+
      (a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42)+maker('受击帧','stand-hurtFrame',0,9,a.hurtFrame||0)+A.frameStrip('hurtFrame',0,9)+
@@ -1115,13 +1178,13 @@ C.setupStaging=(d,restore,opts)=>{
     const copy=structuredClone(a);
     if(C.isParticle(copy))copy.particleFrom=copy.particleTo='';
     if(a.uid)copy.uid=C.uid();else{copy.id='actor-'+C.uid();copy.name=copy.name.slice(0,48)+' 副本'}
-    delete copy.mask;if(create(copy)&&p){copyPreset={id:getID(copy),heading:p.heading,height:p.height,raise:p.raise||0,tilt:p.tilt||0}}
+    delete copy.mask;if(create(copy)&&p){copyPreset={id:getID(copy),heading:p.heading,height:p.height,raise:p.raise||0,tilt:p.tilt||0,poseAxes:p.poseAxes?.slice(),legacyLift:p.legacyLift}}
    });
    click('stand-face',()=>p.heading=C.lookAtCamera(cam(),d.data.origin,p));
    click('stand-flip',()=>p.heading=C.turn(p.heading+180));
    for(let i=0;i<4;i++)click('stand-turn-'+i,()=>p.heading=C.stageHeading(cam(),i*90));
    click('stand-mirror',()=>{a.mirror=!a.mirror;a.roll=-a.roll;a.rotation=-a.rotation});
-   click('stand-straight',()=>{p.tilt=0;a.rotation=a.roll=0});
+   click('stand-straight',()=>{p.tilt=0;delete p.poseAxes;delete p.legacyLift;a.rotation=a.roll=0});
    click('stand-normal',()=>{a.headScale=100;a.hands.left.armWidth=a.hands.right.armWidth=100});
    click('stand-frame',()=>frame(0));click('stand-third',()=>frame(-1));click('stand-right',()=>frame(1));
    for(const shot of ['full','medium','close'])click('stand-'+shot,()=>frame(null,shot));
@@ -1136,7 +1199,7 @@ C.setupStaging=(d,restore,opts)=>{
   set(k,v){
    const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise)$/.test(k))return;
    if(k==='stand-heading')p.heading=v;
-   if(k==='stand-pitch')p.tilt=v-cam().pitch;
+   if(k==='stand-pitch'){p.tilt=v;if(!subject()?.uid)p.poseAxes??=[0,0]}
    const a=subject();
    if(k.startsWith('stand-mob-')&&a?.uid&&Object.hasOwn(C.mobs,a.id)){
     const key=k.slice(10);
@@ -1156,8 +1219,8 @@ C.setupStaging=(d,restore,opts)=>{
    if(k==='stand-deathFrame')a.deathFrame=v;
    if(k==='stand-hurtStrength')a.hurtStrength=v;
    if(k==='stand-hurtFrame')a.hurtFrame=v;
-   if(k==='stand-roll')a.roll=v;
-   if(k==='stand-rotation')a.rotation=v;
+   if(k==='stand-roll'){a.roll=v;p.poseAxes??=[0,0]}
+   if(k==='stand-rotation'){p.poseAxes??=C.stageAxes(cam(),p);a.rotation=v}
    if(k==='stand-head')a.headScale=v;
    if(k.startsWith('stand-width-'))a.hands[k.slice(12)].armWidth=v;
    if(k.startsWith('stand-twist-'))a.hands[k.slice(12)].twist=v;

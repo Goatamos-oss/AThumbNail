@@ -116,17 +116,18 @@ function build(previous,cast,view){
  for(const input of cast){
   const p=view.stage.find(p=>p.id===C.subjectId(input));
   if(!p||p.dim!==view.dimension||!input.visible)continue;
-  const a=C.navigationSubject(input);if(!a)continue;
+  const a=C.navigationSubject(input,p);if(!a)continue;
+  const tilt=a.stagePose?0:p.tilt||0;
   const mesh=atlas.model(a);
   if(!mesh.count)continue;
   const pos=world(p.at);
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
   const [sky,block]=p.brightness||[15,0];
-  group(mesh,pos,p.height,p.heading,p.tilt||0,a.roll||0,a.rotation||0,false,
+  group(mesh,pos,p.height,p.heading,tilt,a.roll||0,a.rotation||0,false,
    (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes?-1:mesh.groundRadius||7.8);
   if(view.match!==false&&view.render?.environment!==false)mesh.rows.at(-1).grid=p.grid;
   subjects.push({mesh,pos,p,kind:a.stageLabel?'label':'actor',rotation:a.rotation||0,scale:p.height/32,
-   heading:p.heading,tilt:p.tilt||0,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
+   heading:p.heading,tilt,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
  }
  for(const t of view.teams||[]){
   if(!t.visible||t.dim!==view.dimension||!t.points.length||!C.sceneVisible(view,t.id))continue;

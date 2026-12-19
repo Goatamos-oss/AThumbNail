@@ -87,6 +87,7 @@
   $('source').textContent=item.creator+'  /  '+item.id+'  ·  '+(current+1)+' / '+results.length;
   $('detail').textContent=en?item.title:item.reason;
   $('video').href=item.url;
+  $('editTemplate').href='editor/#'+item.id;
   $('tryIt').hidden=!demos.has(item.id);
   $('showChanges').hidden=!canCompare||!comparisons.some(c=>c[0]===item.id);
   $('preview').scrollTop=0;
@@ -234,12 +235,15 @@
  const selectedProof=()=>proofOptions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.proof;
  const describeProof=()=>{
   proofImage.alt={
-   horn:tr('史蒂夫额前有一根末地烛，Alex 戴着望远镜','Steve wears an end rod as a horn. Alex wears a spyglass.'),
-   crown:tr('关闭彩蛋后，末地烛立在史蒂夫的头顶','With the Easter egg off, the rod stands upright on Steve’s head.'),
-   pumpkin:tr('史蒂夫戴着雕刻南瓜，Alex 戴着望远镜','Steve wears a carved pumpkin. Alex wears a spyglass.')
+   'aim-guide':tr('蓝色背景前，准星对着紫甲玩家，右下角是第一人称持剑动作','A first-person sword and a crosshair aimed at a player in purple armor.'),
+   'end-flight':tr('史蒂夫展开鞘翅，飞过末地的海晶灯拱门','Steve glides past an arch lit by sea lanterns in the End.'),
+   'final-boss':tr('Alex 站在 FINAL 和 BOSS 两行标题之间','Alex stands between the two lines of the FINAL BOSS title.')
   }[selectedProof()];
  };
- $('showControls').onclick=()=>enlarge('guide/headwear.png',tr('装备 · 头部佩戴','Gear · Headwear'));
+ $('showControls').onclick=()=>{
+  const guide={'aim-guide':'aim-compare','end-flight':'end-build','final-boss':'final-boss'}[selectedProof()];
+  enlarge('guide/'+guide+'.png',tr('编辑器实拍','Editor screenshot'));
+ };
  describeProof();document.addEventListener('ath-language',describeProof);
  for(const button of proofOptions)button.onclick=()=>{
   for(const b of proofOptions)b.setAttribute('aria-pressed',String(button===b));

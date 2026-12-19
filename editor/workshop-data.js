@@ -41,6 +41,12 @@ const validSkin=id=>typeof id==='string'&&C.skinStyles.some(s=>s.id===id);
 function layer(src,fx=false){
  check(!src.file,'请先移除本机图片、外部模型或自定义平台贴图。');
  const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones');
+ if(!fx&&src.titleOverlap&&C.byLabel[src.id]?.type==='title')d.titleOverlap=src.titleOverlap;
+ if(!fx&&src.id==='first-person'){
+  Object.assign(d,pick(src,Object.keys(C.povDefaults).filter(k=>k.startsWith('pov')).join(' ')));
+  check(validSkin(d.povSkin)&&C.validPov(d),'第一人称动作投稿请使用内置皮肤。');
+  check(C.publicItem(d.resource),'第一人称动作投稿请使用内置手持物品。');
+ }
  if(!fx&&C.isParticle(src)){
   const keys=Object.keys(C.particleDefaults(C.particleKey(src))).filter(k=>k.startsWith('particle'));
   Object.assign(d,pick(src,[...keys,'particleX','particleY'].join(' ')));
@@ -65,7 +71,7 @@ function recipe(scene,name){
  check(!scene.look,'当前光影来自本机。投稿前请移除外部光影，原包与调色表不会上传。');
  const b=scene.background,army=scene.army;
  check(b&&['plate','empty'].includes(b.kind)&&(!b.ref||safe(C.plateByRef,b.ref)),'投稿模板请先选择内置背景或纯色背景。存档、截图和本地路径不会公开。');
- const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color','keptFeet');
+ const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color toneMode toneColor toneAmount','keptFeet');
  if(b.kind==='plate')check(safe(C.plateByRef,b.ref));
  if(scene.ref)check(safe(C.templateById,scene.ref)||safe(C.plateByRef,scene.ref),'请选择当前版本中的模板。');
  const s={version:1,renderVersion:4,name,background:bg,ref:scene.ref||'',light:pick(scene.light,lightFields),army:pick(army,crowdFields,'angles offsets skins')};

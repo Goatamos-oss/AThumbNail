@@ -46,6 +46,7 @@ function layout(){
  if(grid)C.compositionGuide($('guide'));
  $('guide').hidden=!grid||mini||original;$('duration').hidden=!mini;
  $('original').hidden=!original;showComparison();
+ A.traceLayer.sync(original||mini||clean);
  for(const [el,value] of [['compare',original],['mini',mini]])$(el).setAttribute('aria-pressed',String(value));
  document.querySelector('[data-action="grid"]').setAttribute('aria-pressed',String(grid));
  document.querySelector('[data-action="clean"]').setAttribute('aria-pressed',String(clean));
@@ -85,6 +86,7 @@ A.redraw=()=>{if(!raf)raf=requestAnimationFrame(paint)};
 function editView(){
  if(clean||original||mini){clean=false;original=false;mini=false;layout();A.redraw()}
 }
+A.leavePreviewModes=editView;
 A.refresh=(keep=false)=>{
  if(!A.s)return;
  A.directPose?.sync();
@@ -131,6 +133,7 @@ function commit(prev,keep=true){
  record(prev);editView();A.refresh(keep);
 }
 A.finishGesture=before=>commit(before,true);
+A.finishTrace=before=>{if(record(before))title()};
 A.commitPack=before=>{A.sceneThumbs.clear();commit(before)};
 A.change=(fn,keep=true)=>{
  const before=snap();
@@ -313,7 +316,7 @@ A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additi
  const before=prior||snap(),s=draft||A.s;
  A.s=s;
  if(s.duel&&!draft)s.duel.paintBackground=false;
- s.background={...C.backdropDefaults(),...info,file:id,keptFeet:draft&&s.ref!==before.state.ref?{}:C.keepFeet(s,A.frame)};
+ s.background={...C.backdropDefaults(),...C.backdropTone(s.background),...info,file:id,keptFeet:draft&&s.ref!==before.state.ref?{}:C.keepFeet(s,A.frame)};
  A.background=C.images.get(id);
  if(additions.length)s.actors.push(...additions);
  C.applyStands(s,preserve);
@@ -333,7 +336,7 @@ async function backdrop(ref){
  try{
   const im=await C.loadPlate(ref),s=A.s,before=snap();
   if(s.duel)s.duel.paintBackground=false;
-  s.background={kind:'plate',ref,...C.backdropDefaults(ref),keptFeet:C.keepFeet(s,A.frame)};A.background=im;
+  s.background={kind:'plate',ref,...C.backdropDefaults(ref),...C.backdropTone(s.background),keptFeet:C.keepFeet(s,A.frame)};A.background=im;
   select('bg',false);commit(before);
   A.toast('仅替换了背景，人物和元素位置已保留');
  }finally{A.busy('')}
@@ -382,6 +385,9 @@ function label(id,bind=false,extra={}){
  const f=C.byLabel[id];if(!f)return;
  if(f.type==='mob'&&!C.mobAvailable(id)){A.toast('该生物需要 Vanilla 26.2 或更新版本',true);return}
  const layer=C.labelLayer(id,extra);
+ if(id==='first-person'){
+  A.copyPovSkin(layer,A.actor());C.povHome(layer,A.s);
+ }else if(id==='aim-ring')A.aimAtActor(layer);
  if(id==='platform'){
   A.showGuides=true;
   const a=A.actor();
@@ -442,7 +448,11 @@ function reset(){
   else if(kind==='label'&&obj.id==='platform'){
    delete obj.blockScale;Object.assign(obj,C.platformDefaults,{x:obj.bind?0:640,y:obj.bind?0:586,angle:0,flip:false,opacity:100});
   }
-  else if(kind==='label'&&obj.id!=='file')Object.assign(obj,C.labelLayer(obj.id,{uid:obj.uid}));
+  else if(kind==='label'&&obj.id!=='file'){
+   delete obj.titleOverlap;
+   Object.assign(obj,C.labelLayer(obj.id,{uid:obj.uid}));
+   if(obj.id==='first-person')C.povHome(obj,s);
+  }
   else if(kind==='label')Object.assign(obj,{width:400,x:640,y:360,angle:0,flip:false,opacity:100,bind:''});
   else if(kind==='bg'&&s.ref&&s.background.ref===base.background.ref){s.background=base.background;if(base.duel)s.duel=base.duel}
   else{
@@ -457,7 +467,30 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
- ...A.headActions,
+ ...A.headActions,...A.povActions,
+ 'trace-layer':()=>{if(!A.space)editView();A.traceLayer.toggle()},
+ 'title-overlap':()=>{
+  editView();
+  const title=A.s.labels.find(d=>d.uid===A.selection&&C.byLabel[d.id]?.type==='title')||
+   A.s.labels.findLast(d=>d.visible&&C.byLabel[d.id]?.type==='title');
+  if(title)select(title.uid);
+  else label('font-hours',false,{text:'BOSS',width:900,y:366});
+  page.classList.remove('no-right');fold('properties');A.refresh(false);
+  const field=$('properties').querySelector('[data-field="o.titleOverlap"]');
+  if(field){
+   field.closest('details').open=true;field.scrollIntoView({block:'nearest'});field.focus();
+  }
+ },
+ 'bg-tones':()=>{
+  editView();select('bg');page.classList.remove('no-right');fold('properties');A.refresh(false);
+  const panel=$('properties').querySelector('[data-id="背景滤镜"]');
+  if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'})}
+ },
+ 'bg-tone':key=>A.change(()=>{
+  const b=A.s.background;
+  if(key==='off')b.toneAmount=0;
+  else{b.toneColor=C.backdropTones[key][1];if(!b.toneAmount)b.toneAmount=b.toneMode==='solid'?56:88}
+ }),
  'attached-particle':A.addAttachedParticle,
  'canvas-select':()=>{editView();A.canvasStand.off();A.directPose.off2D();A.refresh(true);stage.focus({preventScroll:true})},
  'canvas-stand':()=>{editView();A.canvasStand.toggle();if(A.canvasStand.active()){page.classList.remove('no-right');fold('properties')}},
@@ -503,6 +536,7 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
    await C.preferLocalModels(next);
    const mode=A.templateMode;
    const merged=C.applyForeground(A.s,next,mode);
+   if(A.s.trace)merged.trace=structuredClone(A.s.trace);
    A.legacyRef='';await A.replace(merged,true);
    if(keep){A.category=category;A.query=query;A.library();$('choices').scrollTop=scroll}
    A.toast((mode==='add'?'已叠加前景':mode==='keep'?'已保留背景，套用':'已套用')+'「'+next.name+'」'+(kept?' · 已沿用主角皮肤':'')+' · 可撤销')}finally{A.busy('')}
@@ -752,7 +786,8 @@ function field(el,finishing=false){
   const src=C.resolvedLabel(obj,A.frame.anchors)||obj;
   const point=A.frame.anchors.get(v)?.head||[0,0];
   obj.x=Math.round(src.x-point[0]);obj.y=Math.round(src.y-point[1]);
-  if(v&&point[1]>45){obj.x=0;obj.y=-Math.round(Math.min(point[1]/2,obj.width*.19+14))}
+  if(v&&obj.id==='aim-ring'){obj.x=0;obj.y=0}
+  else if(v&&point[1]>45){obj.x=0;obj.y=-Math.round(Math.min(point[1]/2,obj.width*.19+14))}
  }
  if((key==='o.span'||key==='o.depth')&&obj.id==='platform'){
   C.resizePlatform(obj,k==='span'?v:obj.span,k==='depth'?v:obj.depth);
@@ -769,6 +804,12 @@ function field(el,finishing=false){
   A.synchronise(el,obj[k]);
  }else if(C.isParticle(obj)&&k.startsWith('particle'))C.particleEdit(obj,k,k==='particleTile'?+v:v);
  else obj[k]=v;
+ if(key==='o.povSkin')obj.povSlim=C.skinSlim(v);
+ if(key==='o.titleOverlap'&&v!=='none'){
+  obj.behind=false;delete obj.occlusion;
+ }
+ if(key==='o.behind'&&v)delete obj.titleOverlap;
+ if((key==='b.toneColor'||key==='b.toneMode')&&!obj.toneAmount)obj.toneAmount=obj.toneMode==='solid'?56:88;
  if(['b.zoom','b.dx','b.dy','b.blur'].includes(key))C.applyStands(A.s,true);
  if(obj.id==='platform'&&['width','azimuth','convergence','tilt','rise'].includes(k))delete obj.blockScale;
  if(key.startsWith('a.hands.')){

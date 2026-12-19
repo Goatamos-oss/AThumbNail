@@ -25,6 +25,20 @@ $parts = @('index.html','app.js','styles.css','icon.svg','gallery.js','editor.pn
     'playground.js',"downloads/$exe","downloads/$exe.sha256")
 foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T034','MP011','DO005','DO017')) { $parts += "duels/$id.webp" }
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
+$parts += 'art/aim-guide.webp','art/final-boss.webp','art/end-flight.webp',
+    'guide/aim-compare.png','guide/end-build.png','guide/final-boss.png','editor/files.json'
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $site 'editor/files.json') -Encoding utf8 | ConvertFrom-Json -AsHashtable
+if ($manifest.version -cne $v -or $manifest.files.Count -lt 76) { throw 'Missing web editor' }
+foreach ($key in @('index.html','app.js','app.css','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {
+    if (!$manifest.files.ContainsKey($key)) { throw "Missing online editor file $key" }
+}
+foreach ($key in $manifest.files.Keys) {
+    if ($key -cnotmatch '^(index\.html|app\.(css|js)|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
+        (Get-FileHash -LiteralPath (Join-Path $site "editor/$key")).Hash.ToLowerInvariant() -cne $manifest.files[$key]) {
+        throw "Unknown or modified web asset $key"
+    }
+    $parts += "editor/$key"
+}
 foreach ($id in @('void-crossing','ember-ridge')) {
     foreach ($sky in @('overworld','nether','end')) { $parts += "realms/$id-$sky.webp" }
 }

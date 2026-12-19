@@ -135,9 +135,17 @@ with Patcher() as fake:
     else:
         raise AssertionError('An incomplete EXE should roll back')
     assert current.resolve() == root and len(calls) == 8
+    broken = 'editor/app.js'
+    try:
+        deployer.publish(opts)
+    except RuntimeError as error:
+        assert 'Asset check failed' in str(error) and broken in str(error)
+    else:
+        raise AssertionError('A stale editor should roll back')
+    assert current.resolve() == root and len(calls) == 12
     broken = None
     deployer.publish(opts)
-    assert current.resolve() != root and len(calls) == 10
+    assert current.resolve() != root and len(calls) == 14
     assert (root / existing).read_bytes() == b'keep rollback bytes'
     assert (root / historical).stat().st_ino == (current / historical).stat().st_ino
     assert (root / existing).stat().st_ino != (current / existing).stat().st_ino
@@ -146,6 +154,6 @@ with Patcher() as fake:
             assert (current / rel).read_bytes() == content, rel
     assert (current / 'athumbnail/downloads/previous.exe').read_bytes() == b'older'
     assert (current / 'cutecube/index.html').read_bytes() == b'partner'
-    assert (current / 'portal/index.html').read_text().count('href="/athumbnail/"') == 1
-    assert (current / 'routes.inc').read_text().count('# AThumbNail begin') == 1
-    print('PASS simulated stale image + bad installer rollback, portal, historical links, streamed check and', len(payload), 'package files')
+    assert (current / 'portal/index.html').read_text(encoding='utf-8').count('href="/athumbnail/"') == 1
+    assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail begin') == 1
+    print('PASS simulated stale image, bad installer and web app rollback, portal, historical links, streamed check and', len(payload), 'package files')

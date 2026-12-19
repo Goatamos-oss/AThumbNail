@@ -24,8 +24,8 @@ C.subjectPoint=(v,id,ratio=.83)=>{
  const p=v.stage.find(x=>x.id===id&&x.dim===v.dimension);
  if(p)return [p.at[0],p.at[1]+(p.raise||0)+p.height*ratio,p.at[2]];
 };
-function poseInfo(d){
- const a=C.mobActor(d);if(!a)return;
+function poseInfo(d,p){
+ const a=C.navigationSubject(d,p);if(!a)return;
  const probe=C.poseRig({...a,yaw:0,pitch:0,roll:0,mirror:!!d.flip},true);
  probe.base=a.mob==='mob-ender-dragon'?C.dragonBase:probe.box[0][1];
  return probe;
@@ -38,7 +38,7 @@ C.lookMob=(d,v,p)=>{
  if(!d.gazeTarget||!Object.hasOwn(C.mobs,d.id)||!p)return d;
  const at=C.subjectPoint(v,d.gazeTarget);
  if(!at)return d;
- const probe=poseInfo(d),head=probe?.joints.head;
+ const probe=poseInfo(d,p),head=probe?.joints.head;
  if(!head)return d;
  const delta=minus(at,p.at);delta[1]-=p.raise||0;
  const local=basis(p,v).map((ax,i)=>dot(delta,ax)*32/p.height+(i===1?probe.base:0));
@@ -54,12 +54,12 @@ C.lookMob=(d,v,p)=>{
 // Map exact joint pivots into the editor viewport. No depth buffer
 // readback, picking plane, or persistent 2D position is involved.
 C.creaturePoints=(d,v,p)=>{
- const probe=poseInfo(C.lookMob(d,v,p));if(!probe)return {};
+ const probe=poseInfo(C.lookMob(d,v,p),p);if(!probe)return {};
  const axes=basis(p,v),o=minus(p.at,v.origin);
  o[1]+=p.raise||0;
  const points={};
  for(const [id,joint] of Object.entries(probe.joints)){
-  const u=joint.center.slice();u[1]-=probe.base;
+  const u=minus(joint.center,d.id==='mob-ender-dragon'?probe.root([0,probe.base,0]):[0,probe.base,0]);
   const pos=o.map((q,i)=>q+(axes[0][i]*u[0]+u[1]*axes[1][i]+u[2]*axes[2][i])*p.height/32);
   points[id]=C.projectPoint(v.cam,pos);
  }

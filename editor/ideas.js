@@ -17,6 +17,11 @@ function loadPack(){
  return previewLoad;
 }
 const byRef=new Map(items.map(d=>[d.ref,d])),shelf=new Map();
+// Project files can name a known reference, never a network location.
+C.ideaSource=id=>{
+ const v=byRef.get(id)?.video;
+ return typeof v==='string'&&/^[A-Za-z0-9_-]{11}$/.test(v)?'https://i.ytimg.com/vi/'+v+'/maxresdefault.jpg':'';
+};
 const files=new Map(),saved='athumbnail.idea.stars';
 C.linkedOriginal=id=>shelf.get(files.get(id))?files.get(id):null;
 let fav=new Set();
@@ -43,7 +48,7 @@ C.searchReferences=query=>{
  if(direct)return [direct];
  return ranked.filter(t=>words.every(word=>t.key.includes(word)));
 };
-function browse(ref){
+function browse(ref,forTrace=false){
  A.modal('封面参考库 · '+items.length.toLocaleString('zh-CN')+' 张',`<div id="ideas">
   <div class="idea-controls">${search('搜标题、作者、编号、配色或构图','','idea-q')}
    <select aria-label="频道" id="idea-author">${option(choices('author','所有频道'),'')}</select>
@@ -115,8 +120,14 @@ function browse(ref){
    ${editable?`<button id="idea-use" class="primary wide">${C.splitStudies.some(t=>t.id===id)?'套用分屏构图':'套用模板'} · ${esc(title||id)}</button>`:d.domain?`<div class="idea-colors" aria-label="参考配色">${d.colors.map(c=>`<button style="--chip:${c}" data-color="${c}" title="复制 ${c}" aria-label="复制 ${c}"></button>`).join('')}</div>
     ${A.openLooks?`<button id="idea-style" class="wide">${icon('type')}${C.studyById?.[id]?'编辑同款标题':C.titleMatches?.[id]?'查看相近排版':'参考配色做标题'} · ${esc(C.studyById?.[C.titleMatches?.[id]?.[0]]?.name||'字效')}</button>`:''}
     <small class="idea-hint">文字位置与色彩由软件估算，仅供参考。原图不会加入画布。</small>`:A.note('这张图仅供构图参考。')}
+   <button class="wide" id="idea-trace">${icon('layers')}${C.linkedOriginal(id)||online?'用作对照图':'用作对照图 · 优先本地，缺图时联网'}</button>
    ${d.names.length?`<button class="wide" id="idea-type">${icon('type')}查看同款像素字体</button>`:''}
    <a href="https://www.youtube.com/watch?v=${d.video}" rel="noopener noreferrer" class="external" target="_blank">打开 YouTube 原视频 ↗</a>`;
+  if(forTrace){
+   for(const b of detail.querySelectorAll('#idea-use,#idea-style,#idea-type'))b.remove();
+   const use=$('idea-trace');
+   use.classList.add('primary');detail.querySelector('.idea-head').after(use);
+  }
   load(detail.querySelector('[data-picture]')).catch(()=>info('本地图片读取失败'));
  }
  function more(){
@@ -156,6 +167,7 @@ function browse(ref){
    if(mode==='stars')refresh();else show(selection);
   }
   if(b.id==='idea-use'){A.close();A.useTemplate(selection)}
+  if(b.id==='idea-trace'){A.close();A.traceLayer.fromCatalog(selection)}
   if(b.id==='idea-type')A.vaultActions.vault('ref:'+selection);
  });
  $('idea-dir').onchange=e=>{

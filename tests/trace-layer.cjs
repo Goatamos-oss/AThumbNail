@@ -1,0 +1,104 @@
+'use strict';
+const path=require('node:path');
+require('./editor-page.cjs')(async({p,open,assert,shot})=>{
+ p.setDefaultTimeout(33000);await open('P001');
+ const sheet=()=>p.evaluate(()=>(A.space?.draft||A.s).trace);
+ const exported=()=>p.evaluate(()=>C.exportCanvas(A.s,A.background,368).toDataURL());
+ const original=await exported(),view=await p.evaluate(()=>[A.selection,A.step,A.s.ref]);
+ await p.click('#trace-tool');
+ const picker=p.waitForEvent('filechooser');await p.click('#trace-pick');
+ await (await picker).setFiles(path.resolve(__dirname,'../docs/guide/aim-guide.webp'));
+ await p.waitForFunction(()=>A.s.trace&&document.querySelector('#trace-image img')?.naturalWidth);
+ assert.equal((await sheet()).opacity,50);
+ assert.equal(await p.locator('#trace-mode option').count(),12);
+ await p.selectOption('#trace-mode','difference');await p.locator('#trace-opacity').press('End');
+ assert.equal((await sheet()).opacity,100);
+ assert.deepEqual(await p.evaluate(()=>[A.selection,A.step,A.s.ref]),view);
+ assert.deepEqual(await p.evaluate(()=>{
+  const el=A.$('trace-image'),style=getComputedStyle(el);
+  return [style.opacity,style.mixBlendMode,style.pointerEvents,el.parentElement===A.$('photo').parentElement];
+ }),['1','difference','none',true]);
+ assert.ok(original===await exported(),'An overlay entered the exported image');
+ await p.keyboard.press('Backslash');assert(await p.isHidden('#trace-image'));
+ const hidden=await sheet();
+ await p.keyboard.down('Backquote');assert(await p.isVisible('#trace-image'));
+ assert.equal(await p.locator('#trace-image').evaluate(el=>getComputedStyle(el).mixBlendMode),'normal');
+ await p.keyboard.up('Backquote');assert(await p.isHidden('#trace-image'));
+ assert.deepEqual(await sheet(),hidden);
+ await p.keyboard.press('Backslash');assert(await p.isVisible('#trace-image'));
+ await p.click('#trace-align');const box=await p.locator('#trace-target').boundingBox();
+ const x=box.x+box.width*.43,y=box.y+box.height*.37;
+ await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+34,y+15,{steps:4});await p.mouse.up();
+ const moved=await sheet();assert(Math.abs(moved.x-3400/box.width)<.2&&Math.abs(moved.y-1500/box.height)<.2);
+ await p.mouse.wheel(0,-100);await p.waitForFunction(()=>A.s.trace.scale>100);await p.waitForTimeout(270);
+ await p.keyboard.press('ArrowRight');await p.click('#trace-flip');
+ await p.selectOption('#trace-fit','cover');await p.click('#trace-align');
+ await p.click('#trace-split');
+ const split=await p.locator('#trace-seam').boundingBox();
+ await p.mouse.move(split.x+split.width/2,y);await p.mouse.down();await p.mouse.move(box.x+box.width*.32,y,{steps:3});await p.mouse.up();
+ const state=await sheet();assert(state.split&&state.flip&&state.fit==='cover'&&Math.abs(state.cut-32)<.3);
+ await p.hover('#trace-peek');await p.mouse.down();await p.mouse.move(52,42);
+ assert(await p.isHidden('#trace-seam'));assert.deepEqual(await sheet(),state);
+ await p.mouse.up();assert(await p.isVisible('#trace-seam'));assert.deepEqual(await sheet(),state);
+ await shot(p,'trace-split');await p.click('#trace-overlay');
+ await p.click('#trace-reset');assert.equal((await sheet()).scale,100);
+ await p.keyboard.press('Control+z');await p.waitForFunction(()=>A.s.trace.scale>100);
+ assert.equal((await sheet()).mode,'difference');
+ const check=await p.evaluate(async()=>{
+  const t=A.s.trace,s=C.serialise(A.s,true),next=await C.restore(s);C.validateScene(next);
+  const remap=t.file!==next.trace.file&&C.images.get(t.file).src===C.images.get(next.trace.file).src;
+  C.releaseDetached(next);
+  const recipe=C.workshop.template({...C.template('F001'),trace:t},'构图');
+  return [remap,!recipe.trace,!JSON.stringify(recipe).includes(t.file),
+   [{mode:'url(test)'},{file:'https://example.com/'},{cut:300},{proof:'P001'},{x:Infinity},{extra:true}].every(a=>!C.validTraceLayer({...t,...a}))];
+ });
+ assert.deepEqual(check,[true,true,true,true]);
+ await p.click('#trace-delete');assert.equal(await sheet(),undefined);
+ await p.keyboard.press('Control+z');await p.waitForFunction(()=>A.s.trace?.file);
+ // Simulate a pasted PNG entirely offline. Then select an indexed picture
+ // through the catalog, supplying its local lookup with the test image.
+ await p.evaluate(async()=>{
+  const dt=new DataTransfer(),c=C.canvas(640,360);
+  dt.items.add(new File([await new Promise(r=>c.toBlob(r))],'clipboard.png',{type:'image/png'}));
+  document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,cancelable:true}));
+ });
+ await p.waitForFunction(old=>A.s.trace?.file!==old,state.file);
+ await p.evaluate(()=>{A.localProof=async()=>new Promise(r=>C.canvas(640,360).toBlob(r))});
+ await p.click('#trace-library');
+ await p.waitForSelector('#idea-trace');assert(!(await p.locator('#idea-use').count()));
+ const ref=await p.getAttribute('#idea-detail [data-picture]','data-picture');
+ await p.click('#idea-trace');await p.waitForFunction(id=>A.s.trace?.proof===id,ref);
+ assert.deepEqual(await p.evaluate(()=>[A.selection,A.step,A.s.ref]),view);
+ await p.keyboard.press('Control+z');await p.waitForFunction(()=>A.s.trace?.file);
+ await p.keyboard.press('Control+z');await p.waitForFunction(id=>A.s.trace?.file===id,state.file);
+ await p.click('#trace-reset');await p.selectOption('#trace-mode','normal');await p.locator('#trace-opacity').press('Home');
+ await p.locator('#trace-opacity').press('PageUp');await p.keyboard.press('Escape');
+ await p.evaluate(()=>A.viewActions['scene-view']('orchard'));
+ const ready=()=>p.waitForFunction(()=>{window.f=A.space;return f?.frame&&!f.loading&&!f.frame.live&&f.seq===f.presented});
+ await ready();await p.setViewportSize({width:1280,height:760});
+ await p.click('#space-trace-tool');await p.click('#trace-align');
+ assert(await p.evaluate(()=>{
+  const a=A.$('trace-image').getBoundingClientRect(),b=A.$('worldview').getBoundingClientRect(),r=A.$('trace-panel').getBoundingClientRect();
+  return Math.abs(a.x-b.x)<2&&Math.abs(a.width-b.width)<2&&r.bottom<=innerHeight&&r.right<=innerWidth;
+ }));
+ await p.click('#trace-align');await p.selectOption('#trace-mode','screen');await shot(p,'trace-3d');
+ await p.click('#trace-flip');await p.keyboard.press('Control+z');
+ await p.waitForFunction(()=>!A.space.draft.trace.flip);assert.equal((await sheet()).mode,'screen');
+ await p.click('#trace-overlay');await p.keyboard.press('Escape');await ready();
+ await p.selectOption('#world-output','1280');await p.click('#accept-view');
+ await p.waitForFunction(()=>!A.space&&A.$('busy').hidden);
+ assert.equal((await sheet()).mode,'screen');assert(await p.isVisible('#trace-image'));
+ assert.equal((await sheet()).file,state.file);
+ // A portrait reference stays inside the output crop, including when offset.
+ const prior=await sheet();
+ await p.locator('[data-action=project-settings]:visible').first().click();
+ await p.click('[data-ratio="3:4"]');await p.fill('#frame-offset','73');
+ await p.locator('[data-action=frame-apply]:visible').first().click();
+ await p.waitForFunction(()=>A.s.platformRatio==='3:4');
+ const cropped=await p.locator('#trace-image').boundingBox(),master=await p.locator('#photo').boundingBox();
+ assert.ok(Math.abs(cropped.width-540*master.width/1280)<2);
+ assert.ok(Math.abs(cropped.x-(master.x+Math.round(740*.73)*master.width/1280))<2);
+ assert.ok(Math.abs(cropped.height-master.height)<2);
+ assert.deepEqual(await sheet(),prior);
+ console.log('Trace: image, opacity, blends, split, align, undo, clipboard, library, 3D / 2D, private export and workshop OK');
+});

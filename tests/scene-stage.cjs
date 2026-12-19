@@ -53,7 +53,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await press('space-world');await p.waitForSelector('#world-load-size');
  await p.keyboard.press('Escape');await ready();
  assert.equal(await p.evaluate(()=>JSON.stringify(f.stands)),before,'cancel ZIP replacement keeps the current draft');
- await p.click('[data-shelf="block"]');await p.locator('[data-add^="block/"]').first().click();
+ await p.click('[data-shelf="block"]');await p.click('#build-prop');await p.locator('[data-add^="block/"]').first().click();
  await p.waitForFunction(()=>f.draft.labels.length===2);
  await point(.18,.8);assert.equal(await p.evaluate(()=>f.stands.length),3);
  await p.click('[data-shelf="item"]');await p.click('[data-add="floating-crystal"]');

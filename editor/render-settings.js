@@ -59,6 +59,12 @@ A.mountRenderPanel=d=>{
  let target='preview';
  const selector=(label,name,choices,value)=>`<label><span>${label}</span><select data-render="${name}" aria-label="${label}">${option(choices,value)}</select></label>`;
  const toggle=(name,label,on,title)=>`<label class="render-toggle" title="${title}"><span>${label}</span><input type="checkbox" role="switch" aria-label="${label}" data-render="${name}" ${on?'checked':''}></label>`;
+ const acceleration=A.desktop?.acceleration;
+ function accelerate(value){
+  if(!acceleration||acceleration.active===value)return;
+  acceleration.set(value);
+  d.renderer.stop();d.renderer=C.makeSceneRenderer();
+ }
  function place(){
   if(panel.hidden)return;
   const r=trigger.getBoundingClientRect();
@@ -79,6 +85,8 @@ A.mountRenderPanel=d=>{
    ${selector('移动分辨率','moving',{auto:'自动',full:'100%',three:'75%',half:'50%',quarter:'25%'},moving.value)}
    ${selector('静止分辨率','still',{100:'100%',75:'75%',50:'50%'},p.still)}
    ${selector('渲染距离','distance',limits,p.distance)}
+   ${acceleration?toggle('acceleration','桌面加速',acceleration.active,'按本机内存和处理器调度。关闭后释放场景缓存。')+
+    (acceleration.plan?`<small>精绘最多 ${acceleration.plan.lanes} 线程 · ${acceleration.plan.cacheMiB?'更换角色时复用场景':'复用取景线程'}</small>`:''):''}
    ${p.distance&&p.depth?'<small>遇到远处的保留人物或常显对象，会延长距离以保留遮挡。</small>':''}
    ${toggle('keepPeople','保留全部人物',p.keepPeople,'保留远处的人物和人群，同时保留遮挡他们的地形。')}`:
    `${selector('渲染质量','quality',{high:'高质量',standard:'标准 · 快速'},opts.quality)}
@@ -119,7 +127,7 @@ A.mountRenderPanel=d=>{
   else if(rp==='objects'){hide();d.outliner?.open(true)}
   else if(mode)setPreview(mode);
   else if(rp==='reset'){
-   if(target==='preview')setPreview('balanced');
+   if(target==='preview'){accelerate(true);setPreview('balanced')}
    else{d.history.flush();d.outputProfile=output();$('world-output').value='1920';changed()}
   }
  };
@@ -128,7 +136,8 @@ A.mountRenderPanel=d=>{
   if(!k)return;
   if(target==='output')d.history.flush();
   const state=target==='preview'?d.previewProfile:d.outputProfile;
-  if(k==='moving')d.quality.moving(el.value);
+  if(k==='acceleration')accelerate(el.checked);
+  else if(k==='moving')d.quality.moving(el.value);
   else if(k==='resolution'){$('world-output').value=el.value;$('world-output').dispatchEvent(new Event('change'))}
   else if(Object.hasOwn(state,k))state[k]=el.type==='checkbox'?el.checked:typeof state[k]==='number'?Number(el.value):el.value;
   changed();

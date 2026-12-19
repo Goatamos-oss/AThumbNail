@@ -11,8 +11,13 @@ C.backdropDefaults=ref=>{
   F001:[33],P006:[74,99,95],W034:[54,99,88],S001:[39,99,94],
   W025:[37,98,92],F020:[59,95,87],J005:[21,98,81],W011:[27,97,89],F015:[49],T024:[24,97,90]
  })[ref]||[];
- return {zoom:100,dx:0,dy:0,brightness,blur:0,saturation,detail,night:0,skyColor:'#f8103a',skyX:640};
+ return {zoom:100,dx:0,dy:0,brightness,blur:0,saturation,detail,night:0,skyColor:'#f8103a',skyX:640,
+  toneMode:'mono',toneColor:'#249bd9',toneAmount:0};
 };
+// Keep the chosen background treatment through a reframe or a new plate.
+// No part of it is baked into the source PNG or the project skin.
+C.backdropTone=b=>b?.toneColor?{toneMode:b.toneMode,toneColor:b.toneColor,toneAmount:b.toneAmount}:{};
+C.backdropTones={ice:['冰蓝','#249bd9'],deep:['深蓝','#254396'],fire:['火红','#d6293e'],violet:['紫晶','#9247d7']};
 C.coverSetups={
  // 洞窟之门
  F001:{

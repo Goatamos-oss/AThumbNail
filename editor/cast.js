@@ -5,7 +5,7 @@
 'use strict';
 const C=window.CoverStudio;
 const keyOf=job=>C.actorKey(job.a,job.height,job.light);
-const lanes=()=>C.clamp(Math.floor((navigator.hardwareConcurrency||4)/2),1,4);
+const lanes=()=>C.app?.desktop?.acceleration?.plan?.castLanes||C.clamp(Math.floor((navigator.hardwareConcurrency||4)/2),1,4);
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 C.multiCast=s=>s.actors.filter(a=>a.visible).length>=6;
 let scene=null;
@@ -99,7 +99,7 @@ C.castThumbnail=job=>{
 C.workerExport=(state,width,part='cover')=>
  (part==='cover'||part==='people')&&C.multiCast(state)||
  part==='cover'&&width>=1920&&state.actors.some(a=>a.visible&&a.size*width>=520*1280);
-// Full-res export uses an ordered window of at most four jobs. Work can
+// Full-res export uses a bounded, ordered window of jobs. Work can
 // complete out of order, but a foreground actor never swaps with a rear one.
 C.exportAsync=async(state,bg,width,part='cover',report=()=>{},signal)=>{
  signal?.throwIfAborted();
@@ -107,7 +107,11 @@ C.exportAsync=async(state,bg,width,part='cover',report=()=>{},signal)=>{
  const canvas=C.canvas(width,Math.round(width*9/16)),people=part==='people';
  const jobs=C.coverJobs(state,width,people?'*':'');
  const remember=jobs.length<6;
- const limit=width>1920?(navigator.deviceMemory<=4?1:2):remember?2:4;
+ // A 4K close-up can have much larger intermediates than an army member.
+ // Extra Windows lanes are reserved for smaller, independent characters.
+ const small=jobs.every(j=>j.height<=1320);
+ const parallel=small?C.app?.desktop?.acceleration?.plan?.castLanes:0;
+ const limit=width>1920?(navigator.deviceMemory<=4?1:Math.max(2,parallel||0)):remember?2:parallel||4;
  const count=Math.min(lanes(),limit,Math.max(1,jobs.length)),pool=Array.from({length:count},()=>C.actorLane());
  const queued=new Map();
  const image=people?null:C.drawCoverLayers(canvas,state,bg,width,'',false,jobs,false);

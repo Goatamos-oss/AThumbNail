@@ -11,19 +11,21 @@ const mats={
  lamp:'#ffbf44',fire:'#fa6615',lava:'#fd5314',sun:'#fff5c9',light:'#ecfdff',gate:'#feffff',aqua:'#3deffc',magic:'#b657fa',rose:'#f62c5c',moss:'#486d35',cherry:'#e98aa8',glass:'#83cbd7',iron:'#b9bec6'
 };
 C.mats=mats;
-C.makeVolume=(width=224,depth=240,height=112)=>{
- if([width,depth,height].some(k=>!Number.isInteger(k)||k<1)||width*height*depth>30000000)throw Error('选定的区域过大');
- const ids=Object.create(null),palette=[[0,0,0,0]];
- const cells=new Uint16Array(width*height*depth);
- const material=key=>{
+C.volumeId=({ids,palette},key)=>{
   if(!key||key==='air')return 0;
   if(ids[key])return ids[key];
   const base=key.split('@')[0];
   const s=mats[base]||(/^#[\da-f]{6}$/i.test(key)?key:mats.stone);
-  const emit=({lamp:1,fire:1,lava:1,magma:3,'mc:magma_block':3,magic:1,light:1,sun:1,gate:2,aqua:1,rose:1})[base]||(/(?:lantern|_light|glowstone|lava|froglight|shroomlight|portal|fire)$/.test(base)?1:0);
+  const emit=({lamp:1,fire:1,lava:1,magma:3,'mc:magma_block':3,'mc:magma':3,magic:1,light:1,sun:1,gate:2,aqua:1,rose:1})[base]||(/(?:lantern|_light|glowstone|lava|froglight|shroomlight|portal|fire)$/.test(base)?1:0);
   if(palette.length>=65535)return ids.stone||1;
   ids[key]=palette.length;palette.push([...C.rgb(s),emit]);return ids[key];
- };
+};
+C.makeVolume=(width=224,depth=240,height=112)=>{
+ if([width,depth,height].some(k=>!Number.isInteger(k)||k<1)||width*height*depth>30000000)throw Error('选定的区域过大');
+ const ids=Object.create(null),palette=[[0,0,0,0]];
+ const cells=new Uint16Array(width*height*depth);
+ const data={width,height,depth,cells,palette,ids};
+ const material=key=>C.volumeId(data,key);
  for(const m in mats)material(m);
  const offset=(x,y,z)=>x+width*(z+y*depth);
  const inBox=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<width&&y<height&&z<depth;
@@ -39,7 +41,6 @@ C.makeVolume=(width=224,depth=240,height=112)=>{
   if(x>=x1||z>=z1||y>=y1)return;
   for(let j=y;j<y1;j++)for(let k=z;k<z1;k++)cells.fill(id,offset(x,j,k),offset(x1,j,k));
  };
- const data={width,height,depth,cells,palette,ids};
  return {data,material,offset,get,put,box};
 };
 const makeSky=C.createSky,makeCloudTile=C.cloudTile,makeField=C.sunField,makeWater=C.createWater;
@@ -503,9 +504,10 @@ C.rayImage=(V,cam,w=1280,lighting={})=>{
 // Each worker caches one world. Keep preview workers on machines that can
 // afford them, but cap duplicates for large saves and high-resolution packs.
 // Tiny angle thumbnails stay on a single worker.
-C.rayBudget=(world,cores=navigator.hardwareConcurrency||2,memory=navigator.deviceMemory||4)=>{
+C.rayBudget=(world,cores=navigator.hardwareConcurrency||2,memory=navigator.deviceMemory||4,plan=null)=>{
  let slots=cores>=10?4:cores>=6?3:cores>=4?2:1;
- if(memory<=2||slots===1)return 1;
+ if(plan?.worldMiB)slots=plan.lanes;
+ if((memory<=2&&!plan?.worldMiB)||slots===1)return 1;
  // Only count a shared typed-array buffer once per clone. Account for
  // sunlight, lookup grids and typical worker overhead before the first ray.
  const seen=new Set();
@@ -521,9 +523,58 @@ C.rayBudget=(world,cores=navigator.hardwareConcurrency||2,memory=navigator.devic
   }
  };
  visit(world);
- const budget=(memory>=8?136:72)*1024*1024;
+ // Charge full copies even when the worker can share the read-only grids.
+ // This bounds the fallback on WebView runtimes without shared buffers.
+ const budget=(plan?.worldMiB||(memory>=8?136:72))*1024*1024;
  return Math.max(1,Math.min(slots,Math.floor(budget/bytes)));
 };
+// Only input grids can be shared. Sun maps, shadow fields and the original
+// editable array stay private, even when a building stroke changes the world.
+function sharedGrids(world){
+ const copy={...world};
+ try{
+  for(const key of ['cells','skyLight','estimatedSky','blockLight','canopy','shadeCanopy']){
+   const src=world[key];
+   if(!ArrayBuffer.isView(src)||src.byteLength<65536)continue;
+   const dest=new src.constructor(new SharedArrayBuffer(src.byteLength));
+   dest.set(src);copy[key]=dest;
+  }
+  return copy;
+ }catch{return world}
+}
+// The cache is per open scene. Keep the terrain alone, never a flattened
+// actor or overlay. Both the returned pixels and mutable depth are isolated
+// from subsequent PNG quantization, masking and image registration.
+function terrainCache(limit){
+ const frames=new Map();
+ let used=0;
+ function clone(pic){
+  const c=C.canvas(pic.width,pic.height);
+  c.getContext('2d').drawImage(pic,0,0);
+  if(pic.depth)c.depth=pic.depth.slice();
+  return c;
+ }
+ return {
+  clear(){frames.clear();used=0},
+  read(job){
+   if(job.stream||job.lighting.quick)return null;
+   const bytes=job.w*Math.round(job.w*9/16)*(job.lighting.captureDepth?8:4);
+   if(bytes>limit)return null;
+   const key=JSON.stringify([job.w,job.cam,{...job.lighting,quick:false}]);
+   const item=frames.get(key);
+   if(!item){job.keep={key,bytes};return null}
+   frames.delete(key);frames.set(key,item);
+   return clone(item.pic);
+  },
+  store({key,bytes},pic){
+   while(frames.size&&(used+bytes>limit||frames.size>=5)){
+    const first=frames.keys().next().value;
+    used-=frames.get(first).bytes;frames.delete(first);
+   }
+   frames.set(key,{pic:clone(pic),bytes});used+=bytes;
+  }
+ };
+}
 // Serialized workers have no imports, network or filesystem access, including under file://.
 function rayThread(ray){
  let world;
@@ -537,15 +588,19 @@ function rayThread(ray){
   }catch(e){self.postMessage({id:m.id,error:e.message})}
  };
 }
-C.makeRayWorker=(maximum=4)=>{
- let pool=[],seq=0,current=null,queued=null,last=null,lastPack=null,capacity=1;
+C.makeRayWorker=(maximum=4,plan=null)=>{
+ let pool=[],seq=0,current=null,queued=null,last=null,lastPack=null,lastCells=null,lastTex=null,snapshot=null,capacity=1;
+ const cache=plan?.cacheMiB?terrainCache(plan.cacheMiB*1048576):null;
  function discard(){
   for(const slot of pool)slot.worker.terminate();
-  pool=[];last=null;
+  pool=[];last=lastCells=lastTex=snapshot=null;cache?.clear();
  }
  function complete(r,canvas,error){
   if(current!==r)return;
   current=null;
+  if(r.keep&&canvas&&!queued&&!error&&last===r.world){
+   try{cache.store(r.keep,canvas)}catch{cache.clear()}
+  }
   if(error)r.reject(error);else r.resolve(queued&&!r.stream?null:canvas);
   if(queued){const next=queued;queued=null;run(next)}
  }
@@ -591,17 +646,24 @@ C.makeRayWorker=(maximum=4)=>{
   current=r;
   try{
    const {id,w,world,lighting,cam}=r,h=Math.round(w*9/16);
-   if(last!==world||lastPack!==world.packKey){
+   if(last!==world||lastPack!==world.packKey||lastCells!==world.cells||lastTex!==world.tex){
     for(const slot of pool)slot.loaded=false;
-    last=world;lastPack=world.packKey;
-    capacity=maximum===1?1:Math.max(1,Math.min(maximum,C.rayBudget(world)));
+    last=world;lastPack=world.packKey;lastCells=world.cells;lastTex=world.tex;
+    snapshot=null;cache?.clear();
+    capacity=maximum===1?1:Math.max(1,Math.min(maximum,C.rayBudget(world,undefined,undefined,plan)));
     while(pool.length>capacity)pool.pop().worker.terminate();
+   }
+   if(cache){
+    const saved=cache.read(r);
+    if(saved){complete(r,saved);return}
    }
    // A low-resolution navigation frame can still use the workers
    // warmed up by the full view. Never start extra workers for a tile.
-   const warmed=w>=128?pool.length:0;
-   const count=r.pending=Math.min(capacity,Math.max(warmed,w<360?1:w<550?2:4));
+   const warmed=w>=128?Math.min(pool.length,4):0;
+   const wide=plan&&w>=1920&&!lighting.quick;
+   const count=r.pending=Math.min(capacity,Math.max(warmed,w<360?1:w<550?2:wide?capacity:4));
    if(pool.length<count)spawn(count);
+   if(!snapshot&&plan?.share&&count>=2)snapshot=sharedGrids(world);
    // Align boundaries with the light-shaft sample grid. The preceding
    // stripe needs a single extra depth column for bilinear interpolation.
    const step=lighting.shafts>0?Math.max(lighting.quick?5:3,Math.ceil(w/410)):1;
@@ -610,7 +672,7 @@ C.makeRayWorker=(maximum=4)=>{
    for(let i=0;i<count;i++){
     const slot=pool[i],left=offset(i),cols=offset(i+1)-left;
     const span=cols+Number(step>1&&i<count-1);
-    slot.worker.postMessage({id,w,h,left,cols,span,world:slot.loaded?null:world,lighting,cam});
+    slot.worker.postMessage({id,w,h,left,cols,span,world:slot.loaded?null:snapshot||world,lighting,cam});
     slot.loaded=true;
    }
   }catch{fallback(r)}
@@ -621,6 +683,10 @@ C.makeRayWorker=(maximum=4)=>{
  }),get workers(){return pool.length},stop(){
   discard();current?.resolve(null);queued?.resolve(null);current=queued=null;
  }};
+};
+C.makeSceneRenderer=()=>{
+ const plan=C.app?.desktop?.acceleration?.plan;
+ return plan?C.makeRayWorker(plan.lanes,plan):C.makeRayWorker();
 };
 C.orbitCamera=({at,angle=0,elevation=16,distance=72,side=0,f=790,shiftY=340,extend=true,bank=0})=>{
  const a=angle*Math.PI/180,b=elevation*Math.PI/180;
