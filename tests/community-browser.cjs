@@ -160,10 +160,23 @@ async function run(){
   await route(anonymous,'post/'+id,'.signcard');assert.match(await anonymous.innerText('h1'),/找不到/);
   await maker.click('.manage a[href^="#edit/"]');await maker.fill('[name=tags]','冬天，雪');
   await check(maker);await click(maker,'提交审核');await maker.getByText('审核中',{exact:true}).waitFor();
-  const mod=await visit(1,'review');await mod.locator('article').first().waitFor();
+  const mod=await visit(1,'me');
+  await mod.locator('.profile .op-badge').waitFor();
+  assert.match(await mod.innerText('.op-badge'),/OP\s*管理员/);
+  await shot(mod,'op-profile');
+  await mod.click('.personal .moderation');await mod.locator('article').first().waitFor();
+  assert.equal(await mod.innerText('.queue-total'),'1');
+  await shot(mod,'op-moderation');
   await route(mod,'post/'+id,'.manage');await shot(mod,'club-approval');
   await click(mod,'通过并精选');await click(mod.locator('#ask'),'通过并精选');
   await mod.waitForURL(app+'#review');await mod.locator('.empty').waitFor();
+  await mod.click('.queues a[href="#picks"]');await mod.locator('article').first().waitFor();
+  assert.equal(await mod.locator('article').count(),1);
+  await mod.setViewportSize({width:320,height:760});await shot(mod,'op-picks-mobile');
+  assert(await mod.locator('#account .avatar').isVisible());
+  await mod.click('.queues a[href="#published"]');await mod.locator('article').first().waitFor();
+  assert.equal(await mod.locator('article').count(),1);
+  await mod.setViewportSize({width:1440,height:920});
   await anonymous.reload();await anonymous.locator('.viewer').waitFor();await shot(anonymous,'club-post');
   const download=anonymous.waitForEvent('download');await anonymous.click('.attachments [download$=".athumb"]');
   const result=JSON.parse(fs.readFileSync(await (await download).path(),'utf8'));
@@ -171,6 +184,12 @@ async function run(){
   const fromPost=await openAttachment(anonymous);await fromPost.locator('#paste-use:enabled').waitFor();
   assert.equal(await fromPost.inputValue('#work-raw'),packData.code);await fromPost.close();
   const fan=await visit(2,'post/'+id);
+  await route(fan,'me','.personal');
+  assert.equal(await fan.locator('.moderation,.op-badge').count(),0);
+  for(const key of ['review','reports','picks','published']){
+   await route(fan,key,'.signcard');assert.match(await fan.innerText('.signcard'),/没有此权限/);
+  }
+  await route(fan,'post/'+id,'.viewer');
   await click(fan,'点赞 0');await fan.getByRole('button',{name:'已赞 1'}).waitFor();
   await click(fan,'收藏');await fan.getByRole('button',{name:'已收藏'}).waitFor();
   await route(fan,'saved','.work-grid');assert.equal(await fan.locator('article').count(),1);

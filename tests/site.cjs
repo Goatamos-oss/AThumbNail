@@ -372,6 +372,40 @@ async function checkWinter(browser,url){
   console.log('Winter artwork, snow controls, reduced motion, scroll pause and mobile preview verified');
  }finally{await phone.close()}
 }
+async function checkEntrance(browser,url){
+ const page=await browser.newPage({viewport:{width:1542,height:780},reducedMotion:'no-preference'});
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.addInitScript(()=>{
+   window.effects=[];
+   const animate=Element.prototype.animate;
+   Element.prototype.animate=function(frames,options){
+    if(options?.id==='ath-arrive')window.effects.push([this.id||this.className,options.delay]);
+    return animate.apply(this,arguments);
+   };
+  });
+  await page.goto(url.href);
+  assert.equal(await page.evaluate(()=>effects.length),0);
+  await page.click('#site-language [data-language=zh-CN]');
+  await page.waitForFunction(()=>effects.some(([key])=>key==='headline'),null,{timeout:4000});
+  const first=await page.evaluate(()=>effects);
+  assert.ok(first.find(([key])=>key==='hero-actions')[1]>first.find(([key])=>key==='headline')[1]);
+  const go=selector=>page.evaluate(key=>document.querySelector(key).scrollIntoView({behavior:'instant',block:'start'}),selector);
+  await go('#faq');
+  await page.waitForFunction(()=>effects.some(([key])=>key==='faq'),null,{timeout:4000});
+  await go('main');await go('#faq');
+  assert.equal(await page.evaluate(()=>effects.filter(([key])=>key==='faq').length),1);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>!document.getAnimations().some(a=>a.id==='ath-arrive'));
+  await page.goto(url.href+'?a11y=1');
+  assert.equal(await page.evaluate(()=>effects.length),0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(url.href+'?a11y=2#download');
+  assert.equal(await page.evaluate(()=>effects.length),0);
+  assert.ok(await page.locator('#download').evaluate(e=>e.getBoundingClientRect().top<innerHeight));
+  console.log('Intro stagger, scroll once, language, reduced motion and direct download passed');
+ }finally{await page.close()}
+}
 async function main(){
  const url=await start();
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
@@ -448,6 +482,7 @@ async function main(){
   await checkRealms(b,url);
   await checkDuels(b,url);
   await checkWinter(b,url);
+  await checkEntrance(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
    for(const route of ['/game/','/elasticity/','/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);

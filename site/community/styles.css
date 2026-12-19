@@ -91,6 +91,18 @@ select{padding-right:8px}
 .profile>.avatar{width:94px;height:94px;font-size:40px}
 .profile .intro{min-width:0}
 .name svg{width:26px;height:26px;color:var(--teal)}
+.op-badge,.author-op,.moderation,.queue-total{display:inline-flex;align-items:center;justify-content:center}
+.op-badge{gap:5px;flex:none;white-space:nowrap;border-radius:7px;padding:5px 9px;background:#ffebae;color:#61400a;font-size:13px;font-weight:650;line-height:1.25}
+.op-badge span,.author-op{font:800 13px/1 var(--mono);letter-spacing:.035em}
+.op-badge svg{width:17px;height:17px;color:inherit}
+.tabs a.moderation{gap:7px;margin-left:auto}
+.moderation:not([aria-current]){background:#ffefc1;color:#65430a}
+.queue-total{min-width:20px;padding:2px 5px;margin-left:7px;border-radius:5px;font-variant-numeric:tabular-nums;font-size:12px;background:#ffffff2b}
+@media(max-width:720px){
+ .tabs a.moderation{margin-left:0}
+ .search-row .queues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .op-badge{font-size:12px;padding:4px 7px;gap:4px}
+}
 .name h1{font-size:clamp(26px,2.8vw,42px)}
 .name+.subtle:hover{text-decoration:underline}
 .profile .buttons{margin-left:auto;flex:none}
@@ -214,7 +226,7 @@ details[open] summary:after{content:"−"}
  .compact-heading .text-link{font-size:13px}
 }
 @media(max-width:414px){
- .bar-actions .sign-in span{display:none}
+ .bar-actions .sign-in span:not(.avatar){display:none}
  .bar-actions .sign-in{width:36px;padding:0}
  #post-new span{font-size:12px}
  .bar-actions #post-new{padding:0 7px}

@@ -66,7 +66,8 @@
  function author(u){
   const a=link(null,route+'creator/'+u.id,'by-author');
   a.append(avatar(u),el('span',null,u.name));
-  if(u.official){a.append(icon('check'));a.title=tr('项目作者','Project author')}
+  if(u.official===true&&u.id!=='studio'){a.title=tr('OP 管理员','OP Admin');a.append(el('b','author-op','OP'))}
+  else if(u.id==='studio'){a.append(icon('check'));a.title=tr('官方示例','Sample project')}
   else a.title='@'+u.login;
   return a;
  }

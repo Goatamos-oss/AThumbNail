@@ -82,6 +82,7 @@ h2:lang(en){font-family:var(--display);font-weight:625;letter-spacing:-.035em}
 .avatar img{width:100%;height:100%}
 .avatar.official{background:none}
 .by-author>svg{width:15px;height:15px;color:var(--teal);margin-left:-3px}
+.by-author .author-op{font:800 11px/1 var(--mono);letter-spacing:.04em;background:#ffebae;color:#61400a;padding:4px 5px;border-radius:4px;flex:none}
 .work-caption small{display:flex;gap:5px;align-items:center;font-size:13px}
 dialog{border:none;padding:0;margin:auto;max-width:94vw;max-height:91dvh;overscroll-behavior:contain;background:var(--panel);color:var(--ink);box-shadow:0 20px 80px #00151663;border-radius:16px}
 dialog::backdrop{background:#020f20ab;backdrop-filter:blur(6px)}

@@ -13,15 +13,18 @@
   featured:t('精选作品','Featured'),latest:t('最新发布','Latest'),popular:t('热门作品','Popular'),
   workshop:t('创意工坊','Workshop'),projects:t('共享工程','Projects'),
   mine:t('我的稿件','My posts'),saved:t('我的收藏','Saved'),following:t('我的关注','Following'),
-  review:t('待审核','Review queue'),reports:t('举报管理','Reports'),creator:t('创作者','Creator')
+  review:t('待审核','Review queue'),reports:t('举报管理','Reports'),creator:t('创作者','Creator'),
+  picks:t('精选管理','Featured'),published:t('已发布','Published')
  });
  const stages=()=>({draft:t('草稿','Draft'),pending:t('审核中','In review'),published:t('已发布','Published'),returned:t('已退回','Returned')});
  const versioned=(p,action,data={})=>write('posts/'+p.id+'/action',{version:p.version,action,...data});
  const write=(path,data)=>read(path,data,session.csrf);
  const isEN=()=>document.documentElement.lang==='en';
  const when=seconds=>new Date(seconds*1000).toLocaleDateString(isEN()?'en':'zh-CN',{year:'numeric',month:'short',day:'numeric'});
- const privateRoute=route=>['me','mine','saved','following','submit','edit','settings','review','reports','report'].includes(route);
- const owner=()=>Boolean(session.user?.official);
+ const queues=['review','reports','picks','published'];
+ const privateRoute=route=>['me','mine','saved','following','submit','edit','settings','report',...queues].includes(route);
+ const owner=()=>session.user?.official===true;
+ const opBadge=()=>row('op-badge',icon('badge'),el('span','','OP'),t('管理员','Admin'));
  function message(e){
   const values={
    auth:['登录状态已过期，请重新登录。','Please sign in again.'],blocked:['此账号暂时不能投稿或互动。','This account is restricted.'],
@@ -114,6 +117,7 @@
   const account=$('account'),user=session.user;
   account.href=user?'#me':'#login';account.replaceChildren(user?avatar(user):icon('users'),el('span','',user?user.name:t('登录','Sign in')));
   account.title=user?t('我的主页','My page'):t('登录','Sign in');
+  account.setAttribute('aria-label',user?user.name+' · '+account.title:account.title);
   $('lang').lastElementChild.textContent=isEN()?'中文':'EN';
   $('lang').setAttribute('aria-label',t('Switch to English','切换到中文'));
   $('footer').replaceChildren(tagLink(t('返回官网','AThumbNail home'),'../','text-link','back'),
@@ -192,8 +196,13 @@
  function personalNav(active){
   const routes=['me','mine','saved','following','settings'];
   const table={...names(),me:t('个人主页','Profile'),settings:t('编辑资料','Settings')};
-  if(owner())routes.push('review','reports');
-  return tabbar(routes.map(k=>[k,table[k]]),active,'tabs personal');
+  const nav=tabbar(routes.map(k=>[k,table[k]]),active,'tabs personal');
+  if(owner()){
+   const admin=tagLink(t('管理中心','Moderation'),'#review','moderation','badge');
+   if(queues.includes(active))admin.setAttribute('aria-current','page');
+   nav.append(admin);
+  }
+  return nav;
  }
  function pagination(path,query,current,total,size){
   const pages=Math.ceil(total/size),both=row('pages');
@@ -206,12 +215,13 @@
  async function gallery(ctx,mode,creator){
   const feed=creator?'creator':mode,query=ctx.query,path=ctx.path;
   const size=18,page=Math.max(1,Math.min(9999,parseInt(query.page,10)||1));
-  const mine=['mine','review','reports','following','saved'].includes(feed),title=names()[feed];
+  const moderating=queues.includes(feed),mine=moderating||['mine','following','saved'].includes(feed),title=names()[feed];
   const explore=['featured','latest','popular'].includes(feed);
   const container=el('section','explore'),loading=el('p','loading',t('正在加载…','Loading…'));
   if(!creator){
    if(mine)container.append(personalNav(feed));
-   const top=row(mine?'compact-heading':'collection-heading',heading(title));
+   const top=row(mine?'compact-heading':'collection-heading',heading(moderating?t('管理中心','Moderation'):title));
+   if(moderating)top.append(opBadge());
    if(!mine)top.append(feed==='workshop'?editor(t('在编辑器中制作','Create in editor')):tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
    container.append(top);
   }
@@ -241,7 +251,9 @@
    const tabs=['featured','latest','popular'];
    choices.append(tabbar(tabs.map(k=>[k,names()[k]]),feed));
   }
-  search.append(more,searchLabel,submit);choices.append(search);container.append(choices);
+  if(moderating)choices.append(tabbar(queues.map(k=>[k,names()[k]]),feed,'tabs queues'));
+  search.append(more,searchLabel,submit);choices.append(search);
+  if(creator?.posts!==0||query.q||query.kind)container.append(choices);
   if(feed==='workshop'){
    const chips=row('types');
    for(const k of ['',...types]){
@@ -257,7 +269,7 @@
   let result={items:[],total:0},offline=false;
   const seed=page===1&&(!creator||local)?filterExamples(feed,query):[];
   if(!local){
-   const opts={feed:creator?'latest':feed,page,size};
+   const opts={feed:creator||feed==='published'?'latest':feed==='picks'?'featured':feed,page,size};
    if(creator)opts.creator=creator.id;
    if(query.q)opts.q=query.q;
    if(filter.value)opts.kind=filter.value;
@@ -270,6 +282,10 @@
   }
   if(!ctx.active())return;
   loading.remove();
+  if(moderating){
+   const count=el('span','queue-total',result.total);
+   choices.querySelector('.queues [aria-current]').append(count);
+  }
   if(offline)container.append(el('p','warn',message({code:'offline'})));
   const filled=seed.length&&result.items.length>0;
   if(result.items.length)container.append(row('work-grid',...result.items.map(tile)));
@@ -278,8 +294,9 @@
   if(!seed.length&&!result.items.length){
    const empty=query.q||filter.value||state.value;
    const cta=empty?tagLink(t('清除筛选','Clear filters'),'#'+path):
-    feed==='mine'?tagLink(t('投稿','Submit'),'#submit','btn','plus'):
-    creator||['reports','review'].includes(feed)?null:tagLink(t('浏览工坊','Visit workshop'),'#workshop');
+    feed==='mine'||(creator&&creator.id===session.user?.id)?tagLink(t('投稿','Submit'),'#submit','btn','plus'):
+    feed==='picks'?tagLink(t('从已发布作品中挑选','Choose from published work'),'#published'):
+    creator||moderating?null:tagLink(t('浏览工坊','Visit workshop'),'#workshop');
    container.append(row('empty',el('h2','',empty?t('没有匹配的作品','No results'):feed==='reports'?t('暂无待处理举报','No open reports'):feed==='review'?t('暂无待审稿件','No posts awaiting review'):t('这里还没有作品','No posts yet')),cta));
   }
   if(!local)container.append(pagination(path,query,page,result.total,size));
@@ -293,7 +310,7 @@
   const mine=info.id===session.user?.id;
   const handle=link('@'+info.login,'https://github.com/'+encodeURIComponent(info.login),'subtle');
   handle.target='_blank';handle.rel='noopener noreferrer';
-  const who=row('intro',row('name',heading(info.name),info.official?icon('badge'):null),handle);
+  const who=row('intro',row('name',heading(info.name),studioPage?icon('badge'):info.official===true?opBadge():null),handle);
   if(info.bio)who.append(el('p','bio',info.bio));
   const stats=row('stats');
   for(const [count,label] of [[info.posts,t('作品','Posts')],[info.projects,t('工程','Projects')],[info.featured,t('精选','Featured')],[info.followers,t('关注者','Followers')]]){
@@ -700,7 +717,7 @@
    if(route==='login')return session.user?goto('me',true):login();
    if(route==='rules')return rules();
    if(privateRoute(route)&&!session.user)return login(path);
-   if(['review','reports'].includes(route)&&!owner())throw problem('forbidden');
+   if(queues.includes(route)&&!owner())throw problem('forbidden');
    if(route==='me'||route==='creator'&&id)return await profilePage(ctx,route==='me'?null:id);
    if(route==='settings')return settings(ctx);
    if(route==='post'||route==='report')return await detail(ctx,id,route==='report');

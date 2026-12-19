@@ -1,4 +1,45 @@
-/* The holiday scene is rendered once by tools/winter-set.py. Only snow moves. */
+/* Content is visible by default, including with disabled JS, restored scroll or a deep link. */
+(()=>{
+ 'use strict';
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ if(!Element.prototype.animate||reduce.matches||location.hash||performance.getEntriesByType('navigation')[0]?.type==='back_forward')return;
+ const enter=()=>{
+  if(scrollY>8||location.hash||reduce.matches)return;
+  const playing=new Set();
+  let observer;
+  function appear(node,delay=0,intro=false){
+   if(reduce.matches||document.hidden||node.matches(':focus-within')||node.getBoundingClientRect().bottom<0)return;
+   const animation=node.animate([{opacity:intro?0:.08,translate:intro?'0 16px':'0 19px'},{opacity:1,translate:'0 0'}],
+    {id:'ath-arrive',duration:intro?540:450,delay,easing:'cubic-bezier(.2,.73,.24,1)',fill:'backwards'});
+   playing.add(animation);
+   animation.onfinish=animation.oncancel=()=>playing.delete(animation);
+  }
+  const stop=()=>{observer?.disconnect();for(const a of playing)a.cancel();playing.clear()};
+  const copy=document.querySelectorAll('.hero-copy > *');
+  copy.forEach((node,i)=>appear(node,54*i,true));
+  if('IntersectionObserver' in window){
+   observer=new IntersectionObserver(entries=>{
+    let delay=0;
+    for(const e of entries){
+     if(!e.isIntersecting)continue;
+     observer.unobserve(e.target);
+     if(e.boundingClientRect.top<0||e.target.closest(':target'))continue;
+     appear(e.target,Math.min(120,delay));delay+=60;
+    }
+   },{rootMargin:'0px 0px -4% 0px'});
+   for(const n of document.querySelectorAll('#featured .section-title,#front-picks,.demo-intro,.showcase,#templates .section-title,#gallery,.walkthrough,.screens,.appshot,#updates .section-title,.news-columns,#faq,.download-row,footer .wrap')){
+    observer.observe(n);
+   }
+  }
+  reduce.addEventListener('change',stop,{once:true});
+  window.addEventListener('pagehide',stop,{once:true});
+  window.addEventListener('hashchange',stop,{once:true});
+  document.addEventListener('focusin',e=>{for(const a of playing)if(a.effect?.target?.contains(e.target))a.finish()});
+ };
+ const picker=document.querySelector('#site-language');
+ if(picker?.open)picker.addEventListener('close',enter,{once:true});else enter();
+})();
+/* The holiday scene is rendered once by tools/winter-set.py. */
 (()=>{
  'use strict';
  const root=document.querySelector('.cover'),switcher=document.getElementById('toggleSnow');
