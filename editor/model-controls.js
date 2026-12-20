@@ -71,7 +71,7 @@ function render(){
   (lib.hoplite?bar('model-folder',[['tools','Hoplite 道具'],['all','全部']],folder):'')+'</div><div id="local-model-grid"></div>':'';
  const auto=lib?.hoplite?'<label class="model-auto"><input id="model-auto" type="checkbox" '+(lib.auto?'checked':'')+'> 切换到匹配的模板时，自动套用本地模型</label>':'';
  A.modal('本地模型 · '+(side==='right'?'右手':'左手'),needs+info+
-  section(text,lib?imported():'')+tip+guide+btn('mod-library','导入模组模型 · JAR','box','','wide mod-open')+auto+options,
+  section(text,lib?imported():'')+tip+guide+btn('mod-library','导入模型 · BB / JAR','box','','wide mod-open')+auto+options,
   nativeButton()+fromFile()+'<span class="fill"></span>'+btn('hand','原版物品','box',side)+btn('close','完成'),lib?754:558);
  if(lib){
   results();

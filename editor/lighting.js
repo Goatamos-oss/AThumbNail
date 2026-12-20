@@ -41,7 +41,9 @@ function depthFace(q,proj,zbuf,w,h){
    if(s<0||s>=1||r<0||r>=1||q.triangle&&s+r>1.00001)continue;
    const depth=z+s*(z1-z)+r*(z2-z);
    if(depth<=zbuf[k])continue;
-   if(!q.base&&t.p[(Math.floor((v+(q.side?s:r)*b)*m)*t.width+Math.floor((u+s*a)*m))*4+3]<104)continue;
+   const map=q.triUV;
+   const U=map?map[0]+s*map[2]+r*map[4]:u+s*a,V=map?map[1]+s*map[3]+r*map[5]:v+(q.side?s:r)*b;
+   if(!q.base&&t.p[(Math.floor(V*m)*t.width+Math.floor(U*m))*4+3]<104)continue;
    zbuf[k]=depth;
   }
  }
@@ -312,7 +314,9 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    // the shared pixels when the first depth rounds down.
    const z=Math.fround(z0+s*axz+t*bxz);
    if(z<=zBuf[k]&&!q.mote)continue;
-   const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(q.side?s:t,.000001,.999999);
+   const map=q.triUV;
+   const U=map?map[0]+s*map[2]+t*map[4]:tu+tw*clamp(s,.000001,.999999);
+   const V=map?map[1]+s*map[3]+t*map[5]:tv+th*clamp(q.side?s:t,.000001,.999999);
    const u=Math.floor(U*m),v=Math.floor(V*m);
    if(u<0||u>=src.width||v<0||v>=src.height)continue;
    const idx=(v*src.width+u)*4,alpha=q.base?255:tex[idx+3];

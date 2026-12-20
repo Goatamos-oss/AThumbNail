@@ -1103,6 +1103,7 @@ C.setupStaging=(d,restore,opts)=>{
      maker(L('表面反光 (%)','Reflection (%)'),'stand-ui-sheen',0,100,o?.sheen||0)+
      '<label class="line">'+L('玻璃颜色','Glass colour')+'<input type="color" data-setting="planeTint" value="'+(o?.tint||'#9cdfff')+'"></label>'):'');
   }
+  if(a.id==='atlas-model'&&a.cuboids?.bb)return locked(id)?'':A.btn('bb-materials','编辑模型贴图','paint','','wide');
   if(C.isParticle(a))return A.particlePanel(a,d);
   if(C.isStageBlock(a)){
    return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('点地面或方块表面放置相邻方块。用「复制放置」继续搭建。站在方块上的角色会一起移动。');

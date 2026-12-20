@@ -6,9 +6,13 @@ let last=null;
 const pick=where=>A.pick('.jar',([file])=>A.openMod(file,where));
 function intro(where){
  if(last)return browse(last.pack,last.row,where==='head'?'head':last.side);
- A.modal('导入模组模型',A.note('选择 Minecraft Java 版 mods 文件夹里的 JAR。在本机读取模型和贴图，不启动游戏，也不执行模组。')+
-  btn('mod-file','选择模组 JAR','folder',where==='head'?'head':'','primary wide')+
-  A.note('支持常见 Java 物品、方块和 GeckoLib 方块骨骼的静态姿势。只用代码绘制的模型和自定义着色器暂不支持。'),btn('close','取消'),465);
+ const target=['head','left','right'].includes(where)?where:'';
+ A.modal('导入模型','<div class="bb-import">'+
+  btn('bb-file','Blockbench · .bbmodel','box',target,'primary wide')+
+  A.note('可同时选择外部贴图，或直接将工程和图片一起拖进编辑器。')+
+  btn('mod-file','选择模组 JAR','folder',target,'wide')+
+  A.note('支持 Java 版模组的物品、方块和 GeckoLib 骨骼模型。只读取本地资源。')+
+  '</div>',btn('close','取消')+btn('bb-example','试用显示器示例','screen',target),470);
 }
 A.openMod=async(file,where='label')=>{
  const task=new AbortController();
@@ -33,7 +37,7 @@ function browse(pack,start,where){
  const scene=A.space,actor=scene?scene.draft.actors.find(a=>a.id===scene.staging.id()):A.actor();
  const choices={label:'作为独立元素',...(actor?{right:'放到右手',left:'放到左手',head:'佩戴在头部'}:{})};
  const catalog=last={pack,row:start,side:Object.hasOwn(choices,where)?where:'label'};
- const controls=btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
+ const controls=btn('bb-file','Blockbench','box',where)+btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
   '<span class="fill"></span><select id="mod-use" aria-label="添加方式">'+A.option(choices,catalog.side)+'</select>'+
   '<button id="mod-add" class="primary" disabled>'+(scene?'添加到布景':'添加到封面')+'</button>';
  A.modal('模组模型 · '+pack.title,`<div id="mod-library">
@@ -115,11 +119,17 @@ function browse(pack,start,where){
  canvas.onlostpointercapture=()=>drag=null;
  add.onclick=async()=>{
   if(!asset||add.disabled)return;
-  const current=generation,side=catalog.side,{image,cuboids}=asset;
+  const current=generation;
+  await A.placeModelAsset({asset,add,side:catalog.side,actor,scene,root,yaw,pitch,name:row.name,valid:()=>generation===current});
+ };
+ results();select();list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+}
+A.placeModelAsset=async({asset,add,side,actor,scene,root,yaw,pitch,name,valid})=>{
+  const {image,cuboids}=asset;
   add.disabled=true;let file;
   try{
    file=await C.registerImage(image.toDataURL(),'item');
-   if(generation!==current||!root.isConnected){C.discardImage(file);return}
+   if(!valid()||!root.isConnected||scene!==A.space||scene?.loading){C.discardImage(file);return}
    if(side==='head'&&actor){
     if(scene!==A.space||actor!==A.currentPlayer()){C.discardImage(file);return}
     A.close();
@@ -128,12 +138,13 @@ function browse(pack,start,where){
     return;
    }
    const target=actor&&['left','right'].includes(side);
+   if(target&&(actor!==A.currentPlayer()&&scene||!(scene?.draft||A.s).actors.includes(actor))){C.discardImage(file);return}
    // A generated item without cuboids remains a two-sided flat sprite.
    // Use the same saved atlas schema to place it in a 3D workspace.
    const mesh=cuboids||scene&&!target&&spriteMesh(image);
    const layer=target?null:mesh?C.labelLayer('atlas-model',{file,cuboids:mesh,modelYaw:yaw,modelPitch:pitch}):
     {uid:C.uid(),id:'file',file,x:640,y:360,width:215,angle:0,color:'#ffffff',opacity:100,bind:'',visible:true,flip:false,behind:false};
-   if(layer)layer.name=cleanName(row.name);
+   if(layer)layer.name=name.slice(0,28);
    A.close();
    if(scene){
     if(scene!==A.space){C.discardImage(file);return}
@@ -152,8 +163,5 @@ function browse(pack,start,where){
    });
   }catch(e){if(file)C.discardImage(file);if(root.isConnected)add.disabled=false;A.warn(e)}
  };
- function cleanName(n){return n.slice(0,28)}
- results();select();list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
-}
 A.modActions={'mod-library':intro,'mod-file':pick,'mod-forget':()=>{last=null;A.close()}};
 })();

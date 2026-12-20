@@ -36,6 +36,28 @@ function atlasBuilder(previous){
   }
   const m=f.repeat?1:f.src.width/(f.atlas||64);
   const side=n=>C.clamp(Math.ceil(Math.abs(n)*m),1,96);
+  if(f.bb){
+   // Allocate the model's atlas once. Preserve its actual texel coordinates
+   // on every vertex, including freeform UVs and rotated monitor screens.
+   const {width:w,height:h,p:pixels}=f.src;
+   if(!sprites.has(f.src)){
+    if(x+w>stride){y+=line;line=x=0}
+    if(y+h>limit||w>stride)throw Error('Preview model budget');
+    const tile={x,y,w,h,pixels};
+    sheets.push(tile);sprites.set(f.src,tile);
+    x+=w;line=Math.max(line,h);
+   }
+   const tile=sprites.get(f.src),type=(f.luminous?3:0)+C.hurtMix(a,f)*.25;
+   const corner=(p,u,v)=>vertices.push(...p,...f.n,tile.x+u,tile.y+v,type);
+   const [u,v,s,t,r,b]=f.triUV||f.uv;
+   corner(f.p,u,v);
+   if(f.triUV){corner(f.p1,u+s,v+t);corner(f.p2,u+r,v+b)}
+   else{
+    corner(f.p1,u+s,v);corner(f.p2,u,v+t);
+    corner(f.p2,u,v+t);corner(f.p1,u+s,v);corner(f.p3,u+s,v+t);
+   }
+   return;
+  }
   if(f.panel){
    // Both faces share one rectangular atlas allocation. Retain the aspect
    // and enough texels to read a nine-column inventory while orbiting.

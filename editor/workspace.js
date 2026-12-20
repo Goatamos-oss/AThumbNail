@@ -219,7 +219,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <div id="build-switch" hidden><button id="build-enter" title="在场景里连续画方块 (B)">搭建</button><button id="build-break" title="破坏方块 · 搭建时按 Delete 切换">破坏</button><button id="build-prop" title="单独旋转、移动、缩放一个方块">独立方块</button></div>
    <div class="space-search">${icon('search')}<input type="search" id="space-search" placeholder="跨分类搜名称、拼音或 ID" aria-label="搜索 3D 素材"></div>
    <div id="space-shelf" class="scroll"></div>
-   <button data-action="mod-library" class="space-mod">${icon('box')} 导入模组模型 <small>JAR</small></button>
+   <button data-action="mod-library" class="space-mod">${icon('box')} 导入模型 <small>BB / JAR</small></button>
    <div id="space-current"></div>
   </aside>
   ${content}

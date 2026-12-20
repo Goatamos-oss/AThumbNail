@@ -187,7 +187,7 @@ function shelf(){
 }
 function resources(){
  const sections=[
-  ['素材与参考',[['vault','素材库','box'],['ideas','封面参考库','library'],['pack','材质包','paint'],['mod-library','导入模组模型','box']]],
+  ['素材与参考',[['vault','素材库','box'],['ideas','封面参考库','library'],['pack','材质包','paint'],['mod-library','导入模型','box']]],
   ['我的资源',[['variants','我的方案','layers'],['image-label','导入图片','image'],['pixel-open','像素画','pixel']]],
   ['社区',[['workshop','创意工坊','users'],['publish-artwork','发作品','upload'],['publish-template','分享可编辑模板','export']]]
  ];

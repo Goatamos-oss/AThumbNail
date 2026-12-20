@@ -165,7 +165,7 @@ async function compile(pack,id){
  }
  return buildElements(m,id,key=>resolved.get(key));
 }
-function buildElements(m,id,lookup){
+function buildElements(m,id,lookup,allowMesh=false){
  const parts=[];
  for(const e of m.elements){
   check(vec(e.from)&&vec(e.to)&&e.faces);
@@ -194,11 +194,11 @@ function buildElements(m,id,lookup){
    check(vec(uv,4,256)&&Number.isInteger(n)&&n>=0&&n<4);
    const src=lookup(face.texture),s=src.width/16,t=src.height/16;
    const coords=[uv[0]*s,uv[1]*t,(uv[2]-uv[0])*s,(uv[3]-uv[1])*t];
-   sides.push({points:[corners[n],corners[(n+1)%4],corners[(n+3)%4]],normal:norm[i],src,uv:coords});
+   sides.push({points:[corners[n],corners[(n+1)%4],corners[(n+3)%4]],normal:norm[i],src,uv:coords,lit:face.lit});
   }
   if(sides.length)parts.push({rot,origin:o,rescale:!!r.rescale,sides});
  }
- check(parts.length);
+ check(parts.length||allowMesh);
  const right=display(m.display.thirdperson_righthand),left=m.display.thirdperson_lefthand?display(m.display.thirdperson_lefthand):right;
  return {id,parts,right,left,gui:display(m.display.gui),head:headDisplay(m.display.head)};
 }
@@ -238,13 +238,30 @@ C.javaGeometry=model=>{
  return C.checkGeometry({blocks,right,left:d.thirdperson_lefthand?flattenDisplay(d.thirdperson_lefthand):right,...(head?{head:flattenDisplay(head)}:{})});
 };
 C.checkGeometry=data=>{
- check(Array.isArray(data?.blocks)&&data.blocks.length>0&&data.blocks.length<=192,'无效的模型体素数量');
- let count=0;
+ const bb=data?.bb===1,meta={};
+ const slot=i=>Number.isInteger(i)&&i>=0&&i<meta.surfaces.length;
+ if(bb){
+  check(Array.isArray(data.surfaces)&&data.surfaces.length>0&&data.surfaces.length<=32);
+  meta.bb=1;
+  if(data.front===180)meta.front=180;
+  meta.surfaces=data.surfaces.map(({name,rect,lit,repeat})=>{
+   check(typeof name==='string'&&name.length<=72&&vec(rect,4,1024)&&rect.every(v=>Number.isInteger(v)&&v>=0)&&typeof lit==='boolean');
+   check(rect[2]>0&&rect[3]>0&&rect[0]+rect[2]<=1024&&rect[1]+rect[3]<=1024);
+   if(repeat!=null)check(vec(repeat,2,8)&&repeat.every((x,i)=>Number.isInteger(x)&&x>0&&rect[2+i]%x===0));
+   return {name,rect,lit,...(repeat?{repeat}:{})};
+  });
+  check(Array.isArray(data.triangles)&&data.triangles.length<=4096);
+  for(const t of data.triangles)check(vec(t,16,32)&&slot(t[15])&&t.slice(9,15).every(x=>x>=0&&x<=16));
+  meta.triangles=data.triangles;
+ }
+ check(Array.isArray(data?.blocks)&&(bb||data.blocks.length>0)&&data.blocks.length<=(bb?1024:192),'无效的模型体素数量');
+ let count=bb?meta.triangles.length:0;
  for(const b of data.blocks){
   check(Array.isArray(b)&&b.length===11&&vec(b[0],3,32)&&vec(b[1],3,32)&&vec(b[2],3,360)&&vec(b[3],3,32)&&typeof b[4]==='boolean');
   for(const p of [b[0],b[1],b[3]])check(p.every(v=>v>=-16&&v<=32));
   for(const face of b.slice(5))if(face!==null){
-   check(Array.isArray(face)&&(face.length===1||face.length===5)&&vec(face.slice(0,-1),face.length-1,64)&&[0,90,180,270].includes(face.at(-1)));
+   if(bb)check(vec(face,6,270)&&face.slice(0,4).every(x=>x>=0&&x<=16)&&[0,90,180,270].includes(face[4])&&slot(face[5]));
+   else check(Array.isArray(face)&&(face.length===1||face.length===5)&&vec(face.slice(0,-1),face.length-1,64)&&[0,90,180,270].includes(face.at(-1)));
    count++;
   }
  }
@@ -256,22 +273,34 @@ C.checkGeometry=data=>{
   const t=data.head;
   check(Array.isArray(t)&&t.length===3&&vec(t[0],3,360)&&vec(t[1],3,80)&&vec(t[2],3,4));
  }
- return {blocks:data.blocks,right:data.right,left:data.left,...(data.head?{head:data.head}:{})};
+ return {blocks:data.blocks,right:data.right,left:data.left,...(data.head?{head:data.head}:{}),...meta};
 };
 C.atlasModel=(geometry,file)=>{
  const img=C.images.get(file);
- check(img&&img.width<=512&&img.height<=512,'模型需要 512 像素以内的单张图集。');
+ if(geometry?.bb===1)check(img&&img.width<=1024&&img.height<=1024,'模型贴图尺寸无效');
+ else check(img&&img.width<=512&&img.height<=512,'模型需要 512 像素以内的单张图集。');
  const hash=JSON.stringify(geometry),cached=meshCache.get(img);
  if(cached?.hash===hash)return cached.model;
- const {blocks,right,left,head}=C.checkGeometry(geometry),src=C.atlasPixels(img);
+ const {blocks,right,left,head,triangles,surfaces}=C.checkGeometry(geometry),src=C.atlasPixels(img);
+ for(const {rect:[x,y,w,h]} of surfaces||[])check(x+w<=img.width&&y+h<=img.height,'模型贴图尺寸无效');
  const hand=([rotation,translation,scale])=>({rotation,translation,scale});
  const m={display:{thirdperson_righthand:hand(right),thirdperson_lefthand:hand(left),head:head&&hand(head)},
   elements:blocks.map(([from,to,[x,y,z],origin,rescale,...uv])=>{
    const side={};
-   for(const [i,f] of uv.entries())if(f)side[faces[i]]={texture:'#atlas',rotation:f.at(-1),uv:f.length===5?f.slice(0,-1):undefined};
+   for(const [i,f] of uv.entries())if(f)side[faces[i]]={texture:'#atlas',rotation:f.length===1?f[0]:f[4],uv:f.length>=5?f.slice(0,4):undefined,lit:surfaces?.[f[5]]?.lit};
    return {from,to,rotation:{x,y,z,origin,rescale},faces:side};
   })};
- const model=buildElements(m,file,()=>src);
+ const model=buildElements(m,file,()=>src,triangles?.length);
+ if(surfaces){
+  model.bb=true;
+  model.mesh=triangles.map(t=>{
+   const a=t.slice(0,3),b=t.slice(3,6),c=t.slice(6,9);
+   const [x,y,z]=b.map((v,i)=>v-a[i]),[X,Y,Z]=c.map((v,i)=>v-a[i]);
+   const normal=[y*Z-z*Y,z*X-x*Z,x*Y-y*X];
+   const [u,v,U,V,P,Q]=t.slice(9,15).map((q,i)=>q*(i%2?src.height:src.width)/16);
+   return {a,b,c,normal,src,triUV:[u,v,U-u,V-v,P-u,Q-v],lit:surfaces[t[15]].lit};
+  });
+ }
  meshCache.set(img,{hash,model});return model;
 };
 C.atlasImage=(d,width,light=C.defaultLight)=>{
@@ -399,6 +428,7 @@ C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1})=>{
  C.emitElementFaces(model,mount,fn,addFace,style);
 };
 C.emitElementFaces=(model,mount,fn,addFace,style)=>{
+ const surface=lit=>model.bb?{...style,model:true,bb:true,repeat:true,luminous:lit?80:0}:{...style,model:true};
  for(const part of model.parts){
   const {rot,origin,rescale}=part,rotate=fn(...rot);
   const factor=rescale?Math.min(2,1/Math.max(.5,Math.cos(Math.hypot(...rot)*Math.PI/180))):1;
@@ -406,9 +436,12 @@ C.emitElementFaces=(model,mount,fn,addFace,style)=>{
    const v=rotate(p.map((x,i)=>x-origin[i]));
    return mount(v.map((x,i)=>x*(rot[i]?1:factor)+origin[i]));
   };
-  for(const {points,normal,src,uv} of part.sides){
-   addFace(transform,...points,src,uv,normal,{...style,model:true});
+  for(const {points,normal,src,uv,lit} of part.sides){
+   addFace(transform,...points,src,uv,normal,surface(lit));
   }
+ }
+ for(const {a,b,c,normal,src,triUV,lit} of model.mesh||[]){
+  addFace(mount,a,b,c,src,[0,0,src.width,src.height],normal,{...surface(lit),triangle:true,triUV,twoSided:true});
  }
 };
 C.modelPreview=async id=>{

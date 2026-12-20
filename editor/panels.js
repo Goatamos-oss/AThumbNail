@@ -346,14 +346,14 @@ A.library=()=>{
   if(desk){
    const modes=bar('element-mode',[['3d','3D','box'],['2d','2D','sticker'],['particle','粒子','sun']],A.elementMode);
    const vault=act('vault','maximize',particle?'大屏浏览粒子':'大屏浏览素材',particle?'particles':'sidebar');
-   const tools=particle?'':three?line(btn('space','3D 布景','box'),btn('mod-library','导入模型','box','','','导入模组模型 · JAR')):
+   const tools=particle?'':three?line(btn('space','3D 布景','box'),btn('mod-library','导入模型','box','','','导入模型 · BB / JAR')):
     line(btn('image-label','图片','plus'),btn('pixel-open','像素画','pixel'),btn('vault','游戏界面','screen','game-ui','','游戏界面 · 按钮与容器'));
    html='<div class="desk-items">'+line(modes,vault)+line(query,group(),particle?act('pack','paint','材质包'):'')+tools+'</div>';
   }else html=bar('element-mode',[['3d','3D 对象','box'],['2d','2D 元素','sticker'],['particle','粒子','sun']],A.elementMode)+
    (particle?btn('vault','大屏浏览粒子','maximize','particles','wide vault-open')+query+line(group(),btn('pack','材质包','paint')):
    btn('vault','大屏浏览素材','maximize','sidebar','wide vault-open')+query+
    line(group(),three?btn('space','3D 布景','box'):btn('image-label','图片','plus')+btn('pixel-open','像素画','pixel'))+
-   (three?btn('mod-library','导入模组模型 · JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide')));
+   (three?btn('mod-library','导入模型 · BB / JAR','box','','wide mod-open'):btn('vault','游戏界面 · 按钮与容器','screen','game-ui','wide')));
  }
  const filters=$('filter');
  filters.innerHTML=html;
@@ -481,6 +481,7 @@ function handControls(a,side,stage=null){
  const arm=side==='right'?'ra':'la';
  const active=d!=='none',name=d==='item/mace'&&inHand.amethyst3d?'紫晶重锤':inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
  const content=line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
+  (inHand.cuboids?.bb?btn('bb-materials','编辑模型贴图','paint',side,'wide'):'')+
   (a.viewHand?'':slide('手臂与手持 (%)','a.'+arm+'Scale',60,190)+
     line(btn('arm-push','推向镜头','camera',arm),btn('arm-home','肩部归位','undo',arm)))+
   (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
@@ -829,6 +830,7 @@ A.objectPanel=()=>{
   if(d.bracket)prop+=color('方括号','o.bracket');
   if(d.id==='resource-icon')prop+=toggle('立体模型','o.solid');
   if(d.solid&&C.isStageBlock(d))prop+=select('方块形状','o.blockCut',C.blockCuts,'full');
+  if(d.id==='atlas-model'&&d.cuboids?.bb)prop+=btn('bb-materials','编辑模型贴图','paint','','wide');
   if(d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
    prop+=slide('模型朝向 (°)','o.modelYaw',0,360)+slide('模型俯仰 (°)','o.modelPitch',-90,90)+slide('模型侧倾 (°)','o.modelRoll',-180,180);
   }

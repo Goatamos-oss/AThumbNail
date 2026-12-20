@@ -94,7 +94,7 @@ function shortcuts(d){
   if(d)A.focusSpaceTool('graphics');else A.openSpace('camera','','graphics');
  });
  add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','保存天气 光影方案 原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
- add('素材','导入模组模型','box','打开 JAR · 选择静态模型','mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
+ add('素材','导入模组模型','box','导入模型 · Blockbench / JAR','blockbench bbmodel .bbmodel bb 工程 模型导入 导入模型 mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose studio posestudio 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
@@ -301,7 +301,7 @@ function routes(scene){
  set('建筑蓝图','背景 / 3D 布景 / 建筑');
  set('背景库','背景 / 背景库');
  for(const k of ['新建工程','打开工程','保存工程','工程另存为'])set(k,(desk?more:'工程')+' / '+k,'#desk-more');
- for(const [k,v] of Object.entries({'浏览封面参考库':'封面参考库','完整素材库':'素材库','切换材质包':'材质包','创意工坊':'创意工坊','本机方案与对比':'我的方案','导入模组模型':'导入模组模型','分享可编辑模板':'分享可编辑模板'}))set(k,d&&k==='导入模组模型'?'3D 布景 / 导入模组模型':resources+' / '+v,desk?'[data-action=step][data-val=resources]':'#host');
+ for(const [k,v] of Object.entries({'浏览封面参考库':'封面参考库','完整素材库':'素材库','切换材质包':'材质包','创意工坊':'创意工坊','本机方案与对比':'我的方案','导入模组模型':'导入模型','分享可编辑模板':'分享可编辑模板'}))set(k,d&&k==='导入模组模型'?'3D 布景 / 导入模型':resources+' / '+v,desk?'[data-action=step][data-val=resources]':'#host');
  const cn={'画布底部':'Canvas footer','画布工具栏':'Canvas toolbar','更多画布工具':'More canvas tools','取景工具栏':'Scene toolbar','更多取景工具':'More scene tools','更多选项':'More options','顶部':'Top bar','画面下方':'Below preview','选中标题':'Select title','选中图片':'Select image','选中生物':'Select mob','属性栏':'Inspector','快捷键设置':'Keyboard shortcuts','手持物品':'Held items','灵敏度与键位':'Camera settings','绘制与表情':'Paint & expressions','原版动作定格':'Freeze animation','显示位置':'Location','分享可编辑模板':'Share template','官方示例':'Samples','悬浮界面':'Floating UI','GPU 加速':'GPU acceleration'};
  function place(o){
   const stage=d&&!o.flat;

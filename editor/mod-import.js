@@ -71,6 +71,7 @@ function angles(transform){
  const side=Math.asin(C.clamp(-x[2],-1,1)),stable=Math.abs(x[2])<.999999;
  return [stable?Math.atan2(y[2],z[2]):Math.atan2(-z[1],y[1]),side,stable?Math.atan2(x[1],x[0]):0].map(x=>round(x*180/Math.PI));
 }
+C.modelIO.angles=angles;
 function textureMatch(pack,row){
  const name=leaf(row.resource),part=row.resource.split('/')[0],key=row.ns+'/'+row.resource.replace(/\.geo$/,'');
  let top=null,score=-1;

@@ -367,7 +367,10 @@ function geometry(a){
     for(const v of points){min=Math.min(min,v[k]);max=Math.max(max,v[k])}
     return (min+max)*.5;
    };
-   sole=view([centre(0),y,centre(2)]);
+   // A Blockbench asset is already centred in its local space. Taking
+   // the centre of a rotated bounding box again would slide asymmetric
+   // shapes (e.g. a keyboard in front of a monitor) as the camera orbits.
+   sole=view(a.modelOnly&&a.hands?.right?.cuboids?.bb?[0,y,0]:[centre(0),y,centre(2)]);
   }
   // Size the receiver from the low part of the posed mesh. Large horns,
   // raised wings and outstretched arms should not inflate a foot shadow.

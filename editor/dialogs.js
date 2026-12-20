@@ -74,7 +74,7 @@ function itemPicker(key){
  const pov=key==='pov';
  if(!pov&&!activePlayer())return A.toast('先选中玩家。');
  pickerRole=key;
- const extra=pov?'':btn('import-item','导入 PNG','export',key)+(A.space?btn('mod-library','导入模组模型','box'):btn('local-models','本地模型','box',key));
+ const extra=pov?'':btn('import-item','导入 PNG','export',key)+(A.space?btn('mod-library','导入模型','box',key):btn('local-models','本地模型','box',key));
  A.modal(pov?'第一人称 · 手持物品':key==='right'?'右手持有':'左手持有',search('搜名称、拼音或英文 ID，例如 钻石','', 'item-q')+
   `<div id="item-choice"></div>`,btn('choose-item','空手','close','none')+extra+'<span class="fill"></span>'+btn('close','完成','','','primary'),733);
  updateItems();$('item-q').focus();
@@ -376,8 +376,11 @@ document.addEventListener('drop',e=>{
  dropZone.classList.remove('drop-target');
  if(!e.dataTransfer.types.includes('Files'))return;
  e.preventDefault();
- if(A.space||!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  const files=Array.from(e.dataTransfer.files),first=files[0];
+ if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&files.some(f=>/\.bbmodel$/i.test(f.name))){
+  A.openBlockbench(files).catch(A.warn);return;
+ }
+ if(A.space||!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  if(A.projectHome.visible&&(!A.projectHome.canImport()||files.length!==1||!/[.]athumb$/i.test(first?.name)))return;
  if(files.length===1&&/\.athumb$/i.test(first.name)){
   if(!$('modal').open)openFile(first).catch(A.warn);

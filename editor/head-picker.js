@@ -60,7 +60,7 @@ function picker(){
    '<b id="head-name"></b><small id="head-id"></small>'+
    '<label class="ctrl"><span>采用原版彩蛋</span><input type="checkbox" id="head-vanilla" '+(original?.vanilla===false?'':'checked')+'></label>'+
    '<div class="caption" id="head-note" role="status"></div></section></div>',
-  btn('head-png','导入 PNG','image')+btn('mod-library','导入模组','box','head')+
+  btn('head-png','导入 PNG','image')+btn('mod-library','导入模型','box','head')+
   '<span class="fill"></span>'+btn('close','取消')+'<button type="button" id="head-apply" class="primary" disabled>'+icon('check')+'佩戴</button>',910);
  const root=$('head-picker'),list=$('head-results'),input=$('head-query'),toggle=$('head-vanilla'),apply=$('head-apply');
  const angle=$('head-angle'),canvas=$('head-preview'),ctx=canvas.getContext('2d'),status=$('head-note');
