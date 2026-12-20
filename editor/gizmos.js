@@ -197,6 +197,11 @@ A.drawControls=(hover,hide=false)=>{
  if(A.maskGuides(d)){outline.hidden=true;d.finish();return}
  const active=selection();
  const selected=active&&(A.right==='look'||A.step!=='templates'||A.directPick);
+ if(selected&&A.planeGuides(d,active.box)){
+  outline.hidden=true;d.finish();
+  $('cursor-tip').textContent=C.i18n.english?'Drag corners to adjust perspective':'拖动四角调整透视';
+  return;
+ }
  if(selected){reframe(active.box,true);if(!A.positionLocked(A.selection)||A.right==='look')d.handles(active.box)}
  else reframe(!army&&A.right==='object'?A.frame.boxes.find(b=>b.uid===hover):null,false);
  let tip='拖动人物或元素';
@@ -270,6 +275,9 @@ A.startControl=(op,x,y,before,proxy=false)=>{
  if(op==='far'||op==='near')return {...base,initial:[proxy&&op==='near'?x-v.x:v.shift,proxy?y:op==='far'?v.top:v.bottom]};
  const active=selection();if(!active)return null;
  const {target:t}=active, b=boundBox(active.box);
+ if(/^plane-[0-3]$/.test(op)&&t.floatPanel&&b.panel){
+  return {...base,target:t,points:t.floatPanel.points.slice(),index:2*Number(op.at(-1)),panel:b.panel};
+ }
  if(op==='spot-axis')return {...base,target:t,angle:t.incline,h:clamp(active.box.y-70,165,540)};
  const angle=b.angle||0;
  if(op==='stand'&&b.platform)return {...base,box:b,target:t,initial:proxy?[x,y]:b.stand};
@@ -295,6 +303,7 @@ A.moveControl=(d,x,y,e)=>{
  const v=A.s.army,l=A.s.light,dx=x-d.startX,dy=y-d.startY;
  const t=d.target,[u,w,z]=d.initial||[0,0,0],op=d.op;
  if(op.startsWith('mask-')){A.moveMaskPoint(d,dx,dy);return}
+ if(op.startsWith('plane-')){C.floatPlanes.drag(t,d.points,d.index,d.panel,dx,dy);return}
  if(op==='split-center'){
   const center=u+dx/12.8;
   C.moveSplit(A.s.duel,d.index,'center',Math.round(e.shiftKey?center/5:Math.abs(center-50)<1?50:center)*(e.shiftKey?5:1));

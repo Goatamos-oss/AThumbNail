@@ -42,6 +42,10 @@ function layer(src,fx=false){
  check(!src.file&&!src.paintFile,'请先移除本机图片、外部模型、绘制贴图或自定义平台贴图。');
  const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones mobShape faceParts');
  if(fx&&C.cinemaDefaults(src.id))Object.assign(d,pick(src,Object.keys(C.cinemaDefaults(src.id)).join(' ')));
+ if(!fx&&src.floatPanel){
+  check(C.byLabel[src.id]?.type==='game-ui'&&C.floatPlanes.valid(src.floatPanel));
+  d.floatPanel=structuredClone(src.floatPanel);
+ }
  if(d.mobShape)check(Object.hasOwn(C.mobs,d.id)&&C.validMobShape(d.mobShape));
  if(d.faceParts)check(Object.hasOwn(C.mobs,d.id)&&C.validFace(d.faceParts));
  if(!fx&&src.titleOverlap&&C.byLabel[src.id]?.type==='title')d.titleOverlap=src.titleOverlap;

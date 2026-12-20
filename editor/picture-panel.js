@@ -30,7 +30,7 @@ A.picturePanel=(d,formFields)=>{
   slider('饱和度','saturation')+slider('色相 (°)','hue')+slider('模糊 (%)','blur',.1)+
   color('叠色','tintColor')+slider('叠色强度 (%)','tint');
  const composite=pick('混合模式','blend')+pick('缩放采样','sampling')+data.toggle('上下翻转',path+'flipY');
- return rows+details('圆角与边框',frame,true,'image')+
+ return rows+A.floatPanel(d,formFields)+details('圆角与边框',frame,true,'image')+
   details('图片投影',light,false,'sun')+details('图片调色',look,false,'paint')+
   details('混合与翻转',composite,false,'layers')+reset('重置图片效果','all');
 };

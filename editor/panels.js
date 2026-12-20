@@ -772,11 +772,12 @@ A.objectPanel=()=>{
  }else{
   const f=C.byLabel[d.id],editable=f?.type;
   if(editable==='first-person')html+=povPanel(d);
-   if(d.id==='file')html+=A.picturePanel(d,formFields);
+  if(d.id==='file')html+=A.picturePanel(d,formFields);
   html+=A.maskPanel(d);
   let prop='';
   if(editable==='game-ui'){
    html+=btn('edit-gui',d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
+   html+=A.floatPanel(d,formFields);
    if(d.gui.slots.length)prop+=note('双击画布里的界面，可以点选格子放入物品。')+
     (d.id==='gui-hotbar'?slide('选中槽位','o.gui.progress',1,9):textField('界面标题','o.gui.title',48)+toggle('显示下方背包','o.gui.bag')+(d.id==='gui-craft'?toggle('显示配方书按钮','o.gui.recipeButton'):''));
    else if(C.gameUI.specs[d.id].kind==='button'){

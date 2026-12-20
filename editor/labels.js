@@ -477,6 +477,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
  const wrap=coverage&&C.interleavedTitle(d);
  const t=wrap?coverage.cut(d,image):image;
  const w=d.width,h=w*t.height/t.width;
+ let plane;
  C.paintMasked(g,d.mask,g=>{
   if(mode&&sprite?.mobFeet)drawFloor(g,d,sprite);
   g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
@@ -491,21 +492,24 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
     g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
    }
   }
-  if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
+  if(d.floatPanel)plane=C.floatPlanes.paint(g,d,t,w,h,scale,interactive);
+  else if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
   else if(d.layerShadow&&['title','name'].includes(C.byLabel[d.id]?.type))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
   else g.drawImage(t,-w/2,-h/2,w,h);
   g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
-  ...(C.isParticle(d)||d.id==='aim-ring'||wrap||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{})};
+  ...(C.isParticle(d)||d.id==='aim-ring'||wrap||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{}),...plane};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
  if(d.id==='first-person')return C.povPNG(d,width,scene);
  if(C.isParticle(d)&&scene)d={...C.particleAnchored(d,scene.anchors),particleFrom:'',particleTo:''};
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
- const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;
+ const natural=width*t.height/t.width,box2=d.floatPanel?C.floatPlanes.layout(d,width,natural):{w:width,h:natural};
+ const w=box2.w,h=box2.h+Math.abs(d.slant||0)*w,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
- const pad=d.id==='file'?C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):
+ const aura=d.floatPanel?Math.ceil(Math.min(width,natural)*.01*(d.floatPanel.glow?7+d.floatPanel.glow*.2:d.floatPanel.rim*.05)):0;
+ const pad=d.floatPanel||d.id==='file'?aura+C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):
   d.layerShadow?(Math.max(Math.abs(d.inkX??8),Math.abs(d.inkY??16))+2*(d.inkBlur??26))*width/d.width:0;
  const scale=Math.min(1,4050/(Math.max(x,y)+2*pad)),c=C.canvas(Math.ceil((x+2*pad)*scale),Math.ceil((y+2*pad)*scale));
  // Thumbnails show the reusable asset. The standalone export instead

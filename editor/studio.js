@@ -195,6 +195,7 @@ function setStep(key){
  A.step=key;
 }
 function select(uid,changeStep=true){
+ if(uid!==A.editPlane)A.editPlane='';
  pickAim();A.stopMask();
  if(A.desk?.active()&&!isMobile())changeStep=false;
  const before=A.selection;
@@ -532,7 +533,7 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
-  ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,
+  ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,...A.planeActions,
   'picture-tools':()=>{
    editView();
    const d=A.selected().obj.id==='file'?A.selected().obj:A.s.labels.findLast(d=>d.visible&&d.id==='file');

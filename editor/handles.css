@@ -16,6 +16,14 @@ button.grip-pin .svg{width:16px;height:16px;stroke-width:2.1}
 .grip-pin span{pointer-events:none;position:absolute;white-space:nowrap;color:var(--pin);background:#101625e8;font-size:11px;line-height:18px;padding:1px 6px;transform:translate(var(--pin-half,13px),var(--pin-half,13px));overflow:hidden;text-overflow:ellipsis;border-radius:4px;box-shadow:0 1px 5px #04050f40}
 button.grip-pin.corner{border-radius:2px;min-height:0;width:10px;height:10px;border:1px solid #365cac;background:#fff;cursor:nwse-resize}
 button.grip-pin.corner:hover{background:#6fd7ff}
+button.grip-pin.plane-pin{min-height:0;width:15px;height:15px;border-radius:4px;border:2px solid #e9faff;background:#2585dd;box-shadow:0 0 0 1px #104270;cursor:move}
+button.grip-pin.plane-pin:hover{background:#44bcff}
+button.grip-pin.plane-pin::before{content:"";position:absolute;inset:-6px}
+.plane-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.plane-presets button{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-width:0;width:100%;padding:6px 1px;line-height:1.15;white-space:normal;font-size:12px;min-height:56px}
+.plane-presets button[aria-pressed=true]{color:var(--mint,#89e0bc);border-color:currentColor}
+.plane-presets button svg{display:block;width:32px;height:23px;pointer-events:none}
+@media(pointer:coarse){button.grip-pin.plane-pin{width:22px;height:22px}}
 button.grip-pin[data-drag="sw"],button.grip-pin[data-drag="ne"]{cursor:nesw-resize}
 button.grip-pin.turn{background:#ecf6ff;color:#224384;border:1px solid #4878d6;width:21px;height:21px;cursor:grab}
 button.grip-pin.turn:hover{background:#a7deff}
