@@ -381,9 +381,10 @@ C.setupStaging=(d,restore,opts)=>{
  function keys(e){
   const key=e.key.toLowerCase(),cmd=e.ctrlKey||e.metaKey;
   if(builder.active())return builder.key(e);
-  if(key==='b'&&!cmd&&!e.altKey){e.preventDefault();if(!e.repeat)openBuild();return true}
+  const hot=A.keymap.resolve(e);
+  if(hot==='build'){e.preventDefault();if(!e.repeat)openBuild();return true}
   if(teams.active())return teams.key(e);
-  if(e.altKey||d.pane!=='stage')return false;
+  if(e.altKey&&!hot||d.pane!=='stage')return false;
   const handled=()=>{e.preventDefault();return true};
   if(grab||pose.busy()||handles.busy()){
    if(key==='escape'){pose.cancel();handles.cancel();finishGrab(null,true)}
@@ -399,18 +400,18 @@ C.setupStaging=(d,restore,opts)=>{
    else if(copyPacket()&&key==='x')remove();
    return true;
   }
-  if(cmd)return false;
+  if(cmd&&!hot)return false;
   if(mode==='pose'&&pose.key(e))return true;
-  if(key==='x'&&!e.shiftKey&&selection.length<=1&&A.currentPlayer()){
+  if(hot==='hands'&&selection.length<=1&&A.currentPlayer()){
    if(!e.repeat)A.run('swap-hands');
    return handled();
   }
   if(key==='escape'&&mode!=='select'){setTool('select');return handled()}
   if(key==='escape'&&selection.length>1){changeSelection('');return handled()}
-  if(['v','g','p','n'].includes(key)){
+  if(['select','stand','pose','snap'].includes(hot)){
    if(!e.repeat){
-    if(key==='n')grid.click();
-    else setTool(({v:'select',g:'place',p:'pose'})[key]);
+    if(hot==='snap')grid.click();
+    else setTool(hot==='stand'?'place':hot);
    }
    return handled();
   }

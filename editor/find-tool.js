@@ -29,6 +29,7 @@ function shortcuts(d){
   const terms=C.searchTerms(name,[...aliases,...translated]);
   list.push({name,group,hint,glyph,terms,exec:typeof action==='function'?action:()=>A.run(action,arg)});
  };
+ add('功能','快捷键设置','tune','自定义按键 · 2D 和 3D','hotkey shortcut 快捷键 自定义 键盘 热键 快捷键设置 按键设置','key-settings');
  add('功能','软件图标','paint','外观 → 软件图标','图标 桌面 快捷方式 任务栏 应用程序图标 更换图标 app icon shortcut',()=>A.openAppearance({icons:true}));
  add('功能','外观','paint','选择界面风格和配色','主题 自定义 换色 主题色 界面皮肤 调色 外观设置 浅色 深色 ore classic UI skin color themes palette','appearance');
  const pane=key=>()=>d?A.run('finder-pane',key):A.openSpace(key);
@@ -48,6 +49,7 @@ function shortcuts(d){
  };
  add('角色','生物骨骼与动作','bone','选择生物后打开 3D 动作编排','动物 骨架 怪物 翅膀 触手 尾巴 关节 预设 保存动作 mob bones creature',()=>A.mobTarget()?A.mobStudio():d?shelf('mob')():A.run('actor-tab','mob'));
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
+ add('角色','绘制皮肤','paint','皮肤 → 绘制与表情','表情 绘制皮肤 画笔 外形 像素 皮肤编辑器 paint skin editor face expressions','skin-studio');
  add('角色','浏览动作库','maximize','按动作类别、来源或作者查找','动作预设 收藏 平视 推荐机位 动作库 导入动作 播放 定格 关键帧 poses browser library dongzuoku miframes mine-imator blockbench bbmodel geckolib emotecraft player animations',()=>{
   if(!A.currentPlayer()&&(d||A.selection!=='army')){
    if(d)return shelf('player')();
@@ -70,6 +72,7 @@ function shortcuts(d){
   add('后期','钢笔蒙版','pen','绘制路径、镂空和边缘羽化','遮挡 遮腿 抠图 剪切 羽化 曲线 钢笔工具 蒙板 进阶设置 mengban mask pen','advanced');
  }
  add('角色','自由移动肢体','move',actorHelp+(hasPlayer?' → 自由移动 · G':''),'脱离肢体 分离 手臂分开 手脚 arm 手臂位置 拉开 平移 移动关节 pose offset limb',pose(true));
+ add('编辑','构图辅助线开关','grid','显示或隐藏已选辅助线','显示 隐藏 网格线 打开 关闭 开关 grid guides toggle',()=>d?$('space-grid').click():A.run('grid'));
  add('编辑','构图辅助','grid',d?'辅助线 · 安全区 · 时长占位':'三分线 · 吸附 · 安全区','对齐 磁吸 辅助线 网格 缩略图 视频时长 黄金分割 参考线 guide composition snap 安全框 居中','composition-guide');
  if(!d)add('编辑','多屏构图','split','添加、等分或合并分隔线','PVP 双人 左右 分屏 对比 对决 分割线 隔断 split duel','canvas-split');
  if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 配方书 自动匹配成品 自定义合成 合成表 recipe crafting 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
@@ -201,16 +204,158 @@ function shortcuts(d){
  }
  return list;
 }
+// Breadcrumbs are based on the visible workspace, independent of ranking.
+// Resolve only the visible rows, never scan every texture on each keystroke.
+function routes(scene){
+ const desk=A.desk.active(),d=!!scene;
+ const top='顶部',extra=d?'更多取景工具':'更多画布工具',more=desk?'更多选项':top;
+ const cast=d?'布景 / 玩家':'角色',gear=cast+' / 装备',pose=cast+' / 动作';
+ const resources=desk?'资源':top,edit=desk?'特效':'画布工具栏';
+ const view=d&&desk?extra:'画布底部',flight=desk?'3D 布景 / ?':'3D 布景 / 画面下方';
+ const paths={},targets={};
+ const set=(names,path,target)=>{
+  for(const key of names.split('|')){paths[key]=path;if(target)targets[key]=target}
+ };
+ set('快捷键设置',desk?more+' / 快捷键设置':'全局搜索 / 快捷键','#tool-keys,#space-more,#desk-more');
+ set('构图辅助线开关',view+' / 构图辅助线',d?'#space-grid,#space-extra':'[data-action=grid]');
+ set('构图辅助',d?(desk?extra:'取景工具栏')+' / 构图':(desk&&!document.querySelector('.preview-tools [data-action=composition-guide]')?.offsetWidth?extra:view)+' / 构图',d?'#space-extra,.composition-menu':'[data-action=composition-guide],#desk-extra');
+ set('对照图',view+' / 对照图',d?'#space-extra,#space-trace-tool':'#trace-tool');
+ set('软件图标',more+' / 外观 / 软件图标','#desk-more,#space-more,#appearance');
+ for(const k of ['外观','界面语言','检查更新','更新公告'])set(k,more+' / '+k,'#desk-more,#space-more,#appearance');
+ set('导入图片元素',(desk?'资源 / 我的资源':'元素 / 2D')+' / 导入图片','#desk-extra,[data-action=image-label]');
+ set('绘制像素对象',(desk?'资源 / 我的资源':'画布工具栏')+' / 像素画','[data-action=pixel-open],#desk-extra');
+ set('图片处理','选中图片 / 当前对象 / 圆角与边框','#properties');
+ set('背景滤镜',(desk?edit:'背景')+' / 背景滤镜','#desk-effects,[data-action=bg-tones]');
+ set('2D 天气',edit+' / 天气','#cover-weather,#desk-effects');
+ set('镜头效果',d?'3D 布景 / 摄像机 / 镜头效果':edit+' / 镜头效果',d?'[data-action=finder-pane][data-val=camera]':'#desk-effects,#cover-lens');
+ set('立体标题与光效','画布工具栏 / 字效','[data-action=open-looks]');
+ set('标题穿插','选中标题 / 当前对象 / 元素内容','#properties');
+ set('添加瞄准环','元素 / 2D / 箭头与标注');
+ set('钢笔蒙版',(desk?more:'当前对象')+' / 钢笔蒙版','#advanced,#desk-more');
+ set('游戏界面',resources+' / 素材库 / 游戏界面','[data-action=vault]');
+ set('像素字体与名牌',resources+' / 素材库 / 像素字体','[data-action=vault]');
+ set('多屏构图','画布工具栏 / 分屏','[data-action=canvas-split]');
+ set('选择与框选','画布工具栏 / 选择','[data-action=canvas-select],[data-stage-tool=select]');
+ set('放置对象与站位','3D 布景 / 放置','[data-stage-tool=place]');
+ set('在画布调整 3D 站位','画布工具栏 / 站位','[data-action=canvas-stand]');
+ set('整格与自由摆放','3D 布景 / 整格','#stage-snap');
+ set('我的角色',cast+' / 皮肤 / 我的角色','[data-action=closet]');
+ set('导入玩家皮肤',cast+' / 皮肤 / 上传 PNG 皮肤','[data-action=skin-file],#player,#stage-player');
+ set('绘制皮肤',cast+' / 皮肤 / 绘制与表情','[data-action=skin-studio]');
+ set('外形与表情','选中生物 / 外形与表情','[data-action=skin-studio]');
+ set('添加第一人称动作',pose+' / 添加第一人称动作','[data-action=label][data-val=first-person]');
+ set('装备与手持物品',gear+' / 手持物品','[data-action=actor-tab][data-val=gear]');
+ set('头部佩戴',gear+' / 头部佩戴','[data-action=head-picker]');
+ set('交换左右手物品',gear+' / 交换左右手物品','[data-action=swap-hands]');
+ set('盔甲纹饰',cast+' / 纹饰','[data-action=actor-tab][data-val=trim]');
+ set('动作与镜像',pose+' / 左右镜像','[data-action=mirror]');
+ set('旋转关节与姿势',pose+' / 动作编排','[data-action=pose-studio]');
+ set('自由移动肢体',pose+' / 动作编排 / 自由移动','[data-rig=translate]');
+ set('原版动作定格',pose+' / 原版动作定格','[data-action=motion-picker]');
+ set('浏览动作库',pose+' / 动作库','[data-action=pose-browser]');
+ for(const k of ['受击变红','死亡倒地'])set(k,(d?'布景':desk?'当前对象 / 特殊状态':'当前对象')+' / '+k);
+ set('局部补光','当前对象 / 局部补光');
+ set('添加或编辑人群','图层 / 添加人群','#add-army');
+ set('添加人物','图层 / 添加人物','[data-action=add-actor]');
+ set('添加生物',d?'3D 布景 / 生物':'角色 / 生物','[data-shelf=mob],[data-action=actor-tab][data-val=mob]');
+ set('添加玩家','3D 布景 / 玩家','[data-shelf=player]');
+ set('添加道具','3D 布景 / 道具','[data-shelf=item]');
+ set('原版粒子',d?'3D 布景 / 粒子':'元素 / 粒子 / 原版粒子','[data-shelf=particle],[data-action=element-mode][data-val=particle]');
+ set('2D 光影与特效','属性栏 / '+(desk?'全局光影':'光影效果'),'#right-switch [data-action=look]');
+ set('3D 布景','顶部 / 3D 布景','[data-action=space]');
+ set('3D 光影与渲染','3D 布景 / 光影','[data-action=finder-pane][data-val=light]');
+ set('导入光影包与 LUT',(d?'光影':'光影效果')+' / 导入光影','[data-action=import-look]');
+ set('取景键位设置|调整移动速度',flight+' / 灵敏度与键位','#desk-keys,#flight-config');
+ set('移动预览分辨率',flight+' / 移动预览','#preview-quality');
+ set('3D 显卡加速',flight+' / GPU 加速','#preview-backend');
+ set('天空与天气','3D 布景 / 天空','[data-action=finder-pane][data-val=sky]');
+ set('镜头与取景','3D 布景 / 摄像机','[data-action=finder-pane][data-val=camera]');
+ set('放置摄像机','3D 布景 / 摄像机 / 放置摄像机');
+ set('景深与点选对焦','3D 布景 / 摄像机 / 景深','#focus-pick,#space-dof');
+ set('希区柯克变焦','3D 布景 / 摄像机 / 镜头效果 / 希区柯克变焦');
+ set('绘制 3D 人群','3D 布景 / 人群','[data-stage-tool=team]');
+ set('场景对象管理器','3D 布景 / 布景 / 场景对象');
+ set('定位选中对象','3D 布景 / 场景对象 / 定位对象');
+ set('渲染设置','3D 布景 / 渲染设置');
+ set('摄像机输出设置','3D 布景 / 渲染设置 / 摄像机输出');
+ set('添加站脚平台','元素 / 3D / 站脚平台');
+ set('方块与半砖','3D 布景 / 方块 / 方块形状','[data-shelf=block]');
+ set('连续搭建方块','3D 布景 / 搭建','[data-stage-tool=build]');
+ set('悬空放置方块','3D 布景 / 搭建 / 悬空','[data-stage-tool=build]');
+ set('破坏方块','3D 布景 / 搭建 / 破坏','[data-stage-tool=build]');
+ set('项目库','顶部 / AThumbNail / 项目库','[data-action=project-home]');
+ set('工程设置',(desk?(d?more:'画布底部'):top)+' / 工程设置','.frame-settings');
+ set('导入世界存档','背景 / 存档取景','[data-action=world]');
+ set('重新取景','画布工具栏 / 重新取景','#reframe,#desk-extra');
+ set('回到 2D 画布','3D 布景 / 2D 画布','#accept-view');
+ set('保存场景 PNG','3D 布景 / 保存 PNG','#save-view');
+ set('保存 3D 工程',(desk?more:top)+' / 保存工程');
+ set('导出封面','顶部 / 导出封面','[data-action=export]');
+ set('桌面与打开方式',more+' / 检查更新 / 桌面与打开方式');
+ set('维度示例地形','背景 / 3D 布景 / 维度示例');
+ set('建筑蓝图','背景 / 3D 布景 / 建筑');
+ set('背景库','背景 / 背景库');
+ for(const k of ['新建工程','打开工程','保存工程'])set(k,(desk?more:'工程')+' / '+k,'#desk-more');
+ for(const [k,v] of Object.entries({'浏览封面参考库':'封面参考库','完整素材库':'素材库','切换材质包':'材质包','创意工坊':'创意工坊','本机方案与对比':'我的方案','导入模组模型':'导入模组模型','分享可编辑模板':'分享可编辑模板'}))set(k,d&&k==='导入模组模型'?'3D 布景 / 导入模组模型':resources+' / '+v,desk?'[data-action=step][data-val=resources]':'#host');
+ const cn={'画布底部':'Canvas footer','画布工具栏':'Canvas toolbar','更多画布工具':'More canvas tools','取景工具栏':'Scene toolbar','更多取景工具':'More scene tools','更多选项':'More options','顶部':'Top bar','画面下方':'Below preview','选中标题':'Select title','选中图片':'Select image','选中生物':'Select mob','属性栏':'Inspector','快捷键设置':'Keyboard shortcuts','手持物品':'Held items','灵敏度与键位':'Camera settings','绘制与表情':'Paint & expressions','原版动作定格':'Freeze animation','显示位置':'Location','分享可编辑模板':'Share template','官方示例':'Samples','悬浮界面':'Floating UI','GPU 加速':'GPU acceleration'};
+ function place(o){
+  const stage=d&&!o.flat;
+  if(o.kind==='commands')return paths[o.name]||o.group+' / '+o.name;
+  const asset=o.asset,facet=asset&&C.assetFacet(asset);
+  const group=stage?'3D 布景 / ':'元素 / ';
+  return ({
+   templates:'模板 / '+(C.templateById[o.id]?.group||'全部模板')+' / '+o.id,
+   places:'背景 / '+(o.hint||'').split(' · ')[0],players:stage?'3D 布景 / 玩家':'角色 / 皮肤',poses:pose+' / 动作库',
+   objects:stage?'3D 布景 / 布景 / 场景对象':'画布底部 / 图层',
+   mob:stage?'3D 布景 / 生物':'角色 / 生物',particle:group+'粒子',block:group+(stage?'方块':'3D / 方块'),
+   item:group+(stage?'道具':'3D / 物品'),ideas:resources+' / 封面参考库',
+   font:'元素 / 2D / '+(asset?.group||'像素字体'),fx:(stage?'3D 布景 / 光影':'光影效果')+(o.hint?' / '+o.hint:''),
+   label:group+(stage?'道具':asset?.type==='light-element'?'2D':asset&&C.isSpatial(asset)?'3D':'2D')
+  })[o.kind]+(facet?' / '+facet:'');
+ }
+ return o=>{
+  if(o.location)return o.location;
+  const steps=place(o).split(' / ').filter((v,i,a)=>v&&v!==a[i-1]);
+  const parts=steps.map(v=>C.i18n.english?(cn[v]||C.i18n.englishLabel(v)):v);
+  const hot=o.kind==='commands'?A.keymap.forName(o.name):null;
+  const label=hot?A.keymap.label(hot.id):({'保存工程':'Ctrl+S','保存 3D 工程':'Ctrl+S'})[o.name]||'';
+  return o.location={parts,label,id:hot?.id,selector:o.kind==='commands'?targets[o.name]:'',text:parts.join(' › ')};
+ };
+}
+let cue=null;
+function guideUser(path){
+ cue?.();
+ let count=0,mark=null,chip=null,timer,frame;
+ const remove=()=>{clearTimeout(timer);cancelAnimationFrame(frame);mark?.classList.remove('route-mark');chip?.remove();cue=null};
+ cue=remove;
+ const show=()=>{
+  if(document.querySelector('#tool-search'))return remove();
+  const dialog=document.querySelector('dialog[open]');
+  if(!$('busy').hidden&&count++<90){frame=requestAnimationFrame(show);return}
+  const visible=n=>n?.getClientRects().length&&n.offsetWidth&&!n.closest('[hidden],[inert]');
+  if(path.selector)mark=Array.from((dialog||document).querySelectorAll(path.selector)).find(visible);
+  if(!mark&&dialog)mark=dialog.querySelector('#modal-name');
+  if(!mark&&visible(document.activeElement)&&document.activeElement!==document.body&&document.activeElement.matches('summary,[data-field],[data-setting]'))mark=document.activeElement;
+  mark?.classList.add('route-mark');
+  chip=document.createElement('div');chip.className='route-cue';chip.role='status';chip.translate=false;
+  const label=document.createElement('b');label.textContent=C.i18n.english?'Location':'位置';
+  chip.append(label,document.createTextNode(path.text));(dialog||document.body).append(chip);
+  timer=setTimeout(remove,3700);
+ };
+ frame=requestAnimationFrame(show);
+}
 function launch(options={}){
  const scene=A.space;
  if(!A.s||scene?.loading||scene?.staging.busy()||!$('busy').hidden||document.querySelector('dialog[open]'))return;
  scene?.nav.release();
- const tools=shortcuts(scene),kinds={'all':'全部',...A.searchKinds};
+ cue?.();
+ const tools=shortcuts(scene),kinds={'all':'全部',...A.searchKinds},where=routes(scene);
  const mode=scene?'3D 布景':'2D 画布';
  const all=A.searchCatalog(scene,tools);
  const primary=Object.hasOwn(kinds,options.kind)?options.kind:'all';
  A.modal('全局搜索 · '+mode,`<div id="tool-search">
   <label class="tool-input">${icon('search')}<input type="search" spellcheck="false" autocomplete="off" id="tool-query" aria-label="搜索功能、对象和素材" maxlength="75" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="tool-list" placeholder="搜索素材、功能、图层… 支持拼音、首字母和英文 ID"><kbd>Esc</kbd></label>
+  <div class="tool-locate"><div id="tool-route" role="status" aria-live="polite"></div><button type="button" id="tool-keys">${icon('tune')}<span>快捷键</span></button></div>
   <div class="tool-layout">
    <nav class="tool-kind scroll" aria-label="搜索范围">${Object.entries(kinds).map(([id,name])=>`<button type="button" data-kind-filter="${id}"><span>${name}</span><small></small></button>`).join('')}</nav>
    <div class="tool-results">
@@ -223,11 +368,32 @@ function launch(options={}){
  const root=$('tool-search'),input=$('tool-query'),list=$('tool-list'),groups=$('tool-groups'),tabs=root.querySelector('.tool-kind');
  const extra=$('tool-extra'),foot=document.querySelector('.tool-foot'),summary=root.querySelector('.tool-summary');
  let kind=primary,group='全部',results=[],active=-1,total=[],prev=null,first=-1,batch=0;
- const rowH=54;
+ const rowH=54,bar=$('tool-route'),keyButton=$('tool-keys');
+ function locate(i){
+  bar.replaceChildren();
+  const o=results[i];if(!o){keyButton.removeAttribute('data-bind-key');return}
+  const target=where(o),caption=document.createElement('strong');
+  caption.textContent=C.i18n.english?'Location':'位置';bar.append(caption);
+  target.parts.forEach((step,j)=>{
+   if(j){const sep=document.createElement('i');sep.textContent='›';bar.append(sep)}
+   const item=document.createElement('span');item.textContent=step;bar.append(item);
+  });
+  if(target.label){const key=document.createElement('kbd');key.textContent=target.label;bar.append(key)}
+  keyButton.dataset.bindKey=target.id||'';
+ }
+ keyButton.onclick=()=>A.keymap.open(keyButton.dataset.bindKey);
+ let over=-1;
+ list.onpointermove=e=>{
+  if(e.pointerType==='touch')return;
+  const r=e.target.closest('[data-command]');if(!r||Number(r.dataset.command)===over)return;
+  over=Number(r.dataset.command);locate(over);
+ };
+ list.onpointerleave=e=>{if(over!==-1&&!keyButton.contains(e.relatedTarget)){over=-1;locate(active)}};
  const row=(o,i)=>{
+  const path=where(o);
   const thumb=o.photo?`<img alt="" loading="lazy" src="${esc(o.photo)}">`:o.preview?A.thumb(...o.preview,82,74):icon(o.glyph);
   return `<div id="tool-${i}" role="option" data-command="${i}" data-result-kind="${o.kind}" data-result-id="${esc(o.id||'')}" aria-posinset="${i+1}" aria-setsize="${results.length}" aria-selected="${active===i}">
-    <div class="tool-thumb">${thumb}</div><span><b class="cut">${esc(o.name)}</b><small class="cut">${esc(o.hint||'')}</small></span><small class="tool-bucket">${esc(o.group)}</small>
+    <div class="tool-thumb">${thumb}</div><span title="${esc(o.hint||'')}"><b class="cut">${esc(o.name)}</b><small class="cut tool-path">${esc(path.text)}</small></span>${path.label?`<kbd class="tool-shortcut">${esc(path.label)}</kbd>`:''}<small class="tool-bucket">${esc(o.group)}</small>
     ${o.equip?`<div class="tool-hands" aria-hidden="true"><small data-pick-hand="left">左手</small><small data-pick-hand="right">右手</small></div>`:''}<small class="tool-verb">${o.verb}</small>${icon('next')}</div>`;
  };
  function paint(force=false){
@@ -252,7 +418,7 @@ function launch(options={}){
  }
  function select(i){
   $('tool-'+active)?.setAttribute('aria-selected','false');
-  active=i;
+  active=i;over=-1;locate(i);
   if(!results[i]){input.removeAttribute('aria-activedescendant');actions();return}
   if(i*rowH<list.scrollTop)list.scrollTop=i*rowH;
   else if((i+1)*rowH>list.scrollTop+list.clientHeight)list.scrollTop=(i+1)*rowH-list.clientHeight;
@@ -298,7 +464,10 @@ function launch(options={}){
   if(!result||A.space!==scene)return;
   const use=sub==='solid'?result.solid:sub&&result.equip?()=>A.prepareHand(sub,result.id):result.exec;
   A.close();
-  try{Promise.resolve(use()).catch(A.warn)}catch(e){A.warn(e)}
+  try{
+   Promise.resolve(use()).catch(A.warn);
+   if(!result.flat||!scene)guideUser(where(result));
+  }catch(e){A.warn(e)}
  }
  tabs.onclick=e=>{
   const tab=e.target.closest('[data-kind-filter]');if(!tab)return;
@@ -334,7 +503,8 @@ function launch(options={}){
  refresh();input.focus();
  if(primary!=='all')tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
-A.findActions={'find-tool':launch};
+A.toolCommands=shortcuts;
+A.findActions={'find-tool':launch,'key-settings':()=>A.keymap.open()};
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||!A.s)return;
  if(document.querySelector('dialog[open]')&&!$('tool-search'))return;

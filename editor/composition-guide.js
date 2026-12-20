@@ -36,6 +36,11 @@ A.compositionMenu=()=>{
   <p class="caption">辅助线跟随工程画幅，不写入导出。${d?'有输出摄像机时在监看画面显示。':'吸附画面中心、辅助线和相邻对象。按住 Alt 临时取消吸附。'}</p>`,
   btn('close','取消')+'<button class="primary" id="compose-apply">应用</button>',555);
  const el=$('compose-preview'),draft={...prefs};
+ const shortcut=document.createElement('button');
+ shortcut.id='compose-key';shortcut.type='button';
+ shortcut.textContent=(C.i18n.english?'Shortcut':'快捷键')+'  '+(A.keymap.label('grid')||(C.i18n.english?'Set':'设置'));
+ shortcut.onclick=()=>A.keymap.open('grid');
+ $('modal-actions').prepend(shortcut);
  const {x,right,width}=C.platformBounds(s);
  el.style.setProperty('--cut',x/12.8+'%');el.style.setProperty('--cut-right',right/12.8+'%');
  el.classList.toggle('platform-cut',width<1280);

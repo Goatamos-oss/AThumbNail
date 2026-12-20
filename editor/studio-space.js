@@ -79,6 +79,8 @@ function assemble(){
  add(build('span','','界面语言'),lang,lang.firstChild);
  const theme=move(top.querySelector('[data-action=appearance]'),menu);
  add(build('span','','外观'),theme);
+ menu.insertAdjacentHTML('beforeend',A.btn('key-settings','快捷键设置','tune'));
+ A.keymap.sync();
  const controls=add(build('div','space-outputs'),top);
  move($('save-view'),controls);
  const config=add(iconBtn('down','输出设置'),controls);

@@ -1173,10 +1173,11 @@ document.addEventListener('keydown',e=>{
  if(A.directPose?.busy2D()){e.preventDefault();return}
  if(A.maskKeys(key,cmd)){e.preventDefault();return}
  if(drag)return;
- if(key==='x'&&!cmd&&!e.altKey&&!e.shiftKey&&!original&&!mini&&!clean&&A.selected().kind==='actor'&&!A.many()){
+ const hot=A.keymap.resolve(e);
+ if(hot==='hands'&&!original&&!mini&&!clean&&A.selected().kind==='actor'&&!A.many()){
   e.preventDefault();if(!e.repeat)dispatch('swap-hands');return;
  }
- if(!cmd&&!e.altKey&&!e.repeat&&key==='g'&&A.canvasStand.available()){e.preventDefault();dispatch('canvas-stand');return}
+ if(!e.repeat&&hot==='stand'&&A.canvasStand.available()){e.preventDefault();dispatch('canvas-stand');return}
  if(A.canvasStand.active()&&!cmd&&!e.altKey){
   if(key==='escape'){e.preventDefault();dispatch('canvas-select');return}
   if(!original&&!mini&&!clean&&A.canvasStand.nudge(key,e.shiftKey)){e.preventDefault();return}
@@ -1190,11 +1191,11 @@ document.addEventListener('keydown',e=>{
   else if(A.copyLayers(true))deleteObject();
   return;
  }
- if(!cmd&&!e.altKey&&!e.repeat&&['v','p','b'].includes(key)){e.preventDefault();dispatch(({v:'canvas-select',p:'canvas-pose',b:'pixel-open'})[key]);return}
- if(key==='l'&&!cmd&&!e.altKey&&!e.repeat&&!drag){
+ if(!e.repeat&&['select','pose','pixel'].includes(hot)){e.preventDefault();dispatch(({select:'canvas-select',pose:'canvas-pose',pixel:'pixel-open'})[hot]);return}
+ if(hot==='lock'&&!e.repeat&&!drag){
   dispatch('canvas-lock',A.selection);e.preventDefault();return;
  }
- if(key==='m'&&!cmd&&!e.altKey&&!e.repeat){
+ if(!e.repeat&&(hot==='mirror'||!hot&&key==='m'&&e.shiftKey&&!cmd&&!e.altKey&&A.keymap.label('mirror')==='M')){
   if(A.right==='look'&&A.fxActive&&A.fx){e.preventDefault();dispatch('mirror-fx',e.shiftKey?'flipY':'flip');return}
   if(A.locked(A.selection)){A.toast('请先按 L 解锁，再镜像');return}
   const {kind,obj}=A.selected();
@@ -1203,7 +1204,7 @@ document.addEventListener('keydown',e=>{
   else if(kind==='label')A.change(()=>obj.flip=!obj.flip);
   return;
  }
- if(key==='h'&&!cmd){dispatch('guides');return}
+ if(hot==='handles'){e.preventDefault();if(!e.repeat)dispatch('guides');return}
  if(historyKey){e.preventDefault();dispatch(historyKey);return}
  if(cmd&&key==='d'){e.preventDefault();dispatch('duplicate');return}
  if(key==='escape'&&A.many()){dispatch('clear-picks');return}

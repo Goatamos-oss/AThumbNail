@@ -47,6 +47,7 @@ function preferences(){
  return result;
 }
 let session=null,motionSession=null;
+C.flightKeyUsed=k=>Object.values(session||read()).some(map=>Object.values(map).some(code=>code==='Key'+k||code==='Digit'+k));
 const hints=(mode,map)=>{
  const tip=(keys,n)=>'<span><kbd>'+keys+'</kbd> '+n+'</span>';
  const directions=['forward','left','back','right'].map(k=>label(map[k]));
@@ -155,10 +156,12 @@ C.flightBindings=(d,{release,focus,signal})=>{
     if(!allowed(key)||e.metaKey||e.altKey||(e.ctrlKey&&key!=='Control')||(e.shiftKey&&key!=='Shift')){
      note('请按单个字母、数字、方向键、空格、Ctrl 或 Shift。按 Esc 可取消。');return;
     }
+    const overlap=C.app.keymap?.flightConflict(key);
     const map=next[mode],other=Object.keys(map).find(k=>map[k]===key&&k!==action);
     if(other)map[other]=map[action];
     map[action]=key;pending='';
-    refresh(other?'已互换「'+names[mode][action]+'」和「'+names[mode][other]+'」的键位。':names[mode][action]+'已设为 '+label(key)+'。');
+    if(overlap)refresh(C.i18n.english?'In this view, camera controls take priority over '+C.i18n.englishLabel(overlap):'在此取景模式中，移动键优先于「'+overlap+'」。');
+    else refresh(other?'已互换「'+names[mode][action]+'」和「'+names[mode][other]+'」的键位。':names[mode][action]+'已设为 '+label(key)+'。');
    }
    box.querySelector('[data-bind="'+action+'"]').focus();
   };
