@@ -83,8 +83,8 @@ function sample(id,d,m){
  }
  const out=C.canvas(w+2*pad,h+2*pad),bg=out.getContext('2d');
  if(glow){
-  bg.filter='blur(4px) brightness(1.6)';bg.globalAlpha=glow/100;bg.drawImage(core,pad,pad);
-  bg.filter='none';bg.globalAlpha=1;
+  bg.globalAlpha=glow/100;C.drawFiltered(bg,'blur(4px) brightness(1.6)',core,pad,pad);
+  bg.globalAlpha=1;
  }
  bg.drawImage(core,pad,pad);
  const tile={...C.readPixels(out),sx:out.width/w,sy:out.height/w};

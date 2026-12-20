@@ -485,9 +485,8 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
   if(d.slant)g.transform(1,d.slant,0,1,0,0);
   g.globalAlpha=d.opacity/100;
   g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+  const soft=(d.depthBlur||0)*scale;
   if(C.byLabel[d.id]?.type==='mob'){
-   const soft=(d.depthBlur||0)*scale;
-   if(soft)g.filter='blur('+soft+'px)';
    if(d.softShadow){
     g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
    }
@@ -495,6 +494,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
   if(d.floatPanel)plane=C.floatPlanes.paint(g,d,t,w,h,scale,interactive);
   else if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
   else if(d.layerShadow&&['title','name'].includes(C.byLabel[d.id]?.type))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
+  else if(soft)C.drawFiltered(g,'blur('+soft+'px)',t,-w/2,-h/2,w,h);
   else g.drawImage(t,-w/2,-h/2,w,h);
   g.restore();
  });

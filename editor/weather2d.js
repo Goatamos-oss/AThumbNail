@@ -131,7 +131,7 @@ function stamp(f,near){
  }
  if(soft>.02){
   const p=C.canvas(s.width,s.height),ctx=p.getContext('2d');
-  ctx.filter='blur('+(soft*(rain?3:near?6:2.4))+'px)';ctx.drawImage(s,0,0);
+  C.drawFiltered(ctx,'blur('+(soft*(rain?3:near?6:2.4))+'px)',s,0,0);
   g.clearRect(0,0,s.width,s.height);g.drawImage(p,0,0);
  }
  if(brushes.size>=12)brushes.delete(brushes.keys().next().value);

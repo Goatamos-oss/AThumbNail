@@ -30,6 +30,12 @@
 .pin-note{display:flex;gap:7px;align-items:flex-start;padding:9px 10px;border-radius:7px;background:#183438;border:1px solid #315958;color:#b6e3df;font-size:12px;line-height:1.65;margin:9px 0}
 .pin-note b,.pin-note svg{color:#84ebd4}
 .pin-note svg{margin-top:2px}
+/* Allocate space by label length. If a translation cannot fit, wrap
+   buttons as a unit instead of leaving the last character on a line. */
+#properties .line:has(> [data-action="release-object"]){flex-wrap:wrap;gap:5px}
+#properties .line>button:is([data-action="stage-object"],[data-action="release-object"]){
+ flex:1 0 auto;max-width:100%;min-width:min-content
+}
 .stand-enter,.stand-panel{width:100%;margin:8px 0;background:#143336;color:#baf3e7;border:1px solid #31675f;border-radius:9px}
 .stand-enter{font-weight:600;min-height:36px;gap:7px}
 .stand-enter kbd{margin-left:auto;color:#abebdc;border:1px solid #437972;background:#183e3e;border-radius:4px;padding:1px 5px}

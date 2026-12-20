@@ -712,8 +712,8 @@ function handBloom(pixels,actor,sprite){
   ctx.putImageData(mask,0,0);
   g.globalCompositeOperation='lighter';
   for(const [radius,weight] of [[1.77,.49],[.56,.48],[.15,.16]]){
-   g.filter='blur('+Math.max(.5,sc/step*radius)+'px)';
-   g.globalAlpha=Math.min(1,weight*hand.halo*.01);g.drawImage(c,0,0);
+   g.globalAlpha=Math.min(1,weight*hand.halo*.01);
+   C.drawFiltered(g,'blur('+Math.max(.5,sc/step*radius)+'px)',c,0,0);
   }
   painted=true;
  }
@@ -1007,7 +1007,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
    }
    g.putImageData(frame,0,0);ctx.save();ctx.globalCompositeOperation='lighter';
    ctx.globalAlpha=Math.min(1,a.eyeLight*.009);
-   for(const r of [.62,1.31]){ctx.filter='blur('+Math.max(sc*r,.45)+'px)';ctx.drawImage(glow,0,0)}
+   for(const r of [.62,1.31])C.drawFiltered(ctx,'blur('+Math.max(sc*r,.45)+'px)',glow,0,0);
    ctx.restore();
   }else if(emission)handBloom(emission,a,sprite);
   if(!a.unit){
@@ -1053,9 +1053,8 @@ C.actorOutline=(sprite,units,color='#ffffff',a={})=>{
  }
  const result=C.canvas(stroke.width,stroke.height),g=result.getContext('2d');
  g.globalAlpha=(a.strokeOpacity??100)*.01;
- if(soft)g.filter='blur('+soft+'px)';
- g.drawImage(stroke,0,0);
- g.filter='none';g.globalAlpha=1;g.drawImage(sprite.img,n,n);
+ C.drawFiltered(g,soft?'blur('+soft+'px)':'none',stroke,0,0);
+ g.globalAlpha=1;g.drawImage(sprite.img,n,n);
  const entry={id,img:result,pad:n};strokeCache.set(sprite,entry);return entry;
 };
 C.actorThumb=(ctx,a,sz,light=C.defaultLight)=>{

@@ -19,6 +19,7 @@
    ['外观、快捷键和工程设置使用更大的编辑区。外观侧栏可以直达图标、字体和配色。','Appearance, shortcuts and project settings use a larger workspace. Jump to icons, fonts and colors from the sidebar.'],
    ['在官网页脚或网页版「外观 → 隐私与流量」关闭人数统计。开启节省流量后，创意工坊只在点击刷新时获取新作品。','Opt out of the site count in the footer or under Appearance → Privacy & data. Data saver lets you refresh Workshop manually.'],
    ['Linux 测试版提供 .deb 安装包，支持项目库、打开和保存本机工程。','The Linux beta ships as a .deb with a project library and native file dialogs.'],
+   ['修复部分浏览器中人物景深、背景虚化、蒙版羽化与粒子辉光失效的问题。','Restored depth blur, background filters, mask feathering and particle glow on browsers without native canvas filters.'],
    ['「踏雪骑战」加入 PVP 对决。骑手与战马、武器反光、轮廓光、冰雾和逆光已分组。','Snow Rider joins PvP with separate groups for rider and horse, weapon glints, rim lighting, snow mist and backlighting.'],
    ['调整了 T085、J010 和 P010 的人物动作、持物角度，以及提灯、三叉戟和金剑的细节。','Refined poses, grips and prop details in T085, J010 and P010.'],
    ['工程选过位置后，Ctrl+S 保存到同一文件，Ctrl+Shift+S 另存为。自动恢复草稿与手动保存分开。','Ctrl+S saves back to the chosen file where supported. Ctrl+Shift+S saves a copy. Recovery drafts stay separate.'],

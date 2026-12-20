@@ -87,7 +87,7 @@ function tilt(src,sigma){
   padded.save();padded.translate(i===1?2*w:0,j===1?2*h:0);padded.scale(i?-1:1,j?-1:1);
   padded.drawImage(src,0,0);padded.restore();
  }
- g.filter='blur('+sigma+'px)';g.drawImage(padded.canvas,-r,-r);g.filter='none';
+ C.drawFiltered(g,'blur('+sigma+'px)',padded.canvas,-r,-r);
  return g;
 }
 function protect(g,fx,x,y,k){

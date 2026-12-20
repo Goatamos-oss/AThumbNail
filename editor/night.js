@@ -118,13 +118,13 @@ C.prepareRidges=()=>{
  const entry=ridge={key:C.pack.key};
  return entry.ready=winterRidges().then(img=>entry.img=img).catch(e=>{if(ridge===entry)ridge=null;throw e});
 };
-C.drawRidges=(g,b,box)=>{
+C.drawRidges=(g,b,box,filter)=>{
  if(!b.snow||b.kind!=='plate'||b.ref!=='J005'||!ridge?.img||ridge.key!==C.pack.key)return;
  const clip=C.framedPlate(b).clip;
  g.save();g.beginPath();g.rect(0,0,1280,720);g.moveTo(...clip[0]);
  for(const p of clip.slice(1))g.lineTo(...p);
  g.closePath();g.clip('evenodd');
- g.globalAlpha=clamp(b.snow*.01);g.drawImage(ridge.img,...box);g.restore();
+ g.globalAlpha=clamp(b.snow*.01);C.drawFiltered(g,filter,ridge.img,...box);g.restore();
 };
 C.redValley=()=>{
  // The sister shot shares the unoccupied valley photo. Re-grade it while

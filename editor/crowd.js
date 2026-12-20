@@ -289,7 +289,7 @@ function makeCast(sprite){
  const gradient=g.createLinearGradient(0,0,0,100);
  gradient.addColorStop(0,'#170e20');gradient.addColorStop(.58,'#1d122186');gradient.addColorStop(1,'#231a2400');
  g.globalCompositeOperation='source-in';g.fillStyle=gradient;g.fillRect(0,0,88,100);
- const out=C.canvas(88,100),ctx=out.getContext('2d',{willReadFrequently:true});ctx.filter='blur(2px)';ctx.drawImage(c,0,0);return out;
+ const out=C.canvas(88,100),ctx=out.getContext('2d',{willReadFrequently:true});C.drawFiltered(ctx,'blur(2px)',c,0,0);return out;
 }
 function figure(v,skin,dir,pitch,nom,light){
  const a=C.guardActor(v,skin,dir,pitch);a.castUnit=v.cast>0;

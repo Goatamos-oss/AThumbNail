@@ -47,8 +47,9 @@ C.paintMasked=(g,m,draw)=>{
  part.globalCompositeOperation='destination-out';
  // Blurring a transparent hole with destination-out also preserves alpha
  // outside the path when it crosses the edges of a cropped label export.
- part.filter='blur('+Math.min(128,m.feather*Math.hypot(transform.a,transform.b))+'px)';
- part.fillStyle='#000';part.fill(maskPath(m,!!m.invert),'evenodd');
+ C.withFilter(part,'blur('+Math.min(128,m.feather*Math.hypot(transform.a,transform.b))+'px)',ctx=>{
+  ctx.fillStyle='#000';ctx.fill(maskPath(m,!!m.invert),'evenodd');
+ });
  g.save();g.resetTransform();g.drawImage(image,0,0);g.restore();
  image.width=image.height=1;
 };

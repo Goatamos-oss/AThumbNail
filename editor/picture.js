@@ -116,11 +116,10 @@ function render(im,p,width,interpolate=true){
  g.imageSmoothingEnabled=interpolate;
  if(interpolate)g.imageSmoothingQuality='high';
  if(p.flipY){g.translate(0,h);g.scale(1,-1)}
- g.filter=filter(p,short);
  // Avoid a huge filtered intermediate when zooming into a panorama.
  const pad=Math.ceil(p.blur*short*.03)+1;
  const l=Math.max(-pad,x),t=Math.max(-pad,y),r=Math.min(w+pad,x+dw),b=Math.min(h+pad,y+dh);
- g.drawImage(im,(l-x)*im.width/dw,(t-y)*im.height/dh,(r-l)*im.width/dw,(b-t)*im.height/dh,l,t,r-l,b-t);
+ C.drawFiltered(g,filter(p,short),im,(l-x)*im.width/dw,(t-y)*im.height/dh,(r-l)*im.width/dw,(b-t)*im.height/dh,l,t,r-l,b-t);
  g.restore();
  if(p.tint){
   g.save();g.globalCompositeOperation='source-atop';g.fillStyle=p.tintColor;g.globalAlpha=p.tint/100;g.fillRect(0,0,w,h);g.restore();

@@ -22,10 +22,11 @@ function brush(g,pts,r,soft,scale){
  path.moveTo(pts[0],pts[1]);
  for(let i=2;i<pts.length;i+=2)path.lineTo(pts[i],pts[i+1]);
  if(pts.length===2)path.lineTo(pts[0]+.001,pts[1]);
- g.lineCap='round';g.lineJoin='round';g.strokeStyle='#fff';
- if(soft&&r*soft>.38)g.filter='blur('+Math.min(128,r*soft*.32*scale)+'px)';
- g.lineWidth=Math.max(.67,2*r*(1-soft*.39));g.stroke(path);
- if(soft)g.filter='none';
+ const filter=soft&&r*soft>.38?'blur('+Math.min(128,r*soft*.32*scale)+'px)':'none';
+ C.withFilter(g,filter,ctx=>{
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#fff';
+  ctx.lineWidth=Math.max(.67,2*r*(1-soft*.39));ctx.stroke(path);
+ });
 }
 function apply(source,stroke,original){
  const {w,h,sc,anchors}=source,pts=stroke.points;
