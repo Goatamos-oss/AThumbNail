@@ -94,10 +94,14 @@ C.mobScreenMarks=d=>{
  return {center:pos(joint('body'),[w/2,h*.46]),head:pos(null,[w/2,0]),feet:pos(null,[w/2,h]),
   face:pos(joint('head'),[w/2,.2*h]),right:pos(joint('rightArm'),[w*.21,h*.45]),left:pos(joint('leftArm'),[w*.79,h*.45])};
 };
-// Set this when inserting a new 2D subject. Existing projects and template
-// backgrounds keep their original contact and glow choices.
+// Grounded species get an independent ground switch. Authored template
+// positions can depict a midair subject, so keep those as placed.
 C.mobGroundDefault=id=>!['air','water'].includes(C.mobGroup[id])&&
  !['mob-ender-dragon','mob-wither'].includes(id);
+C.defaultMobGround=layer=>{
+ if(C.byLabel[layer.id]?.type==='mob'&&layer.mobGround==null)
+  layer.mobGround=!layer.bind&&layer.mobCast!==false&&C.mobGroundDefault(layer.id);
+};
 C.mobSprite=(d,width,light=C.defaultLight,mode='',interactive=false)=>{
  const actor=C.mobActor(d);if(!actor)return null;
  if(mode){

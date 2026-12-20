@@ -109,6 +109,8 @@ A.lockGroup=id=>{
  return d?[d]:[];
 };
 A.locked=id=>A.lockGroup(id).some(d=>d.canvasLocked);
+A.canGroundMob=d=>C.byLabel[d.id]?.type==='mob'&&!d.mobGround&&!d.bind&&
+ C.mobGroundDefault(d.id)&&!A.pinned(d.uid)&&!A.locked(d.uid);
 A.lockedIds=()=>{
  const ids=new Set(A.s.actors.filter(a=>a.canvasLocked).map(a=>a.id));
  for(const d of A.s.labels){
@@ -834,7 +836,8 @@ A.objectPanel=()=>{
    html+=details('生物动作与外观',prop,true,'bone');prop='';
    if(d.id==='mob-ender-dragon')html+=details('双翼、颈部和尾巴',dials(C.dragonDials),false,'move');
    html+=details('生物受光与投影',slide('亮度 (%)','o.exposure',20,200)+slide('受光 (%)','o.mobLight',0,160)+slide('自发光 (%)','o.mobGlow',0,200)+
-    (pinned?toggle('参与投影','o.mobCast'):toggle('落地阴影','o.mobGround'))+
+    (pinned?toggle('参与投影','o.mobCast'):toggle('落地阴影','o.mobGround')+
+     (d.mobGround&&s.light.shadowMode==='none'?'<p class="hint">请在光影效果中开启落地阴影</p>':''))+
     slide('景深虚化','o.depthBlur',0,16,.25)+slide('柔边阴影 (%)','o.softShadow',0,100),false,'sun');
   }
   if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
@@ -912,7 +915,9 @@ A.lookPanel=()=>{
   line(btn('light-flip','前光 / 逆光','sun'),btn('light-home','重置位置','undo')),true,'sun');
  html+=details('落地阴影',select('投影类型','l.shadowMode',{cast:'随灯光投影',round:'游戏椭圆影',contact:'只留接触影',none:'关闭阴影'})+
   color('阴影颜色','l.shadowColor','#100e21')+slide('投影深度 (%)','l.shadow',0,100)+slide('接触影 (%)','l.contact',0,100)+
-  slide('投影长度 (%)','l.shadowLength',20,220)+slide('地面纵深','l.shadowDepth',5,90)+slide('柔化','l.shadowSoft',0,38),false,'layers');
+  slide('投影长度 (%)','l.shadowLength',20,220)+slide('地面纵深','l.shadowDepth',5,90)+slide('柔化','l.shadowSoft',0,38)+
+  (s.light.shadowMode!=='none'&&s.labels.some(A.canGroundMob)?
+   btn('land-shadows','开启陆地生物投影','sun'):''),false,'layers');
  html+=details('明暗与色调',color('环境颜色','l.fill','#afcfff')+slide('环境染色 (%)','l.cool',0,100)+slide('近侧补光 (%)','l.bounce',0,120)+
   slide('自身投影 (%)','l.self',0,100)+slide('关节暗部 (%)','l.occlusion',0,100)+slide('表面反光 (%)','l.specular',0,150)+slide('盔甲天空反光 (%)','l.skyReflection',0,150)+
   slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('背景上方压暗','l.upperFade',0,100)+slide('下方压暗','l.lowerFade',0,100)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');

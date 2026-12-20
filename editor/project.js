@@ -430,6 +430,9 @@ C.restore=async data=>{
   for(const k of ['crystalYaw','crystalPitch','crystalPhase','exposure'])label[k]??=C.byLabel[label.id][k];
  }
  for(const mob of s.labels)if(C.byLabel[mob.id]?.type==='mob'){
+  // A plain pre-shadow project could not opt in. Never override a saved
+  // switch, a held decoration or the deliberate placement in a template.
+  if(!s.ref)C.defaultMobGround(mob);
   // Only the original placeholder in the legacy P048 scene represents
   // the final pale frame. Never recolor a user-placed creeper on load.
   if(!data.skinProfiles&&s.ref==='P048'&&mob.id==='cave-mob'&&mob.mobState==null&&

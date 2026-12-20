@@ -29,6 +29,11 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   const saved=await C.restore(doc);
   delete doc.project.labels.at(-1).mobGround;
   const old=await C.restore(doc);
+  doc.project.ref='F056';
+  const template=await C.restore(doc);
+  doc.project.ref='';
+  doc.project.labels.at(-1).mobGround=false;
+  const explicit=await C.restore(doc);
   doc.project.labels.at(-1).mobGround='no';
   let rejected=false;
   try{await C.restore(doc)}catch{rejected=true}
@@ -43,7 +48,8 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   const legacy=render('cast');
   d.mobGround=false;
   const off=render('cast');
-  const same=off.every((v,i)=>v===legacy[i]);
+  const changed=off.some((v,i)=>v!==legacy[i]);
+  const preserved=!template.labels.at(-1).mobGround&&explicit.labels.at(-1).mobGround===false;
   const results=[];
   for(const flip of [false,true]){
    d.flip=flip;d.mobGround=true;
@@ -60,11 +66,11 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   const large=C.mobSprite(d,610,C.defaultLight,'cast');
   const moving=C.mobSprite(d,610,C.defaultLight,'cast',true);
   const edited=C.mobSprite({...d,mobYaw:d.mobYaw+5},610,C.defaultLight,'cast',true);
-  return {restored:saved.labels.at(-1).mobGround,rejected,same,results,
+  return {restored:saved.labels.at(-1).mobGround,rejected,changed,preserved,results,
    reused:moving===large,preview:edited.sc*32};
  });
  console.log('Land mobs',inventory.land,checks);
- assert.ok(checks.restored&&checks.rejected&&checks.same);
+ assert.ok(checks.restored&&checks.rejected&&checks.changed&&checks.preserved);
  assert.ok(checks.reused&&checks.preview<=416);
  const r=checks.results;
  for(const v of r)assert.ok(v.count>20&&v.y>0,JSON.stringify(v));
@@ -72,5 +78,16 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   assert.ok(r[i+1].count>r[i].count);
   assert.ok(r[i+2].count>r[i].count&&r[i+2].x>0,'cast shadows follow the light after flipping');
  }
- console.log('PASS 2D mob supports, light direction, shadow modes, UI undo and round trip');
+ const group=await p.evaluate(async()=>{
+  const scene=C.emptyProject(false);
+  scene.labels=['mob-pig','mob-cow','hen','mob-cod','mob-ghast','mob-ender-dragon'].map((id,i)=>
+   C.labelLayer(id,{canvasLocked:i===1,mobGround:false,visible:false}));
+  await A.replace(scene);
+  A.run('land-shadows');
+  return A.s.labels.map(d=>d.mobGround);
+ });
+ assert.deepEqual(group,[true,false,true,false,false,false]);
+ await p.keyboard.press('Control+z');
+ await p.waitForFunction(()=>A.s.labels.length===6&&A.s.labels.every(d=>d.mobGround===false));
+ console.log('PASS grounded mobs, bulk shadow recovery, direction, UI undo, templates and migration');
 });

@@ -1600,6 +1600,8 @@ C.englishLabels={
  "前光 / 逆光":"Front / back",
  "重置位置":"Reset position",
  "落地阴影":"Ground shadow",
+ "请在光影效果中开启落地阴影":"Turn on ground shadows in Lighting",
+ "开启陆地生物投影":"Enable land mob shadows",
  "投影类型":"Shadow type",
  "随灯光投影":"Follow light",
  "游戏椭圆影":"Game ellipse",

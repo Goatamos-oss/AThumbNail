@@ -435,7 +435,7 @@ A.addLabel=layer=>{
    delete A.s.background.keptFeet?.[layer.bind];
   }
   const inMobs=A.step==='actors'&&A.tab==='mob'&&C.byLabel[layer.id]?.type==='mob';
-  if(C.byLabel[layer.id]?.type==='mob')layer.mobGround??=C.mobGroundDefault(layer.id);
+  C.defaultMobGround(layer);
   A.s.labels.push(layer);
   const inResources=A.desk.active()&&A.step==='resources';
   if(!inMobs&&!inResources){setStep('elements');A.elementMode=C.isParticle(layer)?'particle':C.isSpatial(layer)?'3d':'2d'}
@@ -786,6 +786,9 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  select:id=>{editView();select(id);A.refresh(false);fold('properties')},
  guides:()=>{A.showGuides=!A.showGuides;updateOutline(hover)},
  'source-mode':mode=>A.change(()=>{A.modeLight(mode);A.showGuides=true;A.fxActive=false}),
+ 'land-shadows':()=>A.change(()=>{
+  for(const d of A.s.labels)if(A.canGroundMob(d))d.mobGround=true;
+ }),
  'light-home':()=>A.change(()=>{
    const {source,angle,elevation,lightX,lightY,lightZ}=C.template(A.s.variant||A.s.ref).light;
    Object.assign(A.s.light,{source,angle,elevation,lightX,lightY,lightZ});A.showGuides=true;A.fxActive=false;

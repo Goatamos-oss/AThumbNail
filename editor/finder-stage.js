@@ -599,6 +599,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function create(a){
   if(d.newIDs.includes(id)&&!stand())remove();
+  if(a.uid)C.defaultMobGround(a);
   const list=a.uid?d.draft.labels:d.draft.actors,max=a.uid?120:32;
   if(list.length>=max||d.stands.length>=32){status('最多同时摆放 32 个对象。可移除对象再试。');return false}
   d.history?.flush();
