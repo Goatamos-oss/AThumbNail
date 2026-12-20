@@ -6,6 +6,20 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.18':{
+  date:'2026-12-20',title:['图层编组、成就墙与天空分层','Layer groups, advancements and skies'],
+  items:[
+   ['选中骑手和战马，按 Ctrl+G 一起移动。锁住背景，双击组里的角色就能单独调动作。','Select rider and horse and press Ctrl+G to move them together. Lock the background and double-click a player to edit their pose.','grass','图层锁与编组','Lock and group layers'],
+   ['从「游戏界面」添加一枚成就或整面成就墙。换图标、改边框、连出路线，也能摆进 3D 场景。','Add an advancement badge or a full grid. Choose icons, frames and connections, then place the panel in 2D or 3D.','diamond','自定义成就墙','Advancement grids'],
+   ['把成就、标题或光效放到天空层，树梢和建筑会挡住它们。背景也能拆成两张透明 PNG。','Put badges, text or flares behind treetops and buildings. Export sky and terrain as separate transparent PNGs.','sun','方块与天空','Blocks and sky']
+  ],
+  details:[
+   ['「踏雪骑战」加入 PVP 对决。骑手与战马、武器反光、轮廓光、冰雾和逆光已分组。','Snow Rider joins PvP with separate groups for rider and horse, weapon glints, rim lighting, snow mist and backlighting.'],
+   ['工程选过位置后，Ctrl+S 保存到同一文件，Ctrl+Shift+S 另存为。自动恢复草稿与手动保存分开。','Ctrl+S saves back to the chosen file where supported. Ctrl+Shift+S saves a copy. Recovery drafts stay separate.'],
+   ['修复投稿副本丢失镜头投影，导致烟圈变大、暴击粒子偏移的问题。','Public copies retain the camera projection for smoke rings, critical hits and other particles.'],
+   ['工作台、铁砧与成就墙的投稿副本会保留南瓜、床等使用多张纹理的原版方块。','Community copies of crafting grids, anvils and advancements keep built-in blocks such as pumpkins and beds.']
+  ]
+ },
  '0.6.17':{
   date:'2026-12-20',title:['皮肤绘制、悬浮界面与基岩版存档','Skin painting, floating panels and Bedrock worlds'],
   items:[

@@ -6,7 +6,7 @@
 
 **界面语言** · 官网、网页版编辑器和 Windows 版首次打开会分别询问语言。编辑器里点右上角「⋯」切换语言，旧版可直接点顶部的语言按钮。取消「记住选择」后，下次进入会重新询问。
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [历史版本](https://amosgame.com/athumbnail/#history) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 **[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
 
@@ -17,6 +17,8 @@
 AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的构图，换上自己的皮肤、场景和道具，调整光源，导出图片。无需账号或激活码。
 
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
+
+**0.6.18**　锁定和编组图层，把成就墙放在树梢和山峰后面。用 [踏雪骑战](https://amosgame.com/athumbnail/editor/#CS001) 试着一起移动骑手、战马和反光。详见[快捷键与使用说明](docs/releases/0.6.18.md)。
 
 **0.6.17**　画皮肤、叠五官、调整生物外形。在 3D 里把背包放到手边，或导入基岩版世界取景。支持触屏双指构图和项目回收站。详见[使用入口与兼容范围](docs/releases/0.6.17.md)。
 
@@ -40,7 +42,7 @@ AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。
 5. 「角色」有 9 个原版默认角色、43 份玩家皮肤记录、52 个角色动作和 91 个生物条目（Vanilla 26.2 / 26.3）。在 3D 里选中玩家，点左侧「换当前皮肤」或右侧「皮肤、装备与纹饰」。支持玩家名查询、导入 PNG、双手道具、披风、鞘翅和分部位纹饰。选中一位玩家，按 X 交换左右手物品。左侧皮肤卡用于添加新玩家。打开「动作编排」直接拖关节摆姿势，按 G 自由移动部位，按 R 旋转。可以保存动作，也能把角色搭配保存到本机。人群可以修改队形、两翼高度、消失点与朝向目标。
 6. 「素材库」支持 2D 和 3D 分类、拼音和模糊搜索。双击工作台、箱子或快捷栏编辑物品槽。点绿色配方书搜索成品和材料，也能手动搭配。开启「自动匹配成品」后按原版配方更新结果，手动改成品会关闭自动匹配。方块自动显示模型，剑、钻石等可勾选「立体」。可以同时试写 24 种像素字，或加名牌、生命值、站脚平台与箭头。选平台可按格改长宽，拖动站脚点移动人物，按住 Shift 对齐格子中心。主光、阴影、泛光可在「光影效果」中单独调整。「原版粒子」可以在 2D 和 3D 中直接选帧、设轨迹和绑定目标。部分效果可以跟随一只手或两个物件的中点。在对象属性或「更多」里点「钢笔蒙版」，可以绘制曲线、镂空并羽化边缘。
-7. 在「我的方案」中保存可编辑版本，拖动分隔线比较，勾选多张可导出 ZIP。Ctrl+S 另存 `.athumb` 工程。导出封面支持 720p 到 4K 的 PNG、JPG、WebP，后两种可以限制每张的文件大小。也可以单独导出背景，或把人物、人群、元素保存成透明 PNG。
+7. 在「我的方案」中保存可编辑版本，拖动分隔线比较，勾选多张可导出 ZIP。Ctrl+S 保存 `.athumb`，Ctrl+Shift+S 另存为。不支持直接写回的浏览器会下载副本。导出封面支持 720p 到 4K 的 PNG、JPG、WebP，后两种可以限制每张的文件大小。也可以单独导出背景，或把人物、人群、元素保存成透明 PNG。
 
 [查看 3D 布景](docs/guide/scene.png) · [人群布阵](docs/guide/crowd.png) · [动作编排](docs/guide/pose.png) · [生物动作](docs/guide/mob.png) · [像素字体](docs/guide/vault.png)
 
