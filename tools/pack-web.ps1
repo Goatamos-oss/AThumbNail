@@ -44,11 +44,11 @@ foreach ($kind in @('model','item','block','text','pose','character')) {
 }
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $site 'editor/files.json') -Encoding utf8 | ConvertFrom-Json -AsHashtable
 if ($manifest.version -cne $v -or $manifest.files.Count -lt 78) { throw 'Missing web editor' }
-foreach ($key in @('index.html','app.js','app.css','artwork.js','theme-spec.js','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {
+foreach ($key in @('index.html','app.js','app.css','worker.js','artwork.js','theme-spec.js','icon.svg','LICENSES.txt','assets/ember-ridge.webp','assets/void-crossing.webp')) {
     if (!$manifest.files.ContainsKey($key)) { throw "Missing online editor file $key" }
 }
 foreach ($key in $manifest.files.Keys) {
-    if ($key -cnotmatch '^(index\.html|app\.(css|js)|(artwork|theme-spec)\.js|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
+    if ($key -cnotmatch '^(index\.html|app\.(css|js)|(artwork|theme-spec|worker)\.js|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
         (Get-FileHash -LiteralPath (Join-Path $site "editor/$key")).Hash.ToLowerInvariant() -cne $manifest.files[$key]) {
         throw "Unknown or modified web asset $key"
     }

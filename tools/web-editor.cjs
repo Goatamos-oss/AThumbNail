@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),dir=path.join(root,'editor');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 module.exports=function bundle(write,info){
- const hashes={},v=info.version;
+ const hashes={},external={},v=info.version;
  const put=(name,data)=>{
   if(!data.length||hashes[name])throw Error('Missing or duplicate web asset '+name);
   hashes[name]=hash(data);write('editor/'+name,data);
@@ -51,6 +51,7 @@ module.exports=function bundle(write,info){
      if(data.toString('ascii',8,12)!=='WEBP')throw Error('Invalid WebP '+id);
      const url=type==='photos'?tagged('photos/'+id+'.webp',data):
       '../'+(type==='cards'?'gallery/'+id:'duels/'+id+'-new')+'.webp?v='+hash(data).slice(0,16);
+     if(url.startsWith('../'))external[url.split('?')[0]]=hash(data);
      urls[id]=url;
     }
     return 'window.CoverLocal.'+type+'='+JSON.stringify(urls)+';';
@@ -81,6 +82,9 @@ module.exports=function bundle(write,info){
   .replaceAll(' file:','');
  if(!html.includes('class="web-install"')||html.includes('reference-previews')||html.includes('src="desktop.js"'))throw Error('Invalid web entry');
  put('index.html',html);
+ const assets={...external,...hashes},revision=hash(JSON.stringify(assets));
+ const worker=read('../site/editor-worker.js').replace('__ATH_STATIC_ASSETS__',JSON.stringify({assets,revision}));
+ new vm.Script(worker,{filename:'editor/worker.js'});put('worker.js',worker);
  write('editor/files.json',JSON.stringify({version:v,files:hashes},null,2)+'\n');
  console.log('Web editor',Object.keys(hashes).length+' files,',Buffer.byteLength(script),'bytes of script,',Object.keys(photos.CoverLocal.photos).length+' on-demand backgrounds');
 };
