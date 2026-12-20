@@ -4,6 +4,9 @@
 'use strict';
 const C=window.CoverStudio;
 const shots=new Map();
+// A complete study already contains its final pose, grip and lighting.
+// Reapplying the old measured deltas would undo the hand-authored projection.
+C.completeStudy=id=>shots.get(id)?.complete===true;
 function shot(id,actors,props={}){
  if(!C.refIndex[id]||shots.has(id))throw Error('模板编号异常 '+id);
  shots.set(id,{id,plate:id,light:'original',actors,...props});
@@ -749,13 +752,20 @@ shot('J028',[
  lighting:{ambient:80,contrast:100,saturation:116,bloom:9,vignette:9}
 });
 shot('MP032',[
- actor('manepear','horizon',709,1113,920,196,'',{pitch:-5,rim:9,perspective:54,shadow:0,exposure:96,roll:2,left:'diamond_sword',
-  angles:{head:[6,7,-5],la:[-18,1,0]},
-  off:tool(59,[-30,-51,-3],'#632bd0',103,{brightness:81})})
+ // Low camera, chest toward us. The right arm and sword sit on screen left.
+ actor('manepear','horizon',644,996,795,346.81,'diamond_sword',{
+  pitch:-7.04,roll:-.56,headScale:99,perspective:41.66,shadow:0,rim:0,exposure:85,faceExposure:108,contrast:90,saturation:111,
+  glintColor:'#9863ff',glintAmount:110,glintWash:30,glintPhase:37,
+  layerShadow:true,inkBlur:70,inkX:-15,inkY:10,inkOpacity:91,inkColor:'#0f0912',
+  angles:{head:[-.95,-14.9,.84],la:[-1,-4,2.3],ra:[-14.47,1.63,-2.82],body:[1.09,-.44,-.43],rl:[0,0,-1],ll:[0,0,2]},
+  offsets:{head:[.22,.42,.03],la:[.06,.2,-.15],ra:[.16,.18,-.1]},
+  main:tool(82.4,null,'#7545fe',120,{pitch:3,yaw:-23,roll:1,x:.56,y:-.08,z:1.34,depth:94,profileWidth:122,brightness:104,halo:0})})
 ],{
- labels:[mark('mythwall',641,466,1531,{rows:3,cols:8,fill:24,angle:0,opacity:100,icon:'normal',behind:true,wide:false}),
-  mark('power',637,90,1170,{text:'20 Hearts',border:1.4,edge:'#173663'})],
- lighting:{contrast:103,bloom:9,vignette:21,saturation:98,key:63,ambient:86,angle:-62}
+ complete:true,
+ labels:[mark('mythwall',733,505,1610,{rows:3,cols:8,lineStep:18,fill:24,angle:0,opacity:100,icon:'normal',behind:true,wide:false}),
+  mark('power',643,94,1140,{text:'20 Hearts',border:0,cleanType:true,letterHeight:94,layerShadow:true,inkColor:'#0d061c',inkOpacity:74,inkBlur:25,inkX:10,inkY:30})],
+ lighting:{angle:-32,elevation:40,ambient:87,key:35,fill:'#fffbd4',tint:'#fffed3',self:5,cool:20,specular:0,occlusion:10,
+  contrast:104,bloom:0,vignette:0,saturation:103,referenceGrade:55}
 });
 shot('AC003',[
  actor('acookiegod','calm',648,364,306,337,'',{pitch:27,rim:17,perspective:31,exposure:87,

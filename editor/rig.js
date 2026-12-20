@@ -198,6 +198,54 @@ C.pushArm=(actor,key,from,amount=7)=>{
  actor[key+'Scale']=Math.min(190,Math.round((actor[key+'Scale']??100)*1.16));
  return true;
 };
+// Original bracers. Use the forearm's frame even when the elbow is bent.
+// The same mesh runs in the pose window, on the canvas and in a 3D world.
+function duelist(a,box,arm,ra,la,body,rl,ll){
+ if(!a.duelGear||a.armorOnly||a.unit||a.armor.chest!=='none')return;
+ const red=C.swatch(a.duelColor||'#d50b31'),dark=C.swatch('#180e13'),metal=C.swatch('#e3a698');
+ const piece=(f,center,size,src)=>box(f,center,size,src,0,0,{repeat:true});
+ // A plain outfit accepts tailored accents. The skin underneath and its
+ // overlays stay intact. The buttons and stripes follow their own bones.
+ if(a.uniform){
+  const pearl=C.swatch('#f4d7c2');
+  for(const y of [3.23,6.43])piece(body,[.36,y,2.25],[.95,1.01,.16],pearl);
+  piece(body,[0,11.39,2.24],[1.42,.95,.2],red);
+  for(const [bone,sign] of [[ra,-1],[la,1]]){
+   const tilt=fn(0,0,sign*16);
+   const shieldArm=a[sign>0?'left':'right']==='item/shield';
+   const patch=p=>bone(add(tilt(p),[sign*(arm*.5-(shieldArm?1.94:.96)),shieldArm?-.86:.48,2.24]));
+   piece(patch,[0,0,0],[.73,1.61,.1],red);
+  }
+  if(a.armor.legs==='none')for(const [leg,sign] of [[rl,-1],[ll,1]]){
+   piece(p=>leg(p),[sign*1.43,-2.45,2.2],[.29,4.87,.09],red);
+  }
+ }
+ for(const [bone,side] of [[ra,'right'],[la,'left']]){
+  const hand=distal(bone),w=arm+.62;
+  if(a[side]==='item/shield'){
+   // The bright band encircles the middle of the straight forearm. Its
+   // bevel is not an elbow. The red end cap is the bottom of the fist.
+   const sign=side==='left'?1:-1,span=a.uniform?arm-.81:arm+.52;
+   const cx=a.uniform?.25*sign:0,edge=cx-sign*span/2;
+   const band=([x,y,z])=>hand([x,y-.19*sign*x,z]);
+   const trim=C.swatch('#ffe7d9'),rim={repeat:true,luminous:111};
+   box(band,[0,-5.63,0],[w+.49,1.84,4.92],dark,0,0,{repeat:true,cloth:true});
+   box(band,[0,-5.63,2.56],[w+.54,1.78,.21],metal,0,0,{repeat:true,cloth:true});
+   box(band,[-sign*(w+.54)/2,-5.63,-2.49],[.07,1.84,.07],trim,0,0,{...rim,cloth:true});
+   box(band,[-sign*(w+.54)/2,-6.56,-1.84],[.07,.07,1.25],trim,0,0,{...rim,cloth:true});
+   piece(hand,[cx,-7.8,0],[span,4.69,4.16],dark);
+   piece(hand,[cx,-9.77,0],[span+.03,.87,4.21],red);
+   box(hand,[cx,-9.77,2.12],[span+.04,.87,.055],red,0,0,{repeat:true,luminous:146});
+   box(hand,[edge,-8.38,2.12],[.055,3.75,.06],trim,0,0,rim);
+   box(hand,[edge,-10.23,0],[.06,.055,4.26],trim,0,0,rim);
+   piece(hand,[cx,-7.06,2.12],[.91,.94,.1],C.swatch('#0b070a'));
+   continue;
+  }
+  piece(hand,[0,-8.68,0],[w,3.16,4.37],red);
+  piece(hand,[0,-7.13,0],[w+.08,.26,4.53],dark);
+  for(let i=0;i<4;i++)piece(hand,[(i-1.5)*w/4,-10.27,0],[w*.14,.08,.62],dark);
+ }
+}
 function geometry(a){
  if(a.motes)return C.particleMesh(a,fn);
  const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),tex=C.skinTexture(a.skin,a.slim),legacy=tex.width===tex.height*2;
@@ -423,10 +471,15 @@ function geometry(a){
   if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
   box(head,[0,a.brimHeight,0],[w,a.brimDepth??.52,w],hat,0,0,{repeat:true});
  }
- skinBox(rightArm,[0,-4,0],[arm,12,4],[40,16],[40,32]);
- skinBox(leftArm,[0,-4,0],[arm,12,4],legacy?[40,16]:[32,48],[48,48],legacy);
+ // Trim only the section enclosed by a shield gauntlet, so the normal
+ // skin and both layers resume at the same wrist when it is unequipped.
+ for(const [bone,side,base,outer,flip] of [[rightArm,'right',[40,16],[40,32],false],[leftArm,'left',legacy?[40,16]:[32,48],[48,48],legacy]]){
+  const cut=a.duelGear&&a.uniform&&a.armor.chest==='none'&&!a.unit&&a[side]==='item/shield'?4.33:0;
+  skinBox(bone,[0,-4+cut/2,0],[arm,12-cut,4],base,outer,flip);
+ }
  skinBox(rl,[0,-6,0],[4,12,4],[0,16],[0,32]);
  skinBox(ll,[0,-6,0],[4,12,4],legacy?[0,16]:[16,48],[0,48],legacy);
+ duelist(a,box,arm,rightArm,leftArm,body,rl,ll);
  // Armor follows the same transforms as the body parts. A custom atlas uses the Java two-layer layout.
  for(const [slot,key] of Object.entries(a.armor)){
   if(!key||key==='none'||slot==='helmet'&&headModel)continue;

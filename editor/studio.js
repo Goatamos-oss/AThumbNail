@@ -89,7 +89,7 @@ function paint(){
  try{
   if(drag||fieldEdit)syncAims();
   if(clean){
-   const s={...A.s,lensFX:null,weather2D:null,actors:[],army:{...A.s.army,show:false},labels:[],fx:[],light:{...A.s.light,vignette:0,bloom:0,contrast:100,saturation:100}};
+   const s={...A.s,lensFX:null,weather2D:null,actors:[],army:{...A.s.army,show:false},labels:[],fx:[],light:{...A.s.light,vignette:0,grain:0,bloom:0,contrast:100,saturation:100}};
    A.frame=C.drawCover(photo,s,A.background);
   }else{
    const live=!!(drag&&!drag.pan||fieldEdit?.live||A.previewClip||A.directPose?.busy2D());

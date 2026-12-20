@@ -5,6 +5,7 @@
 const C=window.CoverStudio,create=C.template;
 C.template=request=>{
  const s=create(request),edit=C.layoutAdjustments[s.ref];
+ if(C.completeStudy(s.ref))return s;
  if(!edit){
   // Extra studies are available from the reference library without a
   // generated layout entry. Their hand-adjusted poses still apply.

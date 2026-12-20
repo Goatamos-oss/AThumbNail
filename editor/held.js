@@ -271,8 +271,29 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   const wrist=Math.abs(n[0])*(a.slim?1.66:2.16)+Math.abs(n[1])*(n[1]>0?2.1:1.55)+Math.abs(n[2])*2.15;
   const margin=Math.max(0,(wrist+.14)/scale-3);
   const frame=p=>at(up(face(p.map(v=>v*scale))));
-  const panel=([x,y,z])=>frame([x,y*(gear.shieldHeight??100)*.01,z]);
+  const panel=([x,y,z])=>frame([x,y*(gear.shieldHeight??100)*.01,
+   gear.armStrap?3+margin+(z-3-margin)*C.clamp((gear.depth??100)*.01,.3,3):z]);
   box(panel,[0,0,3.5+margin],[12,22,1],tex,0,0,{metal:true,shield:true,prop:true,glint,hand:side});
+  if(gear.armStrap){
+   // Short leather straps wrap the wrist and join the shield's inner face.
+   // Keep them in forearm space so a turn or an elbow bend carries the shield.
+   const leather=C.swatch('#382023'),w=(a.slim?3:4)*(gear.armWidth??100)*.01+.79;
+   const wrap=fn(0,gear.twist||0,0),local=p=>arm(wrap(p));
+   const center=3+margin;
+   const fitted=a.duelGear&&a.uniform&&!a.armorOnly&&a.armor.chest==='none'&&!a.unit;
+   if(!fitted)box(local,[0,-7.1,0],[w,.82,4*(gear.armWidth??100)*.01+.8],leather,0,0,style);
+   // Project the sleeve centre onto the inside of the panel. An offset
+   // shield must not leave a floating grip in front of the player's hand.
+   const across=rotate(up(face([1,0,0]))),down=rotate(up(face([0,1,0])));
+   const from=[0,fitted?-5.62:-7.1,0],delta=from.map((v,i)=>v-pivot[i]);
+   const nearest=(axis,r)=>C.clamp(delta.reduce((v,d,i)=>v+d*axis[i],0)/scale,-r,r);
+   const x=nearest(across,5.35),y=nearest(down,11*(gear.shieldHeight??100)*.01-1);
+   const end=add(pivot,rotate(up(face([x*scale,y*scale,center*scale]))));
+   const bridge=([u,v,w])=>arm(from.map((d,i)=>d+(end[i]-d)*w+u*across[i]+v*down[i]));
+   box(bridge,[0,0,.5],[.82,1.12,1],leather,0,0,{...style,cloth:true});
+   box(frame,[x,y,center-.08],[1.05,1.41,.2],leather,0,0,style);
+   return grip;
+  }
   // Remap the six-pixel grip texture from the palm to the inside of the
   // shield. Extending it symmetrically pokes a grey bar through the wrist.
   const handle=p=>frame([p[0],p[1],-.6+(p[2]+3)*(3.6+margin)/6]);

@@ -227,6 +227,8 @@ A.playerPanel=(a,tab,stage=null)=>{
   html+=A.headSlot(a,{toggle,slide},stage);
   if(stage)html+=section('盔甲与服装');
   html+=toggle('隐身 · 只显示装备','a.armorOnly')+toggle('纯色服装','a.uniform')+(a.uniform?color('衣裤和手套','a.uniformColor'):'');
+  if(!a.armorOnly)html+=toggle('决斗护具','a.duelGear')+(a.duelGear?color('护腕颜色','a.duelColor','#d50b31')+
+   note('护腕会跟随手臂，穿上胸甲后自动隐藏。'):'');
   const helmet=a.armor.helmet!=='none';
   if(!a.headItem)html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
   if(!a.headItem&&(helmet?a.helmetBand:a.brim))html+=slide('上下位置','a.brimHeight',0,9,.1)+
@@ -488,15 +490,22 @@ function handControls(a,side,stage=null){
     (d==='item/end_crystal'?toggle('立体末地水晶',key+'.crystal3d')+(inHand.crystal3d?slide('水晶旋转 (°)',key+'.crystalPhase',0,360):''):'')+
     (d==='item/trident'?slide('顶部比例 (%)',key+'.crest',70,240)+(inHand.glint?slide('顶部高光 (%)',key+'.tip',0,200):''):'')+
     (!C.isLocalModel(d)&&/_(sword|spear)$/.test(d)?slide(d.endsWith('_spear')?'长矛宽度 (%)':'剑身宽度 (%)',key+'.profileWidth',40,150)+(inHand.glint?slide(d.endsWith('_spear')?'矛尖高光 (%)':'剑尖高光 (%)',key+'.tip',0,200)+
-      slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
+      (d.endsWith('_sword')?slide('剑刃高光 (%)',key+'.bladeCore',0,100):'')+slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+
     slide('左右偏移',key+'.x',-12,12,.1)+slide('上下偏移',key+'.y',-12,12,.1)+slide('前后偏移',key+'.z',-12,12,.1)+
-    (d==='item/shield'?slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(['plain','wood'].includes(a.shieldPattern)?'':color('图案颜色','a.shieldInk'))):''):'');
+    (d==='item/shield'?toggle('盾牌套臂',key+'.armStrap')+slide('盾面高度 (%)',key+'.shieldHeight',45,140)+select('盾面图案','a.shieldPattern',shieldPatterns)+(a.shieldPattern==='vanilla'?'':color('盾面颜色','a.shield','#9255ed')+(a.shieldPattern==='text'?textField('盾面字母或数字','a.shieldText',3):'')+(['plain','wood'].includes(a.shieldPattern)?'':color('图案颜色','a.shieldInk'))):''):'');
  return stage?content:details(tag+' · '+name,content,!!inHand&&side===A.hand,'box');
+}
+function graphicShadow(d,prefix){
+ const key=prefix+'.';
+ return toggle('图层投影',key+'layerShadow')+(d.layerShadow?
+  color('投影颜色',key+'inkColor','#100e1d')+
+  range('投影浓度 (%)',key+'inkOpacity',0,100,d.inkOpacity??60)+range('投影模糊',key+'inkBlur',0,100,d.inkBlur??26)+
+  range('向右偏移',key+'inkX',-180,180,d.inkX??8)+range('向下偏移',key+'inkY',-180,180,d.inkY??16):'');
 }
 function outlinePanel(a){
  return details('轮廓与融合',
-  line(btn('relight','局部补光','brush'))+
+  line(btn('relight','局部补光','brush'))+(!A.pinned(a.id)?graphicShadow(a,'a'):'')+
   slide('人物亮度 (%)','a.exposure',35,180)+slide('面部亮度 (%)','a.faceExposure',15,200)+slide('人物对比度 (%)','a.contrast',40,190)+slide('人物饱和度 (%)','a.saturation',0,190)+slide('脚下阴影 (%)','a.shadow',0,135)+
   (A.s.background.view&&!A.pinned(a.id)?ctrl('按地形裁切阴影',`<input type="checkbox" data-field="a.autoShadow" ${a.autoShadow!==false?'checked':''}>`):'')+
   slide('投影下移 (像素)','a.shadowDrop',0,720)+slide('投影水平偏移','a.shadowShift',-640,640)+
@@ -788,11 +797,13 @@ A.objectPanel=()=>{
    prop+=select('标题穿插','o.titleOverlap',C.titleOverlaps,'none')+
     note('选中的部位会盖住标题，身体留在字后。换动作时自动跟随。');
    prop+=btn('open-looks','浏览立体字与光效','type','','wide')+select('标题字形','o.style',C.titleStyles,'classic');
+   if(!d.style||d.style==='classic')prop+=toggle('简洁粗体','o.cleanType')+range('字高 (%)','o.letterHeight',50,200,d.letterHeight??100);
    if(Object.hasOwn(C.depthRecipes,d.style))prop+=select('字体','o.titleFont',C.depthFonts,'auto')+
     color('侧面颜色','o.sideColor',d.edge)+slide('立体收缩 (%)','o.vanish',0,45)+slide('斜体倾角 (%)','o.lean',-40,40)+
     slide('色散','o.fringe',0,10,.1)+slide('投影强度 (%)','o.drop',0,100);
    if(d.style&&d.style!=='classic')prop+=color('渐变底色','o.bottom',d.color)+slide('立体厚度','o.depth',0,24);
   }
+  if(editable==='title'||editable==='name')prop+=graphicShadow(d,'o');
   if(d.bracket)prop+=color('方括号','o.bracket');
   if(d.id==='resource-icon')prop+=toggle('立体模型','o.solid');
   if(d.solid&&C.isStageBlock(d))prop+=select('方块形状','o.blockCut',C.blockCuts,'full');
@@ -920,7 +931,7 @@ A.lookPanel=()=>{
    btn('land-shadows','开启陆地生物投影','sun'):''),false,'layers');
  html+=details('明暗与色调',color('环境颜色','l.fill','#afcfff')+slide('环境染色 (%)','l.cool',0,100)+slide('近侧补光 (%)','l.bounce',0,120)+
   slide('自身投影 (%)','l.self',0,100)+slide('关节暗部 (%)','l.occlusion',0,100)+slide('表面反光 (%)','l.specular',0,150)+slide('盔甲天空反光 (%)','l.skyReflection',0,150)+
-  slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('背景上方压暗','l.upperFade',0,100)+slide('下方压暗','l.lowerFade',0,100)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');
+  slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('胶片颗粒','l.grain',0,100)+slide('背景上方压暗','l.upperFade',0,100)+slide('下方压暗','l.lowerFade',0,100)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');
  html+=details('叠加效果 · '+s.fx.length,
    '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
    (C.isSpot(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.spotFields(layer,s.actors):

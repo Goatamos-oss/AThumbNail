@@ -52,7 +52,7 @@ const records=[
  ["P048","仅剩一颗心","Parrot","S7jXoxla3Yw","I Survived Minecraft on 1 Heart","挑战对比","洞穴中手持道具，斜放的生命值只剩一格，右侧有威胁。"],
  ["J010","金心三叉戟","Jaden-MAN","RntfFsMVVgo","I Collected a God Trident","挑战对比","金心网格与深色地面，人物斜持带有光晕的道具。"],
  ["J028","幸运生命值","Jaden-MAN","l1ENOirZuVg","Minecraft, But There Are Custom LUCKY Hearts","挑战对比","放大的道具栏和问号爱心略微倾斜，红色箭头指向其中一格。"],
- ["MP032","满血挑战","ManePear","gpfUdiTcWw4","How I Got 20 Hearts..","挑战对比","蓝天衬托多排红心，黄色背影居中，白色标题贴近顶部。"],
+ ["MP032","满血挑战","ManePear","gpfUdiTcWw4","How I Got 20 Hearts..","挑战对比","低机位正面，右手剑压在左下，三排红心铺满蓝天。"],
  ["AC003","孤岛生存","aCookieGod","c5Ij6Dl5n84","I Survived 100 Days in EXPANDING BIOMES in Minecraft Hardcore","挑战对比","高空俯视小块地形，四角有向外的箭头，天数在右上。"]
 ];
 C.references=records.map(([id,name,creator,videoId,title,group,reason])=>({

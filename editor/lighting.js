@@ -6,6 +6,7 @@ C.installLighting=installLighting;
 const {clamp,rgb}=C,deg=Math.PI/180;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 C.lightDefaults={
+ grain:0,
  upperFade:0,lowerFade:0,fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
  shadowColor:'#100e21',shadow:67,shadowSoft:5,shadowDepth:28,shadowLength:100,contact:76,
  source:'sun',lightX:934,lightY:88,lightZ:390,falloff:14
@@ -230,6 +231,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  // end stays locked to the mesh, including the extruded contour strips.
  const gradient=q.glint&&q.hand&&(inverted||a[q.hand]?.endsWith('_sword'))?(a.hands[q.hand].gradient||0)*.01:0;
  const endTint=gradient?rgb(a.hands[q.hand].endTint||'#ff54af'):null;
+ const core=q.glint&&q.hand&&a[q.hand]?.endsWith('_sword')?(a.hands[q.hand].bladeCore||0)*.01:0;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
  const parts=proj.parts,region=q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0;
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
@@ -370,7 +372,10 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    let gleam=0;
    // Follow the item sprite's diagonal, including the exposed side faces.
    const tipU=inverted?1-U/src.width:U/src.width;
-   const along=tip||gradient?clamp((tipU+1-V/src.height-.58)*.82):0;
+   const along=tip||gradient||core?clamp((tipU+1-V/src.height-.58)*.82):0;
+   // Sample texel centres so the bright edge steps with the sword's
+   // pixel art, including on large, foreshortened foreground blades.
+   const ridge=core&&!q.side?clamp(1.85-Math.abs((u+.5)/src.width+(v+.5)/src.height-1)*16):0;
    const fade=gradient?clamp((along-.64)*2.8):0;
    const band=fade*fade*(3-2*fade);
    // A falloff across the blade keeps the native bevel and pixel inlays
@@ -470,6 +475,11 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
      const lightness=hot*(.38*lum+.6*hue+.12*across*lum);
      const art=body*(q.side?.72:1)+lightness+gleam*.21*hue;
      val+=gradient*(art-val);
+    }
+    if(core&&along>.13){
+     const reflection=clamp((along-.13)*7)*core;
+     const bevel=val*.068+lum*(ch===0?.39:.175);
+     val+=reflection*(bevel+ridge*((ch===0?365:ch===1?310:272)-bevel)-val);
     }
     if(glintRim)val+=glintRim*(light.tint[ch]*.8+54);
     if(q.crest&&power&&a.hands[q.hand].tip){

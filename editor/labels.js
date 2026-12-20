@@ -390,12 +390,13 @@ function asset(d,f,sz){
  if(f.type==='title'){
   if(Object.hasOwn(C.depthRecipes,d.style))return C.depthTitle(d,sz);
   if(d.style&&d.style!=='classic')return displayTitle(d,sz);
-  const c=C.canvas(1),text=d.text||' ',font='1000 '+(d.id==='infty'?'187':'100')+'px "Arial Black","Microsoft YaHei","Segoe UI",sans-serif';
+  const c=C.canvas(1),text=d.text||' ',font=(d.cleanType?'bold ':'1000 ')+(d.id==='infty'?'187':'100')+'px '+
+   (d.cleanType?'Arial,"Microsoft YaHei",sans-serif':'"Arial Black","Microsoft YaHei","Segoe UI",sans-serif');
   const g=c.getContext('2d');g.font=font;
   const m=g.measureText(text),w=Math.max(16,m.width)+4*d.border+8,h=Math.max(80,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+d.border*4+8;
-  const scale=Math.min(sz/w,4096/h);
-  c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale);
-  g.scale(scale,scale);g.font=font;g.lineJoin='round';g.textAlign='center';
+  const stretch=(d.letterHeight??100)/100,scale=Math.min(sz/w,4096/(h*stretch));
+  c.width=Math.ceil(w*scale);c.height=Math.ceil(h*scale*stretch);
+  g.scale(scale,scale*stretch);g.font=font;g.lineJoin='round';g.textAlign='center';
   const y=(h+m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
   g.lineWidth=d.border*2;g.strokeStyle=d.edge;g.fillStyle=d.color;
   if(d.border>0)g.strokeText(text,w/2,y);g.fillText(text,w/2,y);return c;
@@ -446,11 +447,23 @@ C.labelImage=(d,width=384,light)=>{
  if(f.type==='particle')return C.particleImage(d,width);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
+};
+// Layer shadows follow alpha, independent of the scene's physical ground.
+// Canvas shadow distances are output pixels, unaffected by the current CTM.
+C.drawCutout=(g,layer,scale,...args)=>{
+ if(!layer.layerShadow||layer.inkOpacity===0){g.drawImage(...args);return}
+ g.save();
+ const a=Math.round((layer.inkOpacity??60)*2.55);
+ g.shadowColor=(layer.inkColor||'#100e1d')+a.toString(16).padStart(2,'0');
+ g.shadowBlur=(layer.inkBlur??26)*scale;
+ g.shadowOffsetX=(layer.inkX??8)*scale;
+ g.shadowOffsetY=(layer.inkY??16)*scale;
+ g.drawImage(...args);g.restore();
 };
 C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>{
  if(d.id==='first-person')return C.paintPov(g,d,scale,lamp,interactive);
@@ -479,6 +492,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
    }
   }
   if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
+  else if(d.layerShadow&&['title','name'].includes(C.byLabel[d.id]?.type))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
   else g.drawImage(t,-w/2,-h/2,w,h);
   g.restore();
  });
@@ -491,7 +505,8 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  const t=C.labelImage(d,width);if(!t)throw Error('缺少此元素的材质');
  const w=width,h=width*t.height/t.width+Math.abs(d.slant||0)*width,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
- const pad=d.id==='file'?C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):0;
+ const pad=d.id==='file'?C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):
+  d.layerShadow?(Math.max(Math.abs(d.inkX??8),Math.abs(d.inkY??16))+2*(d.inkBlur??26))*width/d.width:0;
  const scale=Math.min(1,4050/(Math.max(x,y)+2*pad)),c=C.canvas(Math.ceil((x+2*pad)*scale),Math.ceil((y+2*pad)*scale));
  // Thumbnails show the reusable asset. The standalone export instead
  // applies the same screen-space mask and lighting as the project.

@@ -96,25 +96,31 @@ C.reviewTemplate=s=>{
   Object.assign(s.duel,{style:'hall',left:'#9b140d',right:'#583780',width:23,angle:16,tint:76,sparks:19,haze:59});
   break;
  case 'F056':
-  // 左侧越过白线，右侧斜持木盾，盾面避开袖口。
-  Object.assign(a[0],{angles:{body:[5.73,-9.7,7.05],head:[-10.45,2.99,-12.02],ra:[-68.36,24.59,-23.16],la:[-9.49,8.51,-2.63],rl:[-46,-10,-32],ll:[23,6,28]},yaw:17.5,pitch:8.85,roll:-4.48,x:233.82,y:850.99,size:731.22,right:'item/iron_sword',rim:51,headScale:116,brimDepth:1,perspective:6,lensShift:0.12,rimColor:'#ff9a45',exposure:139,faceExposure:137,contrast:99,saturation:101,offsets:{ra:[0.75,1.49,1.1],head:[-0.31,-0.71,-0.08],la:[-1.09,-0.35,-2.31]}});
-  Object.assign(a[0].hands.right,{scale:144.26,pitch:26.3,yaw:10.24,roll:66.85,x:0.64,y:0.12,z:1.39,shine:142,halo:70,depth:78,facet:15,edgeLight:86,gradient:98,endTint:'#ffb109',profileWidth:55,tip:110,armWidth:116,twist:33,brightness:140,tint:'#bd9b80'});
+  // The shield straps to a straight forearm. Its cuff and red end cap project at different depths.
+  Object.assign(a[0],{yaw:12.95,pitch:8.85,roll:-4.48,x:226.667,y:860.571,size:768.43,headScale:115.19,perspective:7.18,lensShift:0.12,rim:83,rimWidth:4,rimColor:'#ffb45b',exposure:127,faceExposure:137,contrast:99,saturation:100,right:'item/iron_sword'});
+  Object.assign(a[0],{angles:{body:[6.24,-9.79,4.69],head:[-8.52,4.23,-9.82],ra:[-74.91,21.39,-27.98],la:[-9.49,8.51,-2.63],rl:[-43.71,-10.56,-32.5],ll:[23.61,5.22,30.59]},offsets:{ra:[0.79,0.7,1.44],head:[-0.4,-1.06,-0.07],la:[-1.09,-0.35,-2.31]},flex:{ra:8.36}});
+  Object.assign(a[0].hands.right,{scale:128.62,pitch:25.29,yaw:5.14,roll:65.5,x:2,y:-0.81,z:1.7,shine:56,halo:70,depth:105,facet:24,edgeLight:49,gradient:86,endTint:'#ffbd36',profileWidth:54,tip:118,armWidth:118,twist:26,brightness:124,tint:'#ccb890'});
   Object.assign(a[0].hands.left,{twist:4.18});
-  Object.assign(a[1],{angles:{body:[-0.78,2.35,10.65],head:[9.44,11.8,-5.91],la:[-67.96,-0.37,25.17],ra:[-105.15,-21.61,46.25],ll:[-46,0,51],rl:[32,0,39]},yaw:334.04,pitch:5.03,roll:6.18,x:908.27,y:891.52,size:805.75,rim:39,headScale:90.9,perspective:68.07,lensShift:3.27,rimWidth:4.5,rimColor:'#ffb880',exposure:92,faceExposure:131,contrast:105,saturation:96,shieldPattern:'wood',offsets:{la:[-3,-1.88,1.1],ra:[-0.3,-0.59,-0.61],head:[-0.82,0.47,-0.63],ll:[-0.3,-0.6,0.12]},shield:'#772117'});
-  Object.assign(a[1].hands.right,{scale:131.16,pitch:92.72,yaw:39.82,roll:62.19,y:-0.39,z:-0.56,shine:45,halo:24,depth:57,facet:-46,edgeLight:62,gradient:99,endTint:'#fff5d9',tip:37,armWidth:86,twist:-72,brightness:128,tint:'#352125'});
-  Object.assign(a[1].hands.left,{scale:89.5,pitch:165.22,yaw:-99.64,roll:-263.49,x:1.13,y:-2.4,z:1.07,profileWidth:81,shieldHeight:75.48,armWidth:91,twist:19.35,brightness:55});
-  Object.assign(s.labels[0],{x:-4,y:-26});
-  Object.assign(s.labels[1],{x:-11,y:-16,width:404});
-  Object.assign(s.fx[0],{x:494,y:338,width:287,opacity:75});
-  Object.assign(s.fx[1],{x:305,y:423,width:245,opacity:80,angle:12});
+  Object.assign(a[1],{yaw:3.53,pitch:-0.33,roll:6.16,x:1068.682,y:897.688,size:741.61,headScale:100.05,perspective:72,lensShift:3.27,rim:71,rimWidth:1.8,rimColor:'#fff6e8',exposure:98,faceExposure:172,contrast:109,saturation:108,rimSide:'left',raScale:86.74,laScale:93.61,uniform:true,uniformColor:'#180e10',duelGear:true,duelColor:'#95041f',shield:'#822b1d',shieldPattern:'wood'});
+  Object.assign(a[1],{angles:{body:[5.68,8.02,2.58],head:[2.87,28.76,-2.35],la:[-34.36,19.54,7.41],ra:[-67.22,-16.94,47.75],ll:[-24,6,34],rl:[16,-6,-13]},offsets:{la:[-0.8,-0.87,0.33],ra:[-0.16,-0.31,1.35],head:[-0.76,-0.45,0.11],ll:[0.24,-0.19,0.15]},flex:{ra:10,la:0}});
+  Object.assign(a[1].hands.right,{scale:159.74,pitch:87.23,yaw:17.32,roll:71.69,x:0.39,y:-0.86,z:-0.44,shine:4,halo:34,depth:31,facet:-69,edgeLight:12,gradient:100,endTint:'#fffdfa',profileWidth:43,tip:15,armWidth:106,twist:15.18,brightness:86,tint:'#4a1524',bladeCore:100});
+  Object.assign(a[1].hands.left,{scale:161,pitch:-80.64,yaw:46.1,roll:-2.41,x:0.82,y:2.5,z:2.45,profileWidth:81,shieldHeight:45,armWidth:107,twist:8.75,brightness:71,depth:30,armStrap:true});
+  Object.assign(s.labels[0],{x:0,y:-26,width:432,slant:0.145,layerShadow:true,inkColor:'#180607',inkOpacity:62,inkBlur:3,inkX:1,inkY:4});
+  Object.assign(s.labels[1],{x:-17,y:-35,width:404,slant:-0.174,layerShadow:true,inkColor:'#180607',inkOpacity:62,inkBlur:3,inkX:1,inkY:4});
+  Object.assign(s.fx[0],{x:494,y:338,width:287,opacity:90});
+  Object.assign(s.fx[1],{x:305,y:423,width:245,opacity:81,angle:12});
   Object.assign(s.fx[2],{y:705,opacity:67});
-  Object.assign(s.fx[3],{color:'#b91428',x:1039,y:658,width:890,opacity:73});
-  Object.assign(s.fx[4],{x:907,y:315,width:345,opacity:85});
-  s.fx.push(C.fxLayer('air-02',{x:1076,y:697,width:985,color:'#ed1a3c',opacity:86,angle:0,behind:false}));
-  s.fx.push(C.fxLayer('air-02',{x:232,y:723,width:752,color:'#ff6508',opacity:84,angle:0,behind:false}));
-  s.fx.push(C.fxLayer('glow-25',{x:418,y:383,width:392,color:'#ffb50d',opacity:61,angle:-19,behind:false}));
-  s.fx.push(C.fxLayer('glow-26',{x:855,y:289,width:317,color:'#ff9063',opacity:71,angle:26,behind:false}));
-  Object.assign(s.light,{ambient:89,key:83,vignette:11,contrast:101,bloom:20});
+  Object.assign(s.fx[3],{x:1039,y:658,width:890,opacity:73,color:'#b91428'});
+  Object.assign(s.fx[4],{x:954,y:273,width:307,opacity:52,color:'#ffb989',behind:false});
+  s.fx.push(C.fxLayer('air-02',{x:1076,y:697,width:985,color:'#ed1a3c',opacity:96,angle:0,behind:false}));
+  s.fx.push(C.fxLayer('air-02',{x:232,y:723,width:752,color:'#ff6508',opacity:73,angle:0,behind:false}));
+  s.fx.push(C.fxLayer('glow-25',{x:418,y:383,width:392,color:'#ffb50d',opacity:67,angle:-19,behind:false}));
+  s.fx.push(C.fxLayer('blade-glint',{x:454,y:375,width:443,color:'#ffdf9c',opacity:68,angle:-19,behind:false,glare:64,streak:47,spikes:13,refraction:11}));
+  s.fx.push(C.fxLayer('mist-bank',{x:1077,y:698,width:1140,color:'#921220',opacity:91,angle:0,behind:false,mistDepth:64,mistShade:78,mistSeed:731}));
+  s.fx.push(C.fxLayer('blade-glint',{x:981,y:351,width:346,color:'#fff3ed',opacity:61,angle:22,behind:false,glare:72,streak:27,spikes:8,refraction:4}));
+  s.fx.push(C.fxLayer('glow-01',{x:769,y:303,width:332,color:'#ff9270',opacity:24,angle:0,behind:false}));
+  s.fx.push(C.fxLayer('glow-01',{x:1098,y:480,width:454,color:'#fa7256',opacity:11,angle:0,behind:false}));
+  Object.assign(s.light,{ambient:87,key:91,vignette:11,contrast:101,bloom:23,tint:'#ffddd7',cool:4,grain:17,saturation:105});
   Object.assign(s.duel,{cross:'left',style:'embers',left:'#f55905',right:'#952b36',tint:69,sparks:39,haze:90});
   break;
  case 'SH006':
@@ -502,13 +508,6 @@ C.reviewTemplate=s=>{
  case 'J028':
   // 问号心与经验条间距偏大，指示箭头离目标太远。下移血条和箭头，缩小间隙。
   props(0,{x:635,y:273,width:1170});props(1,{y:411});props(2,{x:1357,y:641});props(3,{x:1065,y:98,width:379});break;
- case 'MP032':
-  // 背对镜头，露出任务标题与三行生命值。
-  Object.assign(a[0],{angles:{head:[-7,16,-7],la:[-9,-9,0],ra:[-30,0,0]},yaw:195.16,pitch:2.32,roll:1.58,y:1106.46,size:919.96,perspective:46.86,exposure:110,contrast:97,saturation:104});
-  Object.assign(a[0].hands.left,{scale:78.28,roll:154,brightness:60.46});
-  Object.assign(s.labels[0],{x:653,y:500,width:1467});
-  Object.assign(s.labels[1],{x:646,y:88,width:1144,border:1,shadow:true});
-  break;
  case 'AC003':
   // 岛屿外框与方块留缝，俯视站位。
   Object.assign(a[0],{angles:{head:[-5,14,0],ra:[-4,0,-4],la:[1,0,6]},yaw:335,pitch:31,roll:1,x:656,size:304,headScale:100,perspective:21});

@@ -484,6 +484,27 @@ C.presentView=(view,joined,live)=>{
  }
  if(view!==joined)view.getContext('2d').drawImage(joined,0,0);
 };
+// Reuse a fixed monochrome tile in the editor and in the export worker.
+// Source-atop leaves cut-outs transparent, and titles stay crisp above it.
+let grainTile;
+function filmGrain(g,width,height,amount){
+ if(!grainTile){
+  const tile=C.canvas(251,257),ctx=tile.getContext('2d'),pixels=ctx.createImageData(251,257);
+  const data=pixels.data;
+  let x=0x762d4391;
+  for(let i=0;i<data.length;i+=4){
+   x^=x<<13;x^=x>>>17;x^=x<<5;
+   data[i]=data[i+1]=data[i+2]=x<0?0:255;
+   data[i+3]=x>>>24;
+  }
+  ctx.putImageData(pixels,0,0);grainTile=tile;
+ }
+ const scale=Math.max(1,width/1280);
+ g.save();g.scale(scale,scale);g.imageSmoothingEnabled=false;
+ g.globalCompositeOperation='source-atop';g.globalAlpha=C.clamp(amount,0,100)*.0021;
+ g.fillStyle=g.createPattern(grainTile,'repeat');g.fillRect(0,0,width/scale,height/scale);
+ g.restore();
+}
 C.gradeCover=(g,width,height,l,live=false)=>{
  const pixels=g.getImageData(0,0,width,height),p=pixels.data;
  const contrast=l.contrast/100,saturation=l.saturation/100,strength=l.bloom/135;
@@ -847,7 +868,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    g.save();if(a.stageLabel)g.globalAlpha*=a.stageAlpha*.01;C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
    if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
    if(a.depthBlur>0&&!interactive)g.filter='blur('+a.depthBlur*k+'px)';
-   g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
+   if(a.layerShadow&&!sprite.scene)C.drawCutout(g,a,k,shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
+   else g.drawImage(shown,x-a.x-pad/scale,y-a.y-pad/scale,shown.width/scale,shown.height/scale);
    if(a.depthBlur>0)g.filter='none';
    if(sprite.fragments)for(const [dx,dy,sz,color] of sprite.fragments){
     const u=a.size/32;g.fillStyle=color;g.fillRect(x-a.x+dx*u,y-a.y+dy*u,sz*u,sz*u);
@@ -916,6 +938,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   if(state.light.referenceGrade)C.gradeReference?.(g,width,h,state);
   if(state.look?.kind==='cube'&&state.look.amount)C.lookupCube(g,width,h,state.look);
   if(lens?.scope==='scene')C.lensPass(g,lens,interactive);
+  if(l.grain>0&&!b.inMotion)filmGrain(g,width,h,l.grain);
   g.save();g.scale(k,k);
   for(const d of labels)if(d.visible&&d.id!=='platform'&&(!d.behind||d.bind)){
    const layer=C.resolvedLabel(d,C.isParticle(d)?marks(d):anchors);if(!layer)continue;

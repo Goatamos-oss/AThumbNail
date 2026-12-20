@@ -197,7 +197,9 @@ C.shieldTexture=a=>{
   const p=pix.data;
   for(let y=0,j=0;y<c.height;y++)for(let x=0;x<c.width;x++,j+=4){
    const u=x*64/c.width,v=y*64/c.height;
-   if(u<2||u>=12||v<2||v>=22||!p[j+3])continue;
+   // Both the face and the inside are the same wood. The narrow rim and
+   // separate handle stay untinted on both sides of the shield.
+   if(!((u>=2&&u<12)||(u>=15&&u<25))||v<2||v>=22||!p[j+3])continue;
    const lum=(p[j]*.28+p[j+1]*.57+p[j+2]*.15)/112;
    for(let k=0;k<3;k++)p[j+k]=rgb[k]*lum;
   }

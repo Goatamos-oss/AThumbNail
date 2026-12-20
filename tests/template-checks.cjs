@@ -68,9 +68,17 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   }
   {
    const s=await scene('F056'),[a,b]=s.actors,d=s.duel;
-   pin(a,'rightTip',669,288,12);pin(b,'rightTip',703,225);pin(b,'left',750,503);
+   pin(a,'rightTip',669,291,9);pin(b,'rightTip',702,219,9);pin(b,'left',878,478,11);
    const [x,y]=C.planMarks(a).rightTip;
-   pin(a,'right',231,464);pin(b,'right',1179,454);pin(b,'leftTip',934,411);
+   pin(a,'right',254,461);pin(b,'right',1191,451);pin(b,'leftTip',772,294);
+   expect(b.hands.left.armStrap&&!b.flex.la&&!b.flex.ll&&b.duelGear,'F056 shield on a straight arm');
+   for(const yaw of [0,58,93,180,270]){
+    const {center,hinge,tip}=C.poseRig({...b,yaw}).joints.la;
+    const length=(p,q)=>Math.hypot(...p.map((v,i)=>v-q[i]));
+    expect(Math.abs(length(center,hinge)+length(hinge,tip)-length(center,tip))<1e-6,'F056 elbow stays straight at '+yaw);
+   }
+   expect(b.angles.rl[2]<0&&b.angles.ll[2]>0,'F056 balanced stance');
+   expect(b.hands.right.bladeCore>=75&&s.fx.some(f=>f.id==='blade-glint')&&s.fx.some(f=>f.id==='mist-bank'),'F056 editable blade and atmosphere');
    expect(Math.max(...['x','y','z'].map(k=>Math.abs(b.hands.left[k])))<=2.5,'F056 shield remains at hand');
    expect(d.cross==='left'&&x>C.seamX(d,y)+d.width*.5,'F056 left crosses the white line');
    expect(b.left==='item/shield'&&b.shieldPattern==='wood','F056 tinted wood grain');
@@ -179,10 +187,17 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    pin(hero,'left',820,402);pin(hero,'leftTip',482,460);
   }
   {
+   const s=await scene('MP032'),a=s.actors[0],j=C.actorAngles(a);
+   expect(a.yaw>330&&a.yaw<360&&a.pitch<0&&j.head[1]<0&&!a.mirror,'MP032 front of chest, low lens, band visible');
+   expect(a.right==='item/diamond_sword'&&a.left==='none'&&s.labels[0].rows===3,'MP032 right hand and three heart rows');
+   pin(a,'right',501,626);pin(a,'rightTip',301,596);
+   expect(s.labels[1].layerShadow&&s.labels[1].text==='20 Hearts','MP032 editable shadow title');
+  }
+  {
    const s=await scene('S034');
    expect(s.labels[0].inventory==='vault'&&s.labels[0].cols===10,'S034 inventory layout');
   }
-  for(const [id,side,x,y] of [['T024','rightTip',342,401],['AC003','head',653,84],['MP032','leftTip',239,577],['T085','rightTip',411,497],['T094','rightTip',80,494],['T074','head',649,20]]){
+  for(const [id,side,x,y] of [['T024','rightTip',342,401],['AC003','head',653,84],['T085','rightTip',411,497],['T094','rightTip',80,494],['T074','head',649,20]]){
    const s=await scene(id);pin(s.actors[0],side,x,y);
   }
   {
