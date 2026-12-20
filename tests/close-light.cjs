@@ -8,6 +8,21 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   for(let y=4;y<42;y++)for(let x=4;x<12+(y>>1);x++)cut.set([196,42,20,255],4*(y*w+x));
   const original=cut.slice();
   C.resolveRigEdges(cut,depth,w,h);
+  const shallow=new Uint8ClampedArray(200*30*4);
+  for(let y=10;y<23;y++)for(let x=8;x<185;x++){
+   if(y>=10+Math.floor(x/46))shallow.set([31,171,120,255],4*(y*200+x));
+  }
+  C.resolveRigEdges(shallow,new Float32Array(6000),200,30);
+  const blended=shallow.filter((v,i)=>i%4===3&&v&&v!==255).length;
+  // Coincident faces at slanted depths should retain their original order.
+  const flat={uv:[0,0,1,1],atlas:1,p:[1,1,1.18],p1:[46,1,2.77],p2:[1,45,2.18],p3:[46,45,3.77]};
+  const color=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);z.fill(-Infinity);
+  for(const red of [100,200])C.drawRigFace({...flat,src:{width:1,p:new Uint8Array([red,22,9,255])}},color,z,w,h,p=>p,
+   {...C.defaultLight,albedoOnly:true},null,C.blankActor(),0,null);
+  const specks=color.filter((v,i)=>i%4===0&&v>150).length;
+  const mob=C.mobSprite(C.labelLayer('mob-pig',{mobPitch:15,mobYaw:331}),286,C.defaultLight,'cast');
+  const alpha=mob.img.getContext('2d').getImageData(0,0,mob.w,mob.h).data;
+  const pigAA=alpha.filter((v,i)=>i%4===3&&v>0&&v<255).length;
   let mixed=0,tinted=false,straight=true;
   for(let i=0;i<cut.length;i+=4){
    if(cut[i+3]>0&&cut[i+3]<255){mixed++;tinted||=cut[i]!==196||cut[i+1]!==42||cut[i+2]!==20}
@@ -38,10 +53,12 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    const worker=await C.actorRender(actor,1000,light,false,lane);
    parity=!lane.fallback&&main.img.toDataURL()===worker.img.toDataURL();
   }finally{lane.close()}
-  return {mixed,tinted,straight,slope,roughness,parity};
+  return {mixed,tinted,straight,slope,roughness,parity,blended,specks,pigAA};
  });
  console.log(check);
  assert.ok(check.mixed>=20&&!check.tinted&&check.straight);
+ assert.ok(check.blended>80&&check.pigAA>300);
+ assert.equal(check.specks,0);
  assert.ok(check.slope>20&&check.slope<33&&check.roughness<1.12);
  assert.ok(check.parity);
  console.log('PASS diagonal coverage without dark fringes, straight cast edge and foreground/worker parity');

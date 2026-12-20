@@ -712,9 +712,11 @@ function raster(C,params,data,lens){
  // A 12-sample cap is visible as stair steps on a close-up. Only spend
  // the extra samples on large stills. Drag previews, crowds and the 3D
  // viewport keep the small maps and their existing frame budget.
- const close=!lens.scene&&size>=640&&light.self>0;
+ const still=!lens.scene&&!a.motes&&!a.unit&&size>416;
+ const close=still&&light.self>0;
  const map=!a.motes&&!a.unit&&!light.vanilla&&size>=55?
   C.shadowMap(data,light.dir,C.clamp(sc*.85,3.8,close?48:12),close?1664:800):null;
+ if(map)map.smooth=close;
  // Look through the visor at an angle and the inside of the helmet
  // becomes visible behind the cheek. Keep the atlas cutouts and depth
  // test, so the rim pass cannot light the gap as empty background.
@@ -732,7 +734,7 @@ function raster(C,params,data,lens){
     Math.min(w,Math.ceil(Math.max(...x))),Math.min(h,Math.ceil(Math.max(...y)))];
  }
  if(!a.motes&&!light.vanilla)C.lightRim(buf,zBuf,w,h,sc,a,light,bounds);
- if(!lens.scene&&!a.motes&&!a.unit&&size>=960)C.resolveRigEdges(buf,zBuf,w,h);
+ if(still)C.resolveRigEdges(buf,zBuf,w,h);
  return {buf,emission,map,contacts:data.contacts,depth:a.sceneLens?zBuf:null,parts:proj.parts};
 }
 function pixelsOnly(tex){

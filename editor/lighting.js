@@ -77,6 +77,9 @@ function smoothShadow(d,i,w,z,dx,dy,u,v){
 C.resolveRigEdges=(buf,z,w,h)=>{
  const pixels=new Uint32Array(buf.buffer),pending=new Uint32Array(z.buffer);
  const rgba=new Uint8ClampedArray(4),packed=new Uint32Array(rgba.buffer);
+ // On shallow slopes one stair can be dozens of pixels long. Stop scanning
+ // at a real corner and leave uninterrupted texel rows fully opaque.
+ const threshold=26,span=96;
  let n=0;
  function difference(i,j){
   if(pixels[i]===pixels[j])return 0;
@@ -98,9 +101,9 @@ C.resolveRigEdges=(buf,z,w,h)=>{
   return 0;
  }
  function run(i,along,d,max){
-  if(difference(i-along,i-along+d)>36)return;
+  if(difference(i-along,i-along+d)>threshold)return;
   let len=1;
-  while(len<max&&difference(i+len*along,i+len*along+d)>36)len++;
+  while(len<max&&difference(i+len*along,i+len*along+d)>threshold)len++;
   if(len>=max||len===1&&along!==1)return;
   const last=i+(len-1)*along;
   const a=step(i,i-along,d),b=step(last,last+along,d);
@@ -118,8 +121,8 @@ C.resolveRigEdges=(buf,z,w,h)=>{
  for(let y=2;y<h-2;y++){
   for(let x=2,i=y*w+2;x<w-2;x++,i++){
    if(pixels[i]===pixels[i+1]&&pixels[i]===pixels[i+w])continue;
-   if(difference(i,i+w)>36)run(i,1,w,Math.min(w-x-1,25));
-   if(difference(i,i+1)>36)run(i,w,1,Math.min(h-y-1,25));
+   if(difference(i,i+w)>threshold)run(i,1,w,Math.min(w-x-1,span));
+   if(difference(i,i+1)>threshold)run(i,w,1,Math.min(h-y-1,span));
   }
  }
  if(n>=pending.length-1)return;
@@ -251,7 +254,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const ds=by/det,dt=-ay/det,axz=z1-z0,bxz=z2-z0;
  const receives=ld>.02&&shadow&&light.self>0;
  const P=receives?shadow.proj(q.p):null,S=receives?shadow.proj(q.p1).map((x,i)=>x-P[i]):null,T=receives?shadow.proj(q.p2).map((x,i)=>x-P[i]):null;
- const filter=receives&&shadow.f>12;
+ const filter=receives&&shadow.smooth&&shadow.f>=8;
  const planeX=filter?-dot(q.n,shadow.I)/(ld*shadow.f):0,planeY=filter?-dot(q.n,shadow.J)/(ld*shadow.f):0;
  const bias=filter?.047:receives?(.047+1.22*(1-ld)/Math.max(.08,ld)/shadow.f):0;
  const edgeMode=a.glintFaces==='edges',
@@ -302,7 +305,10 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
     s=ss*du*inv;t=tt*dv*inv;
    }
    if(s<-.00001||s>1.00001||t<-.00001||t>1.00001||q.triangle&&s+t>1.00001)continue;
-   const z=z0+s*axz+t*bxz;
+   // Compare in the same precision as the depth buffer. Otherwise a face
+   // flush with another (e.g. a cat's head and ear) randomly wins half of
+   // the shared pixels when the first depth rounds down.
+   const z=Math.fround(z0+s*axz+t*bxz);
    if(z<=zBuf[k]&&!q.mote)continue;
    const U=tu+tw*clamp(s,.000001,.999999),V=tv+th*clamp(q.side?s:t,.000001,.999999);
    const u=Math.floor(U*m),v=Math.floor(V*m);
