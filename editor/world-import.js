@@ -8,7 +8,7 @@ const playerFile=/(?:^|\/)(?:playerdata|players\/data)\/([a-f\d-]{32,36})\.dat$/
 const sleep=()=>new Promise(done=>setTimeout(done,0));
 const view=arr=>new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
 const bytes=async(file,start,end)=>new Uint8Array(await file.slice(start,end).arrayBuffer());
-function check(condition,msg='存档数据不完整，请重新压缩含 level.dat 和 region 的世界为 ZIP'){
+function check(condition,msg='存档数据不完整，请重新导出世界或打包完整的世界文件夹'){
  if(!condition)throw Error(msg);
 }
 function inflate(arr,type,limit){
@@ -23,7 +23,7 @@ function inflate(arr,type,limit){
 }
 // Only ask the OS for Level, player and Anvil entries. A directory handle lets
 // us skip unrelated folders and defer opening each file until it is sampled.
-const relevant=name=>regionName.test(name)||playerFile.test(name)||/(^|\/)level\.dat$/i.test(name)||/\.(schem|litematic|nbt)$/i.test(name);
+const relevant=name=>regionName.test(name)||playerFile.test(name)||/(^|\/)level\.dat$/i.test(name)||/\.(schem|litematic|nbt)$/i.test(name)||C.isBedrockEntry?.(name);
 const ignored=name=>/(?:^|\/)(?:__MACOSX\/|\._)|(?:^|\/)(?:poi|entities)\/r\.-?\d+\.-?\d+\.mca$/i.test(name);
 function asEntry(name,file,getFile){
  let pending;
@@ -185,7 +185,7 @@ async function directory(file,allow,signal,report=()=>{}){
   };
   const read=async()=>{
    const start=await offset();
-   if(type===8&&region)return regionBytes(file.slice(start,start+compressed),unpacked,signal,report);
+   if(type===8&&(region||!allow&&unpacked>2*MiB&&C.isBedrockEntry?.(name)))return regionBytes(file.slice(start,start+compressed),unpacked,signal,report);
    const data=await bytes(file,start,start+compressed),result=type===8?inflate(data,0,unpacked):data;
    check(result.length===unpacked);return result;
   };
@@ -200,19 +200,21 @@ async function directory(file,allow,signal,report=()=>{}){
  }
  return files;
 }
-function nbt(buf){
- const v=view(buf);let p=0,budget=1300000;
+// Java stores one big-endian root. A Bedrock palette stores successive
+// uncompressed little-endian roots and advances a shared cursor.
+function nbt(buf,cursor=null){
+ const v=view(buf),le=!!cursor;let p=cursor?.pos??0,budget=1300000;
  const skip=len=>{const k=p;p+=len;check(len>=0&&p<=buf.length,'存档 NBT 截断或结构未知');return k};
- const u8=()=>v.getUint8(skip(1)),i32=()=>v.getInt32(skip(4)),str=()=>{const n=v.getUint16(skip(2));return decoder.decode(buf.subarray(skip(n),p))};
+ const u8=()=>v.getUint8(skip(1)),i32=()=>v.getInt32(skip(4),le),str=()=>{const n=v.getUint16(skip(2),le);return decoder.decode(buf.subarray(skip(n),p))};
  function read(type,depth,keep=true){
   check(depth<84&&--budget>0,'这个 NBT 数据过于复杂');
   switch(type){
    case 1:return v.getInt8(skip(1));
-   case 2:return v.getInt16(skip(2));
+   case 2:return v.getInt16(skip(2),le);
    case 3:return i32();
-   case 4:{const o=skip(8);return keep?v.getBigInt64(o):null}
-   case 5:return v.getFloat32(skip(4));
-   case 6:return v.getFloat64(skip(8));
+   case 4:{const o=skip(8);return keep?v.getBigInt64(o,le):null}
+   case 5:return v.getFloat32(skip(4),le);
+   case 6:return v.getFloat64(skip(8),le);
    case 7:{const n=i32();return buf.subarray(skip(n),p)}
    case 8:return str();
    case 9:{
@@ -230,12 +232,15 @@ function nbt(buf){
     }
     return obj;
    }
-   case 11:{const n=i32(),start=skip(4*n);if(!keep)return null;check(n<=500000);return Int32Array.from({length:n},(_,j)=>v.getInt32(start+j*4))}
+   case 11:{const n=i32(),start=skip(4*n);if(!keep)return null;check(n<=500000);return Int32Array.from({length:n},(_,j)=>v.getInt32(start+j*4,le))}
    case 12:{const n=i32(),start=skip(8*n);if(!keep)return null;return new DataView(buf.buffer,buf.byteOffset+start,n*8)}
    default:throw Error('未知的 NBT 标签类型 '+type);
   }
  }
- check(u8()===10,'文件不是支持的 Java NBT');str();return read(10,0);
+ check(u8()===10,le?'无法读取基岩版 NBT':'文件不是支持的 Java NBT');
+ str();const result=read(10,0);
+ if(cursor)cursor.pos=p;
+ return result;
 }
 function unpack(d,count,n=4096,min=4,contiguous=false){
  if(count<=1)return null;
@@ -560,9 +565,9 @@ function playerPosition(p){
 }
 // A single-player save can embed the player in level.dat or identify a
 // separate UUID file. Do not read every player's inventory on a server map.
-async function worldLocations(files,prefix,available,signal){
+async function worldLocations(files,prefix,available,signal,bedrock){
  const root=prefix?prefix+'/':'';
- const meta=await metadata(files.find(e=>e.name===root+'level.dat'))||{};
+ const meta=bedrock?.metadata||await metadata(files.find(e=>e.name===root+'level.dat'))||{};
  const player=playerPosition(meta.Player||meta.player);
  const owner=uuidKey(meta.singleplayer_uuid||meta.Player?.UUID);
  const records=files.flatMap(file=>{
@@ -609,12 +614,12 @@ async function worldLocations(files,prefix,available,signal){
 C.openWorld=async(files,report=()=>{},signal)=>{
  const folder=files?.kind==='directory'?files:null;
  const chosen=folder?[folder]:Array.from(files||[]);
- check(chosen.length>0,'请选择一个 Java 版存档 ZIP');
+ check(chosen.length>0,'请选择世界存档 .zip 或 .mcworld');
  signal?.throwIfAborted();
  report('正在读取存档目录');
  let entries=[];
  if(folder)entries=await scanFolder(folder,report,signal);
- else if(chosen.length===1&&/\.zip$/i.test(chosen[0].name))entries=await directory(chosen[0],null,signal,report);
+ else if(chosen.length===1&&/\.(zip|mcworld)$/i.test(chosen[0].name))entries=await directory(chosen[0],null,signal,report);
  else{
   // webkitdirectory fallback. Even File.size and lastModified can involve
   // synchronous disk access in Chromium. Filter by path before reading either.
@@ -628,17 +633,22 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  signal?.throwIfAborted();
  const valid=entries;
  for(const e of valid)e.name=e.name.replace(/^(?:\.\/|\/)+/,'');
- const regions=valid.map(regionEntry).filter(r=>r&&Math.abs(r.x)<60000&&Math.abs(r.z)<60000);
+ let regions=valid.map(regionEntry).filter(r=>r&&Math.abs(r.x)<60000&&Math.abs(r.z)<60000);
+ let bedrock;
+ if(!regions.length&&(valid.some(f=>C.isBedrockEntry?.(f.name))||/\.mcworld$/i.test(chosen[0].name))){
+  bedrock=await C.readBedrockDB(valid,{inflate,nbt,report,signal});
+  regions=bedrock.regions;
+ }
  if(!regions.length){
   const blueprint=valid.find(e=>/\.(schem|nbt|litematic)$/i.test(e.name));
   if(blueprint)return readSchematic(await blueprint.read(),blueprint.name.split('/').pop());
-  throw Error('ZIP 中没有找到地形区块。请检查压缩包内有 level.dat 和 region/r.x.z.mca，并确认选择的是 Java 版世界。');
+  throw Error('找不到地形区块。Java 版需要 region 文件夹，基岩版需要 db 文件夹。请打包整个世界。');
  }
  const roots=new Map();
  for(const r of regions)roots.set(r.prefix,(roots.get(r.prefix)||0)+1);
  const levels=new Set(valid.filter(e=>/(^|\/)level\.dat$/.test(e.name)).map(e=>e.name.replace(/\/?level\.dat$/,'')));
  const prefix=[...roots.keys()].sort((a,b)=>Number(levels.has(b))-Number(levels.has(a))||roots.get(b)-roots.get(a))[0];
- const title=label(prefix)||chosen[0].name.split('/').pop();
+ const title=bedrock?.metadata.LevelName||label(prefix)||chosen[0].name.split('/').pop();
  const available=new Map();
  // A partially upgraded save can contain the same coordinates twice.
  for(const r of regions.filter(r=>r.prefix===prefix).sort((a,b)=>Number(b.dim===OVER)-Number(a.dim===OVER))){
@@ -648,12 +658,13 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  }
  const piecesFor=dim=>Array.from(available.get(dim)?.values()||[]);
  report('正在查找玩家位置…');
- const {places,initial}=await worldLocations(valid,prefix,available,signal);
+ const {places,initial}=await worldLocations(valid,prefix,available,signal,bedrock);
  signal?.throwIfAborted();
  // Folder imports only slice the Anvil header and requested chunk sectors.
  // ZIP members are decompressed on demand, retaining at most one region.
  let current=null,last=null;
  async function read(region){
+  if(bedrock)return {input:null,chunks:region.chunks};
   if(current!==region){
    signal?.throwIfAborted();
    const input=region.range?await region.range(0,8192):await region.read();
@@ -778,9 +789,9 @@ C.openWorld=async(files,report=()=>{},signal)=>{
      const input=inputs[i];
      for(const {item,key} of group.items){
       try{
-       const s=parseChunk(input,{...item,offset:item.offset-group.start},block);
+       const s=bedrock?await bedrock.parse(item,block):parseChunk(input,{...item,offset:item.offset-group.start},block);
        remember(key,s);append(item,s);
-      }catch(err){failed++;lastError=err.message}
+      }catch(err){signal?.throwIfAborted();failed++;lastError=err.message}
       if(performance.now()-tick>12){progress('已读 '+total+' 个区块 · 目标范围 '+radius*2+' × '+radius*2,(total+failed)/cover);await sleep();signal?.throwIfAborted();tick=performance.now()}
      }
     }

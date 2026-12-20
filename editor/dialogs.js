@@ -264,7 +264,7 @@ async function restore(data,options={}){
    catch(e){A.warn(e);return}
   }
   if(data.customName&&!data.custom)A.toast('草稿使用了自定义材质，请重新导入 '+data.customName);
-  else if(stage&&b.kind==='world')A.toast('已打开保存的画面。点「重新取景」选择原存档 ZIP，继续搭建。');
+  else if(stage&&b.kind==='world')A.toast('已打开保存的画面。点「重新取景」选择原存档，继续搭建。');
   else A.toast('工程已打开，可继续编辑');
  }catch(e){
   if(C.pack.version!==before.pack.version||C.pack.custom!==before.pack.custom){
@@ -385,12 +385,12 @@ document.addEventListener('drop',e=>{
  if(!$('modal').open&&files.length===1&&/\.jar$/i.test(first.name)){
   A.openMod(first).catch(A.warn);return;
  }
- if(files.length===1&&/\.zip$/i.test(first.name)){
+ if(files.length===1&&/\.(zip|mcworld)$/i.test(first.name)){
   A.readWorld(files).catch(A.warn);return;
  }
  if($('world-load-size')||!first||!pictures.split(',').includes(first.type)){
   if(!$('world-load-size'))A.worldIntro();
-  A.warn('请拖入一个存档 ZIP。文件夹需要先压缩成 ZIP 再导入。');return;
+  A.warn('请拖入一个 .mcworld 或 ZIP 存档。文件夹需要先压缩成 ZIP。');return;
  }
  offerPicture(first).catch(A.warn);
 });
@@ -505,7 +505,7 @@ A.dialogActions={
  help:()=>A.modal('AThumbNail · 免费测试版',
   section('找功能 · Ctrl+K')+note('两个工作区都能搜索。试着输入「分离手臂」「半砖」或「换天」，按 ↑ ↓ 选择，回车打开。')+
   section('选模板')+note('在左侧按分类选封面，在底部点选要改的图层。点「原封面」可以对比参考图。')+
-  section('换背景')+note('可导入图片，或在 3D 布景中打开内置场景、Java 存档 ZIP。先点方块放人物，再取景、调光和天空。回到 2D 后可以从「重新取景」继续改。')+
+  section('换背景')+note('可导入图片，或在 3D 布景中打开内置场景、Java 或基岩版存档。先点方块放人物，再取景、调光和天空。回到 2D 后可以从「重新取景」继续改。')+
   section('人物和装备')+note('上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。')+
   section('调光与导出')+note('选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。')+
   note('AThumbNail 是独立项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),

@@ -262,12 +262,10 @@ button.world-compat{height:auto;min-height:0;line-height:inherit;font-size:inher
 .zip-target b{font-size:16px}
 .zip-target span{font-size:12px;color:#bbceec;white-space:normal}
 .zip-target:hover,.drop-target .zip-target{background:#2b435e!important;border-color:#82caff!important}
-.zip-guide{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:18px 0 13px}
-.zip-guide ol{padding-left:20px;margin:8px 0 0;color:#c8cfdc;font-size:12px}
-.zip-guide li{margin:5px 0}
-.zip-guide li::marker{color:#92bdff;font-weight:700}
-.zip-sample{padding:13px;background:#141822;border:1px solid #323c50;border-radius:9px;font-size:12px;color:#a4ceff}
-.zip-sample code{display:block;white-space:pre;line-height:1.8;margin-top:7px;color:#e0e7fa}
+.zip-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.zip-sample{display:flex;flex-direction:column;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:var(--ui-radius,8px);font-size:13px;color:var(--field-text)}
+.zip-sample p{margin:7px 0 11px;line-height:1.65;overflow-wrap:anywhere}
+.zip-sample code{display:block;margin-top:auto;font-size:12px;line-height:1.65;color:var(--on);overflow-wrap:anywhere}
 .world-zip .caption{margin-bottom:2px}
 @media(max-width:520px){.zip-guide{grid-template-columns:1fr}.zip-sample{padding:9px}}
 #flight-keys{display:flex;align-items:center;gap:10px;margin:8px 0 3px}

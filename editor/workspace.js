@@ -147,7 +147,7 @@ function chooseScene(fresh=false,pane='stage',focus='',tool=''){
     `<img loading="lazy" src="${C.local.photos[s.id]}" alt="">`:thumb('scene',s.id,308,173)}
    <span>${esc(s.name)}</span></button>`).join('')}</div>`;
  A.modal('3D 布景 · 选择世界',
-  `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入 Java 存档 ZIP <small>在本机读取附近区块</small>${icon('next')}</button>
+  `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入世界存档 <small>Java · 基岩版</small>${icon('next')}</button>
    ${carry?'<p class="caption">在新地形中重新放置已有角色。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
    <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box'],['examples','维度示例','sun']],initial)}</div>
    ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}

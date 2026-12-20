@@ -111,7 +111,7 @@ async function main(){
    await p.click('[data-action="world-file"]');
    const dialog=await picker;
    assert.ok(!dialog.isMultiple());
-   assert.equal(await dialog.element().getAttribute('accept'),'.zip');
+   assert.equal(await dialog.element().getAttribute('accept'),'.zip,.mcworld');
    await dialog.setFiles({name:'World.zip',mimeType:'application/zip',buffer:bytes});
   };
   await p.evaluate(()=>A.worldIntro());

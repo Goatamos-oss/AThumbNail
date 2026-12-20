@@ -50,25 +50,24 @@ A.canReframe=b=>b?.kind==='scene'||b?.kind==='world'&&!!b.view?.opt;
 A.worldIntro=(resume=null,intent={})=>{
  const retry=resume&&typeof resume==='object'?resume:null;
  A.modal(retry?'重新取景 · 连接原存档':'从存档取景',
-  (retry?note('请重新选择「'+(A.s.background.name||'原存档')+'」的 ZIP。机位、光源和天空会一起恢复。'):'')+
+  (retry?note('请重新选择「'+(A.s.background.name||'原存档')+'」的存档文件。机位、光源和天空会一起恢复。'):'')+
   `<div class="world-zip">
    <button type="button" class="zip-target" data-action="world-file">
-    ${icon('folder')}<b>选择存档 ZIP</b><span>也可以把一个 Java 版存档 ZIP 拖到这里</span>
+    ${icon('folder')}<b>选择或拖入存档</b><span>Java .zip　·　基岩版 .mcworld / .zip</span>
    </button>
    <div class="zip-guide">
-    <div><b>怎么打包存档？</b>
-     <ol><li>保存并退出世界。在单人游戏中选中世界，点「编辑」→「打开世界文件夹」。</li>
-     <li>返回上一级，右键这个世界的文件夹，选择「压缩为 ZIP 文件」。</li>
-     <li>选中这个 ZIP，从上次保存的位置开始取景。</li></ol>
+    <div class="zip-sample"><b>Java 版</b>
+     <p>退出世界后，点「编辑 → 打开世界文件夹」。返回上一级，把整个世界文件夹压缩成 ZIP。</p>
+     <code>level.dat + region/</code>
     </div>
-    <div class="zip-sample"><b>我的世界.zip</b><code>└─ 我的世界/
-   ├─ level.dat
-   └─ region/
-      └─ r.0.0.mca</code></div>
+    <div class="zip-sample"><b>基岩版</b>
+     <p>在世界设置中选择「导出世界」，直接打开 .mcworld。已有世界文件夹也可压缩成 ZIP。</p>
+     <code>level.dat + db/</code>
+    </div>
    </div>
    <label class="ctrl"><span>初始取景范围</span><select id="world-load-size">${A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||6)}</select></label>
-   <p class="caption">已有 ZIP 可以直接选。只在本机读取附近区块，不上传、不修改存档。</p>
-  </div>`,btn('close','取消'),564);
+   <p class="caption">仅在本机读取存档，布景改动保存在工程中。</p>
+  </div>`,btn('close','取消'),594);
  $('world-load-size').resumeView=retry;$('world-load-size').intent=intent;
 };
 let finder=null;
@@ -950,7 +949,7 @@ async function finishView(downloadOnly){
 // entries, decoding a ZIP or preparing the first set of textures.
 let importTask=null;
 A.readWorld=async files=>{
- if(files?.length!==1||!/\.zip$/i.test(files[0]?.name||''))throw Error('请一次选择一个 Java 版存档 ZIP。');
+ if(files?.length!==1||!/\.(zip|mcworld)$/i.test(files[0]?.name||''))throw Error('请一次选择一个 .zip 或 .mcworld 存档。');
  const radius=Number($('world-load-size')?.value)||6;
  const resume=$('world-load-size')?.resumeView,intent=$('world-load-size')?.intent||{};
  const view=resume&&structuredClone(resume);
@@ -996,7 +995,7 @@ A.readWorld=async files=>{
   if(signal.aborted)return;
   if(importTask===task)importTask=null;
   A.worldIntro(resume,intent);
-  if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('无法读取文件。请先退出世界，再选择可以读取的存档 ZIP。');
+  if(e.name==='NotAllowedError'||e.name==='NotReadableError')throw Error('无法读取文件。请先退出世界，再选择存档文件。');
   throw e;
  }
 };
@@ -1011,7 +1010,7 @@ A.viewActions={
   C.download(await C.toBlob(canvas),C.plateByRef[id].name+'.png');
  },
  world:A.worldIntro,
- 'world-file':()=>A.pick('.zip',files=>A.readWorld(files)),
+ 'world-file':()=>A.pick('.zip,.mcworld',files=>A.readWorld(files)),
  'scene-view':async(id,view,intent={})=>{
   A.close();A.busy('加载方块场景…');
   try{
