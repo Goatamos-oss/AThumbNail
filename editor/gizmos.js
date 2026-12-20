@@ -35,7 +35,7 @@ A.modeLight=mode=>{
 };
 function selection(){
  if(A.right==='look'){
-  const f=A.fxActive&&A.s.fx.find(f=>f.visible&&f.uid===A.fx);
+  const f=A.fxActive&&!A.locked(A.fx)&&!C.layers.index(A.s).hidden.has(A.fx)&&A.s.fx.find(f=>f.visible&&f.uid===A.fx);
   const pos=f&&C.resolvedFx(f,A.frame?.anchors);
   if(pos)return {target:f,box:C.fxBox(pos)};
   return null;
@@ -179,7 +179,8 @@ A.drawControls=(hover,hide=false)=>{
  overlay.hidden=!on||pose;
  if(A.layerOrder.sampling()){
   outline.hidden=overlay.hidden=true;
-  $('cursor-tip').textContent='点击表面取距离 · Shift 放到表面前方 · Esc 取消';return;
+  $('cursor-tip').textContent=A.layerOrder.samplingSky()?'点击画面中的天空。Shift 点击补选，Esc 取消。':
+   '点击表面取距离 · Shift 放到表面前方 · Esc 取消';return;
  }
  if(pose){outline.hidden=true;return}
  if(on&&A.canvasStand.active()){
@@ -188,9 +189,30 @@ A.drawControls=(hover,hide=false)=>{
   outline.hidden=true;A.canvasStand.guides(d);d.finish();return;
  }
  if(on&&A.many()){
-  const ids=new Set(A.chosen());
-  extra.innerHTML=A.frame.boxes.filter(b=>ids.has(b.uid)).map(b=>A.markupBox(b,A.positionLocked(b.uid)?'fixed':'')).join('');
-  outline.hidden=overlay.hidden=true;$('cursor-tip').textContent='已选 '+ids.size+' 项 · 拖动一起移动';return;
+  const ids=new Set(A.chosen()),boxes=A.frame.boxes.filter(b=>ids.has(b.uid));
+  outline.hidden=overlay.hidden=true;
+  // A group of flares has no pickable actor. Give it one bounded handle,
+  // without intercepting clicks on the canvas through a full-size light.
+  if(!boxes.length&&ids.size){
+   const hidden=C.layers.index(A.s).hidden,points=[];
+   for(const fx of A.s.fx){
+    if(!ids.has(fx.uid)||!fx.visible||hidden.has(fx.uid))continue;
+    const pos=C.resolvedFx(fx,A.frame.anchors);if(!pos)continue;
+    const b={...C.fxBox(pos),uid:fx.uid};
+    boxes.push(b);if(!A.positionLocked(fx.uid))points.push(b);
+   }
+   if(points.length){
+    const d=diagram(),center=k=>points.reduce((n,b)=>n+b[k],0)/points.length;
+    d.point('slide-group',center('x'),center('y'),C.i18n.english?'Move group':'移动编组','move',{cls:'fx-grab'});
+    overlay.hidden=false;d.finish();
+   }
+  }
+  extra.innerHTML=boxes.map(b=>A.markupBox(b,A.positionLocked(b.uid)?'fixed':'')).join('');
+  const movable=A.moveSet().length;
+  $('cursor-tip').textContent=C.i18n.english?
+   (ids.size?ids.size+' selected'+(movable?' · Drag to move':' · Locked'):'Empty group'):
+   (ids.size?'已选 '+ids.size+' 项'+(movable?' · 拖动一起移动':' · 已锁定'):'空组');
+  return;
  }
  if(!on){outline.hidden=true;if(!hide)$('cursor-tip').textContent='按 H 显示控制点';return}
  const d=diagram(),army=A.selection==='army'&&A.right==='object';
@@ -257,6 +279,10 @@ A.drawControls=(hover,hide=false)=>{
 const corners={nw:[-1,-1],ne:[1,-1],sw:[-1,1],se:[1,1]};
 A.startControl=(op,x,y,before,proxy=false)=>{
  const base={op,before,startX:x,startY:y};
+ if(op==='slide-group'){
+  const group=A.moveSet();
+  return A.many()&&group.length?{before,group,startX:x,startY:y}:null;
+ }
  const v=A.s.army;
  if(op.startsWith('mask-')){
   const mask=A.maskDrag(op,x,y);return mask?{...base,...mask}:null;
@@ -267,7 +293,7 @@ A.startControl=(op,x,y,before,proxy=false)=>{
   if(index!==A.splitIndex())A.chooseSplit(index);
   return {...base,op:'split-'+tool,index,initial:[split.center,split.angle]};
  }
- if(A.right!=='look'&&A.positionLocked(A.selection))return null;
+ if(A.right==='look'?A.fxActive&&A.locked(A.fx):A.positionLocked(A.selection))return null;
  if(op==='vanish')return {...base,initial:proxy?[x,y]:[v.x,v.y]};
  if(op==='aim'){
   const t=C.targetFor(v,A.s.actors);return {...base,initial:proxy?[x,y]:[t.x,t.y]};

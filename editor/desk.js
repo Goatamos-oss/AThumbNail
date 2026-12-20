@@ -140,7 +140,7 @@ function header(){
  add(addLayer,$('layers').querySelector('.row'));
  const items=popup(addLayer,'desk-add-menu','',{above:true});
  move($('layers').querySelector('[data-action=add-actor]'),items);move($('add-army'),items);
- items.insertAdjacentHTML('beforeend',btn('image-label','图片','image')+btn('open-looks','文字与标题','type')+btn('elements','更多元素','shapes'));
+ items.insertAdjacentHTML('beforeend',btn('layer-list','图层列表','layers')+btn('image-label','图片','image')+btn('open-looks','文字与标题','type')+btn('elements','更多元素','shapes'));
  const left=move($('library').querySelector('[data-action=fold-left]'),$('library'));
  const right=move($('inspector').querySelector('[data-action=fold-right]'),$('inspector'));
  left.classList.add('desk-fold');right.classList.add('desk-fold');

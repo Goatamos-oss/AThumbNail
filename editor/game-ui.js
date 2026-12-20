@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:recipe_book\/button|widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+))$/.test(key);
+C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:advancements\/(?:task|goal|challenge)_frame_(?:un)?obtained|recipe_book\/button|widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+))$/.test(key);
 const G=C.gameUI={specs:{},buttons:{normal:'普通',highlighted:'悬停',disabled:'禁用'},locks:{none:'无',locked:'锁定',unlocked:'解锁'}};
 const stack=(resource='',count=1,glint=false)=>({resource,count,glint});
 G.stack=stack;
@@ -57,6 +57,29 @@ container('hopper','漏斗','漏斗','hopper',grid(5,1,44,20),[['item/emerald',4
 container('dispenser','发射器 · 九宫格','发射器','dispenser',grid(3,3,62,17),{4:['item/firework_rocket',64]});
 add('hotbar','自定义快捷栏','hotbar',920,{progress:1,slots:['item/diamond_pickaxe','item/golden_apple','item/ender_pearl','block/oak_planks','item/torch','','','',''].map((key,i)=>stack(key,[1,4,16,64,32][i]))},
  {coords:grid(9,1,3,3,20),count:9});
+// The frame shape and completion are separate, just like the six sprites
+// under gui/sprites/advancements in each of the supported Java packs.
+G.badgeShapes={task:'普通',goal:'目标',challenge:'挑战'};
+G.badgeLines={none:'不连线',across:'横向',down:'纵向',grid:'网格'};
+G.badge=(resource='',frame='task',obtained=false)=>({...stack(resource),frame,obtained});
+G.isBoard=id=>G.specs[id]?.kind==='advancements';
+G.reshape=(u,columns,lines)=>{
+ const old=u.slots;
+ u.slots=Array.from({length:columns*lines},(_,i)=>{
+  const x=i%columns,y=Math.floor(i/columns);
+  return x<u.columns&&y<u.lines?old[x+y*u.columns]:G.badge();
+ });
+ Object.assign(u,{columns,lines});
+};
+const medals=[
+ 'item/bow','block/pumpkin','item/blaze_rod','item/diamond','block/dragon_egg','item/totem_of_undying','block/obsidian',
+ 'block/bricks','block/red_bed','item/leather','item/ender_eye','item/bucket','block/oak_log','item/iron_sword',
+ 'item/lava_bucket','block/stone','item/iron_pickaxe','item/book','item/golden_apple','item/elytra','item/nether_star'
+];
+const board={links:'none',sparse:false,gap:9};
+add('advancement','成就徽章','advancements',186,{...board,columns:1,lines:1,slots:[G.badge('item/diamond','task',true)]});
+add('advancements','成就墙','advancements',1130,{...board,columns:7,lines:3,slots:medals.map((k,i)=>
+ G.badge(k,[2,9,19].includes(i)?'challenge':[0,4,8,11,16].includes(i)?'goal':'task',[0,4,6,9,15,19].includes(i)))});
 const specs=Object.values(G.specs);
 C.gameItems=[...new Set(specs.flatMap(t=>t.gui.slots.map(s=>s.resource)).filter(Boolean))];
 G.items=labels=>labels.flatMap(l=>l.gui?.slots?.map(s=>s.resource).filter(Boolean)||[]);
@@ -80,7 +103,12 @@ G.check=(d,ok,range,color)=>{
  ok(['left','center','right'].includes(u.align)&&['shadow','bag','error'].every(k=>typeof u[k]==='boolean'),'界面选项无效');
  ok(u.recipeButton===undefined||d.id==='gui-craft'&&typeof u.recipeButton==='boolean','配方书选项无效');
  ok(number(u.size,50,180)&&number(u.barWidth,64,340)&&number(u.gap,0,18)&&number(u.fuel,0,100)&&number(u.progress,f.kind==='hotbar'?1:0,f.kind==='hotbar'?9:100),'界面数值超限');
- ok(Array.isArray(u.slots)&&u.slots.length===(f.coords?.length||0)&&Array.isArray(u.rows)&&u.rows.length<=12,'界面槽位数量有误');
+ const board=G.isBoard(d.id);
+ if(board){
+  ok(number(u.columns,1,12)&&number(u.lines,1,8)&&Object.hasOwn(G.badgeLines,u.links)&&typeof u.sparse==='boolean','成就墙排版无效');
+  ok(Array.isArray(u.slots)&&u.slots.length===u.columns*u.lines&&u.slots.every(v=>v&&Object.hasOwn(G.badgeShapes,v.frame)&&typeof v.obtained==='boolean'),'成就徽章无效');
+ }
+ ok(Array.isArray(u.slots)&&(board||u.slots.length===(f.coords?.length||0))&&Array.isArray(u.rows)&&u.rows.length<=12,'界面槽位数量有误');
  if(f.kind==='button')ok(u.rows.length===1);
  if(f.kind==='menu')ok(u.rows.length>0);
  for(const r of u.rows){
@@ -256,8 +284,31 @@ function containerImage(d,u,s){
  for(const [i,[x,y]] of coords.entries())G.icon(g,u.slots[i],x,y);
  return {c,regions:coords.map(([x,y],i)=>s.head==='craft'&&i===9?[x-5,y-5,26,26]:[x-1,y-1,18,18])};
 }
+function advancements(u){
+ const step=26+u.gap,w=u.columns*step-u.gap,h=u.lines*step-u.gap,{c,g}=surface(w,h);
+ const regions=u.slots.map((_,i)=>[i%u.columns*step,Math.floor(i/u.columns)*step,26,26]);
+ const visible=i=>!u.sparse||!!u.slots[i].resource;
+ if(u.links!=='none'&&u.gap){
+  for(const pad of [1,0]){
+   g.fillStyle=pad?'#1b1814':'#f7f4e9';
+   for(const [i,[x,y]] of regions.entries()){
+    if(!visible(i))continue;
+    if(u.links!=='down'&&i%u.columns+1<u.columns&&visible(i+1))g.fillRect(x+13,y+12-pad,step,2+pad*2);
+    if(u.links!=='across'&&i+u.columns<regions.length&&visible(i+u.columns))g.fillRect(x+12-pad,y+13,2+pad*2,step);
+   }
+  }
+ }
+ for(const [i,[x,y]] of regions.entries()){
+  if(!visible(i))continue;
+  const slot=u.slots[i],tile=texture('sprites/advancements/'+slot.frame+'_frame_'+(slot.obtained?'obtained':'unobtained'));
+  if(tile)g.drawImage(tile,x,y,26,26);
+  G.icon(g,slot,x+5,y+5);
+ }
+ return {c,regions};
+}
 G.draw=d=>{
  const s=G.specs[d.id],u=d.gui||s.gui;
+ if(G.isBoard(d.id))return advancements(u);
  return s.coords?containerImage(d,u,s):menu(d,u);
 };
 const images=new Map();
@@ -275,7 +326,16 @@ G.image=d=>{
  const key=JSON.stringify([C.pack.key,!!C.vanilla.models(C.pack.version),d.id,d.gui]);
  if(images.has(key))return images.get(key);
  const {c}=G.draw(d);
- if(images.size>28)images.delete(images.keys().next().value);
+ // Never retain a partial first frame while a block's model or atlas
+ // textures are loading. The prepared scene will redraw the same key.
+ if(d.gui?.slots?.some(s=>s.resource&&!C.inventoryIcons.icon(s.resource,s.solid)))return c;
+ // Bound retained pixel memory even with several 12 × 8 boards.
+ let area=c.width*c.height;
+ for(const im of images.values())area+=im.width*im.height;
+ while(images.size&&(images.size>=28||area>12*1024*1024)){
+  const k=images.keys().next().value,im=images.get(k);
+  area-=im.width*im.height;images.delete(k);
+ }
  images.set(key,c);return c;
 };
 })();

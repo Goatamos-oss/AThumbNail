@@ -178,6 +178,7 @@ function shortcuts(d){
   target.focus({preventScroll:true});target.scrollIntoView({block:'center'});
  };
  const stageTool=key=>()=>d?A.focusSpaceTool(key):A.openSpace('stage','',key);
+ add('构图','图层列表','layers','显示、锁定、重命名或编组图层','图层锁 文件夹 组 折叠 编组 层级 ctrl g layers groups folders lock','layer-list');
  add('构图','对照图','layers','导入参考图，叠加、差值或左右对比','临摹 复刻 对照图层 参考图 透明度 融合方式 混合模式 差值 正片叠底 跟图 原图 参考线 tracing overlay reference','trace-layer');
  add('布景','连续搭建方块','box','3D 布景 → 搭建 · B','存档 放置 搭方块 铺路 平台 笔刷 拉墙 直线 围框 擦除 替换 还原 建造 build blocks',stageTool('build'));
  add('布景','破坏方块','box','3D 布景 → 方块 → 破坏','挖方块 挖掉 拆除 拆方块 删方块 删除方块 擦除 移除方块 破坏地形 存档 delete remove erase dig mine break blocks',stageTool('erase'));
@@ -258,6 +259,7 @@ function routes(scene){
  for(const k of ['受击变红','死亡倒地'])set(k,(d?'布景':desk?'当前对象 / 特殊状态':'当前对象')+' / '+k);
  set('局部补光','当前对象 / 局部补光');
  set('添加或编辑人群','图层 / 添加人群','#add-army');
+ set('图层列表','图层 / 图层列表','#layer-open');
  set('添加人物','图层 / 添加人物','[data-action=add-actor]');
  set('添加生物',d?'3D 布景 / 生物':'角色 / 生物','[data-shelf=mob],[data-action=actor-tab][data-val=mob]');
  set('添加玩家','3D 布景 / 玩家','[data-shelf=player]');

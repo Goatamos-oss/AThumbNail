@@ -30,7 +30,9 @@ C.applyForeground=(current,incoming,mode)=>{
  if(actors.length+extra.actors.length>32||labels.length+extra.labels.length>120||effects.length+extra.fx.length>C.effectLimit)
   throw Error('添加后会超过 32 人、120 个元素或 '+C.effectLimit+' 层特效。可先删除部分图层，或选择「保留背景」。');
  if(add&&current.army.show&&extra.army.show)throw Error('画面中已有一组人群。请先移除原人群，或选择「保留背景」来替换前景。');
- const used=new Set(['army','bg',...actors.map(v=>v.id),...labels.map(v=>v.uid),...effects.map(v=>v.uid)]);
+ const retained={actors,labels,fx:effects,layerGroups:structuredClone(current.layerGroups||[])};
+ C.layers.prune(retained);
+ const used=new Set(['army','bg',...(retained.layerGroups||[]).map(g=>g.id),...actors.map(v=>v.id),...labels.map(v=>v.uid),...effects.map(v=>v.uid)]);
  const remap=new Map();
  for(const v of [...extra.actors,...extra.labels,...extra.fx]){
   const key=v.uid?'uid':'id',old=v[key];
@@ -51,6 +53,11 @@ C.applyForeground=(current,incoming,mode)=>{
  // The split line belongs to the layout. Its tinted sky does not.
  if(extra.duel&&(!add||!scene.duel?.enabled))scene.duel={...extra.duel,paintBackground:false};
  scene.actors=[...actors,...extra.actors];scene.labels=[...labels,...extra.labels];scene.fx=[...effects,...extra.fx];
+ // Preserve the existing stage folders and remap the entire incoming tree
+ // before merging. Its object IDs may coincide with the current template.
+ const groups=[...(retained.layerGroups||[]),...C.layers.remap(extra.layerGroups,remap,true)];
+ if(groups.length)scene.layerGroups=groups;
+ else delete scene.layerGroups;
  C.validateScene(scene);
  return scene;
 };

@@ -121,9 +121,11 @@
 <script defer src="crowd-workers.js"></script>
 <script defer src="crowd-render.js"></script>
 <script defer src="layer-depth.js"></script>
+<script defer src="sky-layer.js"></script>
 <script defer src="lens-fx.js"></script>
 <script defer src="weather2d.js"></script>
 <script defer src="relight.js"></script>
+<script defer src="layer-groups.js"></script>
 <script defer src="compose.js"></script>
 <script defer src="cast.js"></script>
 <script defer src="templates.js"></script>
@@ -245,9 +247,11 @@
 <link rel="stylesheet" href="ore-controls.css">
 <link rel="stylesheet" href="touch.css">
 <script defer src="project-sessions.js"></script>
-<script defer src="project-banner.js"></script>
 <script defer src="project-files.js"></script>
+<script defer src="project-banner.js"></script>
 <script defer src="project-home.js"></script>
+<link rel="stylesheet" href="layer-tree.css">
+<script defer src="layer-tree.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
@@ -345,11 +349,13 @@
    </div>
   </div>
   <div id="layers" class="panel">
-   <div class="row"><b>图层</b><span id="layer-count"></span><div class="layer-edit">
+   <div class="row"><button id="layer-open" data-action="layer-list" class="flat" aria-controls="layer-tree" aria-expanded="false" title="展开图层列表"><i data-icon="layers"></i><b>图层</b></button><span id="layer-count"></span><div class="layer-edit">
+   <button data-action="layer-group" class="flat icon" title="编组 (Ctrl+G)" aria-label="编组"><i data-icon="folder"></i></button>
    <button data-action="copy-layers" class="flat icon" title="复制 (Ctrl+C)" aria-label="复制所选"><i data-icon="copy"></i></button>
    <button data-action="paste-layers" class="flat icon" title="粘贴 (Ctrl+V)" aria-label="粘贴"><i data-icon="paste"></i></button>
    <button data-action="remove" class="flat icon" title="删除 (Delete)" aria-label="删除所选"><i data-icon="trash"></i></button>
    </div><span class="fill"></span><button id="add-army" class="flat" data-action="army" hidden><i data-icon="users"></i>添加人群</button><button class="flat" data-action="add-actor"><i data-icon="plus"></i>添加人物</button></div>
+   <button type="button" class="icon" id="layer-compact" title="图层列表" aria-label="图层列表" data-action="layer-list"><i data-icon="layers"></i></button>
    <div id="track" aria-label="图层，按住 Shift 可多选"></div>
   </div>
   <div class="status"><em></em><span id="hint">预览就绪</span><div class="fill"></div><button class="flat" id="pack-name" data-action="pack"></button></div>
@@ -363,7 +369,7 @@
   <div id="properties" class="scroll"></div>
  </aside>
 </main>
-<div id="mobile"><button data-action="library">素材选择</button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button><button type="button" class="language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button></div>
+<div id="mobile"><button data-action="library">素材选择</button><button data-action="layer-list" id="layer-mobile" aria-controls="layer-tree" aria-expanded="false" aria-label="图层列表" title="图层列表"><i data-icon="layers"></i></button><button data-action="properties">调整参数</button><button data-action="look">光影效果</button><button type="button" class="language-switch" title="界面语言" aria-label="界面语言" aria-haspopup="dialog" data-choose-language><b lang="en" translate="no">EN</b></button></div>
 <main id="space-editor" hidden aria-label="3D 布景编辑器"></main>
 <dialog id="modal" aria-labelledby="modal-name"><div class="cap"><strong id="modal-name"></strong><span class="fill"></span><button data-action="close" class="icon" aria-label="关闭"><i data-icon="close"></i></button></div>
 <div class="scroll" id="modal-body"></div><div id="modal-actions"></div></dialog>

@@ -150,6 +150,43 @@ def check_swatch(value):
          re.fullmatch('#[0-9a-fA-F]{6}', value['color']), 'recipe')
 
 
+def check_layers(data):
+    """Mirror the editor's flat, single-parent folder format before publishing."""
+    if 'layerGroups' not in data:
+        return
+    groups = data['layerGroups']
+    need(isinstance(groups, list) and len(groups) <= 160, 'recipe')
+    ids = set()
+    for kind in ('actors', 'labels', 'fx'):
+        for item in data[kind]:
+            key = item.get('uid') or item['id']
+            need(isinstance(key, str) and key and key not in ids, 'recipe')
+            ids.add(key)
+    count = len(ids)
+    for group in groups:
+        need(isinstance(group, dict) and set(group) <= {'id', 'name', 'items', 'locked', 'hidden'}, 'recipe')
+        key = group.get('id')
+        name = group.get('name')
+        need(isinstance(key, str) and re.fullmatch(r'lg-[a-zA-Z0-9_-]{1,64}', key) and key not in ids, 'recipe')
+        need(isinstance(name, str) and name.strip() == name and 0 < len(name.encode('utf-16-le')) <= 128 and
+             not re.search(r'[<>\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]', name), 'recipe')
+        need(isinstance(group.get('items'), list) and len(group['items']) <= count + 160 and
+             all(isinstance(group.get(k, False), bool) for k in ('hidden', 'locked')), 'recipe')
+        ids.add(key)
+    owner = {}
+    for group in groups:
+        for key in group['items']:
+            need(isinstance(key, str) and key in ids and key not in owner, 'recipe')
+            owner[key] = group['id']
+    for group in groups:
+        key = group['id']
+        level = 1
+        while key in owner:
+            level += 1
+            need(level <= 8, 'recipe')
+            key = owner[key]
+
+
 def checksum(raw):
     n = 2166136261
     for byte in raw:
@@ -198,12 +235,13 @@ def recipe(code, kind):
                  data.get('version') == 1 and isinstance(data.get('light'), dict) and
                  isinstance(data.get('army'), dict) and set(data) <= {
                      'name', 'ref', 'version', 'renderVersion', 'light', 'army', 'background', 'actors',
-                     'labels', 'fx', 'duel', 'lens', 'frame', 'platformRatio', 'cropPosition', 'lensFX', 'weather2D'
+                     'labels', 'fx', 'duel', 'lens', 'frame', 'layerGroups', 'platformRatio', 'cropPosition', 'lensFX', 'weather2D'
                  }, 'recipe')
             for key, limit in [('actors', 32), ('labels', 120), ('fx', 24)]:
                 rows = data.get(key)
                 need(isinstance(rows, list) and len(rows) <= limit and
                      all(isinstance(row, dict) and isinstance(row.get('id'), str) for row in rows), 'recipe')
+            check_layers(data)
             if 'placeholder' in bg:
                 need(bg['kind'] == 'empty', 'recipe')
                 check_swatch(bg['placeholder'])

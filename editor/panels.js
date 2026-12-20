@@ -102,21 +102,25 @@ A.selected=()=>{
 // A linked stand and its actor share a drag handle. Selecting either one
 // must not provide a second way to accidentally move the other.
 A.lockGroup=id=>{
+ if(id==='bg')return [A.s.background];
  if(id==='army')return [A.s.army];
- const a=A.s.actors.find(v=>v.id===id),d=A.s.labels.find(v=>v.uid===id);
+ const a=A.s.actors.find(v=>v.id===id),d=A.s.labels.find(v=>v.uid===id)||A.s.fx.find(v=>v.uid===id);
  if(d?.id==='platform'&&d.bind)return [d,A.s.actors.find(v=>v.id===d.bind)].filter(Boolean);
  if(a)return [a,...A.s.labels.filter(v=>v.id==='platform'&&v.bind===id)];
  return d?[d]:[];
 };
-A.locked=id=>A.lockGroup(id).some(d=>d.canvasLocked);
+A.locked=(id,n=A.s.layerGroups?.length&&C.layers.index(A.s))=>
+ A.lockGroup(id).some(d=>d.canvasLocked||n&&n.locked.has(C.subjectId(d)));
 A.canGroundMob=d=>C.byLabel[d.id]?.type==='mob'&&!d.mobGround&&!d.bind&&
  C.mobGroundDefault(d.id)&&!A.pinned(d.uid)&&!A.locked(d.uid);
 A.lockedIds=()=>{
- const ids=new Set(A.s.actors.filter(a=>a.canvasLocked).map(a=>a.id));
- for(const d of A.s.labels){
+ const ids=C.layers.index(A.s).locked;
+ for(const a of A.s.actors)if(a.canvasLocked)ids.add(a.id);
+ for(const d of [...A.s.labels,...A.s.fx]){
   if(d.canvasLocked)ids.add(d.uid);
-  if(d.id==='platform'&&d.bind&&(ids.has(d.bind)||d.canvasLocked)){ids.add(d.uid);ids.add(d.bind)}
+  if(d.id==='platform'&&d.bind&&(ids.has(d.bind)||ids.has(d.uid))){ids.add(d.uid);ids.add(d.bind)}
  }
+ if(A.s.background.canvasLocked)ids.add('bg');
  if(A.s.army.canvasLocked)ids.add('army');
  return ids;
 };
@@ -188,6 +192,7 @@ A.swapButton=(a,stage=false)=>{
 A.activeTrimPart=()=>A.space?(A.space.trimPart||'all'):A.trimPart;
 A.editPlayer=(actor,edit,keep=true)=>{
  if(!actor||actor!==A.currentPlayer())return false;
+ if(!A.space&&A.locked(actor.id)){A.layerTree.note();return false}
  const d=A.space;
  if(d){
   if(d.loading)return false;
@@ -600,11 +605,11 @@ A.objectPanel=()=>{
  const {obj:d,kind,name}=A.selected(),a=A.actor(),s=A.s,p=C.plateByRef[s.background.ref];
  const mark=kind==='actor'?thumb('actor',a.id,76,66):icon(({army:'users',label:'sticker',bg:'mountain'})[kind]||'layers');
  let html=`<div class="object-head"><span class="ore-object">${mark}</span><b class="cut">${esc(name)}</b><div class="fill"></div>`;
- const locked=kind!=='bg'&&A.locked(A.selection);
- if(kind!=='bg')html+=act('canvas-lock',locked?'lock':'unlock',locked?'解除画布锁定 (L)':'锁定画布操作 (L)',A.selection);
+ const locked=A.locked(A.selection);
+ html+=act('canvas-lock',locked?'lock':'unlock',locked?'解锁图层 (L)':'锁定图层 (L)',A.selection);
  if(['label','actor'].includes(kind))html+=act('duplicate','copy','复制')+act('toggle',d.visible?'eye':'hide','显示或隐藏',A.selection)+act('remove','trash','删除');
  html+='</div>';
- if(locked)html+=note('已锁定画布操作。仍可在右侧调整参数，按 L 解锁。');
+ if(locked)html+=note('图层已锁定。按 L 解锁，或在图层列表中解锁上级组。');
  const studio=kind==='actor'&&A.desk.active();
  let layerOrder='',lane='',standing='';
  if(kind==='actor'||kind==='label')layerOrder=A.layerOrder.panel(d,kind==='actor'?'a':'o');
@@ -740,6 +745,17 @@ A.objectPanel=()=>{
     slide('横向偏移','g.shift',-800,800)+slide('地面倾斜','g.tilt',-60,60)+(d.shape==='audience'?'':slide('两翼抬高','g.bank',-400,400))+slide('俯仰角 (°)','g.pitch',-60,60)+slide('边缘透视 (%)','g.perspective',0,100)+slide('远排大小 (%)','g.farScale',25,140)+slide(d.shape==='audience'?'远处压暗 (%)':'远处淡化 (%)','g.fade',0,90)+slide('方阵投影 (%)','g.cast',0,100),false,'focus');
  }else if(kind==='bg'){
   const plate=d.kind==='plate'?p:null;
+  if(A.background&&d.kind!=='empty'){
+   const world=!!C.stageDepth(d),ready=C.hasSky(d);
+   const controls=world?note('已按取景深度分层。选中元素后，选择「天空层」即可让方块挡住它。'):
+    btn('sample-sky',d.skyCut?'重新标记天空':'点击标记天空','focus','','wide')+
+    (d.skyCut?slide('取色容差 (%)','b.skyCut.tolerance',0,100)+note('按住 Shift 点击可补选其他区域。'):
+     note('从天空取色，选择相连的区域。3D 取景会自动分层。'));
+   html+=details('方块与天空',controls+(ready?
+    select('显示背景','b.skyPart',{both:'合成',sky:'仅天空',terrain:'仅方块'},'both')+
+    line(btn('sky-export','导出天空','download','sky'),btn('sky-export','导出方块','download','terrain'))+
+    (!world?btn('sky-reset','清除标记','undo','','wide'):''):''),!!d.skyCut,'layers');
+  }
   html+=tonePanel(d);
   html+=details(plate?.name||d.name||'自定义场景',(plate?note(plate.hint):note('双击画面中的人物，切换到对应的动作库。'))+
    line(btn('image','导入图片','image'),btn('world','存档取景','camera'))+
@@ -776,16 +792,21 @@ A.objectPanel=()=>{
   html+=A.maskPanel(d);
   let prop='';
   if(editable==='game-ui'){
-   html+=btn('edit-gui',d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
+   const board=C.gameUI.isBoard(d.id);
+   html+=btn('edit-gui',board?'编辑成就与排版':d.gui.slots.length?'编辑槽位与界面':'编辑文字与界面','screen','','wide primary');
    html+=A.floatPanel(d,formFields);
-   if(d.gui.slots.length)prop+=note('双击画布里的界面，可以点选格子放入物品。')+
+   if(board){
+    if(d.gui.slots.length===1)prop+=select('成就形状','o.gui.slots.0.frame',C.gameUI.badgeShapes)+toggle('已达成','o.gui.slots.0.obtained');
+    else prop+=slide('徽章间距','o.gui.gap',0,18)+select('连线','o.gui.links',C.gameUI.badgeLines)+toggle('隐藏空徽章','o.gui.sparse');
+   }
+   else if(d.gui.slots.length)prop+=note('双击画布里的界面，可以点选格子放入物品。')+
     (d.id==='gui-hotbar'?slide('选中槽位','o.gui.progress',1,9):textField('界面标题','o.gui.title',48)+toggle('显示下方背包','o.gui.bag')+(d.id==='gui-craft'?toggle('显示配方书按钮','o.gui.recipeButton'):''));
    else if(C.gameUI.specs[d.id].kind==='button'){
     prop+=textField('按钮文字','o.gui.rows.0.text',48)+color('文字颜色','o.gui.rows.0.ink')+
      textField('强调文字','o.gui.rows.0.em',48)+color('强调颜色','o.gui.rows.0.accent')+
      select('按钮状态','o.gui.rows.0.state',C.gameUI.buttons)+slide('按钮宽度','o.gui.barWidth',64,340);
    }else prop+=textField('界面标题','o.gui.title',48);
-   prop+=slide('字号 (%)','o.gui.size',50,180)+toggle('文字阴影','o.gui.shadow');
+   if(!board)prop+=slide('字号 (%)','o.gui.size',50,180)+toggle('文字阴影','o.gui.shadow');
   }
   if(d.text!==undefined)prop+=textField('显示文字','o.text',48);
   if(editable==='name')prop+=select('名牌字体','o.nameFont',C.nameFonts,'pixel');
@@ -935,7 +956,7 @@ A.lookPanel=()=>{
   slide('自身投影 (%)','l.self',0,100)+slide('关节暗部 (%)','l.occlusion',0,100)+slide('表面反光 (%)','l.specular',0,150)+slide('盔甲天空反光 (%)','l.skyReflection',0,150)+
   slide('泛光','l.bloom',0,90)+slide('暗角','l.vignette',0,92)+slide('胶片颗粒','l.grain',0,100)+slide('背景上方压暗','l.upperFade',0,100)+slide('下方压暗','l.lowerFade',0,100)+slide('饱和度 (%)','l.saturation',0,170)+slide('对比度 (%)','l.contrast',45,155),false,'tune');
  html+=details('叠加效果 · '+s.fx.length,
-   '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
+   '<div class="fx-layers">'+s.fx.map(v=>`<div class="row"><button class="cut" data-action="select-fx" data-val="${v.uid}" aria-pressed="${A.fxActive&&A.fx===v.uid}" title="选中后按 Delete 删除">${C.fxById[v.id].name}</button><div class="fill"></div>${act('canvas-lock',A.locked(v.uid)?'lock':'unlock',A.locked(v.uid)?'解锁图层 (L)':'锁定图层 (L)',v.uid)}${act('toggle-fx',v.visible?'eye':'hide','显示或隐藏',v.uid)}${act('remove-fx','trash','移除效果',v.uid)}</div>`).join('')+'</div>'+
    (C.isSpot(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.spotFields(layer,s.actors):
    C.isOrb(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.orbFields(layer,fxFollow):
    layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
@@ -1068,19 +1089,34 @@ A.track=()=>{
  const s=A.s,row=$('track'),scroll=row.scrollLeft;
  const locked=A.lockedIds();
  const selected=new Set(A.chosen());
- const chip=(id,type,name,canToggle,visible)=>`<div class="chip ${id===A.selection||selected.has(id)?'chosen':''} ${visible===false?'off':''}"><button data-action="select" aria-pressed="${id===A.selection||selected.has(id)}" data-val="${id}" title="${esc(name)} · Shift 多选">${thumb(type,id,76,66)}<span class="cut">${esc(name)}</span></button>${A.pinned(id)?'<span class="pin-badge" title="3D 站位锁定">'+icon('lock')+'</span>':''}${locked.has(id)?act('canvas-lock','lock','解除画布锁定',id):''}${canToggle?act('toggle',visible?'eye':'hide','显示或隐藏',id):''}</div>`;
- const items=[chip('bg','bg','背景')];
+ const chip=(id,type,name,canToggle,visible)=>`<div class="chip ${id===A.selection||selected.has(id)?'chosen':''} ${visible===false?'off':''}"><button data-action="select" aria-pressed="${id===A.selection||selected.has(id)}" data-val="${id}" title="${esc(name)} · Shift 多选">${thumb(type,id,76,66)}<span class="cut">${esc(name)}</span></button>${A.pinned(id)?'<span class="pin-badge" title="3D 站位锁定">'+icon('lock')+'</span>':''}${act('canvas-lock',locked.has(id)?'lock':'unlock',locked.has(id)?'解锁图层 (L)':'锁定图层 (L)',id)}${canToggle?act('toggle',visible?'eye':'hide','显示或隐藏',id):''}</div>`;
+ const groups=C.layers.index(s),placed=new Set();
+ const items=[chip('bg','bg',s.background.layerName||'背景',false,!s.background.layerHidden)];
  $('add-army').hidden=s.army.show;
- if(s.army.show||A.selection==='army')items.push(chip('army','army','人群',true,s.army.show));
+ if(s.army.show||s.army.layerListed||A.selection==='army')items.push(chip('army','army',s.army.layerName||'人群',true,s.army.show));
  const layers=A.layerOrder.ordered(),spatial=!!s.background.view?.stage?.length;
- const first=items.length;
- for(const a of layers){
+ const offsets=new Map();
+ for(const a of [...layers,...s.fx]){
+  const id=C.subjectId(a),parent=groups.parents(id).at(-1);
+  if(parent){
+   if(placed.has(parent))continue;
+   placed.add(parent);
+   const g=groups.groups.get(parent),active=groups.leaves(parent).some(k=>selected.has(k));
+   items.push('<div class="chip folder-chip '+(active?'chosen ':'')+(g.hidden?'off':'')+'">'+
+    btn('layer-select-group',g.name,'folder',g.id,'',g.name).replace('<button ','<button translate="no" ')+
+    act('layer-lock-group',g.locked?'lock':'unlock',g.locked?'解锁组':'锁定组',g.id)+
+    act('layer-eye-group',g.hidden?'hide':'eye','显示或隐藏组',g.id)+'</div>');
+   continue;
+  }
+  if(s.fx.includes(a))continue;
+  offsets.set(a,items.length);
   const label=A.desk.active()&&a.uid&&typeof a.text==='string'&&a.text.trim()?a.text.trim().replace(/\s+/g,' ').slice(0,40):'';
-  items.push(a.uid?chip(a.uid,'current-label',label||C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.name,true,a.visible));
+  items.push(a.uid?chip(a.uid,'current-label',a.layerName||label||C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.layerName||a.name,true,a.visible));
  }
  row.innerHTML=items.join('');$('layer-count').textContent=A.many()?'已选 '+selected.size:items.length+' 项'+(spatial?' · 左后右前':'');row.scrollLeft=scroll;
- if(spatial)layers.forEach((obj,i)=>{
-  const el=row.children[i+first],button=el.querySelector('[data-action=select]'),id=C.subjectId(obj);
+ if(spatial)layers.forEach(obj=>{
+  if(!offsets.has(obj))return;
+  const el=row.children[offsets.get(obj)],button=el.querySelector('[data-action=select]'),id=C.subjectId(obj);
   if(A.pinned(id)){button.title+=' · 3D 站位，按 G 移动';return}
   if(!A.layerOrder.applies(obj)||locked.has(id))return;
   button.draggable=true;button.title+=' · 拖到 3D 对象左侧放到它后面，右侧放到它前面';
@@ -1091,7 +1127,7 @@ A.track=()=>{
  if(picked&&picked.offsetWidth){const a=picked.getBoundingClientRect(),b=row.getBoundingClientRect();
   if(a.right>b.right)row.scrollLeft+=a.right-b.right;else if(a.left<b.left)row.scrollLeft+=a.left-b.left;
  }
- A.previews(row);
+ A.previews(row);A.layerTree.paint();
 };
 function scalePic(g,src,fill=false,smooth=true){
  if(!src)return;

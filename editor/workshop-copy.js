@@ -112,7 +112,7 @@ W.publicCopy=(scene,title,caption='',source={})=>{
   if(d.resource&&!builtin(d.resource)){
    d.resource=d.id==='first-person'?'item/diamond_sword':'block/stone';mark('prop');
   }
-  for(const slot of d.gui?.slots||[])if(slot.resource&&!builtin(slot.resource)){slot.resource='';mark('prop')}
+  for(const slot of d.gui?.slots||[])if(slot.resource&&!C.inventoryIcons.shareable(slot.resource)){slot.resource='';mark('prop')}
  }
  const recipe=W.create('template',title,caption,s);
  checkPublic(recipe);

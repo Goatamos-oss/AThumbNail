@@ -356,6 +356,22 @@ class CommunityTests(unittest.TestCase):
             wire.recipe(wire.pack_recipe(template), 'template')
         self.a.call('/posts', {**pkt, 'code': code[:-4]}, 400)
 
+    def test_shared_layers(self):
+        item = dict(type='template', name='Groups', desc='', version=1,
+                    data=dict(version=1, light={}, army={}, background={'kind': 'empty'},
+                              actors=[dict(id='a')], fx=[dict(id='glow', uid='f')], labels=[]))
+        inner = dict(id='lg-1', name='组 1', items=['a', 'f'], hidden=False)
+        outer = dict(id='lg-2', name='组 2', items=['lg-1'], locked=True)
+        def check(groups):
+            item['data']['layerGroups'] = groups
+            return wire.recipe(wire.pack_recipe(item), 'template')[1]
+        self.assertEqual(check([inner, outer]), item)
+        for groups in ([inner, dict(outer, items=['f'])], [dict(inner, items=['lg-2']), outer],
+                       [dict(inner, items=['not-found'])], [dict(inner, locked=1)], [dict(inner, name='<tag>')],
+                       [dict(id='lg-' + str(i), name='组', items=['lg-' + str(i-1)] if i else []) for i in range(9)]):
+            with self.assertRaises(wire.Problem):
+                check(groups)
+
     def test_validation_and_quota(self):
         self.a.login(25)
         self.a.call('/posts', post(title='<script>'), 400)

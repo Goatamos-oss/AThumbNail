@@ -52,7 +52,8 @@
 .order-cap,.order-tabs,.order-target{display:flex;align-items:center;gap:6px}
 .order-cap{margin-bottom:8px;font-size:13px;color:#dfebff}
 .order-cap svg{color:#91b6ff}
-.order-tabs{gap:2px;background:#101926;border-radius:7px;padding:3px}
+.order-tabs{gap:2px;background:#101926;border-radius:7px;padding:3px;flex-wrap:wrap}
+.layer-order .order-tabs button{flex:1 1 56px;min-width:max-content}
 .order-tabs button{min-width:0;flex:1;min-height:28px;padding:4px 3px;font-size:12px;background:none;border:0;color:#bbcbe3;white-space:nowrap}
 .order-tabs button[aria-pressed=true]{background:#385281;color:#fff;font-weight:600}
 .order-target{margin:8px 0 2px;white-space:nowrap}

@@ -273,6 +273,7 @@ function photoBox(bg,b){
  const pad=b.blur*2;
  return [ox+C.clamp(b.dx,ox,-ox)-pad,oy+C.clamp(b.dy,oy,-oy)-pad,w+2*pad,h+2*pad];
 }
+C.photoBox=photoBox;
 C.framedPlate=b=>{
  const p=b.kind==='plate'?C.plateByRef[b.ref]:null;
  if(!p||b.zoom===100&&!b.blur)return p;
@@ -366,6 +367,7 @@ function drawPhoto(g,bg,b,k){
  }
  g.drawImage(recentPhoto.photo,0,0,1280,720);
 }
+C.drawPhoto=drawPhoto;
 function silhouette(g,bg,b,area,k){
  g.save();g.beginPath();area.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.clip();drawPhoto(g,bg,b,k);g.restore();
 }
@@ -602,6 +604,7 @@ function stackOrder(jobs,overlays=[]){
  return [...jobs,...overlays].sort((a,b)=>rank(a)-rank(b));
 }
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
+ state=C.renderLayerState(state);
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
  const projection=C.printBackdrop(state);
@@ -644,6 +647,7 @@ C.drawCover=(canvas,state,bg,width=1280,solo='',interactive=false,paint=drawOne)
 // The generator pauses at a single compositing boundary per actor. This
 // keeps masks, occlusion, labels and post-processing identical across paths.
 function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
+ state=C.renderLayerState(state);
  const k=width/1280,h=Math.round(720*k),boxes=[],anchors=new Map(),l=C.lookLight(state),light=C.lightFor(l),b=state.background;
  const plate=C.framedPlate(b),platforms=[],foreground=new Map();
  const lens=!solo&&!b.inMotion&&C.lensActive(state.lensFX)?state.lensFX:null;
@@ -656,7 +660,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const labels=free.filter(d=>!d.occlusion||d.id==='platform');
  const overlays=solo?[]:[...state.fx.filter(f=>f.visible&&f.occlusion).map(fx=>({fx})),
   ...free.filter(d=>d.visible&&d.occlusion&&d.id!=='platform').map(label=>({label}))];
- const schedule=solo?jobs:stackOrder(jobs,overlays);
+ const skyJobs=overlays.filter(o=>(o.fx||o.label).occlusion.kind==='sky');
+ const schedule=solo?jobs:stackOrder(jobs,overlays.filter(o=>(o.fx||o.label).occlusion.kind!=='sky'));
  const depth=!solo&&schedule.some(t=>!t.a?.sceneLens&&(t.a||t.fx||t.label).occlusion?.kind==='depth')?C.layerDepth(b,width,h):null;
  const earlyMarks=new Map();
  function marks(layer){
@@ -726,17 +731,40 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  }
  // When the crowd is the first layer over the live GPU terrain,
  // composite a copy of its pixels instead of a put/get round trip.
- const sharedPixels=!weather&&teams&&bg?.framePixels&&directFrame(g,bg,b)&&!state.duel?.enabled&&
+ const isolate=b.skyPart==='sky'||b.skyPart==='terrain';
+ const sharedPixels=!b.layerHidden&&!isolate&&!weather&&teams&&bg?.framePixels&&directFrame(g,bg,b)&&!state.duel?.enabled&&
   !state.army.show&&!l.upperFade&&!state.fx.length&&!labels.length?bg.framePixels:null;
  g.save();if(!sharedPixels)g.clearRect(0,0,width,h);g.scale(k,k);
  if(!solo){
   const gradeDuel=state.duel?.enabled&&b.toneAmount;
-  if(!sharedPixels)drawPhoto(g,bg,gradeDuel?{...b,toneAmount:0}:b,k);
-  if(state.duel?.enabled){
+  if(!b.layerHidden&&!sharedPixels)drawPhoto(g,bg,gradeDuel?{...b,toneAmount:0}:b,k);
+  const sky=(skyJobs.length||isolate)&&C.skyLayer(b,bg,width,h);
+  if(isolate&&sky){
+   g.save();sky.clip(g,b.skyPart==='sky'?'terrain':'sky');g.resetTransform();g.clearRect(0,0,width,h);g.restore();
+  }
+  if(state.duel?.enabled&&!b.layerHidden){
    C.drawDuel(g,state.duel,k,!!bg);
    if(gradeDuel)gradeBackground(g,b);
   }
   if(lens?.scope==='background')C.lensPass(g,lens,interactive);
+  if(skyJobs.length){
+   // Paint through the terrain silhouette before any crowd, placed block
+   // or character. Imported photos without a matte fall back to the back.
+   g.save();if(sky)sky.clip(g);
+   try{
+    for(const {label,fx} of skyJobs){
+     if(label){
+      const layer=C.resolvedLabel(label,marks(label));
+      if(!layer)continue;
+      const before=boxes.length;paintLabel(layer);
+      if(sky&&boxes.length>before)boxes.at(-1).skyAt=sky.contains;
+     }else{
+      const pos=C.resolvedFx(fx,marks(fx));
+      if(pos)drawEffect(g,pos,k,state.duel);
+     }
+    }
+   }finally{g.restore()}
+  }
   if(weather)C.paintWeather2D(g,weather,false);
   // Sky layers pass behind the formation. Foreground creatures can still
   // overlap the ranks while being occluded by the main characters.
@@ -956,6 +984,7 @@ C.drawCoverLayers=compose;
 C.pickAt=(boxes,x,y)=>{
  for(let i=boxes.length-1;i>=0;i--){
   const b=boxes[i],a=-(b.angle||0)*Math.PI/180;
+  if(b.skyAt&&!b.skyAt(x,y))continue;
   if(b.depthAt&&b.plane){const z=b.depthAt(x,y);if(z>0&&z<b.plane)continue}
   let u=Math.cos(a)*(x-b.x)-Math.sin(a)*(y-b.y);
   let v=Math.sin(a)*(x-b.x)+Math.cos(a)*(y-b.y);

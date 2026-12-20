@@ -3,9 +3,11 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,icon,esc,btn}=A;
-const kinds={front:'最前方',under:'对象后',back:'最后方',depth:'按深度'};
+const kinds={front:'最前方',under:'对象后',back:'最后方',sky:'天空层',depth:'按深度'};
 const tips={front:'显示在所有 3D 对象前面',under:'放在指定对象与后面的对象之间',back:'显示在所有场景对象后面，背景照片前面',depth:'按镜头距离显示，允许地形和人物挡住图层'};
+tips.sky='放在天空前、方块和人物后';
 let sampling=null;
+const skyTarget=obj=>!!obj?.uid&&obj.id!=='platform'&&!C.isSpot(obj);
 function choices(){
  const b=A.s.background;
  const items=C.stageSubjects(A.s).map(a=>{
@@ -24,14 +26,15 @@ const hasMap=()=>!!C.stageDepth(A.s.background);
 const stage=()=>A.s.background.view?.stage?.length>0;
 function applies(obj){
  return !!obj&&obj.id!=='platform'&&!A.pinned(C.subjectId(obj))&&
-  (stage()||!!obj.occlusion||!!A.s.background.depthFile);
+  (stage()||!!obj.occlusion||!!A.s.background.depthFile||skyTarget(obj)&&C.hasSky(A.s.background));
 }
 const kind=o=>o.occlusion?.kind||(o.behind&&(!o.bind||A.s.fx.includes(o))?'back':'front');
 function panel(obj,key){
  if(!applies(obj))return '';
  const order=kind(obj),targets=choices(),data=hasMap();
- let html='<section class="layer-order"><div class="order-cap">'+icon('layers')+'<b>与 3D 场景的前后关系</b></div><div class="order-tabs" role="group" aria-label="遮挡顺序">';
+ let html='<section class="layer-order"><div class="order-cap">'+icon('layers')+'<b>'+(stage()||data?'与 3D 场景的前后关系':'图层顺序')+'</b></div><div class="order-tabs" role="group" aria-label="遮挡顺序">';
  for(const [k,name] of Object.entries(kinds)){
+  if(k==='sky'&&!(order==='sky'||skyTarget(obj)&&C.hasSky(A.s.background)))continue;
   if(k==='under'&&!targets.length&&order!==k||k==='depth'&&!data&&order!==k)continue;
   html+=`<button data-action="layer-order" data-val="${k}" title="${tips[k]}" aria-pressed="${order===k}">${name}</button>`;
  }
@@ -49,6 +52,8 @@ function panel(obj,key){
    btn('sample-depth',sampling===obj?'取消取距':'点画面取距离','focus','','wide','点表面放到它后面，按住 Shift 可放到它前面')+
    '<p>数值越大，位置越远。树木、地形和人物都能遮住这一层。</p>';
   else html+='<p>当前背景没有深度图，暂时只叠加显示。</p>';
+ }else if(order==='sky'){
+  html+='<p>'+(C.hasSky(A.s.background)?tips.sky:'当前背景未分层。选中背景，在「方块与天空」中标记天空。')+'</p>';
  }else if(order==='back'){
   html+='<p>显示在人物和道具后面，保留背景。</p>';
   if(A.s.army.show&&key==='o'&&!obj.bind)html+='<label class="ctrl"><span>也放在人群后面</span><input type="checkbox" data-field="o.behindCrowd" '+(obj.behindCrowd?'checked':'')+'></label>';
@@ -61,12 +66,14 @@ function writeOrder(obj,next,id){
  if('behind' in obj||obj.uid)obj.behind=next==='back';
  if(next==='back'&&(!obj.uid||obj.bind))obj.occlusion={kind:'back'};
  if(next==='under')obj.occlusion={kind:'under',id};
+ if(next==='sky'&&skyTarget(obj))obj.occlusion={kind:'sky'};
 }
 function set(next,target=''){
  const obj=current();if(!applies(obj)||!Object.hasOwn(kinds,next))return;
  const list=choices();
  const t=list.find(t=>t.id===target)||list.find(t=>t.visible&&t.id===obj.bind)||list.find(t=>t.visible)||list[0];
  if(next==='under'&&!t||next==='depth'&&!hasMap())return;
+ if(next==='sky'&&(!skyTarget(obj)||!C.hasSky(A.s.background)))return;
  if(kind(obj)===next&&!target&&!(obj.occlusion?.kind==='under'&&!list.some(t=>t.id===obj.occlusion.id)))return;
  A.change(()=>{
   writeOrder(obj,next,t?.id);
@@ -79,6 +86,8 @@ function stop(){
  sampling=null;$('surface').classList.remove('sample-distance');
  const el=$('properties').querySelector('[data-action=sample-depth]');
  if(el)el.innerHTML=icon('focus')+'点画面取距离';
+ const picker=$('properties').querySelector('[data-action=sample-sky]');
+ if(picker)picker.innerHTML=icon('focus')+(A.s.background.skyCut?'重新标记天空':'点击标记天空');
  A.redraw();
 }
 function start(){
@@ -89,8 +98,27 @@ function start(){
  sampling=obj;$('surface').classList.add('sample-distance');
  A.inspector(true);A.redraw();$('stage').focus({preventScroll:true});
 }
+function pickSky(){
+ if(sampling){stop();return}
+ if(!A.background||hasMap()||A.selected().kind!=='bg')return;
+ A.directPose.off2D();A.canvasStand.off();
+ sampling={bg:A.s.background};$('surface').classList.add('sample-distance');
+ const picker=$('properties').querySelector('[data-action=sample-sky]');
+ if(picker)picker.innerHTML=icon('close')+'取消取色';
+ A.toast('点击画面中的天空。Shift 点击补选，Esc 取消。');
+ $('stage').focus({preventScroll:true});
+}
 function sample(x,y,near){
  if(!sampling)return false;
+ if(sampling.bg){
+  const b=sampling.bg;stop();
+  if(b!==A.s.background||!A.background)return false;
+  const points=near?[...b.skyCut?.points||[]]:[];
+  if(points.length>=8){A.toast('最多标记 8 处天空');return true}
+  points.push(C.skyPoint(b,A.background,x,y));
+  A.change(()=>{b.skyCut={points,tolerance:b.skyCut?.tolerance??28}});
+  return true;
+ }
  const obj=sampling;
  if(current()!==obj||obj.occlusion?.kind!=='depth'){stop();return false}
  const z=A.frame?.depthAt?.(x,y);
@@ -106,13 +134,14 @@ $('properties').addEventListener('change',e=>{
 // compositing layers can cross the 3D slots. Real stands stay in world order.
 function ordered(){
  const all=[...A.s.actors,...A.s.labels];
- if(!stage())return all;
+ if(!stage()&&!all.some(o=>o.occlusion?.kind==='sky'))return all;
  const anchors=choices().reverse();
  const ids=new Map(anchors.map((obj,i)=>[obj.id,i]));
  const rank=obj=>{
   if(ids.has(C.subjectId(obj)))return ids.get(C.subjectId(obj));
   if(obj.id==='platform')return -1;
   switch(kind(obj)){
+   case 'sky':return -3;
    case 'under':return (ids.get(obj.occlusion.id)??0)-.5;
    case 'depth':return anchors.length+1/(1+obj.occlusion.z);
    case 'back':return obj.occlusion?-1:-2;
@@ -188,9 +217,10 @@ track.addEventListener('drop',e=>{
   else writeOrder(obj,id==='bg'||id==='army'?'back':'front');
  },false);
 });
-A.layerOrder={panel,set,applies,start,stop,sample,ordered,step,sampling:()=>!!sampling,
+A.layerOrder={panel,set,applies,start,stop,sample,pickSky,ordered,step,sampling:()=>!!sampling,
+ samplingSky:()=>!!sampling?.bg,
  badge(obj){
   if(!applies(obj))return '';
-  const k=kind(obj);return k==='front'?'':k==='under'?'夹层':k==='depth'?obj.occlusion.z+' 格':'后景';
+  const k=kind(obj);return k==='front'?'':k==='sky'?'天空层':k==='under'?'夹层':k==='depth'?obj.occlusion.z+' 格':'后景';
  }};
 })();

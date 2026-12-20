@@ -34,7 +34,7 @@ A.editGameUI=(scene=null,target=null)=>{
  const {obj,kind}=scene?{obj:target,kind:'label'}:A.selected(),s=G.specs[obj?.id];if(kind!=='label'||!s)return;
  const state=scene?.draft||A.s;
  const craft=obj.id==='gui-craft';
- const isSlot=!!s.coords,hot=s.kind==='hotbar',button=s.kind==='button',tip=s.kind==='tooltip',menu=s.kind==='menu';
+ const board=G.isBoard(obj.id),isSlot=board||!!s.coords,hot=s.kind==='hotbar',button=s.kind==='button',tip=s.kind==='tooltip',menu=s.kind==='menu';
  let u=structuredClone(obj.gui),active=0,generation=0,from=-1,clip,query='',batch=60,dead=false,changeId=0,pending=0;
  const past=[],future=[];
  let editing=null,resources=isSlot?items():[];
@@ -198,6 +198,13 @@ A.editGameUI=(scene=null,target=null)=>{
   focus?.();status();
  }
  function settings(){
+  if(board){
+   const choices=n=>Object.fromEntries(Array.from({length:n},(_,i)=>[i+1,String(i+1)]));
+   common.innerHTML=section('成就排版')+
+    row(field('列数','columns',u,'select',choices(12)),field('行数','lines',u,'select',choices(8)),field('间距','gap',u,'number',[0,18]))+
+    row(field('连线','links',u,'select',G.badgeLines),field('隐藏空徽章','sparse',u,'checkbox'));
+   return;
+  }
   if(craft){
    common.innerHTML=row(field('标题','title',u),field('标题色','header',u,'color'),field('字号 %','size',u,'number',[50,180]))+
     row(field('显示背包','bag',u,'checkbox'),field('配方书按钮','recipeButton',u,'checkbox'),
@@ -231,8 +238,9 @@ A.editGameUI=(scene=null,target=null)=>{
   const t=activeObject();
   if(isSlot){
    const batchActions=craft&&active<10?row(act('fill','填满九宫格'),act('clear-all','清空九宫格')):row(act('fill','填满本区'),act('clear-all','清空本区'));
-   right.innerHTML=section((craft&&active===9?'成品':'槽位 '+(active+1))+' · '+(t.resource?esc(itemName(t.resource)):'空'))+
-    row(field('数量','count',t,'number',[1,99]),field('附魔光效','glint',t,'checkbox'),
+   right.innerHTML=section((craft&&active===9?'成品':(board?'徽章 ':'槽位 ')+(active+1))+' · '+(t.resource?esc(itemName(t.resource)):'空'))+
+    (board?row(field('形状','frame',t,'select',G.badgeShapes),field('已达成','obtained',t,'checkbox')):'')+
+    row(board?act('style','统一边框'):field('数量','count',t,'number',[1,99]),field('附魔光效','glint',t,'checkbox'),
      t.resource.startsWith('item/')?field('立体','solid',t,'checkbox'):'')+
     row(act('clear','清空本格'),act('copy','复制'),act('paste','粘贴'))+
     (craft&&active===9?'':batchActions);
@@ -278,7 +286,7 @@ A.editGameUI=(scene=null,target=null)=>{
   dst.push([u,active,craftState?.auto]);const saved=src.pop();u=saved[0];
   // A different slot may be selected since the edit. Only fall back if
   // undo removed the selected row or hid the inventory it belongs to.
-  if(!isSlot||active>=(u.bag?s.coords.length:s.count))active=saved[1];
+  if(!isSlot||active>=(board?u.slots.length:u.bag?s.coords.length:s.count))active=saved[1];
   if(craftState)craftState.auto=saved[2];
   editing=null;changeId++;refresh();keep();
  }
@@ -291,12 +299,16 @@ A.editGameUI=(scene=null,target=null)=>{
   if(cmd==='copy'){clip=structuredClone(t);choices();return}
   if(cmd==='paste'&&!clip)return;
   remember();changeId++;
+  const cleared=v=>board?G.badge('',v.frame,v.obtained):G.stack();
   if(cmd==='reset'){u=G.initial(obj.id);active=0;if(craftState)craftState.auto=false}
-  else if(cmd==='clear')values[active]=G.stack();
+  else if(cmd==='style'&&board){
+   for(const slot of values)Object.assign(slot,{frame:t.frame,obtained:t.obtained});
+  }
+  else if(cmd==='clear')values[active]=cleared(t);
   else if(cmd==='paste')values[active]=structuredClone(clip);
   else if(cmd==='clear-all'||cmd==='fill'){
    const bag=active>=s.count;
-   for(let i=0;i<values.length;i++)if((i>=s.count)===bag&&!(craft&&i===9))values[i]=cmd==='fill'?structuredClone(t):G.stack();
+   for(let i=0;i<values.length;i++)if((board||(i>=s.count)===bag)&&!(craft&&i===9))values[i]=cmd==='fill'?structuredClone(t):cleared(values[i]);
   }else if(cmd==='add'&&values.length<12){
    values.splice(active+1,0,G.row(tip?'新的一行':'新按钮'));active++;
   }else if(cmd==='remove'&&values.length>1){
@@ -331,7 +343,14 @@ A.editGameUI=(scene=null,target=null)=>{
   const target=el.closest('#gui-common')?u:activeObject();
   if(el.type==='number'&&el.value==='')return;
   const value=el.type==='checkbox'?el.checked:el.type==='number'?C.clamp(Math.round(+el.value),+el.min,+el.max):el.value.replace(/[<>]/g,'');
-  remember(el);target[key]=value;
+  remember(el);
+  if(board&&(key==='columns'||key==='lines')){
+   const x=active%u.columns,y=Math.floor(active/u.columns);
+   G.reshape(u,key==='columns'?+value:u.columns,key==='lines'?+value:u.lines);
+   active=Math.min(y,u.lines-1)*u.columns+Math.min(x,u.columns-1);
+   from=-1;changeId++;render();choices();return;
+  }
+  target[key]=value;
   if(craft&&key==='bag')settings();
   if(craft&&target===u.slots[9]){++changeId;updateResult(9)}
   const previous=active;render();if(previous!==active||key==='slider')choices();

@@ -197,8 +197,9 @@ A.autosave=()=>{
 };
 const snap=A.snapshot=()=>({state:copy(A.s),pack:{version:C.pack.version,custom:C.pack.custom},
  // Hints only for deleted objects that cannot keep the current selection.
- selection:A.selection,picks:A.picks.slice(),actor:A.currentActor,fx:A.fx,fxActive:A.fxActive});
+ selection:A.selection,picks:A.picks.slice(),folder:A.layerFolder,actor:A.currentActor,fx:A.fx,fxActive:A.fxActive});
 function record(prev){
+ C.layers.prune(A.s);A.layerTree.reconcile();
  A.protectStands(A.s);syncAims();C.syncStands(A.s);
  if(prev.pack.version===C.pack.version&&prev.pack.custom===C.pack.custom&&JSON.stringify(prev.state)===JSON.stringify(A.s))return false;
  undo.push(prev);redo.length=0;
@@ -222,6 +223,7 @@ function setStep(key){
  A.step=key;
 }
 function select(uid,changeStep=true){
+ A.layerFolder='';
  if(uid!==A.editPlane)A.editPlane='';
  pickAim();A.stopMask();
  if(A.desk?.active()&&!isMobile())changeStep=false;
@@ -245,6 +247,7 @@ function select(uid,changeStep=true){
 A.selectObject=select;
 function fold(which){page.dataset.fold=which}
 function goto(step,tab){
+ A.layerTree.show(false);
  editView();A.right='object';
  setStep(step);A.query='';A.category='';A.page=48;
  if(step==='backgrounds')select('bg',false);
@@ -262,6 +265,7 @@ function goto(step,tab){
  fold('library');page.classList.remove('no-left');A.refresh(false);
 }
 function defaults(keepTool=false){
+ A.layerTree.reset();A.layerTree.show(false);
  pickAim();A.picks=[];if(!keepTool)A.canvasStand.off();A.layerOrder.stop();A.directPose?.off2D();
  A.query='';A.category='';A.fx=A.s.fx[0]?.uid||'';A.effectType='glow';A.tab='skin';A.playerView='appearance';
  A.fxActive=false;A.directPick=false;A.hand='right';A.armyTab='shape';A.trimPart='all';A.currentActor=A.s.actors[0]?.id||'';A.selection=A.currentActor||'bg';A.right='object';A.step='templates';A.joint='head';A.page=48;
@@ -287,12 +291,16 @@ A.replace=async(state,save=false,prior=null,documentChange=null)=>{
  }finally{replacing=false}
 };
 function restoreContext(previous,last){
- const s=A.s,exists=id=>id==='bg'||id==='army'||s.actors.some(a=>a.id===id)||s.labels.some(a=>a.uid===id);
+ const s=A.s,exists=id=>id==='bg'||id==='army'||s.actors.some(a=>a.id===id)||s.labels.some(a=>a.uid===id)||s.fx.some(f=>f.uid===id);
  const fallback=exists(last.selection)?last.selection:s.actors[0]?.id||'bg';
  if(!exists(A.selection)){
   A.selection=fallback;A.picks=(last.picks||[]).filter(exists);
   A.stopMask();pickAim();A.layerOrder.stop();
  }else A.picks=A.picks.filter(exists);
+ A.layerTree.reconcile();
+ if(!A.layerFolder&&last.folder&&s.layerGroups?.some(g=>g.id===last.folder)&&!previous.layerGroups?.some(g=>g.id===last.folder)){
+  A.layerFolder=last.folder;A.picks=last.picks.filter(exists);A.selection=fallback;
+ }
  const actor=s.actors.find(a=>a.id===A.selection)||s.actors.find(a=>a.id===A.currentActor)
   ||s.actors.find(a=>a.id===last.actor)||s.actors[0];
  A.currentActor=actor?.id||'';
@@ -380,7 +388,7 @@ function dragStands(actor,x,y,disable){
  const bases=new Map();
  for(const q of A.frame.boxes)if(q.platform){
   const d=A.s.labels.find(d=>d.uid===q.uid);
-  if(d&&!d.bind&&!d.canvasLocked&&!C.maskedAt(d.mask,...q.stand))bases.set(q.stand,d);
+  if(d&&!d.bind&&!A.locked(d.uid)&&!C.maskedAt(d.mask,...q.stand))bases.set(q.stand,d);
  }
  const visible=[...bases.keys(),...(p?.stands||[])].filter(pt=>bases.has(pt)?
   pt[0]>=0&&pt[0]<=1280&&pt[1]>=0&&pt[1]<=720:C.availableStand(pt)
@@ -435,7 +443,7 @@ function next(){
  if(ix<3)goto(A.steps[ix+1][0]);else look();
 }
 function look(){
- pickAim();
+ pickAim();A.layerFolder='';A.picks=[];
  editView();A.right='look';page.classList.remove('no-right');fold('properties');
  A.fxActive=false;A.showGuides=true;A.inspector();title();A.redraw();$('advance').innerHTML=btn('export','导出封面','export');
 }
@@ -475,6 +483,10 @@ function label(id,bind=false,extra={}){
  const f=C.byLabel[id];if(!f)return;
  if(f.type==='mob'&&!C.mobAvailable(id)){A.toast('该生物需要 Vanilla 26.2 或更新版本',true);return}
  const layer=C.labelLayer(id,extra);
+ if(id==='gui-advancements'&&!layer.occlusion&&C.roomForBadges(A.s.background,A.background)){
+  layer.occlusion={kind:'sky'};
+  if(extra.y==null)layer.y=232;
+ }
  if(id==='first-person'){
   A.copyPovSkin(layer,A.actor());C.povHome(layer,A.s);
  }else if(id==='aim-ring')A.aimAtActor(layer);
@@ -500,12 +512,18 @@ function label(id,bind=false,extra={}){
  }
  if(bind&&A.actor())layer.text=A.actor().player||'Player';
  A.addLabel(layer);
+ if(layer.gui?.slots?.length){
+  C.gameUI.prepare([layer]).then(()=>{if(A.s.labels.includes(layer))A.redraw()}).catch(A.warn);
+ }
  A.rememberElement(id==='resource-icon'?layer.resource:id);
 }
 A.placeLabel=label;
 function deleteObject(){
  const {kind}=A.selected(),s=A.s;
- if(kind==='bg')return;
+ if(kind==='bg'&&!A.chosen().length){
+  if(A.layerTree.folder())A.layerTree.actions['layer-ungroup']();
+  return;
+ }
  const keys=kind==='army'?['army']:A.chosen();
  const ids=new Set(keys.filter(k=>!A.positionLocked(k)));
  if(!ids.size){A.toast(A.pinned(A.selection)?'3D 站位已锁定，请先移回 2D':'请先按 L 解锁，再删除');return}
@@ -519,6 +537,8 @@ function deleteObject(){
   for(const f of s.fx)if(ids.has(f.bind)||ids.has(f.pair))C.releaseFx(f,A.frame?.anchors);
   for(const key of ids)delete s.background.keptFeet?.[key];
   s.actors=s.actors.filter(a=>!ids.has(a.id));s.labels=s.labels.filter(d=>!ids.has(d.uid));
+  s.fx=s.fx.filter(f=>!ids.has(f.uid));
+  if(ids.has(A.fx)){A.fx=s.fx.at(-1)?.uid||'';A.fxActive=false}
   if(ids.has('army'))s.army.show=false;
   if(ids.has(A.currentActor))A.currentActor=s.actors[0]?.id||'';
   const kept=keys.filter(k=>!ids.has(k));
@@ -559,7 +579,7 @@ const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
  if(index>=0&&to>=0&&to<items.length)[items[index],items[to]]=[items[to],items[index]];
 });
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
-const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
   ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,...A.planeActions,
   'picture-tools':()=>{
    editView();
@@ -599,6 +619,13 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  'stand-mode':key=>A.canvasStand.mode(key),
  'layer-order':key=>{editView();A.layerOrder.set(key)},
  'sample-depth':()=>{editView();A.layerOrder.start()},
+ 'sample-sky':()=>{editView();A.layerOrder.pickSky()},
+ 'sky-reset':()=>A.change(()=>{delete A.s.background.skyCut;delete A.s.background.skyPart}),
+ 'sky-export':async part=>{
+  const blob=await C.toBlob(C.skyPNG(A.s,A.background,part));
+  C.download(blob,C.filename(A.s.name)+'-'+part+'.png');
+  A.toast((part==='sky'?'天空':'方块')+' · PNG · '+C.outputSize(blob.size));
+ },
  'canvas-split':()=>{editView();page.classList.remove('no-right');fold('properties');A.openSplit()},
  'edit-gui':()=>A.editGameUI(),
  'canvas-pose':()=>{editView();if(A.mobTarget())return A.mobStudio();A.directPose.toggle2D()},
@@ -800,18 +827,9 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  }),
  duplicate:()=>{if(A.chosen().length)A.pasteLayers(A.makePacket(A.s,A.chosen(),A.s.background.view?.stage))},
  'move-back':()=>changeOrder(-1),'move-front':()=>changeOrder(1),
- 'canvas-lock':id=>{
-  const items=A.lockGroup(id),locked=!A.locked(id);
-  if(!items.length)return;
-  A.change(()=>{for(const v of items)v.canvasLocked=locked});
-  A.toast((items.length>1?'人物与站脚平台':'')+(locked?'已锁定画布操作 · L 解锁':'已解除画布锁定'));
- },
+ 'canvas-lock':id=>A.layerTree.toggle(id,'locked'),
  remove:deleteObject,
- toggle:id=>A.change(()=>{
-  const s=A.s;
-  if(id==='army'){s.army.show=!s.army.show;delete s.army.overflow}
-  else{const obj=s.actors.find(a=>a.id===id)||s.labels.find(d=>d.uid===id);if(obj){obj.visible=!obj.visible;delete obj.overflow}}
- }),
+ toggle:id=>A.layerTree.toggle(id,'hidden'),
  select:id=>{editView();select(id);A.refresh(false);fold('properties')},
  guides:()=>{A.showGuides=!A.showGuides;updateOutline(hover)},
  'source-mode':mode=>A.change(()=>{A.modeLight(mode);A.showGuides=true;A.fxActive=false}),
@@ -835,9 +853,9 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const layer=A.s.fx.find(f=>f.uid===A.fx),key=axis==='flipY'?'flipY':'flip';
   if(layer){layer[key]=!layer[key];A.fxActive=true}
  }),
- 'select-fx':id=>{A.fx=id;A.fxActive=true;A.showGuides=true;A.inspector(true);A.redraw()},
+ 'select-fx':id=>{A.fx=id;A.fxActive=true;A.showGuides=true;A.inspector(true);A.track();A.redraw()},
  'remove-fx':id=>A.change(()=>{A.s.fx=A.s.fx.filter(f=>f.uid!==id);if(A.fx===id){A.fx=A.s.fx.at(-1)?.uid||'';A.fxActive=false}}),
- 'toggle-fx':id=>A.change(()=>{const fx=A.s.fx.find(f=>f.uid===id);fx.visible=!fx.visible}),
+ 'toggle-fx':id=>A.layerTree.toggle(id,'hidden'),
  fx:id=>{
   if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
   if(C.lightElement(id)){
@@ -878,7 +896,12 @@ function dispatch(action,arg=''){
   if(action==='find-tool'){handler(arg);return}
   if(action==='template-filters'&&A.desk.active())return;
   if(action==='undo'||action==='redo'){handler().catch(A.warn);return}
-  if(action!=='sample-depth')A.layerOrder.stop();
+  if(!A.space&&A.s){
+   if((action==='remove-fx'||action==='mirror-fx'||action==='orb-color')&&A.locked(action==='remove-fx'?arg:A.fx))return A.layerTree.note();
+   if(action==='reset'&&A.right==='object'&&A.locked(A.selection))return A.layerTree.note();
+   if(action==='library')A.layerTree.show(false);
+  }
+  if(action!=='sample-depth'&&action!=='sample-sky')A.layerOrder.stop();
   if(action.startsWith('mask-')){editView();pickAim();fold('properties')}
   else if(!['zoom-in','zoom-out','fit','maximize','guides','properties','fold-left','fold-right'].includes(action)){
    if(A.maskTool){A.stopMask();A.inspector(true);A.redraw()}
@@ -897,6 +920,7 @@ document.addEventListener('click',e=>{
 });
 function field(el,finishing=false){
  const key=el.dataset.field;if(!key||!A.s||el.disabled)return;
+ if(!A.space&&key.startsWith('f.')&&A.locked(A.fx))return;
  if(fieldEdit&&fieldEdit.key!==key)completeEdit();
  if(!fieldEdit)fieldEdit={key,snap:snap(),live:el.type==='range'||el.type==='color'};
  if(key.startsWith('o.picture.')){
@@ -1053,7 +1077,7 @@ surface.onpointerdown=event=>{
    event.preventDefault();return;
   }
  }
- const effect=A.right==='look'&&A.fxActive&&A.s.fx.find(f=>f.uid===A.fx&&f.visible);
+ const effect=A.right==='look'&&A.fxActive&&!A.locked(A.fx)&&!C.layers.index(A.s).hidden.has(A.fx)&&A.s.fx.find(f=>f.uid===A.fx&&f.visible);
  const fx=effect&&C.resolvedFx(effect,A.frame?.anchors);
  if(operation){
   drag=A.startControl(operation,x,y,snap(),event.target.closest('[data-drag]').hasAttribute('data-proxy'));if(!drag)return;
@@ -1063,7 +1087,12 @@ surface.onpointerdown=event=>{
  }else{
   const hit=pickMovable(x,y);
   const add=event.shiftKey||event.ctrlKey||event.metaKey;
-  if(hit&&add){A.togglePick(hit.uid);event.preventDefault();return}
+  if(hit&&add){
+   const incoming=A.layerTree.canvasKeys([hit.uid]),active=A.chosen();
+   A.setPicks(incoming.every(k=>active.includes(k))?active.filter(k=>!incoming.includes(k)):[...active,...incoming]);
+   A.refresh(true);event.preventDefault();return;
+  }
+  if(hit&&!(A.many()&&A.chosen().includes(hit.uid))&&A.layerTree.canvasPick(hit.uid))A.refresh(true);
   if(hit&&A.many()&&A.chosen().includes(hit.uid)){
    drag={before:snap(),group:A.moveSet(),startX:x,startY:y};
   }else if(hit){
@@ -1116,7 +1145,10 @@ function stopDrag(e){
  if(last.pan)return;
  if(last.marquee){
   const ids=last.marquee.finish(A.frame.boxes.filter(b=>!A.locked(b.uid)),e?.type==='pointercancel');
-  if(e?.type!=='pointercancel'){A.setPicks([...last.original,...ids],ids.length===1);A.refresh(true)}
+  if(e?.type!=='pointercancel'){
+   const selected=A.layerTree.canvasKeys([...last.original,...ids]);
+   A.setPicks(selected,ids.length===1);if(selected.length)A.layerTree.match(selected);A.refresh(true);
+  }
   return;
  }
  if(e?.type==='pointercancel'){A.s=last.before.state;A.refresh(true);return}
@@ -1130,6 +1162,7 @@ surface.onpointerleave=()=>{if(!drag){hover=null;updateOutline(null)}};
 surface.ondblclick=e=>{
  if(!A.frame||mini||original||A.maskTool||A.canvasStand.active()||e.target.closest('[data-drag]'))return;
  const hit=pickMovable(...xy(e));
+ if(hit&&A.many()&&A.layerTree.groupOf(hit.uid)){A.layerTree.select(hit.uid);return}
  if(hit?.kind==='label'&&A.s.labels.some(d=>d.uid===hit.uid&&Object.hasOwn(C.mobs,d.id))){select(hit.uid);A.mobStudio();return}
  if(hit?.kind==='actor'){select(hit.uid);goto('actors','pose');if(!A.directPose.enabled2D())A.directPose.toggle2D()}
  else if(hit&&A.s.labels.find(v=>v.uid===hit.uid)?.pixelArt){select(hit.uid);dispatch('pixel-edit')}
@@ -1200,6 +1233,12 @@ document.addEventListener('keydown',e=>{
  if(A.directPose?.busy2D()){e.preventDefault();return}
  if(A.maskKeys(key,cmd)){e.preventDefault();return}
  if(drag)return;
+ if(cmd&&key==='g'&&!e.altKey){
+  e.preventDefault();if(!e.repeat)dispatch(e.shiftKey?'layer-ungroup':'layer-group');return;
+ }
+ if(!cmd&&key==='f2'){
+  e.preventDefault();if(!e.repeat)A.layerTree.beginTitle(A.layerTree.choose());return;
+ }
  const hot=A.keymap.resolve(e);
  if(hot==='hands'&&!original&&!mini&&!clean&&A.selected().kind==='actor'&&!A.many()){
   e.preventDefault();if(!e.repeat)dispatch('swap-hands');return;
@@ -1220,7 +1259,7 @@ document.addEventListener('keydown',e=>{
  }
  if(!e.repeat&&['select','pose','pixel'].includes(hot)){e.preventDefault();dispatch(({select:'canvas-select',pose:'canvas-pose',pixel:'pixel-open'})[hot]);return}
  if(hot==='lock'&&!e.repeat&&!drag){
-  dispatch('canvas-lock',A.selection);e.preventDefault();return;
+  dispatch('canvas-lock');e.preventDefault();return;
  }
  if(!e.repeat&&(hot==='mirror'||!hot&&key==='m'&&e.shiftKey&&!cmd&&!e.altKey&&A.keymap.label('mirror')==='M')){
   if(A.right==='look'&&A.fxActive&&A.fx){e.preventDefault();dispatch('mirror-fx',e.shiftKey?'flipY':'flip');return}
@@ -1250,7 +1289,7 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();const factor=e.shiftKey?10:1;
   A.change(()=>A.translateSet(A.moveSet(),dir[0]*factor,dir[1]*factor));return;
  }
- const obj=movable();
+ const obj=A.right==='look'?(A.fxActive&&!A.locked(A.fx)&&A.s.fx.find(v=>v.uid===A.fx)):movable();
  if(dir&&obj){
   e.preventDefault();const factor=e.shiftKey?10:1;
   A.change(()=>{obj.x=C.clamp(obj.x+dir[0]*factor,-2400,2650);obj.y=C.clamp(obj.y+dir[1]*factor,-1860,2050)});

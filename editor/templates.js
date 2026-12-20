@@ -852,7 +852,13 @@ C.emptyProject=(actor=true)=>({
 });
 C.template=request=>{
  const id=Object.hasOwn(C.templateById,request)?request:C.templateOptions[0].id;
- if(id==='CS001')return structuredClone(C.local.snowRider.project);
+ if(id==='CS001'){
+  const s=structuredClone(C.local.snowRider.project);
+  if(C.i18n?.english){
+   for(const g of s.layerGroups)g.name=C.i18n.text(g.name);
+  }
+  return s;
+ }
  if(id==='J004')return C.redValley();
  if(C.coverSetups[id])return calibrated(id);
  const def=structuredClone(shots.get(id)),plate=C.plateByRef[def.plate];

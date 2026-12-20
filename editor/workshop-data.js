@@ -68,9 +68,9 @@ function layer(src,fx=false){
  }
  if(!fx&&src.aspect!=null)d.aspect=src.aspect;
  if(!fx&&C.byLabel[src.id]?.type==='game-ui'){
-  const u=d.gui=pick(src.gui,'title caption header align size barWidth shadow bag recipeButton gap progress fuel error rename cost');
+  const u=d.gui=pick(src.gui,'title caption header align size barWidth shadow bag recipeButton gap progress fuel error rename cost columns lines links sparse');
   u.rows=src.gui.rows.map(r=>pick(r,'text em accent state ink half lock slider value'));
-  u.slots=src.gui.slots.map(q=>pick(q,'resource count glint solid'));
+  u.slots=src.gui.slots.map(q=>pick(q,'resource count glint solid frame obtained'));
  }
  if(d.mobBones)check(Object.hasOwn(C.mobs,d.id)&&C.validMobBones(d.mobBones));
  if(src.mask&&!fx)d.mask=mask(src.mask);
@@ -86,6 +86,11 @@ function recipe(scene,name){
  const b=scene.background,army=scene.army;
  check(b&&['plate','empty'].includes(b.kind)&&(!b.ref||safe(C.plateByRef,b.ref)),'投稿模板请先选择内置背景或纯色背景。存档、截图和本地路径不会公开。');
  const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color toneMode toneColor toneAmount','keptFeet');
+ if(b.layerHidden)bg.layerHidden=true;
+ if(b.kind==='plate'){
+  if(b.skyCut&&C.validSkyCut(b.skyCut))bg.skyCut=pick(b.skyCut,'points tolerance','points');
+  if(b.skyPart)bg.skyPart=b.skyPart;
+ }
  if(b.placeholder!=null){
   check(C.validSwatch(b.placeholder)&&b.kind==='empty'&&b.file==null);
   bg.placeholder=pick(b.placeholder,'w h color');
@@ -94,14 +99,14 @@ function recipe(scene,name){
  if(scene.ref)check(safe(C.templateById,scene.ref)||safe(C.plateByRef,scene.ref),'请选择当前版本中的模板。');
  const s={version:1,renderVersion:4,name,background:bg,ref:scene.ref||'',light:pick(scene.light,lightFields),army:pick(army,crowdFields,'angles offsets flex skins')};
  if(army.mask)s.army.mask=mask(army.mask);
- Object.assign(s,pick(scene,'platformRatio cropPosition lensFX weather2D','lensFX weather2D'));
- if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
- if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
- check(validSkin(army.skin)&&(!army.skins||army.skins.every(validSkin))&&C.publicItem(army.left)&&C.publicItem(army.item),'人群请使用内置皮肤与物品。');
  if(scene.frame){
   check(C.validPrintFrame(scene.frame),'分享工程中的透视数据无效');
   s.frame=structuredClone(scene.frame);
  }
+ Object.assign(s,pick(scene,'platformRatio cropPosition lensFX weather2D','lensFX weather2D'));
+ if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
+ if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
+ check(validSkin(army.skin)&&(!army.skins||army.skins.every(validSkin))&&C.publicItem(army.left)&&C.publicItem(army.item),'人群请使用内置皮肤与物品。');
  check(['tint','none',...Object.keys(C.armors)].includes(army.armor));
  check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=24);
  s.actors=scene.actors.map((a,index)=>{
@@ -113,6 +118,15 @@ function recipe(scene,name){
  });
  s.labels=scene.labels.map(d=>layer(d));
  s.fx=scene.fx.map(d=>layer(d,true));
+ if(scene.layerGroups?.length){
+  // Keep the hierarchy, drop private layer names in a public copy.
+  check(C.layers.valid(scene),'图层编组或锁定信息无效');
+  s.layerGroups=scene.layerGroups.map((g,i)=>({...g,name:'组 '+(i+1)}));
+ }
+ const targets=[...C.layers.objects(s),s.army,bg];
+ for(const [i,v] of [...C.layers.objects(scene),scene.army,b].entries()){
+  if(v.canvasLocked)targets[i].canvasLocked=true;
+ }
  check(C.imageReferences(s).size===0,'投稿模板仅限内置资源。');
  guard(s);C.validateScene(s);return s;
 }

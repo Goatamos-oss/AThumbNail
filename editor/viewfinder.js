@@ -804,6 +804,7 @@ function finalDraft(d){
  const s=structuredClone(d.draft);
  const keep=a=>!d.newIDs.includes(C.subjectId(a))||d.stands.some(p=>p.id===C.subjectId(a));
  s.actors=s.actors.filter(keep);s.labels=s.labels.filter(keep);
+ C.layers.prune(s);
  return s;
 }
 // Only a selection which belongs to this shot can be handed to the canvas.

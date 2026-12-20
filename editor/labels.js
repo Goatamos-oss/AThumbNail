@@ -117,7 +117,7 @@ for(const [id,name,ref,color,form] of [
 for(const a of M.arrows)entry(guide,'arrow',a.id,a.name,a.ref,{arrow:a,width:C.clamp(a.w,132,455),color:a.color,edge:edge[a.edge[0]],border:+a.edge.slice(1),shadow:a.edge[0]==='s'});
 const groupHud=(id,name,path,width,ref='')=>entry(hud,'sprite',id,name,ref,{path:C.hud+path,width});
 for(const [id,f] of Object.entries(C.gameUI?.specs||{})){
- entry(hud,'game-ui',id,f.name,'',{width:f.width,...(f.kind==='button'?{y:120}:{})});
+ entry(hud,'game-ui',id,f.name,'',{width:f.width,...(f.kind==='button'?{y:120}:id==='gui-advancements'?{y:252}:{})});
 }
 entry(hud,'first-person','first-person','第一人称动作','',C.povDefaults);
 groupHud('aim','准星','crosshair',106,'');

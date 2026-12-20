@@ -594,6 +594,7 @@ C.setupStaging=(d,restore,opts)=>{
   d.draft.actors=d.draft.actors.filter(a=>!pending.has(a.id));
   d.draft.labels=d.draft.labels.filter(a=>!pending.has(a.uid));
   d.draft.fx=d.draft.fx.filter(f=>!C.isSpot(f)||!pending.has(f.bind));
+  C.layers.prune(d.draft);
   changeSelection(d.stands.at(-1)?.id||'');
   draw();d.history?.flush();
   status(pending.size===keys.size?'已移除 '+keys.size+' 项 · Ctrl+Z 撤销':'已取消站位，原有图层保留在 2D 画布');

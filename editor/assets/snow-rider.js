@@ -12,6 +12,13 @@ window.CoverLocal.snowRider={
   "renderVersion": 4,
   "ref": "CS001",
   "name": "踏雪骑战",
+  "layerGroups": [
+   {"id":"lg-snow-riders","name":"骑手与战马","items":["hero","winterhorse","lg-snow-weapon","lg-snow-rim"]},
+   {"id":"lg-snow-weapon","name":"武器反光","items":["entqyw0pf","gfl09h211","lru76vgwp","lnk92cg98","wkz9se86f"]},
+   {"id":"lg-snow-rim","name":"轮廓光","items":["02qeeiix8","07ret857p","kzqh8i3fk","qnl41veg1","dky8ckfer","ykehdy0sc","0jd1eb9lx"]},
+   {"id":"lg-snow-frost","name":"冰雾与雪线","items":["16rhg0v7q","9lsuksbiy","334bwfizv"]},
+   {"id":"lg-snow-sun","name":"高处逆光","items":["hwseprstq","wr62yvlx4","500n7s4b8","csdjl1o0a","aicnc4exm","xya4np5vv","qe1zs08hj"]}
+  ],
   "background": {
    "kind": "plate",
    "name": "仰望雪林",

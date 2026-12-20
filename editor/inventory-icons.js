@@ -165,5 +165,11 @@ async function onModelsReady(fn){
  const rules=await C.vanilla.pendingModels(pack.version);
  if(rules&&C.pack===pack)await fn();
 }
-C.inventoryIcons={icon,prepare,blocks,onModelsReady};
+// A block such as a bed can be a real vanilla inventory model without
+// having a same-named flat texture or hand tile. No external data is sent.
+function shareable(key){
+ return typeof key==='string'&&!C.isLocalModel(key)&&(C.publicItem(key)||
+  C.gameItems.includes(key)||(/^block\/[a-z0-9_]+$/.test(key)&&!!C.vanilla.models(C.pack.version)?.states.has(key.slice(6))));
+}
+C.inventoryIcons={icon,prepare,blocks,onModelsReady,shareable};
 })();

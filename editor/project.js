@@ -42,6 +42,7 @@ C.download=(blob,name)=>{
 };
 C.toBlob=(canvas,type='image/png',quality=.96)=>new Promise((yes,no)=>canvas.toBlob(blob=>blob?yes(blob):no(Error('导出图片失败，请降低输出尺寸重试')),type,quality));
 C.exportCanvas=(state,bg,width,part='cover',paint)=>{
+ state=C.renderLayerState(state);
  const canvas=C.canvas(width,Math.round(width*9/16));
  if(part==='@weather-near'||part==='@weather-far'){
   if(!state.weather2D?.enabled)throw Error('请先启用 2D 天气');
@@ -120,7 +121,7 @@ function validate(s){
  const range=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
  for(const obj of [...s.actors,...s.labels,...s.fx])if(obj?.occlusion!=null){
   const o=obj.occlusion;
-  check(o.kind==='back'||o.kind==='under'&&safeID(o.id)&&o.id!==C.subjectId(obj)||
+  check(o.kind==='back'||o.kind==='sky'&&obj.uid&&obj.id!=='platform'&&!s.actors.includes(obj)||o.kind==='under'&&safeID(o.id)&&o.id!==C.subjectId(obj)||
    o.kind==='depth'&&range(o.z,.01,4096),'图层遮挡参数无效');
  }
  const color=k=>typeof k==='string'&&/^#[0-9a-f]{6}$/i.test(k);
@@ -180,7 +181,7 @@ function validate(s){
   }
  }
  guard(s);
- for(const v of [...s.actors,...s.labels,s.army])if(v?.canvasLocked!=null)check(typeof v.canvasLocked==='boolean');
+ check(C.layers.valid(s),'图层编组或锁定信息无效');
  for(const obj of [...s.actors,s.army,...s.labels]){
   const m=obj?.mask;if(m==null)continue;
   check(['edge','polygon','pen'].includes(m.mode)&&typeof m.enabled==='boolean'&&typeof m.invert==='boolean','蒙版格式有误');
@@ -364,6 +365,8 @@ function validate(s){
   }
  }
  const b=s.background,c=s.army;
+ if(b.skyCut!=null)check(C.validSkyCut(b.skyCut),'天空取色参数无效');
+ if(b.skyPart!=null)check(['both','sky','terrain'].includes(b.skyPart),'方块与天空分层无效');
  if(b.placeholder!=null)check(b.kind==='empty'&&C.validSwatch(b.placeholder)&&b.file==null,'占位图片参数无效');
  check(b.liveDepth==null&&C.validStage(b.view),'存档布景的机位或人物位置无效');
  if(b.depthFile!=null)check(typeof b.depthFile==='string'&&b.depthFile.startsWith('file-')&&['scene','world'].includes(b.kind));

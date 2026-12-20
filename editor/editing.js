@@ -5,10 +5,11 @@
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,clone=structuredClone;
 const id=C.subjectId;
 const all=s=>s.actors.concat(s.labels);
+const entities=C.layers.objects;
 A.picks=[];
-A.chosen=()=>A.picks.length&&A.picks.includes(A.selection)?A.picks:
+A.chosen=()=>A.right==='look'?(A.fxActive&&A.fx?[A.fx]:[]):A.picks.length&&(A.picks.includes(A.selection)||A.selection==='bg')?A.picks:
  (A.selection==='bg'||A.selection==='army'?[]:[A.selection]);
-A.many=()=>A.right==='object'&&A.chosen().length>1;
+A.many=()=>A.right==='object'&&(!!A.layerFolder||A.chosen().length>1);
 A.pinned=(key,s=A.s)=>!!s?.background.view?.stage?.some(p=>p.id===key);
 A.positionLocked=key=>A.locked(key)||A.lockGroup(key).some(v=>A.pinned(id(v)));
 A.protectStands=s=>{
@@ -25,6 +26,7 @@ A.protectStands=s=>{
  }
 };
 A.guardFields=panel=>{
+ A.layerTree.guardPanel(panel);
  if(A.right!=='object'||!A.pinned(A.selection))return;
  for(const input of panel.querySelectorAll('[data-field]')){
   if(!/^(a\.(x|y|size|rotation)|o\.(x|y|width|bind|angle|blockCut|solid))$/.test(input.dataset.field))continue;
@@ -32,8 +34,12 @@ A.guardFields=panel=>{
  }
 };
 A.setPicks=(ids,changeStep=false)=>{
- const exists=new Set(all(A.s).map(id)),keys=[...new Set(ids)].filter(k=>exists.has(k));
- A.selectObject(keys.at(-1)||'bg',changeStep);
+ const available=new Set(all(A.s).map(id)),exists=new Set([...available,...A.s.fx.map(id)]);
+ const keys=[...new Set(ids)].filter(k=>exists.has(k));
+ A.selectObject(keys.findLast(k=>available.has(k))||'bg',changeStep);
+ if(keys.length===1&&!available.has(keys[0])){
+  A.right='look';A.fx=keys[0];A.fxActive=true;A.showGuides=true;
+ }
  A.picks=keys;A.directPick=!!keys.length;
 };
 A.togglePick=key=>{
@@ -42,26 +48,29 @@ A.togglePick=key=>{
  A.refresh(true);
 };
 A.selectAll=()=>{
- A.setPicks(all(A.s).filter(a=>a.visible&&!A.locked(id(a))).map(id));A.refresh(true);
+ const locked=A.lockedIds(),hidden=C.layers.index(A.s).hidden;
+ A.setPicks(all(A.s).filter(a=>a.visible&&!hidden.has(id(a))&&!locked.has(id(a))).map(id));A.refresh(true);
 };
 A.groupPanel=()=>{
  const keys=A.chosen(),n=keys.filter(A.positionLocked).length;
- const list=all(A.s).filter(v=>keys.includes(id(v))).map(a=>{
+ const folder=A.layerTree.folder(),names=entities(A.s);
+ const list=names.filter(v=>keys.includes(id(v))).map(a=>{
   const k=id(a),key=esc(k);
-  return '<div class="multi-row"><button class="flat" data-action="select" data-val="'+key+'">'+icon(a.uid?'layers':'user')+
-   '<span class="cut">'+esc(a.uid?C.elementName(a)||'图片':a.name)+'</span></button>'+
+  return '<div class="multi-row"><button class="flat" data-action="layer-member" data-val="'+key+'">'+icon(A.s.fx.includes(a)?'sun':a.uid?'layers':'user')+
+   '<span class="cut" translate="no">'+esc(A.layerTree.name(a))+'</span></button>'+
    (A.positionLocked(k)?icon('lock'):'')+A.act('unpick','close','取消选中',k)+'</div>';
  }).join('');
- return '<div class="object-head"><b>已选 '+keys.length+' 项</b><span class="fill"></span>'+btn('clear-picks','取消选择','','','flat')+'</div>'+
+ return A.layerTree.heading(folder,keys)+
+  (!keys.length?A.note('把图层拖到这个文件夹，或选中图层后移入组。'):
   A.canvasStand.panel()+
-  A.line(btn('copy-layers','复制','copy'),btn('duplicate','创建副本','layers'),btn('remove','删除','trash'))+
+  A.line(btn('copy-layers',C.i18n.english?'Copy':'复制','copy'),btn('duplicate','创建副本','layers'),btn('remove','删除','trash'))+
   A.note(A.canvasStand.active()?'以最后选中的对象为基准，整组保持相对距离。':n?'有 '+n+' 项受保护。普通移动和删除时将保留它们。':'直接拖动选中对象，或用方向键微调。按住 Shift 点击可增减选择。')+
-  '<div class="multi-actions">'+[['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐']].map(([k,t])=>btn('align-picks',t,'',k)).join('')+'</div>'+
-  A.section('所选图层')+list;
+  '<div class="multi-actions">'+[['left','左对齐'],['center','水平居中'],['right','右对齐'],['top','顶对齐'],['middle','垂直居中'],['bottom','底对齐']].map(([k,t])=>btn('align-picks',C.i18n.english?({center:'Center X',middle:'Center Y'}[k]||t):t,'',k,'',t)).join('')+'</div>'+
+  A.section('所选图层')+list);
 };
 A.moveSet=(keys=A.chosen(),s=A.s)=>{
  const selected=new Set(keys),targets=new Map();
- for(let a of all(s)){
+ for(let a of entities(s)){
   if(!selected.has(id(a))||A.positionLocked(id(a)))continue;
   if(a.uid&&a.bind){
    if(selected.has(a.bind))continue;
@@ -85,7 +94,8 @@ const rect=b=>{
 };
 A.alignPicks=side=>{
  const rows=A.moveSet().map(v=>{
-  const b=A.frame.boxes.find(q=>q.uid===id(v.a));
+  const fx=A.s.fx.includes(v.a)&&C.resolvedFx(v.a,A.frame.anchors);
+  const b=fx?C.fxBox(fx):A.frame.boxes.find(q=>q.uid===id(v.a));
   return b&&{...v,rect:rect(b)};
  }).filter(Boolean);
  if(rows.length<2)return A.toast('至少需要两个可移动的可见对象');
@@ -120,6 +130,9 @@ A.marquee=(root,start)=>{
 // replacement of the project or eviction from the undo buffer.
 A.makePacket=(s,keys,stands=[],from='2d')=>{
  const set=new Set(keys),actors=clone(s.actors.filter(v=>set.has(v.id))),labels=clone(s.labels.filter(v=>set.has(v.uid)));
+ const fx=from==='2d'?clone((s.fx||[]).filter(v=>set.has(v.uid))):[];
+ const groups=from==='2d'?C.layers.capture(s,set):[];
+ for(const f of fx)if(f.bind&&!set.has(f.bind)||f.pair&&!set.has(f.pair))C.releaseFx(f,A.frame?.anchors);
  for(const v of labels){
   if(!v.bind||set.has(v.bind))continue;
   if(v.id==='platform')C.freePlatform(v,s);
@@ -128,20 +141,23 @@ A.makePacket=(s,keys,stands=[],from='2d')=>{
    v.x=point?.x??640;v.y=point?.y??360;v.bind='';
   }
  }
- return {actors,labels,stands:clone(stands.filter(p=>set.has(p.id))),from,count:actors.length+labels.length,serial:0};
+ return {actors,labels,fx,groups,stands:clone(stands.filter(p=>set.has(p.id))),from,count:actors.length+labels.length+fx.length,serial:0};
 };
 A.materialize=(s,packet,three=false)=>{
  const actors=clone(packet.actors),labels=clone(packet.labels.filter(a=>!three||C.spatialLabel(a)));
- if(!actors.length&&!labels.length)throw Error(three?'只能把人物、生物或立体道具粘贴到 3D 布景':'请先复制一个对象');
+ const fx=three?[]:clone(packet.fx||[]);
+ if(!actors.length&&!labels.length&&!fx.length)throw Error(three?'只能把人物、生物或立体道具粘贴到 3D 布景':'请先复制一个对象');
+ if(fx.length&&s.fx.length+fx.length>C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
+ if(!three&&(s.layerGroups?.length||0)+(packet.groups?.length||0)>C.layers.MAX_GROUPS)throw Error('图层组数量已达上限');
  if(s.actors.length+actors.length>32||s.labels.length+labels.length>120)throw Error('空间不足，最多 32 个人物和 120 个元素');
  const mapping=new Map();
- for(const v of [...actors,...labels]){
+ for(const v of [...actors,...labels,...fx]){
   const k=id(v),newKey=(v.uid?'':'actor-')+C.uid();
   mapping.set(k,newKey);
   delete v.canvasLocked;delete v.lane;delete v.overflow;
   if(v.uid)v.uid=newKey;
   else{v.id=newKey;v.name=v.name.slice(0,45)+' 副本'}
-  v.visible=true;
+  if(!packet.groups?.length||three)v.visible=true;
  }
  for(const a of labels){
   if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
@@ -151,7 +167,8 @@ A.materialize=(s,packet,three=false)=>{
    else if(!C.stageSubjects(s).some(o=>C.subjectId(o)===owner)&&!['camera',...((s.background.view?.cameraRig?.items||[]).map(v=>v.id))].includes(owner))a[key]='';
   }
  }
- for(const v of [...actors,...labels]){
+ for(const f of fx)for(const k of ['bind','pair'])if(f[k])f[k]=mapping.get(f[k])||'';
+ for(const v of [...actors,...labels,...fx]){
   const o=v.occlusion;
   if(three)delete v.occlusion;
   else if(o?.kind==='under'&&mapping.has(o.id)&&!s.background.view?.stage?.some(p=>p.id===o.id))v.occlusion={kind:'back'};
@@ -162,7 +179,8 @@ A.materialize=(s,packet,three=false)=>{
   if(mapping.has(p.on))p.on=mapping.get(p.on);
   else{delete p.on;delete p.offset}
  }
- return {actors,labels,stands,keys:[...mapping.values()]};
+ const keys=[...mapping.values()],groups=three?[]:C.layers.remap(packet.groups,mapping);
+ return {actors,labels,fx,groups,stands,keys};
 };
 A.copyLayers=(silent=false)=>{
  const keys=A.chosen(),p=A.makePacket(A.s,keys,A.s.background.view?.stage);
@@ -173,8 +191,8 @@ A.copyLayers=(silent=false)=>{
 };
 A.pasteLayers=(packet=A.clip)=>{
  if(!packet?.count){A.toast('请先按 Ctrl+C 复制人物或元素');return}
- const s=A.s,{actors,labels,keys}=A.materialize(s,packet);
- const objects=[...actors,...labels].filter(v=>!v.bind),d=24*(1+packet.serial%8);
+ const s=A.s,{actors,labels,fx,groups,keys}=A.materialize(s,packet);
+ const objects=[...actors,...labels,...fx].filter(v=>!v.bind),d=24*(1+packet.serial%8);
  const feasible=(axis,max)=>{
   if(!objects.length)return 0;
   const vs=objects.map(v=>v[axis]),center=vs.reduce((a,b)=>a+b,0)/vs.length;
@@ -183,8 +201,10 @@ A.pasteLayers=(packet=A.clip)=>{
  const dx=feasible('x',1280),dy=feasible('y',720);
  for(const v of objects){v.x+=dx;v.y+=dy}
  A.change(()=>{
-  s.actors.push(...actors);s.labels.push(...labels);
+  s.actors.push(...actors);s.labels.push(...labels);s.fx.push(...fx);
+  if(groups.length)(s.layerGroups??=[]).push(...groups);
   A.setPicks(keys,keys.length===1);
+  if(groups.length)A.layerTree.match(keys);
  },false);
  packet.serial++;
  A.toast('已粘贴 '+keys.length+' 项'+(packet.stands.length?' · 副本为自由 2D 图层':''));

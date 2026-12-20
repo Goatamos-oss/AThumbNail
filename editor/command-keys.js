@@ -36,6 +36,7 @@ add(1,[
  ['handles','显示编辑控制点','Show handles',1,'H',false],
  ['pixel','绘制像素对象','Draw pixel art',1,'B',false],
  ['lock','锁定或解锁图层','Lock layer',1,'L',false],
+ ['layers','图层列表','Layer list',1,'Shift+Y',()=>A.run('layer-list')],
  ['mirror','镜像选中对象','Mirror selection',1,'M',false],
  ['mask','钢笔蒙版','Pen mask',1],
  ['image','导入图片元素','Import image',1,'Shift+I'],
@@ -127,7 +128,7 @@ const hints={
  pose:'[data-action=canvas-pose],[data-stage-tool=pose]',pixel:'[data-action=pixel-open]',handles:'#guides-btn',
  hands:'[data-action=swap-hands]',build:'[data-stage-tool=build],#build-enter',snap:'#stage-snap',
  lens:'#cover-lens',weather:'#cover-weather',preview:'#mini',render:'#render-settings',
- keys:'[data-action=key-settings]',export:'[data-action=export]',trace:'[data-action=trace-layer]'
+ layers:'#layer-open',keys:'[data-action=key-settings]',export:'[data-action=export]',trace:'[data-action=trace-layer]'
 };
 function sync(){
  for(const [id,selector] of Object.entries(hints)){
@@ -151,7 +152,7 @@ function open(id=''){
    <select id="bind-scope" aria-label="${lang('适用范围','Workspace')}"><option value="all">${lang('全部','All')}</option><option value="1">2D</option><option value="2">3D</option><option value="used">${lang('已绑定','Assigned')}</option></select></div>
   <div class="bind-list scroll" id="bind-list"></div>
   <div class="bind-status" id="bind-status" role="status"></div>
-  <div class="bind-fixed">${[['Ctrl+K','搜索','Search'],['Ctrl+S','保存','Save'],['Ctrl+Shift+S','另存为','Save As'],['Ctrl+Z','撤销','Undo'],['Ctrl+Shift+Z','重做','Redo']].map(([k,c,g])=>`<span>${lang(c,g)} <kbd>${display(k)}</kbd></span>`).join('')}</div>
+  <div class="bind-fixed">${[['Ctrl+K','搜索','Search'],['Ctrl+G','编组','Group'],['Ctrl+Shift+G','取消编组','Ungroup'],['Ctrl+S','保存','Save'],['Ctrl+Shift+S','另存为','Save As'],['Ctrl+Z','撤销','Undo'],['Ctrl+Shift+Z','重做','Redo']].map(([k,c,g])=>`<span>${lang(c,g)} <kbd>${display(k)}</kbd></span>`).join('')}</div>
  </div>`,`<button id="bind-reset">${lang('全部恢复默认','Reset all')}</button><span class="fill"></span>`+A.btn('close','取消')+`<button class="primary" id="bind-apply">${lang('应用','Apply')}</button>`,688);
  const root=$('binding-config'),input=$('bind-search'),list=$('bind-list'),note=$('bind-status');
  const say=(msg='',error=false)=>{
