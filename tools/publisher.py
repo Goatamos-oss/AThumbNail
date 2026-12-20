@@ -232,22 +232,50 @@ def stage(root, previous, dest, version, suffix, sha, fetch):
         unpack(archive, tmp, version)
         archive.unlink()
         folder = tmp / 'athumbnail/downloads'
-        for file in (previous / 'athumbnail/downloads').iterdir():
-            if (file.is_file() and not file.is_symlink() and
-                re.fullmatch('AThumbNail-' + VERSION + r'-win-x64\.exe(?:\.sha256)?', file.name) and
-                not (folder / file.name).exists()):
-                try:
-                    os.link(file, folder / file.name)
-                except OSError as why:
-                    if why.errno not in (errno.EPERM, errno.EXDEV, errno.EACCES):
-                        raise
-                    shutil.copyfile(file, folder / file.name)
+        for file in carried_installers(root, previous, version):
+            if (folder / file.name).exists():
+                continue
+            try:
+                os.link(file, folder / file.name)
+            except OSError as why:
+                if why.errno not in (errno.EPERM, errno.EXDEV, errno.EACCES):
+                    raise
+                shutil.copyfile(file, folder / file.name)
         tmp.chmod(0o755)
         tmp.rename(dest)
 
 
 def version_key(version):
     return tuple(map(int, version.split('.')))
+
+
+def carried_installers(root, previous, version):
+    """Budget links before staging. A rollback must not strand newer packages."""
+    packages = {}
+    try:
+        records, _ = inventory(root)
+        # Prefer complete pairs from the release which created the installer.
+        for folder, primary, files in records:
+            for file, v in files.items():
+                digest = Path(str(file) + '.sha256')
+                if file.suffix == '.exe' and digest in files and (v not in packages or v == primary):
+                    packages[v] = (file, digest)
+    except (OSError, KeyError, ValueError, TypeError):
+        # Never read through an invalid backup. Only carry known public pairs
+        # from the previously verified site if another snapshot is unusual.
+        packages.clear()
+        folder = previous / 'athumbnail/downloads'
+        if folder.is_dir() and folder.resolve(strict=True) == folder and not folder.is_mount():
+            for file in folder.iterdir():
+                m = INSTALLER.fullmatch(file.name)
+                if not m or file.suffix != '.exe':
+                    continue
+                pair = (file, Path(str(file) + '.sha256'))
+                if all(p.is_file() and not p.is_symlink() for p in pair):
+                    packages[m[1]] = pair
+    older = sorted((v for v in packages if version_key(v) < version_key(version)), key=version_key, reverse=True)
+    for v in older[:KEEP-1]:
+        yield from packages[v]
 
 
 def inventory(root):

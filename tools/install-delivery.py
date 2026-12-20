@@ -221,8 +221,8 @@ def install(expected, key):
         (HOME / '.ssh').mkdir()
         initial = ROOT / 'releases' / 'initial'
         initial.mkdir(parents=True)
-        # This first copy remains root-owned. Further deployments reuse immutable
-        # downloads by hard link where ordinary unprivileged access permits it.
+        # Only this new copy belongs to the isolated publishing account.
+        # The old portal and the installed command stay root-owned.
         shutil.copytree(prev / 'athumbnail', initial / 'athumbnail')
         publisher.validate(initial)
         publisher.switch(ROOT, initial)
@@ -232,9 +232,12 @@ def install(expected, key):
         account = pwd.getpwnam(ACCOUNT)
         check(account.pw_shell == str(SHELL) and account.pw_dir == str(HOME) and account.pw_uid > 0,
               'Unexpected release account')
-        # Give ownership only of these two new directories, never of the home,
+        # Give ownership only of the new site snapshots, never of the home,
         # the key, the runtime, the configuration or community data.
-        for path in (ROOT, ROOT / 'releases'):
+        for path in initial.rglob('*'):
+            check(not path.is_symlink() and (path.is_dir() or path.is_file()), 'Unexpected snapshot entry')
+            os.chown(path, account.pw_uid, account.pw_gid, follow_symlinks=False)
+        for path in (initial, ROOT / 'releases', ROOT):
             os.chown(path, account.pw_uid, account.pw_gid)
         for name, data in ((SOCKET, SOCKET_CONFIG.format(worker=worker)), (SERVICE, SERVICE_CONFIG)):
             atomic(UNIT / name, data)

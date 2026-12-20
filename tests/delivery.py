@@ -27,6 +27,7 @@ def load(name):
 
 
 owner = load('install-delivery')
+upgrade = load('upgrade-delivery')
 legacy = load('deploy-amos')
 old = '0.6.13'
 new = '0.6.14'
@@ -51,9 +52,9 @@ def site(version):
     return result
 
 
-def archive(src, extra=None):
+def archive(src, extra=None, version=new):
     with tarfile.open(src, 'w:gz') as tar:
-        for k, v in site(new).items():
+        for k, v in site(version).items():
             meta = tarfile.TarInfo(k)
             meta.size = len(v)
             tar.addfile(meta, io.BytesIO(v))
@@ -237,6 +238,37 @@ class Policy(unittest.TestCase):
         self.assertEqual(replay['retention']['filesRemoved'], 0)
         self.assertTrue(self.request('rollback initial')['verified'])
 
+    def test_bounded_releases_after_rollback(self):
+        def add(version):
+            archive(self.archive, version=version)
+            digest = pub.hashfile(self.archive)
+
+            def fetch(folder, v, suffix, sha):
+                path = folder / 'bundle'
+                path.write_bytes(self.archive.read_bytes())
+                return path
+
+            return pub.command(self.root, 'publish ' + version + ' ' + digest, fetch, lambda p: None)
+
+        for n in range(14, 19):
+            add('0.6.' + str(n))
+        self.assertTrue(self.request('rollback initial')['verified'])
+        self.assertEqual(self.request('status')['version'], old)
+        self.assertEqual(len(self.request('status')['installed']), 6)
+        for n in range(19, 22):
+            value = add('0.6.' + str(n))
+            versions = ['0.6.' + str(i) for i in range(n, n-6, -1)]
+            self.assertEqual(value['retention']['versions'], versions)
+            self.assertEqual(self.request('status')['installed'], versions)
+            self.assertEqual(len(self.request('status')['releases']), 6)
+            downloads = pub.current(self.root) / 'athumbnail/downloads'
+            self.assertEqual(len(list(downloads.iterdir())), 12)
+            for v in versions:
+                name = 'AThumbNail-' + v + '-win-x64.exe'
+                self.assertEqual((downloads / name).read_bytes(), v.encode())
+                self.assertTrue((downloads / (name + '.sha256')).is_file())
+        self.assertFalse((self.root / 'releases/initial').exists())
+
     def test_retention_refuses_unknown_content(self):
         folder = pub.current(self.root) / 'athumbnail/downloads'
         surprise = folder / 'record.db'
@@ -261,6 +293,49 @@ class Policy(unittest.TestCase):
         next((initial / 'athumbnail/downloads').glob('*.exe')).write_bytes(b'changed')
         with self.assertRaises(ValueError):
             pub.validate(initial)
+
+    def test_admin_upgrade_only_replaces_a_known_command(self):
+        before = b'#!/usr/bin/python3 -IB\n# previous\n'
+        source = (TOOLS / 'publisher.py').read_bytes().replace(b'\r\n', b'\n')
+        expected = upgrade.digest(source)
+        with patch.object(upgrade, 'PRIOR', upgrade.digest(before)):
+            self.assertTrue(upgrade.verify_payload(before, source, expected))
+            self.assertFalse(upgrade.verify_payload(source, source, expected))
+            for previous, update, sha in [(before, source, '0' * 64), (before + b'#', source, expected),
+                                         (before, source + b'#', expected), (before, b'bad', upgrade.digest(b'bad'))]:
+                with self.assertRaises(RuntimeError):
+                    upgrade.verify_payload(previous, update, sha)
+        script = self.root / 'publisher.py'
+        script.write_bytes(before)
+        with patch.object(os, 'fchmod', create=True):
+            with patch.object(os, 'replace', side_effect=OSError('interrupted')), self.assertRaises(OSError):
+                upgrade.write_command(script, source)
+            self.assertEqual(script.read_bytes(), before)
+            upgrade.write_command(script, source)
+        self.assertEqual(script.read_bytes(), source)
+        self.assertEqual(list(self.root.glob('tmp*')), [])
+
+    def test_migration_plan_is_directory_only(self):
+        directory = pub.current(self.root)
+        self.assertEqual(upgrade.inventory_dirs(self.root / 'missing', 0, 1), [])
+        # On Windows the filesystem synthesizes writable mode bits. Project
+        # the same fixture as a root-owned POSIX tree for the metadata check.
+        real = Path.lstat
+
+        def metadata(path):
+            props = list(real(path))
+            props[0] &= ~0o022
+            props[4] = 0
+            return os.stat_result(props)
+
+        with patch.object(Path, 'lstat', metadata):
+            pending = upgrade.inventory_dirs(directory, 0, 105)
+            self.assertEqual(pending[-1][0], Path('.'))
+            self.assertTrue(all((directory / rel).is_dir() for rel, _, _ in pending))
+            self.assertIn(Path('athumbnail/downloads'), [rel for rel, _, _ in pending])
+            (directory / 'outside').mkdir()
+            with self.assertRaises(RuntimeError):
+                upgrade.inventory_dirs(directory, 0, 105)
 
     def test_key_and_nginx(self):
         key = base64.b64encode(b'\0\0\0\x0bssh-ed25519\0\0\0\x20' + b'x' * 32).decode()
