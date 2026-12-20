@@ -22,7 +22,7 @@ SHELL = RUNTIME / 'publisher.py'
 UNIT = Path('/etc/systemd/system')
 SOCKET = 'athumbnail-community.socket'
 SERVICE = 'athumbnail-community.service'
-MODULES = ('__init__.py', 'account.py', 'server.py', 'wire.py', 'catalog.py', 'discussion.py', 'schema.sql')
+MODULES = ('__init__.py', 'account.py', 'server.py', 'wire.py', 'catalog.py', 'discussion.py', 'support.py', 'schema.sql')
 
 # Only this exact nginx subtree moves. The existing statistics mirror, editor
 # and download locations stay in force. Do not inherit the static CORS header

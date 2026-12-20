@@ -44,6 +44,8 @@ class Migration(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 up.validate(MODULES, {**CURRENT, 'wire.py': b'earlier'})
         self.assertTrue(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'discussion.py'}))
+        self.assertEqual(set(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'support.py'})),
+                         {'support.py'})
         for altered in ({**CURRENT, 'account.py': b''}, {**CURRENT, 'unexpected.py': b''}, {}):
             with self.assertRaises(RuntimeError):
                 up.validate(MODULES, altered)
@@ -74,7 +76,8 @@ class Migration(unittest.TestCase):
                 db.executescript(CURRENT['schema.sql'].decode())
                 self.assertEqual(rows(), before)
                 self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
-                for name in ('comments', 'comment_reports', 'project_queue'):
+                for name in ('comments', 'comment_reports', 'project_queue',
+                             'support_codes', 'support_members', 'support_orders', 'support_videos'):
                     self.assertEqual(db.execute('SELECT count(*) FROM ' + name).fetchone(), (0,))
 
     def test_rollback(self):

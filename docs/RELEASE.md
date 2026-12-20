@@ -112,7 +112,7 @@ node tools/compare.cjs "path/to/references.zip" --full --models
 node tools/compare.cjs "path/to/references.zip" --linked --models
 ```
 
-打开 `dist/AThumbNail-50-quick.html`。请保留同目录的 `proof-reference`、`proof` 以及使用本地模型时的 `model-proof` 文件夹。没有本地资源包时可以去掉 `--models`。两种对照页都支持在地址末尾加 `#T031` 定位模板。存在模型校样时，题材列表会多出 Hoplite 筛选项，可以在原图、Vanilla 和本地模型间两两对照。按左右方向键换图，按 Esc 退出拖动对照。对照页及其图片只保留在本机。
+对照页文件名中的数字是核验通过的图片数量。原来的 50 张参考包仍可用，加入符合索引摘要的 `CS001.jpg` 后会核验 51 张。打开 `dist/AThumbNail-50-quick.html` 或 `dist/AThumbNail-51-quick.html`。请保留同目录的 `proof-reference`、`proof` 以及使用本地模型时的 `model-proof` 文件夹。没有本地资源包时可以去掉 `--models`。两种对照页都支持在地址末尾加 `#T031` 定位模板。存在模型校样时，题材列表会多出 Hoplite 筛选项，可以在原图、Vanilla 和本地模型间两两对照。按左右方向键换图，按 Esc 退出拖动对照。对照页及其图片只保留在本机。
 
 ## 构建和试用
 
@@ -168,13 +168,13 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 发布用户仅能查状态、发布和回滚。密钥与固定服务器指纹留在本机的 `~/.ssh/AThumbNail`，不得随包分发。管理员可在独立的可信会话中将 `/var/lib/athumbnail-publish/.ssh/authorized_keys` 改名为 `authorized_keys.disabled` 来撤销后续连接。不要修改其他用户的密钥。更换机器或服务器时请重新核实指纹。
 
-### 0.6.17 社区服务升级
+### 0.6.18 社区服务升级
 
-网页版会读取 `session.discussion`。旧服务保留原有登录和投稿功能，升级成功后才显示评论、补传和本地工程转换。上线前先跑 `python -B tests/community_api.py`、`python -B tests/upgrade_community.py` 和 `node tests/community-browser.cjs`。
+本次服务升级增加编组工程校验。先按[社区权限检查](COMMUNITY-TESTS.md)完成本地测试。新版 API 的 `session.layerGroups` 为 `true`。旧服务仍可处理普通工程，无法接收带编组的稿件。模拟赞助和真实赞助分开，站点部署不启用真实赞助。
 
-管理员需通过独立可信会话安装，普通发布密钥没有这个权限。核对服务器与提交后，在独立临时目录验证 `tools/upgrade-community.py` 的 SHA-256。使用 `/usr/bin/python3 -IB upgrade-community.py --fetch` 预检。脚本只下载代码中锁定的五个社区文件并逐个校验。也可以在已核验的仓库目录运行脚本并省略 `--fetch`。确认预检结果符合预期后，加 `--install` 更新。
+管理员需通过独立可信会话安装，普通发布密钥没有这个权限。核对服务器与提交后，在独立临时目录验证 `tools/upgrade-community.py` 的 SHA-256。使用 `/usr/bin/python3 -IB upgrade-community.py --fetch` 预检。脚本只下载代码中锁定的六个社区文件并逐个校验。也可以在已核验的仓库目录运行脚本并省略 `--fetch`。确认预检结果符合预期后，加 `--install` 更新。
 
-升级会备份旧模块和路由配置，只允许社区页嵌入同源的本地工程转换器，重载 Nginx 并重启社区服务。账号与 OAuth 逻辑保持不变。服务启动时按需建表，保留原有数据。核验失败会恢复旧文件，新表保留。复查 `api/community/session` 中 `configured` 和 `discussion` 均已启用，再以访客身份打开官方示例，确认能浏览评论、不能直接发言。
+升级会备份旧模块和路由配置。仅在路由策略变化时重载 Nginx，只允许社区页嵌入同源的本地工程转换器。模块有变时只重启社区服务。账号与 OAuth 逻辑保持不变。服务启动时按需建表，保留原有数据。核验失败会恢复旧文件，新表保留。复查 `api/community/session` 中 `configured`、`discussion`、`layerGroups` 均已启用，再以访客身份打开官方示例，确认能浏览评论、不能直接发言。
 
 ### 保留范围和发布器更新
 

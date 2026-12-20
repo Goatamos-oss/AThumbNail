@@ -21,7 +21,7 @@ RUNTIME = Path('/usr/local/lib/athumbnail-delivery')
 BASE = Path('/opt/amos-hub')
 SERVICE = 'athumbnail-community.service'
 SOCKET = '/run/athumbnail-community.sock'
-SOURCE = '60baddd266c08e8bdbb03f5e2004d323d2056da3'
+SOURCE = '03a91d6806603c1f5ca0bf377416d9d7af6b2176'
 # Initial installs can still have the original registration manifest. A
 # configured community does not need re-registration. Do not rewrite it.
 ORIGINAL_AUTH = 'adc11cf220344fd81e017d7356085e8e45630abe6683933042dd781c4a925de2'
@@ -33,12 +33,20 @@ BEFORE = {
     'server.py': 'f94889d0b4e36f2ae873e4f828a6dbc9eea708b598d1dea86fd3c638bebf6e56',
     'wire.py': 'f8a16d8fce14026f2744b913dabfb29762acf8233333bb04f321b299277176d7',
 }
-INCOMING = {
+RELEASE_17 = {
     'catalog.py': 'b6b6ba4939fadc37971010d472f080db8a793af024f4fba4a33d48ff31faf336',
     'discussion.py': '2778b0a21d104ec18b475e5258c99359dcf3610e05c75cf2152cf2d811f2471f',
     'schema.sql': 'c907cce0bae837d035ee93cea5970a2712e23a5eb8b51d8118ee4b3d352dd4b6',
     'server.py': '6f0a52f9d15ccea08bb230c40c3986a7507412ff47514447ea80db241dfee389',
     'wire.py': '62e4c71da21a20a60f7f1884d74a62799933e308b9c5a6dad13cab03f60b30b2',
+}
+INCOMING = {
+    'catalog.py': '2be2c292485669f8a84ab9183de87cc55ddb4dc2f7c68414164f6c6dc447a279',
+    'discussion.py': '703550eb01e101e9ff0999edf0c8ec56867aff9c6fa95a6834e8950ba46eff03',
+    'schema.sql': 'cea34edcf88531fed070018d3513d19693b0e5ddf7befd1a1f5f4a33a0c0a648',
+    'server.py': 'e0a750f4f540d9a6e99ebc07b70aba15c0ca51668e3515e65f33bfc701a2cc4d',
+    'support.py': '39f97b80c95482b79f1ba2fca28f97dccd4305f5a387636d42ff7dc547574788',
+    'wire.py': 'fc2c6bb829f878b3438d3de864a890087388ccf4e345ca480f027eb7713a282c',
 }
 
 
@@ -82,7 +90,7 @@ def validate(source, current):
     known = {**BEFORE, **INCOMING}
     need(set(BEFORE) <= set(current) <= set(known), 'Check installed files')
     for name, value in current.items():
-        valid = {BEFORE.get(name), known[name]}
+        valid = {BEFORE.get(name), RELEASE_17.get(name), known[name]}
         if name == 'account.py':
             valid.add(ORIGINAL_AUTH)
         need(checksum(value) in valid,
@@ -97,7 +105,8 @@ def validate(source, current):
     try:
         for data in (current, source, source):
             db.executescript(data['schema.sql'].decode('utf-8'))
-        for table in ('registration', 'accounts', 'posts', 'comments', 'comment_reports', 'project_queue'):
+        for table in ('registration', 'accounts', 'posts', 'comments', 'comment_reports', 'project_queue',
+                      'support_codes', 'support_members', 'support_orders', 'support_videos'):
             db.execute('SELECT 1 FROM ' + table + ' LIMIT 0')
         need(db.execute('PRAGMA user_version').fetchone() == (1,), 'Unexpected database version')
     finally:
@@ -144,7 +153,8 @@ def health(configured):
     for cycle in range(4):
         try:
             meta = endpoint('session')
-            if meta.get('configured') is configured and meta.get('discussion') is True:
+            if (meta.get('configured') is configured and meta.get('discussion') is True and
+                    meta.get('layerGroups') is True and 'support' not in meta):
                 feed = endpoint('comments/ice-rush?size=1')
                 if isinstance(feed.get('items'), list):
                     return
@@ -240,7 +250,7 @@ def upgrade(source, install):
         need(root == (BASE / 'current').resolve(strict=True) and old == cfg.read_bytes(),
              'Portal changed during preflight')
         switch(files, current, changes, cfg, old, new, mode, configured)
-        print('AThumbNail community OK. GitHub active. Discussion active.')
+        print('AThumbNail community OK. GitHub active. Discussion active. Grouped projects active.')
 
 
 if __name__ == '__main__':
