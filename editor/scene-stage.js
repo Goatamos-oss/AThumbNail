@@ -190,7 +190,7 @@ C.stageProjection=(b,p,a)=>{
  const view=b.view,{cam,origin}=view;
  const pos=minus(p.at,origin);
  pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
- const q=C.projectPoint(cam,pos),unit=p.height/32,c=crop(b);
+ const q=C.projectPoint(cam,pos),unit=p.height/32,c=b.printCrop||crop(b);
  const {horizontal,vertical,forward}=q;
  const f=cam.f*c.scale,bank=(cam.bank||0)*deg,co=Math.cos(bank),si=Math.sin(bank);
  const u=horizontal*co+vertical*si,v=vertical*co-horizontal*si;
@@ -466,8 +466,81 @@ C.solidResourceImage=(d,width,light=C.defaultLight)=>{
  a.unit=true;a.roll=d.modelRoll||0;
  return C.actorRender(a,C.clamp(width*2,100,1580),{...light,skipProjection:true}).img;
 };
-C.sceneActors=(s,solo)=>{
- const b=s.background;
+// Public templates keep the optical projection, but never a user's world,
+// absolute coordinates, build, camera list, light grid or depth map. A
+// projected particle is still a set of 3D sprites, not a resized 2D sheet.
+const frameKeys=new Set(['lens','crop','anchors','depth','cast']);
+const anchorKeys=new Set(['id','at','height','heading','tilt','poseAxes','legacyLift','cut','pin','hidden','daylight']);
+const only=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.has(k));
+const asCamera=([f,yaw,pitch,bank,java,x,y])=>({pos:[0,0,0],f,yaw,pitch,bank,java:!!java,shift:[x,y]});
+C.validPrintFrame=frame=>{
+ if(frame==null)return true;
+ if(!only(frame,frameKeys)||(frame.cast!=null&&typeof frame.cast!=='boolean')||typeof frame.depth!=='boolean'||!array(frame.lens,7,8192)||![0,1].includes(frame.lens[4])||!array(frame.crop,4,8192)||
+   !ranges(frame.crop[0],.1,16)||!ranges(frame.crop[1],.1,16)||!Array.isArray(frame.anchors)||frame.anchors.length>32)return false;
+ const stage=[];
+ for(const p of frame.anchors){
+  if(!only(p,anchorKeys)||!array(p.at,3,100000)||!array(p.pin,3,4096)||p.pin[2]<=0||
+    typeof p.hidden!=='boolean'||!/^[-_a-zA-Z0-9]{1,100}$/.test(p.id))return false;
+  stage.push({...p,dim:'local'});
+ }
+ return C.validStage({origin:[0,0,0],cam:asCamera(frame.lens),stage});
+};
+C.capturePrintFrame=s=>{
+ const b=s.background,v=b.view;
+ if(!v?.stage?.length)return s.frame&&structuredClone(s.frame);
+ const {cam,origin}=v,c=crop(b),anchors=[];
+ for(const a of C.stageSubjects(s)){
+  const p=C.placedStand(b,a);
+  if(!p)continue;
+  const at=minus(minus(p.at,origin),cam.pos);
+  at[1]+=p.raise||0;
+  const hidden=p.dim!==v.dimension||!C.stageIncluded(v,a,p)||!array(at,3,100000);
+  const point={id:p.id,at:hidden?[0,0,0]:at,hidden,height:p.height,heading:p.heading,pin:pin(a)};
+  for(const k of ['tilt','poseAxes','legacyLift','cut'])if(p[k]!=null)point[k]=structuredClone(p[k]);
+  if(v.match!==false&&p.daylight!=null)point.daylight=p.daylight;
+  anchors.push(point);
+ }
+ if(!anchors.length)return;
+ const cast=v.render?.cast!==false&&(v.light?.style!=='vanilla'||v.match===false);
+ return {cast,lens:[cam.f,cam.yaw,cam.pitch,cam.bank||0,+!!cam.java,...cam.shift],crop:[c.scale,c.sy,c.x,c.y],depth:!!(b.depthFile||b.liveDepth),anchors};
+};
+// Resolve a virtual camera only for rendering. The copy has no linked world
+// and stays draggable in the 2D editor. Offsets are always measured from the
+// saved pin so repeated saves, previews and exports cannot accumulate drift.
+C.printBackdrop=s=>{
+ const b=s.background,frame=s.frame;
+ if(b.view?.stage?.length||!frame?.anchors?.length)return b;
+ const [scale,sy,x,y]=frame.crop,cam=asCamera(frame.lens),stage=[];
+ const view={origin:[0,0,0],dimension:'local',cam,stage,render:{fog:false,cast:frame.cast,contact:false}};
+ const projection={view,printCrop:{scale,sy,x,y},printDepth:frame.depth};
+ const subjects=new Map(C.stageSubjects(s).map(a=>[C.subjectId(a),a]));
+ for(const row of frame.anchors){
+  const a=subjects.get(row.id);
+  if(!a||a.bind)continue;
+  const [px,py,size]=pin(a),[ox,oy,base]=row.pin;
+  const p={...row,pin:[px,py,size],dim:row.hidden?'hidden':'local'};
+  stage.push(p);
+  if(row.hidden)continue;
+  const [h,v]=a.uid?orient(a):['yaw','pitch'];
+  const q=C.stageProjection(projection,p,a);
+  if(Number.isFinite(a[h])&&Math.abs(a[h]-q.yaw)>1e-7)p.heading=C.stageHeading(cam,a[h]);
+  const max=a.uid?75:180;
+  if(Number.isFinite(a[v])&&a[v]!==clamp(q.pitch,-max,max)){
+   p.tilt=a[v]-cam.pitch;
+   if(!a.uid)p.poseAxes=C.stageAxes(cam,p);
+  }
+  if(size===base&&px===ox&&py===oy)continue;
+  const ratio=clamp(size/base,.001,1000);
+  const destX=px+(q.x-ox)*ratio,destY=py+(q.y-oy)*ratio;
+  const z=q.sceneLens.forward;
+  if(z>.04&&!q.sceneLens.reference){
+   p.at=C.unprojectPoint(cam,(destX-x)/scale,(destY-y)/sy,z/ratio);
+   if(p.cut==='upper')p.at[1]-=p.height*.25;
+  }
+ }
+ return projection;
+};
+C.sceneActors=(s,solo,b=C.printBackdrop(s))=>{
  if(!b.view?.stage?.length)return s.actors;
  return C.stageSubjects(s).flatMap(a=>{
   let p=C.placedStand(b,a);if(!p)return a.uid?[]:a;
@@ -681,8 +754,9 @@ C.localStageLight=(lamp,v,id)=>{
   fill:lamp.fill.map((x,i)=>x+([255,187,111][i]-x)*bounce)};
 };
 C.stageSurface=(sprite,b,a,x,y,scale,occupied)=>{
- const map=depthOf(b);if(!sprite.scene||!map)return sprite;
- const {w,h,surface,scene:{F,unit}}=sprite,view=b.view,c=crop(b);
+ const map=b.printCrop?(b.printDepth&&occupied?{width:0,height:0}:null):depthOf(b);
+ if(!sprite.scene||!map)return sprite;
+ const {w,h,surface,scene:{F,unit}}=sprite,view=b.view,c=b.printCrop||crop(b);
  const pixels=new ImageData(w,h),out=pixels.data;
  const source=new Uint32Array(sprite.alpha.buffer,sprite.alpha.byteOffset,w*h),pixel=new Uint32Array(out.buffer);
  const haze=view.render?.fog===false?0:clamp(view.light?.haze??.35,0,3),fogStart=view.light?.fogStart??7,air=view.light?.air||[206,226,254];
@@ -741,7 +815,7 @@ C.receiveStageShadows=(g,b,l,buffer)=>{
  const casters=buffer?.casters;if(!casters?.length)return;
  buffer.casters=null;
  const {w,h,k,z,owner,lastBlock}=buffer,{cam}=b.view;
- const c=crop(b),cx=(c.x+cam.shift[0]*c.scale)*k,cy=(c.y+cam.shift[1]*c.sy)*k;
+ const c=b.printCrop||crop(b),cx=(c.x+cam.shift[0]*c.scale)*k,cy=(c.y+cam.shift[1]*c.sy)*k;
  const fx=1/(k*c.scale*cam.f),fy=1/(k*c.sy*cam.f),roll=(cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21');
  let left=w,right=0,top=h,bottom=0;
@@ -791,8 +865,8 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  const map=depthOf(b),m=sprite.sceneShadow,prefs=b.view.render||{};
  if(prefs.cast===false&&prefs.contact===false)return;
  const vanilla=b.view.light?.style==='vanilla'&&b.view.match!==false;
- if(!map||vanilla&&prefs.contact===false||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
- const c=crop(b),{shift,f,pitch}=b.view.cam,{sx,sy,F,unit,origin}=sprite.scene;
+ if(!map&&!b.printDepth||vanilla&&prefs.contact===false||!vanilla&&!m||!l.shadow||!a.shadow||l.shadowMode==='none'||vanilla&&(a.stageBlock||a.modelOnly))return;
+ const c=b.printCrop||crop(b),{shift,f,pitch}=b.view.cam,{sx,sy,F,unit,origin}=sprite.scene;
  const large=a.mob==='mob-ender-dragon'&&!vanilla;
  const strength=clamp(l.shadow*a.shadow*(a.stageAlpha??100)/1000000,0,1.4),contact=prefs.contact===false?0:(l.contact??70)/100;
  const anchor=b.view.stage.find(p=>p.id===a.id);
@@ -801,6 +875,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  if(occupied&&m&&daylight&&!vanilla){
   (occupied.casters??=[]).push({index:occupied.index+1,m,scene:sprite.scene,amount:strength*daylight});
  }
+ if(!map)return;
  const sc=Math.min(res,map.width/(1280*c.scale),large?(b.inMotion?.32:1.2):(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
  const r=large?2600+Math.abs(a.x)+Math.abs(a.y):a.size*(vanilla?.5:a.dying?2.25:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
  if(lx>=rx||ty>=by)return;

@@ -604,7 +604,8 @@ function stackOrder(jobs,overlays=[]){
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
- const castActors=C.sceneActors(state,solo).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
+ const projection=C.printBackdrop(state);
+ const castActors=C.sceneActors(state,solo,projection).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
  const spots=C.spots(state,castActors);
  const orbs=solo?[]:C.orbSources(state,castActors);
  const jobs=castActors.sort(C.actorDrawOrder).map(a=>{
@@ -616,7 +617,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
   const side=!solo&&state.duel?.enabled&&a.lane;
   let lamp=side?C.laneLight(state.duel,side,l,a):l.source==='point'?C.lightFor(l,a):light;
   if(a.sceneLens){
-   const v=state.background.view;
+   const v=projection.view;
    lamp=C.stageLamp(lamp,v.cam);
    lamp=C.localStageLight(lamp,v,a.id);
   }
@@ -650,7 +651,8 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  const sorted=jobs.map(job=>job.a);
  const underPlatform=a=>!a.sceneLens&&a.layer2d==='under';
  const lastUnder=sorted.findLast(underPlatform);
- const free=b.view?.stage?.length?state.labels.filter(d=>!C.placedStand(b,d)):state.labels;
+ const projection=C.printBackdrop(state);
+ const free=projection.view?.stage?.length?state.labels.filter(d=>!C.placedStand(projection,d)):state.labels;
  const labels=free.filter(d=>!d.occlusion||d.id==='platform');
  const overlays=solo?[]:[...state.fx.filter(f=>f.visible&&f.occlusion).map(fx=>({fx})),
   ...free.filter(d=>d.visible&&d.occlusion&&d.id!=='platform').map(label=>({label}))];
@@ -689,7 +691,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==h)canvas.height=h;
  const g=canvas.getContext('2d',{willReadFrequently:true});
  function finishDepth(){
-  if(occupied?.casters)C.receiveStageShadows(g,b,l,occupied);
+  if(occupied?.casters)C.receiveStageShadows(g,projection,l,occupied);
   if(focus?.amount)C.focusPass(g,width,h,b,focus,occupied,interactive);
   focus=null;
  }
@@ -838,9 +840,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   const scale=sprite.sc*32/a.size;
   const x=a.x-sprite.anchors.feet[0]/scale,y=a.y+drop-sprite.anchors.feet[1]/scale;
   if(sprite.scene&&!solo){
-   C.stageShadow(g,sprite,a,b,l,k,occupied);
+   if(projection.view)C.stageShadow(g,sprite,a,projection,l,k,occupied);
    if(occupied){occupied.index++;if(a.id===focus?.id)occupied.focus=occupied.index;if(a.stageBlock)occupied.lastBlock=occupied.index}
-   sprite=C.stageSurface(sprite,b,a,x,y,scale,occupied);
+   sprite=C.stageSurface(sprite,projection,a,x,y,scale,occupied);
    if(sprite.hidden)continue;
    depth?.record(sprite,a,x,y,scale);
   }

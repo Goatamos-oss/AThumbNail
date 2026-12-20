@@ -98,6 +98,10 @@ function recipe(scene,name){
  if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
  if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
  check(validSkin(army.skin)&&(!army.skins||army.skins.every(validSkin))&&C.publicItem(army.left)&&C.publicItem(army.item),'人群请使用内置皮肤与物品。');
+ if(scene.frame){
+  check(C.validPrintFrame(scene.frame),'分享工程中的透视数据无效');
+  s.frame=structuredClone(scene.frame);
+ }
  check(['tint','none',...Object.keys(C.armors)].includes(army.armor));
  check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=24);
  s.actors=scene.actors.map((a,index)=>{

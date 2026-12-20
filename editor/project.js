@@ -135,6 +135,7 @@ function validate(s){
   limits(l,{inkOpacity:[0,100],inkBlur:[0,100],inkX:[-180,180],inkY:[-180,180]});
  }
  check(C.validLensFX(s.lensFX),'镜头效果参数无效');
+ check(C.validPrintFrame(s.frame),'分享工程中的透视数据无效');
  check(C.validWeather2D(s.weather2D),'天气参数无效');
  if(s.duel)C.checkDuel(s.duel,check,range,color);
  if(s.ref)check(typeof s.ref==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(s.ref));

@@ -12,7 +12,7 @@ const changeText={
  name:['绑定名牌换成默认名字','Linked name tags reset'],
  pack:['使用内置材质','Bundled textures only'],
  ref:['对照图与外部光影已移除','References and external lighting removed'],
- scene:['存档与机位换成纯色背景','World and camera → solid background']
+ scene:['存档替换为纯色，保留图层透视','World → solid background with layer perspective preserved']
 };
 const forbidden=new Set(['file','files','originals','trace','player','cookies','packPath','pathOnDisk','localPath',
  'ownerToken','playerToken','customSkins','depthFile','paintFile','access_token','accessToken','refreshToken','custom','cuboids']);
@@ -74,6 +74,8 @@ W.publicCopy=(scene,title,caption='',source={})=>{
  if(s.trace||s.look){mark('ref');delete s.trace;delete s.look}
  if(!['empty','plate'].includes(b.kind)||b.file||b.view){
   if(b.kind==='scene'||b.kind==='world'||b.view)mark('scene');
+  const frame=C.capturePrintFrame(s);
+  if(frame)s.frame=frame;
   const placeholder=b.file?swatch(b.file,true):{w:1280,h:720,color:'#243244'};
   s.background={kind:'empty',...C.backdropDefaults(),placeholder};
  }
