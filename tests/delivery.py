@@ -1,5 +1,6 @@
 """Test the actual release policy and failure recovery without credentials or network."""
 import base64
+import gzip
 from contextlib import contextmanager
 import hashlib
 import importlib.util
@@ -196,6 +197,56 @@ class Policy(unittest.TestCase):
                 self.publish()
             self.assertEqual(self.request('status')['active'], 'initial')
             self.assertFalse(pub.release(self.root, self.digest).exists())
+
+    def test_stream_checks_trailing_gzip(self):
+        with self.archive.open('ab') as sink:
+            sink.write(gzip.compress(b'ignored zeros' * 32000))
+        self.digest = pub.hashfile(self.archive)
+        with patch.object(pub, 'MAX', 160000), self.assertRaises(ValueError):
+            self.publish()
+        self.assertEqual(pub.current(self.root).name, 'initial')
+
+    def test_retention_is_versioned_and_post_verify(self):
+        folder = pub.current(self.root) / 'athumbnail/downloads'
+        for minor in range(3, 13):
+            version = '0.6.' + str(minor)
+            installer = 'AThumbNail-' + version + '-win-x64.exe'
+            (folder / installer).write_text(version)
+            (folder / (installer + '.sha256')).write_text('historical')
+        clone = self.root / 'releases' / ('1' * 64)
+        pub.shutil.copytree(pub.current(self.root), clone)
+        os.utime(clone, (1, 1))
+        (self.root / 'releases' / 'unrelated').mkdir()
+        with self.assertRaises(RuntimeError):
+            self.publish(probe=lambda p: (_ for _ in ()).throw(RuntimeError()))
+        self.assertTrue(clone.exists())
+        self.assertEqual(len(list(folder.glob('*.exe'))), 11)
+        self.assertTrue(self.request('rollback initial')['verified'])
+        self.assertTrue(clone.exists())
+        result = self.publish()
+        self.assertFalse(clone.exists())
+        self.assertTrue((self.root / 'releases' / 'unrelated').is_dir())
+        expected = ['0.6.' + str(n) for n in range(14, 8, -1)]
+        self.assertEqual(result['retention']['versions'], expected)
+        self.assertEqual(result['retention']['snapshotsRemoved'], 1)
+        self.assertEqual(self.request('status')['installed'], expected)
+        for path in (folder, pub.current(self.root) / 'athumbnail/downloads'):
+            self.assertEqual(len(list(path.glob('*.exe'))), len(list(path.glob('*.sha256'))))
+            self.assertTrue(all(pub.INSTALLER.fullmatch(p.name)[1] in expected for p in path.iterdir()))
+        replay = self.publish()
+        self.assertEqual(replay['retention']['filesRemoved'], 0)
+        self.assertTrue(self.request('rollback initial')['verified'])
+
+    def test_retention_refuses_unknown_content(self):
+        folder = pub.current(self.root) / 'athumbnail/downloads'
+        surprise = folder / 'record.db'
+        surprise.write_text('unknown')
+        result = self.publish()
+        self.assertTrue(result['retentionPending'])
+        self.assertEqual(surprise.read_text(), 'unknown')
+        self.assertEqual(self.request('status')['version'], new)
+        with self.assertRaises(ValueError):
+            self.request('prune')
 
     def test_source_and_checksums(self):
         def simulate(argv, **kwargs):
