@@ -461,6 +461,7 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
  try{
   const page=await b.newPage({viewport:{width:1280,height:830},reducedMotion:'reduce',acceptDownloads:true});
+  const linuxVersion=require('../package.json').version;
   page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
@@ -468,6 +469,8 @@ async function main(){
   if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>{countReads++;return route.fulfill({json:{users:count}})});
   await page.goto(url.href);
   const picker=page.locator('#site-language');
+  assert.equal(await page.locator('.linux-download a').first().getAttribute('href'),
+   `https://github.com/Goatamos-oss/AThumbNail/releases/download/v${linuxVersion}/athumbnail_${linuxVersion}-1_all.deb`);
   assert(await picker.isVisible());
   const meter=page.locator('#user-count'),total=page.locator('#user-total');
   if(!process.env.ATHUMBNAIL_SITE){

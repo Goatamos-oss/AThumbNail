@@ -363,10 +363,17 @@
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
    </div>
   </div>
+  <div class="linux-download">
+   <a href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-1_all.deb">
+    <svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download for Linux (.deb)">下载 Linux 版 (.deb)</span>
+   </a>
+   <span data-en="Debian 13 · Beta">Debian 13 · 测试版</span>
+   <a href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}/docs/LINUX.md" data-en="Installation notes">安装说明</a>
+  </div>
   <div class="verify">
-   <p><span data-en="Adds a desktop shortcut. Unsigned beta. Requires ">首次运行会创建桌面快捷方式。测试版未签名，需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=".">。</span></p>
+   <p><span data-en="The unsigned Windows beta adds a desktop shortcut and requires ">Windows 测试版未签名，首次运行会创建桌面快捷方式，需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=".">。</span></p>
    <details>
-    <summary>SHA-256</summary>
+    <summary>Windows · SHA-256</summary>
     <div><code id="digest">{{SHA}}</code><button id="copy" data-label="Copy SHA-256" aria-label="复制校验值"><svg><use href="#i-copy"/></svg></button></div>
     <span id="copy-status" role="status"></span>
     <a href="downloads/{{FILE}}.sha256?v={{SHA}}" download="{{FILE}}.sha256" data-en="Download checksum">下载校验文件</a>

@@ -253,6 +253,10 @@
 .dl-actions{gap:11px;margin-left:auto}
 .download-row .border{color:white;border-color:#ccf3e7a1}
 .download-row .border:hover:not(:disabled){background:white;color:var(--ink)}
+.linux-download{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted);padding:18px 0 0}
+.linux-download a{display:inline-flex;align-items:center;gap:6px;color:var(--teal);font-weight:600}
+.linux-download a:hover{text-decoration:underline;text-underline-offset:4px}
+.linux-download svg{width:17px;height:17px}
 .verify{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;color:var(--muted);font-size:14px;margin:16px 0}
 .verify details{flex:none;max-width:100%;text-align:right}
 .verify summary{color:var(--teal);font-weight:620}

@@ -3,10 +3,12 @@
   "version": "0.6.18",
   "windowsRevision": 0,
   "private": true,
-  "description": "Source-available, local-first Minecraft thumbnail editor for Windows and the web",
+  "description": "Source-available, local-first Minecraft thumbnail editor for Windows, Linux and the web",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "build:windows": "pwsh.exe -NoProfile -File windows/build.ps1",
+    "build:deb": "python3 linux/build.py",
+    "test:deb": "python3 -B tests/deb.py",
     "assets": "node tools/pack-buildings.cjs",
     "start": "node tools/preview.cjs",
     "test": "node tests/all.cjs",

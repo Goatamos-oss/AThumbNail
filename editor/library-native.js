@@ -1,10 +1,11 @@
-// Only the Windows host can choose a location. No paths travel in requests,
+// Only the desktop host can choose a location. No paths travel in requests,
 // downloaded .athumb documents or editor links.
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app;
 A.folderLibrary=null;
-if(!A.desktop||window.athProjectLibrary!==1||location.origin!=='https://editor.athumbnail.invalid')return;
+if(!A.desktop||self!==top||window.athProjectLibrary!==1||
+ !(location.origin==='https://editor.athumbnail.invalid'||(A.desktop.linux&&location.origin==='athumbnail://editor')))return;
 const encode=obj=>{
  const bytes=new TextEncoder().encode(JSON.stringify(obj));
  let raw='';
@@ -12,6 +13,7 @@ const encode=obj=>{
  return btoa(raw);
 };
 async function request(endpoint,method='GET',body){
+ if(body&&A.desktop.linux)body=await body.arrayBuffer();
  const res=await fetch('/local/library/'+endpoint,{method,body,cache:'no-store',redirect:'error',credentials:'omit',
   headers:{'X-AThumbNail-Local':'library'}});
  if(!res.ok){

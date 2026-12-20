@@ -7,14 +7,20 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.18':{
-  date:'2026-12-20',title:['图层编组、成就墙与天空分层','Layer groups, advancements and skies'],
+  date:'2026-12-20',title:['Blockbench 模型、侧逆光与图层编组','Blockbench models, accent lighting and layer groups'],
   items:[
+   ['拖入 .bbmodel 和贴图，选取动画里的一帧。用显示器示例换上自己的截图，单独点亮屏幕。','Drop in a .bbmodel and textures, then choose a frame. Try the monitor example with your own screenshot and light the screen.','helm','Blockbench 模型','Blockbench models'],
+   ['打开「光影 → 侧逆光」，用一盏可调颜色和角度的灯照亮人物边缘。关灯就能看到原来的衣服颜色。','Adjust the accent light’s color, direction and intensity. Turn it off to reveal the original clothing colors.','sun','彩色侧逆光','Colored accent lighting'],
    ['选中骑手和战马，按 Ctrl+G 一起移动。锁住背景，双击组里的角色就能单独调动作。','Select rider and horse and press Ctrl+G to move them together. Lock the background and double-click a player to edit their pose.','grass','图层锁与编组','Lock and group layers'],
-   ['从「游戏界面」添加一枚成就或整面成就墙。换图标、改边框、连出路线，也能摆进 3D 场景。','Add an advancement badge or a full grid. Choose icons, frames and connections, then place the panel in 2D or 3D.','diamond','自定义成就墙','Advancement grids'],
-   ['把成就、标题或光效放到天空层，树梢和建筑会挡住它们。背景也能拆成两张透明 PNG。','Put badges, text or flares behind treetops and buildings. Export sky and terrain as separate transparent PNGs.','sun','方块与天空','Blocks and sky']
+   ['在「游戏界面」添加成就墙，放到天空层，让树梢挡住徽章。背景也能拆成两张透明 PNG。','Add an advancement grid under Game UI. Place it behind treetops or export sky and terrain as separate PNGs.','diamond','成就墙与天空分层','Advancements and sky layers']
   ],
   details:[
+   ['成就墙支持替换物品、图标边框、连线、空格和 3D 悬浮面板。','Change advancement icons, frames and connections, leave gaps or place a floating grid in 3D.'],
+   ['外观、快捷键和工程设置使用更大的编辑区。外观侧栏可以直达图标、字体和配色。','Appearance, shortcuts and project settings use a larger workspace. Jump to icons, fonts and colors from the sidebar.'],
+   ['在官网页脚或网页版「外观 → 隐私与流量」关闭人数统计。开启节省流量后，创意工坊只在点击刷新时获取新作品。','Opt out of the site count in the footer or under Appearance → Privacy & data. Data saver lets you refresh Workshop manually.'],
+   ['Linux 测试版提供 .deb 安装包，支持项目库、打开和保存本机工程。','The Linux beta ships as a .deb with a project library and native file dialogs.'],
    ['「踏雪骑战」加入 PVP 对决。骑手与战马、武器反光、轮廓光、冰雾和逆光已分组。','Snow Rider joins PvP with separate groups for rider and horse, weapon glints, rim lighting, snow mist and backlighting.'],
+   ['调整了 T085、J010 和 P010 的人物动作、持物角度，以及提灯、三叉戟和金剑的细节。','Refined poses, grips and prop details in T085, J010 and P010.'],
    ['工程选过位置后，Ctrl+S 保存到同一文件，Ctrl+Shift+S 另存为。自动恢复草稿与手动保存分开。','Ctrl+S saves back to the chosen file where supported. Ctrl+Shift+S saves a copy. Recovery drafts stay separate.'],
    ['修复投稿副本丢失镜头投影，导致烟圈变大、暴击粒子偏移的问题。','Public copies retain the camera projection for smoke rings, critical hits and other particles.'],
    ['工作台、铁砧与成就墙的投稿副本会保留南瓜、床等使用多张纹理的原版方块。','Community copies of crafting grids, anvils and advancements keep built-in blocks such as pumpkins and beds.']

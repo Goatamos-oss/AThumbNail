@@ -153,6 +153,12 @@ python -B tests/deploy-site.py
 
 GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一份文件。应用按 [GitHub 指定的最新版资源地址](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)读取备用清单，核对跳转的版本号、清单和安装包。通常为新构建分配独立版本号。同一公开版本需要重新发布时，先备份原文件及摘要，递增 Windows 修订号，同步两边的清单和下载文件。首次支持修订号之前安装的同版用户须手动下载一次。Windows 单文件程序在第一次联网前配置当前进程，沿用 [Microsoft 的 .NET Framework TLS 配置建议](https://learn.microsoft.com/en-us/dotnet/framework/network-programming/tls#configure-security-via-appcontext-switches-for-net-framework-462-or-later-versions)。
 
+### Linux 桌面包
+
+使用 Python 3.10 或更高版本，在仓库根目录执行 `python3 -B tests/deb.py` 和 `python3 linux/build.py`。脚本按 [Debian 二进制包格式](https://manpages.debian.org/bookworm/dpkg-dev/deb.5.en.html) 生成 `dist/athumbnail_X.Y.Z-1_all.deb` 与同名 `.deb.sha256`。将这两份文件随正式版上传 GitHub。官网的 Linux 链接指向该版本的 GitHub 附件，Windows 更新清单仅包含 Windows 安装包。更改 Debian 修订号时同步更新下载链接与校验测试。
+
+在 Debian 桌面用 `dpkg-deb --info` 核对版本与依赖，再按[安装说明](LINUX.md)验包。以普通用户打开一个有自定义模型的工程，测试另存、回写、外部修改冲突、项目库目录和 PNG 导出。核对应用菜单与 `.athumb` 的关联。用一份已有工程检查升级后仍可打开。未在真机测试时说明桌面环境和渲染条件。
+
 ## 发布和验证
 
 ### 仅发布 AThumbNail

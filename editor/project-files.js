@@ -3,7 +3,8 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app;
-const native=!!A.desktop&&window.athDocuments===1&&self===top&&location.origin==='https://editor.athumbnail.invalid';
+const native=!!A.desktop&&window.athDocuments===1&&self===top&&
+ (location.origin==='https://editor.athumbnail.invalid'||(A.desktop.linux&&location.origin==='athumbnail://editor'));
 const L=(zh,en)=>C.i18n.english?en:zh;
 const records=new WeakMap(),cancelled=e=>e?.name==='AbortError';
 const conflict=()=>Error(L('原文件已在别处修改或移动。为避免覆盖，请按 Ctrl+Shift+S 另存为。',
@@ -23,6 +24,9 @@ function remember(data,link){
  return data;
 }
 async function request(op,method,body,headers){
+ // Use bytes for WebKitGTK's in-process scheme handler. A blob URL may
+ // refer to browser-owned data that the scheme request cannot read.
+ if(body&&A.desktop.linux)body=await body.arrayBuffer();
  const res=await fetch('/local/library/document/'+op,{method,body,cache:'no-store',redirect:'error',credentials:'omit',
   headers:{'X-AThumbNail-Local':'library',...headers}});
  if(res.status===409)throw conflict();

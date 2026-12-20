@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=AThumbNail
+GenericName=Thumbnail editor
+GenericName[zh_CN]=视频封面编辑器
+Comment=Edit layered covers and build voxel scenes
+Comment[zh_CN]=编辑分层封面与方块场景
+Type=Application
+Exec=athumbnail %f
+TryExec=athumbnail
+Icon=athumbnail
+MimeType=application/x-athumbnail;
+Categories=Graphics;2DGraphics;RasterGraphics;
+StartupNotify=true
+StartupWMClass=athumbnail
+Terminal=false
