@@ -80,6 +80,10 @@ async function preview(page){
  assert.ok(await page.locator('nav a[href="#updates"]').count());
  assert.match(await announce.innerText(),/更新公告/);
  assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
+ const star=page.locator('.hero-actions .source-star');
+ assert.equal(await star.getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail');
+ assert.match(await star.innerText(),/Star/i);
+ assert.equal(await star.getAttribute('target'),'_blank');
  assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
  {
   const current=require('../site/releases.cjs')[version];
