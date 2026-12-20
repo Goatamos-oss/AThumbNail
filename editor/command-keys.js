@@ -147,14 +147,17 @@ function open(id=''){
  const draft={...bindings};
  let selected=byId.has(id)?id:'',waiting='',filter='all';
  const title=lang('快捷键设置','Keyboard shortcuts');
- A.modal(title,`<div id="binding-config" translate="no">
+ A.modal(title,`<div class="settings-pane"><div id="binding-config" translate="no">
   <div class="bind-search">${icon('search')}<input id="bind-search" type="search" maxlength="60" autocomplete="off" spellcheck="false" aria-label="${lang('查找快捷键','Find shortcut')}" placeholder="${lang('搜索功能或按键','Search commands or keys')}">
    <select id="bind-scope" aria-label="${lang('适用范围','Workspace')}"><option value="all">${lang('全部','All')}</option><option value="1">2D</option><option value="2">3D</option><option value="used">${lang('已绑定','Assigned')}</option></select></div>
   <div class="bind-list scroll" id="bind-list"></div>
   <div class="bind-status" id="bind-status" role="status"></div>
   <div class="bind-fixed">${[['Ctrl+K','搜索','Search'],['Ctrl+G','编组','Group'],['Ctrl+Shift+G','取消编组','Ungroup'],['Ctrl+S','保存','Save'],['Ctrl+Shift+S','另存为','Save As'],['Ctrl+Z','撤销','Undo'],['Ctrl+Shift+Z','重做','Redo']].map(([k,c,g])=>`<span>${lang(c,g)} <kbd>${display(k)}</kbd></span>`).join('')}</div>
- </div>`,`<button id="bind-reset">${lang('全部恢复默认','Reset all')}</button><span class="fill"></span>`+A.btn('close','取消')+`<button class="primary" id="bind-apply">${lang('应用','Apply')}</button>`,688);
+ </div></div>`,`<button id="bind-reset">${lang('全部恢复默认','Reset all')}</button><span class="fill"></span>`+A.btn('close','取消')+`<button class="primary" id="bind-apply">${lang('应用','Apply')}</button>`,688);
  const root=$('binding-config'),input=$('bind-search'),list=$('bind-list'),note=$('bind-status');
+ const updateIndex=A.settingsIndex(root.parentElement,list,groups.map((labels,i)=>[
+  String(i),['grid','tune','user','box','library'][i],...labels
+ ]));
  const say=(msg='',error=false)=>{
   note.textContent=msg||lang('点按键位后输入新组合。支持字母、数字和组合键。','Click a binding and press a letter, number or shortcut.');
   note.classList.toggle('error',error);
@@ -164,7 +167,7 @@ function open(id=''){
   list.innerHTML=groups.map((g,n)=>{
    const rows=entries.filter(o=>o.section===n&&(filter==='all'||(filter==='used'?draft[o.id]:o.scope&Number(filter)))&&
     [o.title,o.english,draft[o.id],display(draft[o.id])].some(v=>v.toLowerCase().replace(/\s/g,'').includes(q)));
-   return rows.length?`<section><h3>${lang(...g)}</h3>${rows.map(o=>{
+   return rows.length?`<section data-pref-section="${n}"><h3>${lang(...g)}</h3>${rows.map(o=>{
     const value=draft[o.id],pending=waiting===o.id;
     return `<div class="bind-row" data-row="${o.id}" data-current="${selected===o.id}">
      <span>${esc(name(o))}</span><small>${o.scope===1?'2D':o.scope===2?'3D':'2D / 3D'}</small>
@@ -174,6 +177,7 @@ function open(id=''){
    }).join('')}</section>`:'';
   }).join('')||`<p class="caption">${lang('没有符合的快捷键','No matching commands')}</p>`;
   $('bind-apply').disabled=!!waiting;
+  updateIndex();
  }
  function refresh(back){
   render();if(back)list.querySelector('[data-record="'+back+'"]')?.focus({preventScroll:true});

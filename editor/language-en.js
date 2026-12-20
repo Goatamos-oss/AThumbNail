@@ -3,6 +3,9 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "界面动效":"Motion",
+ "字体与密度":"Type & spacing",
+ "设置分区":"Settings sections",
  "镶金剑 · 立体造型":"Gilded blade · 3D model",
  "风暴三叉戟 · 立体造型":"Storm trident · 3D model",
  "灯笼内光 (%)":"Lantern light (%)",

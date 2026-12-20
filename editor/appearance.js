@@ -95,7 +95,8 @@ A.openAppearance=(imported=null)=>{
  const pickers=Object.entries(parts).map(([k,name])=>`<div class="skin-picker"><label for="ui-${k}">${name}</label>
   <div><input id="ui-${k}" type="color" data-ui-color="${k}"><input type="text" aria-label="${name} HEX" data-ui-hex="${k}" maxlength="7" translate="no" spellcheck="false" autocomplete="off"></div></div>`).join('');
  const densityMenu=Object.entries(density).map(([k,name])=>`<button type="button" data-density-pick="${k}">${name}</button>`).join('');
- A.modal('外观',`<div id="appearance-list">
+ A.modal('外观',`<div class="settings-pane"><div id="appearance-list" class="scroll">
+  <section data-pref-section="style">
   <div class="skin-row"><h3>界面风格</h3><div class="theme-files">
    <button type="button" id="skin-import">${icon('upload')}导入主题</button>
    <input id="skin-file" type="file" accept=".json,application/json" hidden>
@@ -104,15 +105,18 @@ A.openAppearance=(imported=null)=>{
   </div></div>
   <p id="skin-message" role="status" hidden></p>
   <div class="skin-layout">${layout}</div>
+  </section>
+  <section data-pref-section="colors">
   <div class="skin-row"><h3>配色</h3><label><input type="checkbox" id="skin-follow">跟随风格配色</label></div>
   <div class="skin-palette">${swatches}</div>
-  <section id="app-icon-picker">
+  <div class="skin-pickers">${pickers}</div>
+  </section>
+  <section id="app-icon-picker" data-pref-section="icons">
    <div class="skin-row"><h3 id="icon-title">软件图标</h3><output aria-live="polite" translate="no"></output>
     <button id="app-icon-default" type="button" class="flat">恢复默认图标</button></div>
    <div role="group" aria-labelledby="icon-title" translate="no"></div>
   </section>
-  <div class="skin-pickers">${pickers}</div>
-  <div class="skin-adjust">
+  <section class="skin-adjust" data-pref-section="type">
    <div class="skin-spaces"><h3>界面密度</h3>
     <div class="skin-density" role="group" aria-label="界面密度">${densityMenu}</div>
     <div class="skin-scale"><label for="skin-radius">圆角</label><input id="skin-radius" type="range" min="0" max="20" step="1"><output id="radius-readout" for="skin-radius"></output>
@@ -124,17 +128,24 @@ A.openAppearance=(imported=null)=>{
      <button type="button" id="size-reset" title="恢复默认字号" aria-label="恢复默认字号">${icon('undo')}</button>
     </div>
    </div>
+  </section>
+  <section data-pref-section="motion">
+   <h3>界面动效</h3>
    <div class="skin-switches">
     <label><input type="checkbox" id="skin-motion">界面动画</label>
     <label title="只在 Frost 的 2D 画布启用，3D 布景自动关闭"><input type="checkbox" id="skin-blur">Frost 背景模糊</label>
     <p role="status" id="skin-note"></p>
    </div>
-  </div>
- </div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
+  </section>
+ </div></div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
    <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
    <span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
    ${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,830);
  const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
+ const updateIndex=A.settingsIndex(list.parentElement,list,[
+  ['style','grid','界面风格','Layout'],['colors','paint','配色','Colors'],['icons','box','软件图标','App icon'],
+  ['type','type','字体与密度','Type & spacing'],['motion','eye','界面动效','Motion']
+ ]);
  const font=A.typeface.mount(validate),icons=A.appIcon.mount();
  let busy=false,ended=false;
  if(imported?.font)font.choose(imported.font);
@@ -261,7 +272,7 @@ A.openAppearance=(imported=null)=>{
   try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机')}
   A.close();
  };
- sync();
+ sync();updateIndex();
  if(imported?.icons)icons.focus();
  else if(imported?.font==='pixel'&&!imported.appearance){
   $('skin-type').focus({preventScroll:true});

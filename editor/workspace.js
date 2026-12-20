@@ -38,14 +38,22 @@ function settings(){
  const src=d?document.querySelector('#camera-monitor:not([hidden]) .monitor-image canvas')||$('worldview'):$('photo');
  const choices=Object.keys(C.aspectRatios);
  let ratio=state.platformRatio||'16:9';
- A.modal('工程设置',`<div class="frame-preview" id="frame-preview"><canvas width="640" height="360" aria-label="裁切预览"></canvas></div>
+ A.modal('工程设置',`<div class="frame-config">
+  <div class="frame-stage"><div class="frame-preview" id="frame-preview"><canvas width="640" height="360" aria-label="裁切预览"></canvas></div></div>
+  <div class="frame-inspector"><h3>画幅比例</h3>
   <div id="frame-ratios" role="group" aria-label="画幅比例">${choices.map(k=>`<button type="button" data-ratio="${k}"><i style="aspect-ratio:${k.replace(':','/')}"></i>${k}</button>`).join('')}</div>
   <div class="frame-position"><span>取景位置</span><input type="range" aria-label="取景位置" min="0" max="100" id="frame-offset" value="${state.cropPosition??50}"><button type="button" id="frame-center">居中</button></div>
   <label class="ctrl"><span>默认导出尺寸</span><select id="frame-resolution" aria-label="默认导出尺寸"></select></label>
-  <p class="caption">${d?'预览为当前 3D 取景，尺寸用于 2D 封面导出。':''}暗区仍可编辑。调整画幅会保留原有图层和机位，随时可撤销。</p>`,
+  <p class="caption">${d?'预览为当前 3D 取景，尺寸用于 2D 封面导出。':''}暗区仍可编辑。调整画幅会保留原有图层和机位，随时可撤销。</p>
+  </div></div>`,
   btn('close','取消')+btn('frame-apply','应用','check','','primary'),580);
  const preview=$('frame-preview'),slider=$('frame-offset'),res=$('frame-resolution'),g=preview.firstElementChild.getContext('2d');
- if(src?.width)g.drawImage(src,0,0,640,360);
+ if(src?.width){
+  // Use the available preview pixels when the crop stage fills the window.
+  const width=g.canvas.width=Math.max(640,Math.min(1920,src.width));
+  g.canvas.height=Math.round(width*9/16);
+  g.drawImage(src,0,0,width,g.canvas.height);
+ }
  const update=()=>{
   const prev=Number(res.value)||state.renderWidth||1920;
   for(const b of $('frame-ratios').children)b.setAttribute('aria-pressed',b.dataset.ratio===ratio);

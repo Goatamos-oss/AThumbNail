@@ -1,0 +1,47 @@
+'use strict';
+require('./editor-page.cjs')(async({p,open,shot,assert})=>{
+ const q=s=>p.locator(s),esc=()=>p.keyboard.press('Escape');
+ const size=(width,height)=>p.setViewportSize({width,height});
+ const screen=async()=>{
+  const result=await p.evaluate(()=>{
+   const d=document.querySelector('#modal[open]'),r=d.getBoundingClientRect();
+   const box=document.querySelector('#modal-actions').getBoundingClientRect();
+   return r.width===innerWidth&&r.height===innerHeight&&box.bottom<=innerHeight+1&&d.scrollWidth<=innerWidth;
+  });
+  assert.ok(result,'settings and bottom actions fit the viewport');
+ };
+ await open('F056');await size(1440,900);
+ const before=await p.evaluate(()=>JSON.stringify(A.s));
+ await p.evaluate(()=>A.openAppearance());
+ await screen();await shot(p,'settings-style');
+ const jump=id=>p.click('[data-jump="'+id+'"]');
+ await jump('colors');await p.click('[data-palette-pick=christmas]');
+ await jump('type');await p.click('[data-density-pick=comfortable]');
+ assert.equal(await q('[data-jump=type]').getAttribute('aria-current'),'location');
+ assert.ok((await q('[data-palette-pick=mint] i').boundingBox()).width>40);
+ await jump('style');assert.equal(await q('[data-palette-pick=christmas]').getAttribute('aria-pressed'),'true');
+ await p.click('#skin-peek');await esc();await screen();
+ await size(390,750);
+ const select=q('.settings-index select');
+ assert.ok(await select.isVisible());
+ await select.selectOption('icons');
+ assert.ok(await q('#app-icon-picker').evaluate(n=>n.getBoundingClientRect().top<innerHeight/2));
+ await select.selectOption('colors');await shot(p,'settings-colors-phone');
+ await size(320,640);await screen();await esc();
+ assert.equal(await p.evaluate(()=>document.documentElement.dataset.palette),'mint');
+ await size(1180,756);await p.evaluate(()=>A.keymap.open());
+ await screen();await jump('3');
+ assert.ok(await q('#bind-list').evaluate(n=>n.scrollTop>400));
+ await p.fill('#bind-search','工程设置');assert.ok(await q('[data-jump="0"]').isDisabled());
+ await p.fill('#bind-search','');assert.ok(await q('[data-jump="0"]').isEnabled());
+ await esc();await p.evaluate(()=>A.run('project-settings'));
+ await screen();await p.click('[data-ratio="1:1"]');
+ assert.ok((await q('#frame-preview canvas').boundingBox()).width>640);
+ assert.ok(await q('#frame-preview canvas').evaluate(n=>n.width>640));
+ await shot(p,'settings-project');
+ await size(390,700);await screen();await p.click('[data-ratio="9:16"]');await esc();
+ assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before,'navigation and previews cannot edit the project');
+ await size(1438,873);await p.evaluate(()=>A.run('pose-studio'));await q('#rig-canvas[data-ready=yes]').waitFor();
+ await screen();await shot(p,'settings-rig');
+ console.log('PASS section navigation, responsive settings, draft preservation, cancel, project crop and full-size 3D studio');
+});
