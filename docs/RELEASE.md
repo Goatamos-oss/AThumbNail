@@ -92,7 +92,7 @@ Remove-Item Env:ATH_BENCH_ROUNDS
 
 ## 检查画面
 
-修改背景时先运行 `npm run shots -- --photos`。更改模板或渲染器后运行以下命令，核对 `dist/proof` 内的 50 张校样，检查手持位置、脚底、遮挡、角色朝向和远景。默认预览应当能在没有第三方资源包的情况下生成。
+修改背景时先运行 `npm run shots -- --photos`。更改模板或渲染器后运行以下命令，核对 `dist/proof` 内的 51 张校样，检查手持位置、脚底、遮挡、角色朝向和远景。默认预览应当能在没有第三方资源包的情况下生成。
 
 ```powershell
 npm run shots -- --proof

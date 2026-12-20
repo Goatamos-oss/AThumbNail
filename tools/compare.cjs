@@ -24,7 +24,11 @@ for(const [f,buf] of Object.entries(entries)){
  if(crypto.createHash('sha256').update(buf).digest('hex')===originalHashes[id])
   source.set(id,Buffer.from(buf));
 }
-for(const {id} of references){
+// The original locally verified set contains 50 thumbnails. CS001 was
+// added later, so keep that archive useful without weakening hash checks.
+const selected=references.filter(({id})=>id!=='CS001'||source.has(id));
+if(selected.length!==references.length)console.log('50-image archive: add a verified CS001.jpg to include Snow Rider.');
+for(const {id} of selected){
  if(!/^[A-Z]{1,3}\d{3}$/.test(id)||!source.has(id))throw Error('A verified reference is missing for '+id);
  if(full&&!fs.existsSync(path.join(dist,'proof',id+'.png')))throw Error('Render a proof for '+id+' first');
 }
@@ -48,7 +52,7 @@ function proof(folder,id){
  const src=folder+'/'+id+'.png';
  return linked?src:'data:image/png;base64,'+fs.readFileSync(path.join(dist,src)).toString('base64');
 }
-const records=references.map(({id,creator,name,group,reason})=>{
+const records=selected.map(({id,creator,name,group,reason})=>{
  const actual=full?proof('proof',id):window.CoverLocal.cards[id];
  if(!actual||(!full&&!actual.startsWith('data:image/')))throw Error('Render the preview for '+id+' first');
  const local=path.join(dist,'model-proof',id+'.png');
@@ -123,7 +127,7 @@ const runtime=()=>{
 const json=value=>JSON.stringify(value).replaceAll('<','\\u003c');
 const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src ${linked?"'self' ":""}data:">
-<title>AThumbNail · 50 张本机校样</title>
+<title>AThumbNail · ${records.length} 张本机校样</title>
 <style>
 :root{color-scheme:dark;--mint:#7de3c3;--line:#303844}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -165,7 +169,7 @@ select,button,#modes button{font-size:13px;padding:8px 9px}#position{font-size:1
 <p id="error" role="alert" hidden>校样加载失败。${linked?'请保留页面旁边的 proof-reference、proof 和 model-proof 文件夹。':'请重新生成对照页。'}</p>
 <p id="status" aria-live="polite"></p><footer>← / → 切换模板　·　拖动对照时按 Esc 返回并排视图　·　校验仅针对来源文件。原图仅供本机对照，不会进入导出图、网站或程序。</footer>
 <script>const all=${json(records)},groups=${json(templateGroups)};(${runtime.toString()})();</script></body></html>`;
-const dest=path.join(dist,linked?'AThumbNail-50-quick.html':'AThumbNail-50-review.html');
+const dest=path.join(dist,'AThumbNail-'+records.length+(linked?'-quick.html':'-review.html'));
 fs.mkdirSync(dist,{recursive:true});
 fs.writeFileSync(dest,html);
 console.log(records.length,'verified pairs,',linked?'linked':full?'full resolution':'gallery resolution',dest);
