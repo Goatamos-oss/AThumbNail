@@ -53,6 +53,18 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  const choose=async n=>{await p.click('[data-entry="post-'+n+'"]');await p.waitForSelector('#work-apply:enabled')};
  const applied=async()=>{await p.locator('#modal').waitFor({state:'hidden'});await p.locator('#busy').waitFor({state:'hidden'})};
  const cancel=async()=>{await p.keyboard.press('Escape');await p.locator('#modal').waitFor({state:'hidden'})};
+ const privacy=async()=>{
+  await p.evaluate(()=>A.openAppearance({privacy:true}));
+  await p.waitForSelector('#usage-saver');
+ };
+ await privacy();await p.check('#usage-saver');await cancel();
+ assert.equal(await p.evaluate(()=>window.athUsage.saver()),false);
+ await privacy();await p.check('#usage-saver');await p.click('#skin-apply');await applied();
+ await click('workshop');await p.waitForFunction(()=>document.querySelector('#work-status')?.textContent.includes('节省流量'));
+ assert.equal(calls.length,0);
+ await p.click('#work-refresh');await p.waitForSelector('[data-entry="post-1"]');
+ assert.equal(calls.length,1);await cancel();
+ await privacy();assert.ok(await p.isChecked('#usage-saver'));await p.uncheck('#usage-saver');await p.click('#skin-apply');await applied();
  await online();assert.equal(await p.locator('#work-cards [data-entry^=post-]').count(),4);
  await p.selectOption('#work-sort','likes');assert.equal(await p.locator('#work-cards button').first().getAttribute('data-entry'),'post-4');
  await p.fill('#work-query','fixture-1');assert.equal(await p.locator('#work-cards [data-entry]').count(),1);

@@ -66,6 +66,14 @@
  & .skin-adjust{grid-template-columns:repeat(2,minmax(0,1fr));gap:38px}
  & :is(.skin-spaces,.skin-text){gap:14px}
  & .skin-switches{gap:12px 26px;margin:0}
+ & .usage-choice{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;
+  width:fit-content;cursor:pointer;color:var(--text);font-size:14px;
+ }
+ & .usage-choice input{width:17px;height:17px;accent-color:var(--accent)}
+ & .usage-choice small,& .usage-explainer{grid-column:2;color:var(--muted);font-size:13px;line-height:1.65}
+ & .usage-explainer{grid-column:1;margin:0}
+ & .usage-choice:has(input:disabled){cursor:auto}
  & #app-icon-picker [role=group]{gap:10px}
  & .skin-pickers{margin:3px 0 0}
  & .skin-picker>div{min-height:36px}

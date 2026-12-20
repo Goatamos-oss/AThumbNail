@@ -3,6 +3,16 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "外观 → 隐私与流量":"Appearance → Privacy & data",
+ "隐私与流量":"Privacy & data",
+ "参与官网人数统计":"Include this browser in the user count",
+ "浏览器已请求不跟踪，统计已关闭。":"Your browser requested no tracking. Counting is off.",
+ "下次打开网页版或从官网下载 Windows 版时生效。关闭后会清除去重标识，已计入的人数不会回退。":"Applies to future web editor visits and Windows downloads on this site. Turning it off removes the browser ID and leaves past totals unchanged.",
+ "节省流量":"Data saver",
+ "打开创意工坊时只看本地内容和缓存。点击刷新再获取社区作品。":"Open the Workshop with local and cached content. Select Refresh to fetch community posts.",
+ "AThumbNail 不上报编辑操作。在线素材与手动检查更新仍需联网。":"AThumbNail does not report editing activity. Online assets and manual update checks still need internet access.",
+ "无法保存统计偏好，请检查浏览器的 Cookie 设置。":"Could not save this preference. Check your browser’s cookie settings.",
+ "节省流量已开启，点刷新可同步社区作品。":"Data saver is on. Select Refresh to load community posts.",
  "界面动效":"Motion",
  "字体与密度":"Type & spacing",
  "设置分区":"Settings sections",

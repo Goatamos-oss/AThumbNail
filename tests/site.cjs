@@ -464,8 +464,8 @@ async function main(){
   page.setDefaultTimeout(20000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
-  let count=null;
-  if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>route.fulfill({json:{users:count}}));
+  let count=null,countReads=0;
+  if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>{countReads++;return route.fulfill({json:{users:count}})});
   await page.goto(url.href);
   const picker=page.locator('#site-language');
   assert(await picker.isVisible());
@@ -500,6 +500,35 @@ async function main(){
    assert.match(await meter.innerText(),/browser/);
    assert.equal(await meter.locator('#user-current').innerText(),'12,345');
    assert.match(await meter.innerText(),/two periods can overlap/);
+   await meter.locator('[data-open-privacy]').click();
+   assert(await page.isChecked('#count-toggle'));
+   await page.uncheck('#count-toggle');
+   await page.keyboard.press('Escape');
+   assert.equal(await page.evaluate(()=>window.athUsage.allowed()),true);
+   await page.click('footer [data-open-privacy]');
+   await page.uncheck('#count-toggle');
+   const clearing=page.waitForResponse(url.href+'api/users');
+   await page.click('#count-form button');await clearing;
+   assert(await meter.isHidden());
+   assert.equal(await page.evaluate(()=>window.athUsage.allowed()),false);
+   const saved=countReads;
+   await page.reload();
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   assert.equal(countReads,saved);
+   await page.click('[data-language=en]');
+   await page.click('footer [data-open-privacy]');
+   assert.equal(await page.isChecked('#count-toggle'),false);
+   await page.check('#count-toggle');await page.click('#count-form button');
+   await meter.waitFor();
+   await page.evaluate(()=>{
+    Object.defineProperty(navigator,'globalPrivacyControl',{value:true,configurable:true});
+    window.dispatchEvent(new Event('focus'));
+   });
+   await page.click('footer [data-open-privacy]');
+   assert(await page.isDisabled('#count-toggle'));assert(await meter.isHidden());
+   assert(await page.isVisible('#count-signal'));
+   await page.click('#count-form button');
+   await page.evaluate(()=>localStorage.removeItem('athumbnail.site.language'));
   }
   await page.reload();assert(await picker.isVisible());
   await page.locator('#remember-site-language').check();

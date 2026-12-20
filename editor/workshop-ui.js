@@ -209,7 +209,8 @@ async function show(){
  saved=new Map(stored.filter(valid).map(item=>[keyOf(item),item]));
  if(cache?.source==='community'&&cache.cards?.length){posts=cache.cards.filter(valid);more=cache.next;page=1}
  paint();
- if(cache?.source==='community'&&cache.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
+ if(window.athUsage.saver())say('节省流量已开启，点刷新可同步社区作品。'+copyHint);
+ else if(cache?.source==='community'&&cache.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
  else feed();
 }
 

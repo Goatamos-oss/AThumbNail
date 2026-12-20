@@ -81,6 +81,7 @@ A.appearance={paint,read};
 const syncSize=()=>window.dispatchEvent(new Event('resize'));
 
 A.openAppearance=(imported=null)=>{
+ const usage=window.athUsage,showCount=usage.site&&!A.desktop,priorCount=showCount&&usage.allowed(),priorSaver=usage.saver();
  let draft=imported?.appearance?normalize(imported.appearance):structuredClone(current);
  const layout=Object.entries(layouts).map(([k,[name,subtitle,p]])=>{
   const {accent,card,bg}=palettes[p];
@@ -137,6 +138,20 @@ A.openAppearance=(imported=null)=>{
     <p role="status" id="skin-note"></p>
    </div>
   </section>
+  <section data-pref-section="privacy">
+   <h3>隐私与流量</h3>
+   ${showCount?`<label class="usage-choice">
+    <input type="checkbox" id="usage-count" ${priorCount?'checked':''} ${usage.signal()?'disabled':''}>
+    <span>参与官网人数统计</span>
+    <small>${usage.signal()?'浏览器已请求不跟踪，统计已关闭。':'下次打开网页版或从官网下载 Windows 版时生效。关闭后会清除去重标识，已计入的人数不会回退。'}</small>
+   </label>`:''}
+   <label class="usage-choice">
+    <input type="checkbox" id="usage-saver" ${priorSaver?'checked':''}>
+    <span>节省流量</span>
+    <small>打开创意工坊时只看本地内容和缓存。点击刷新再获取社区作品。</small>
+   </label>
+   <p class="usage-explainer">AThumbNail 不上报编辑操作。在线素材与手动检查更新仍需联网。</p>
+  </section>
  </div></div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
    <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
    <span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
@@ -144,7 +159,8 @@ A.openAppearance=(imported=null)=>{
  const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
  const updateIndex=A.settingsIndex(list.parentElement,list,[
   ['style','grid','界面风格','Layout'],['colors','paint','配色','Colors'],['icons','box','软件图标','App icon'],
-  ['type','type','字体与密度','Type & spacing'],['motion','eye','界面动效','Motion']
+  ['type','type','字体与密度','Type & spacing'],['motion','eye','界面动效','Motion'],
+  ['privacy','lock','隐私与流量','Privacy & data']
  ]);
  const font=A.typeface.mount(validate),icons=A.appIcon.mount();
  let busy=false,ended=false;
@@ -266,6 +282,12 @@ A.openAppearance=(imported=null)=>{
  $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();icons.reset();sync()};
  apply.onclick=async()=>{
   if(apply.disabled)return;
+  if(showCount&&$('usage-count').checked!==priorCount&&!usage.setAllowed($('usage-count').checked)){
+   message('无法保存统计偏好，请检查浏览器的 Cookie 设置。',true);return;
+  }
+  if($('usage-saver').checked!==priorSaver&&!usage.setSaver($('usage-saver').checked)){
+   message('无法保存到本机',true);return;
+  }
   if(!await font.save()||ended)return;
   icons.save();
   current=normalize(draft);
@@ -273,7 +295,10 @@ A.openAppearance=(imported=null)=>{
   A.close();
  };
  sync();updateIndex();
- if(imported?.icons)icons.focus();
+ if(imported?.privacy){
+  const area=list.querySelector('[data-pref-section=privacy]');
+  area.scrollIntoView({block:'start'});area.querySelector('input:enabled').focus({preventScroll:true});updateIndex();
+ }else if(imported?.icons)icons.focus();
  else if(imported?.font==='pixel'&&!imported.appearance){
   $('skin-type').focus({preventScroll:true});
   $('skin-type').scrollIntoView({block:'nearest'});

@@ -110,6 +110,17 @@ async function run(){
   const p=await visit('#editTemplate');
   assert.equal(await p.evaluate(()=>CoverStudio.app.s.ref),'F056');
   assert.equal(new URL(p.url()).hash,'#F056');
+  if(!live){
+   const settings=async()=>{await p.evaluate(()=>CoverStudio.app.openAppearance({privacy:true}));await p.waitForSelector('#usage-count')};
+   await settings();
+   assert(await p.isChecked('#usage-count'));await p.uncheck('#usage-count');
+   await snapshot(p,'web-privacy');
+   await p.click('#skin-apply');await p.locator('#modal').waitFor({state:'hidden'});
+   assert.equal(await home.evaluate(()=>window.athUsage.allowed()),false);
+   await settings();assert(!await p.isChecked('#usage-count'));
+   await p.check('#usage-count');await p.click('#skin-apply');await p.locator('#modal').waitFor({state:'hidden'});
+   assert.equal(await home.evaluate(()=>window.athUsage.allowed()),true);
+  }
   const act=name=>p.locator('[data-action="'+name+'"]:visible').first().click();
   const save=async name=>{
    const [file]=await Promise.all([p.waitForEvent('download'),act(name)]);

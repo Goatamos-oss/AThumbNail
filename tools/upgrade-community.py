@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -IB
 """One-time, owner-run migration for the original AThumbNail community.
 
-Only the modules below and the community frame policy can change. The
+Only the modules below, the community frame policy, and the optional
+browser-count part of the existing site routes can change. The
 deployment key cannot invoke this program. Accounts, authentication code,
 the public website, the systemd units and SSH configuration stay in place.
 """
@@ -67,12 +68,58 @@ def trusted(path, folder=False):
     return stat.S_IMODE(st.st_mode)
 
 
+# Pinned fragments keep this one-off migration independent of the checkout on
+# the server. Only the anonymous counter routes are touched, never portal rules.
+COUNT_17 = 'df39af6dbf1f4e6b0f7caf98f99398045a52a7fc76305182b1b82cc5942c4068'
+COUNT_18 = '157c803f148d113e1191a33c01a0aa9f64556e99b2e4ed7646658b57ea0fec97'
+NAVIGATE = (b'      if ($http_sec_fetch_mode != navigate) { set $ath_browser ""; }\n'
+            b'      if ($http_sec_fetch_dest = iframe) { set $ath_browser ""; }\n')
+PRIVACY = b'''      # Respect browser privacy signals even on direct links.
+      set $ath_optout 0;
+      if ($cookie_ath_count = off) { set $ath_optout 1; }
+      if ($http_dnt = 1) { set $ath_optout 1; }
+      if ($http_sec_gpc = 1) { set $ath_optout 1; }
+      if ($ath_optout) {
+        set $ath_browser "";
+        set $ath_set "ath_browser=; Path=/athumbnail/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
+      }
+      add_header Set-Cookie $ath_set;
+'''
+ELIGIBLE = b'      if ($ath_browser = "") { set $ath_set ""; }\n' + PRIVACY
+
+
+def count_policy(body):
+    begin = b'    # AThumbNail anonymous count\n'
+    end = b'      types { }'
+    need(body.count(begin) == 1, 'Check count section')
+    before, rest = body.split(begin)
+    block, end, after = rest.partition(end)
+    need(end and b'/athumbnail/downloads/' in block, 'Check downloads location')
+    if checksum(block) == COUNT_18:
+        return body
+    need(checksum(block) == COUNT_17, 'Unrecognized count policy')
+    header = b'      add_header Set-Cookie $ath_set;\n'
+    start = block.index(b'      set $ath_browser $cookie_ath_browser;')
+    first = block.index(header) + len(header)
+    # The public total never needs a browser identifier.
+    block = (block[:start] + b'      set $ath_set "";\n' + PRIVACY +
+             b'\n      add_header X-AThumbNail-Count optional;' + block[first:].replace(header, b''))
+    record = b'      proxy_set_header X-Ath-Browser $ath_browser;'
+    block = block.replace(record, b'      if ($ath_browser = "") { return 204; }\n' + record)
+    editor = b'      mirror_request_body off;\n'
+    block = block.replace(editor, editor + NAVIGATE + ELIGIBLE, 1)
+    block = block[:-1] + ELIGIBLE + block[-1:]
+    need(checksum(block) == COUNT_18, 'Check migrated count policy')
+    return before + begin + block + end + after
+
+
 def policy(value):
     start, stop = b'# AThumbNail begin', b'# AThumbNail end'
     header = b'    location ^~ /athumbnail/community/ {'
     need(value.count(start) == value.count(stop) == 1, 'Unrecognized portal routes')
     prefix, block = value.split(start)
     body, suffix = block.split(stop)
+    body = count_policy(body)
     need(body.count(header) == 1, 'Expected one community location')
     first, rem = body.split(header)
     location, last = rem.split(b'\n    }', 1)
@@ -257,7 +304,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--install', action='store_true')
     parser.add_argument('--fetch', action='store_true',
-                        help='Get the five pinned files from the public repository')
+                        help='Get the pinned files from the public repository')
     options = parser.parse_args()
     need(sys.version_info >= (3, 8) and sys.flags.isolated and os.geteuid() == 0,
          'Run as owner with /usr/bin/python3 -IB')

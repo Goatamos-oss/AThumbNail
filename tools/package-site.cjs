@@ -57,7 +57,8 @@ async function build(){
  out('gallery.js','window.athGallery='+JSON.stringify(templates)+';\n');
  for(const f of ['app.js','styles.css','playground.js']){
   const theme=f==='app.js'?'winter.js':f==='styles.css'?'winter.css':'';
-  out(f,read('site/'+f)+(theme?'\n'+read('site/'+theme):''));
+  const common=f==='app.js'?read('editor/usage.js')+'\n':'';
+  out(f,common+read('site/'+f)+(theme?'\n'+read('site/'+theme):''));
  }
  for(const obsolete of ['art/final-boss.webp','guide/final-boss.png']){
   const old=path.join(publicDir,obsolete);

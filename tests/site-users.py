@@ -104,20 +104,27 @@ def site(work, binary):
                     time.sleep(.03)
                 raise AssertionError((expected, code, body[:150]))
 
-            a = counter(0)
-            assert a.startswith('ath_browser=')
-            headers = dict(mode, Cookie=a + '; private=not-forwarded')
+            assert not counter(0)
+            headers = dict(mode, Cookie='private=not-forwarded')
             assert request(port, '_record', headers)[0] == 404
             assert request(port, 'api/users', headers, 'POST')[0] == 405
             assert request(port, 'editor/app.js', headers)[0] == 200
             assert request(port, file + '.sha256', headers)[0] == 200
             assert request(port, file, headers, 'HEAD')[0] == 200
-            assert request(port, file)[0] == 200
+            assert request(port, file)[::2] == (200, '')
             assert request(port, file.replace('0.6.12', '0.9.5'), headers)[0] == 404
-            assert request(port, 'editor/', {**headers, 'Sec-Purpose': 'prefetch'})[1] == b'editor'
-            assert request(port, file, {**headers, 'X-AThumbNail-Probe': '1'})[0] == 200
-            counter(0)
-            assert request(port, 'editor/?private', headers)[:2] == (200, b'editor')
+            assert request(port, 'editor/', {**headers, 'Sec-Purpose': 'prefetch'})[1:] == (b'editor', '')
+            assert request(port, 'editor/index.html', {**headers, 'Sec-Fetch-Mode': 'cors'})[1:] == (b'editor', '')
+            assert request(port, 'editor/', {**headers, 'Sec-Fetch-Dest': 'iframe'})[1:] == (b'editor', '')
+            assert request(port, file, {**headers, 'X-AThumbNail-Probe': '1'})[::2] == (200, '')
+            for signal in ({'Sec-GPC': '1'}, {'DNT': '1'}, {'Cookie': 'ath_count=off'},
+                           {'Cookie': 'ath_count=off; ath_browser=' + 'd' * 32}):
+                for path in ('api/users', 'editor/', file):
+                    assert request(port, path, {**mode, **signal})[::2] == (200, 'ath_browser=')
+            assert not counter(0)
+            status, body, a = request(port, 'editor/?private', headers)
+            assert (status, body) == (200, b'editor') and a.startswith('ath_browser=') and len(a.split('=')[1]) == 32
+            headers = dict(mode, Cookie=a + '; private=not-forwarded')
             counter(1)
             assert request(port, file + '?v=private', headers)[:2] == (200, b'EXE payload')
             with concurrent.futures.ThreadPoolExecutor(4) as pool:

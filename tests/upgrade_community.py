@@ -23,8 +23,24 @@ up = load('upgrade-community')
 CURRENT = {k: (ROOT / 'community' / k).read_bytes() for k in install.MODULES}
 MODULES = {k: CURRENT[k] for k in up.INCOMING}
 SCHEMA = CURRENT['schema.sql'].decode().split('-- Thread visibility')[0] + 'PRAGMA user_version=1;\n'
-NEW = ('# Portal\n# AThumbNail begin\n' + install.COMMUNITY + '# AThumbNail end\n# Footer\n').encode()
-OLD = NEW.replace(b"frame-src 'self'; ", b'')
+deploy = load('deploy-amos')
+NEW = install.routes('# Portal\n' + deploy.user_routes(deploy.ROUTES).replace('__BASE__', '/opt/amos-hub')
+                     + '# Footer\n').encode()
+
+
+def previous():
+    # Reconstruct the 0.6.17 layout, pinned by its historical checksum.
+    old = NEW.replace(b"frame-src 'self'; ", b'').replace(up.ELIGIBLE, b'').replace(up.NAVIGATE, b'')
+    old = old.replace(b'      if ($ath_browser = "") { return 204; }\n', b'')
+    old = old.replace(b'      set $ath_set "";\n' + up.PRIVACY +
+                      b'\n      add_header X-AThumbNail-Count optional;', b'      set $ath_browser $cookie_ath_browser;\n')
+    start = old.rindex(b'      set $ath_browser $cookie_ath_browser;')
+    visitor = old[start:old.index(b'\n\n      if (!-f', start)]
+    old = old.replace(b'      set $ath_browser $cookie_ath_browser;', visitor, 1)
+    return old.replace(visitor, visitor + b'\n      add_header Set-Cookie $ath_set;')
+
+
+OLD = previous()
 
 
 class Migration(unittest.TestCase):
@@ -33,7 +49,8 @@ class Migration(unittest.TestCase):
         self.assertEqual(up.policy(NEW), NEW)
         for broken in (OLD + OLD, OLD.replace(b"connect-src 'self'", b"connect-src *"),
                        OLD.replace(b'form-action', b'frame-src *; form-action'),
-                       OLD.replace(b'community/', b'other/')):
+                       OLD.replace(b'community/', b'other/'), OLD.replace(b'$request_id', b'$uri'),
+                       NEW.replace(b'if ($http_dnt = 1)', b'if ($http_dnt = 0)')):
             with self.assertRaises(RuntimeError):
                 up.policy(broken)
 

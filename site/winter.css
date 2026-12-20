@@ -76,6 +76,19 @@
 #user-count summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:4px}
 #user-count[open] summary:after{transform:translateY(1px) rotate(225deg)}
 #user-count[open]{z-index:4}
+#user-count [data-open-privacy]{color:#0e634d;text-decoration:underline;text-underline-offset:3px}
+.foot-row [data-open-privacy]{color:inherit;font:inherit;background:none;padding:0;text-align:left;min-height:36px}
+.foot-row [data-open-privacy]:hover{color:#ffdeb1}
+#count-settings{width:min(460px,92vw);border:1px solid var(--line);border-radius:16px;box-shadow:0 26px 100px #051d3066}
+#count-settings .modal-bar{padding:16px 20px;border-bottom:1px solid var(--line)}
+#count-form{display:grid;gap:14px;padding:20px 22px}
+#count-form label{display:flex;align-items:center;gap:10px;font-weight:650;cursor:pointer}
+#count-form input{width:19px;height:19px;accent-color:var(--mint)}
+#count-form p{color:var(--muted);font-size:14px;line-height:1.7}
+#count-form #count-signal{color:#a9efdc}
+#count-form #count-error{color:#ffaaa2}
+#count-form button{justify-self:end;padding:10px 22px;border-radius:8px;background:var(--mint);color:#082d2c;font-weight:650}
+#count-form button:hover{background:#beffdf}
 #user-count[open] p,.user-periods{position:absolute;left:0;top:calc(100% + 4px);width:min(89vw,416px);background:#fff;border:1px solid var(--line);color:var(--muted);font-size:13px;padding:16px 18px;border-radius:10px}
 #user-count[open] p{padding-top:56px;box-shadow:0 13px 55px #051d3024}
 .user-periods{z-index:1;color:var(--teal);font-size:13px;border:0;background:transparent;font-weight:630}

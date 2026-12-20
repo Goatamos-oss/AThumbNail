@@ -113,7 +113,7 @@
     <details id="user-count" hidden>
      <summary><svg aria-hidden="true"><use href="#i-users"/></svg><span data-en="Users ≈">用户人数约 </span><strong id="user-total" aria-live="polite"></strong></summary>
      <p class="user-periods"><span data-en="Earlier downloads (estimated)">历史下载用户估算</span> <b id="user-previous">304</b> <span aria-hidden="true">+</span> <span data-en="Browsers since counting began">统计上线后</span> <b id="user-current"></b></p>
-     <p data-en="Before Dec 19, 2026 at 16:23 (UTC+8), we estimated users from this site’s download logs starting Dec 13. Since then, opening the web editor or starting a Windows download here counts once per browser using a first-party cookie. The two periods can overlap. Switching devices or clearing cookies can count again.">12 月 13 日至 2026 年 12 月 19 日 16:23（北京时间）按本站下载记录估算。此后打开网页版或从本站开始下载 Windows 版，用本站 Cookie 去重，同一浏览器只计一次。跨时段、换设备或清除 Cookie 可能重复计数。</p>
+     <p><span data-en="Before Dec 19, 2026 at 16:23 (UTC+8), we estimated users from this site’s download logs starting Dec 13. Since then, opening the web editor or starting a Windows download here counts once per browser using a first-party cookie. The two periods can overlap. Switching devices or clearing cookies can count again.">12 月 13 日至 2026 年 12 月 19 日 16:23（北京时间）按本站下载记录估算。此后打开网页版或从本站开始下载 Windows 版，用本站 Cookie 去重，同一浏览器只计一次。跨时段、换设备或清除 Cookie 可能重复计数。</span> <button type="button" data-open-privacy data-en="Privacy settings">隐私设置</button></p>
     </details>
     <div class="qq-contact">
      <button type="button" id="copy-qq" aria-label="复制 QQ 用户群号 1140346869" data-label="Copy QQ group number 1140346869">
@@ -378,11 +378,25 @@
  <div class="wrap">
  <div class="foot-row">
   <a href="/" class="back"><svg><use href="#i-back"/></svg>Amos Projects</a>
-  <div><a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的 B 站</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><a href="https://github.com/Goatamos-oss/AThumbNail/issues" data-en="Feedback">问题反馈</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md" data-en="Sources">参考来源</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE" data-en="License">软件许可</a></div>
+  <div><a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的 B 站</span><svg aria-hidden="true"><use href="#i-external"/></svg></a><a href="https://github.com/Goatamos-oss/AThumbNail/issues" data-en="Feedback">问题反馈</a><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/REFERENCES.md" data-en="Sources">参考来源</a><button type="button" data-open-privacy data-en="Privacy settings">隐私设置</button><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE" data-en="License">软件许可</a></div>
  </div>
  <p data-en="Independent project. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.">独立项目。非 Minecraft 官方产品，与 Mojang 或 Microsoft 无关联。</p>
  </div>
 </footer>
+<dialog id="count-settings" aria-labelledby="count-title">
+ <div class="modal-bar">
+  <h2 id="count-title" data-en="Privacy settings">隐私设置</h2>
+  <button class="close" type="button" aria-label="关闭" data-label="Close" autofocus><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+ </div>
+ <form method="dialog" id="count-form">
+  <label><input id="count-toggle" type="checkbox"><span data-en="Include this browser in the user count">参与官网人数统计</span></label>
+  <p data-en="When you open the web editor or download Windows here, a first-party cookie identifies this browser for one year. The counter keeps a digest of the identifier. It receives no projects or editing activity.">打开网页版或从本站下载 Windows 版时，用有效期一年的本站 Cookie 去重。计数服务只保存标识的摘要，不接收工程或编辑操作。</p>
+  <p data-en="Turning this off clears the identifier and remembers your choice for one year in this browser. Earlier totals stay the same.">关闭后清除去重标识。此浏览器会记住选择一年，已统计的人数保持不变。</p>
+  <p id="count-signal" hidden data-en="Your browser requested no tracking. Counting is off.">浏览器已请求不跟踪，统计已关闭。</p>
+  <p id="count-error" role="alert" hidden data-en="Check your browser’s cookie settings and try again.">无法保存，请检查浏览器的 Cookie 设置后重试。</p>
+  <button type="submit" data-en="Done">完成</button>
+ </form>
+</dialog>
 <dialog id="site-language" aria-labelledby="language-title">
  <div class="language-brand"><img src="icon.svg" alt="" width="27" height="27"> AThumbNail <svg aria-hidden="true"><use href="#i-world"/></svg></div>
  <h2 id="language-title"><span lang="zh-CN">选择语言</span> <span lang="en">Choose a language</span></h2>

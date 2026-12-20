@@ -149,13 +149,30 @@
  // Keep the server's count and its deduplication keys independent.
  const previousUsers=Number($('user-previous').textContent);
  let loadingUsers=false,lastCount=-1;
+ const usage=window.athUsage,privacy=$('count-settings'),toggle=$('count-toggle');
+ for(const button of all('[data-open-privacy]')){
+  button.addEventListener('click',()=>{
+   toggle.checked=usage.allowed();
+   toggle.disabled=usage.signal();
+   $('count-signal').hidden=!toggle.disabled;
+   $('count-error').hidden=true;
+   privacy.showModal();
+  });
+ }
+ $('count-form').onsubmit=e=>{
+  e.preventDefault();
+  if(!usage.setAllowed(toggle.checked)){$('count-error').hidden=false;return}
+  privacy.close();counter.open=false;updateUsers();
+ };
  async function updateUsers(){
+  if(!usage.allowed()){counter.hidden=true;return}
   if(loadingUsers||document.hidden||location.protocol==='file:')return;
   loadingUsers=true;
   try{
    const res=await fetch('api/users',{cache:'no-store',credentials:'same-origin',redirect:'error'});
    if(res.status!==200)return;
    const {users}=await res.json();
+   if(!usage.allowed())return;
    if(!Number.isSafeInteger(users)||users<0||!Number.isSafeInteger(previousUsers+users))return;
    if(lastCount!==users){
     $('user-current').textContent=users.toLocaleString('en-US');
@@ -169,7 +186,7 @@
  window.addEventListener('pageshow',updateUsers);
  window.addEventListener('focus',updateUsers);
  document.addEventListener('click',e=>{
-  if(e.target.closest('a[download$=".exe"],a[href^="editor/"]')){
+  if(usage.allowed()&&e.target.closest('a[download$=".exe"],a[href^="editor/"]')){
    for(const delay of [1300,5000])setTimeout(updateUsers,delay);
   }
  });

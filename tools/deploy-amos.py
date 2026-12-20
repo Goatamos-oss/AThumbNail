@@ -53,8 +53,20 @@ def user_routes(routes):
         set $ath_browser $request_id;
         set $ath_set "ath_browser=$ath_browser; Path=/athumbnail/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax";
       }
+'''
+    privacy = r'''      # Respect browser privacy signals even on direct links.
+      set $ath_optout 0;
+      if ($cookie_ath_count = off) { set $ath_optout 1; }
+      if ($http_dnt = 1) { set $ath_optout 1; }
+      if ($http_sec_gpc = 1) { set $ath_optout 1; }
+      if ($ath_optout) {
+        set $ath_browser "";
+        set $ath_set "ath_browser=; Path=/athumbnail/; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
+      }
       add_header Set-Cookie $ath_set;
 '''
+    eligible = r'''      if ($ath_browser = "") { set $ath_set ""; }
+''' + privacy
     record = visitor + r'''
       if (!-f $request_filename) { return 404; }
       if ($request_method != GET) { set $ath_browser ""; }
@@ -80,17 +92,23 @@ def user_routes(routes):
     # AThumbNail anonymous count
     location = /athumbnail/api/users {
       if ($request_method != GET) { return 405; }
-''' + proxy + visitor + r'''
+''' + proxy + r'''
+      set $ath_set "";
+''' + privacy + r'''
+      add_header X-AThumbNail-Count optional;
       proxy_pass http://unix:/run/athumbnail-users.sock:/users;
     }
     location = /athumbnail/_record {
       internal;
 ''' + proxy + r'''
+      if ($ath_browser = "") { return 204; }
       proxy_set_header X-Ath-Browser $ath_browser;
       proxy_pass http://unix:/run/athumbnail-users.sock:/record;
     }
     location = /athumbnail/editor/index.html {
-''' + record + r'''
+''' + record + r'''      if ($http_sec_fetch_mode != navigate) { set $ath_browser ""; }
+      if ($http_sec_fetch_dest = iframe) { set $ath_browser ""; }
+''' + eligible + r'''
       add_header X-Content-Type-Options nosniff always;
       add_header Cache-Control "private, no-cache" always;
       add_header Referrer-Policy "no-referrer" always;
@@ -101,7 +119,7 @@ def user_routes(routes):
     downloads = record + r'''
       if ($uri !~ "^/athumbnail/downloads/AThumbNail-[0-9]+[.][0-9]+[.][0-9]+-win-x64[.]exe$") { set $ath_browser ""; }
 '''
-    return routes.replace(marker, api + marker + downloads)
+    return routes.replace(marker, api + marker + downloads + eligible)
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
