@@ -1,0 +1,102 @@
+"""Offline checks for the owner-only migration. No production access."""
+from contextlib import closing
+import importlib.util
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace('-', '_'), ROOT / 'tools' / (name + '.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+install = load('install-delivery')
+up = load('upgrade-community')
+CURRENT = {k: (ROOT / 'community' / k).read_bytes() for k in install.MODULES}
+MODULES = {k: CURRENT[k] for k in up.INCOMING}
+SCHEMA = CURRENT['schema.sql'].decode().split('-- Thread visibility')[0] + 'PRAGMA user_version=1;\n'
+NEW = ('# Portal\n# AThumbNail begin\n' + install.COMMUNITY + '# AThumbNail end\n# Footer\n').encode()
+OLD = NEW.replace(b"frame-src 'self'; ", b'')
+
+
+class Migration(unittest.TestCase):
+    def test_policy(self):
+        self.assertEqual(up.policy(OLD), NEW)
+        self.assertEqual(up.policy(NEW), NEW)
+        for broken in (OLD + OLD, OLD.replace(b"connect-src 'self'", b"connect-src *"),
+                       OLD.replace(b'form-action', b'frame-src *; form-action'),
+                       OLD.replace(b'community/', b'other/')):
+            with self.assertRaises(RuntimeError):
+                up.policy(broken)
+
+    def test_digest_guards(self):
+        self.assertFalse(up.validate(MODULES, CURRENT))
+        self.assertTrue(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'discussion.py'}))
+        for altered in ({**CURRENT, 'account.py': b''}, {**CURRENT, 'unexpected.py': b''}, {}):
+            with self.assertRaises(RuntimeError):
+                up.validate(MODULES, altered)
+        with self.assertRaises(RuntimeError):
+            up.validate({**MODULES, 'server.py': b'# wrong'}, CURRENT)
+
+    def test_preserves_legacy_rows(self):
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.executescript(SCHEMA)
+            self.assertFalse(db.execute("SELECT 1 FROM sqlite_master WHERE name='comments'").fetchone())
+            db.executescript("""
+              INSERT INTO registration VALUES(1,'example','fixture');
+              INSERT INTO accounts(id,login,joined) VALUES(1,'artist',1),(2,'fan',2);
+              INSERT INTO sessions VALUES('fixture',1,9999999999);
+              INSERT INTO posts(id,owner,kind,title,caption,tags,state,created,updated,has_project,sha)
+              VALUES(7,1,'cover','Old post','','[]','published',1,2,0,'abc');
+              INSERT INTO assets VALUES(7,X'010203','');
+              INSERT INTO reactions VALUES(2,7,'save',3);
+              INSERT INTO follows VALUES(2,1,4);
+            """)
+            tables = ('registration', 'accounts', 'sessions', 'posts', 'assets', 'reactions', 'follows')
+
+            def rows():
+                return [db.execute('SELECT * FROM ' + t).fetchall() for t in tables]
+
+            before = rows()
+            for _ in range(2):
+                db.executescript(CURRENT['schema.sql'].decode())
+                self.assertEqual(rows(), before)
+                self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
+                for name in ('comments', 'comment_reports', 'project_queue'):
+                    self.assertEqual(db.execute('SELECT count(*) FROM ' + name).fetchone(), (0,))
+
+    def test_rollback(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(os, 'fchmod', create=True), patch.object(up, 'restart') as restart, \
+                patch.object(up, 'reload_nginx') as reload, patch.object(up, 'health') as status:
+            root = Path(folder)
+            cfg = root / 'routes.inc'
+            cfg.write_bytes(OLD)
+            initial = {'wire.py': b'previous'}
+            (root / 'wire.py').write_bytes(initial['wire.py'])
+            args = root, initial, MODULES, cfg, OLD, NEW, 0o644, True
+            status.side_effect = RuntimeError('offline')
+            with self.assertRaisesRegex(RuntimeError, 'offline'):
+                up.switch(*args)
+            self.assertEqual(sorted(f.name for f in root.iterdir()), ['routes.inc', 'wire.py'])
+            self.assertEqual(cfg.read_bytes(), OLD)
+            self.assertEqual((root / 'wire.py').read_bytes(), initial['wire.py'])
+            self.assertEqual((restart.call_count, reload.call_count), (2, 2))
+            status.side_effect = None
+            up.switch(*args)
+            self.assertEqual(cfg.read_bytes(), NEW)
+            for name in MODULES:
+                self.assertEqual((root / name).read_bytes(), MODULES[name])
+            self.assertEqual((restart.call_count, reload.call_count), (3, 3))
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
