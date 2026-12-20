@@ -93,11 +93,11 @@ C.turn=value=>value===360?360:Math.round((((value%360)+360)%360)*1e8)/1e8;
 // A template costume and a brim can hide a replacement skin. Preserve
 // fitted armor and the pose, but expose the new skin's own hat and jacket.
 C.setSkin=(actor,profile)=>{
- if(actor.skin!==profile.skin)delete actor.paintFile;
+ if(actor.skin!==profile.skin){delete actor.paintFile;delete actor.capColor}
  if(actor.skin!==profile.skin)Object.assign(actor,{uniform:false,duelGear:false,brim:0,capHeight:0,helmetBand:false,headOverlay:'skin'});
  Object.assign(actor,profile);
 };
-C.handSettings=(data={})=>({auto:true,scale:100,pitch:0,yaw:0,roll:0,x:0,y:0,z:0,glint:false,shine:100,halo:0,depth:100,facet:0,edgeLight:0,gradient:0,endTint:'#ff54af',profileWidth:100,shieldHeight:100,armStrap:false,crest:100,tip:0,bladeCore:0,armWidth:100,twist:0,brightness:100,ownTint:false,tint:'#683cff',...data});
+C.handSettings=(data={})=>({auto:true,scale:100,pitch:0,yaw:0,roll:0,x:0,y:0,z:0,forged:false,lampLight:0,glint:false,shine:100,halo:0,depth:100,facet:0,edgeLight:0,gradient:0,endTint:'#ff54af',profileWidth:100,shieldHeight:100,armStrap:false,crest:100,tip:0,bladeCore:0,armWidth:100,twist:0,brightness:100,ownTint:false,tint:'#683cff',...data});
 // A Java death lasts 20 ticks. Roll accelerates into the first few
 // frames, reaching the horizontal hold about two thirds of the way in.
 C.deathAngle=(frame,side='right')=>90*Math.sqrt(C.clamp(((frame??2)-1)*1.6/20))*(side==='left'?1:-1);

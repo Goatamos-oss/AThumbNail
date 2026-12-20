@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,shelf=C.personalCatalog('character');
 const groups={
- skin:'skin paintFile faceParts slim outer headOverlay eyeLit eyeRow eyeGlow eyeInk uniform uniformColor duelGear duelColor brim brimHeight brimDepth helmetBand capHeight hatColor cape capeLift capeSwing capeCurve capeText capeColor capeInk elytra wingSpread',
+ skin:'skin paintFile faceParts slim outer headOverlay eyeLit eyeRow eyeGlow eyeInk uniform uniformColor duelGear duelColor brim brimHeight brimDepth helmetBand capHeight hatColor capColor cape capeLift capeSwing capeCurve capeText capeColor capeInk elytra wingSpread',
  armor:'armor headItem armorOnly trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
  held:'right left hands shield shieldText shieldPattern shieldInk'
 };

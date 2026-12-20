@@ -482,7 +482,7 @@ function geometry(a){
  if(!headModel&&!a.armorOnly&&a.brim>0&&a.armor.helmet==='none'){
   const w=9+2*a.brim;
   const hat=C.swatch(a.hatColor);
-  if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],hat,0,0,{repeat:true});
+  if(a.capHeight>0)box(head,[0,a.brimHeight+a.capHeight*.5,0],[9.07,a.capHeight,9.07],a.capColor?C.swatch(a.capColor):hat,0,0,{repeat:true});
   box(head,[0,a.brimHeight,0],[w,a.brimDepth??.52,w],hat,0,0,{repeat:true});
  }
  // Trim only the section enclosed by a shield gauntlet, so the normal

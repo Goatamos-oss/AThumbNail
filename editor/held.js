@@ -74,6 +74,7 @@ function profile(k,t){
 // Inventory and block pickers expose different paths for the same hanging
 // light. Sea lanterns and carved pumpkin lights are still full cubes.
 const lantern=k=>/^(?:block|item)\/(?:soul_|(?:(?:exposed|weathered|oxidized)_)?copper_)?lantern$/.test(k);
+C.isLantern=key=>lantern(C.packPath?.(key)||key);
 const kind=raw=>{
  const k=C.packPath?.(raw)||raw||'none';
  if(C.isLocalModel?.(k))return 'model';
@@ -238,6 +239,58 @@ C.amethystIcon=()=>{
  a.hands.right=C.handSettings({amethyst3d:true,pitch:-37,yaw:53,roll:-16});
  return C.actorRender(a,210,{...C.defaultLight,skipProjection:true}).img;
 };
+// Optional handheld models for the split challenge and charged trident.
+// Each metal strip is real geometry. The wrist and the point stay on the
+// same axis as the vanilla item, even when turning the model on its edge.
+function partsOf(frame,box,style){
+ return (x,y,w,h,d,tone,angle=0,extra={})=>{
+  const rad=angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+  const spin=([u,v,z])=>frame([x+u*c-v*s,y+v*c+u*s,z]);
+  box(spin,[0,0,0],[w,h,d],C.swatch(tone),0,0,{...style,repeat:true,metal:true,...extra});
+ };
+}
+function gildedSword({frame,box,style,s,depth}){
+ const q=Math.SQRT1_2*s,place=([x,y,z])=>frame([(x-y)*q,(x+y)*q,z*s*depth]);
+ const part=partsOf(place,box,style),edge='#ffedd6',metal='#ffbd0b',pale='#ffde2a';
+ part(0,0,6.1,1.35,1.15,'#a86413');
+ part(-2.66,0,1.82,1.82,1.34,pale,45);
+ part(-2.66,0,.83,.83,1.42,'#51aead',45);
+ part(8.43,0,11.34,3.44,.64,edge);
+ part(13.59,0,3.23,3.23,.66,edge,45);
+ part(8.27,0,11.05,2.24,.84,metal);
+ part(13.1,0,2.23,2.23,.86,metal,45);
+ part(8.33,-.5,10.87,1.17,.93,pale);
+ for(const k of [-1,1]){
+  part(2.36,k*1.8,1.48,3.69,1.12,metal,-17*k);
+  part(2.26,k*1.8,.4,3.68,1.18,pale,-17*k);
+ }
+ part(2.47,0,2.58,2.58,1.64,pale,45);
+ part(2.47,0,1.54,1.54,1.73,'#77d7b7',45);
+}
+function stormFork({frame,end,box,style}){
+ const shaft=partsOf(frame,box,style),fork=partsOf(end,box,style);
+ shaft(0,.12,.62,24.86,.59,'#423696');
+ shaft(.15,.18,.19,24.73,.62,'#77d4f0');
+ for(let i=0;i<7;i++)shaft(0,-11.3+i*3.55,.74,.34,.71,'#731f9c');
+ shaft(0,-12.26,1.05,1.05,.98,'#731d88',45);
+ shaft(0,-12.26,.56,.56,1.05,'#f34069',45);
+ fork(0,13.34,4.1,.8,.95,'#4321b7');
+ fork(0,13.47,4.16,.23,1,'#89c7fb');
+ fork(0,13.23,1.07,1.07,1.22,'#9c29cf',45);
+ fork(0,13.23,.85,.85,1.29,'#fa5fec',45);
+ for(const side of [-1,0,1]){
+  const x=side*2.5,from=side ? 14.27 : 13.75,to=side ? 17 : 17.98,w=side ? .54 : 1.01;
+  if(side)fork(2.12*side,13.81,.63,1.74,.72,'#451aa1',-36*side);
+  const mid=(from+to)/2,length=to-from,bright={crest:true};
+  fork(x,mid,w,length,w,'#2254b2',0,bright);
+  fork(x-.16*w,mid,w*.45,length,w+.06,'#67c1ec',0,bright);
+  fork(x,to,w*.71,w*.71,w,'#98e6ff',45,bright);
+  if(!side){
+   fork(x,16.24,.94,.94,w+.14,'#3c50b6',45);
+   fork(x,16.24,.59,.59,w+.19,'#79dffd',45);
+  }
+ }
+}
 C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const key=a[side],gear=a.hands?.[side]||C.handSettings({scale:a.itemScale,pitch:a.itemAngle});
  const s=C.clamp(gear.scale/100,.2,2.6);
@@ -308,6 +361,7 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   // At 100% this is the unmodified Java entity silhouette and atlas.
   const accent=(gear.crest??100)*.01;
   const end=([x,y,z])=>frame([x*accent,12.5+(y-12.5)*accent,z*accent]);
+  if(gear.forged){stormFork({frame,end,box,style});return grip}
   const part=(y,w,h,u,v,x=0)=>box(y?end:frame,[x,y,0],[w,h,1],tex,u,v,{prop:true,atlas:32,hand:side,glint,crest:y>14});
   part(0,1,25,0,6);
   part(13.5,3,2,4,0);
@@ -320,7 +374,7 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  // their inventory icon for all six sides.
  const parts=(src,size,rotate)=>{
   const frame=p=>at(rotate(p.map(x=>x*size*s)));
-  return (mid,dimensions,tiles)=>box(frame,mid,dimensions,src,0,0,{tiles,atlas:16,prop:true,glint,hand:side});
+  return (mid,dimensions,tiles,extra)=>box(frame,mid,dimensions,src,0,0,{tiles,atlas:16,prop:true,glint,hand:side,...extra});
  };
  if(resource==='item/spyglass'&&C.tex?.('item/spyglass_model')){
   const piece=parts(C.tex('item/spyglass_model'),1.2,fn(78,0,0));
@@ -337,6 +391,12 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   if(tex){
    const piece=parts(tex,.81,fn(0,34,0));
    piece([0,-7.5,0],[6,7,6],{side:[0,2,6,7],top:[0,9,6,6],bottom:[0,9,6,6]});
+   // Illuminate just the glass behind the metal frame.
+   if(gear.lampLight>0)for(const sign of [-1,1]){
+    const light={luminous:gear.lampLight*(gear.brightness??100)/128,faces:[sign===1?'front':'back']},pane={side:[1,3,4,5]};
+    piece([0,-7.5,3*sign],[4,5,.02],pane,light);
+    piece([3*sign,-7.5,0],[.02,5,4],pane,{...light,faces:[sign===1?'left':'right']});
+   }
    piece([0,-3,0],[4,2,4],{side:[1,0,4,2],top:[1,10,4,4]});
    piece([0,-.62,0],[3,3.6,.75],{side:[11,1,3,4]});
    return grip;
@@ -372,7 +432,8 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  };
  // Keep the grip centered while moving the two outside faces equally.
  const depth=C.clamp((gear.depth??100)*.01,.3,3);
- extrude(frame,t,addFace,style,size*s,cx,cy,thick*s*depth);
+ if(key==='item/golden_sword'&&gear.forged)gildedSword({frame,box,style,s,depth});
+ else extrude(frame,t,addFace,style,size*s,cx,cy,thick*s*depth);
  return grip;
 };
 })();

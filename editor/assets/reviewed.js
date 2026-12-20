@@ -328,9 +328,13 @@ C.reviewTemplate=s=>{
   Object.assign(s.fx[0],{opacity:69.4});
   break;
  case 'P010':
-  // 灯笼像一整块方灯，皇冠太小，角色身体歪斜。收灯笼、放平姿态并恢复头部比例。
-  Object.assign(a[0],{angles:{body:[0,0,-2],head:[-14,-11.32,-11.9],ra:[-67.9,6.32,-9.9],la:[-2,0,10]},roll:-8.74,x:279.438,size:480.408,headScale:100,perspective:48.96,rotation:-2.16});
-  Object.assign(a[0].hands.right,{scale:100.871,roll:-109.74,brightness:132});
+  // 低机位能看到灯笼底部。玻璃的内光和手部的暖色光晕分开。
+  Object.assign(a[0],{angles:{body:[0,0,-2],head:[-14,-11,-3],ra:[-73.2,3.3,-10.4],la:[-2,0,10]},pitch:-5.5,roll:-8.74,x:264,size:480.408,headScale:100,perspective:43,rotation:-2.16});
+  Object.assign(a[0].hands.right,{scale:101.4,pitch:82,yaw:-16,roll:-23,brightness:128,y:-.34,x:.25,z:.48,lampLight:84});
+  Object.assign(s.fx[0],{opacity:36});
+  Object.assign(s.fx[1],{x:15,y:93,width:74,color:'#fffefa',opacity:100});
+  Object.assign(s.fx[2],{x:17,y:95,width:111,color:'#fff2a8',opacity:98});
+  Object.assign(s.fx[5],{opacity:33});
   break;
  case 'S005':
   // 肩膀离脸太近，左侧轮廓太直，底部雾感不足。调整转身、右臂和雾层。
@@ -463,11 +467,16 @@ C.reviewTemplate=s=>{
   Object.assign(s.labels[1],{brightness:104.44});
   break;
  case 'T085':
-  // 双人同一基线，装备粗细和转身分别控制。
-  Object.assign(a[0],{angles:{ra:[-14.3,-3.87,2.65],la:[9,-10,4],head:[0,2,-2]},yaw:19,pitch:3,roll:1,x:303,y:720,size:609,perspective:23.48,exposure:90,offsets:{ra:[0.35,0.07,0.11]}});
-  Object.assign(a[0].hands.right,{scale:93.58,pitch:19.62,yaw:26.12,roll:15.57,x:0.02,y:-0.35,z:0.42,facet:-7,profileWidth:116,brightness:132});
-  Object.assign(a[1],{angles:{ra:[-4.86,2.98,0.87],la:[-2,4,13],head:[1.42,-18.06,-1]},yaw:40.32,pitch:7.06,size:607.12,headScale:100,perspective:23.9,offsets:{ra:[0,0.02,-0.01]}});
-  Object.assign(a[1].hands.right,{scale:134,pitch:0.73,yaw:23.71,roll:14.5,y:-0.39,z:0.4,shine:42,halo:19,facet:36,edgeLight:100,profileWidth:128,brightness:180});
+  // 两个阶段分别对齐握点、剑尖和双肩，后期的金剑有独立的护手和镶边。
+  Object.assign(a[0],{angles:{ra:[-3.2,1,-14],la:[9,-10,4],head:[0,-32,-4]},yaw:39,pitch:3,roll:1,x:293,y:720,size:618,
+   perspective:23.48,exposure:90,offsets:{ra:[.35,.07,.11]},brimDepth:1.15,brimHeight:4.7,capHeight:3.89,headOverlay:'none'});
+  Object.assign(a[0].hands.right,{scale:88,pitch:5.85,yaw:20,roll:19,x:.02,y:-.35,z:1.23,facet:-3,profileWidth:108,brightness:132});
+  Object.assign(a[1],{angles:{ra:[2.6,4,-11.4],la:[-2,2,13],head:[1,-50,-1]},yaw:53,pitch:4,x:949,y:724,size:613,headScale:100,
+   perspective:23.9,offsets:{ra:[0,.02,-.01]},contrast:111,saturation:109,exposure:86,brim:.17,capHeight:4.15,brimDepth:1.15,
+   brimHeight:4.42,hatColor:'#f3f0f5',capColor:'#ffc011'});
+  a[1].armor.helmet='none';
+  Object.assign(a[1].hands.right,{forged:true,scale:125.2,pitch:-9.3,yaw:23.71,roll:14.5,y:-.39,z:1.01,shine:42,halo:19,
+   facet:20,edgeLight:100,profileWidth:117,glint:false,brightness:124});
   Object.assign(s.labels[1],{x:974.942,width:540.34});
   break;
  case 'T094':
@@ -500,10 +509,20 @@ C.reviewTemplate=s=>{
   Object.assign(s.labels[1],{x:506,y:105.176,width:786,angle:2.4});
   break;
  case 'J010':
-  // 前景蓝色道具像大色块，遮住胸甲，电光交点偏上。缩短投影并调低手腕。
-  Object.assign(a[0],{angles:{head:[-4,-30.32,-1],ra:[-28.16,4,7],body:[0,3,-2],la:[-9,-10,13]},yaw:20.78,pitch:9.64,x:633.68,perspective:23.9,contrast:105});
-  Object.assign(a[0].hands.right,{scale:124.76,pitch:-102.19,yaw:11.51,roll:-145.54,x:0.54,y:-0.34,z:1.37,shine:133,depth:114,facet:19,crest:178,tip:71,twist:-8,brightness:81,tint:'#3009ef'});
-  Object.assign(s.labels[1],{brightness:131.7});
+  // 三叉戟的握柄、戟身和分离的尖刃保持透空。电弧沿各自的刃缘布置。
+  Object.assign(a[0],{angles:{head:[-3,-40,1],ra:[-30,2,2.1],body:[0,3,-2],la:[-5,-4,7]},yaw:36,x:617,pitch:7,perspective:23.9,contrast:114,exposure:90});
+  Object.assign(a[0].hands.right,{forged:true,scale:131.9,pitch:-96,yaw:14.9,roll:-140,crest:175,brightness:111,halo:71,
+   shine:111,tip:122,twist:46,x:.29,z:1.99,y:-.4,depth:114,facet:19,tint:'#3009ef'});
+  Object.assign(s.labels[1],{span:8,depth:11,tilt:15,brightness:180,azimuth:0,y:792});
+  s.fx[0].opacity=35;s.fx[1].opacity=37;s.fx[6].opacity=10;s.fx[9].opacity=31;
+  Object.assign(s.fx[2],{x:876,y:307,width:151,angle:-31});
+  Object.assign(s.fx[3],{x:539,y:420,width:310,opacity:85});
+  Object.assign(s.fx[4],{x:775,y:279,width:124,angle:55});
+  Object.assign(s.fx[7],{x:819,y:171,width:143,angle:-34});
+  for(const [x,y,width,angle,opacity] of [[885,220,117,-32,68],[795,280,91,-36,71],[555,412,308,-31,76]]){
+   s.fx.push(C.fxLayer('air-20',{x,y,width,angle,color:'#ffa0be',opacity,flip:true}));
+  }
+  s.fx.push(C.fxLayer('glow-01',{x:896,y:202,width:93,color:'#b5e7ff',opacity:85}));
   break;
  case 'J028':
   // 问号心与经验条间距偏大，指示箭头离目标太远。下移血条和箭头，缩小间隙。

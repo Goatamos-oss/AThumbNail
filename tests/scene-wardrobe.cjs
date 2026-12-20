@@ -86,6 +86,14 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal(await field('hands.right.amethyst3d').count(),0);
  await p.click('#lens [data-section=hand-right] summary');
  await field('hands.right.amethyst3d').check();assert.equal((await get()).hands.right.amethyst3d,true);
+ for(const item of ['item/golden_sword','item/trident']){
+  await p.evaluate(k=>A.prepareHand('right',k),item);
+  await field('hands.right.forged').check();assert.equal((await get()).hands.right.forged,true);
+ }
+ await p.evaluate(()=>A.prepareHand('right','item/lantern'));
+ await field('hands.right.lampLight').fill('103');await field('hands.right.lampLight').press('Tab');
+ assert.equal((await get()).hands.right.lampLight,103);
+ assert.ok(!(await get()).hands.right.forged);
  await p.evaluate(()=>A.prepareHand('right','item/end_crystal'));
  await field('hands.right.crystal3d').check();
  await field('hands.right.crystalPhase').fill('117');await field('hands.right.crystalPhase').press('Tab');

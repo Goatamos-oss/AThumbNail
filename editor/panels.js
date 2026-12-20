@@ -246,7 +246,8 @@ A.playerPanel=(a,tab,stage=null)=>{
   if(!a.headItem)html+=section(helmet?'头盔饰带':'帽檐')+(helmet?toggle('显示饰带','a.helmetBand'):slide('伸出宽度','a.brim',0,2.5,.05));
   if(!a.headItem&&(helmet?a.helmetBand:a.brim))html+=slide('上下位置','a.brimHeight',0,9,.1)+
    slide(helmet?'饰带宽度':'帽檐厚度','a.brimDepth',.1,2,.01)+(helmet?'':slide('帽冠高度','a.capHeight',0,9,.1))+
-   color(helmet?'饰带颜色':'帽子颜色','a.hatColor');
+   color(helmet?'饰带颜色':'帽子颜色','a.hatColor')+
+   (!helmet&&a.capHeight>0?color('帽冠颜色','a.capColor',a.hatColor):'');
   html+=section('背部')+btn('capes',a.cape==='none'?'选择披风':'披风 · '+C.capeTitle(a.cape)+(a.elytra?'（已收起）':''),'user','','wide');
   if(a.cape!=='none'&&!a.elytra){
    if(a.cape==='solid')html+=color('披风颜色','a.capeColor');
@@ -502,7 +503,9 @@ function handControls(a,side,stage=null){
     (d==='item/mace'?toggle('紫晶重锤 · 立体造型',key+'.amethyst3d')+
      (inHand.amethyst3d&&side==='right'?btn('pose','套用双手合握动作','move','together','wide'):''):'')+
     (d==='item/end_crystal'?toggle('立体末地水晶',key+'.crystal3d')+(inHand.crystal3d?slide('水晶旋转 (°)',key+'.crystalPhase',0,360):''):'')+
-    (d==='item/trident'?slide('顶部比例 (%)',key+'.crest',70,240)+(inHand.glint?slide('顶部高光 (%)',key+'.tip',0,200):''):'')+
+    (d==='item/golden_sword'?toggle('镶金剑 · 立体造型',key+'.forged'):'')+
+    (C.isLantern(d)?slide('灯笼内光 (%)',key+'.lampLight',0,180):'')+
+    (d==='item/trident'?toggle('风暴三叉戟 · 立体造型',key+'.forged')+slide('顶部比例 (%)',key+'.crest',70,240)+(inHand.glint?slide('顶部高光 (%)',key+'.tip',0,200):''):'')+
     (!C.isLocalModel(d)&&/_(sword|spear)$/.test(d)?slide(d.endsWith('_spear')?'长矛宽度 (%)':'剑身宽度 (%)',key+'.profileWidth',40,150)+(inHand.glint?slide(d.endsWith('_spear')?'矛尖高光 (%)':'剑尖高光 (%)',key+'.tip',0,200)+
       (d.endsWith('_sword')?slide('剑刃高光 (%)',key+'.bladeCore',0,100):'')+slide('双色渐变 (%)',key+'.gradient',0,100)+(inHand.gradient?color('末端光泽',key+'.endTint'):''):''):'')+slide('抬起 (°)',key+'.pitch',-180,180)+
     slide('左右转动 (°)',key+'.yaw',-180,180)+slide('翻转 (°)',key+'.roll',-180,180)+

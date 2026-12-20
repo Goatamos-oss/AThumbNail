@@ -161,8 +161,8 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    for(const [id,index,side,x,y,u,v] of [
     ['P003',0,'right',366,534,430,371],['W025',1,'right',742,248,647,184],
     ['W028',0,'right',257,453,419,451],['W044',0,'left',918,588,842,561],
-    ['P048',0,'right',325,416,184,111],['P010',0,'right',455,381,453,519],
-    ['T012',0,'right',455,272,521,16],['J010',0,'right',606,393,914,222],
+    ['P048',0,'right',325,416,184,111],['P010',0,'right',444,384,476,518],
+    ['T012',0,'right',455,272,521,16],['J010',0,'right',620,382,906,205],
     ['MP011',1,'right',939,483,482,93]
    ]){
     const s=await scene(id),actor=s.actors[index];
@@ -173,7 +173,8 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
      expect(C.actorDrawOrder(front,actor)>0&&front.right==='item/diamond_spear'&&actor.right==='item/netherite_spear','MP011 cyan foreground over violet');
     }
     if(id==='T012')expect(s.labels.some(d=>d.icon==='hardcore'&&d.rows===2),'T012 two rows of hardcore hearts');
-    if(id==='J010')expect(s.labels.some(d=>d.icon==='gold_hardcore'),'J010 golden hardcore hearts');
+    if(id==='J010')expect(s.labels.some(d=>d.icon==='gold_hardcore')&&actor.hands.right.forged,'J010 golden hardcore hearts and open trident');
+    if(id==='P010')expect(actor.hands.right.lampLight>0&&actor.right==='item/lantern','P010 glass light');
    }
   }
   {
@@ -208,6 +209,13 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   }
   for(const [id,side,x,y] of [['T024','rightTip',342,401],['AC003','head',653,84],['T085','rightTip',411,497],['T094','rightTip',80,494],['T074','head',649,20]]){
    const s=await scene(id);pin(s.actors[0],side,x,y);
+   if(id==='T085'){
+    const b=s.actors[1];
+    pin(b,'right',879,457,5);pin(b,'rightTip',1255,476,5);
+    expect(b.capColor!==b.hatColor&&b.hands.right.forged&&b.right==='item/golden_sword','T085 two-tone cap and gilded sword');
+    C.swapHands(b);expect(b.hands.left.forged&&b.left==='item/golden_sword','T085 gold blade follows the wrist swap');
+    C.swapHands(b);pin(b,'rightTip',1255,476,5);
+   }
   }
   {
    const s=await scene('F047'),[hero,...ranks]=s.actors;

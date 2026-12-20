@@ -3,6 +3,10 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "镶金剑 · 立体造型":"Gilded blade · 3D model",
+ "风暴三叉戟 · 立体造型":"Storm trident · 3D model",
+ "灯笼内光 (%)":"Lantern light (%)",
+ "帽冠颜色":"Cap crown color",
  "从侧后方照亮角色和模型":"Light a character or model from the side",
  "开启侧逆光":"Use accent light",
  "侧逆光":"Accent light",
