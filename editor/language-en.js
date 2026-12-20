@@ -3,6 +3,15 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "从侧后方照亮角色和模型":"Light a character or model from the side",
+ "开启侧逆光":"Use accent light",
+ "侧逆光":"Accent light",
+ "灯光强度 (%)":"Intensity (%)",
+ "灯光仰角 (°)":"Elevation (°)",
+ "集中度":"Focus",
+ "同时照亮道具":"Light props too",
+ "随模型朝向改变受光面。提高集中度可以收窄亮面。":"The lit side changes as the model turns. Increase focus for a narrower highlight.",
+ "侧逆光参数无效":"Invalid accent light settings",
  "导入模型 · BB / JAR":"Import model · BB / JAR",
  "导入模型 · Blockbench / JAR":"Import model · Blockbench / JAR",
  "可同时选择外部贴图，或直接将工程和图片一起拖进编辑器。":"Select external textures too, or drop a project and its images into the editor.",

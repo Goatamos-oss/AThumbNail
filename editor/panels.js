@@ -145,6 +145,14 @@ function formFields(valueAt,slot){
 }
 const canvasFields=formFields(read,'field');
 const {select,toggle,color,textField,slide}=canvasFields;
+A.kickFields=scene=>{
+ const f=scene?formFields(key=>scene.draft.light[key.slice(2)],'kick'):canvasFields;
+ return f.toggle('开启侧逆光','l.kickEnabled')+
+  f.color('灯光颜色','l.kickColor')+f.slide('灯光强度 (%)','l.kickPower',0,300)+
+  f.slide('水平方向 (°)','l.kickAngle',-180,180)+f.slide('灯光仰角 (°)','l.kickHeight',-90,90)+
+  f.slide('集中度','l.kickHard',1,6,.1)+f.toggle('同时照亮道具','l.kickProps')+
+  note('随模型朝向改变受光面。提高集中度可以收窄亮面。');
+};
 // Bind the very same controls to the scene's working copy. The 2D
 // editor stays mounted behind it and must never receive these edits.
 const costumeFields=(a,stage)=>stage?formFields(key=>key.split('.').slice(1).reduce((obj,k)=>obj?.[k],a),'wear'):canvasFields;
@@ -949,6 +957,7 @@ A.lookPanel=()=>{
    slide('水平方向 (°)','l.angle',-180,180)+slide('光源高度 (°)','l.elevation',-35,90))+
   color('光源颜色','l.tint')+slide('主光强度','l.key',0,230)+slide('环境光','l.ambient',10,150)+
   line(btn('light-flip','前光 / 逆光','sun'),btn('light-home','重置位置','undo')),true,'sun');
+ html+=details('侧逆光',A.kickFields(),false,'sun');
  html+=details('落地阴影',select('投影类型','l.shadowMode',{cast:'随灯光投影',round:'游戏椭圆影',contact:'只留接触影',none:'关闭阴影'})+
   color('阴影颜色','l.shadowColor','#100e21')+slide('投影深度 (%)','l.shadow',0,100)+slide('接触影 (%)','l.contact',0,100)+
   slide('投影长度 (%)','l.shadowLength',20,220)+slide('地面纵深','l.shadowDepth',5,90)+slide('柔化','l.shadowSoft',0,38)+

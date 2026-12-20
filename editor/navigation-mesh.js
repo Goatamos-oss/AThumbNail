@@ -358,6 +358,7 @@ C.navigationCast=d=>{
   }
   if(!cache)return;
   const lamp=C.lightFor(l),scene=cache,camera=cameraBasis(cam);
+  if(lamp.kick)lamp.kick.dir=C.kickDirection(l,cam);
   return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic,v.render?.depth!==false),
    appearance:{lamp,focus,spots,embers:C.eyeLights(v),profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
     shadows:v.render?.cast!==false&&l.shadowMode==='cast'?cache.shadows:null,

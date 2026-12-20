@@ -248,6 +248,28 @@ function editSpot(op,id){
  showControls();renderPeople(d);d.history.flush();
  $('spot-panel')?.scrollIntoView({block:'nearest'});
 }
+function connectKick(d){
+ const root=$('kick-panel');
+ root.ontoggle=()=>{if(root.isConnected)d.kickOpen=root.open};
+ for(const el of root.querySelectorAll('[data-kick]')){
+  const k=el.dataset.kick.slice(2);
+  el.oninput=()=>{
+   if(finder!==d||d.loading||el.value==='')return;
+   let value=el.type==='checkbox'?el.checked:el.value;
+   if(C.kickRanges[k]){
+    value=C.clamp(+value,...C.kickRanges[k]);A.synchronise(el,value);
+   }
+   d.draft.light[k]=value;d.history.schedule();
+   requestPeople(d);clearTimeout(d.peopleTimer);
+   if(!d.preview.active)d.peopleTimer=setTimeout(()=>renderPeople(d),130);
+  };
+  el.onchange=()=>{
+   if(finder!==d||d.loading)return;
+   if(el.type!=='checkbox')el.value=d.draft.light[k];
+   d.history.flush();renderPeople(d);
+  };
+ }
+}
 function connectSpot(d){
  const root=$('spot-panel');if(!root)return;
  const lights=d.draft.fx.filter(C.isSpot);
@@ -311,6 +333,7 @@ function showControls(){
  if(staging)d.staging.show(maker);
  else if(light){
   $('lens').innerHTML=C.lightPanel(d,maker);
+  connectKick(d);
   connectSpot(d);
   const el=$('lens').querySelector('.mood-library');
   el.ontoggle=()=>{if(el.isConnected)d.moodOpen=el.open};
@@ -670,12 +693,12 @@ async function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,fx:d.draft.fx,newIDs:d.newIDs}),s=>{
+ d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,light:d.draft.light,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,fx:d.draft.fx,newIDs:d.newIDs}),s=>{
   const keep=A.keepDesk(document.querySelector('.space-inspector'),$('space-shelf'),$('space-track'));
   const current=d.cameras.save(),hadTeams=new Set(d.teams.map(g=>g.id));
   for(const k of ['platformRatio','cropPosition','renderWidth','trace'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
   A.traceLayer.sync();
-  d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.draft.fx=s.fx;d.newIDs=s.newIDs;
+  d.draft.light=s.light;d.draft.look=s.look;d.draft.actors=s.actors;d.draft.labels=s.labels;d.draft.fx=s.fx;d.newIDs=s.newIDs;
   const t=s.view;
   d.lensFX=t.lensFX;
   d.blocks.restore(t.build);
@@ -1086,6 +1109,7 @@ A.viewActions={
  },
  'light-default':()=>{
   const d=finder;if(!d)return;
+  Object.assign(d.draft.light,C.kickDefaults);
   const time=d.tune.time;if(C.environmentRealm(d)!=='overworld')d.sky.realmFog=85;d.tune=preset(d);if(time!=null)C.setTime(d,time);
   C.applyLightStyle(d,d.style==='legacy'?'studio':d.style);showControls();preview().catch(A.warn);photos().catch(A.warn);
  },

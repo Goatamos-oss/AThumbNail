@@ -28,6 +28,7 @@ out vec3 n;
 out vec3 toward;
 out vec4 info;
 out vec2 groundLight;
+flat out float prop;
 out vec3 gridUVW;
 flat out vec4 gridTile;
 out float opacity;
@@ -58,6 +59,7 @@ void main(){
  // Only team members that opt into the preview distance have a cutoff.
  // It includes model padding and also applies to picking and shadows.
  bool team=brightness.w==0.;
+ prop=float(brightness.w<0.);
  if(team&&brightness.z>0.&&root.z>brightness.z){
   gl_Position=vec4(2.,0.,0.,1.);return;
  }
@@ -114,6 +116,7 @@ precision highp float;
 in vec3 uv,n,toward;
 in vec4 info;
 in vec2 groundLight;
+flat in float prop;
 in vec3 gridUVW;
 flat in vec4 gridTile;
 uniform highp sampler3D irradiance;
@@ -126,6 +129,7 @@ uniform vec4 spotOrigin[8],spotAxes[8],spotTint[8],spotShape[8];
 uniform vec4 power,world,camera;
 uniform vec3 fogRange;
 uniform vec2 extra;
+uniform vec4 kickRGB,kickDir;
 uniform vec3 response;
 uniform vec4 heaters[8];
 uniform int heatersCount;
@@ -179,6 +183,7 @@ void main(){
  float bounce=extra.x+(world.z>0.?clamp(-dir.z*camera.w+dir.y*camera.y,0.,1.)*.155*(.5+.5*day):0.);
  gain+=bounce*clamp(1.04*dir.x*n.x-.13*n.y+.58*n.z,0.,1.)*(.72+.28*tint);
  gain+=metal*extra.y*clamp(n.y*1.45-.13,0.,1.)*(.5+.5*fill);
+ if(kickDir.w>0.&&prop<=kickRGB.w)gain+=kickRGB.rgb*pow(clamp(dot(n,kickDir.xyz),0.,1.),kickDir.w);
  float spec=pow(max(dot(n,normalize(dir+vec3(0.,0.,1.00001))),0.),9.);
  vec3 rgb=src.rgb*gain+(k*power.w*spec*(.035+.33*metal))*tint;
  rgb+=metal*fill*power.w*.18*pow(max(0.,1.-n.z),3.);
@@ -532,6 +537,9 @@ void main(){
   set('tint',...colour(lamp.tint));set('fill',...colour(lamp.fill));
   set('power',lamp.ambient,lamp.intensity,lamp.cool,lamp.specular);
   set('extra',lamp.bounce||0,lamp.skyReflection||0);
+  const kick=lamp.kick;
+  set('kickDir',...(kick?.dir||[0,0,0]),kick?.hard||0);
+  set('kickRGB',...(kick?.rgb||[0,0,0]),Number(!!kick?.props));
   set('air',...colour(l.air||[206,226,254]));
   set('blockTint',...(l.light||[1,1,1]));
   const vanilla=match&&l.style==='vanilla';

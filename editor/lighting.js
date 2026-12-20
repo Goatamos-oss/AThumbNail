@@ -5,8 +5,16 @@
 C.installLighting=installLighting;
 const {clamp,rgb}=C,deg=Math.PI/180;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+C.kickDefaults={kickEnabled:false,kickPower:110,kickColor:'#ff431e',kickAngle:105,kickHeight:18,kickHard:1.2,kickProps:false};
+C.kickRanges={kickPower:[0,300],kickAngle:[-180,180],kickHeight:[-90,90],kickHard:[1,6]};
+C.validKick=l=>l&&Object.keys(C.kickDefaults).every(k=>{
+ const v=l[k],range=C.kickRanges[k];
+ if(v===undefined)return true;
+ if(range)return Number.isFinite(v)&&v>=range[0]&&v<=range[1];
+ return k==='kickColor'?typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v):typeof v==='boolean';
+});
 C.lightDefaults={
- grain:0,
+ ...C.kickDefaults,grain:0,
  upperFade:0,lowerFade:0,fill:'#afcfff',cool:38,bounce:0,occlusion:52,self:72,specular:42,skyReflection:0,shadowMode:'cast',
  shadowColor:'#100e21',shadow:67,shadowSoft:5,shadowDepth:28,shadowLength:100,contact:76,
  source:'sun',lightX:934,lightY:88,lightZ:390,falloff:14
@@ -22,8 +30,17 @@ C.lightFor=(l,a)=>{
   if(a)castDir=[x,Math.max(0,a.y-l.lightY),z];
   power=1+(clamp(670/dist,.48,1.85)-1)*l.falloff/100;
  }
- return {dir,castDir,point:l.source==='point',shadowLength:l.shadowLength??100,tint:rgb(l.tint),intensity:l.key/100*power,ambient:l.ambient/100,fill:rgb(l.fill||'#afcfff'),
+ // A second, gelled light is independent of the sun, clothing colour
+ // and screen-space outline. It doesn't change the key's shadow map.
+ const kick=l.kickEnabled&&l.kickPower?{dir:C.kickDirection(l),kickAngle:l.kickAngle,kickHeight:l.kickHeight,hard:l.kickHard,props:!!l.kickProps,
+  rgb:rgb(l.kickColor).map(n=>n*l.kickPower/25500)}:undefined;
+ return {dir,castDir,kick,point:l.source==='point',shadowLength:l.shadowLength??100,tint:rgb(l.tint),intensity:l.key/100*power,ambient:l.ambient/100,fill:rgb(l.fill||'#afcfff'),
   cool:(l.cool??38)/100,bounce:(l.bounce??0)/100,occlusion:(l.occlusion??50)/100,self:(l.self??72)/100,specular:(l.specular??42)/100,skyReflection:(l.skyReflection||0)*.01};
+};
+C.kickDirection=(l,cam)=>{
+ const a=(l.kickAngle+(cam?.yaw||0)*(cam?.java?-1:1))*deg,e=l.kickHeight*deg;
+ const x=Math.sin(a)*Math.cos(e),y=Math.sin(e),z=Math.cos(a)*Math.cos(e),p=(cam?.pitch||0)*deg;
+ return [x,y*Math.cos(p)-z*Math.sin(p),y*Math.sin(p)+z*Math.cos(p)];
 };
 C.defaultLight=C.lightFor({...C.lightDefaults,angle:-37,elevation:48,tint:'#fff5e6',key:65,ambient:76});
 function depthFace(q,proj,zbuf,w,h){
@@ -152,6 +169,11 @@ function lightSurface(q,light,actor){
  // a backlit shot without washing out the far side or rotating the cast.
  const reflected=(light.bounce||0)*clamp(1.04*dir[0]*n[0]-.13*n[1]+.58*n[2]);
  const ambient=fill.map((t,i)=>base*(1-(1-t/255)*light.cool)+reflected*(.72+.28*tint[i]/255));
+ const kick=light.kick;
+ if(kick&&!q.luminous&&!actor.motes&&!actor.sheet&&(kick.props||!actor.stageBlock&&!actor.modelOnly)){
+  const gain=Math.pow(clamp(dot(n,kick.dir)),kick.hard);
+  for(let i=0;i<3;i++)ambient[i]+=kick.rgb[i]*gain;
+ }
  // A sky card on upward-facing armor reflects the sky even when the
  // sun is below the horizon or behind the figure. Skip held props.
  if(q.slot&&light.skyReflection){

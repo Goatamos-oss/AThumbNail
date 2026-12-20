@@ -408,6 +408,7 @@ function validate(s){
   lightX:[-4096,4096],lightY:[-4096,4096],lightZ:[-4096,4096],key:[0,350],ambient:[0,300],bounce:[0,200],skyReflection:[0,150]});
  for(const v of [s.light.fill,s.light.shadowColor,c.shield,c.shieldInk])if(v)check(color(v));
  check(color(s.light.tint));
+ check(C.validKick(s.light),'侧逆光参数无效');
 }
 C.restore=async data=>{
  check(['athumbnail','cutecube-cover'].includes(data?.format)&&data.version===1&&data.project,'请选择 AThumbNail 工程文件 .athumb');

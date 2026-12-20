@@ -716,6 +716,7 @@ C.standSun=(data,p,l)=>{
  return 1-(1-reached/5)*Math.min(1,l.shadow);
 };
 C.stageLamp=(lamp,cam)=>{
+ if(lamp.kick)lamp={...lamp,kick:{...lamp.kick,dir:C.kickDirection(lamp.kick,cam)}};
  if(lamp.point)return lamp;
  const [x,y,z]=lamp.dir,p=cam.pitch*deg;
  return {...lamp,dir:[x,y*Math.cos(p)-z*Math.sin(p),y*Math.sin(p)+z*Math.cos(p)]};

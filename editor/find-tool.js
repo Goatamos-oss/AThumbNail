@@ -89,6 +89,11 @@ function shortcuts(d){
  add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
   if(d){A.run('finder-pane','camera');A.focusSpaceTool('focus')}else A.openSpace('camera','','focus');
  });
+ add('后期','侧逆光','sun','从侧后方照亮角色和模型','侧光 背光 彩色 灯 补光 光源 轮廓光 侧逆光 red accent kicker rim light',()=>{
+  if(d)A.run('finder-pane','light');else A.run('look');
+  const item=document.querySelector(d?'#kick-panel':'#properties details[data-id="侧逆光"]');
+  if(item){item.open=true;item.scrollIntoView({block:'nearest'})}
+ });
  add('后期','导入光影包与 LUT','sun',d?'光影 → 导入光影':'光影效果 → 导入光影','光影包 光影 导入光影 调色 预设 参数 zip Iris OptiFine shader shaderpacks bsl complementary photon .cube lut guangying','import-look');
  add('布景','3D 显卡加速','screen',d?'画面下方 · 自动或仅 CPU':'3D 布景 → 画面下方的加速选项','gpu cpu webgl 硬件加速 兼容模式 处理器 xian ka jia su 掉帧 黑屏 卡顿',()=>{
   if(d)A.focusSpaceTool('graphics');else A.openSpace('camera','','graphics');
@@ -265,6 +270,7 @@ function routes(scene){
  set('添加玩家','3D 布景 / 玩家','[data-shelf=player]');
  set('添加道具','3D 布景 / 道具','[data-shelf=item]');
  set('原版粒子',d?'3D 布景 / 粒子':'元素 / 粒子 / 原版粒子','[data-shelf=particle],[data-action=element-mode][data-val=particle]');
+ set('侧逆光',(d?'3D 布景 / 光影':desk?'属性栏 / 全局光影':'属性栏 / 光影效果')+' / 侧逆光',d?'#kick-panel':'#properties details[data-id="侧逆光"]');
  set('2D 光影与特效','属性栏 / '+(desk?'全局光影':'光影效果'),'#right-switch [data-action=look]');
  set('3D 布景','顶部 / 3D 布景','[data-action=space]');
  set('3D 光影与渲染','3D 布景 / 光影','[data-action=finder-pane][data-val=light]');

@@ -87,7 +87,7 @@ const valid=p=>p&&typeof p.name==='string'&&p.name.length<=24&&typeof p.weather=
  typeof p.match==='boolean'&&['','match',...C.lightPresets.map(q=>q.id)].includes(p.profile)&&
  p.tune&&Object.entries(tuneRange).every(([k,r])=>within(p.tune[k],r))&&
  (p.tune.time==null||Number.isInteger(p.tune.time)&&within(p.tune.time,[0,1439]))&&
- p.finish&&Object.entries(p.finish).every(([k,n])=>Object.hasOwn(settings,k)&&within(n,settings[k]));
+ (!p.kick||C.validKick(p.kick))&&p.finish&&Object.entries(p.finish).every(([k,n])=>Object.hasOwn(settings,k)&&within(n,settings[k]));
 function moods(){
  try{const list=JSON.parse(localStorage.getItem(storage));if(Array.isArray(list))return list.filter(valid).slice(0,24)}catch{}
  return [];
@@ -111,12 +111,14 @@ C.changeMood=(d,action,index)=>{
   }else if(Object.hasOwn(d.lights,p.weather))d.weather=p.weather;
   d.tune=tune;d.style=p.style;d.profile=p.profile;d.sky=C.newSky(d,p.sky);
   d.finish=copy(p.finish,C.defaultFinish(p.style,d.draft.light));
+  Object.assign(d.draft.light,copy(p.kick||{},C.kickDefaults));
   $('match-light').checked=p.match;
   d.syncChanged=true;
  }else{
   if(action==='save'){
    const name=$('mood-name').value.trim()||'光影方案 '+(list.length+1);
    const t={name,style:d.style,tune:d.tune,sky:d.sky,finish:d.finish,profile:d.profile,weather:d.weather,match:$('match-light').checked};
+   t.kick=copy(d.draft.light,C.kickDefaults);
    if(!valid(t)){A.toast('部分光影参数超出范围，请重置后再存',true);return false}
    if(list.length>=24){A.toast('已保存 24 个方案，请先移除一条',true);return false}
    list.unshift(t);
@@ -143,7 +145,8 @@ C.lightPanel=(d,maker)=>{
  const trim=(name,k)=>maker(name,'finish-'+k,...settings[k],d.finish[k]);
  const choices=[['vanilla','原版'],['studio','增强']];
  const palettes=[['match','沿用 2D'],...C.lightPresets.map(p=>[p.id,p.name])];
- return spotPanel(d)+A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
+ const kick=`<details id="kick-panel" class="scene-more" ${d.kickOpen?'open':''}><summary>侧逆光</summary>${A.kickFields(d)}</details>`;
+ return spotPanel(d)+kick+A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
    note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
