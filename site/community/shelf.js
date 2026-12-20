@@ -78,11 +78,11 @@
   const container=el('article'),href=route+'post/'+p.id;
   const shot=link(null,href,'work-image'),img=el('img');
   img.loading='lazy';img.decoding='async';img.alt=p.title;img.src=image(p);img.width=640;img.height=360;shot.append(img);
-  if(p.state!=='published'||p.featured||p.example){
+  if(p.attachment||p.state!=='published'||p.featured||p.example){
    const label=el('span','feature-tag');
    const state={draft:tr('草稿','Draft'),pending:tr('审核中','Pending'),returned:tr('已退回','Returned')};
-   if(p.state==='published'&&!p.example)label.append(icon('fav'));
-   label.append(state[p.state]||(p.example?tr('官方示例','Sample project'):tr('精选','Featured')));
+   if(p.state==='published'&&!p.example&&!p.attachment)label.append(icon('fav'));
+   label.append(p.attachment?(p.attachment.state==='pending'?tr('工程待审','Project pending'):tr('工程已退回','Project returned')):state[p.state]||(p.example?tr('官方示例','Sample project'):tr('精选','Featured')));
    shot.append(label);
   }
   const caption=el('div','work-title');

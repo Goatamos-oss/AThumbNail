@@ -38,7 +38,7 @@ def user_card(a):
 
 
 def session(db, user, key):
-    resp = {'configured': bool(account.credentials(db)), 'user': None}
+    resp = {'configured': bool(account.credentials(db)), 'user': None, 'discussion': True}
     if user:
         resp.update(user=dict(user_card(user), bio=user['bio'], blocked=bool(user['blocked'])),
                     csrf=account.digest('csrf:' + key))
@@ -131,6 +131,13 @@ def card(db, row, uid, with_code=False):
             item['source'] = dict(original)
     if with_code:
         item['code'] = db.execute('SELECT code FROM assets WHERE post=?', (pid,)).fetchone()[0]
+    if row['state'] == 'published' and uid in (row['owner'], account.OWNER):
+        pending = db.execute('SELECT ticket,created,code,note FROM project_queue WHERE post=?', (pid,)).fetchone()
+        if pending and (pending['code'] or uid == row['owner']):
+            item['attachment'] = dict(ticket=pending['ticket'], created=pending['created'],
+                                      state='pending' if pending['code'] else 'returned')
+            if with_code:
+                item['attachment'].update(code=pending['code'], note=pending['note'])
     return item
 
 
@@ -154,8 +161,9 @@ def listing(db, uid, query):
             filters.append('p.state=?')
             args.append(query['state'])
     elif feed == 'review':
-        filters.append("p.state='pending'")
-        order = 'p.updated ASC,p.id ASC'
+        filters.append("""(p.state='pending' OR (p.state='published' AND EXISTS(
+            SELECT 1 FROM project_queue q WHERE q.post=p.id AND q.code<>'')))""")
+        order = 'COALESCE((SELECT created FROM project_queue WHERE post=p.id),p.updated) ASC,p.id ASC'
     else:
         filters.append("p.state='published'")
         if feed == 'featured':
@@ -326,6 +334,8 @@ def transition(db, user, pid, data):
                 raise Problem(400, 'invalid')
             if action in ('return', 'dismiss'):
                 db.execute('DELETE FROM reports WHERE post=?', (pid,))
+        if state != 'published':
+            db.execute('DELETE FROM project_queue WHERE post=?', (pid,))
         db.execute('''UPDATE posts SET state=?,published=?,featured=?,note=?,updated=?,version=version+1
                       WHERE id=?''', (state, published, featured, note, now, pid))
         # Returning a pending entry removes the reviewer's read access immediately.

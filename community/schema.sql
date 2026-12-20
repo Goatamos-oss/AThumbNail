@@ -86,4 +86,34 @@ CREATE TABLE IF NOT EXISTS activity (
     moment INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS limits ON activity(user,action,moment);
+-- Thread visibility follows the parent post, including later withdrawals.
+CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post INTEGER REFERENCES posts(id) ON DELETE CASCADE,
+    sample TEXT,
+    author INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 500),
+    created INTEGER NOT NULL,
+    CHECK((post IS NULL) <> (sample IS NULL))
+);
+CREATE INDEX IF NOT EXISTS comment_thread ON comments(post,sample,id);
+CREATE INDEX IF NOT EXISTS comment_author ON comments(author,created);
+CREATE TABLE IF NOT EXISTS comment_reports (
+    comment INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    user INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    PRIMARY KEY(comment,user)
+);
+CREATE INDEX IF NOT EXISTS comment_flags ON comment_reports(created,comment);
+-- A public cover and its last accepted file stay online while a replacement
+-- is reviewed. A ticket id prevents stale tabs approving a later upload.
+CREATE TABLE IF NOT EXISTS project_queue (
+    ticket INTEGER PRIMARY KEY AUTOINCREMENT,
+    post INTEGER NOT NULL UNIQUE REFERENCES posts(id) ON DELETE CASCADE,
+    created INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    CHECK((code='') <> (note=''))
+);
 PRAGMA user_version=1;

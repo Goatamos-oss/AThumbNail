@@ -143,6 +143,13 @@ def guard(value, depth=0):
         need(isinstance(value, (int, float)) and abs(value) <= 100000 and math.isfinite(value), 'recipe')
 
 
+def check_swatch(value):
+    need(isinstance(value, dict) and set(value) == {'w', 'h', 'color'} and
+         all(type(value[k]) is int and 1 <= value[k] <= 16384 for k in ('w', 'h')) and
+         value['w'] * value['h'] <= 33554432 and isinstance(value['color'], str) and
+         re.fullmatch('#[0-9a-fA-F]{6}', value['color']), 'recipe')
+
+
 def checksum(raw):
     n = 2166136261
     for byte in raw:
@@ -197,6 +204,13 @@ def recipe(code, kind):
                 rows = data.get(key)
                 need(isinstance(rows, list) and len(rows) <= limit and
                      all(isinstance(row, dict) and isinstance(row.get('id'), str) for row in rows), 'recipe')
+            if 'placeholder' in bg:
+                need(bg['kind'] == 'empty', 'recipe')
+                check_swatch(bg['placeholder'])
+            for row in data['labels']:
+                if row['id'] == 'file' or 'placeholder' in row:
+                    need(row['id'] == 'file' and not row.get('pixelArt'), 'recipe')
+                    check_swatch(row.get('placeholder'))
         elif kind in ('pose', 'character'):
             need(data.get('format') == 'athumbnail-' + kind and data.get('version') == 1 and
                  isinstance(data.get('angles' if kind == 'pose' else 'look'), dict), 'recipe')

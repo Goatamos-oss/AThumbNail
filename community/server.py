@@ -11,7 +11,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import account, catalog
+from . import account, catalog, discussion
 from .wire import encode, need, Problem, MAX_REQUEST, unpack
 
 
@@ -80,6 +80,11 @@ class Handler(BaseHTTPRequestHandler):
         uid = user['id'] if user else None
         if path == '/session':
             return self.reply(catalog.session(db, user, key))
+        if path == '/comment-reports':
+            return self.reply(discussion.reports(db, uid))
+        match = re.fullmatch(r'/comments/([0-9a-z-]{1,32})', path)
+        if match:
+            return self.reply(discussion.listing(db, uid, match[1], query))
         if path == '/posts':
             return self.reply(catalog.listing(db, uid, query))
         match = re.fullmatch(r'/creators/([0-9]+)', path)
@@ -124,6 +129,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({}, headers=[('Set-Cookie', account.logout(db, key))])
         if path == '/profile':
             return self.reply(catalog.edit_profile(db, user, data))
+        match = re.fullmatch(r'/comments/([0-9a-z-]{1,32})', path)
+        if match:
+            return self.reply(discussion.comment(db, user, match[1], data))
+        match = re.fullmatch(r'/posts/([0-9]+)/attachment', path)
+        if match:
+            return self.reply(discussion.attachment(db, user, catalog.number(match[1]), data))
         match = re.fullmatch(r'/creators/([0-9]+)/follow', path)
         if match:
             return self.reply(catalog.toggle_follow(db, user, catalog.number(match[1]), data.get('on')))

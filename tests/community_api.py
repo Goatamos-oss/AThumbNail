@@ -213,6 +213,111 @@ class CommunityTests(unittest.TestCase):
         self.a.call(url + '/action', {'action': 'delete', 'version': 6})
         self.a.call(url, status=404)
 
+    def test_discussion(self):
+        self.a.login(11, 'Creator')
+        self.b.login(12, 'Reader')
+        self.mod.login(account.OWNER)
+        other = Browser(self.api)
+        other.login(15, 'Other')
+        pid = self.a.call('/posts', post(), 201)['id']
+        url, comments = '/posts/' + str(pid), '/comments/' + str(pid)
+        sample = '/comments/snowbound'
+        self.a.call(comments, {'body': 'no draft comments'}, 404)
+        self.guest.call(comments, status=404)
+        self.mod.call(url + '/action', {'action': 'publish', 'version': 1})
+        self.guest.call(comments, {'body': 'No'}, 401)
+        self.b.call(comments, {'body': 'No'}, 403, {'X-Ath-CSRF': 'bad'})
+        self.b.call(comments, {'body': 'No'}, 403, {'Origin': 'https://foreign.invalid'})
+        for invalid in ('  ', '\u200b', '<script>', 'x'*501, 'x\n'*14, None):
+            self.b.call(comments, {'body': invalid}, 400)
+        self.b.call('/comments/phony-sample', {'body': 'no'}, 404)
+        first = self.b.call(comments, {'body': ' 镜头位置\n很有趣！ ', 'author': account.OWNER})
+        self.assertEqual(first['author']['id'], 12)
+        self.assertEqual(first['body'], '镜头位置\n很有趣！')
+        self.b.call(comments, {'body': first['body']}, 409)
+        second = self.a.call(comments, {'body': '谢谢！'})
+        self.assertTrue(second['creator'])
+        page = self.guest.call(comments + '?size=1')
+        self.assertEqual(page['total'], 2)
+        self.assertFalse(page['items'][0]['deletable'])
+        self.assertEqual(self.guest.call(comments + '?before=' + str(page['before']))['items'][0]['id'], first['id'])
+        remove = {'action': 'delete', 'id': first['id']}
+        other.call(comments, remove, 403)
+        self.a.call(sample, remove, 404)
+        other.call(comments, {**remove, 'action': 'report', 'reason': 'Private note'})
+        self.guest.call('/comment-reports', status=401)
+        self.a.call('/comment-reports', status=403)
+        self.assertNotIn('Private note', str(self.a.call(comments)))
+        self.assertEqual(self.mod.call('/comment-reports')['items'][0]['reports'], ['Private note'])
+        self.mod.call(comments, {**remove, 'action': 'dismiss'})
+        self.assertFalse(self.mod.call('/comment-reports')['items'])
+        self.a.call(comments, remove)
+        note = self.a.call(sample, {'body': '示例也能评论'})
+        self.b.call(sample, {'action': 'delete', 'id': note['id']}, 403)
+        self.a.call(sample, {'action': 'delete', 'id': note['id']})
+        self.a.call(url + '/action', {'action': 'withdraw', 'version': 2})
+        self.guest.call(comments, status=404)
+        self.b.call(comments, {'body': 'No'}, 404)
+        self.a.call(url + '/action', {'action': 'delete', 'version': 3})
+        self.mod.call(comments, status=404)
+        for i in range(6):
+            other.call(sample, {'body': 'reply ' + str(i)})
+        other.call(sample, {'body': 'Slow down'}, 429)
+
+    def test_attach_without_unpublishing(self):
+        self.a.login(11)
+        self.b.login(12)
+        self.mod.login(account.OWNER)
+        def code(title):
+            return wire.pack_recipe(dict(type='template', name=title, desc='', version=1,
+                data=dict(version=1, light={}, army={}, background={'kind': 'empty'}, actors=[], fx=[], labels=[])))
+        entry = self.a.call('/posts', post(), 201)
+        url = '/posts/' + str(entry['id'])
+        files = url + '/attachment'
+        send = dict(version=2, action='submit', consent=True, share=True, code=code('one'))
+        self.a.call(files, {**send, 'version': 1}, 409)
+        self.mod.call(url + '/action', {'action': 'pick', 'version': 1})
+        original = self.guest.call(url + '/image')
+        self.guest.call(files, send, 401)
+        self.b.call(files, send, 403)
+        self.mod.call(files, send, 403)
+        self.a.call(files, {**send, 'code': '{"format":"athumbnail"}'}, 400)
+        self.a.call(files, {**send, 'share': False}, 400)
+        self.a.call(files, {**send, 'version': 1}, 409)
+        self.a.call(files, send)
+        self.a.call(files, send, 409)
+        self.assertNotIn('attachment', self.guest.call(url))
+        self.assertNotIn('attachment', self.b.call(url))
+        self.assertEqual(self.mod.call('/posts?feed=review')['total'], 1)
+        self.guest.call(url + '/project', status=404)
+        first = self.mod.call(url)['attachment']
+        self.assertEqual(first['code'], send['code'])
+        allow = dict(action='approve', ticket=first['ticket'], version=2)
+        self.a.call(files, allow, 403)
+        self.b.call(files, allow, 403)
+        self.a.call(files, {**allow, 'action': 'withdraw'})
+        self.a.call(files, send)
+        self.mod.call(files, allow, 409)
+        allow['ticket'] = self.mod.call(url)['attachment']['ticket']
+        self.mod.call(files, {**allow, 'action': 'return', 'reason': '请修改'})
+        self.assertEqual(self.a.call(url)['attachment']['note'], '请修改')
+        self.assertNotIn('attachment', self.guest.call(url))
+        self.a.call(files, send)
+        allow['ticket'] = self.mod.call(url)['attachment']['ticket']
+        self.mod.call(files, allow)
+        self.assertTrue(self.guest.call(url)['featured'])
+        self.assertEqual(self.guest.call(url + '/image'), original)
+        self.assertEqual(self.guest.call(url + '/recipe').decode(), send['code'])
+        self.guest.call(url + '/project?v=2', status=409)
+        self.assertTrue(self.guest.call(url + '/project?v=3'))
+        self.a.call(files, {**send, 'version': 3}, 409)
+        self.a.call(files, {**send, 'version': 3, 'code': code('two')})
+        self.assertEqual(self.guest.call(url + '/recipe').decode(), send['code'])
+        self.assertEqual(self.mod.call(url)['attachment']['code'], code('two'))
+        self.a.call(url + '/action', {'action': 'withdraw', 'version': 3})
+        self.assertNotIn('attachment', self.a.call(url))
+        self.assertEqual(self.mod.call('/posts?feed=review')['total'], 0)
+
     def test_projects_and_workshop(self):
         self.a.login(11)
         self.mod.login(account.OWNER)
@@ -237,6 +342,18 @@ class CommunityTests(unittest.TestCase):
         self.guest.call(url + '/recipe', status=404)
         template['data']['labels'] = [{'id': 'thing', 'file': 'x'}]
         self.a.call('/posts', {**pkt, 'code': wire.pack_recipe(template)}, 400)
+        slot = {'w': 1280, 'h': 720, 'color': '#a1Bb90'}
+        template['data']['labels'] = [{'id': 'file', 'placeholder': slot}]
+        template['data']['background']['placeholder'] = slot
+        wire.recipe(wire.pack_recipe(template), 'template')
+        for broken in ({'w': True}, {'w': 0}, {'color': '#000'}, {'w': 16384, 'h': 16384}, {'src': 'x'}):
+            template['data']['labels'][0]['placeholder'] = {**slot, **broken}
+            with self.assertRaises(wire.Problem):
+                wire.recipe(wire.pack_recipe(template), 'template')
+        template['data']['labels'] = []
+        template['data']['background']['kind'] = 'plate'
+        with self.assertRaises(wire.Problem):
+            wire.recipe(wire.pack_recipe(template), 'template')
         self.a.call('/posts', {**pkt, 'code': code[:-4]}, 400)
 
     def test_validation_and_quota(self):

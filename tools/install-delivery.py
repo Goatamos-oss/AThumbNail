@@ -22,7 +22,7 @@ SHELL = RUNTIME / 'publisher.py'
 UNIT = Path('/etc/systemd/system')
 SOCKET = 'athumbnail-community.socket'
 SERVICE = 'athumbnail-community.service'
-MODULES = ('__init__.py', 'account.py', 'server.py', 'wire.py', 'catalog.py', 'schema.sql')
+MODULES = ('__init__.py', 'account.py', 'server.py', 'wire.py', 'catalog.py', 'discussion.py', 'schema.sql')
 
 # Only this exact nginx subtree moves. The existing statistics mirror, editor
 # and download locations stay in force. Do not inherit the static CORS header
@@ -35,7 +35,7 @@ COMMUNITY = r'''
       add_header Referrer-Policy "no-referrer" always;
       add_header Cache-Control "no-cache" always;
       add_header X-Content-Type-Options nosniff always;
-      add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; form-action 'self' https://github.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
+      add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; form-action 'self' https://github.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
     }
     location ^~ /athumbnail/api/community/ {
       access_log off;

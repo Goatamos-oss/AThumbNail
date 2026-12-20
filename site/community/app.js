@@ -28,6 +28,13 @@
  const opBadge=()=>row('op-badge',icon('badge'),el('span','','OP'),t('管理员','Admin'));
  function message(e){
   const values={
+   comment:['请填写 1 至 500 字的评论，最多 12 行。','Write a comment of up to 500 characters and 12 lines.'],
+   repeated:['这条评论刚刚已发出。','You already posted this comment.'],
+   projectFile:['无法生成副本。请用新版编辑器打开工程，检查可见文字与本地资源后导出投稿包。','Could not create a public copy. Check the text and local files in the latest editor, then export a package.'],
+   converter:['暂时无法启动本地转换，请刷新或在编辑器中生成投稿副本。','Local conversion is unavailable. Reload or prepare a public copy in the editor.'],
+   projectSize:['请选择 128 MB 以内的工程。','Choose a project up to 128 MB.'],
+   waiting:['已有工程在审核，请先撤回补传。','An attachment is in review. Withdraw it first.'],
+   unchanged:['这份工程已经公开，无需重新提交。','This project is already published.'],
    auth:['登录状态已过期，请重新登录。','Please sign in again.'],blocked:['此账号暂时不能投稿或互动。','This account is restricted.'],
    csrf:['登录状态已变化，请刷新后再试。','Your session has changed. Reload before trying again.'],
    missing:['这件作品尚未公开或已撤回。','This entry is private or has been withdrawn.'],
@@ -172,6 +179,8 @@
  }
  function rules(){
   const content=[
+   [t('评论','Comments'),t('登录后可在作品下留言。评论、昵称和个人主页链接会公开。本人、作品作者和管理员可删除评论。请勿留下联系方式或私人信息。','Sign in to comment. Comments, display names and profile links are public. You, the creator and moderators can remove your comment. Keep personal details private.')],
+   [t('补传工程','Adding a project'),t('从本机工程生成的投稿副本会替换私人图片和皮肤，保留文字和构图。提交前请检查文字、隐藏图层和成品预览图。审核期间，原作品和已发布的工程仍然公开。','Public copies replace personal images and skins and keep text and layout. Check text, hidden layers and the cover image before sharing. Your current work and accepted project remain public during review.')],
    [t('界面主题','UI themes'),t('主题以配色示意图和一行主题参数投稿。审核通过后其他人可以下载和套用。不会读取桌面截图、工程或字体文件。','A theme post contains a palette card and one line of settings. Others can download and use approved themes. No screen capture, project data or font files are included.')],
    [t('投稿与审核','Submissions'),t('只投稿你有权分享的作品。请勿上传私人信息、恶意文件、冒用署名或骚扰内容。提交审核的稿件只对作者与审核员可见。公开后可随时撤回，已下载的副本无法收回。','Share only work you have permission to publish. Keep private information, harmful files, impersonation and harassment out of submissions. Until approval, only you and the reviewer can see a submission. You can withdraw it at any time, though downloaded copies will remain.')],
    [t('工程与署名','Projects and credit'),t('附带投稿码即允许他人在 AThumbNail 中下载和套用这份素材。二次投稿请注明原作者。商用、转售或站外分发需另行确认素材授权。','A shared code lets others download and use that resource in AThumbNail. Credit the original creator when submitting a remix. Ask the rightsholder about commercial use, resale or redistribution.')],
@@ -330,9 +339,10 @@
     feed==='picks'?tagLink(t('从已发布作品中挑选','Choose from published work'),'#published'):
     creator||moderating?null:explore||feed==='projects'?tagLink(t('浏览官方示例','Browse sample projects'),'#examples'):
     tagLink(t('浏览工坊','Visit workshop'),'#workshop');
-   container.append(row('empty',el('h2','',empty?t('没有匹配的作品','No results'):feed==='reports'?t('暂无待处理举报','No open reports'):feed==='review'?t('暂无待审稿件','No posts awaiting review'):t('这里还没有作品','No posts yet')),cta));
+   container.append(row('empty',el('h2','',empty?t('没有匹配的作品','No results'):feed==='reports'?t('暂无作品举报','No open post reports'):feed==='review'?t('暂无待审稿件','No posts awaiting review'):t('这里还没有作品','No posts yet')),cta));
   }
   if(!local)container.append(pagination(path,query,page,result.total,size));
+  if(feed==='reports'&&page===1&&session.discussion)await commentReports(ctx,container);
  }
  async function profilePage(ctx,uid){
   const personal=!uid,studioPage=uid==='studio',user=personal?session.user.id:uid;
@@ -429,6 +439,226 @@
   dlg.replaceChildren(row('compact',title,field,action(t('完成','Done'),()=>dlg.close())));
   dlg.showModal();field.select();
  };
+ // Comments always follow the public state of the current work. A cursor
+ // keeps older pages stable when new replies arrive between two requests.
+ function commentRow(ctx,slug,v,refresh,review=false){
+  const identity=row('comment-person',author(v.author));
+  if(v.creator)identity.append(el('span','creator-mark',t('作者','Creator')));
+  const date=el('time','subtle',new Date(v.created*1000).toLocaleString(isEN()?'en':'zh-CN',{dateStyle:'medium',timeStyle:'short'}));
+  date.dateTime=new Date(v.created*1000).toISOString();identity.append(date);
+  const item=group('article','comment-entry',identity,el('p','comment-body',v.body));
+  const tools=row('comment-tools');
+  if(review)tools.append(tagLink(t('查看作品','View work')+' · '+(v.title||slug),'#post/'+slug,'text-link'));
+  const perform=(name,op,detail,reason=false)=>action(name,async()=>{
+   const note=await confirmBox(name,detail,name,reason);
+   if(!note||!ctx.active())return;
+   await write('comments/'+slug,{id:v.id,action:op,...(reason?{reason:note}:{})});
+   if(!ctx.active())return;
+   if(op==='report')toast(t('已提交举报','Report sent'));
+   else await refresh();
+  },'text-link');
+  if(v.reports?.length){
+   item.append(el('p','comment-reports',t('举报说明','Reports')+' · '+v.reports.join(' / ')));
+   tools.append(perform(t('忽略举报','Dismiss reports'),'dismiss',t('保留这条评论并清除举报。','Keep this comment and clear its reports.')));
+  }
+  if(session.user&&!session.user.blocked){
+   if(v.deletable)tools.append(perform(t('删除评论','Delete comment'),'delete',t('删除后无法恢复。','This permanently removes the comment.')));
+   else tools.append(perform(t('举报评论','Report comment'),'report',t('写下原因，只有管理员能查看。','Only moderators can see your report.'),true));
+  }
+  if(tools.childElementCount)item.append(tools);
+  return item;
+ }
+ function discussion(ctx,id){
+  const section=el('section','discussion'),count=el('span','comment-count');
+  const title=group('h2','',t('评论','Comments'),count);
+  section.setAttribute('aria-label',t('作品评论','Comments'));
+  const list=el('div','comment-list'),status=el('p','subtle thread-status');
+  status.setAttribute('role','status');
+  let before=null,serial=0;
+  const endpoint='comments/'+id;
+  const more=action(t('查看更多评论','More comments'),()=>fetchRows(true),'btn border');
+  more.hidden=true;
+  async function fetchRows(append=false){
+   const ticket=++serial;
+   if(!append)more.hidden=true;
+   status.textContent=t('正在加载评论…','Loading comments…');
+   try{
+    const page=await read(endpoint+(append&&before?'?before='+before:''));
+    if(ticket!==serial||!ctx.active())return;
+    if(!append)list.replaceChildren();
+    count.textContent=String(page.total);
+    for(const v of page.items)list.append(commentRow(ctx,id,v,()=>fetchRows()));
+    before=page.before;more.hidden=!before;
+    status.textContent=page.total?'':t('还没有评论','No comments yet');
+   }catch{
+    if(ticket!==serial||!ctx.active())return;
+    status.replaceChildren(action(t('评论未载入，重试','Comments unavailable. Retry'),()=>fetchRows(append),'text-link'));
+   }
+  }
+  section.append(title);
+  if(!session.user){
+   section.append(action(t('登录后发表评论','Sign in to comment'),()=>login('post/'+id),'btn soft'));
+  }else if(!session.user.blocked){
+   const form=el('form','comment-form'),field=input('comment',500,'','textarea');
+   field.rows=2;field.required=true;field.placeholder=t('说说你喜欢的细节，或问问创作者…','Share a detail you like or ask the creator…');
+   field.setAttribute('aria-label',t('写评论','Write a comment'));
+   const send=el('button','btn',t('发表评论','Comment')),size=el('span','subtle','0 / 500');
+   send.type='submit';send.disabled=true;
+   const check=()=>{size.textContent=field.value.length+' / 500';send.disabled=!field.value.trim()||field.disabled};
+   field.oninput=check;
+   field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!send.disabled){e.preventDefault();form.requestSubmit(send)}};
+   form.append(field,row('comment-send',size,send));
+   form.onsubmit=async e=>{
+    e.preventDefault();
+    if(send.disabled||!field.value.trim()||!ctx.active())return;
+    field.disabled=send.disabled=true;
+    try{
+     await write(endpoint,{body:field.value.trim()});
+     if(!ctx.active())return;
+     field.value='';await fetchRows();toast(t('评论已发布','Comment posted'));
+    }catch(err){if(ctx.active())announce(err)}
+    finally{field.disabled=false;check()}
+   };
+   section.append(form);
+  }else section.append(desc('当前账号不能发表评论。','Your account cannot post comments.'));
+  section.append(list,status,more);fetchRows();return section;
+ }
+ async function commentReports(ctx,container){
+  const panel=el('section','discussion flagged-comments');container.append(panel);
+  async function load(){
+   try{
+    const {items}=await read('comment-reports');
+    if(!ctx.active())return;
+    panel.replaceChildren(group('h2','',t('评论举报','Comment reports'),el('span','comment-count',items.length)));
+    if(!items.length)return;
+    for(const v of items)panel.append(commentRow(ctx,v.target,v,load,true));
+   }catch{if(ctx.active())panel.replaceChildren(action(t('评论举报未载入，重试','Retry loading reported comments'),load,'text-link'))}
+  }
+  await load();
+ }
+ // Local conversion never hands the selected .athumb file to the API.
+ // The isolated stock editor receives no storage token, draft or file URL.
+ async function publicProject(file,title){
+  const local=file instanceof File,raw=local&&/\.athumb$/i.test(file.name);
+  if(local&&file.size>(raw?128*1024*1024:2359296))throw problem(raw?'projectSize':'size');
+  let code='';
+  if(!raw){
+   const text=local?(await file.text()).trim():file;
+   if(text.startsWith('ATW1:'))code=safeCode(text);
+   else{
+    const saved=validatePack(text);
+    if(saved.kind!=='template')throw problem('recipe');
+    code=saved.code;
+   }
+  }
+  const frame=el('iframe');frame.title=t('检查投稿副本','Check public copy');frame.hidden=true;
+  const url=new URL('../editor/index.html?public-copy=1',location.href);
+  let timer;
+  try{
+   const prepare=async()=>{
+    await new Promise((ok,fail)=>{
+     frame.onload=ok;frame.onerror=()=>fail(problem('converter'));
+     frame.src=url.href;document.body.append(frame);
+    });
+    const w=frame.contentWindow;
+    if(w.location.origin!==location.origin||w.location.pathname!==url.pathname)throw problem('converter');
+    const W=w.CoverStudio?.workshop;
+    if(!await W?.stockReady)throw problem('converter');
+    // Do not load imported texture packs or run the normal project opener.
+    const copy=raw?await W.copyProject(new w.File([file],'project.athumb'),title):{recipe:W.decode(code),changes:[]};
+    if(copy.recipe.type!=='template')throw problem('recipe');
+    const preview=await W.preview(copy.recipe);
+    const result=W.transfer(copy.recipe,preview);
+    return {...validatePack(JSON.stringify(result)),changes:Array.from(copy.changes)};
+   };
+   return await Promise.race([prepare(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(problem('converter')),60000)})]);
+  }catch(e){throw problem(e?.code==='converter'?'converter':'projectFile')}
+  finally{clearTimeout(timer);frame.remove()}
+ }
+ function projectChanges(copy){
+  const view=el('div','project-changes');
+  for(const text of copy.changes||[])view.append(el('span','',text));
+  view.append(desc('提交前请检查标题、文字和隐藏图层。','Check the title, text and hidden layers before sharing.'));
+  return view;
+ }
+ function projectReview(ctx,p){
+  const self=p.author.id===session.user?.id,job=p.attachment;
+  if(!self&&!(owner()&&job))return null;
+  const panel=el('section','review-project');
+  const label=p.project?t('更新工程','Update project'):t('补传工程','Attach a project');
+  const send=async(action,data={})=>{
+   const message=await write('posts/'+p.id+'/attachment',{version:p.version,ticket:job?.ticket,action,...data});
+   if(!ctx.active())return;
+   toast(action==='submit'?t('工程已送审，原作继续展示。','Project submitted. Your cover stays online.'):
+    action==='approve'?t('工程已发布','Project published'):action==='return'?t('工程已退回','Project returned'):t('已撤回补传','Submission withdrawn'));
+   if(['approve','return'].includes(action))goto('review',true);
+   else await render();
+   return message;
+  };
+  const show=copy=>{
+   const thumb=el('img');thumb.alt=t('投稿工程预览','Public project preview');thumb.src=copy.image;
+   return row('project-proof',thumb,projectChanges(copy));
+  };
+  if(job?.state==='pending'){
+   const tools=row('buttons'),proof=el('div');
+   panel.append(el('strong','',t('工程补传审核中','Project awaiting review')),
+    desc('当前封面和已通过的工程继续公开。','The current cover and accepted project remain available.'),tools,proof);
+   const check=action(t('核对工程','Review project'),async()=>{
+    const copy=await publicProject(job.code,p.title);
+    if(!ctx.active())return;
+    proof.replaceChildren(show(copy));
+    if(owner()){
+     const decisions=row('buttons',action(t('通过工程','Approve project'),async()=>{
+      if(await confirmBox(t('发布工程','Publish project'),t('只更新附件，封面和精选状态不变。','Update the attachment and retain the cover and featured status.'),t('通过','Approve'))&&ctx.active())await send('approve');
+     }));
+     proof.append(decisions);
+    }
+    check.hidden=true;
+   },'btn soft','layers');
+   tools.append(check,action(t('复制待审码','Copy for review'),()=>copy(safeCode(job.code)),'text-link'));
+   if(self)tools.append(action(t('撤回补传','Cancel attachment'),async()=>{
+    if(await confirmBox(t('撤回补传','Withdraw project'),t('保留原作品，取消本次补传。','This cancels the update but keeps your work online.'),t('撤回','Withdraw'))&&ctx.active())await send('withdraw');
+   },'text-link'));
+   if(owner())tools.append(action(t('退回工程','Return project'),async()=>{
+    const reason=await confirmBox(t('退回工程','Return project'),t('仅退回附件，说明将发给作者。','Only the attachment will be returned. The author will see the reason.'),t('退回','Return'),true);
+    if(reason&&ctx.active())await send('return',{reason});
+   },'text-link'));
+  }else if(self){
+   if(job?.note)panel.append(el('p','warn',t('补传已退回 · ','Project returned · ')+job.note));
+   const details=group('details','attach-more',group('summary','text-link',icon('layers'),label));
+   const file=el('input');file.type='file';file.accept='.athumb,.atwork.json,.atw,application/json';file.id='project-file';
+   const pick=group('label','btn soft file-button',icon('layers'),t('选择工程或投稿包','Choose a project or package'),file);
+   const status=el('p','subtle');status.setAttribute('role','status');
+   const preview=el('div'),consent=tick(t('确认预览，可供他人下载和套用。','I reviewed this copy and permit others to download and reuse it.'));
+   const submit=action(t('提交工程审核','Submit project'),async()=>{
+    if(ready&&consent.field.checked&&ctx.active()){
+     file.disabled=true;consent.field.disabled=true;
+     try{await send('submit',{code:ready.code,consent:true,share:true})}
+     finally{file.disabled=false;consent.field.disabled=false}
+    }
+   });
+   const final=row('project-send',consent.node,submit);
+   let ready=null;
+   final.hidden=true;submit.disabled=true;
+   consent.field.onchange=()=>{submit.disabled=!consent.field.checked||!ready};
+   file.onchange=async()=>{
+    const local=file.files[0];file.value='';
+    if(!local||!ctx.active())return;
+    file.disabled=true;ready=null;consent.field.checked=false;submit.disabled=true;final.hidden=true;preview.replaceChildren();
+    status.textContent=t('正在本机生成副本…','Preparing a local copy…');
+    try{
+     const result=await publicProject(local,p.title);
+     if(!ctx.active())return;
+     ready=result;status.textContent=t('待提交的工程','Project to submit');
+     preview.append(show(ready));final.hidden=false;
+    }catch(e){if(ctx.active())status.textContent=message(e)}
+    finally{file.disabled=false}
+   };
+   details.append(desc('原作继续展示。选择 .athumb 会在本机替换个人皮肤和图片，也可用 .atwork.json 或 .atw。','Your work stays online. Choose an .athumb for local skin and image replacement, or use .atwork.json or .atw.'),pick,status,preview,final);
+   panel.append(details);
+  }
+  return panel;
+ }
  function attachments(post){
   const p=post,box=row('attachments');
   const publicPost=p.state==='published';
@@ -543,6 +773,9 @@
   if(p.source)info.append(tagLink(t('源自 · ','Based on · ')+p.source.title,'#post/'+p.source.id,'text-link','layers'));
   if(p.tags.length)info.append(row('tag-list',...p.tags.map(word=>link('#'+word,'#latest?q='+encodeURIComponent(word)))));
   const files=attachments(p);if(files)info.append(files);
+  if(session.discussion&&published&&!theme&&!p.example&&['cover','template'].includes(p.kind)){
+   const queue=projectReview(ctx,p);if(queue)info.append(queue);
+  }
   if(published&&!p.example)info.append(social(ctx,p));
   else if(p.example)info.append(action(t('复制分享链接','Copy link'),()=>copy(location.href.split('#')[0]+'#post/'+id),'text-link','copy'));
   if(published&&!p.example){
@@ -553,8 +786,9 @@
   }
   screen.replaceChildren(tagLink(names()[entry],'#'+entry+(theme&&published?'?kind=ui':''),'text-link crumb','back'),row('post',row('viewer',lead),info));
   if(!p.example){
-   const controls=manage(ctx,p);if(controls)screen.append(controls);
+   const controls=manage(ctx,p);if(controls)(published?info:screen).append(controls);
   }
+  if(published&&session.discussion)info.parentElement.append(discussion(ctx,id));
  }
 
  const draftKey='ath.community.draft';
@@ -610,7 +844,7 @@
   code.placeholder='ATW1:…';
   const preview=el('img');preview.alt=t('作品预览','Artwork preview');
   const cover=el('input');cover.type='file';cover.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';cover.id='artwork';
-  const bundle=el('input');bundle.type='file';bundle.accept='.atwork.json,.atw,application/json';bundle.id='package';
+  const bundle=el('input');bundle.type='file';bundle.accept=(session.discussion?'.athumb,':'')+'.atwork.json,.atw,application/json';bundle.id='package';
   const pick=t('选择本地图片','Choose a local image'),replace=t('更换图片','Replace image');
   const pasteKey=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl + V';
   const lead=row('upload-preview',row('upload-emblem',icon('photo')),
@@ -626,6 +860,31 @@
   rules.target='_blank';rules.rel='noopener';consent.node.lastChild.append(rules);
   const share=tick(t('允许他人下载和套用所附工程或素材。','Allow others to download and use the attached project or resource.'));
   const how=desc('从创意工坊导出 .atwork.json，或粘贴 ATW1 投稿码。','Use an .atwork.json from Workshop or paste an ATW1 code.');
+  const replaced=el('div','project-check'),extra=group('details','attach-more',el('summary','text-link',t('附上工程（可选）','Attach a project (optional)')));
+  let attached=null;
+  if(session.discussion&&!theme){
+   const file=el('input');file.type='file';file.accept=bundle.accept;file.id='cover-project-file';
+   const summary=el('div');
+   const reset=()=>{attached=null;summary.replaceChildren();consent.field.checked=share.field.checked=false;sync()};
+   file.onchange=async()=>{
+    const picked=file.files[0];file.value='';
+    if(!picked||working||!ctx.active())return;
+    reset();busy(true);dirty();
+    try{
+     summary.replaceChildren(desc('正在本机生成副本…','Preparing a local copy…'));
+     const result=await publicProject(picked,title.value.trim());
+     if(!ctx.active())return;
+     const thumb=el('img');thumb.src=result.image;thumb.alt=t('投稿工程预览','Project preview');
+     attached=result;
+     summary.replaceChildren(row('project-proof',thumb,projectChanges(result)),
+      action(t('移除附件','Remove project'),()=>{reset();dirty()},'text-link'));
+    }catch(e){if(ctx.active()){reset();error(e)}}
+    finally{busy(false);sync()}
+   };
+   extra.append(desc('选择 .athumb 自动替换私人皮肤和图片。也支持 .atwork.json 和 .atw。','Choose .athumb to replace personal skins and images locally. Also accepts .atwork.json and .atw.'),
+    group('label','btn soft file-button',icon('layers'),t('选择工程','Choose a project'),file),summary);
+   how.textContent=t('选择 .athumb 生成投稿副本，或导入 .atwork.json、粘贴 ATW1 投稿码。','Choose an .athumb to make a public copy, import .atwork.json or paste an ATW1 code.');
+  }
   const custom=group('details','code-area',el('summary',''),how,labelled(t('投稿码','Submission code'),code));
   const workshop=group('div','resource-options',row('resource-line',labelled(t('分类','Type'),kind),loadPack),custom);
   const optional=group('details','extra-fields',el('summary','',t('说明和标签（可选）','Description and tags (optional)')),
@@ -653,9 +912,12 @@
   function sync(){
    const has=!!code.value.trim();
    photoTab.setAttribute('aria-pressed',String(!assets));assetTab.setAttribute('aria-pressed',String(assets));
-   workshop.hidden=!assets;share.node.hidden=!assets&&!theme;
+   workshop.hidden=!assets;share.node.hidden=!assets&&!theme&&!attached;
+   extra.hidden=assets||!!theme||!session.discussion;
+   replaced.hidden=!assets;
    custom.querySelector('summary').textContent=has?t('已附投稿码','Code attached'):t('粘贴投稿码','Paste a code');
-   status.textContent=theme?t('配色示意图','Palette preview'):assets?t('图片将作为素材预览。','This image previews the resource.'):privateHint;
+   status.textContent=theme?t('配色示意图','Palette preview'):assets?t('图片将作为素材预览。','This image previews the resource.'):
+    attached?t('分享成品图和工程副本。','Share artwork and a project copy.'):privateHint;
   }
   function switchMode(next){
    if(next===assets||working)return;
@@ -664,6 +926,7 @@
    sync();
   }
   function importPack(pack){
+   replaced.replaceChildren();
    assets=pack.kind!=='cover'||!!pack.code;
    title.value=pack.title;caption.value=pack.caption;kind.value=pack.kind==='cover'?'template':pack.kind;code.value=pack.code;
    if(caption.value)optional.open=true;
@@ -676,7 +939,7 @@
   async function loadFiles(files,via){
    if(!ctx.active()||!files.length||working)return;
    if(files.length!==1){error(problem('oneFile'));return}
-   const file=files[0],isPack=via==='package'||via==='drop'&&/\.(?:json|atw)$/i.test(file.name);
+   const file=files[0],isPack=via==='package'||via==='drop'&&/\.(?:json|atw|athumb)$/i.test(file.name);
    busy(true);note.hidden=true;status.textContent=t('正在本机处理…','Preparing on this device…');
    try{
     if(!isPack){
@@ -686,6 +949,10 @@
       suggested=ATHArtwork.title(file)||t('新作品','New artwork');title.value=suggested;
      }
      data=art.image;showArt(data,art.w+' × '+art.h);consent.field.checked=false;
+    }else if(session.discussion&&/\.athumb$/i.test(file.name)){
+     const result=await publicProject(file,title.value.trim());
+     if(!ctx.active())return;
+     importPack(result);replaced.replaceChildren(projectChanges(result));
     }else{
      if(file.size>2359296)throw problem('size');
      const text=(await file.text()).trim();
@@ -715,7 +982,7 @@
   form.oninput=e=>{if(e.target.type!=='file')dirty()};
   form.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&(e.target===title||e.target===tags))e.preventDefault()};
   const left=group('fieldset','file-rail',browse,row('preview-foot',status,size));
-  const main=group('fieldset','compact fields',workshop,labelled(t('作品名称','Title'),title),optional);
+  const main=group('fieldset','compact fields',workshop,replaced,labelled(t('作品名称','Title'),title),extra,optional);
   if(theme)main.append(looks.details(theme,false));
   if(source)main.append(tagLink(t('源自 · ','Based on · ')+source.title,'#post/'+source.id,'text-link','layers'));
   main.append(consent.node,share.node);
@@ -725,7 +992,7 @@
    // Only a click on the primary action can send a submission to review.
    const state=e.submitter===send?'pending':'draft';
    const content={title:title.value.trim(),caption:caption.value.trim(),tags:[...new Set(tags.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean))],
-    kind:assets?kind.value:'cover',consent:consent.field.checked,share:assets&&share.field.checked,code:assets?code.value.trim():'',state};
+    kind:assets?kind.value:'cover',consent:consent.field.checked,share:(assets||!!attached)&&share.field.checked,code:assets?code.value.trim():attached?.code||'',state};
    if(id)content.version=post.version;
    if(remix)content.source=Number(remix);
    if(data)content.image=data;
