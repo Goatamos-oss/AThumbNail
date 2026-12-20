@@ -113,9 +113,15 @@
  }
  window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api});
  if(!front)return;
- let picks=[],member=null;
+ const frontCount=9;
+ let picks=[],member=null,lastRender='',syncId=0;
  function show(){
-  front.replaceChildren(...picks.concat(examples()).slice(0,3).map(tile));
+  // Keep focused cards and their decoded images when session data refreshes.
+  const key=JSON.stringify([document.documentElement.lang,picks]);
+  if(key!==lastRender){
+   front.replaceChildren(...picks.concat(examples()).slice(0,frontCount).map(tile));
+   lastRender=key;
+  }
   const login=document.getElementById('community-account');
   if(member){
    login.querySelector('span').textContent=member.name;
@@ -126,9 +132,12 @@
  }
  async function sync(){
   if(location.protocol==='file:')return;
+  const id=++syncId;
   await Promise.allSettled([
-   read('posts?feed=featured&size=3').then(r=>{if(Array.isArray(r.items)){picks=r.items;show()}}),
-   read('session').then(r=>{member=r.user;show()})
+   read('posts?feed=featured&size='+frontCount).then(r=>{
+    if(id===syncId&&Array.isArray(r.items)){picks=r.items.slice(0,frontCount);show()}
+   }),
+   read('session').then(r=>{if(id===syncId){member=r.user;show()}})
   ]);
  }
  show();

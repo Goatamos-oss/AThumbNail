@@ -113,8 +113,7 @@
  .hero-actions .btn{padding-inline:12px}
  .hero-actions .btn svg{width:17px;height:17px}
  .hero-copy .meta{gap:6px}
- #front-picks{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px}
- #front-picks .work-title small{display:none}
+ #front-picks{column-gap:14px}
 }
 @media(max-width:720px){
  .cover{--photo:min(69vw,370px);background:radial-gradient(ellipse at 50% 30%,#0a3a4c,#061a32 66%)}
@@ -135,8 +134,7 @@
  .social-line .byline{display:none}
  .community-row{width:100%;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:5px 0}
  .qq-contact{margin-inline:auto 0}
- #front-picks{grid-template-columns:1fr;gap:24px}
- #front-picks .work-title small{display:block}
+ #front-picks{row-gap:24px}
  .featured-links{gap:14px}
  .featured-links a{font-size:14px}
  .featured-links .share-work{padding:5px 10px}
