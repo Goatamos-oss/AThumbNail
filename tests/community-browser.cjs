@@ -336,6 +336,8 @@ async function run(){
   await anonymous.waitForFunction(()=>document.querySelectorAll('.ui-try').length===1);
   assert.equal(await anonymous.getAttribute('.ui-try','href'),'../editor/#look-christmas');
   assert.equal(await anonymous.evaluate(()=>athUiPost.matches('ore+ 翡翠').join(',')),'ore-plus');
+  assert.deepEqual(await anonymous.evaluate(()=>athUiPost.matches('Ore+ basalt')),['ore-plus']);
+  assert.deepEqual(await anonymous.evaluate(()=>athUiPost.matches('原版 mint')),['ore']);
   for(const width of [390,320,768,1120]){
    await anonymous.setViewportSize({width,height:800});
    await route(anonymous,'workshop','.samples');

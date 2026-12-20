@@ -11,6 +11,9 @@ function matches(query){
  return ['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic'].filter(id=>{
   const p=S.preset(id).appearance, [label,zh]=S.layouts[p.layout];
   const values=[id,label,zh,p.palette,S.names[p.palette],S.color(p).accent];
+  // Find the same layout under the palette name used by older tutorials.
+  const former=id==='ore-plus'?'emerald':id==='ore'?'mint':null;
+  if(former)values.push(former,S.names[former],S.palettes[former].accent);
   return words.every(word=>values.some(v=>v.toLowerCase().includes(word)));
  });
 }
