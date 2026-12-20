@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,K=C.clips,data=C.playerActions;
-C.poseFields={spa:'Serious Player Animations',emc:'Emotecraft'};
+C.poseFields={vanilla:'原版动作',spa:'Serious Player Animations',emc:'Emotecraft'};
 C.poseKinds={w:'移动',f:'战斗',i:'待机',s:'站立',c:'蹲下',z:'躺下',a:'腾空',g:'采集',e:'表情'};
 const keywords={
  w:'走路 跑步 奔跑 追逐 walk run sprint movement',
@@ -143,13 +143,43 @@ for(const p of library){
  p.angles=defaults.angles;p.offsets=defaults.offsets;p.flex=defaults.flex;
 }
 delete C.playerActions;
+// A Vanilla card describes a point in the same Java motion calculator as
+// the frame editor. No imported animation data or baked preview is needed.
+const nativeKinds={idle:'i',walk:'w',run:'w',strike:'f',mace:'f',punch:'f',guard:'f',mine:'g',place:'g',
+ eat:'s',drink:'s',bow:'f',charge:'f',aim:'f',trident:'f',scope:'s',horn:'s',brush:'g'};
+const M=C.motion;
+function vanilla(id,action,kind,name,opts={}){
+ const motion={...M.defaults(action),...opts},prop=M.actions[action][2];
+ const profile=kind==='w'||kind==='z'?-58:action==='guard'?30:action==='bow'?20:-37;
+ const p={id:'vanilla-'+id,field:'vanilla',kind,name,group:C.poseKinds[kind],motion,yaw:C.turn(profile),
+  shot:{pitch:kind==='z'?12:4,roll:0,perspective:23},
+  keywords:[keywords[kind],'原版 动作 定格 原版动作 Minecraft Java vanilla frame',action,name,prop,id].filter(Boolean)};
+ const sample=M.skeleton(motion,{[motion.side]:M.suggest(action)||'none'});
+ p.angles=sample.angles;p.offsets=sample.offsets;
+ C.poseChoices[p.id]=C.poseById[p.id]=p;return p;
+}
+const vanillaPoses=Object.entries(M.actions).map(([id,[name]])=>vanilla(id,id,nativeKinds[id],name));
+vanillaPoses.push(
+ vanilla('mace-walk','mace','f','行进挥锤',{motion:'walk',phase:350}),
+ vanilla('sneak','walk','c','潜行',{posture:'crouch',stride:56}),
+ vanilla('crawl','walk','z','匍匐前进',{posture:'prone',stride:70}),
+ vanilla('crouch-eat','eat','c','蹲下进食',{posture:'crouch'}),
+ vanilla('crouch-guard','guard','c','蹲下举盾',{posture:'crouch'})
+);
+C.poseKey=a=>{
+ const d=a.motionFrame;
+ if(!d)return a.pose;
+ const exact=vanillaPoses.find(p=>p.motion.action===d.action&&p.motion.posture===d.posture&&p.motion.motion===d.motion);
+ return exact?.id||'vanilla-'+d.action;
+};
 // The compact shelf only paints the first page. Keep frequently used
 // stills reachable alongside complete clips, across all nine categories.
-const lead=['spa-sword_attack','spa-running','spa-shield','run','spa-bow_idle','spa-elytra',
+const lead=['vanilla-strike','vanilla-walk','vanilla-guard','vanilla-mace-walk','vanilla-eat','vanilla-bow',
+ 'spa-sword_attack','spa-running','spa-shield','run','spa-bow_idle','spa-elytra',
  'emc-lean','spa-pickaxe','spa-walking_sneak','emc-bend_sit','emc-dab','spa-crawling',
  'walk','spa-trident','together','calm','spa-sword_attack2','emc-meeting'];
 const featured=new Set(lead.map(id=>C.poseChoices[id]));
-C.poseCatalog=[...featured,...[...library,...classics].filter(p=>!featured.has(p))];
+C.poseCatalog=[...featured,...[...vanillaPoses,...library,...classics].filter(p=>!featured.has(p))];
 // Imported names are plain text. They never become global IDs or URLs.
 // Freeze local clips to the six editable joints under the neutral pose.
 K.local=[];

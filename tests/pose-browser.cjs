@@ -39,7 +39,7 @@ require('./editor-page.cjs')(async({p,open,shot,click,assert})=>{
   check(C.guardActor(team).flex.ll===rig.flex.ll,'3D crowd preset');
   return {total:clips.length,unique:new Set(clips.map(C.poseSource)).size,
    kinds:Object.keys(C.poseKinds).map(kind=>C.poseCatalog.filter(p=>p.kind===kind).length),
-   fields:Object.keys(C.poseFields).map(k=>clips.filter(p=>p.field===k).length)};
+   fields:['spa','emc'].map(k=>clips.filter(p=>p.field===k).length)};
  });
  assert.equal(basic.total,basic.unique);assert.deepEqual(basic.fields,[52,19]);assert(basic.kinds.every(n=>n>0));
  console.log('Pose sources',basic);

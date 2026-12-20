@@ -47,6 +47,37 @@ M.valid=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.action==='strin
 M.suggest=action=>{
  const name=M.actions[action][2];return name==='none'?'none':name&&C.poseItem(name);
 };
+// Both the library and the frame picker must agree about the active hand.
+// Keep a compatible item (including the player's own sword or food), and
+// swap instead of duplicating an item that's already in the other hand.
+M.loadout=(initial,d,useCurrent=false)=>{
+ const k=d.action,r=d.side,l=other(r),preferred=M.suggest(k),from=initial[r]||'none';
+ const compatible=k==='strike'&&/_(?:sword|axe)$/.test(from)||k==='mine'&&/_(?:pickaxe|axe|shovel)$/.test(from)||
+  k==='eat'&&/(?:apple|beef|bread|carrot|melon|potato|cookie|berries|chicken|porkchop|fish)/.test(from)||
+  k==='drink'&&/(?:potion|bottle|bucket)/.test(from)||k==='place'&&from.startsWith('block/');
+ const main=useCurrent||compatible||!preferred?from:preferred;
+ const spare=!useCurrent&&main===initial[l]&&main!=='none'&&from!==main?from:initial[l]||'none';
+ return {[r]:main,[l]:spare};
+};
+M.applyPreset=(a,d,equip=true)=>{
+ if(!a.hands){
+  Object.assign(a,M.skeleton(d,a));delete a.flex;delete a.clipFrame;delete a.motionFrame;
+  return a;
+ }
+ if(equip){
+  const kit=M.loadout(a,d);
+  for(const side of ['right','left'])if(a[side]!==kit[side])C.equipHand(a,side,kit[side]);
+ }
+ return M.bake(a,d);
+};
+// Four samples per game tick, shared with the detailed frame picker.
+M.timing=d=>({at:d.frame/80,step:d.motion==='idle'?'still':d.motion,phase:d.phase/360});
+M.fromTiming=(d,state)=>({...d,frame:clamp(Math.round(state.at*80),0,M.frames(d.action)),
+ motion:state.step==='still'?'idle':state.step,phase:Math.round(state.phase*360)});
+M.timeline=d=>({
+ layer:!M.travel(d.action),
+ clip:{length:M.ticks(d.action)/20,fps:80,loop:true,repeat:0,times:Array.from({length:M.ticks(d.action)+1},(_,i)=>i/20)}
+});
 M.state=d=>{
  const step=moving.has(d.action)?d.action:d.motion,active=step!=='idle',age=d.frame/4;
  const period=step==='run'?10:16;

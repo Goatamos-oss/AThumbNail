@@ -164,7 +164,7 @@ function poseTiles(a,army=false){
  const arr=C.findPoses({kind:A.category,field:A.poseField,query:A.query});
  const more=A.page<arr.length?btn('more','显示更多','down','','wide'):'';
  return section(arr.length+' 个可调动作')+(arr.length?groupTiles(arr.slice(0,A.page).map(d=>card(army?'army-action':'pose',d.id,
-  thumb(army?'pose-army':'pose',d.id,133,157,d.name),d.name,a.pose===d.id)),true)+more:blank('没有找到动作，试试其他关键词。'));
+  thumb(army?'pose-army':'pose',d.id,133,157,d.name),d.name,C.poseKey(a)===d.id)),true)+more:blank('没有找到动作，试试其他关键词。'));
 }
 const armors={none:'不穿',...C.armors,tint:'自定义色'};
 const gearOptions={none:'空手',...Object.fromEntries(C.defaultItems.map(key=>['item/'+key,C.resourceName('item/'+key)]))};

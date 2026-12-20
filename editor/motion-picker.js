@@ -111,13 +111,8 @@ function open(options={}){
   sel.value=current||'none';
  };
  function items(useCurrent=false){
-  const k=d.action,r=d.side,l=M.other(r),defaultKey=M.suggest(k);
-  const from=initial[r],compatible=k==='strike'&&/_(?:sword|axe)$/.test(from)||k==='mine'&&/_(?:pickaxe|axe|shovel)$/.test(from)||
-   k==='eat'&&/(?:apple|beef|bread|carrot|melon|potato|cookie|berries|chicken|porkchop|fish)/.test(from)||
-   k==='drink'&&/(?:potion|bottle|bucket)/.test(from)||k==='place'&&from.startsWith('block/');
-  const main=useCurrent||compatible||!defaultKey?from:defaultKey;
-  const spare=!useCurrent&&main===initial[l]&&main!=='none'&&from!==main?from:initial[l];
-  optionList(q('main'),main,defaultKey);optionList(q('other'),spare,initial[l]);
+  const r=d.side,l=M.other(r),items=M.loadout(initial,d,useCurrent);
+  optionList(q('main'),items[r],M.suggest(d.action));optionList(q('other'),items[l],initial[l]);
  }
  const preview=(values=d)=>Object.assign(M.bake({...base,hands:{...base.hands}},values),ui.view,{facing:'fixed'});
  // Keep a single model-space film gate while scrubbing. Sampling only

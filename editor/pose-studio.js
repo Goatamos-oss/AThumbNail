@@ -246,7 +246,7 @@ function studio(){
    finish();
    A.openPoseBrowser({actor:draft,army,view:{...ui.view},commit:(next,match)=>edit(()=>{
     pending.restoreView=true;A.acceptPoseDraft(draft,next);
-    previousPreset=field.value=next.pose;
+    previousPreset=field.value=C.poseKey(next);
     if(match){ui.view=camera(next);if($('rig-adopt'))$('rig-adopt').checked=true}
     ui.gear=$('rig-gear').checked=true;view();
    })});

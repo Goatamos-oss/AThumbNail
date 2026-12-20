@@ -24,7 +24,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    const result=await bar.locator('button').evaluateAll(nn=>nn.map(n=>{
     const r=document.createRange();r.selectNodeContents(n);
     const b=n.getBoundingClientRect(),l=r.getBoundingClientRect();
-    return [n.innerText,n.clientWidth,n.scrollWidth,Math.ceil(l.width),l.x>=b.x-1&&l.right<=b.right+1&&l.y>=b.y-1&&l.bottom<=b.bottom+1&&n.scrollWidth<=n.clientWidth+1];
+    const short=!n.matches(':lang(zh)')||r.getClientRects().length===1;
+    return [n.innerText,n.clientWidth,n.scrollWidth,Math.ceil(l.width),short&&l.x>=b.x-1&&l.right<=b.right+1&&l.y>=b.y-1&&l.bottom<=b.bottom+1&&n.scrollWidth<=n.clientWidth+1];
    }));
    if(width===1440)await shot(p,'tabs-'+lang);
    assert.equal(result.length,6);assert(result.every(a=>a.at(-1)),JSON.stringify({width,result}));

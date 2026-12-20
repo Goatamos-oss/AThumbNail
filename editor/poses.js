@@ -136,6 +136,7 @@ C.setPoseBones=(actor,p)=>{
  actor.raScale=actor.laScale=100;
  delete actor.motionFrame;
  delete actor.clipFrame;
+ if(p.motion)return C.motion.applyPreset(actor,p.motion,false);
  if(p.clip)return C.clips.bake(actor,p);
  actor.pose=p.id;actor.angles={};
  actor.offsets=structuredClone(p.offsets||{});
@@ -149,7 +150,8 @@ C.changePose=(actor,id,angle=false,fromLibrary=false,clipSettings)=>{
 C.applyPreset=(actor,p,angle=false,clipSettings)=>{
  const id=p.id;
  actor.raScale=actor.laScale=100;
- if(p.clip)C.clips.bake(actor,p,clipSettings);
+ if(p.motion)C.motion.applyPreset(actor,clipSettings?.motionFrame||p.motion,clipSettings?.equip!==false);
+ else if(p.clip)C.clips.bake(actor,p,clipSettings);
  else C.setPoseBones(actor,p);
  if(angle&&!actor.keepView){
   const sign=actor.mirror?-1:1;

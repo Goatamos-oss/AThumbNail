@@ -548,7 +548,7 @@ html[data-motion=false] .desk-pop,html[data-motion=false] #template-demo figure{
 /* Six equal chips leave less than four Chinese glyphs on a compact inspector.
    Keep each category readable with larger UI fonts and translated labels. */
 #editor #properties .block .bar:has(> [data-action="fx-set"]){
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;height:auto;
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(5.1em,1.5fr) minmax(0,1fr);gap:3px;height:auto;
  & > button{min-width:0;width:100%;height:auto;white-space:normal;line-height:1.28;padding:6px 2px;overflow-wrap:anywhere}
 }
 html:lang(en) #editor #properties .block .bar:has(> [data-action="fx-set"]){grid-template-columns:repeat(2,minmax(0,1fr))}

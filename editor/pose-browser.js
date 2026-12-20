@@ -31,12 +31,14 @@ function browse(options={}){
  const bound=!!scene||army||!!C.placedStand(A.s.background,target);
  const current=options.view||A.poseSubjectView(initial);
  const sharedFilters=!scene&&!nested&&A.step==='actors'&&(army?A.armyTab:A.tab)==='pose';
- const favorites=new Set(read(savedKey)),recent=read(recentKey);
- let key=initial.pose,category=sharedFilters?A.category||'':'',filter='all',mode='result',matches=[],isClosed=false,wantedKit=false;
+ const favorites=new Set(read(savedKey)),recent=read(recentKey),personal=new Map(),M=C.motion;
+ const initialKey=C.poseKey(initial);
+ let key=initialKey,category=sharedFilters?A.category||'':'',filter='all',mode='result',matches=[],isClosed=false,wantedKit=false;
+ let motion=null,useItem=true,personalReady=false,reading=false;
  let ready=false,token=0,applied=null,preview=null,thumbFrame=0,refocus=0,align;
  let delivered=new WeakSet(),loading=null;
  const local=id=>id?.startsWith('local-');
- const lookup=id=>local(id)?K.local[Number(id.slice(6))]:C.poseChoices[id];
+ const lookup=id=>local(id)?K.local[Number(id.slice(6))]:personal.get(id)||C.poseChoices[id];
  wantedKit=!army&&initial.left==='none'&&initial.right==='none';
  const dialog=document.createElement('dialog');dialog.id='pose-browser';
  dialog.setAttribute('aria-labelledby','pb-title');
@@ -53,8 +55,8 @@ function browse(options={}){
     <div class="pb-filters">
      <div class="pb-head">
       <label class="search">${icon('search')}<input type="search" id="pb-search" aria-label="搜动作、作者、道具…" placeholder="搜动作、作者、道具…" autocomplete="off"></label>
-      <select id="pb-field" aria-label="动作来源">${A.option({'':'全部来源',...C.poseFields,classic:'经典动作',local:'本次导入'},sharedFilters?A.poseField:'')}</select>
-      <div class="pb-track">${strip({all:'全部',favorites:'收藏',recent:'最近'},'filter')}</div>
+      <select id="pb-field" aria-label="动作来源">${A.option({'':'全部来源',...C.poseFields,classic:'经典动作',local:'本次导入',personal:'我的动作'},sharedFilters?A.poseField:'')}</select>
+      <div class="pb-track">${strip({all:'全部',vanilla:'原版',personal:'我的动作',favorites:'收藏',recent:'最近'},'filter')}</div>
      </div>
      <div class="pb-kinds" role="group" aria-label="动作类别">${strip({'':'全部动作',...C.poseKinds},'kind')}</div>
      <div id="pb-notice" role="status" hidden></div>
@@ -75,6 +77,7 @@ function browse(options={}){
     </div>
     <div class="pb-details">
      <div id="pb-timeline" hidden></div>
+     <div id="pb-posture" class="pb-track" role="group" aria-label="姿态" hidden>${strip({stand:'站立',crouch:'蹲下',prone:'趴下'},'posture')}</div>
      <div id="pb-credit"><a id="pb-source" target="_blank" rel="noopener noreferrer" class="external"></a><small id="pb-point"></small></div>
      <label id="pb-keep-row" ${bound?'hidden':''}><input type="checkbox" id="pb-keep" ${initial.keepView?'checked':''}>保留当前机位</label>
      <p id="pb-fixed" ${bound?'':'hidden'}>${army?'保留队列朝向和装备':'保留 3D 镜头和人物站位'}</p>
@@ -90,17 +93,22 @@ function browse(options={}){
  if(sharedFilters)search.value=A.query||'';
  if(!Object.hasOwn(C.poseKinds,category))category=Object.keys(C.poseKinds).find(k=>C.poseKinds[k]===category)||'';
  const timeline=K.transport(el('timeline'),(state,live,fit)=>{
-  if(!ready||!pose()?.clip)return;
+  if(!ready||!(pose()?.clip||motion))return;
   applied=preview=make(pose(),checked(),wantedKit,state);
   if(fit)fitClip();
   surface.render(live);
  });
  const ui={view:{...current},joint:'ra',floor:true,guides:false,gear:true,zoom:1,pan:[0,0],
-  onPresent:a=>{if(ready&&a.clipFrame&&delivered.has(a.clipFrame))timeline.shown(a.clipFrame)},
+  onPresent:a=>{
+   if(!ready)return;
+   if(motion&&a.motionFrame&&delivered.has(a.motionFrame))timeline.shown(M.timing(a.motionFrame));
+   else if(a.clipFrame&&delivered.has(a.clipFrame))timeline.shown(a.clipFrame);
+  },
   lighting:C.lightFor((scene?.draft||A.s).light,initial)};
  const model=()=>{
   const a=fixed({...preview||initial},ui.view);
   if(a.clipFrame)delivered.add(a.clipFrame);
+  if(a.motionFrame)delivered.add(a.motionFrame);
   return a;
  };
  const failure=e=>{
@@ -120,11 +128,18 @@ function browse(options={}){
  const pose=()=>lookup(key);
  // Opting in changes just the suggested hands or wings. The skin,
  // armor, world coordinates and the other subjects are never replaced.
- function make(p,angle,equip,settings){
+ function make(p,angle,equip,settings,card=false){
   const next=structuredClone(initial);
   next.dying=false;
   next.keepView=!angle;
   if(angle)next.facing='fixed';
+  if(p.personal){
+   C.applyPose(next,p.personal,{camera:angle,grip:true});return next;
+  }
+  if(p.motion){
+   const source=card?p.motion:motion||p.motion;
+   settings={motionFrame:settings?M.fromTiming(source,settings):source,equip:!army&&(card||useItem)};
+  }
   C.applyPreset(next,p,angle,settings);
   if(equip&&kits(p))C.poseKit(next,p);
   return next;
@@ -158,11 +173,16 @@ function browse(options={}){
   el('save').title=yes?'取消收藏':'收藏动作';
   for(const b of list.querySelectorAll('button[aria-pressed=true]'))b.classList.toggle('pb-starred',yes);
  }
- const label=p=>[p.group,C.poseFields[p.field]||(p.field==='local'?K.formats[p.clip.type]:'经典动作')].map(t=>C.i18n.text(t)).join(' · ');
+ const label=p=>[p.group,C.poseFields[p.field]||(p.personal?'我的动作':p.field==='local'?K.formats[p.clip.type]:'经典动作')].map(t=>C.i18n.text(t)).join(' · ');
  async function choose(id,modeToUse='result',state=null){
   const seq=++token;
   timeline.set(null);clearTimeout(align);delivered=new WeakSet();
-  const p=lookup(id);key=id;
+  const p=lookup(id),resuming=!!(p?.motion&&id===initialKey&&M.valid(initial.motionFrame));
+  if(id!==key||!state){
+   motion=p?.motion?{...(resuming?initial.motionFrame:p.motion)}:null;
+   useItem=!resuming;
+  }
+  key=id;el('posture').hidden=!motion;
   ready=false;applied=preview=null;
   el('apply').disabled=el('save').disabled=true;
   el('error').hidden=true;
@@ -173,9 +193,16 @@ function browse(options={}){
   if(!p){el('name').textContent=el('label').textContent='';el('view').value='';return}
   list.querySelector('[data-pb-id="'+id+'"]')?.setAttribute('aria-pressed','true');
   el('name').textContent=p.name;el('label').textContent=label(p);
-  el('save').hidden=!!local(id);el('save').disabled=!!local(id);favorite();
+  el('save').hidden=el('save').disabled=!!(local(id)||p.personal);favorite();
   const kit=p.kit;
-  if(p.clip){
+  if(motion){
+   mark('posture',motion.posture);
+   const preferred=M.suggest(motion.action),actual=M.loadout(initial,motion)[motion.side];
+   el('kit-row').hidden=army||!preferred;
+   el('kit').checked=useItem;
+   el('gear').textContent=actual==='none'?C.i18n.text('空手'):C.resourceName(actual);
+   el('gear').title=el('gear').textContent;
+  }else if(p.clip){
    const link=el('source'),source=C.poseSource(p);
    if(source)link.href=source;else link.removeAttribute('href');
    link.textContent=p.creator+(source?' ↗':'');link.title=source?C.i18n.text('查看动作源文件'):p.creator;
@@ -189,9 +216,13 @@ function browse(options={}){
    }
   }
   try{
+   if(motion&&useItem&&!army)await C.prepareItems(Object.values(M.loadout(initial,motion)).filter(id=>id!=='none'));
    if(kits(p)&&wantedKit)await C.prepareItems([kit.left,kit.right].filter(Boolean).map(C.poseItem));
    if(seq!==token||isClosed)return;
-   if(p.clip){
+   if(motion){
+    state=state||M.timing(motion);
+    timeline.set(M.timeline(motion),state);
+   }else if(p.clip){
     const saved=initial.clipFrame;
     state=state||(saved?.id===p.id?{at:saved.at,step:saved.step,phase:saved.phase}:K.defaults(p));
     timeline.set(p,state);
@@ -220,7 +251,7 @@ function browse(options={}){
    waiting.delete(card);
    if(!card.isConnected)continue;
    const p=lookup(card.dataset.id);if(!p)continue;
-   const a=make(p,true,false);
+   const a=make(p,true,false,null,true);
    a.rotation=0;a.disperse=0;a.glint=false;a.rim=0;
    if(kits(p)&&wantedKit){
     const missing=[p.kit.left,p.kit.right].filter(Boolean).map(C.poseItem).filter(k=>!C.tex(k));
@@ -245,14 +276,31 @@ function browse(options={}){
   const status=el('notice');status.textContent=message;status.hidden=!message;
  }
  const importTip='选择 .miframes、.bbmodel、动作 JSON 或 ZIP / JAR。只读取玩家关键帧。';
+ async function loadPersonal(){
+  if(reading||personalReady)return;
+  reading=true;
+  try{
+   for(const row of await C.personalPoses()){
+    if(isClosed)return;
+    const data=C.readPose(row.data),source=C.poseChoices[C.poseKey(data)]||C.poseChoices[data.pose];
+    const id='personal-'+row.id,kind=source?.kind||'s';
+    personal.set(id,{id,name:data.name,kind,group:C.poseKinds[kind],field:'personal',personal:data,keywords:[source?.name||'',data.name]});
+   }
+   personalReady=true;
+   if(!isClosed&&field.value==='personal')results();
+  }catch(e){if(!isClosed&&field.value==='personal')notice(C.i18n.text(e.message))}
+  finally{reading=false}
+ }
  function results(){
   const localOnly=field.value==='local',includeLocal=filter==='all'&&(!field.value||localOnly);
-  const setItems=localOnly?K.local:includeLocal?[...C.poseCatalog,...K.local]:C.poseCatalog;
+  const own=field.value==='personal';
+  if(own&&!personalReady)loadPersonal();
+  const setItems=own?[...personal.values()]:localOnly?K.local:includeLocal?[...C.poseCatalog,...K.local]:C.poseCatalog;
   notice(localOnly?imported||C.i18n.text(importTip):'');
   let entries=C.findNamed(setItems.filter(p=>!field.value||p.field===field.value),search.value.trim());
   if(filter==='favorites')entries=entries.filter(p=>favorites.has(p.id));
   if(filter==='recent')entries=entries.filter(p=>recent.includes(p.id)).sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
-  mark('filter',filter);mark('kind',category);
+  mark('filter',filter==='all'&&['vanilla','personal'].includes(field.value)?field.value:filter);mark('kind',category);
   dialog.querySelector('.pb-kinds').hidden=localOnly&&!entries.some(p=>p.kind)&&!category;
   for(const b of dialog.querySelectorAll('[data-pb-kind]')){
    const kind=b.dataset.pbKind;
@@ -260,18 +308,19 @@ function browse(options={}){
    b.dataset.total=n;b.disabled=!n&&!!kind&&kind!==category;
   }
   matches=category?entries.filter(p=>p.kind===category):entries;
-  if(!search.value&&!category&&filter==='all'&&!field.value&&matches.some(p=>p.id===initial.pose)){
-   matches=[C.poseChoices[initial.pose],...matches.filter(p=>p.id!==initial.pose)];
+  if(!search.value&&!category&&filter==='all'&&!field.value&&matches.some(p=>p.id===initialKey)){
+   matches=[C.poseChoices[initialKey],...matches.filter(p=>p.id!==initialKey)];
   }
   painter.disconnect();waiting.clear();
   el('count').value=matches.length+' / '+setItems.length;
   list.innerHTML=matches.map(p=>`<button type="button" data-pb-id="${p.id}" title="${esc(p.name+' · '+(p.creator||p.group))}" aria-pressed="false" class="pb-card${favorites.has(p.id)?' pb-starred':''}">
    <canvas width="220" height="220" data-id="${p.id}"></canvas>
-   <span>${esc(p.name)}</span><small>${esc(p.clip?[C.i18n.text(p.group),
+   <span>${esc(p.name)}</span><small>${esc(p.motion?C.i18n.text('原版')+' · '+C.i18n.text(p.group):p.clip?[C.i18n.text(p.group),
     p.clip.length?p.clip.length.toFixed(2)+' s':C.i18n.text('静态姿势')].join(' · '):p.group)}</small></button>`).join('');
   for(const card of list.querySelectorAll('canvas'))painter.observe(card);
   const set=matches.some(p=>p.id===key)?key:matches[0]?.id;
-  scroller.scrollTop=0;el('empty').hidden=!!set;
+  scroller.scrollTop=0;el('empty').hidden=!!set||own&&!personalReady&&reading;
+  el('empty').querySelector('p').textContent=C.i18n.text(own&&!personal.size?'在动作编排中保存的姿势会显示在这里。':'没有找到动作，试试其他关键词。');
   choose(set);
   const active=list.querySelector('[aria-pressed=true]');
   if(active)scroller.scrollTop=Math.max(0,active.getBoundingClientRect().top-scroller.getBoundingClientRect().top-14);
@@ -304,16 +353,17 @@ function browse(options={}){
  function commit(next=applied,fromMotion=false){
   if(!ready&&!fromMotion||!next||isClosed)return;
   const match=checked();
-  if(!fromMotion&&pose()?.clip)next=make(pose(),match,wantedKit,timeline.snapshot());
+  if(!fromMotion&&(pose()?.clip||motion))next=make(pose(),match,wantedKit,timeline.snapshot());
   if(!nested&&(scene!==A.space||scene?.loading||target!==(army?A.s.army:A.currentPlayer()))){close();return}
   if(nested)options.commit(next,match);
   else if(army)A.change(()=>{
-   if(pose().clip)C.applyPose(target,C.capturePose(next,'动作'),{army:true});
+   if(pose().clip||motion||pose().personal)C.applyPose(target,C.capturePose(next,'动作'),{army:true});
    else C.setPoseBones(target,pose());
    target.show=true;
   });
   else A.editPlayer(target,a=>{
    A.acceptPoseDraft(a,next);
+   if(pose()?.personal&&!fromMotion)a.mirror=next.mirror;
    if(!bound)a.keepView=!match;
    if(match)Object.assign(a,A.poseSubjectView(next,null),{facing:'fixed'});
    if(!scene)a.visible=true;
@@ -326,8 +376,9 @@ function browse(options={}){
   import:()=>el('files').click(),
   motion:()=>{
    if(army)return;
+   const actor=motion&&ready?make(pose(),false,false,timeline.snapshot()):initial;
    timeline.close();
-   A.openMotion({actor:initial,view:{...current},commit:next=>commit(next,true)});
+   A.openMotion({actor,view:{...current},commit:next=>commit(next,true)});
   },
   save:()=>{
    if(favorites.has(key))favorites.delete(key);else favorites.add(key);
@@ -344,7 +395,17 @@ function browse(options={}){
    if(d.pbId!==key)choose(d.pbId);
    if(e.detail>0)canvas.focus({preventScroll:true});
   }
-  if(d.pbFilter){filter=d.pbFilter;results()}
+  if(d.pbPosture&&motion){
+   motion.posture=d.pbPosture;
+   choose(key,mode||'result',timeline.snapshot());
+  }
+  if(d.pbFilter){
+   const source=['vanilla','personal'].includes(d.pbFilter);
+   if(source||d.pbFilter==='all'||field.value==='personal')field.value=source?d.pbFilter:'';
+   if(source)category='';
+   filter=source?'all':d.pbFilter;
+   results();
+  }
   if(d.pbKind!==undefined){category=d.pbKind;results()}
   if(d.pbCam)orbit(d.pbCam);
  };
@@ -353,7 +414,7 @@ function browse(options={}){
   if(e.isComposing)return;
   if(e.key==='Escape'){e.preventDefault();close();return}
   if(e.ctrlKey||e.metaKey){if(['z','s','y'].includes(e.key.toLowerCase())&&e.target!==search)e.preventDefault();return}
-  if(ready&&pose()?.clip&&!e.target.closest('input,select,button,a')){
+  if(ready&&(pose()?.clip||motion)&&!e.target.closest('input,select,button,a')){
    if(e.code==='Space'){e.preventDefault();if(!e.repeat)timeline.toggle();return}
    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();timeline.advance(e.key==='ArrowLeft'?-1:1,e.shiftKey);return}
   }
@@ -367,8 +428,9 @@ function browse(options={}){
   if(p){choose(p.id);list.querySelector('[data-pb-id="'+p.id+'"]').focus()}
  };
  search.oninput=()=>{cancelAnimationFrame(refocus);refocus=requestAnimationFrame(results)};
- field.onchange=results;
+ field.onchange=()=>{filter='all';results()};
  el('kit').onchange=e=>{
+  if(motion){useItem=e.target.checked;choose(key,mode||'result',timeline.snapshot());return}
   wantedKit=e.target.checked;
   for(const card of list.querySelectorAll('canvas'))if(kits(lookup(card.dataset.id))){
    delete card.dataset.done;painter.unobserve(card);painter.observe(card);
