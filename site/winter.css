@@ -210,6 +210,18 @@
 .winter-films:after{content:"";position:absolute;inset:100% 0 auto;height:185px;pointer-events:none;background:linear-gradient(#eaf3ed,var(--paper))}
 .featured{position:relative;padding-top:20px}
 #front-picks{display:flex;flex-direction:column;gap:23px;min-width:0}
+.official-library{padding-top:clamp(26px,3vw,40px);border-top:1px solid #1a554227}
+#front-examples{gap:24px clamp(14px,1.8vw,25px)}
+#front-examples .work-title{margin:11px 0 0}
+#front-examples .feature-tag{background:#082421c9;font-weight:550;color:#f6fff9}
+@media(max-width:640px){
+ #front-examples{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+ #front-examples .work-title{margin-top:7px}
+ #front-examples .work-title a{font-size:15px}
+ #front-examples .work-title small{display:none}
+ #front-examples .work-image{border-radius:9px}
+ #front-examples .feature-tag{top:6px;left:6px;padding:3px 6px;font-size:11px}
+}
 .work-lane{
  --cols:3;--gap:clamp(16px,1.7vw,26px);
  display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--cols) - 1)*var(--gap))/var(--cols));gap:var(--gap);

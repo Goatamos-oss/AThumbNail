@@ -19,7 +19,8 @@ const controls=require('node:fs').readFileSync(path.join(site,'index.html'),'utf
    if(pathname==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh-CN">
     <link rel="stylesheet" href="system.css"><link rel="stylesheet" href="winter.css">
     <div class="wrap"><a id="community-account"><span></span></a>
-     <div id="front-picks" class="work-grid"></div>${controls}</div>
+     <section id="featured"><div id="front-picks" class="work-grid"></div>${controls}</section>
+     <div id="front-examples" class="work-grid"></div></div>
     <script src="community/shelf.js"></script>`});
    if(pathname==='/api/community/posts'){
     sizes.push([searchParams.get('feed'),searchParams.get('size')]);
@@ -38,6 +39,10 @@ const controls=require('node:fs').readFileSync(path.join(site,'index.html'),'utf
   assert.deepEqual(sizes,[['featured','9']]);
   assert.equal(await cards.last().locator('.work-image').getAttribute('href'),'community/#post/test8');
   assert.equal(await cards.last().locator('.by-author').getAttribute('href'),'community/#creator/author8');
+  const projects=page.locator('#front-examples article');
+  assert.equal(await projects.count(),6);
+  assert.equal(await projects.first().locator('.work-image').getAttribute('href'),'community/#post/ice-rush');
+  assert.equal(await projects.last().locator('.work-image').getAttribute('href'),'community/#post/stormlight');
   for(const [width,cols] of [[1440,3],[992,3],[820,2],[668,2],[390,1],[320,1]]){
    await page.setViewportSize({width,height:900});
    assert.deepEqual(await grid.evaluate(g=>[Array.from(g.children,r=>[r.childElementCount,
@@ -69,15 +74,18 @@ const controls=require('node:fs').readFileSync(path.join(site,'index.html'),'utf
   assert.equal(await page.locator(':focus').getAttribute('href'),'community/#post/test2');
   size=4;
   await sync();
-  await grid.locator('a[href$="post/pulse"]').first().waitFor();
-  assert.equal(await cards.count(),9);
+  await page.waitForFunction(()=>document.querySelectorAll('#front-picks article').length===4);
+  assert.equal(await projects.count(),6);
+  assert.equal(await grid.locator('a[href$="post/pulse"]').count(),0);
   await page.evaluate(()=>{document.documentElement.lang='en';document.dispatchEvent(new Event('ath-language'))});
-  assert.equal(await cards.last().locator('.work-title a').innerText(),'Pulse');
-  assert.equal(await cards.last().locator('small').first().innerText(),'Project included');
+  assert.equal(await projects.nth(4).locator('.work-title a').innerText(),'Pulse');
+  assert.equal(await projects.last().locator('small').first().innerText(),'Project included');
   size=0;
   await sync();
-  await page.waitForFunction(()=>document.querySelectorAll('#front-picks article').length===6);
-  assert.equal(await cards.locator('.feature-tag').first().innerText(),'Sample project');
+  await page.waitForFunction(()=>document.querySelector('#featured').hidden);
+  assert.equal(await cards.count(),0);
+  assert.equal(await projects.count(),6);
+  assert.ok(await projects.last().isVisible());
   assert.deepEqual(errors,[]);
   console.log('Two featured rows, nine cards, mouse drag, playback, keyboard, preserved focus and sample labels in both languages at six widths');
  }finally{await browser.close()}

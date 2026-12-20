@@ -105,8 +105,16 @@ async function run(){
   }
   await setup.context().close();
   const anonymous=await visit(-1,'featured');
+  await anonymous.locator('.empty a[href="#examples"]').waitFor();
+  await anonymous.click('#routes a[href="#examples"]');
   await anonymous.locator('.samples').waitFor();
-  assert.equal(await anonymous.locator('article').count(),6);await shot(anonymous,'club-featured');
+  assert.equal(await anonymous.locator('article').count(),6);await shot(anonymous,'club-examples');
+  await anonymous.fill('.search-form [type="search"]','光球');
+  await anonymous.click('.small-search');
+  await anonymous.waitForFunction(()=>document.querySelectorAll('article').length===1);
+  await anonymous.click('a[href="#post/pulse"]');
+  await anonymous.locator('.post-info').waitFor();
+  await anonymous.locator('main a[href="#examples"]').first().waitFor();
   await route(anonymous,'workshop','.samples');
   assert.equal(await anonymous.locator('article').count(),6);await shot(anonymous,'club-workshop');
   await click(anonymous,'模型');await anonymous.waitForFunction(()=>document.querySelectorAll('article').length===1);
@@ -345,7 +353,7 @@ async function run(){
    await route(anonymous,'post/sample-pose','.post-info');
    await shot(anonymous,'club-detail-'+width);
    await anonymous.click('#lang');
-   await route(anonymous,'featured','.samples');
+   await route(anonymous,'examples','.samples');
    await shot(anonymous,'club-gallery-'+width);
   }
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);

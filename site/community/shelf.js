@@ -113,12 +113,12 @@
  }
  window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api});
  if(!front)return;
- const frontCount=9;
+ const frontCount=9,official=document.getElementById('front-examples');
  const controls=document.getElementById('shelf-controls'),play=document.getElementById('shelf-play');
  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
  let paused=motion.matches,hover=false,onScreen=false,timer=0,drag,ignoreClick=0;
  const lanes=()=>Array.from(front.children);
- const overflow=row=>row.scrollWidth-row.clientWidth>1;
+ const overflow=row=>row.children.length>1&&row.scrollWidth-row.clientWidth>1;
  function schedule(){
   clearTimeout(timer);
   if(onScreen&&!hover&&!paused&&!drag&&!document.hidden&&!front.contains(document.activeElement)&&lanes().some(overflow)){
@@ -214,17 +214,32 @@
  else window.addEventListener('resize',plan);
  motion.addEventListener?.('change',()=>{paused=motion.matches;plan()});
  document.addEventListener('visibilitychange',plan);
- let picks=[],member=null,lastRender='',syncId=0;
+ let picks=[],member=null,lastRender='',sampleLang='',syncId=0;
  function show(){
+  if(official&&sampleLang!==document.documentElement.lang){
+   sampleLang=document.documentElement.lang;
+   const active=official.contains(document.activeElement)?document.activeElement.getAttribute('href'):null;
+   const cards=examples().map(p=>{
+    const card=tile(p);
+    // The section already names the author. Show what can be edited here.
+    card.querySelector('.feature-tag').textContent=p.tags.join(' · ');
+    card.querySelector('.work-caption').remove();
+    return card;
+   });
+   official.replaceChildren(...cards);
+   if(active)Array.from(official.querySelectorAll('a')).find(a=>a.getAttribute('href')===active)?.focus({preventScroll:true});
+  }
   // Keep focused cards and their decoded images when session data refreshes.
   const key=JSON.stringify([document.documentElement.lang,picks]);
   if(key!==lastRender){
-   const cards=picks.concat(examples()).slice(0,frontCount),mid=Math.ceil(cards.length/2);
+   const cards=picks.slice(0,frontCount),mid=cards.length<=3?cards.length:Math.ceil(cards.length/2);
    const offsets=lanes().map(row=>row.scrollLeft);
    const focus=front.contains(document.activeElement)?document.activeElement:null;
    const href=focus?.getAttribute('href'),cls=focus?.className;
    stop({});
-   front.replaceChildren(makeLane(cards.slice(0,mid),1),makeLane(cards.slice(mid),2));
+   const section=front.closest('#featured');
+   if(section)section.hidden=!cards.length;
+   front.replaceChildren(...[cards.slice(0,mid),cards.slice(mid)].filter(lane=>lane.length).map((lane,i)=>makeLane(lane,i+1)));
    lanes().forEach((row,i)=>row.scrollLeft=offsets[i]||0);
    if(href)Array.from(front.querySelectorAll('a')).find(a=>a.className===cls&&a.getAttribute('href')===href)?.focus({preventScroll:true});
    lastRender=key;

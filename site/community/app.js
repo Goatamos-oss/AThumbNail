@@ -12,7 +12,7 @@
  let session={configured:false,user:null},online=false,run=0,toastTimer,formChanged=false;
  const names=()=>({
   featured:t('精选作品','Featured'),latest:t('最新发布','Latest'),popular:t('热门作品','Popular'),
-  workshop:t('创意工坊','Workshop'),projects:t('共享工程','Projects'),
+  workshop:t('创意工坊','Workshop'),projects:t('共享工程','Projects'),examples:t('官方示例','Samples'),
   mine:t('我的稿件','My posts'),saved:t('我的收藏','Saved'),following:t('我的关注','Following'),
   review:t('待审核','Review queue'),reports:t('举报管理','Reports'),creator:t('创作者','Creator'),
   picks:t('精选管理','Featured'),published:t('已发布','Published')
@@ -113,7 +113,7 @@
  }
  function navigation(){
   const part=location.hash.slice(1).split(/[?/]/)[0]||'featured';
-  $('routes').replaceChildren(...['featured','workshop','projects'].map(k=>{
+  $('routes').replaceChildren(...['featured','workshop','projects','examples'].map(k=>{
    const a=link(names()[k],'#'+k);if(part===k||(k==='featured'&&['latest','popular','post'].includes(part)))a.setAttribute('aria-current','page');return a;
   }));
   $('routes').setAttribute('aria-label',t('社区','Community'));
@@ -186,10 +186,10 @@
 
  const builtins=()=>examples().concat(window.athShelf.starterKit());
  function filterExamples(feed,query){
-  if(!['featured','latest','workshop','projects','creator'].includes(feed))return [];
+  if(!['examples','workshop','creator'].includes(feed))return [];
   const match=(query.q||'').toLowerCase().split(/\s+/).filter(Boolean);
   return builtins().filter(x=>(feed!=='workshop'||x.kind!=='cover')&&
-   (!['featured','projects'].includes(feed)||x.project)&&(!query.kind||query.kind===x.kind)&&
+   (feed!=='examples'||x.project)&&(!query.kind||query.kind===x.kind)&&
    match.every(term=>(x.title+' '+x.caption+' '+x.keywords+' '+kindName(x.kind)+' '+x.author.name).toLowerCase().includes(term)));
  }
  function tabbar(entries,active,cls='tabs'){
@@ -230,11 +230,13 @@
    if(mine)container.append(personalNav(feed));
    const top=row(mine?'compact-heading':'collection-heading',heading(moderating?t('管理中心','Moderation'):title));
    if(moderating)top.append(opBadge());
-   if(!mine)top.append(themes?editor(t('设计主题','Design a theme'),'appearance'):feed==='workshop'?editor(t('在编辑器中制作','Create in editor')):tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
+   if(!mine)top.append(themes?editor(t('设计主题','Design a theme'),'appearance'):
+    feed==='workshop'||feed==='examples'?editor(t('在编辑器中制作','Create in editor')):
+    tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
    container.append(top);
   }
   const search=el('form','search-form'),choices=row('search-row');
-  const q=input('q',64,query.q||'');q.type='search';q.placeholder=t('搜作品、标签或作者','Search titles, tags or creators');
+  const q=input('q',64,query.q||'');q.type='search';q.placeholder=feed==='examples'?t('搜示例或效果','Search samples or effects'):t('搜作品、标签或作者','Search titles, tags or creators');
   q.setAttribute('aria-label',q.placeholder);q.autocomplete='off';
   const searchLabel=group('label','finder',icon('search'),q);
   const submit=el('button','small-search',t('搜索','Search'));submit.type='submit';
@@ -246,7 +248,7 @@
   const state=select('state',{'':t('全部状态','All statuses'),...stages()},query.state||'');
   filter.setAttribute('aria-label',t('按分类筛选','Category'));state.setAttribute('aria-label',t('按状态筛选','Status'));
   if(feed==='mine')more.append(state);
-  if(feed!=='projects'&&feed!=='workshop')more.append(filter);
+  if(!['projects','workshop','examples'].includes(feed))more.append(filter);
   const apply=()=>{
    const params=new URLSearchParams();
    if(q.value.trim())params.set('q',q.value.trim());
@@ -276,9 +278,9 @@
   if(query.q)container.append(tagLink(t('清除搜索','Clear search'),'#'+path+(themes?'?kind=ui':''),'text-link clear-filter','close'));
   container.append(loading);
   if(creator)screen.append(container);else screen.replaceChildren(container);
-  const local=creator?.id==='studio';
+  const local=creator?.id==='studio'||feed==='examples';
   let result={items:[],total:0},offline=false;
-  const seed=!themes&&page===1&&(!creator||local)?filterExamples(feed,query):[];
+  const seed=!themes&&(local||page===1)&&(!creator||local)?filterExamples(feed,query):[];
   if(!local){
    const opts={feed:creator||feed==='published'?'latest':feed==='picks'?'featured':feed,page,size};
    if(creator)opts.creator=creator.id;
@@ -309,7 +311,7 @@
   }
   const filled=seed.length&&result.items.length>0;
   if(result.items.length)container.append(row('work-grid',...result.items.map(tile)));
-  if(filled)container.append(el('h2','subheading',t('官方示例','Sample projects')));
+  if(filled)container.append(el('h2','subheading',t('官方素材','Starter assets')));
   if(seed.length)container.append(row('work-grid samples',...seed.map(tile)));
   const presets=themes&&page===1?looks.matches(query.q):[];
   if(presets.length){
@@ -326,7 +328,8 @@
    const cta=empty?tagLink(t('清除筛选','Clear filters'),'#'+path):
     feed==='mine'||(creator&&creator.id===session.user?.id)?tagLink(t('投稿','Submit'),'#submit','btn','plus'):
     feed==='picks'?tagLink(t('从已发布作品中挑选','Choose from published work'),'#published'):
-    creator||moderating?null:tagLink(t('浏览工坊','Visit workshop'),'#workshop');
+    creator||moderating?null:explore||feed==='projects'?tagLink(t('浏览官方示例','Browse sample projects'),'#examples'):
+    tagLink(t('浏览工坊','Visit workshop'),'#workshop');
    container.append(row('empty',el('h2','',empty?t('没有匹配的作品','No results'):feed==='reports'?t('暂无待处理举报','No open reports'):feed==='review'?t('暂无待审稿件','No posts awaiting review'):t('这里还没有作品','No posts yet')),cta));
   }
   if(!local)container.append(pagination(path,query,page,result.total,size));
@@ -531,7 +534,7 @@
   const lead=el('img');lead.src=image(p);lead.alt=p.title;
   const {theme,text}=looks.extract(p);
   const published=p.state==='published',view=theme?'workshop':p.project?'projects':p.kind==='cover'?'latest':'workshop';
-  const entry=published?(p.example&&view!=='workshop'?'featured':view):p.author.id===session.user?.id?'mine':'review';
+  const entry=published?(p.example&&view!=='workshop'?'examples':view):p.author.id===session.user?.id?'mine':'review';
   const info=row('post-info',row('kicker',
    el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):theme?t('界面主题','UI theme'):kindName(p.kind)):stages()[p.state]),
    p.example?null:el('time','subtle',when(p.published||p.updated))),heading(p.title),author(p.author));
