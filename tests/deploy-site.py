@@ -40,6 +40,10 @@ assert payload['deploy-amos.py'] == src.read_bytes()
 for tool in ('install-users.py', 'site-users.py'):
     assert payload[tool] == (src.parent / tool).read_bytes()
 assert payload['athumbnail/release.json'] == manifest
+for rel in ('editor/worker.js', 'art/video-intro.webp', 'art/video-winter.webp'):
+    assert payload['athumbnail/' + rel] == (dist / 'amosgame/athumbnail' / rel).read_bytes()
+for name in ('video-intro.webp', 'video-winter.webp'):
+    assert b'src="art/' + name.encode() + b'"' in payload['athumbnail/index.html']
 
 with Patcher() as fake:
     fake.fs.os = OSType.LINUX

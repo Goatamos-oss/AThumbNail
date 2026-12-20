@@ -142,7 +142,7 @@ def web_assets(payload, version):
     prefix = payload / 'editor'
     info = json.loads((prefix / 'files.json').read_bytes())
     files = info['files']
-    required = {'app.css', 'app.js', 'artwork.js', 'theme-spec.js', 'icon.svg', 'index.html', 'LICENSES.txt',
+    required = {'app.css', 'app.js', 'artwork.js', 'theme-spec.js', 'worker.js', 'icon.svg', 'index.html', 'LICENSES.txt',
                 'assets/ember-ridge.webp', 'assets/void-crossing.webp'}
     require(info['version'] == version and required <= files.keys() and 78 <= len(files) <= 500,
             'Wrong or incomplete editor')
@@ -271,6 +271,7 @@ def publish(opts):
         for source in payload.rglob('*'):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
+        assets.update(('art/video-intro.webp', 'art/video-winter.webp'))
         assets.update(('system.css', 'community/index.html', 'community/app.js', 'community/styles.css',
                        'community/shelf.js', 'community/themes.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',
                        'fonts/fraunces.txt', 'art/solstice.webp', 'art/solstice-cover.webp',
@@ -344,7 +345,8 @@ def publish(opts):
                          'editor/app.js','editor/app.css','editor/files.json','editor/photos/cabin.webp',
                          'art/aim-guide.webp','art/end-flight.webp','art/ice-rush.webp','guide/end-build.png',
                          'app.js','styles.css','art/wordmark.svg','guide/headwear.png','art/head-horn.webp','art/head-crown.webp','art/head-pumpkin.webp',
-                         'guide/inventory.png','guide/hands.png',
+                         'guide/inventory.png','guide/hands.png','editor/worker.js',
+                         'art/video-intro.webp','art/video-winter.webp',
                          'art/hands-right.webp','art/hands-left.webp','art/hands-slots.webp',
                          'duels/F056.webp','gallery/F056.webp','duels/DO017-new.webp',
                          'realms/void-crossing-end.webp','realms/ember-ridge-nether.webp'):

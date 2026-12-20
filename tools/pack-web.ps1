@@ -27,6 +27,7 @@ foreach ($id in @('F056','SH006','SH030','T016','T005','T028','T031','P001','T03
 $parts += 'duels/DO005-new.webp', 'duels/DO017-new.webp'
 $parts += 'art/aim-guide.webp','art/ice-rush.webp','art/end-flight.webp',
     'guide/aim-compare.png','guide/end-build.png','guide/ice-rush.png','editor/files.json'
+$parts += 'art/video-intro.webp','art/video-winter.webp'
 $parts += 'system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js','community/themes.js',
     'fonts/outfit.woff2','fonts/outfit.txt','fonts/fraunces.woff2','fonts/fraunces.txt',
     'art/solstice.webp','art/solstice-cover.webp','projects/solstice.athumb','projects/end-flight.athumb','projects/ice-rush.athumb'
