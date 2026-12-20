@@ -29,6 +29,13 @@ require('./editor-page.cjs')(async({p,open,click,origin,assert,shot})=>{
  assert.equal(await ref(),'F001');
  assert.equal(await p.evaluate(()=>A.previous.project.ref),'P001');
  assert.equal(await p.evaluate(()=>location.hash),'');
+ await p.waitForSelector('#release-notice');
+ assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:zh-CN','project:done:'+a]);
+ await p.click('#modal-actions [data-action=close]');
+ await p.waitForFunction(()=>sent.includes('desktop:ready'));
+ assert.equal(await p.isVisible('#project-home'),false);
+ assert.equal(await p.evaluate(async()=>(await A.projects.list()).length),2);
+ assert.equal(await p.evaluate(async()=>(await C.draft()).project.ref),'P001');
  assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:zh-CN','project:done:'+a,'desktop:ready']);
  await click('project');await click('desktop');
  assert.match(await p.innerText('#desktop-state'),/注册/);

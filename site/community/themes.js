@@ -5,7 +5,7 @@
 const S=window.ATHTheme;
 const {el,tr:t}=window.athShelf;
 const fontNames={system:'System',yahei:'YaHei',sans:'Source Han',rounded:'Rounded',song:'Song',mono:'Mono'};
-const fontName=theme=>fontNames[theme.font]||fontNames.system;
+const fontName=theme=>theme.font==='pixel'?t('Minecraft 像素','Minecraft Pixel'):fontNames[theme.font]||fontNames.system;
 function matches(query){
  const words=(query||'').toLowerCase().trim().split(/\s+/);
  return ['studio','ore-plus','paper','pop','frost','end','christmas','ore','classic'].filter(id=>{

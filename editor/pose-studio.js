@@ -66,6 +66,14 @@ function studio(){
       <input type="range" min="0" max="${C.flexLimit}" step="1" id="rig-flex-range" aria-labelledby="rig-flex-name">
       <input type="number" min="0" max="${C.flexLimit}" step="0.1" id="rig-flex-number"></div>
     </div>
+    <div id="rig-foreshorten" hidden>
+     <div class="rig-flex">
+      <label for="rig-size-number"><b>↗</b><span>手臂与手持</span></label>
+      <input type="range" min="60" max="190" step="1" id="rig-size-range" aria-label="手臂与手持 (%)">
+      <input type="number" min="60" max="190" step="1" id="rig-size-number" aria-label="手臂与手持 (%)">
+     </div>
+     <div class="atelier-actions">${tool('arm-push','推向镜头','camera')}${tool('arm-home','肩部归位','undo')}</div>
+    </div>
     <div class="atelier-actions">${tool('reset-joint','还原关节')}${tool('straight','角度归零')}</div>
    </div>
    <div class="atelier-section">
@@ -115,6 +123,13 @@ function studio(){
   $('rig-mode-hint').textContent=off?'拖动肢体可脱离关节。拖彩色箭头沿单轴移动，空心圆标记原位。':'拖动白点摆姿势，拖彩环微调角度。';
   const lim=off?C.moveLimit:180;
   const bend=C.flexJoints[ui.joint];
+  const arm=!army&&['ra','la'].includes(ui.joint);
+  $('rig-foreshorten').hidden=!arm;
+  if(arm){
+   const size=draft[ui.joint+'Scale']??100;
+   for(const el of [$('rig-size-range'),$('rig-size-number')])if(el!==except)el.value=size;
+   $('rig-size-range').style.setProperty('--pct',(size-60)*100/130+'%');
+  }
   $('rig-flex').hidden=off||!bend;
   if(!off&&bend){
    $('rig-mode-hint').textContent='拖白点摆姿势，左右拖橙点弯曲关节。';
@@ -264,6 +279,13 @@ function studio(){
    ui.zoom=1;ui.pan=[0,0];surface.render();view();return;
   }
   edit(()=>{
+   if(key==='arm-push'){
+    if(!C.pushArm(draft,ui.joint,ui.view))$('rig-result').textContent='已到手臂位移上限';
+    else $('rig-result').textContent='已按当前视角前伸。转动镜头可检查肩部衔接。';
+   }
+   if(key==='arm-home'){
+    C.setJointOffset(draft,ui.joint,[0,0,0]);draft[ui.joint+'Scale']=100;
+   }
    if(key==='reset-joint'){
     if(ui.move)C.setJointOffset(draft,ui.joint,[0,0,0]);
     else{
@@ -272,7 +294,7 @@ function studio(){
     }
    }
    if(key==='straight'){
-    if(ui.move)draft.offsets={};
+    if(ui.move){draft.offsets={};draft.raScale=draft.laScale=100}
     else{draft.angles[ui.joint]=[0,0,0];C.setFlex(draft,ui.joint,0)}
    }
    if(key==='swap'&&!army){
@@ -306,6 +328,13 @@ function studio(){
   });
   const end=()=>{if(pending){finish();surface.render()}sync()};
   el.addEventListener('change',end);el.addEventListener('blur',end);
+ }
+ for(const el of [$('rig-size-number'),$('rig-size-range')]){
+  el.oninput=()=>{
+   if(!['ra','la'].includes(ui.joint)||el.value===''||!Number.isFinite(+el.value))return;
+   begin();draft[ui.joint+'Scale']=C.clamp(+el.value,60,190);sync(el);surface.render(true);
+  };
+  el.onchange=el.onblur=()=>{if(pending){finish();surface.render()}sync()};
  }
  for(const el of [$('rig-flex-number'),$('rig-flex-range')]){
   el.oninput=()=>{

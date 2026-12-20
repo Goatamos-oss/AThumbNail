@@ -1,0 +1,243 @@
+'use strict';
+// Each version is listed once. Use a public release date (Asia/Shanghai)
+// or name the release that included a local build. Newest is selected
+// from the signed-off build number in release.json, never from this order.
+((records)=>{
+ if(typeof module==='object'&&module.exports)module.exports=records;
+ else window.CoverStudio.releases=records;
+})({
+ '0.6.16':{
+  date:'2026-12-20',title:['项目库、镜头透视与光影','Projects, perspective and lighting'],
+  items:[
+   ['点白色加号新建封面，按缩略图找回工程。桌面版可选默认保存位置。横幅能换本地图片，也能调节飘雪。','Start with the white plus tile or reopen a thumbnail. Choose a save folder on Windows, change the banner and adjust the snowfall.','grass','项目库','Project library'],
+   ['在动作编排里选中手臂，点「推向镜头」。把武器拉到前景，单独调整这只手臂的大小。','Select an arm in Pose Studio and choose Push closer. Bring the weapon forward and adjust the size of that arm independently.','diamond','夸张透视','Forced perspective'],
+   ['给剑尖加一道反光，或把雾分到人物前后，给脸和武器留出清晰区域。','Add a glint to a sword tip or split mist in front of and behind your subject. Keep faces and weapons clear.','sun','刃口反光与层叠迷雾','Blade glint and layered mist']
+  ],
+  details:[
+   ['默认横幅沿用官网圣诞夜景。点横幅右上角的调色板可换图、调整上下取景或关闭飘雪。外观只存在本机，不会写进封面。','The banner starts with the Christmas scene from our website. Use the palette to replace it, adjust the crop or turn off snow. These preferences stay on your device and out of exports.'],
+   ['「光影效果 → 氛围」里有 2D 天气和迷雾。掌心光球归入「元素 → 魔法与光效」，聚光和反光归入「一键打光」。','Open Atmosphere for 2D weather and mist, Elements for the glowing orb, and lighting presets for spotlights and glints.'],
+   ['在「外观 → 界面字体」里选择 Minecraft 像素。菜单和按钮换成像素字，封面文字保持原样。','Choose Minecraft Pixel in Appearance → Interface font. Your cover text keeps its own font.'],
+   ['Windows 版每次更新后首次打开时显示公告。点「更多 → 更新公告」可离线回看历史版本。','See the changes once after each Windows update. Use More → What’s new to browse previous versions offline.'],
+   ['界面字体可以跟随主题 JSON 和工坊主题一起分享，无需另传字体文件。','The pixel font preference travels with theme JSON and Workshop themes. No separate font file is needed.'],
+   ['第一次使用时先选语言，再读公告。关闭后会继续打开工程、恢复草稿或显示新建界面。','Choose your language before reading the notes on first launch. Dismiss them to continue to your project, draft or start screen.'],
+   ['网页版不会自动弹出公告。新旧界面都可以按 Ctrl+K 搜索「更新公告」。','The web editor opens without a pop-up. In any layout, press Ctrl+K and search for “What’s new”.']
+  ]
+ },
+ '0.6.15':{
+  date:'2026-12-20',title:['新工作区、天气与人物打光','New workspace, weather and lighting'],
+  items:[
+   ['选择界面风格、配色和字体。调大画布的同时，右下角可以检查缩略图。','Choose a style, palette and font. Check the thumbnail while working on the full canvas.','diamond','界面主题','Interface themes'],
+   ['从轻雪到雷暴，选好风向和远近层次，播放后停在喜欢的一帧。','Pick a breeze or a blizzard, set the depth and wind, then freeze the frame you like.','grass','2D 天气','2D weather'],
+   ['让光球照亮手掌，再沿盔甲和武器刷出亮边。','Light a player’s hands with an orb, then paint highlights on armor and weapons.','sun','掌心光球与局部补光','Orbs and light brush']
+  ],
+  details:[
+   ['网页版和桌面版新增 Studio、Ore+、Paper、Pop、Frost 和 End。右上角「更多 → 外观」可以切回 Classic 或 Ore。','The web editor and desktop app now include Studio, Ore+, Paper, Pop, Frost and End. Use More → Appearance to switch back to Classic or Ore.'],
+   ['17 组配色包含圣诞松林。能导入本机字体、交换主题 JSON，也能在创意工坊分享主题。','Choose from 17 palettes including Christmas, import a local font and share a theme via JSON or Workshop.'],
+   ['模板悬停预览，分类和收藏放在搜索框下方。右侧可以切换 160 × 90 小图和明暗两种首页卡片。','Hover to preview a template. Filter below search. Check a 160 × 90 thumbnail or preview a light or dark video card on the right.'],
+   ['3D 取景时按 ? 查看操作，聚焦画面后按 Tab 进入或退出沉浸构图。','In 3D, press ? for shortcuts. With the view focused, press Tab to hide or restore panels.'],
+   ['发作品可以直接选择、拖入或粘贴本地图片。分享工程和素材另有入口。','Select, drop or paste a local image to post artwork. Projects and assets have a separate sharing flow.'],
+   ['9 种天气各有 120 帧。可避开人物面部，前景和远景能分别导出透明 PNG。','Each of the nine presets has 120 frames. Keep faces clear and export near and far layers as separate transparent PNGs.'],
+   ['雷暴会避开主体寻找落点。拖动预览可以指定闪电位置。','Storms suggest a clear spot for lightning. Drag on the preview to move it.'],
+   ['光球的亮芯、光晕、电弧、光芒和反光范围可独立调节。','Adjust the core, halo, arcs, rays and reach of each orb.'],
+   ['补光笔支持提亮、压暗、染色和擦除。工程会保存笔触，可以随时重调。','Dodge, burn, tint and erase. Projects save the strokes so you can revisit the lighting.'],
+   ['2D 画布新增的陆地生物会随光源投影。旧工程可在生物属性中开启「落地阴影」。','Land mobs added in 2D now cast shadows. Enable ground shadows in the mob properties for older projects.'],
+   ['改善 2D 特写里衣袖、武器的阴影和斜边锯齿。','Smoother diagonal edges and finer shadows on sleeves and weapons in 2D close-ups.'],
+   ['修正提灯握姿、素材库搜索范围和复制粒子 ID 时多出的空格。','Fixed lantern grips, search scope in the library and trailing spaces in copied particle IDs.']
+  ]
+ },
+ '0.6.14':{
+  date:'2026-12-19',title:['动作定格、图片工具与社区','Actions, images and community'],
+  items:[
+   ['挥锤、进食或举盾，停在想用的那一帧。另有 71 个社区动作可供选择。','Freeze a swing, a bite or a block. Choose from 71 more community clips and poses.','diamond','18 种原版行为','18 vanilla actions'],
+   ['粘贴图片就能做封面卡片，拖动取景，调圆角、描边和阴影。','Paste a picture, drag to reframe it and adjust the corners, border and shadow.','grass','圆角图片卡片','Picture cards'],
+   ['看精选封面，打开作者分享的工程。动作、模型和文字样式也能直接套用。','Explore featured covers, open shared projects and try poses, models and text styles.','sun','精选作品与工坊','Gallery and Workshop']
+  ],
+  details:[
+   ['从本机导入 Mine-imator、Blockbench 和 Emotecraft 玩家关键帧。','Import player keyframes from Mine-imator, Blockbench and Emotecraft.'],
+   ['只让背景旋转模糊，或在 3D 里锁定主体，推拉镜头改变背景透视。','Use spin blur on the background or a 3D dolly zoom that keeps the subject in frame.'],
+   ['网页版和桌面端都能从「方块」直接切换到「破坏」。修改保留在工程里，原存档不变。','Use Break in the web editor or desktop app. Block edits stay in the project and leave the original world intact.'],
+   ['换图保留样式，支持调色、混合模式和单独导出透明 PNG。','Replace images without losing styles, blend layers, adjust colors and export transparent PNGs.'],
+   ['动作库保留 52 个经典动作。可按类别和来源筛选，收藏常用动作。','Filter by category or source, save favorites and keep all 52 classic poses.'],
+   ['新增变焦模糊、方向模糊、移轴虚化和色散。可选择仅背景、场景或整张图。','Use zoom blur, directional blur, tilt shift and color fringing on the background, scene or whole frame.'],
+   ['新建布景提高了方块云的默认高度。飞行时会显示相对云层的位置。','New scenes have higher block clouds. The flight readout shows your position relative to them.'],
+   ['舞台聚光能跟着人物移动。可调光束方向、雾气、人物受光和脚下的光圈。','Stage spotlights can follow players. Adjust the angle, haze, subject lighting and pool of light.'],
+   ['外观可选 Ore 和 Classic。主题色、面板色和工作区底色可分别调整。','Choose Ore or Classic and customize your accent, panels and workspace colors.'],
+   ['本版起采用免费分发与署名许可。可接单制作封面。第三方素材保留各自的授权。','The new attribution and free distribution terms apply from this version. Paid thumbnail commissions are allowed. Third-party assets keep their own terms.']
+  ]
+ },
+ '0.6.13':{
+  date:'2026-12-19',title:['中英双语编辑器','The editor now speaks English'],
+  items:[
+   ['网页版和 Windows 版首次打开时都可以选简体中文或 English，各自记住选择。','Choose English or Simplified Chinese on first launch. The web and Windows editors remember your choices separately.','diamond','首次选择语言','Pick your language'],
+   ['在 2D 画布或 3D 布景顶部点 EN 或「中」。切换时，画面、文字和镜头留在原处。','Select EN or 中 above the 2D canvas or 3D scene. Your text, composition and camera stay put.','sun','随时切换','Switch while editing'],
+   ['按 Ctrl+K，用英文名称、中文或物品 ID 找工具和素材。','Press Ctrl+K to find tools and assets by English name, Chinese name or item ID.','grass','双语搜索','Search both languages']
+  ],
+  details:[
+   ['官网、网页版编辑器和 Windows 应用分别保存语言偏好。取消「记住选择」，下次打开会再问。','The website, web editor and Windows app use separate preferences. Clear “Remember my choice” to be asked next time.'],
+   ['3D 布景的英文分类、摄像机栏和左右手物品分行展示。','The English 3D scene layout gives more room to categories, camera controls and held items.'],
+   ['官网显示累计用户人数。用同一浏览器打开网页版和下载 Windows 版只计一次，访问首页不计入。','The site shows a cumulative user count. Opening the web editor and downloading from this site count once per browser. Landing page visits do not count.']
+  ]
+ },
+ '0.6.12':{
+  date:'2026-12-19',title:['第一人称、3D 搭建与桌面加速','First person, 3D building and faster exports'],
+  items:[
+   ['把手和武器放到镜头前，拖动进度选中挥剑的一瞬。蓝色滤镜可以只给背景。','Add a hand and weapon in front of the camera. Pick a frame of the swing and tint just the background.','duel','第一人称动作','First-person poses'],
+   ['按 B 开始搭建，按 R 切到悬空，拖出一排灯或一整面墙。','Press B to build, then R to place in midair. Drag out a row of lights or a wall.','grass','贴面与悬空搭建','Build on faces or in midair'],
+   ['Windows 版会按可用内存缓存地形。同一个机位换动作、换装备，再导出时少算一遍背景。','On Windows, unchanged terrain stays in memory when space allows. Change a pose or weapon and export again without retracing the background.','diamond','桌面渲染加速','Faster desktop rendering']
+  ],
+  details:[
+   ['从官网打开网页版，也可以在模板库里直接在线编辑。用 .athumb 文件把工程带到桌面端。','Open the web editor from this site or a gallery template. Save an .athumb file to continue on Windows.'],
+   ['2D 和 3D 都能叠加对照图，调整透明度、混合模式或拖动分隔线。对照图不会导出。','Compare a reference in 2D or 3D with opacity, blend and split controls. References stay out of exports.'],
+   ['标题可以穿插在人物前后。转动镜头时，悬空角色和鞘翅保持原来的姿势。','Place parts of a title in front of or behind the player. Flying poses and elytra now stay fixed as the camera turns.'],
+   ['拖动滑块时不再选中界面文字。输入框仍可复制粘贴，点击粒子 ID 就能复制。','Dragging controls no longer selects interface text. Text fields keep copy and paste, and particle IDs copy with one click.']
+  ]
+ },
+ '0.6.11':{
+  date:'2026-12-18',title:["头部佩戴与原版彩蛋","Headwear and vanilla Easter eggs"],
+  items:[
+   ["在 2D 或 3D 里选中玩家，打开「装备 → 头部佩戴」，试试南瓜、龙首或手边的道具。","Select a player in 2D or 3D and open Gear → Headwear to try a pumpkin, a dragon head or any item.","helm","万物皆可戴","Wear any item"],
+   ["勾选「采用原版彩蛋」，末地烛变成独角。关掉开关，末地烛就立在头顶。","Switch on vanilla Easter eggs to wear an end rod as a horn. Turn them off to stand it on your head.","glint","独角兽的角","A unicorn horn"],
+   ["拖动试戴图查看侧面。佩戴后可调整大小、位置和角度，也能加附魔光泽。","Drag to see the side view. Adjust size, position and rotation, or add an enchanted glint.","sun","转一圈看效果","Turn and adjust"]
+  ],
+  details:[
+   ["按 Ctrl+K 搜「头饰」。列表支持中文、拼音和物品 ID。","Press Ctrl+K to find headwear. Search items by name, pinyin or Minecraft ID."],
+   ["摘下头饰后，原来的头盔和纹饰会恢复。佩戴设置随工程和「我的角色」保存。","Removing an item restores the previous helmet and trim. Projects and saved characters keep their headwear."],
+   ["支持导入 PNG 和兼容的模组模型。自带文件只保存在本机或工程内。","Import a PNG or a compatible mod model. Your own files stay on this device or in your project."]
+  ]
+ },
+ '0.6.10':{
+  date:'2026-12-18',title:["立体方块与一键换手","3D blocks and hand swapping"],
+  items:[
+   ["打开配方书，一键摆好材料和成品。也可以自己搭配。","Pick a recipe to fill the crafting grid and output, or make your own.","glint","工作台配方书","Recipe book"],
+   ["工作台、箱子和快捷栏都能看清台阶、楼梯和栅栏的形状。","Slabs, stairs and fences keep their shapes in crafting grids, chests and hotbars.","sun","立体方块","3D blocks"],
+   ["在 2D 或 3D 里选中玩家，按 X 交换左右手物品。","Select a player in 2D or 3D and press X to swap held items.","helm","一键换手","Swap hands"]
+  ],
+  details:[
+   ["修复了一些bug","Bug fixes"],
+   ["只想展示配方时，可以隐藏背包和配方书按钮。填满九宫格会保留手动设置的成品。","Hide the inventory and recipe button for a tighter crop. Filling the grid preserves a custom result."],
+   ["选中剑、盾或钻石，勾选「立体」给单件物品加上厚度。","Select a sword, shield or diamond and enable 3D to give it depth."],
+   ["修复物品图标重叠、盾牌变宽和数量位置偏移。","Fixed overlapping icons, stretched shields and misaligned item counts."],
+   ["换手时保留物品的握姿、大小和附魔。动作编排里也能预览，按 Ctrl+Z 撤销。","Grip, size and glint move with each item. Preview swaps in the pose editor and undo with Ctrl+Z."],
+   ["修复拖动时间滑块中途停顿后，一次撤销只能退回一小段的问题。","Undo now reverts a whole time slider drag, even if you paused before releasing it."]
+  ]
+ },
+ '0.6.9':{
+  date:'2026-12-17',title:["3D 角色换装","3D player outfits"],
+  items:[
+   ["输入玩家名，或上传 PNG。可单独调整头部外层。","Enter a player name or load a PNG. Adjust the head overlay separately.","helm","皮肤","Skins"],
+   ["直接更换双手物品、盔甲和披风。","Change either hand, armor and capes in the scene.","glint","装备","Equipment"],
+   ["按部位选择图案和材质。","Choose a pattern and material for each armor piece.","sun","盔甲纹饰","Armor trims"],
+   ["保存整套搭配，换人时一键套用。","Save an outfit and reuse it on another player.","heart","我的角色","My characters"]
+  ]
+ },
+ '0.6.8':{
+  date:'2026-12-17',title:["维度布景与更新修复","Three dimensions and an update fix"],
+  items:[
+   ["新增末地和下界示例，切换维度保留机位。","Try the End and Nether examples. Keep the camera still to compare skies, fog and lava light on armor.","sun","三个维度","Three dimensions"],
+   ["按 Ctrl+K 找受击变红、死亡倒地和监守者音波。2D 和 3D 都能逐帧挑选。","Press Ctrl+K for hit tint, falling poses and the Warden’s sonic boom. Choose a frame in either workspace.","glint","动作与粒子","Poses and particles"],
+   ["给场景对象分组、锁定和定位。为每台摄像机选择要拍进去的角色、生物和队伍。","Group, lock and locate objects. Choose which characters, mobs and formations each camera sees.","helm","3D 布景","3D staging"],
+   ["修复 Windows 更新下载失败，增加备用清单。","Fixed Windows update downloads and added a backup release manifest. If an older build cannot update, download this version directly.","heart","检查更新","Windows updates"]
+  ]
+ },
+ '0.6.7':{
+  date:'2026-12-17',title:["同一个机位，切换三个维度","One camera, three dimensions"],
+  items:[
+   ["打开「维度示例」，切换主世界、下界和末地。队伍与生物会受到熔岩的暖光，远处逐渐融进雾里。","Open a dimension example and switch between the Overworld, Nether and End. Nearby lava casts a warm glow. Distant mobs fade into the fog.","sun","维度与受光","World lighting"],
+   ["选中玩家，逐帧预览受击和倒地。变红强度、倾倒方向和盔甲颜色可以分开调。","Step through a hit or a fall. Choose a side and a tint, or keep the armor in its original colors.","heart","玩家动作","Player reactions"],
+   ["在 2D 和 3D 中选帧。暴击粒子逐帧变色，监守者音波能跟随目标。","Pick a frame in 2D or 3D. Critical hits change color with age. A sonic boom can track a moving target.","glint","原版粒子","Particle frames"],
+   ["按 Ctrl+K 搜功能、对象和素材。在 3D 里分组、锁定，给每台摄像机选不同的对象。预览和导出可分开调。","Use Ctrl+K to find tools, objects and assets. Group or lock objects, set visibility per camera, and tune preview and output separately.","helm","3D 布景","3D staging"]
+  ]
+ },
+ '0.6.6':{
+  included:'0.6.7',title:["场景对象、粒子与动作定格","Scene objects, particles and still poses"],
+  items:[
+   ["按对象分组、定位或锁定，分别设置预览和摄像机输出。转动视角时保留画面里的龙翼。","Group, locate or lock objects. Configure previews and camera output separately. Keep visible wings in frame while moving."],
+   ["给受击、倒地和粒子挑选帧。Ctrl+K 搜索功能和素材，撤销后能接着调整当前参数。","Pick a frame for a hit, a fall or a particle effect. Find tools with Ctrl+K and keep the controls open after undoing."]
+  ]
+ },
+ '0.6.5':{
+  included:'0.6.7',title:["画布站位、图层遮挡与游戏界面","Canvas placement, depth and game UI"],
+  items:[
+   ["选中已有 3D 站位的角色，按 G 可以在画布贴地移动、平移或升降。可让场景挡住名牌和其他图层。","Select a staged character and press G to follow terrain, slide or lift them from the canvas. Place tags and layers behind scenery."],
+   ["编辑游戏按钮和物品栏，套用 42 组参考标题排版。在 3D 里滚动滚轮调整飞行速度。","Customize game buttons and inventories, try 42 title layouts based on references, and scroll to adjust flight speed in 3D."]
+  ]
+ },
+ '0.6.4':{
+  date:'2026-12-16',title:["转动镜头更流畅，12 张对决模板重调","Smoother camera moves and 12 revised duels"],
+  items:[
+   ["移动镜头时，显卡可以一起画出地形、角色和队伍。停下后自动精绘，导出尺寸保持不变。","The GPU can draw terrain, characters and teams together as you move. The full render returns when you stop, and your export size stays the same.","grass","3D 移动预览","3D camera preview"],
+   ["同一队伍可以复用模型。转动镜头后，仍然能点选其中一人，或点半砖继续布景。","Squad members can share a model. After moving the camera, pick one person or click a slab to keep building the scene.","helm","人群与选取","Crowds and selection"],
+   ["重调 10 张主模板和 2 张参考库构图。F056 的剑尖越过中线。双人守擂的站位和两军交锋的前后遮挡也已调整。","10 templates and 2 reference studies have new poses and framing. See the split-screen overlap, the rear view of the arena pair and the foreground in the clash of two armies.","duel","PVP 对决","PvP layouts"]
+  ]
+ },
+ '0.6.3':{
+  date:'2026-12-16',title:["画出整支队伍，给生物摆动作","Paint a crowd and pose your mobs"],
+  items:[
+   ["在地面画路线、方阵或圆环。队员自动找落脚点，遇到障碍会绕行。点选一个队员，还能单独摆动作。","Draw a path, a formation or a circle. Members follow terrain and avoid obstacles. Pick anyone to pose separately.","helm","3D 人群","Crowds in 3D"],
+   ["拖动翅膀和尾巴，让幻翼展翅、狐狸坐下。左右关节可以联动，保存的姿势能在下张封面直接用。","Spread a phantom’s wings or pose a sitting fox. Adjust both sides together and save the pose for your next cover.","hero","生物动作编排","Creature poses"],
+   ["拖动时钟看日照，调整体积云厚度。工程途中可改比例，也能保留自己的背景套用模板。","Set the time of day, adjust cloud depth and reframe a project. Keep your own background when applying a layout.","sun","时间与构图","Time and framing"]
+  ]
+ },
+ '0.6.2':{
+  included:'0.6.3',title:["横竖画幅与导出","Portrait and landscape framing"],
+  items:[
+   ["新建 2D、3D 工程时可以选择 4∶3、3∶4、16∶9。主画面和摄像机监看都用暗区与构图网格标出导出范围。","Choose 4:3, 3:4 or 16:9 when starting a 2D or 3D project. Shading and composition guides show the output area in both the main view and the camera monitor."],
+   ["画布两侧的内容会保留。单张导出、批量归档和直接保存 3D 取景都按所选画幅裁切。","The editor keeps both sides of the scene. A single image, a batch export and a 3D snapshot all use the selected crop."]
+  ]
+ },
+ '0.6.1':{
+  included:'0.6.3',title:["多机位、框选与像素画","Multiple cameras, selections and pixel art"],
+  items:[
+   ["3D 场景最多可存 16 个机位。边移动视角边监看输出镜头，按需锁定焦距、位置和滚转。2D、3D 都能框选和多选，可批量对齐或成组移动。","Keep up to 16 cameras in a 3D scene. Look around freely while monitoring a separate output camera. Select multiple layers, align them and move a group together."],
+   ["按 P 直接调姿势，按 B 打开像素画。新增六种立体标题和 1,000 条封面参考，索引共 2,814 条。","Press P to pose a character or B for the pixel editor. This update adds six 3D title styles and 1,000 references, bringing the searchable index to 2,814 videos."]
+  ]
+ },
+ '0.5.6':{
+  date:'2026-12-14',title:["3D 取景加速与多人布景优化","Faster 3D navigation and character previews"],
+  items:[
+   ["飞行、转镜头和调光时，编辑器可用显卡预览地形，多个人物和地形并行绘制。停止操作后恢复清晰预览。","The editor can use the GPU while flying, orbiting or adjusting lights. Multiple characters and terrain render in parallel. Full quality returns when you stop."],
+   ["修复高空俯拍时远处地面消失的问题。显卡暂不可用时自动使用 CPU，也可以在取景设置里手动切换。","Fixed missing distant terrain in overhead shots. If your GPU is unavailable, rendering continues on the CPU."]
+  ]
+ },
+ '0.5.5':{
+  date:'2026-12-14',title:["含水半砖、景深与光影导入","Waterlogged slabs, focus and shader settings"],
+  items:[
+   ["修复含水半砖、楼梯和栅栏的水面与遮挡。点人物跟焦，或点方块锁定焦点。","Fixed water and occlusion around slabs, stairs and fences. Track an actor or lock focus on a block."],
+   ["支持读取光影 ZIP 中可识别的设置和 .cube 调色表。检查更新会同时查询官网和 GitHub。","Import supported settings from shader ZIPs and .cube color tables. Update checks now query both the site and GitHub."]
+  ]
+ },
+ '0.5.4':{
+  date:'2026-12-14',title:["3D 布景与动作编排","Stage a scene in 3D"],
+  items:[
+   ["新建工程可选 2D 或 3D。在存档里点方块放置角色、调镜头与日照，回到画布加字和蒙版。","Start in 2D or 3D. Place characters on blocks, adjust the camera and daylight, then add type and masks on the canvas."],
+   ["加入动作编排、角色库、静态模型导入、创意工坊和 Ctrl+K 功能搜索。","Added a pose studio, a character library, static model import, the Workshop and Ctrl+K search."]
+  ]
+ },
+ '0.5.3':{
+  date:'2026-12-13',title:["多人模板与自由飞行","Group scenes and free flight"],
+  items:[
+   ["多人模板先显示可编辑画面，再后台精绘。移动一名角色时，其余角色可以复用已有渲染。","Group templates open with an editable preview. Other actors keep their cached renders while you move one."],
+   ["存档取景增加自由飞行和慢速微调，加载中可以取消重选。","Fly through imported worlds, slow down for precise framing or cancel a world load."]
+  ]
+ },
+ '0.5.2':{
+  included:'0.5.3',title:["存档按需读取","Load nearby terrain first"],
+  items:[
+   ["先读取附近地形，跳过统计与进度文件。可从 8 × 8 区块开始取景，加载时能看进度或取消。","Preview a nearby 8 × 8 chunk area before expanding the view. Skip stats and advancements, follow progress or cancel the load."],
+   ["本地验证版本，新增单卷 ZIP64 支持。","This local test build added support for single-volume ZIP64 archives."]
+  ]
+ },
+ '0.5.1':{
+  date:'2026-12-13',title:["原版材质、生物与分批导出","Vanilla textures, mobs and batch export"],
+  items:[
+   ["默认使用 Java 版 Vanilla 材质，加入 26 种可调动作的生物、粒子、披风和鞘翅。","Java Edition Vanilla textures became the default. Added 26 poseable mobs, particles, capes and elytra."],
+   ["可保存动作和设计方案，左右对照画面，导出 WebP 或打包成 ZIP。","Save poses and variants, compare designs side by side and export WebP images or a ZIP bundle."]
+  ]
+ },
+ '0.5.0':{
+  date:'2026-12-13',title:["首个独立测试版","First standalone beta"],
+  items:[
+   ["从 1,275 张封面中选出 50 个构图。换皮肤、摆动作、调光，导入 Java 存档取景，再在本机导出 PNG 或 JPG。","Choose from 50 layouts based on 1,275 references. Change skins, pose characters, adjust lighting, frame a Java world and export a PNG or JPG locally."]
+  ]
+ }
+});

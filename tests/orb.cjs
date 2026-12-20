@@ -3,8 +3,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(60000);
  await open('P003');
  const add=async()=>{
-  await p.evaluate(()=>A.run('look'));
-  await p.locator('#properties button[data-action=fx][data-val=orb]').first().click();
+  await p.evaluate(()=>A.run('step','elements'));
+  await p.locator('#choices button[data-action=fx][data-val=orb]').first().click();
+  assert.equal(await p.locator('#properties button[data-val=orb]').count(),0);
   await p.waitForFunction(()=>A.s.fx.some(C.isOrb));
  };
  const chosen=()=>p.evaluate(()=>A.s.fx.find(C.isOrb));

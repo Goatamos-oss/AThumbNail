@@ -76,7 +76,7 @@ const tokens=new WeakMap();
 function terms(d){
  if(tokens.has(d))return tokens.get(d);
  const sub=d.type==='mob'&&C.mobGroup[d.id]==='boss'?'首领 boss':facet(d);
- const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,aliases[d.group],aliases[sub],keywords[d.id],d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
+ const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,typeof d.keywords==='string'&&d.keywords,aliases[d.group],aliases[sub],keywords[d.id],d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
   d.type==='name'?'像素字体':d.type==='arrow'?'箭头':'',
   d.icon==='hardcore'?'极限模式 hardcore jixian':null,d.id.includes('diamond')?'钻石 钻 zuanshi':null,
   d.id.includes('netherite')?'下界合金 xiajiehejin':null,d.name.includes('玩家')?'玩家 wanjia':null];
@@ -96,6 +96,17 @@ const starred=new Set(get('stars',[]));
 let recent=get('recent',[]);
 A.rememberElement=key=>{recent=[key,...recent.filter(x=>x!==key)].slice(0,48);save('recent',recent)};
 const glyphs={[typeGroup]:'type',[titleGroup]:'paint',爱心与血量:'heart',箭头与标注:'move',生物:'users',场景道具:'mountain',游戏界面:'screen',状态图标:'sun',[itemGroup]:'sticker',[blockGroup]:'box'};
+// These are objects to add to the composition. Keep their original FX
+// representation for hand attachment, relighting and old projects.
+const lightGroup='魔法与光效';
+glyphs[lightGroup]='orb';
+const lights=new Map(['orb','glow-13','glow-14','glow-23','glow-25','glow-26'].map(id=>
+ [id,{...C.fxById[id],type:'light-element',group:lightGroup}]));
+C.lightElement=id=>lights.get(id);
+C.elementChoices=three=>{
+ const items=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
+ return three?items:[...lights.values(),...items];
+};
 let cached;
 function collection(){
  if(cached?.pack===C.pack&&cached.items===C.paletteItems&&cached.labelCount===C.labels.length)return cached;
@@ -106,7 +117,7 @@ function collection(){
   resources.push({id:key,name:C.resourceName(key),group:key.startsWith('item/')?itemGroup:blockGroup,type:'resource'});
  }
  const popular=['player','hardcore','pointer-red','platform','talk','double-life','mob-happy-ghast','focus-life','rank','font-metal','mob-enderman','floating-crystal','font-impact','font-island','font-ice','font-print','font-mono'];
- const entries=[...popular.map (k=>C.byLabel[k]).filter(Boolean),...C.labels.filter(d=>!popular.includes(d.id)),...resources].filter(C.availableLabel);
+ const entries=[...popular.map(k=>C.byLabel[k]).filter(Boolean),...lights.values(),...C.labels.filter(d=>!popular.includes(d.id)),...resources].filter(C.availableLabel);
  return cached={pack:C.pack,labelCount:C.labels.length,items:C.paletteItems,entries,byId:new Map(entries.map(d=>[d.id,d]))};
 }
 // Older template layers keep their exact original look. In the browser each
@@ -146,7 +157,7 @@ function vault(origin){
  let dimension=origin==='sidebar'?A.elementMode:origin==='solid'?'3d':'all';
  const solid=d=>d.type==='resource'&&(d.id.startsWith('item/')||C.handBlock(d.id));
  const matches=d=>dimension==='all'||C.isParticle(d)||(dimension==='3d'?C.isSpatial(d)||solid(d):!C.isSpatial(d));
- const groups=[typeGroup,titleGroup,...C.labelGroups.filter(n=>![typeGroup,titleGroup].includes(n)),itemGroup,blockGroup];
+ const groups=[typeGroup,titleGroup,lightGroup,...C.labelGroups.filter(n=>![typeGroup,titleGroup].includes(n)),itemGroup,blockGroup];
  const categories=[['','全部素材','grid'],['star','我的收藏','star'],['recent','最近使用','clock'],...groups.map(k=>[k,k,glyphs[k]||'layers'])];
  let {group,sub,key,query,size,matte}=memo;
  if(origin==='particles'||origin==='sidebar'&&A.elementMode==='particle'){group='原版粒子';sub=A.particleGroup||'';query=A.query;dimension='all'}
@@ -191,11 +202,12 @@ function vault(origin){
   return {...titleLooks[d.id],...(fonts(d)&&text?{text}:{})};
  };
  const layerFor=d=>C.labelLayer(d.type==='resource'?'resource-icon':d.id,copyFor(d));
+ const raster=(d,width)=>lights.has(d.id)?C.effectImage(C.fxLayer(d.id),width):C.labelPNG(layerFor(d),width);
  async function render(canvas,d){
   if(d.type==='resource')await C.loadTexture(d.id);
   if(!canvas.isConnected)return;
   const width=canvas.width;
-  const src=d.type==='resource'&&dimension!=='3d'?C.resourceIcon(d.id):C.labelPNG(layerFor(d),width);
+  const src=d.type==='resource'&&dimension!=='3d'?C.resourceIcon(d.id):raster(d,width);
   if(!src)throw Error('当前材质包没有这张贴图');
   const g=canvas.getContext('2d'),k=.82*Math.min(width/src.width,canvas.height/src.height);
   g.imageSmoothingEnabled=d.type!=='resource'&&(d.type!=='name'||k<1);
@@ -303,10 +315,13 @@ function vault(origin){
    if(d.type==='resource'&&!C.resourceIcon(d.id))throw Error('这张贴图暂时无法读取');
    if(download){
     const width=d.type==='resource'?Math.max(1,C.resourceIcon(d.id).width):1080;
-    const file=await C.toBlob(C.labelPNG(layerFor(d),width));
+    const file=await C.toBlob(raster(d,width));
     if(root.isConnected)C.download(file,d.name+'.png');
    }else{
-    A.placeLabel(d.type==='resource'?'resource-icon':d.id,false,opts);
+    if(lights.has(d.id)){
+     if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
+     A.run('fx',d.id);
+    }else A.placeLabel(d.type==='resource'?'resource-icon':d.id,false,opts);
     if(!keep){A.close();return}
     if(group==='recent')refresh();else tally();
     $('vault-status').textContent='已添加「'+d.name+'」';

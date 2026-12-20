@@ -79,9 +79,15 @@ function settings(){
  };
  update();
 }
-function start2d(step){
- const s=C.emptyProject();s.platformRatio=ratio();A.close();
- return A.replace(s,true).then(()=>A.run('step',step));
+async function start2d(step){
+ const s=C.emptyProject();s.platformRatio=ratio();
+ if(!A.space)A.close();
+ A.busy('保存中…');
+ try{
+  await A.flushDraft();
+  await A.replace(s,false,null,{});
+  A.run('step',step);
+ }finally{A.busy('')}
 }
 function launch(initial=false){
  // Both previews are already available locally. We don't need a world
@@ -98,7 +104,7 @@ function launch(initial=false){
    <span class="layout-art"><img src="assets/ember-ridge.webp" alt="" fetchpriority="high"></span>
    <strong>3D 布景 ${icon('next')}</strong><span>选择地形或导入存档，摆放角色、调整镜头。</span>
   </button></div>`,
-  btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+
+  btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+(initial?btn('project-home','项目库','library'):'')+
   '<span class="fill"></span><button type="button" class="flat" aria-haspopup="dialog" data-choose-language translate="no">中文 / English</button>',708);
  const select=$('new-ratio'),layout=$('modal-body').querySelector('.start-layout');
  function updateCrop(){
@@ -165,12 +171,13 @@ A.layoutActions={
  'space-redo':()=>A.space?.history.go(1)
 };
 A.mountSpace=(d,title,content,footer)=>{
+ A.projectHome.dismiss();
  A.stopFinder();A.close();
  document.body.classList.add('in-space');
  document.body.classList.remove('focus');
  A.space=d;
  space.hidden=false;
- space.innerHTML=`<header class="space-top"><div class="brand"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></div>
+ space.innerHTML=`<header class="space-top"><button type="button" class="brand" data-action="project-home" title="项目库 · 保存并返回" aria-label="项目库"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></button>
   <nav class="tabs" aria-label="工作区">
    ${btn('use-view','2D 画布','image','','','应用当前机位并回到 2D 画布')}
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>

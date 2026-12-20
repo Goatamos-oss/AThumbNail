@@ -1,6 +1,3 @@
-.finish-tools{display:grid;gap:6px;margin:6px 0}
-#properties .finish-tools .line{margin:0;gap:6px;align-items:stretch}
-#properties .finish-tools .line button:not(.icon){min-width:0;font-size:12px;padding:6px}
 html[data-ui=ore] #properties .look-entry{margin:8px 0 12px}
 html[data-ui=ore] #properties .look-entry button{background:var(--field);border-color:var(--line);color:var(--text)}
 html[data-ui=ore] #properties .look-entry button:hover{background:var(--hover);border-color:var(--line-hi)}

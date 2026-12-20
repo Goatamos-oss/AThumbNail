@@ -81,22 +81,28 @@ async function preview(page){
  assert.match(await announce.innerText(),/更新公告/);
  assert.equal(await page.locator('.hero-actions .secondary').getAttribute('href'),'editor/');
  assert.equal(await page.locator('nav a[href="editor/"]').count(),1);
- if(version==='0.6.15'){
-  const hidden=/120 帧/;
-  assert.match(await announce.innerText(),/2D 天气/);
-  assert.match(await announce.innerText(),/界面主题/);
-  assert.match(await announce.innerText(),/掌心光球/);
-  assert.match(await announce.innerText(),/局部补光/);
+ {
+  const current=require('../site/releases.cjs')[version];
+  const hidden=current.details[0][0];
+  const content=await announce.innerText();
+  for(const [summary,,,title] of current.items){
+   assert.ok(content.includes(summary)&&content.includes(title));
+  }
+  const previous=page.locator('#release-0-6-15');
+  assert.match(await previous.textContent(),/界面主题/);
+  assert.match(await previous.textContent(),/掌心光球/);
+  assert.match(await previous.textContent(),/局部补光/);
+  assert.match(await previous.textContent(),/2D 天气/);
+  assert.match(await previous.textContent(),/120 帧/);
+  assert.match(await previous.textContent(),/圣诞松林/);
   assert.match(await page.locator('#release-0-6-13').textContent(),/中英双语/);
   assert.match(await page.locator('#release-0-6-14').textContent(),/动作定格、图片工具与社区/);
   const fine=announce.locator('#update-details');
-  assert.equal(await announce.locator('.news-items li').count(),3);
-  assert.doesNotMatch(await announce.innerText(),hidden);
+  assert.equal(await announce.locator('.news-items li').count(),current.items.length);
+  assert.ok(!content.includes(hidden));
   await fine.locator('summary').click();
-  assert.match(await fine.innerText(),hidden);
-  assert.match(await fine.innerText(),/网页版/);
-  assert.match(await fine.innerText(),/圣诞松林/);
-  await page.locator('#lang').click();assert.match(await fine.innerText(),/web editor/);
+  assert.ok((await fine.innerText()).includes(hidden));
+  await page.locator('#lang').click();assert.ok((await fine.innerText()).includes(current.details[0][1]));
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');
   assert.equal(await fine.locator('ul').isVisible(),false);

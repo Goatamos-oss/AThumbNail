@@ -25,7 +25,7 @@ module.exports=function bundle(write,info){
  // Create a real WebP per plate. Reuse the public gallery for the 50
  // thumbnails, and keep all references project-relative on both platforms.
  html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name)=>{
-  if(name==='desktop.js')return '';
+  if(name==='desktop.js'||name==='library-native.js')return '';
   let js=take(name);
   // The community page uses this same local image processor without the
   // full editor, renderers, reference library or desktop bridge.

@@ -5,6 +5,9 @@ const root=path.join(__dirname,'..'),dist=path.join(root,'dist');
 const {version,windowsRevision:revision}=require('../package.json');
 function release(){
  if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Unexpected app version');
+ const entry=require('../editor/releases.js')[version];
+ if(!entry?.date||!entry.items?.length||[entry.title,...entry.items,...(entry.details||[])].some(pair=>!pair?.[0]||!pair[1]))
+  throw Error('Add bilingual release notes for '+version+' in editor/releases.js');
  const file='AThumbNail-'+version+'-win-x64.exe',exe=path.join(dist,file);
  const src=fs.readFileSync(exe),bytes=src.length;
  if(src.toString('ascii',0,2)!=='MZ'||bytes>240*1024*1024)throw Error('Invalid desktop executable');

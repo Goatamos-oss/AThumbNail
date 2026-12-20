@@ -126,6 +126,8 @@ html[data-tone=light]{
  #modal:has(#appearance-list) #modal-actions svg{display:none}
 }
 html[data-ui][data-ui-type],html[data-ui] :is(dialog,.template-card small,.work-form input[type=file]){font-family:var(--ui-type)}
+/* Keep the pixel setting on readouts even in themes with their own number face. */
+html[data-ui][data-ui-type=pixel] :is(#host,#editor,#space-editor,#modal) :is(.brand b,input[type=number],output,kbd,.section strong,.skin-name b,#desk-total,#review-size){font-family:var(--ui-type)}
 #appearance-list{
  & .skin-palette{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
  & .skin-palette button{line-height:1.25;height:auto;padding:5px 1px;gap:7px}

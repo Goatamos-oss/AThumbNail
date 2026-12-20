@@ -1,0 +1,40 @@
+'use strict';
+require('./editor-page.cjs')(async({p,open,assert,shot})=>{
+ await open('F056');
+ const ready=async()=>{
+  await p.waitForFunction(()=>!!A.space?.frame?.pic&&!A.space.loading&&!A.space.staging.busy()&&!A.projectHome.visible);
+  await require('./workspace-controls.cjs').choose(p,'#world-output','1280');
+ };
+ await p.click('#host [data-action=project-home]');
+ await p.click('[data-project-scene=orchard]');
+ await ready();
+ assert.equal(await p.evaluate(()=>A.space.id),'orchard');
+ await p.evaluate(()=>A.space.draft.name='我的樱林');
+ await p.click('#space-editor [data-action=project-home]');
+ await p.waitForSelector('#project-home [data-project-id]',{timeout:55000});
+ assert.match(await p.innerText('#project-home [data-project-id]'),/我的樱林[\s\S]+3D/);
+ await shot(p,'home-3d');
+ const id=await p.evaluate(()=>A.projects.id);
+ await p.click('#project-new');
+ await p.waitForFunction(()=>!A.space&&!A.projectHome.visible&&!A.s.ref);
+ await p.click('#host [data-action=project-home]');
+ await p.click('[data-project-id="'+id+'"]');
+ await ready();
+ assert.equal(await p.evaluate(()=>A.space.draft.name),'我的樱林');
+ assert.equal(await p.evaluate(()=>A.space.stands.length),1);
+ await p.evaluate(()=>{A.space.draft.name='退出时保留';A.space.opt.angle+=12;A.space.history.flush()});
+ await p.evaluate(()=>A.closeDraft());
+ const last=await p.evaluate(async()=>{
+  const {card,data}=await C.projectShelf.last();
+  return [card.id,card.stage,card.name,data.project.background.view.workspace,(await A.projects.list()).length];
+ });
+ assert.deepEqual(last,[id,true,'退出时保留','3d',2]);
+ await open('');
+ await ready();
+ assert.equal(await p.evaluate(()=>A.space.draft.name),'退出时保留');
+ await p.click('#space-editor [data-action=project-home]');
+ await p.waitForSelector('[data-project-id]',{timeout:55000});
+ await p.keyboard.press('Escape');await ready();
+ assert.equal(await p.evaluate(()=>A.projects.id),id);
+ console.log('3D scene launch, save from stage, close, new document isolation, camera restore, exit snapshot, and resume passed');
+});

@@ -247,7 +247,10 @@ A.openAppearance=(imported=null)=>{
   A.close();
  };
  sync();
- if(imported)message('已载入主题，点击应用后保存。');
+ if(imported?.font==='pixel'&&!imported.appearance){
+  $('skin-type').focus({preventScroll:true});
+  $('skin-type').scrollIntoView({block:'nearest'});
+ }else if(imported)message('已载入主题，点击应用后保存。');
 };
 $('appearance').onclick=()=>A.openAppearance();
 })();

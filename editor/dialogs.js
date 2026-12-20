@@ -18,7 +18,8 @@ A.warn=issue=>{
   let note=$('dialog-error');
   if(!note){note=document.createElement('p');note.id='dialog-error';note.className='error';note.role='alert';$('modal-body').append(note)}
   note.textContent=msg;note.scrollIntoView({block:'nearest'});
- }else A.toast(msg,true);
+ }else if(A.projectHome?.visible)A.projectHome.alert(msg);
+ else A.toast(msg,true);
 };
 A.busy=message=>{
  $('busy').textContent=message;$('busy').hidden=!message;
@@ -239,18 +240,21 @@ A.parseProjectFile=async file=>{
 };
 const openFile=async file=>restore(await A.parseProjectFile(file));
 function project(){
- A.modal('封面工程',line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+btn('project-settings','工程设置 · '+(A.s.platformRatio||'16:9')+' · 调整画幅','tune','','wide')+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
+ A.modal('封面工程',btn('project-home','项目库','library','','wide')+line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+btn('project-settings','工程设置 · '+(A.s.platformRatio||'16:9')+' · 调整画幅','tune','','wide')+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
   note('调整会自动保存在本机。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
 }
 
-async function restore(data){
+async function restore(data,options={}){
  const before=A.snapshot();
- A.close();A.busy('读取工程…');
+ if(!A.space)A.close();
+ A.busy('读取工程…');
  try{
+  await A.flushDraft();
   const project=await C.restore(data);
-  await A.replace(project,true,before);
+  await A.replace(project,true,before,{card:options.card,keepUndo:!options.card&&!A.projectHome.visible});
+  if(options.card)try{await A.projects.select(options.card)}catch(e){A.warn(e)}
   // A built-in 3D project has everything needed to resume the working
   // camera. A Java archive is external, so keep its saved shot available
   // until the user wants to reconnect the ZIP.
@@ -373,6 +377,7 @@ document.addEventListener('drop',e=>{
  e.preventDefault();
  if(A.space||!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  const files=Array.from(e.dataTransfer.files),first=files[0];
+ if(A.projectHome.visible&&(!A.projectHome.canImport()||files.length!==1||!/[.]athumb$/i.test(first?.name)))return;
  if(files.length===1&&/\.athumb$/i.test(first.name)){
   if(!$('modal').open)openFile(first).catch(A.warn);
   return;
@@ -390,7 +395,7 @@ document.addEventListener('drop',e=>{
  offerPicture(first).catch(A.warn);
 });
 document.addEventListener('paste',e=>{
- if(e.defaultPrevented||e.target.closest?.('input,textarea,[contenteditable]')||$('modal').open||A.space)return;
+ if(A.projectHome?.visible||e.defaultPrevented||e.target.closest?.('input,textarea,[contenteditable]')||$('modal').open||A.space)return;
  const file=Array.from(e.clipboardData?.files||[]).find(f=>pictures.split(',').includes(f.type));
  if(file){e.preventDefault();offerPicture(file).catch(A.warn)}
 });
@@ -504,6 +509,6 @@ A.dialogActions={
   section('人物和装备')+note('上传皮肤或查询 Java 版玩家名。点「加站脚平台」输入宽和长，拖青色脚印改变落脚位置。')+
   section('调光与导出')+note('选「光影效果」拖动主光源。按 H 隐藏辅助点，Ctrl+S 保存工程。导出 PNG、JPG 或 WebP 时不会带上控制点。')+
   note('AThumbNail 是独立项目，非 Minecraft 官方产品，未经 Mojang 或 Microsoft 批准，也不隶属于它们。'),
-  btn('credits','素材与许可','info')+btn('close','继续制作','','','primary'),480)
+  btn('whats-new','更新公告','info')+btn('credits','素材与许可','info')+btn('close','继续制作','','','primary'),480)
 };
 })();

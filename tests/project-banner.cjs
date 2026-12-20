@@ -1,0 +1,43 @@
+'use strict';
+const path=require('node:path');
+require('./editor-page.cjs')(async({p,open,shot,assert})=>{
+ const home=async()=>{
+  await open('F056');
+  await p.click('#host [data-action=project-home]');
+  await p.waitForSelector('#project-appearance');
+  await p.waitForFunction(()=>document.querySelector('.projects-panorama').naturalWidth>0);
+ };
+ const src=()=>p.evaluate(()=>document.querySelector('.projects-panorama').getAttribute('src').slice(0,30));
+ await home();
+ assert.match(await src(),/solstice/);
+ const original=await p.evaluate(()=>JSON.stringify(C.serialise(A.s,true)));
+ await shot(p,'home-winter');
+ await p.click('#project-appearance');
+ const adjust=async(id,value)=>p.locator('#'+id).evaluate((t,value)=>{
+  t.value=value;t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));
+ },value);
+ await p.setInputFiles('#project-image',path.resolve(__dirname,'../site/art/ice-rush.webp'));
+ await p.waitForFunction(()=>document.querySelector('.projects-panorama').src.startsWith('data:image/png'));
+ await adjust('project-snow',0);await adjust('project-offset',18);
+ assert(!await p.isVisible('#project-snowfall'));
+ assert.equal(await p.evaluate(()=>JSON.stringify(C.serialise(A.s,true))),original);
+ await p.waitForFunction(async()=>{const d=await C.projectBanner();return d.image&&d.position===18&&d.snow===0});
+ await shot(p,'home-personal');
+ await home();
+ await p.waitForFunction(()=>document.querySelector('.projects-panorama').src.startsWith('data:image/png'));
+ assert.equal(await p.inputValue('#project-offset'),'18');assert(!await p.isVisible('#project-snowfall'));
+ await p.click('#project-appearance');
+ await p.setInputFiles('#project-image',{name:'bad.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
+ await p.waitForSelector('#project-message');assert.match(await src(),/^data:image\/png/);
+ await p.click('#project-reset');await p.waitForSelector('#project-snowfall');
+ await p.waitForFunction(async()=>!(await C.projectBanner()).image);
+ assert.match(await src(),/solstice/);
+ await p.setViewportSize({width:320,height:556});
+ await p.waitForTimeout(85);
+ assert(await p.evaluate(()=>['.projects-scroll','#project-personal'].every(q=>{const t=document.querySelector(q);return t.scrollWidth<=t.clientWidth+1})));
+ await shot(p,'home-winter-phone');
+ await p.keyboard.press('Escape');assert(!await p.isVisible('#project-personal'));
+ await p.keyboard.press('Escape');assert(!await p.isVisible('#project-home'));
+ assert.equal(await p.locator('#project-snowfall').count(),0);
+ console.log('Home banner: native art, custom upload, invalid image, persistence, crop, snow off, independent exports, reset, phone and dismissal passed');
+});

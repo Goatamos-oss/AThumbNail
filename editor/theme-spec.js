@@ -54,7 +54,7 @@ function normalize(input){
 const color=p=>p.palette==='custom'?p.custom:palettes[p.palette];
 const format='AThumbNail.Theme';
 const maxBytes=16384;
-const portableFont=id=>['system','yahei','sans','rounded','song','mono'].includes(id);
+const portableFont=id=>['system','pixel','yahei','sans','rounded','song','mono'].includes(id);
 const sameKeys=(a,b)=>obj(a)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>Object.hasOwn(a,k));
 function readFile(file){
  if(!sameKeys(file,{format:1,version:1,appearance:1,font:1})||file.format!==format||file.version!==1||

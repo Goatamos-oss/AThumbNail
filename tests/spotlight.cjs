@@ -7,6 +7,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.evaluate(()=>A.run('look'));
  const add='#properties button[data-action=fx][data-val=spotlight]';
  const selected=()=>p.evaluate(()=>A.s.fx.find(f=>f.id==='spotlight'));
+ if(!await p.locator(add).first().isVisible())await p.click('#properties details[data-id=一键打光] > summary');
  await p.locator(add).first().click();
  const s=await selected();
  assert.equal(s.bind,await p.evaluate(()=>A.actor().id));assert.equal(s.anchor,'feet');

@@ -17,18 +17,27 @@ function index(){
   i=end+1;
  }
 }
-C.bitmapGlyph=ch=>{
+// The interface can read many glyphs without allocating a canvas per letter
+// or evicting the bitmap cache used by the project renderer.
+C.bitmapRows=ch=>{
  const code=ch.codePointAt(0);
  if(!C.unifontData||code==null||code<32||code>65535)return null;
- if(cache.has(code))return cache.get(code);
  index();
  const from=offset[code];if(!from)return null;
  const data=source.slice(from,from+64).split(/[\r\n]/)[0];
  if(![32,64].includes(data.length))return null;
  const bits=data.length/4,stride=bits/4,rows=new Uint16Array(16);
+ for(let y=0;y<16;y++)rows[y]=parseInt(data.slice(y*stride,(y+1)*stride),16);
+ return {bits,rows};
+};
+C.bitmapGlyph=ch=>{
+ const code=ch.codePointAt(0);
+ if(cache.has(code))return cache.get(code);
+ const glyph=C.bitmapRows(ch);if(!glyph)return null;
+ const {bits,rows}=glyph;
  const tile=C.canvas(bits,16),g=tile.getContext('2d');g.fillStyle='#fff';
  for(let y=0;y<16;y++){
-  const row=rows[y]=parseInt(data.slice(y*stride,(y+1)*stride),16);
+  const row=rows[y];
   for(let x=0;x<bits;x++)if(row&(1<<(bits-1-x)))g.fillRect(x,y,1,1);
  }
  const entry={tile,width:bits/2,bits,rows};

@@ -4,6 +4,7 @@
 const C=window.CoverStudio,A=C.app,{$,icon,esc}=A,key='athumbnail.uifont.v1';
 const families={
  system:['系统默认','"Segoe UI Variable Text","Segoe UI",system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif'],
+ pixel:['Minecraft 像素','"ATHPixelUI"'],
  yahei:['微软雅黑','"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif'],
  sans:['思源黑体','"Source Han Sans SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif'],
  rounded:['圆体','ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","YouYuan","Yuanti SC","Microsoft YaHei",sans-serif'],
@@ -20,6 +21,7 @@ function paint(choice,file){
  const family=choice==='local'&&file?'"'+file.face.family+'"':families[choice]?.[1];
  root.style.setProperty('--ui-type',(family||families.system[1])+','+families.system[1]);
  root.dataset.uiType=family?choice:'system';
+ if(choice==='pixel')C.preparePixelUI();
 }
 const limit=32*1024*1024;
 async function decode(record){

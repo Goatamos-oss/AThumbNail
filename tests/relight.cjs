@@ -35,7 +35,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(core.soft.delta>0&&core.dark.delta<0&&core.off.n<core.soft.n*.02,JSON.stringify(core));
  const button='#properties [data-action=relight]';
  const start=async()=>{
-  await p.evaluate(()=>A.run('look'));await p.click(button);await p.waitForTimeout(230);
+  await p.evaluate(()=>A.run('look'));
+  if(!await p.isVisible(button))await p.click('#properties details[data-id=一键打光] > summary');
+  await p.click(button);await p.waitForTimeout(230);
  };
  const state=()=>p.evaluate(()=>A.actor().relight?.length||0);
  const canvas=p.locator('#brush-image'),hash=()=>canvas.evaluate(c=>c.toDataURL());

@@ -72,6 +72,8 @@ label[for=pen-feather]{margin-top:15px;font-size:12px}
 .rig-axis[data-axis="2"]{--axis:#83b2ff}
 #rig-flex{--axis:#f3c468}
 #rig-flex[hidden]{display:none}
+#rig-foreshorten[hidden]{display:none}
+#rig-foreshorten .rig-flex{--axis:var(--accent)}
 :is(.rig-axis,.rig-flex) label{display:flex;align-items:center;font-size:12px;gap:6px;white-space:nowrap}
 :is(.rig-axis,.rig-flex) b{display:inline-block;font:700 11px/20px "Segoe UI";width:20px;text-align:center;border-radius:4px;color:var(--axis);background:#141820}
 .rig-axis.is-axis b{background:var(--axis);color:#11192b}

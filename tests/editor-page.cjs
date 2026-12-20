@@ -16,6 +16,8 @@ async function test(run,{firstLaunch=false}={}){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route(/^https?:/,route=>{
    const url=new URL(route.request().url());
+   if(url.origin===origin&&['/art/solstice.webp','/editor/assets/solstice.webp'].includes(url.pathname))
+    return route.fulfill({path:path.join(root,'site/art/solstice.webp')});
    if(url.origin===origin&&/^\/editor\/[a-zA-Z0-9._/-]+$/.test(url.pathname)){
     const file=path.join(root,url.pathname);
     return fs.existsSync(file)?route.fulfill({path:file}):route.abort();

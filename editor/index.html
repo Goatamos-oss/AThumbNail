@@ -78,6 +78,7 @@
 <script defer src="effects.js"></script>
 <script defer src="spotlight.js"></script>
 <script defer src="orb.js"></script>
+<script defer src="cinematic-fx.js"></script>
 <script defer src="draw-effects.js"></script>
 <script defer src="platform.js"></script>
 <script defer src="inventory-icons.js"></script>
@@ -167,8 +168,11 @@
 <script defer src="duel-controls.js"></script>
 <script defer src="comparison.js"></script>
 <script defer src="trace-layer.js"></script>
+<script defer src="releases.js"></script>
 <script defer src="updater.js"></script>
+<script defer src="whats-new.js"></script>
 <script defer src="desktop.js"></script>
+<script defer src="library-native.js"></script>
 <script defer src="export.js"></script>
 <script defer src="variants.js"></script>
 <script defer src="pose-library.js"></script>
@@ -207,6 +211,7 @@
 <script defer src="pixel-editor.js"></script>
 <script defer src="display-styles.js"></script>
 <script defer src="game-ui-editor.js"></script>
+<script defer src="ui-pixel.js"></script>
 <script defer src="ui-type.js"></script>
 <script defer src="theme-spec.js"></script>
 <script defer src="appearance.js"></script>
@@ -221,10 +226,14 @@
 <link rel="stylesheet" href="skins.css">
 <link rel="stylesheet" href="theme-panel.css">
 <script defer src="language.js"></script>
+<link rel="stylesheet" href="project-home.css">
+<script defer src="project-sessions.js"></script>
+<script defer src="project-banner.js"></script>
+<script defer src="project-home.js"></script>
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
- <div class="brand"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></div>
+ <button type="button" class="brand" data-action="project-home" title="项目库" aria-label="项目库"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></button>
  <nav class="tabs" aria-label="工作区">
   <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布<span class="beta">测试版</span></button>
   <button data-action="space" title="在 3D 画布放置角色，调整镜头和光影"><i data-icon="box"></i>3D 布景</button>

@@ -103,6 +103,7 @@ C.deathAngle=(frame,side='right')=>90*Math.sqrt(C.clamp(((frame??2)-1)*1.6/20))*
 C.ensureActor=a=>{
  a.yaw=C.turn(a.yaw);
  const hand={scale:a.itemScale??100,pitch:a.itemAngle||0};
+ a.raScale??=100;a.laScale??=100;
  a.hands={right:C.handSettings({...hand,...a.hands?.right}),left:C.handSettings({...hand,...a.hands?.left})};
  a.trims=Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,{trim:'inherit',trimColor:'inherit',glint:'inherit',...a.trims?.[k]}]));
  const defaults={dying:false,deathFrame:2,deathSide:'right',deathRed:true,deathArmor:false,hurt:false,hurtStrength:42,hurtFrame:0,hurtArmor:true,headScale:100,eyeLit:false,eyeRow:5,eyeGlow:94,eyeInk:'#7ddfff',uniform:false,uniformColor:'#f1f0f7',brim:0,capHeight:0,brimHeight:4.6,brimDepth:.52,helmetBand:false,hatColor:'#fffcff',cape:'none',capeLift:16,capeSwing:0,capeCurve:0,capeText:'15',capeColor:'#ce1021',capeInk:'#fff8f1',elytra:false,wingSpread:0,depthBlur:0,trail:0,trailLength:27,trailAngle:180,disperse:0,disperseSide:'right',disperseReach:58,keepView:false,facing:'fixed',perspective:0,lensShift:0,rotation:0,mirror:false,trim:'none',trimColor:'redstone',rimWidth:4,rimSoft:62,rimWrap:0,rimInner:0,rimColor:'#ffffff',rimTint:false,rimSide:'light',
@@ -132,6 +133,7 @@ C.plantFeet=a=>{
  a.angles.body=[0,C.actorAngles(a).body[1],0];a.roll=0;
 };
 C.setPoseBones=(actor,p)=>{
+ actor.raScale=actor.laScale=100;
  delete actor.motionFrame;
  delete actor.clipFrame;
  if(p.clip)return C.clips.bake(actor,p);
@@ -146,6 +148,7 @@ C.changePose=(actor,id,angle=false,fromLibrary=false,clipSettings)=>{
 };
 C.applyPreset=(actor,p,angle=false,clipSettings)=>{
  const id=p.id;
+ actor.raScale=actor.laScale=100;
  if(p.clip)C.clips.bake(actor,p,clipSettings);
  else C.setPoseBones(actor,p);
  if(angle&&!actor.keepView){

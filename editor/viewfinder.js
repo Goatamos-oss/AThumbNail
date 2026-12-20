@@ -751,7 +751,7 @@ async function relocate(mode){
    }
    if(place.dim!==previous.dim){delete view.weather;delete view.tune;view.sky.realm='auto'}
   }
-  await showFinder({source:d.source,data,reframe:d.reframe,intent:{draft:d.draft,newIDs:d.newIDs}},view);
+  await showFinder({source:d.source,data,reframe:d.reframe,intent:{...d.intent,draft:d.draft,newIDs:d.newIDs},projectSession:d.projectSession},view);
  }catch(e){
   if(d===finder){
    lock(false);if($('world-dimension'))$('world-dimension').value=previous.dim;
@@ -820,6 +820,14 @@ function canvasSelection(d,view,draft){
   'particles-time':'动画与定格','particles-path':'发射位置与目标','particles-style':'分布与颜色'})[last];
  return {ids,section};
 }
+A.saveSpaceOnExit=async()=>{
+ const d=finder;
+ if(!d||d.loading||d.staging.busy())throw Error('请等待当前操作结束');
+ d.history.flush();
+ if(d.intent?.fresh||d.history.dirty()||d.blocks.pending){
+  if(!await finishView('close'))throw Error('3D 工程未保存');
+ }
+};
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
  if(d.staging.busy())return;
@@ -843,7 +851,8 @@ async function finishView(downloadOnly){
  const renderer=A.desktop?.acceleration?.active?d.renderer:C.makeRayWorker(),progress=document.createElement('dialog');
  let cancelled=false;
  const temporary=[];
- const working=downloadOnly==='project'?'正在保存工程':downloadOnly?'正在生成高清 PNG':'正在渲染 2D 背景';
+ const project=['project','library','close'].includes(downloadOnly);
+ const working=project?'正在保存工程':downloadOnly?'正在生成高清 PNG':'正在渲染 2D 背景';
  progress.className='leave-space space-render';
  progress.innerHTML='<b role="status">'+working+' · '+view.width+' × '+Math.round(view.width*9/16)+'</b>'+
   '<p>取消后可以留在这里继续修改。</p><div><button type="button">取消渲染</button></div>';
@@ -865,24 +874,45 @@ async function finishView(downloadOnly){
   if(depthFile)temporary.push(depthFile);
   if(cancelled||finder!==d)return;
   const info={...(d.reframe?d.reframe:{}),kind:scene?'scene':'world',scene:id||'',building:scene?.building||source?.building||'',name,view,depthFile};
-  if(downloadOnly==='project'){
+  if(project){
    if(finder!==d)return;
    view.workspace='3d';
    draft.background={...C.backdropDefaults(),...C.backdropTone(draft.background),...info,file:await C.registerImage(pic.toDataURL())};
    temporary.push(draft.background.file);
    C.applyStands(draft);if(syncLight)Object.assign(draft.light,syncLight);
    C.validateScene(draft);
-   const blob=new Blob([JSON.stringify(C.serialise(draft,true))],{type:'application/json'});
-   if(blob.size>145*1024*1024)throw Error('工程过大，请减小导出分辨率后重试');
-   if(!cancelled&&finder===d)C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
+   const snapshot=C.serialise(draft,true);
+   if(cancelled||finder!==d)return;
+   if(downloadOnly==='project'){
+    const blob=new Blob([JSON.stringify(snapshot)],{type:'application/json'});
+    if(blob.size>145*1024*1024)throw Error('工程过大，请减小导出分辨率后重试');
+    C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
+   }
+   await A.flushDraft();
+   if(cancelled||finder!==d)return;
+   const cover=C.renderStands(target,C.finalizeDepth(pic),view.cam,view.light,syncLight);
+   await A.projects.saveStage(d,snapshot,cover);
+   if(downloadOnly==='close')return true;
+   if(downloadOnly==='library'&&!cancelled&&finder===d){
+    const card=A.projects.stageSession(d);
+    progress.close();A.close();
+    await A.replace(draft,false,null,{card});temporary.length=0;
+    if(!scene)A.worldData={source,data,file:draft.background.file,frames:new Set([draft.background.file])};
+    await A.projectHome.show(true);
+   }
    return;
   }
   const file=await C.registerImage(pic.toDataURL('image/png'));
   temporary.push(file);
   if(cancelled||finder!==d)return;
   const desk=canvasSelection(d,view,draft);
+  if(d.intent?.fresh){
+   await A.flushDraft();
+   if(cancelled||finder!==d)return;
+   A.switchDocument(A.projects.stageSession(d));
+  }
   progress.close();A.close();
-  const b=await A.setBackground(file,info,false,null,syncLight,[],draft,desk);
+  const b=await A.setBackground(file,info,false,null,syncLight,[],draft,desk,!!d.intent?.fresh);
   temporary.length=0;
   A.canvasStand.remember(b,scene?data:null);
   if(!scene){
@@ -1067,6 +1097,7 @@ A.viewActions={
   showControls();return preview();
  },
  'space-save':()=>finishView('project'),
+ 'library-view':()=>finishView('library'),
  'space-world':()=>{
   const d=finder;if(!d||d.loading)return;
   A.worldIntro(null,{draft:finalDraft(d),pane:d.pane});

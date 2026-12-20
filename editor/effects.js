@@ -50,13 +50,17 @@ list.push({id:'spotlight',family:'glow',index:27,category:'光源与辉光',name
  color:'#ffdb99',width:896,ratio:WIDE,opacity:100,under:true});
 list.push({id:'orb',family:'glow',index:28,category:'光源与辉光',name:'掌心光球',keywords:'魔法 法术 光团 紫光 发光 能量球 手心 光球 magic orb hand spell glow energy',refs:[],
  color:'#a434ff',width:410,ratio:1,opacity:100,under:false});
+list.push({id:'blade-glint',family:'glow',index:29,category:'光源与辉光',name:'刃口反光',keywords:'高光 边缘 锐光 光芒 反射 斧头 剑 尖端 金属 streak lens flare glint specular',refs:[],
+ color:'#98b4ff',width:580,ratio:1,opacity:100,under:false});
+list.push({id:'mist-bank',family:'air',category:'氛围',name:'层叠迷雾',keywords:'浓雾 雾气 空气 烟雾 烟尘 灰色 前景 阴影 horror fog mist smoke clouds',refs:[],
+ color:'#999eaf',width:1510,ratio:WIDE,opacity:84,under:false});
 C.fx=list;C.fxById=Object.fromEntries(list.map(f=>[f.id,f]));C.fxGroups=[...new Set(list.map(f=>f.category))];
 C.fxLayer=(id,overrides={})=>{
  const f=C.fxById[id];
  const y=360;
  return {id,uid:C.uid(),color:f.color,x:640,y,width:f.width,opacity:f.opacity,angle:0,behind:f.under,
   ...(f.tiles?{distribution:f.distribution,particleSize:100,seed:17}:{}),amount:f.amount??0,text:f.text||'',anchor:'free',bind:'',flip:false,visible:true,
-  ...(id==='spotlight'?C.spotDefaults:id==='orb'?C.orbDefaults:{}),...overrides};
+  ...(id==='spotlight'?C.spotDefaults:id==='orb'?C.orbDefaults:C.cinemaDefaults?.(id)),...overrides};
 };
 C.uid=()=>Math.random().toString(36).slice(2,11);
 })();

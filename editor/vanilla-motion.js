@@ -175,6 +175,7 @@ M.bake=(a,d)=>{
  Object.assign(a,M.skeleton(d,a),{motionFrame:{...d},dying:false});
  delete a.flex;
  for(const hand of ['right','left']){
+  a[hand==='right'?'raScale':'laScale']=100;
   const old=a.hands[hand],h=C.handSettings({...old,auto:true,armWidth:100,twist:0,profileWidth:100,
    depth:100,shieldHeight:100,facet:0,tip:0,crest:100});
   if(a[hand]==='item/mace')delete h.amethyst3d;

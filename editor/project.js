@@ -248,6 +248,7 @@ function validate(s){
   }
   for(const k of ['shield','shieldInk','glintColor','stroke','rimColor'])if(a[k])check(color(a[k]));
   check(C.validOffsets(a.offsets)&&C.validFlex(a.flex));
+  limits(a,{raScale:[60,190],laScale:[60,190]});
   check(C.relight.valid(a.relight),'局部补光参数无效');
   for(const [key,v] of Object.entries(a.angles))check(Object.hasOwn(C.joints,key)&&Array.isArray(v)&&v.length===3&&v.every(n=>range(n,-360,360)));
  }
@@ -261,6 +262,7 @@ function validate(s){
    check(Object.hasOwn(C.fxById,l.id));
    if(l.id==='spotlight')check(C.validSpot(l),'舞台聚光参数无效');
    if(l.id==='orb')check(C.validOrb(l),'光球参数无效');
+   if(C.cinemaDefaults(l.id))check(C.validCinemaFX(l),'镜头光效参数无效');
    if(l.flipY!=null)check(typeof l.flipY==='boolean');
    if(l.bind)check(safeID(l.bind)&&Object.hasOwn(C.fxPoints,l.anchor));
    if(l.pair)check(l.bind&&safeID(l.pair)&&Object.hasOwn(C.fxPoints,l.pairAnchor));
@@ -497,7 +499,66 @@ C.modelArchive=value=>stored('item-model-pack-v1',value);
 C.offlineOriginals=value=>stored('reference-proofs-v1',value);
 // Local UI font is deliberately outside every project and workshop format.
 C.interfaceFont=value=>stored('ui-font-v1',value);
-C.draft=value=>stored('draft',value);
+// The home banner stays in this profile, independently of project files.
+C.projectBanner=value=>stored('project-home-appearance-v1',value);
+// Keep the v1 database and the old draft read/write contract. A new draft
+// points to the full versioned project record, so a 100 MB world is stored
+// only once. The gallery reads only small metadata rows, never world data.
+const projectKey=id=>{
+ check(/^p[a-f0-9]{32}$/.test(id),'无效的工程编号');
+ return 'project-file:'+id;
+};
+C.projectShelf={
+ async last(){
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('work'),s=tx.objectStore('work'),req=s.get('draft');
+   let file,card;
+   req.onsuccess=()=>{
+    const ptr=req.result?.currentProject;
+    if(!req.result?.project&&typeof ptr==='string'&&/^p[a-f0-9]{32}$/.test(ptr)){
+     file=s.get(projectKey(ptr));card=s.get('project-card:'+ptr);
+    }
+   };
+   tx.oncomplete=()=>resolve({data:(file||req).result,card:card?.result});
+   tx.onerror=tx.onabort=()=>reject(Error('无法读取上次的工程'));
+  });
+ },
+ get:id=>stored(projectKey(id)),
+ async list(){
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('work'),s=tx.objectStore('work');
+   const list=s.getAll(IDBKeyRange.bound('project-card:','project-card:\uffff'));
+   tx.oncomplete=()=>resolve(list.result);
+   tx.onerror=tx.onabort=()=>reject(Error('无法读取项目库'));
+  });
+ },
+ async save(card,data,latest=true){
+  const key=projectKey(card.id),db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('work','readwrite'),s=tx.objectStore('work');
+   // Two tabs might have started on the same draft. The caller forks a
+   // new project if an edit from another tab has landed since loading.
+   const index='project-card:'+card.id,prior=s.get(index);
+   let changed=false;
+   prior.onsuccess=()=>{
+    if(prior.result&&prior.result.revision!==card.revision){changed=true;return}
+    try{
+     s.put({...card,revision:(card.revision||0)+1},index);
+     s.put(data,key);
+     if(latest)s.put({currentProject:card.id},'draft');
+    }catch(e){tx.abort();reject(e)}
+   };
+   tx.oncomplete=()=>resolve(!changed);
+   tx.onerror=tx.onabort=()=>reject(Error('项目库保存失败，请检查本机空间'));
+  });
+ },
+ async select(id){
+  projectKey(id);await stored('draft',{currentProject:id});
+ }
+};
+C.draft=value=>value===undefined?C.projectShelf.last().then(last=>last.data):stored('draft',value);
 // Keep the index independent from full saves so opening the list doesn't
 // deserialize every world capture, pack and uploaded PNG. Both entries
 // are created/deleted atomically even when two editor windows are open.

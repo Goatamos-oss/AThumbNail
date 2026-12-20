@@ -21,6 +21,7 @@ function browsePanel(step,query,section){
  if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'})}
 }
 async function place(asset,d,solid=false){
+ if(asset.type==='light-element'){A.run('fx',asset.id);return}
  const resource=asset.type==='resource',key=asset.id,pack=C.pack,source=A.s;
  if(resource){
   if(d||solid)await C.prepareItems([key]);
@@ -97,11 +98,11 @@ function catalog(d,tools){
   const detail=[C.assetFacet(a)||a.group,key].filter(Boolean).join(' · ');
   const action=resource&&C.handBlock(id)&&!C.texSrc(id);
   add(kind,a.name,detail,C.assetTerms(a),d&&three?'放进场景':action?'添加立体方块':'加到画布',()=>place(a,d,!!action),{
-   id,asset:a,flat:!three,preview:resource?['item',id]:['label',id],
+   id,asset:a,flat:!three,preview:resource?['item',id]:[a.type==='light-element'?'fx':'label',id],
    equip:resource&&three&&selected?selected:null,solid:!d&&resource&&three&&!action?()=>place(a,d,true):null
   });
  }
- for(const a of C.fx)add('fx',a.name,a.category,indexed(a,'特效 '+a.category+' '+a.family),'添加特效',()=>{
+ for(const a of C.fx)if(!C.lightElement(a.id))add('fx',a.name,a.category,indexed(a,'特效 '+a.category+' '+a.family),'添加特效',()=>{
   if(d&&C.isSpot(a))A.run('spot-add-3d');else{A.run('look');A.run('fx',a.id)}
  },{id:a.id,preview:['fx',a.id],flat:!C.isSpot(a)});
  for(const hit of all){

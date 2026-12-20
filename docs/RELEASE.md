@@ -5,7 +5,7 @@
 ## 版本和素材
 
 - 同步 `package.json`、`package-lock.json`、`editor/updater.js`、Windows 程序集、清单和网站中的版本。用 `package.json` 的 `windowsRevision`、`editor/updater.js` 的 `C.windowsRevision` 及程序集、清单的第四段标记 Windows 修订号。新版本从 0 开始。将变更写到 `docs/releases/版本号.md`，标题后的第一段用于程序内更新说明，最多 700 个字符。
-- 在 `site/releases.cjs` 追加中英双语标题、摘要和发布日期。只合入后续版本的改动填写 `included`，不为它单独挂下载链接。构建时从 `release.json` 读取主推版本，旧记录自动进入历史。核对换装演示、面板截图和发布版本一致。
+- 在 `editor/releases.js` 追加中英双语标题、摘要和发布日期。只合入后续版本的改动填写 `included`，不为它单独挂下载链接。构建时从 `release.json` 读取主推版本，旧记录自动进入历史。桌面端在每个版本或修订首次成功启动时显示同一份公告，网页版仅手动查看。核对换装演示、面板截图和发布版本一致。
 - 检查 [参考图索引](REFERENCES.md) 和 [素材说明](../THIRD_PARTY.md)。原始封面、客户端 JAR、玩家本地资源包和私有校样均留在本机。
 - 在项目根目录安装依赖并运行测试。首次运行需要联网获取并校验纹理和皮肤。测试缓存位于 `dist/test-cache`。已有本机资源时可设置 `ATHUMBNAIL_RESOURCES`，文件命名与校验方式见 [vanilla-cache.cjs](../tools/vanilla-cache.cjs)。
 

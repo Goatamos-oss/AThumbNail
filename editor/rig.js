@@ -138,8 +138,15 @@ function skeleton(a){
  const body=bone(root,'body',[0,0,0]);
  const neck=bone(body,'head',[0,12,0]),headScale=(a.headScale??100)*.01;
  const head=headScale===1?neck:v=>neck(v.map(q=>q*headScale));
- const ra=bone(body,'ra',[-4-arm/2,10,0]);
- const la=bone(body,'la',[4+arm/2,10,0]);
+ // Scale the entire chain from the shoulder, before bending. Sleeve, elbow,
+ // cuff, armor, grip, held mesh and tip anchors stay on a single skeleton.
+ const chain=(key,x)=>{
+  const upper=bone(body,key,[x,10,0]);
+  const scale=(a[key+'Scale']??100)*.01;
+  return scale===1||a.viewHand?upper:p=>upper(p.map(v=>v*scale));
+ };
+ const ra=chain('ra',-4-arm/2);
+ const la=chain('la',4+arm/2);
  const rl=bone(root,'rl',[-2,0,0]),ll=bone(root,'ll',[2,0,0]);
  if(!a.mob&&!a.viewHand){
   for(const [k,f] of Object.entries({ra,la,rl,ll}))hinged(f,C.jointBend(a,k),k.endsWith('a')?-4:-6);
@@ -171,6 +178,25 @@ C.poseRig=(a,measure=false)=>{
   if(Object.hasOwn(C.flexJoints,key))joints[key].hinge=bone([0,key.endsWith('a')?-4:-6,0]);
  }
  return {joints,root:s.root,world:s.world};
+};
+// Bake a view-space push into body-local coordinates once. This is a
+// composition tool, not a camera constraint. Orbiting later never moves it.
+C.pushArm=(actor,key,from,amount=7)=>{
+ if(!['ra','la'].includes(key)||actor.mob||actor.viewHand)return;
+ const a={...actor,...from},joint=C.poseRig(a).joints[key];
+ const [x,y,z]=joint.center;
+ const {scene,F}=camera(a,geometry(a));
+ const ray=F?[(scene?.sx??a.lensShift??0)-x,(scene?.sy??5)-y,F-z]:[0,0,1];
+ const distance=Math.hypot(...ray)||1;
+ const step=Math.min(amount,F?Math.max(0,(F-z-7)*.48):amount);
+ if(step<=0)return;
+ const next=C.jointOffset(actor,key).map((v,i)=>v+step*joint.basis[i].reduce((s,n,k)=>s+n*ray[k],0)/distance);
+ // If one axis runs out of travel, stop all three together instead of
+ // letting the projected shoulder slide sideways through the chest.
+ if(next.some(v=>Math.abs(v)>C.moveLimit))return;
+ C.setJointOffset(actor,key,next);
+ actor[key+'Scale']=Math.min(190,Math.round((actor[key+'Scale']??100)*1.16));
+ return true;
 };
 function geometry(a){
  if(a.motes)return C.particleMesh(a,fn);

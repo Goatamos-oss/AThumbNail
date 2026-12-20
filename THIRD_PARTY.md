@@ -15,6 +15,8 @@
 
 编辑器离线使用 [GNU Unifont 16.0.04](https://unifoundry.com/pub/unifont/unifont-16.0.04/font-builds/unifont-16.0.04.hex.gz) 的原始压缩字形。字体依据 [SIL Open Font License 1.1](editor/vendor/unifont-LICENSE.txt) 分发，版权声明及许可全文随程序提供。英文字母与数字仍可使用已选资源包的字形。
 
+选择「Minecraft 像素」界面字体后，编辑器在本机从已加载的 ASCII 贴图和 GNU Unifont 的中文点阵生成临时字形。主题文件只记录字体选项，未覆盖的字使用系统字体。
+
 ## 平面参考与模板
 
 50 个构图的名称、作者、视频地址与原图 SHA-256 见[选图表](docs/REFERENCES.md)。项目不附带这 50 张原封面。编辑器根据选图拆分人物、装备、场景、光照与前景。模板卡片和网页中的预览图由编辑器渲染。部分背景以公开缩略图为输入进行生成式去除和补画，记录见[背景说明](docs/BACKGROUNDS.md)。这些参考画面与预览图不提供单独的 CC0 或商业使用授权。请根据用途确认素材许可，或替换为自己的背景、人物和资源包。

@@ -330,7 +330,7 @@ A.library=()=>{
    search('搜动作、作者、道具…',A.query)+line(choose('动作类别',poseGroups,A.category,'category'),choose('动作来源',poseFields,A.poseField||'','pose-field'));
  }
  if(st==='elements'){
-  const particle=A.elementMode==='particle',three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d));
+  const particle=A.elementMode==='particle',three=A.elementMode==='3d',pool=C.elementChoices(three);
   const group=()=>particle?choose('粒子分类',C.particleOptions(),A.particleGroup||'','particle-group'):
    choose('元素分类',{...groupList(pool,three?'所有 3D 对象':'常用元素'),...(!three?{'*':'全部元素'}:{})},A.category,'category');
   const query=search(particle?'搜监守者、音波、图腾、方块…':three?'搜生物、站脚平台、末地水晶…':'搜字体、爱心、箭头、名牌…',A.query);
@@ -422,11 +422,13 @@ A.choices=()=>{
   }else html=A.playerPanel(a,A.tab);
  }
  if(st==='elements'){
-  const hot=['first-person','aim-ring','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
-  const three=A.elementMode==='3d',pool=C.labels.filter(d=>C.isSpatial(d)===three&&C.availableLabel(d)),all=three||!!q||!!A.category;
-  const arr=A.elementMode==='particle'?C.particleRows(A.particleGroup,q):all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]).filter(Boolean);
+  const hot=['first-person','aim-ring','orb','hardcore','rank','player','double-life','pointer-red','pointer-white','focus-life','ht','level','mystery-life','single','voice'];
+  const three=A.elementMode==='3d',pool=C.elementChoices(three),all=three||!!q||!!A.category;
+  const arr=A.elementMode==='particle'?C.particleRows(A.particleGroup,q):all?C.findElements(pool,q).filter(d=>!A.category||A.category==='*'||A.category===d.group):hot.map(k=>C.byLabel[k]||C.lightElement(k)).filter(Boolean);
   html=A.elementMode==='particle'?section(arr.length+' 个粒子 · '+C.pack.version)+note('可直接用在 2D 画布，也能放进 3D 场景。'):section(all?arr.length+(three?' 个 3D 对象':' 个元素'):'常用 · '+pool.length+' 个元素',three?'':all?btn('popular','返回常用','','','flat'):btn('all-labels','看全部','','','flat'));
-  html+=groupTiles(arr.slice(0,A.page).map(d=>card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
+  html+=groupTiles(arr.slice(0,A.page).map(d=>d.type==='light-element'?
+   card('fx',d.id,thumb('fx',d.id,201,110),d.name,A.fxActive&&A.s.fx.some(v=>v.uid===A.fx&&v.id===d.id)):
+   card('label',d.id,thumb('label',d.id,201,110),d.name,A.selected().obj.id===d.id,d.ref)));
   if(three&&!q&&!A.category)html+=btn('vault','更多立体物品与方块','box','solid','wide');
   if(!arr.length)html+=blank('没找到符合条件的素材，可切换 2D / 3D 分类。');
   if(A.page<arr.length)html+=section('',btn('more','显示更多','down','','wide'));
@@ -467,8 +469,11 @@ function handControls(a,side,stage=null){
  const {toggle,color,slide,textField,select}=costumeFields(a,stage);
  const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
  const inHand=a.hands[side];
+ const arm=side==='right'?'ra':'la';
  const active=d!=='none',name=d==='item/mace'&&inHand.amethyst3d?'紫晶重锤':inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
  const content=line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
+  (a.viewHand?'':slide('手臂与手持 (%)','a.'+arm+'Scale',60,190)+
+    line(btn('arm-push','推向镜头','camera',arm),btn('arm-home','肩部归位','undo',arm)))+
   (active?toggle('随动作调整握持',key+'.auto')+toggle('物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
     slide('物品亮度 (%)',key+'.brightness',30,190)+
     slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!(d==='item/end_crystal'&&inHand.crystal3d)&&!(d==='item/mace'&&inHand.amethyst3d)&&C.extrudedItem(d)?
@@ -889,12 +894,14 @@ A.lookPanel=()=>{
    select('第二个跟随点','f.pair',actorList('只跟随一个部位'))+
    (layer.pair?select('另一部位','f.pairAnchor',C.fxPoints,layer.anchor)+toggle('沿两点连线旋转','f.align')+note('效果跟随两个部位的中点，可在画布拖动微调。'):''):'');
  const palette=[['#294267','#e6caac'],['#697987','#ffedce'],['#8f334e','#ffca62'],['#15316f','#8decff'],['#431722','#fa6934'],['#2c2566','#c596fb']];
- let html=A.lookButton(s.look)+details('一键打光',groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
+ let html=A.lookButton(s.look)+details('一键打光',
+  line(btn('fx','舞台聚光','spotlight','spotlight'),btn('fx','刃口反光','sun','blade-glint'))+
+  (A.actor()?.visible?line(btn('relight','局部补光','brush')):'')+
+  groupTiles(C.lightPresets.map((v,i)=>`<button class="tile" data-action="lighting" data-val="${v.id}" aria-pressed="${s.light.id===v.id}"><span style="display:block;border-radius:4px;aspect-ratio:2.7;width:100%;background:radial-gradient(circle at 70% 20%,${palette[i][1]},${palette[i][0]})"></span>${v.name}</button>`),true),true,'sun');
  const l=s.light;
- html='<div class="finish-tools">'+line(btn('open-weather','2D 天气','weather','',s.weather2D?.enabled?'weather-on':''),btn('open-lens','镜头效果','camera'),
-  ...(C.lensActive(s.lensFX)?[act('clear-lens','trash','移除镜效')]:[]))+
-  line(btn('fx','舞台聚光','spotlight','spotlight'),btn('fx','掌心光球','orb','orb'))+
-  (A.actor()?.visible?line(btn('relight','局部补光','brush')):'')+'</div>'+html;
+ html+=details('氛围',line(btn('open-weather','2D 天气','weather','',s.weather2D?.enabled?'weather-on':''),btn('fx','层叠迷雾','weather','mist-bank')),false,'weather');
+ html+=details('镜头',line(btn('open-lens','镜头效果','camera'),
+  ...(C.lensActive(s.lensFX)?[act('clear-lens','trash','移除镜效')]:[])),false,'camera');
  if(C.canGradeReference(s))html=details('参考图光色',slide('校准强度 (%)','l.referenceGrade',0,100)+note('只调整模板的色调、分区明暗和对比度。设为 0 关闭。'),true,'sun')+html;
  html+=details('主光位置',note('拖动画布上的太阳移动光源。前后距离决定迎光或逆光。')+
   bar('source-mode',[['sun','平行光'],['point','定点光']],l.source)+
@@ -915,13 +922,19 @@ A.lookPanel=()=>{
    C.isOrb(layer)?(s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+A.orbFields(layer,fxFollow):
    layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
    (s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+
-   A.layerOrder.panel(layer,'f')+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+(C.fxById[layer.id].tiles?
+   (layer.id==='mist-bank'?'':A.layerOrder.panel(layer,'f'))+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+
+   (layer.id==='blade-glint'?
+    slide('反光晕','f.glare',0,100)+slide('光线宽度','f.streak',0,100)+slide('交叉星芒','f.spikes',0,100)+slide('镜片反射','f.refraction',0,100):
+    layer.id==='mist-bank'?slide('前景雾占比 (%)','f.mistDepth',0,100)+slide('雾团大小 (%)','f.mistScale',30,230)+
+    slide('雾中暗部','f.mistShade',0,100)+slide('留清晰区','f.mistFocus',0,100)+
+    slide('清晰区左右 (%)','f.mistX',0,100)+slide('清晰区上下 (%)','f.mistY',0,100)+slide('雾形种子','f.mistSeed',1,65535):'')+
+   (C.fxById[layer.id].tiles?
      select('粒子分布','f.distribution',{cloud:'散布',ring:'环形',trail:'轨迹'})+slide('粒子数量','f.amount',1,850)+
      slide('单颗大小 (%)','f.particleSize',10,400)+slide('随机种子','f.seed',0,999):
      layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
-    fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+(A.layerOrder.applies(layer)?'':toggle('放在人物身后','f.behind')):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
+    fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+(layer.id==='mist-bank'||A.layerOrder.applies(layer)?'':toggle('放在人物身后','f.behind')):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
    bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','飘散'],['air','氛围'],['motion','动感'],['studio','封面']],A.effectType)+
-   groupTiles(C.fx.filter(f=>f.family===A.effectType).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
+   groupTiles(C.fx.filter(f=>f.family===A.effectType&&!C.lightElement(f.id)&&!C.isSpot(f)&&!C.cinemaDefaults(f.id)).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
  return html;
 };
 // Store disclosure choices on this editor session only. Undo, a different

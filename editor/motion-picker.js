@@ -29,6 +29,7 @@ A.poseSubjectView=(a,scene=A.space)=>{
  return {yaw,pitch:cam.pitch,roll:0,perspective:a.perspective||30,lensShift:0};
 };
 A.acceptPoseDraft=(target,source)=>{
+ target.raScale=source.raScale??100;target.laScale=source.laScale??100;
  for(const k of ['pose','angles','offsets','flex','motionFrame','clipFrame','right','left','hands','dying','elytra','wingSpread']){
   if(source[k]!==undefined)target[k]=structuredClone(source[k]);else delete target[k];
  }

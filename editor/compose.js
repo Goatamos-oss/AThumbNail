@@ -396,8 +396,10 @@ function drawEffect(g,pos,k,duel){
  try{C.renderLayer(g,pos,pos.x,pos.y,k)}finally{if(side)g.restore()}
 }
 function effects(g,layers,behind,k,anchors,duel){
- for(const layer of layers)if(layer.visible&&!layer.occlusion&&layer.behind===behind&&!C.isSpot(layer)){
-  const pos=C.resolvedFx(layer,anchors);
+ for(const layer of layers)if(layer.visible&&!layer.occlusion&&(layer.behind===behind||layer.id==='mist-bank')&&!C.isSpot(layer)){
+  const fx=layer.id==='mist-bank'?C.mistLayer(layer,behind):layer;
+  if(!fx.opacity)continue;
+  const pos=C.resolvedFx(fx,anchors);
   if(pos)drawEffect(g,pos,k,duel);
  }
 }
@@ -737,7 +739,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    fade.addColorStop(0,'#01030a');fade.addColorStop(.55,'#01030a44');fade.addColorStop(1,'#01030a00');
    g.save();g.fillStyle=fade;g.globalAlpha=l.upperFade*.01;g.fillRect(0,0,1280,146);g.restore();
   }
-  for(const fx of state.fx)if(fx.visible&&fx.behind&&fx.bind&&!fx.occlusion&&!C.isSpot(fx))marks(fx);
+  for(const fx of state.fx)if(fx.visible&&(fx.behind||fx.id==='mist-bank')&&fx.bind&&!fx.occlusion&&!C.isSpot(fx))marks(fx);
   effects(g,state.fx,true,k,earlyMarks,state.duel);
   for(const d of labels)if(d.visible){
    if(d.id==='platform'){

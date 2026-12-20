@@ -100,6 +100,7 @@ function paint(){
     notice('人物精绘 '+(A.frame.total-A.frame.pending)+' / '+A.frame.total+' · 可继续编辑');
    }else if(refining){refining=false;title()}
   }
+  A.projects.painted(clean?null:A.s);
   A.thumbnailReview?.draw(photo);
   updateOutline(hover);
  }catch(e){A.warn(e)}
@@ -120,10 +121,41 @@ A.refresh=(keep=false)=>{
  if(keep){focus?.();$('choices').scrollTop=scroll}
 };
 function saved(msg){$('saved').textContent=msg}
+let written=0,saving=null;
+function writeDraft(){
+ const seq=version;
+ if(saving?.seq===seq)return saving.task;
+ const task=(async()=>{
+  const msg=await A.projects.save(C.serialise(A.s,true,A.originalPack||C.pack));
+  if(version!==seq)return;
+  written=seq;saved(msg);
+  if(location.hash)try{window.history.replaceState(null,'',location.href.split('#')[0])}catch{}
+ })();
+ saving={seq,task};
+ task.then(()=>{if(saving?.task===task)saving=null},()=>{if(saving?.task===task)saving=null});
+ return task;
+}
 A.flushDraft=async()=>{
- if(!A.s||!version)return;
+ if(!A.s)return;
  clearTimeout(pendingSave);
- await C.draft(C.serialise(A.s,true,A.originalPack||C.pack));saved('草稿已保存');
+ if(written!==version){
+  // A rapid click on Home can beat the scheduled first paint.
+  if(raf&&!A.space&&!A.originalPack){cancelAnimationFrame(raf);paint()}
+  await writeDraft();
+ }
+ await A.projects.idle;
+};
+A.closeDraft=async()=>{
+ if(!A.s)return;
+ A.finishEdit();
+ await A.flushDraft();
+ if(A.space)await A.saveSpaceOnExit();
+};
+A.switchDocument=card=>{
+ clearTimeout(pendingSave);written=++version;
+ undo.length=0;redo.length=0;
+ A.projects.begin(card);A.legacyRef='';
+ saved(card?'草稿已保存':'本地编辑');
 };
 A.useTemplate=id=>{
  if(Object.hasOwn(C.templateById,id))dispatch('apply-template',id);
@@ -132,11 +164,7 @@ A.autosave=()=>{
  const seq=++version;clearTimeout(pendingSave);saved('保存中…');
  pendingSave=setTimeout(async()=>{
   try{
-   const data=C.serialise(A.s,true,A.originalPack||C.pack);await C.draft(data);
-   if(seq===version){
-    saved('草稿已保存');
-    if(location.hash)try{window.history.replaceState(null,'',location.href.split('#')[0])}catch{}
-   }
+   await writeDraft();
   }catch{if(seq===version)saved('按 Ctrl+S 保存工程')}
  },480);
 };
@@ -211,14 +239,21 @@ function defaults(keepTool=false){
  A.fxActive=false;A.directPick=false;A.hand='right';A.armyTab='shape';A.trimPart='all';A.currentActor=A.s.actors[0]?.id||'';A.selection=A.currentActor||'bg';A.right='object';A.step='templates';A.joint='head';A.page=48;
  zoom=1;offset=[0,0];original=clean=mini=false;fold('library');
 }
-A.replace=async(state,save=false,prior=null)=>{
+A.replace=async(state,save=false,prior=null,documentChange=null)=>{
  if(replacing)return;
  replacing=true;
  const old=prior||(A.s?snap():null);
  try{
   const [bg]=await Promise.all([C.loadBackdrop(state),C.prepareActors(state)]);
+  if(documentChange){
+   A.projectHome.dismiss();
+   if(A.space)A.stopFinder();
+   A.switchDocument(documentChange.card);
+  }
   A.s=state;A.background=bg;defaults();
-  if(old&&save)record(old);
+  if(old&&save&&(!documentChange||documentChange.keepUndo))record(old);
+  else if(documentChange&&!documentChange.card)A.autosave();
+  if(documentChange&&!documentChange.keepUndo)C.releaseUnused([state,...A.bufferStates()]);
   A.cancelComparison();original=false;
   A.refresh();
  }finally{replacing=false}
@@ -335,7 +370,7 @@ function dragStands(actor,x,y,disable){
  if(!overlay.hidden)$('cursor-tip').textContent=platform?'松手站上平台 · Alt 取消吸附':nearest?'已吸附脚底 · Alt 可自由移动':'对准圆点吸附脚底';
  return nearest?{pt:nearest,platform}:null;
 }
-A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additions=[],draft=null,desk=null)=>{
+A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additions=[],draft=null,desk=null,fresh=false)=>{
  const id=typeof image==='string'?image:await C.registerImage(image.toDataURL('image/png'));
  const before=prior||snap(),s=draft||A.s;
  A.s=s;
@@ -352,7 +387,8 @@ A.setBackground=async(image,info,preserve=false,prior=null,syncLight=null,additi
   }else{setStep('backgrounds');select('bg',false)}
   if(['scene','world'].includes(info.kind))A.bgGroup='scenes';
  }
- commit(before,preserve);return s.background;
+ if(fresh){A.autosave();A.refresh()}else commit(before,preserve);
+ return s.background;
 };
 async function backdrop(ref){
  if(!C.plateByRef[ref]||A.s.background.kind==='plate'&&A.s.background.ref===ref)return;
@@ -609,6 +645,20 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   A.editPlayer(actor,a=>{C.swapHands(a);A.followSwappedHand(a)});
  },
  'item-volume':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,true)),
+ 'arm-push':key=>A.editPlayer(A.currentPlayer(),a=>{
+  const stage=A.space,cam=stage?.frame?.cam,point=stage?.stands.find(p=>p.id===a.id);
+  let source=a;
+  if(point&&cam){
+   const view=C.sceneDraft(stage,cam,stage.frame.light);
+   const {yaw,sceneLens}=C.stageProjection({...C.backdropDefaults(),view},point,a);
+   source={...C.worldRig(a,point),yaw,sceneLens,pitch:cam.pitch,roll:0};
+  }else if(!stage)source=C.sceneActors(A.s,a.id).find(o=>o.id===a.id)||a;
+  if(!C.pushArm(a,key,source))A.toast('已到手臂位移上限',true);
+ }),
+ 'arm-home':key=>A.editPlayer(A.currentPlayer(),a=>{
+  if(!['ra','la'].includes(key))return;
+  C.setJointOffset(a,key,[0,0,0]);a[key+'Scale']=100;
+ }),
  'item-vanilla':side=>A.editPlayer(A.currentPlayer(),a=>C.itemLook(a,side,false)),
  'reset-hand':side=>A.editPlayer(A.currentPlayer(),a=>{
   const h=C.fitHand(a,side);
@@ -758,9 +808,14 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
  'toggle-fx':id=>A.change(()=>{const fx=A.s.fx.find(f=>f.uid===id);fx.visible=!fx.visible}),
  fx:id=>{
   if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
+  if(C.lightElement(id)){
+   A.rememberElement(id);
+   if(A.right!=='look')look();
+  }
   A.change(()=>{
    const actor=A.selected().kind==='actor'?A.actor():null;
-   const v=id==='spotlight'?C.spotFor(actor):id==='orb'?C.orbFor(actor,A.frame,A.s):
+   const v=C.cinemaDefaults(id)?C.cinemaFX(id,actor,A.frame,A.s):
+    id==='spotlight'?C.spotFor(actor):id==='orb'?C.orbFor(actor,A.frame,A.s):
     C.fxLayer(id,{opacity:C.fxById[id].family==='glow'?56:68});
    A.s.fx.push(v);A.fx=v.uid;A.fxActive=true;A.showGuides=true;
   },true);
@@ -1059,7 +1114,7 @@ stage.addEventListener('wheel',e=>{
 },{passive:false});
 document.addEventListener('keydown',e=>{
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),editing=!!e.target.closest('input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea,[contenteditable]');
- if(e.isComposing||e.defaultPrevented)return;
+ if(e.isComposing||e.defaultPrevented||A.projectHome.visible)return;
  if(key==='enter'&&!e.isComposing&&e.target.id===(A.space?'stage-player':'player')){if(!e.repeat&&$('busy').hidden)dispatch('player');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='variant-name'){if(!e.repeat)dispatch('save-variant');e.preventDefault();return}
  if(key==='enter'&&e.target.id==='doc-name'){dispatch('rename-ok');e.preventDefault();return}
@@ -1148,16 +1203,18 @@ async function start(version=C.local.defaultVersion){
  A.busy('正在准备 Vanilla '+version+' 和玩家皮肤，首次使用需要联网…');
  try{
   await Promise.all([C.selectPack(version),C.loadRecentSkins(),C.coverFontsReady]);
+  C.preparePixelUI?.();
   const hash=location.hash.slice(1),requested=Object.hasOwn(C.layoutAliases,hash)?C.layoutAliases[hash]:Object.hasOwn(C.templateById,hash)?hash:'';
   const publicLink=!A.desktop&&location.protocol==='https:';
-  const look=publicLink&&hash.startsWith('look-')&&(C.themeSpec.preset(hash.slice(5))||C.themeSpec.readRecipe(hash.slice(5)));
+  const look=publicLink&&hash==='font-pixel'?{font:'pixel'}:
+   publicLink&&hash.startsWith('look-')&&(C.themeSpec.preset(hash.slice(5))||C.themeSpec.readRecipe(hash.slice(5)));
   const example=publicLink&&/^project-(solstice|ice-rush|end-flight|snowbound|pulse|stormlight)$/.exec(hash);
   const post=publicLink&&/^post-([1-9][0-9]{0,14})$/.exec(hash);
   const starter=publicLink&&/^sample-(model|block|pose|item|text|character)$/.exec(hash);
-  let draft=null;
-  try{draft=await C.draft()}catch{/* Use project files if browser storage is disabled. */}
+  let draft=null,card=null,restored=false;
+  try{({data:draft,card}=await C.projectShelf.last())}catch{/* Manual .athumb remains available. */}
   A.previous=draft;
-  let issue=null,initial=false;
+  let issue=null,initial=false,externalFile=false;
   if(A.desktop){
    const preset=C.pack;
    try{
@@ -1165,7 +1222,7 @@ async function start(version=C.local.defaultVersion){
     if(opened){
      // A file opened from Explorer takes priority. Keep the last draft
      // available until the user actually changes the imported project.
-     await A.replace(await C.restore(opened));saved('工程已打开');
+     await A.replace(await C.restore(opened));saved('工程已打开');externalFile=true;
     }
    }catch(e){
     issue=e;
@@ -1189,10 +1246,14 @@ async function start(version=C.local.defaultVersion){
   }
   if(!A.s&&!requested&&draft?.project){  // A direct template link starts a new editable draft.
    try{
-    await A.replace(await C.restore(draft));saved('已恢复草稿');
+    await A.replace(await C.restore(draft));restored=true;saved('已恢复草稿');
    }catch{A.toast('无法恢复草稿，可以从工程文件继续',true)}
   }
   if(!A.s){initial=!requested&&!query.has('embedded');const next=C.template(requested);await C.preferLocalModels(next);await A.replace(next);saved('本地编辑')}
+  try{await A.projects.resume(draft,card,restored,externalFile)}catch(e){A.warn(e)}
+  // Keep the file/draft intact. The start screen and 3D reconnect prompt
+  // use the same dialog, so wait for dismissal before continuing to them.
+  if(A.desktop&&!issue&&!requested&&!query.has('embedded'))await A.showNewRelease();
   if(C.vanilla.missing().length)A.toast('部分玩家皮肤未载入，暂用原版角色。可在「人物 → 皮肤」中重试。',true);
   else if(!C.vanilla.storage)A.toast('本机缓存不可用，下次打开需要重新获取 Vanilla。',true);
   if(!C.local.plates.length)goto('backgrounds');
@@ -1208,6 +1269,7 @@ async function start(version=C.local.defaultVersion){
   else if(starter){
    try{await A.openCommunitySample(starter[1])}catch(e){A.warn(e)}
   }
+  else if(A.desktop&&!hash&&!query.has('embedded'))await A.projectHome.show(true);
   else if(initial)A.startScreen();
   else if(A.s.background.view?.workspace==='3d'&&A.canReframe(A.s.background))await A.viewActions.reframe();
   A.desktop?.ready();

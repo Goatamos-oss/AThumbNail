@@ -26,6 +26,8 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
  await p.route(entry,isolated);
  const probe=async()=>{
   await open('');
+  if(await p.isVisible('#release-notice'))await p.click('#modal-actions [data-action=close]');
+  await p.waitForSelector('#project-home');
   return p.evaluate(async()=>{
    const plan=A.desktop.acceleration.plan;
    const g=C.makeVolume(72,64,45),v=g.data;
@@ -80,6 +82,7 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
   assert.equal(stats.shared>0,enabled);
   for(const k of ['match','hit','live','invalidated','stop'])assert(stats[k],k);
  }
+ await p.click('#project-home [data-action=new-document]');
  await p.locator('[data-action="begin-3d"]:visible').first().click();
  await p.click('[data-action="choose-world"][data-val="orchard"]');
  const ready=()=>p.waitForFunction(()=>{const f=A.space;return f?.frame?.pic&&!f.frame.live&&f.presented===f.seq&&!f.inFlight&&!f.loading});

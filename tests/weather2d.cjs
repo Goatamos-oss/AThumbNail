@@ -95,6 +95,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert(!await p.evaluate(()=>A.s.weather2D));
  await open('T005');
  await p.evaluate(()=>{A.s.platformRatio='3:4';A.s.cropPosition=30;A.run('look')});
+ await p.click('#properties details[data-id=氛围]:not([open])>summary');
  await p.locator('#properties [data-action=open-weather]').first().click();
  await p.waitForSelector('#weather-apply:enabled');await p.click('[data-weather=thunder]');
  const rect=await p.locator('#weather-image').boundingBox();

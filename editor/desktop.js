@@ -67,7 +67,7 @@ async function openQueued(){
  try{
   while(queue.length){
    // Never discard a world capture, an export or the contents of an open dialog.
-   while(!A.canOpenProject())await new Promise(done=>setTimeout(done,140));
+   while(!A.canOpenProject()&&!A.projectHome?.canImport())await new Promise(done=>setTimeout(done,140));
    const token=queue.shift();
    try{
     A.finishEdit();

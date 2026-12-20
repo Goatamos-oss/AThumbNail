@@ -434,14 +434,17 @@ C.effectImage=(layer,width=720)=>{
  const f=C.fxById[layer.id];if(!f)throw Error('素材不存在');
  const w=Math.max(40,Math.min(4096,Math.round(width),Math.floor(4096*f.ratio))),h=Math.round(w/f.ratio);
  if(layer.id==='spotlight')return C.spotPreview(layer,w,h);
+ const cinema=C.cinemaDefaults(f.id);
  const key=JSON.stringify([C.pack?.key,f.id,w,layer.text,layer.amount,layer.color,layer.particleSize,layer.distribution,layer.seed,
+  cinema?[...C.cinemaKey(layer),layer.frontPass]:null,
   f.id==='orb'?[layer.core,layer.halo,layer.arcs,layer.rays,layer.sparks,layer.flare,layer.phase]:null]);
  if(cache.has(key)){const a=cache.get(key);cache.delete(key);cache.set(key,a);return a}
  // Render gradients in the same CPU path as the compositor. Switching
  // canvas backends on first read can otherwise change a few alpha values
  // when a large aura is evicted and reconstructed during a project reload.
  const img=C.canvas(w,h),g=img.getContext('2d',{willReadFrequently:true});g.scale(w/1000,h*f.ratio/1000);
- if(f.id==='orb')C.paintOrb(g,layer);else art(g,1000,1000/f.ratio,layer,f,w/1000);
+ if(cinema)C.paintCinemaFX(g,layer);
+ else if(f.id==='orb')C.paintOrb(g,layer);else art(g,1000,1000/f.ratio,layer,f,w/1000);
  while(cache.size&&(area+w*h>12000000||cache.size>=120)){const k=cache.keys().next().value,a=cache.get(k);area-=a.width*a.height;cache.delete(k)}
  if(w*h<=5600000){cache.set(key,img);area+=w*h}
  return img;

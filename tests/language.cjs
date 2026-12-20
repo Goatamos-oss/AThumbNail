@@ -74,7 +74,16 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  await p.goto('about:blank');await p.goto(origin+'/editor/index.html#open-'+ticket);
  await prompt.waitFor();
  assert.equal(requested,0);assert.deepEqual(await p.evaluate(()=>sent),[]);
+ assert.equal(await p.locator('#release-notice').count(),0);
  await select('en');await ready();
+ await p.locator('#modal[open] #release-notice').waitFor();
+ assert.match(await p.innerText('#modal-name'),/what['’]s new/i);
+ const release=require('../editor/releases.js')[require('../package.json').version];
+ assert((await p.innerText('#release-notice .release-points')).includes(release.items[0][1]));
+ assert.equal(await p.evaluate(()=>A.s.name),name);
+ assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:en','project:done:'+ticket]);
+ await shot(p,'release-notice-en');
+ await p.click('#modal .cap [data-action=close]');
  await p.waitForFunction(()=>sent.includes('desktop:ready'));
  assert.equal(requested,1);
  assert.equal(await p.evaluate(()=>A.s.name),name);

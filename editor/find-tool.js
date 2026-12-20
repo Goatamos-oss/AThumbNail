@@ -72,6 +72,7 @@ function shortcuts(d){
  add('编辑','构图辅助','grid',d?'辅助线 · 安全区 · 时长占位':'三分线 · 吸附 · 安全区','对齐 磁吸 辅助线 网格 缩略图 视频时长 黄金分割 参考线 guide composition snap 安全框 居中','composition-guide');
  if(!d)add('编辑','多屏构图','split','添加、等分或合并分隔线','PVP 双人 左右 分屏 对比 对决 分割线 隔断 split duel','canvas-split');
  if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 配方书 自动匹配成品 自定义合成 合成表 recipe crafting 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
+ add('工程','项目库','folder','浏览、打开和新建封面','工程库 最近文件 首页 保存位置 文件夹 project library home recent','project-home');
  add('工程','工程设置','tune','调整画幅、构图和导出分辨率','画布 尺寸 画幅 比例 横屏 竖屏 横版 竖版 裁剪 裁切 16:9 4:3 1:1 3:4 9:16 ratio','project-settings');
  if(!d)add('布景','导入存档 ZIP','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang','world');
  else add('布景','取景键位设置','tune','支持自定义 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
@@ -150,6 +151,7 @@ function shortcuts(d){
   add('工程','导出封面','export','PNG、JPG 或 WebP','导出图片 保存图片 成品 png jpg webp export','export');
   if(A.desktop)add('工程','桌面与打开方式','screen','快捷方式与工程文件关联','默认打开方式 桌面图标 文件关联','desktop');
   add('工程','检查更新','redo','查看版本与下载选项','升级 版本 下载 update','update');
+  add('工程','更新公告','info','版本记录与本次改动','历史版本 新功能 更新内容 gengxin gonggao whats new what’s new release notes changelog','whats-new');
  }
  const reveal=(field,section)=>()=>{
   let target;

@@ -55,6 +55,40 @@ button.template-card[aria-pressed=true]:after{content:"✓";position:absolute;ri
 .update-lead img{width:42px;height:42px}
 .update-lead b{font-size:19px;font-weight:650;letter-spacing:-.4px}
 .update-lead p{margin:1px 0 0;font-size:12px;color:var(--muted)}
+/* Offline release notes. Keep the picker and close button in reach even
+   with the largest interface font and a long historical entry. */
+#modal:has(#release-notice) #modal-body{padding:0 22px 10px;overscroll-behavior:contain}
+#modal:has(#release-notice) #modal-actions{padding:12px 22px;flex-shrink:0}
+#release-notice{font-size:var(--ui-body,14px);line-height:1.55;overflow-wrap:anywhere}
+#release-notice header{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ margin:0 -22px 4px;padding:19px 22px;
+ background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 8%,var(--card)),color-mix(in srgb,var(--accent) 18%,var(--card)));
+ border-bottom:1px solid var(--line)
+}
+#release-notice header img{width:56px;height:56px}
+#release-notice .release-meta{display:flex;gap:11px;align-items:center;font-size:var(--ui-small,12px);font-variant-numeric:tabular-nums}
+#release-notice .release-meta b{background:var(--card);color:var(--text);border-radius:5px;padding:2px 7px}
+#release-notice h2{font-size:1.5em;line-height:1.28;margin:8px 0 0;font-weight:650;letter-spacing:-.02em}
+#release-notice .release-points{list-style:none;padding:0;margin:0}
+#release-notice .release-points li{display:flex;align-items:flex-start;gap:13px;padding:13px 0}
+#release-notice .release-points li+li,#release-notice details{border-top:1px solid var(--line)}
+#release-notice .release-points .svg{width:19px;height:19px;flex:none;color:var(--accent);margin-top:2px}
+#release-notice p{margin:3px 0 0;color:var(--muted);font-size:var(--ui-label,13px)}
+#release-notice summary{padding:11px 0 7px;cursor:pointer;font-weight:550;font-size:var(--ui-label,13px)}
+#release-notice details ul{padding-left:1.25em;margin:0 0 8px;list-style:disc;font-size:var(--ui-label,13px)}
+#release-notice details li{margin:6px 0}
+#modal-actions .release-picker{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:var(--ui-label,13px)}
+#notice-version{width:auto;min-width:7em;color:var(--text);font-variant-numeric:tabular-nums}
+@media(max-width:460px){
+ #modal:has(#release-notice) #modal-body{padding:0 14px 7px}
+ #release-notice header{margin-inline:-14px;padding:14px}
+ #release-notice header img{width:38px;height:38px}
+ #release-notice h2{font-size:1.24em}
+ #modal:has(#release-notice) #modal-actions{padding:10px 14px;gap:5px}
+ #modal-actions .release-picker{font-size:0;gap:0}
+ #notice-version{font-size:14px}
+}
 .release-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:25vh;overflow:auto}
 #update-progress{width:100%;height:10px;accent-color:var(--green)}
 .digest{display:block;word-break:break-all;color:var(--green);font-size:11px}

@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.15.0")]
-[assembly: AssemblyFileVersion("0.6.15.0")]
+[assembly: AssemblyVersion("0.6.16.0")]
+[assembly: AssemblyFileVersion("0.6.16.0")]
 
 internal static class Program {
     // A coarse, local RAM budget. Never send an inventory of the machine
@@ -252,6 +252,7 @@ internal sealed class Window : Form {
     readonly string initial;
     readonly DesktopIntegration desktop;
     readonly ProjectInbox projects = new ProjectInbox();
+    readonly ProjectLibrary projectLibrary = new ProjectLibrary(Program.Home);
     readonly ProjectPipe channel = new ProjectPipe();
     readonly Queue<string> waiting = new Queue<string>();
     bool editorReady;
@@ -341,7 +342,54 @@ internal sealed class Window : Form {
             }
         }
     }
+    async void ServeLibrary(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string action) {
+        const string headers = "Cache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff";
+        using (var deferral=e.GetDeferral()) {
+            try {
+                var req=e.Request;
+                if (!Library.IsEditor(core.Source) || !req.Headers.Contains("X-AThumbNail-Local") ||
+                    req.Headers.GetHeader("X-AThumbNail-Local")!="library") throw new IOException();
+                string text=null,id=action.StartsWith("item/",StringComparison.Ordinal)?action.Substring(5):null;
+                if (req.Method=="GET" && action=="status") text=projectLibrary.Folder;
+                else if (req.Method=="GET" && action=="list") text=await Task.Run(()=>projectLibrary.List());
+                else if (req.Method=="POST" && action=="choose" && !closing) {
+                    await Task.Yield();
+                    using (var picker=new FolderBrowserDialog()) {
+                        picker.Description=Local("选择工程默认保存位置。将使用 AThumbNail Projects 子文件夹。",
+                            "Choose where to save your projects. Files go in the AThumbNail Projects subfolder.");
+                        picker.SelectedPath=projectLibrary.Folder.Length>0?projectLibrary.Folder:
+                            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                        if (!closing && picker.ShowDialog(this)==DialogResult.OK) {
+                            projectLibrary.Choose(picker.SelectedPath);
+                            text=projectLibrary.Folder;
+                        }
+                    }
+                } else if (req.Method=="GET" && ProjectLibrary.Valid(id)) {
+                    var file=projectLibrary.Open(id);
+                    e.Response=core.Environment.CreateWebResourceResponse(file,200,"OK",headers+
+                        "\r\nContent-Type: application/json\r\nContent-Length: "+file.Length);
+                    return;
+                } else if (req.Method=="POST" && ProjectLibrary.Valid(id)) {
+                    await projectLibrary.Write(id,req.Content);
+                } else throw new IOException();
+                if (text==null) e.Response=core.Environment.CreateWebResourceResponse(null,204,"No Content",headers);
+                else {
+                    byte[] bytes=Encoding.UTF8.GetBytes(text);
+                    e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(bytes),200,"OK",headers+
+                        "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: "+bytes.Length);
+                }
+            } catch (Exception ex) {
+                if (!IsDisposed) e.Response=core.Environment.CreateWebResourceResponse(null,
+                    ex is InvalidDataException?413:404,"Unavailable",headers);
+            }
+        }
+    }
     void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
+        const string libraryPrefix = Library.Origin + "/local/library/";
+        if (e.Request.Uri.StartsWith(libraryPrefix, StringComparison.Ordinal)) {
+            ServeLibrary((CoreWebView2)sender,e,e.Request.Uri.Substring(libraryPrefix.Length));
+            return;
+        }
         const string updatePrefix = Library.Origin + "/local/update/";
         if (e.Request.Uri.StartsWith(updatePrefix, StringComparison.Ordinal)) {
             var source = (CoreWebView2)sender;
@@ -463,8 +511,8 @@ internal sealed class Window : Form {
             };
             core.WebMessageReceived += Receive;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                "if(self===top&&location.origin==='" + Library.Origin + "')Object.defineProperty(window,'athRenderTier',{value:" +
-                Program.RenderTier() + "});");
+                "if(self===top&&location.origin==='" + Library.Origin + "'){Object.defineProperty(window,'athRenderTier',{value:" +
+                Program.RenderTier() + "});Object.defineProperty(window,'athProjectLibrary',{value:1});}");
             if (IsDisposed) return;
             if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
@@ -532,9 +580,9 @@ internal sealed class Window : Form {
         try {
             flushed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             await view.CoreWebView2.ExecuteScriptAsync(
-                "Promise.resolve().then(()=>window.CoverStudio?.app?.flushDraft?.())" +
+                "Promise.resolve().then(()=>window.CoverStudio?.app?.closeDraft?.())" +
                 ".then(()=>chrome.webview.postMessage('cover:saved'),()=>chrome.webview.postMessage('cover:failed'));void 0");
-            ok = await Task.WhenAny(flushed.Task, Task.Delay(5000)) == flushed.Task && flushed.Task.Result;
+            ok = await Task.WhenAny(flushed.Task, Task.Delay(30000)) == flushed.Task && flushed.Task.Result;
         } catch (Exception) { /* The renderer may already have stopped. */ }
         flushed = null;
         if (!ok && restarting) {
