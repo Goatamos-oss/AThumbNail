@@ -526,18 +526,54 @@ C.projectShelf={
   const db=await database();
   return new Promise((resolve,reject)=>{
    const tx=db.transaction('work'),s=tx.objectStore('work'),req=s.get('draft');
-   let file,card;
+   let file,card,removed;
    req.onsuccess=()=>{
     const ptr=req.result?.currentProject;
     if(!req.result?.project&&typeof ptr==='string'&&/^p[a-f0-9]{32}$/.test(ptr)){
-     file=s.get(projectKey(ptr));card=s.get('project-card:'+ptr);
+     file=s.get(projectKey(ptr));card=s.get('project-card:'+ptr);removed=s.get('project-bin:'+ptr);
     }
    };
-   tx.oncomplete=()=>resolve({data:(file||req).result,card:card?.result});
+   tx.oncomplete=()=>resolve(removed?.result?{}:{data:(file||req).result,card:card?.result});
    tx.onerror=tx.onabort=()=>reject(Error('无法读取上次的工程'));
   });
  },
  get:id=>stored(projectKey(id)),
+ async removed(){
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('work'),s=tx.objectStore('work');
+   const marks=s.getAll(IDBKeyRange.bound('project-bin:','project-bin:\uffff'));
+   tx.oncomplete=()=>resolve(new Map(marks.result.map(mark=>[mark.id,mark])));
+   tx.onerror=tx.onabort=()=>reject(Error('无法读取回收站'));
+  });
+ },
+ async manage(card,op){
+  const id=card.id,key=projectKey(id),db=await database();
+  check(['trash','restore','purge'].includes(op));
+  // Never delete a mirrored .athumb. A tiny marker keeps that version
+  // off this device's shelf even after its local recovery copy is purged.
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('work','readwrite'),s=tx.objectStore('work');
+   const index='project-card:'+id,bin='project-bin:'+id;
+   const prior=s.get(index),draft=s.get('draft'),mark=s.get(bin);
+   let done=false;
+   mark.onsuccess=()=>{
+    if((prior.result?.revision||0)!==(card.revision||0)||prior.result?.updated>card.updated)return;
+    const flagged=mark.result&&mark.result.updated>=card.updated;
+    if(op==='trash'?flagged:!flagged||mark.result.purged||mark.result.when!==card.removed)return;
+    if(op==='restore')s.delete(bin);
+    else{
+     if(draft.result?.currentProject===id)s.delete('draft');
+     if(op==='purge'){s.delete(key);s.delete(index)}
+     if(op==='purge'&&!card.inFolder&&!prior.result?.mirrored)s.delete(bin);
+     else s.put({id,updated:card.updated,when:Date.now(),purged:op==='purge'},bin);
+    }
+    done=true;
+   };
+   tx.oncomplete=()=>resolve(done);
+   tx.onerror=tx.onabort=()=>reject(Error('项目库更新失败'));
+  });
+ },
  async list(){
   const db=await database();
   return new Promise((resolve,reject)=>{
@@ -553,12 +589,13 @@ C.projectShelf={
    const tx=db.transaction('work','readwrite'),s=tx.objectStore('work');
    // Two tabs might have started on the same draft. The caller forks a
    // new project if an edit from another tab has landed since loading.
-   const index='project-card:'+card.id,prior=s.get(index);
+   const index='project-card:'+card.id,bin='project-bin:'+card.id,trash=s.get(bin),prior=s.get(index);
    let changed=false;
    prior.onsuccess=()=>{
-    if(prior.result&&prior.result.revision!==card.revision){changed=true;return}
+    if((prior.result?.revision||0)!==(card.revision||0)||trash.result?.updated>=(prior.result?.updated||0)){changed=true;return}
     try{
-     s.put({...card,revision:(card.revision||0)+1},index);
+     if(trash.result)s.delete(bin);
+     s.put({...card,mirrored:card.mirrored||prior.result?.mirrored||false,revision:(card.revision||0)+1},index);
      s.put(data,key);
      if(latest)s.put({currentProject:card.id},'draft');
     }catch(e){tx.abort();reject(e)}

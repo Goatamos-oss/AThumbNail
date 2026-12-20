@@ -58,6 +58,7 @@ function save(session,input,thumbnail,latest=true,localOnly=false){
   const card={id:session.id,name:s.name,ratio:s.platformRatio||'16:9',revision:session.revision,
    updated:now,created:session.created||now,thumbnail:thumbnail||session.thumbnail||'',stage:s.background.view?.workspace==='3d'};
   const mirror=native&&mode==='folder'&&folder&&!localOnly;
+  card.mirrored=!!mirror||!!session.inFolder;
   let localError=null;
   try{
    if(!await db.save(card,data,latest)){
@@ -82,10 +83,10 @@ function save(session,input,thumbnail,latest=true,localOnly=false){
   return mirror&&lastIssue?'已保存在本机，文件夹写入失败':'草稿已保存';
  });
 }
-async function list(){
+async function list(includeRemoved=false){
  await pending;await locationReady;
- let local=[];
- try{local=await db.list()}catch(e){if(!folder)throw e;lastIssue=e.message}
+ let local=[],bin=new Map();
+ try{[local,bin]=await Promise.all([db.list(),db.removed()])}catch(e){if(!folder)throw e;lastIssue=e.message}
  const rows=new Map(local.map(t=>[t.id,t]));
  if(native&&folder&&mode==='folder'){
   try{
@@ -93,12 +94,26 @@ async function list(){
     if(!/^p[a-f0-9]{32}$/.test(item.id))continue;
     const prev=rows.get(item.id);
     if(!prev||prev.updated<item.updated){
-     rows.set(item.id,{...item,source:'folder',revision:prev?.revision||0});
-    }
+     rows.set(item.id,{...item,inFolder:true,source:'folder',revision:prev?.revision||0});
+    }else prev.inFolder=true;
    }
   }catch(e){lastIssue=e.message}
  }
- return [...rows.values()];
+ return [...rows.values()].filter(card=>{
+  const mark=bin.get(card.id);
+  if(!mark||mark.updated<card.updated)return true;
+  if(mark.purged||!includeRemoved)return false;
+  card.removed=mark.when;
+  return true;
+ });
+}
+function manage(card,op){
+ return queue(async()=>{
+  if(!await db.manage(card,op))throw Error(notice('工程已在其他窗口更改，请重新选择。','The project changed in another window. Select it again.'));
+  // Keep the canvas intact. Subsequent edits to a discarded active
+  // project start a new document rather than silently resurrecting it.
+  if(op==='trash'&&current.id===card.id)begin();
+ });
 }
 async function read(card){
  const data=card.source==='folder'?await native.get(card.id):await db.get(card.id);
@@ -137,7 +152,7 @@ function stageSession(d){
  return d.projectSession||(d.projectSession=d.intent?.fresh?fresh():current);
 }
 A.projects={
- info,destination,list,open,read,duplicate,begin,resume,
+ info,destination,list,open,read,duplicate,begin,resume,manage,
  get id(){return current.id},
  get active(){return !!current.updated},
  get ready(){return locationReady},

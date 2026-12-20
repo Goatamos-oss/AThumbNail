@@ -48,6 +48,18 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await launch();assert(!await p.isVisible('#project-storage'));
  await p.waitForSelector('[data-project-id]');
  assert.equal(await p.locator('[data-project-id]').count(),1);
+ const original=files.get(id);
+ await p.click('.project-trash');await p.waitForSelector('#project-bin');
+ await launch();await p.waitForSelector('#project-bin');
+ assert.equal(await p.locator('[data-project-id]').count(),0);
+ await p.click('#project-bin');await p.click('.project-restore');await p.waitForSelector('[data-project-id]');
+ assert.equal(files.get(id),original);
+ await p.click('.project-trash');await p.click('#project-bin');
+ await p.click('.project-purge');await p.click('#project-purge-confirm');
+ await p.waitForSelector('#project-new');await launch();
+ assert.equal(files.get(id),original);
+ assert.equal(await p.locator('[data-project-id]').count(),0);
+ assert.equal(await p.evaluate(id=>C.projectShelf.get(id),id),undefined);
  await p.evaluate(async()=>{
   const db=await new Promise(ok=>{const r=indexedDB.open('athumbnail-projects',1);r.onsuccess=()=>ok(r.result)});
   const tx=db.transaction('work','readwrite');
