@@ -47,6 +47,23 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  }
  await p.click('#steps [data-val=actors]');await p.click('#properties details[data-id="朝向"] summary');
  await shot(p,'block-character');
+ await p.evaluate(()=>A.appearance.paint({layout:'ore',palette:'basalt'}));
+ const stone=await p.evaluate(()=>{
+  const style=selector=>getComputedStyle(document.querySelector(selector));
+  const call=style('#command .primary'),choice=style('#properties [data-action=stage-object]'),
+   box=style('#properties .ctrl input[type=checkbox]'),summary=style('#properties details>summary'),
+   track=style('#properties .slide input[type=range]');
+  return [call.backgroundColor,call.color,choice.backgroundColor,choice.borderRadius,
+    summary.borderRadius,box.width,box.height,track.height,track.getPropertyValue('--ore-tick').trim()];
+ });
+ assert.deepEqual(stone,['rgb(60, 133, 39)','rgb(255, 255, 255)','rgb(208, 209, 212)','0px',
+  '0px','20px','20px','20px','#3c8527']);
+ const key=p.locator('#properties [data-action=stage-object]');
+ const surface=()=>key.evaluate(b=>getComputedStyle(b).backgroundColor);
+ await key.hover();assert.equal(await surface(),'rgb(231, 232, 235)');
+ await p.mouse.down();assert.equal(await surface(),'rgb(177, 178, 181)');
+ await p.mouse.move(1,1);await p.mouse.up();
+ await shot(p,'block-ore-basalt');
  await p.click('#inspector [data-action=fold-right]');
  await p.click('#expand-right');
  await p.click('#library [data-action=fold-left]');

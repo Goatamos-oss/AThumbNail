@@ -13,20 +13,20 @@ const palettes={
  graphite:colors('#89a6d9','#202123','#131415'),blue:colors('#5369e8','#191e29','#0e1118'),
  berry:colors('#f38dc0','#271f31','#18131e'),amber:colors('#f4aa55','#27241f','#161411'),
  paper:colors('#285dd2','#ffffff','#e7e9ed'),mist:colors('#146557','#f0f6f2','#d1e1dc'),
- porcelain:colors('#a14032','#fff9ee','#e7ddcc')
+ porcelain:colors('#a14032','#fff9ee','#e7ddcc'),basalt:colors('#3c8527','#323335','#222329')
 };
 const names={
  mint:'薄荷',emerald:'翡翠',parchment:'羊皮纸',candy:'柠檬糖',glacier:'冰川',ender:'紫水晶',christmas:'圣诞松林',tide:'深海',
- twilight:'暮紫',apricot:'杏桃',graphite:'石墨',blue:'靛蓝',berry:'莓果',amber:'琥珀',paper:'纸白',mist:'晨雾',porcelain:'暖瓷',custom:'自定义'
+ twilight:'暮紫',apricot:'杏桃',graphite:'石墨',blue:'靛蓝',berry:'莓果',amber:'琥珀',paper:'纸白',mist:'晨雾',porcelain:'暖瓷',basalt:'矿石灰',custom:'自定义'
 };
 const layouts={
  studio:['Studio','影棚','mint',6],
- 'ore-plus':['Ore+','矿石','emerald',0],
+ 'ore-plus':['Ore+','矿石','basalt',0],
  paper:['Paper','白纸','parchment',14],
  pop:['Pop','贴纸','candy',8],
  frost:['Frost','冰晶','glacier',16],
  end:['End','末地','ender',4],
- ore:['Ore','原版','mint',2],
+ ore:['Ore','原版','basalt',0],
  classic:['Classic','旧版','blue',7]
 };
 const density={compact:'紧凑',standard:'标准',comfortable:'舒适'};

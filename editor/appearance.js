@@ -6,7 +6,13 @@ const parts={accent:'主题色',card:'面板色',bg:'工作区底色'};
 function read(){
  try{
   const saved=localStorage.getItem(key+'.v2');
-  if(saved)return normalize(JSON.parse(saved));
+  if(saved){
+   const value=JSON.parse(saved);
+   // Only move people who chose to follow the layout's own palette.
+   if(value?.follow===true&&(value.layout==='ore'&&value.palette==='mint'||
+      value.layout==='ore-plus'&&value.palette==='emerald'))value.palette=layouts[value.layout][2];
+   return normalize(value);
+  }
   const old=localStorage.getItem(key);
   if(['graphite','paper','classic'].includes(old)){
    return normalize({layout:'classic',palette:old==='classic'?'blue':old});
@@ -48,6 +54,9 @@ function paint(p){
  };
  if(p.palette==='mint')Object.assign(vars,{line:'#303136',hover:'#292b30',text:'#f1f2f4',muted:'#9b9fa9',
   'on-fill':'#253d33',select:'#253d33','active-bg':'#253d33',field:'#111215',head:'#212227'});
+ if(p.palette==='basalt')Object.assign(vars,{head:'#48494a',field:'#232426',line:'#1a1b1c','line-hi':'#666769',
+  hover:'#565759',muted:'#c6c7ca',text:'#fafafa','on-fill':'#394a35',select:'#394a35','active-bg':'#394a35',
+  'on-text':'#ffffff','on-line':'#82bc68','active-line':'#82bc68','hot-button':'#347421'});
  root.dataset.ui=p.layout;root.dataset.palette=p.palette;root.dataset.tone=light?'light':'dark';
  root.dataset.desk=String(!['classic','ore'].includes(p.layout));
  const [name,,,radius]=layouts[p.layout];

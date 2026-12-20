@@ -1,0 +1,149 @@
+/* Ore uses a common material vocabulary in the old and new layouts.
+   Only chrome gets the raised key treatment. Leave artwork, swatches,
+   overlays, the time-of-day strip and comparison dividers untouched. */
+html:is([data-ui="ore"],[data-ui="ore-plus"]){
+ --ore-rim:color-mix(in srgb,var(--bg) 42%,black);
+ --ore-rise:inset 0 2px #fff2,inset 0 -3px #0003;
+ --ore-sink:inset 0 3px #0003,inset 0 -1px #fff2;
+ --ore-plain:color-mix(in srgb,var(--card) 22%,white);
+ --ore-hot:color-mix(in srgb,var(--card) 9%,white);
+ --ore-down:color-mix(in srgb,var(--card) 37%,white);
+ --ore-key-text:#202122;
+ --ore-focus:var(--text);
+ --ore-key-fill:var(--blue);
+ --ore-key-hover:var(--hot-button);
+ --ore-key-text-active:var(--button-text);
+ --ore-key-radius:var(--ui-radius);
+ --ore-rail:color-mix(in srgb,var(--text) 49%,var(--card));
+ --ore-tick:var(--active-line);
+ &[data-palette=basalt]{
+  --ore-rim:#171819;--ore-plain:#d0d1d4;--ore-hot:#e7e8eb;--ore-down:#b1b2b5;
+  --ore-tick:#3c8527;--ore-rail:#8e8f91;--ore-focus:#fff;
+ }
+ &[data-tone=light]{
+  --ore-plain:color-mix(in srgb,var(--card) 84%,black);
+  --ore-hot:color-mix(in srgb,var(--card) 96%,black);
+  --ore-down:color-mix(in srgb,var(--card) 74%,black);
+ }
+ & :is(#host,#command,.space-top,#space-actions,.space-bottom,#editor,#space-editor,#modal,.desk-pop,#project-home)
+ :is(button:not(.tile,.template-card),input:not([type=range]),select,textarea,.bar,.tabs,summary,details.block){
+  border-radius:var(--ore-key-radius);
+ }
+ & :is(#host,#command,.space-top,#space-actions,#editor,#space-editor,#modal,.desk-pop,#project-home)
+ :is(button,select,input,textarea,summary):focus-visible{
+  outline:2px solid var(--ore-focus);outline-offset:1px;z-index:1;
+ }
+ & :is(#editor,#space-editor,#modal) :is(.ctrl input:not([type=checkbox],[type=range],[type=color]),.slide input[type=number],input[type=search],select,textarea){
+  background-color:var(--field);color:var(--field-text);border:1px solid var(--ore-rim);
+  box-shadow:var(--ore-sink);border-radius:var(--ore-key-radius);
+ }
+ & :is(#editor,#space-editor,#modal) select:enabled:hover{
+  background-color:var(--hover);color:var(--text);outline:1px solid var(--ore-focus);outline-offset:-1px
+ }
+ & :is(#editor,#space-editor,#modal) select option{background:var(--card);color:var(--text)}
+ & :is(#editor,#space-editor,#modal) select option:checked{background:var(--on-fill);color:var(--on-text)}
+
+ /* Short commands are light stone keys. Keep the toolbars and tabs dark
+    so a gallery or a row of controls never competes with the actual work. */
+ & :is(#editor,#space-editor,#modal,#project-home)
+ :is(#properties,#library,#lens,#space-actions,.space-inspector,.modal-footer,.actions,.foot) :is(.line,.actor-tabs,.action-pair,.button-row,.choices)
+ >button:not(.flat,.icon,.tile,.template-card,.swatch,.primary,.matte,[style*="background"],[aria-pressed=true],.chosen),
+ & #editor #properties button[data-action=stage-object],
+ & #space-editor :is(#replace-world,#save-shot),
+ & :is(#host,#command,#editor,#space-editor,#modal,#project-home) button:is(.primary,.danger,.destructive):not(.icon),
+ & #space-editor :is(.space-top button,.space-bottom button):is(#save-view,#space-output-opts){
+  --key-face:var(--ore-plain);--key-hot:var(--ore-hot);--key-push:var(--ore-down);--key-type:var(--ore-key-text);
+  background:var(--key-face);color:var(--key-type);border:1px solid var(--ore-rim);
+  border-radius:var(--ore-key-radius);box-shadow:inset 0 1px #fff5,inset 0 -3px #0003;
+  font-weight:600;transition:none;text-shadow:none;
+  &:is(.primary,#save-view,#space-output-opts){
+   --key-face:var(--ore-key-fill);--key-hot:var(--ore-key-hover);
+   --key-push:color-mix(in srgb,var(--ore-key-fill),var(--ore-key-text-active) 9%);
+   --key-type:var(--ore-key-text-active);
+  }
+  &:is(.danger,.destructive){--key-face:#bd3131;--key-hot:#cb3838;--key-push:#962727;--key-type:#fff}
+  &:not(:disabled):hover{
+   color:var(--key-type);background:var(--key-hot);border-color:var(--ore-rim);
+   outline:1px solid var(--ore-focus);outline-offset:0;box-shadow:inset 0 1px #fff5,inset 0 -3px #0003
+  }
+  &:enabled:active{background:var(--key-push);color:var(--key-type);box-shadow:var(--ore-sink);transform:none}
+  &:disabled{background:var(--head);color:var(--muted);box-shadow:none;opacity:.62}
+ }
+ /* The selected tab has a bright, continuous edge. */
+ & :is(#host,#space-editor) .tabs button,
+ & :is(#editor,#space-editor) :is(#right-switch,#steps,.bar,.actor-tabs,#stage-tools) button,
+ & #editor #preview #canvas-tools button:not(.icon){
+  border-radius:var(--ore-key-radius);
+  &:is([aria-current=page],[aria-pressed=true],[aria-selected=true],.chosen){
+   background:var(--head);color:var(--head-text);box-shadow:inset 0 1px #ffffff20,inset 0 -3px var(--ore-focus);
+   border-color:var(--ore-rim);text-shadow:none;
+  }
+ }
+ & #editor #steps button[aria-current=step],
+ & #editor #steps button[aria-pressed=true]{
+  box-shadow:inset 3px 0 var(--ore-focus),inset 0 1px #ffffff20;
+  color:var(--head-text);background:var(--head);
+ }
+ & #editor #library :is(.ore-rail button,.search,.search input,.bar button),
+ & #editor #properties .object-head .icon,
+ & #space-editor :is(.space-library,.space-inspector) .bar button{border-radius:var(--ore-key-radius)}
+ & :is(#library,#space-editor,#modal) .search input[type=search]{background:transparent;box-shadow:none;border:0}
+ & #editor #library .search{
+  background:var(--field);box-shadow:var(--ore-sink);border:1px solid var(--ore-rim);
+  &:focus-within{outline:1px solid var(--ore-focus);outline-offset:1px}
+ }
+ & :is(#editor #choices,#space-editor .space-library,#editor #properties) :is(.tile,.template-card,.template-card>img){
+  border-radius:var(--ore-key-radius)
+ }
+ & :is(#editor #choices,#space-editor .space-library) :is(.tile,.template-card):is(:focus-visible,:hover){
+  outline:2px solid var(--ore-focus);outline-offset:1px
+ }
+ & :is(#editor #inspector #properties,#space-editor #lens) details.block{
+  border:0;background:var(--card);margin-block:3px;
+  &>summary{
+   color:var(--head-text);background:var(--head);box-shadow:inset 0 -2px #0003,inset 0 1px #fff1;
+   min-height:34px;padding-inline:9px;border:0;border-radius:var(--ore-key-radius);font-weight:550;gap:7px;
+   & svg{color:inherit}
+   &:hover{color:var(--text);background:var(--hover)}
+  }
+  &[open]>summary{
+   background:var(--head);color:var(--head-text);box-shadow:inset 3px 0 var(--active-line),inset 0 -1px #0004;
+   border-radius:var(--ore-key-radius)
+  }
+ }
+ & :is(#editor,#space-editor,#modal) .ctrl>input[type=checkbox]{
+  appearance:none;position:relative;width:20px;height:20px;min-width:20px;flex:none;display:block;cursor:pointer;
+  margin:1px 2px 1px auto;padding:0;border:2px solid var(--ore-rim);background:var(--field);
+  box-shadow:var(--ore-sink);border-radius:0;
+  &::before{content:none}
+  &:checked{background:var(--ore-key-fill);box-shadow:inset 0 -2px #0002}
+  &:checked::after{
+   content:"";position:absolute;inset:2px;background:var(--ore-key-text-active);
+   clip-path:polygon(0 41%,16% 41%,16% 57%,31% 57%,31% 72%,47% 72%,47% 56%,61% 56%,61% 41%,76% 41%,76% 25%,100% 25%,100% 45%,87% 45%,87% 60%,73% 60%,73% 76%,58% 76%,58% 93%,28% 93%,28% 79%,14% 79%,14% 64%,0 64%);
+  }
+  &:hover:enabled{outline:1px solid var(--ore-focus);outline-offset:1px}
+  &:disabled{opacity:.55}
+ }
+ & :is(#editor,#space-editor,#modal) :is(.slide,#appearance-list) input[type=range]:not(#day-minute,#compare-position){
+  --rail-fill:linear-gradient(to right,var(--ore-tick) var(--pct,50%),var(--ore-rail) var(--pct,50%));
+  --handle-shadow:inset 0 -3px #0003,inset 0 2px #fff6;
+  --handle-fill:var(--ore-plain);
+  height:20px;min-height:20px;border-radius:0;margin-block:2px;padding:0;
+  box-shadow:none;border:none;background:transparent;touch-action:pan-y;
+  &:hover:enabled,&:focus-visible{
+   --handle-fill:var(--ore-hot);--handle-shadow:inset 0 -3px #0003,0 0 0 2px var(--ore-focus);
+  }
+  &:active{--handle-fill:var(--ore-down)}
+  &::-webkit-slider-runnable-track{height:5px;border:0;border-radius:0;background:var(--rail-fill);box-shadow:inset 0 -1px #0004}
+  &::-moz-range-track{height:5px;border:0;border-radius:0;background:var(--ore-rail)}
+  &::-moz-range-progress{height:5px;border-radius:0;background:var(--ore-tick)}
+  &::-webkit-slider-thumb{
+   appearance:none;height:18px;width:18px;margin-top:-6.5px;background:var(--handle-fill);
+   border:1px solid var(--ore-rim);border-radius:0;box-shadow:var(--handle-shadow)
+  }
+  &::-moz-range-thumb{
+   height:16px;width:16px;background:var(--handle-fill);border:1px solid var(--ore-rim);border-radius:0;
+   box-shadow:var(--handle-shadow)
+  }
+ }
+}

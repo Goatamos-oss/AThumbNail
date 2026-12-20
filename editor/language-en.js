@@ -118,6 +118,7 @@ C.englishLabels={
   "套用此主题":"Apply theme",
  "旧版":"Legacy",
  "圣诞松林":"Noël",
+ "矿石灰":"Basalt",
  "深海":"Deep sea",
  "暮紫":"Twilight",
  "杏桃":"Apricot",
