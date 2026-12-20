@@ -151,7 +151,7 @@ function open(id=''){
    <select id="bind-scope" aria-label="${lang('适用范围','Workspace')}"><option value="all">${lang('全部','All')}</option><option value="1">2D</option><option value="2">3D</option><option value="used">${lang('已绑定','Assigned')}</option></select></div>
   <div class="bind-list scroll" id="bind-list"></div>
   <div class="bind-status" id="bind-status" role="status"></div>
-  <div class="bind-fixed">${[['Ctrl+K','搜索','Search'],['Ctrl+S','保存','Save'],['Ctrl+Z','撤销','Undo'],['Ctrl+Shift+Z','重做','Redo']].map(([k,c,g])=>`<span>${lang(c,g)} <kbd>${display(k)}</kbd></span>`).join('')}</div>
+  <div class="bind-fixed">${[['Ctrl+K','搜索','Search'],['Ctrl+S','保存','Save'],['Ctrl+Shift+S','另存为','Save As'],['Ctrl+Z','撤销','Undo'],['Ctrl+Shift+Z','重做','Redo']].map(([k,c,g])=>`<span>${lang(c,g)} <kbd>${display(k)}</kbd></span>`).join('')}</div>
  </div>`,`<button id="bind-reset">${lang('全部恢复默认','Reset all')}</button><span class="fill"></span>`+A.btn('close','取消')+`<button class="primary" id="bind-apply">${lang('应用','Apply')}</button>`,688);
  const root=$('binding-config'),input=$('bind-search'),list=$('bind-list'),note=$('bind-status');
  const say=(msg='',error=false)=>{

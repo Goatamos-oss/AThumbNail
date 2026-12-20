@@ -87,7 +87,7 @@ function grid(){
  const trashed=rows.filter(m=>m.removed).length;
  if(inBin&&!trashed){inBin=false;input().value='';return grid()}
  const visible=rows.filter(m=>!!m.removed===inBin);
- const items=visible.filter(m=>m.name.toLocaleLowerCase().includes(q)).sort((a,b)=>sort==='time'?
+ const items=visible.filter(m=>(m.name+' '+(m.link?.name||'')).toLocaleLowerCase().includes(q)).sort((a,b)=>sort==='time'?
   (b.removed||b.updated)-(a.removed||a.updated):a.name.localeCompare(b.name,C.i18n.locale,{numeric:true}));
  $('project-section').textContent=inBin?L('回收站','Trash'):visible.length?L('我的封面','My thumbnails'):L('快速开始','Quick start');
  $('project-count').textContent=visible.length?items.length:'';
@@ -102,6 +102,8 @@ function grid(){
   <small>${L('选择比例和工作区','Choose a ratio & workspace')}</small></button>`;
  const body=items.map(card=>{
   const name=esc(card.name),isCurrent=store.id===card.id;
+  const file=card.link?.name?esc(card.link.name):'';
+  const detail=file?(card.dirty?L('待保存','Unsaved')+' · ':'')+file:esc(when(card.updated));
   const current=isCurrent?`<em>${L('当前','Current')}</em>`:'';
   const preview=isImage(card.thumbnail)?`<img loading="lazy" alt="" src="${card.thumbnail}">`:icon('image');
   const remove=L('移入回收站','Move to Trash'),restore=L('还原','Restore'),purge=L('彻底删除','Delete permanently');
@@ -113,7 +115,7 @@ function grid(){
   return `<article class="project-entry">
    <button type="button" class="project-card" data-project-id="${esc(card.id)}" title="${name}" aria-label="${name}">
     <span class="project-art">${preview}${current}<b>${esc(card.ratio)}</b></span>
-    <strong>${name}</strong><small>${card.stage?'3D':'2D'} · ${esc(when(card.updated))}</small>
+    <strong>${name}</strong><small title="${detail}">${card.stage?'3D':'2D'} · ${detail}</small>
    </button>
    <div class="project-card-tools">${tool('copy',L('创建副本','Duplicate'),'copy')}${tool('trash',remove,'trash')}</div>
   </article>`;

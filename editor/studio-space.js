@@ -65,6 +65,7 @@ function assemble(){
  const documentMenu=popup(project,'space-menu','',{start:true});
  documentMenu.insertAdjacentHTML('beforeend',A.btn('project-home','项目库','library'));
  move(top.querySelector('[data-action=space-save]'),documentMenu);
+ move(top.querySelector('[data-action=space-save-as]'),documentMenu);
  move(top.querySelector('.frame-settings'),documentMenu);
  move(footer.querySelector('[data-action=space-world],[data-action=building-file]'),documentMenu);
  documentMenu.append(document.createElement('hr'));

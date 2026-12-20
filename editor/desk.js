@@ -97,7 +97,7 @@ function header(){
  add(more,command,command.querySelector('[data-action=export]'));
  const menu=popup(more,'desk-menu');
  const newFile=command.querySelector('[data-action=new-document]');
- move(newFile,menu);menu.insertAdjacentHTML('beforeend',btn('open-project','打开工程','folder')+btn('save-project','保存工程','save')+'<hr>');
+ move(newFile,menu);menu.insertAdjacentHTML('beforeend',btn('open-project','打开工程','folder')+btn('save-project','保存工程','save','','','Ctrl+S')+btn('save-project-as','工程另存为','copy','','','Ctrl+Shift+S')+'<hr>');
  move($('advanced'),menu);
  const lang=move($('change-language'),menu);
  const langName=build('span','desk-language','界面语言');add(langName,lang,lang.firstChild);

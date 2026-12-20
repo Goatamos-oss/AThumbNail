@@ -135,3 +135,118 @@ internal sealed class ProjectLibrary {
         } finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 }
+
+// File grants are local to this Windows account. The renderer can request
+// a dialog, or present an opaque grant made by the dialog / Explorer. No
+// Windows path supplied in an .athumb or by JavaScript is accepted here.
+internal sealed class DocumentConflict : IOException {}
+internal sealed class ProjectDocuments {
+    readonly string folder;
+    readonly System.Collections.Generic.Dictionary<string,string> grants =
+        new System.Collections.Generic.Dictionary<string,string>();
+    readonly System.Collections.Generic.HashSet<string> saving =
+        new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    bool loaded;
+    internal ProjectDocuments(string home) { folder=Path.Combine(home,"document-links"); }
+    internal static bool Valid(string id) { return id!=null && Regex.IsMatch(id,@"\A[a-f0-9]{32}\z"); }
+    static void Plain(string path) {
+        if ((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new IOException();
+    }
+    static string Local(string path) {
+        string full=ProjectInbox.Resolve(path);
+        if (File.Exists(full)) Plain(full);
+        return full;
+    }
+    void Load() {
+        if (loaded) return;
+        loaded=true;
+        try {
+            Directory.CreateDirectory(folder);
+            Plain(folder);
+            foreach (string item in Directory.EnumerateFiles(folder,"*.txt",SearchOption.TopDirectoryOnly)) {
+                string id=Path.GetFileNameWithoutExtension(item);
+                if (!Valid(id)) continue;
+                try {
+                    Plain(item);
+                    if (new FileInfo(item).Length<65536)
+                        grants[id]=ProjectInbox.Resolve(File.ReadAllText(item,Encoding.UTF8));
+                } catch (Exception) { /* Ignore a stale or invalid individual link. */ }
+            }
+        } catch (Exception) { /* A portable session still supports Save. */ }
+    }
+    string Register(string path) {
+        Load();
+        foreach (var pair in grants)
+            if (String.Equals(pair.Value,path,StringComparison.OrdinalIgnoreCase)) return pair.Key;
+        string id=Guid.NewGuid().ToString("N");
+        grants.Add(id,path);
+        try {
+            Plain(folder);
+            using (var file=File.Open(Path.Combine(folder,id+".txt"),FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            using (var text=new StreamWriter(file,new UTF8Encoding(false))) text.Write(path);
+        } catch (Exception) { /* Do not undo a successful file save if settings are read-only. */ }
+        return id;
+    }
+    internal string GrantedPath(string id) {
+        string path;
+        Load();
+        if (!Valid(id)||!grants.TryGetValue(id,out path)) throw new IOException();
+        return Local(path);
+    }
+    internal static string Stamp(string path) {
+        var f=new FileInfo(path);
+        if (!f.Exists) return "new";
+        Plain(path);
+        return f.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)+"-"+
+               f.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+    internal string Describe(string path) {
+        path=Local(path);
+        return Register(path)+":"+Stamp(path)+":"+Uri.EscapeDataString(Path.GetFileName(path));
+    }
+    internal static FileStream Read(string path) {
+        // WebView2 can retain a completed response stream until GC. Let an
+        // atomic replace retire that inode while the response finishes.
+        var input=File.Open(Local(path),FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+        try {
+            if (input.Length>ProjectInbox.Limit) throw new InvalidDataException();
+            return input;
+        } catch { input.Dispose(); throw; }
+    }
+    internal async Task<string> Save(string path,string expected,Stream input) {
+        path=Local(path);
+        if (!saving.Add(path)) throw new DocumentConflict();
+        string temp=Path.Combine(Path.GetDirectoryName(path),"."+Guid.NewGuid().ToString("N")+".tmp");
+        bool created=false;
+        try {
+            if (String.IsNullOrEmpty(expected)||Stamp(path)!=expected) throw new DocumentConflict();
+            if (input==null) throw new InvalidDataException();
+            if (input.CanSeek) input.Position=0;
+            using (var output=new FileStream(temp,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,true)) {
+                created=true;
+                byte[] buf=new byte[128*1024];
+                int n;
+                while ((n=input.Read(buf,0,buf.Length))>0) {
+                    if (output.Position+n>ProjectInbox.Limit) throw new InvalidDataException();
+                    await output.WriteAsync(buf,0,n);
+                }
+                await output.FlushAsync();
+                const string prefix="{\"format\":\"athumbnail\",\"version\":1,";
+                output.Position=0;
+                if (output.Read(buf,0,prefix.Length)!=prefix.Length ||
+                    Encoding.ASCII.GetString(buf,0,prefix.Length)!=prefix ||
+                    output.Seek(-1,SeekOrigin.End)<prefix.Length || output.ReadByte()!='}') throw new InvalidDataException();
+            }
+            // Never replace a removed or externally edited document, including
+            // one changed while a large payload was being written.
+            if (Stamp(path)!=expected) throw new DocumentConflict();
+            if (expected=="new") File.Move(temp,path);
+            else File.Replace(temp,path,null);
+            created=false;
+            return Describe(path);
+        } finally {
+            saving.Remove(path);
+            if (created&&File.Exists(temp)) File.Delete(temp);
+        }
+    }
+}

@@ -240,7 +240,7 @@ A.parseProjectFile=async file=>{
 };
 const openFile=async file=>restore(await A.parseProjectFile(file));
 function project(){
- A.modal('封面工程',btn('project-home','项目库','library','','wide')+line(btn('save-project','保存工程','save','','primary'),btn('open-project','打开工程','folder'))+btn('project-settings','工程设置 · '+(A.s.platformRatio||'16:9')+' · 调整画幅','tune','','wide')+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
+ A.modal('封面工程',btn('project-home','项目库','library','','wide')+line(btn('save-project','保存工程','save','','primary','Ctrl+S'),btn('save-project-as','工程另存为','copy','','','Ctrl+Shift+S'),btn('open-project','打开工程','folder'))+btn('project-settings','工程设置 · '+(A.s.platformRatio||'16:9')+' · 调整画幅','tune','','wide')+section('本机方案')+btn('variants','保存当前方案或对比其他版本','layers','','wide')+(A.desktop?btn('desktop','桌面与打开方式','info','','wide'):'') +btn('publish-template','将当前构图投稿到工坊','export','','wide')+section('本机草稿')+
   note('调整会自动保存在本机。用工程文件长期保留皮肤、自选图片、元素和参数。内置背景通过编号引用，换电脑时需带上同一套本地背景资源。')+
   (A.previous?`<div style="margin-top:14px">${btn('draft','继续上次的「'+A.previous.project.name.slice(0,18)+'」','undo','','wide')}</div>`:''),
   btn('help','操作说明','info','','flat')+'<span class="fill"></span>'+btn('close','完成'));
@@ -253,8 +253,9 @@ async function restore(data,options={}){
  try{
   await A.flushDraft();
   const project=await C.restore(data);
-  await A.replace(project,true,before,{card:options.card,keepUndo:!options.card&&!A.projectHome.visible});
-  if(options.card)try{await A.projects.select(options.card)}catch(e){A.warn(e)}
+  const card=options.card||await A.projects.associate(data);
+  await A.replace(project,true,before,{card,keepUndo:!card&&!A.projects.session.link&&!A.projectHome.visible});
+  if(card)try{await A.projects.select(card)}catch(e){A.warn(e)}
   // A built-in 3D project has everything needed to resume the working
   // camera. A Java archive is external, so keep its saved shot available
   // until the user wants to reconnect the ZIP.
@@ -425,12 +426,9 @@ A.dialogActions={
    }finally{A.busy('')}
   });
  },
- 'save-project':()=>{
-  const data=C.serialise(A.s,true),blob=new Blob([JSON.stringify(data)],{type:'application/json'});
-  if(blob.size>145*1024*1024)throw Error('工程过大，请精简导入素材或资源包后再试');
-  C.download(blob,C.filename(A.s.name).slice(0,55)+'.athumb');A.close();
- },
- 'open-project':()=>A.pick('.athumb,.cccover,.json',([file])=>openFile(file)),
+ 'save-project':()=>A.saveDocument(),
+ 'save-project-as':()=>A.saveDocument(true),
+ 'open-project':()=>A.projectFiles.open(),
  draft:()=>restore(A.previous),
  rename:()=>{
   A.modal('重命名封面',`<input type="text" maxlength="52" id="doc-name" value="${esc(A.s.name)}" aria-label="封面名称">`,saveButtons('rename-ok','保存名称'),360);

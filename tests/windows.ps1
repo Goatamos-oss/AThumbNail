@@ -13,7 +13,7 @@ if ((Test-Path -LiteralPath $folder) -or (Test-Path -LiteralPath "HKCU:\$key")) 
 $null = New-Item -ItemType Directory -Path $folder
 try {
     $checks = Join-Path $folder 'WindowsChecks.exe'
-    $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','windows/ReleaseFile.cs','windows/RuntimeHelp.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
+    $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','windows/ProjectLibrary.cs','windows/ReleaseFile.cs','windows/RuntimeHelp.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
     $icons = Get-ChildItem -LiteralPath (Join-Path $root 'windows/icons') -Filter '*.ico' -File | ForEach-Object { "/resource:$($_.FullName),AThumbNail.Icon.$($_.Name)" }
     & $compiler '/nologo' '/target:exe' '/platform:x64' '/codepage:65001' "/out:$checks" @icons @inputs
     if ($LASTEXITCODE) { throw 'Could not compile Windows integration checks' }

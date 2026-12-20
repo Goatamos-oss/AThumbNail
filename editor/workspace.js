@@ -210,6 +210,7 @@ A.mountSpace=(d,title,content,footer)=>{
   <button class="icon" data-action="space-redo" disabled title="重做布景 Ctrl+Y" aria-label="重做布景">${icon('redo')}</button>
   <button data-action="project-settings" class="frame-settings" title="工程设置 · 修改画幅与导出分辨率">${icon('tune')}<span>工程设置</span><b>16:9</b></button>
   ${btn('space-save','保存工程','save','','','保存 .athumb 工程 Ctrl+S')}
+  ${btn('space-save-as','工程另存为','copy','','','另存为 · Ctrl+Shift+S')}
   ${btn('space-back','取消','close','','flat','放弃本次布景并返回')}
  </header>
  <div class="space-body">
@@ -365,7 +366,7 @@ document.addEventListener('keydown',e=>{
  if(!e.target.closest?.('input,select,textarea,[contenteditable]')&&d.staging?.key(e))return;
  if(key==='escape'&&d.picking){e.preventDefault();$('focus-pick')?.click();return}
  if(key==='escape'){e.preventDefault();A.requestExitSpace();return}
- if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run('space-save');return}
+ if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)A.run(e.shiftKey?'space-save-as':'space-save');return}
  const historyKey=A.historyCommand(e);
  if(historyKey){
   e.preventDefault();d.history.go(historyKey==='undo'?-1:1);

@@ -3,6 +3,13 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "工程另存为":"Save As…",
+ "3D 工程另存为":"Save 3D project as…",
+ "另存为 · Ctrl+Shift+S":"Save As · Ctrl+Shift+S",
+ "文件已保存":"File saved",
+ "已存草稿 · 文件待保存":"Draft saved · file unsaved",
+ "文件已保存，项目库记录更新失败":"File saved, but the library could not be updated",
+ "分享工程中的透视数据无效":"Invalid perspective in shared project",
  "项目库":"Project library",
  "浏览、打开和新建封面":"Browse, open or create projects",
  "项目库保存失败，请检查本机空间":"Could not save the project. Check the space on this device.",

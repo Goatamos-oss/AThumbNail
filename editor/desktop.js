@@ -58,7 +58,7 @@ async function read(id){
   const res=await fetch('/local/project/'+id,{headers:{'X-AThumbNail-Local':'project'},cache:'no-store',redirect:'error',credentials:'omit'});
   if(res.status===413)throw Error('单个工程不能超过 145 MB');
   if(!res.ok)throw Error('无法打开 .athumb 文件，请确认文件仍在本机且可读取。');
-  return await A.parseProjectFile(await res.blob());
+  return await A.projectFiles.fromResponse(res);
  }finally{send('project:done:'+id)}
 }
 async function openQueued(){
@@ -76,7 +76,7 @@ async function openQueued(){
     const before=C.serialise(A.s,true,A.originalPack||C.pack);
     await A.openSavedScene(data);
     A.previous=before;
-    if(!A.space&&A.s.background.view?.workspace!=='3d')A.toast('已打开「'+A.s.name+'」，按 Ctrl+Z 可回到上一张封面。');
+    if(!A.projectFiles.link(data)&&!A.space&&A.s.background.view?.workspace!=='3d')A.toast('已打开「'+A.s.name+'」，按 Ctrl+Z 可回到上一张封面。');
    }catch(error){A.warn(error)}
    finally{pending.delete(token);A.busy('')}
   }

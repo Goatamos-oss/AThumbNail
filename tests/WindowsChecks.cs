@@ -179,7 +179,49 @@ public static class WindowsChecks {
         Check(!app.PreferInstalled(),"redirect to modified target");
         Console.WriteLine("PASS managed update while running, same-version revision, shortcut, locked and tampered files, cancellation and downgrade");
     }
+    static void DocumentWrites(string temp) {
+        string root=Path.Combine(temp,"Binding"),file=Path.Combine(root,"封面 1 #%.athumb");
+        Directory.CreateDirectory(root);
+        var files=new ProjectDocuments(root);
+        string a="{\"format\":\"athumbnail\",\"version\":1,\"project\":{\"name\":\"雪\"}}";
+        string b=a.Replace("雪","Battle 2");
+        Func<string,Stream> body=v=>new MemoryStream(System.Text.Encoding.UTF8.GetBytes(v));
+        string linked=files.Save(file,"new",body(a)).GetAwaiter().GetResult();
+        string id=linked.Split(':')[0],revision=linked.Split(':')[1];
+        Check(!linked.Contains(root)&&files.GrantedPath(id)==file&&File.ReadAllText(file)==a,"file grant");
+        Check(Uri.UnescapeDataString(linked.Split(':')[2])==Path.GetFileName(file),"filename encoding");
+        var restart=new ProjectDocuments(root);
+        string next=restart.Save(restart.GrantedPath(id),revision,body(b)).GetAwaiter().GetResult();
+        Check(next.Split(':')[0]==id&&File.ReadAllText(file)==b,"same file after restart");
+        foreach(string bad in new string[]{file,Path.GetFileName(file),"..",new string('e',32),id+"/x"}) {
+            bool rejected=false;
+            try { restart.GrantedPath(bad); } catch(IOException) { rejected=true; }
+            Check(rejected,"unknown file handle");
+        }
+        bool invalid=false;
+        try { restart.Save(file,next.Split(':')[1],body("partial")).GetAwaiter().GetResult(); }
+        catch(InvalidDataException) { invalid=true; }
+        Check(invalid&&File.ReadAllText(file)==b,"failed save changed original");
+        File.WriteAllText(file,"external edit");
+        bool conflict=false;
+        try { restart.Save(file,next.Split(':')[1],body(a)).GetAwaiter().GetResult(); }
+        catch(DocumentConflict) { conflict=true; }
+        Check(conflict&&File.ReadAllText(file)=="external edit","overwrote external change");
+        bool busy=false;
+        using(var source=File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+            try { restart.Save(file,ProjectDocuments.Stamp(file),body(a)).GetAwaiter().GetResult(); }
+            catch(IOException) { busy=true; }
+        }
+        Check(busy&&File.ReadAllText(file)=="external edit","overwrote locked file");
+        using(var source=ProjectDocuments.Read(file)) {
+            restart.Save(file,ProjectDocuments.Stamp(file),body(a)).GetAwaiter().GetResult();
+            Check(source.ReadByte()=='e'&&File.ReadAllText(file)==a,"pending WebView read prevented atomic save");
+        }
+        Check(Directory.GetFiles(root,"*.tmp").Length==0&&Directory.GetFiles(root,"*.athumb").Length==1,"extra files");
+        Console.WriteLine("PASS file grant, atomic replacement, restart, conflicts, handles and write failure");
+    }
     static void Open(string temp) {
+        DocumentWrites(temp);
         string file = Path.Combine(temp, "Project 01 # % 2.ATHUMB");
         File.WriteAllText(file, "sample");
         foreach (var value in new string[] { "missing.txt", "project.athumb.json", "project.zip", @"\\host\file.athumb", @"C:\file.txt:stream.athumb" }) {
@@ -191,6 +233,7 @@ public static class WindowsChecks {
             string id = box.Add(file);
             Check(id.Length == 32 && box.Open(file) == null, "path must not be a ticket");
             var stream = box.Open(id);
+            Check(box.OpenedPath(id)==file,"Explorer origin of a file grant");
             Check(stream.Length == 6 && box.Open(id) == null, "single-use ticket");
             box.Finish(id);
             Check(!stream.CanRead && box.Open(id) == null, "finished stream");

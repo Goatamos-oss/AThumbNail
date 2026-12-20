@@ -48,7 +48,7 @@ function snapshot(state,source){
  }catch{return ''}
 }
 const shot=state=>snapshot(state,state===painted?$('photo'):null);
-function save(session,input,thumbnail,latest=true,localOnly=false){
+function save(session,input,thumbnail,latest=true,localOnly=false,clean=false){
  // serialise() deliberately returns references. Freeze the editable portion
  // before the first await, without duplicating megabytes of immutable PNGs.
  const data={...input,project:structuredClone(input.project)};
@@ -57,12 +57,16 @@ function save(session,input,thumbnail,latest=true,localOnly=false){
   await locationReady;
   const card={id:session.id,name:s.name,ratio:s.platformRatio||'16:9',revision:session.revision,
    updated:now,created:session.created||now,thumbnail:thumbnail||session.thumbnail||'',stage:s.background.view?.workspace==='3d'};
-  const mirror=native&&mode==='folder'&&folder&&!localOnly;
+  // A manual file supersedes the automatic folder destination. Keep the
+  // recovery record in IndexedDB, never an extra p….athumb on disk.
+  if(session.link){card.link=session.link;card.dirty=!clean}
+  const mirror=native&&mode==='folder'&&folder&&!localOnly&&!session.link&&!session.filePending;
   card.mirrored=!!mirror||!!session.inFolder;
   let localError=null;
   try{
    if(!await db.save(card,data,latest)){
     card.id=unique();card.created=now;card.revision=0;
+    delete card.link;delete card.dirty;delete session.link;delete session.dirty;
     if(!await db.save(card,data,latest))throw Error('项目库保存失败，请检查本机空间');
     A.toast('其他窗口修改过这个工程，已另存为副本',true);
    }
@@ -80,7 +84,7 @@ function save(session,input,thumbnail,latest=true,localOnly=false){
    }
   }else if(localError)throw localError;
   Object.assign(session,card);
-  return mirror&&lastIssue?'已保存在本机，文件夹写入失败':'草稿已保存';
+  return mirror&&lastIssue?'已保存在本机，文件夹写入失败':card.link?(clean?'文件已保存':'已存草稿 · 文件待保存'):'草稿已保存';
  });
 }
 async function list(includeRemoved=false){
@@ -93,7 +97,7 @@ async function list(includeRemoved=false){
    for(const item of await native.list()){
     if(!/^p[a-f0-9]{32}$/.test(item.id))continue;
     const prev=rows.get(item.id);
-    if(!prev||prev.updated<item.updated){
+    if(!prev||!prev.link&&prev.updated<item.updated){
      rows.set(item.id,{...item,inFolder:true,source:'folder',revision:prev?.revision||0});
     }else prev.inFolder=true;
    }
@@ -117,12 +121,27 @@ function manage(card,op){
 }
 async function read(card){
  const data=card.source==='folder'?await native.get(card.id):await db.get(card.id);
+ if(card.link)return A.projectFiles.read(card,data,true);
  if(!data?.project)throw Error(notice('工程无法读取，请检查保存位置。','Could not open project. Check the save location.'));
  return data;
 }
 function begin(card){
  current=card?{...card}:fresh();
  painted=null;
+}
+async function associate(data){
+ const link=A.projectFiles.link(data);
+ if(!link)return null;
+ // A downloaded file cannot nominate a project ID. Re-open the same
+ // clean document once, but never discard a newer recovery draft.
+ let found;
+ try{
+  const bin=await db.removed();
+  for(const card of await db.list()){
+   if(!card.dirty&&!bin.has(card.id)&&await A.projectFiles.matches(card.link,link)){found=card;break}
+  }
+ }catch{}
+ return {...found||fresh(),link,dirty:false};
 }
 async function resume(data,card,restored,opened=false){
  if(restored)begin(card);
@@ -137,7 +156,7 @@ async function resume(data,card,restored,opened=false){
  }
  // Opening an external file must not overwrite the original, move the
  // recovery pointer or cause a duplicate to be written beside it.
- if(opened)await save(current,C.serialise(A.s,true),shot(A.s),false,true);
+ if(opened)await save(current,C.serialise(A.s,true),shot(A.s),false,true,true);
 }
 async function open(card){
  const data=await read(card);
@@ -152,17 +171,23 @@ function stageSession(d){
  return d.projectSession||(d.projectSession=d.intent?.fresh?fresh():current);
 }
 A.projects={
- info,destination,list,open,read,duplicate,begin,resume,manage,
+ info,destination,list,open,read,duplicate,begin,resume,manage,associate,
  get id(){return current.id},
+ get session(){return current},
  get active(){return !!current.updated},
  get ready(){return locationReady},
  get idle(){return pending},
  painted(state){painted=state},
  save:data=>save(current,data,shot(data.project)),
- saveStage:(d,data,canvas)=>save(stageSession(d),data,snapshot(data.project,canvas)),
+ savedFile:(data,link)=>{current.link=link;return save(current,data,shot(data.project),true,true,true)},
+ saveStage:(d,data,canvas,link)=>{
+  const session=stageSession(d);
+  if(link)session.link=link;
+  return save(session,data,snapshot(data.project,canvas),true,!!link,!!link);
+ },
  stageSession,
  async select(card){
-  if(card.source==='folder')await save(current,C.serialise(A.s,true),card.thumbnail,true,true);
+  if(card.link||card.source==='folder')await save(current,C.serialise(A.s,true),card.thumbnail,true,true,!card.dirty);
   else await db.select(card.id);
  }
 };

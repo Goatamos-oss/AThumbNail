@@ -44,6 +44,11 @@ internal sealed class ProjectInbox : IDisposable {
             return file;
         } catch { file.Dispose(); throw; }
     }
+    internal string OpenedPath(string id) {
+        Project item;
+        if (!pending.TryGetValue(id,out item) || item.Stream==null) throw new IOException();
+        return item.Path;
+    }
     internal void Finish(string id) {
         Project item;
         if (!pending.TryGetValue(id, out item)) return;

@@ -4,10 +4,13 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const origin='https://editor.athumbnail.invalid',root=path.resolve(__dirname,'..');
 const cache=require('../tools/vanilla-cache.cjs');
 const shot=(page,name)=>process.env.ATH_QA_DIR?page.screenshot({path:path.join(process.env.ATH_QA_DIR,name+'.png'),animations:'disabled'}):Promise.resolve();
-async function test(run,{firstLaunch=false,context={}}={}){
+async function test(run,{firstLaunch=false,context={},filePickers=false}={}){
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1480,height:910},acceptDownloads:true,...context});
+  // Most suites exercise the browser download fallback. File-specific tests
+  // opt in and use real sandboxed file handles instead of opening OS dialogs.
+  if(!filePickers)await page.addInitScript(()=>{delete window.showSaveFilePicker;delete window.showOpenFilePicker});
   if(!firstLaunch)await page.addInitScript(()=>{
    if(location.origin==='https://editor.athumbnail.invalid'&&!localStorage.getItem('athumbnail.editor.language'))localStorage.setItem('athumbnail.editor.language','zh-CN');
   });
@@ -28,7 +31,8 @@ async function test(run,{firstLaunch=false,context={}}={}){
   const open=async id=>{
    if(page.url().startsWith(origin+'/editor/index.html'))await page.goto('about:blank');
    await page.goto(origin+'/editor/index.html#'+id);
-   await page.locator('#steps button').first().waitFor();
+   // Restoring a 3D draft can hide the 2D step bar before the first paint.
+   await page.locator('#steps button').first().waitFor({state:'attached'});
    await page.locator('#busy').waitFor({state:'hidden'});
    await page.evaluate(()=>{window.C=CoverStudio;window.A=C.app});
   };

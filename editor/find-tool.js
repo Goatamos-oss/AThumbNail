@@ -118,6 +118,7 @@ function shortcuts(d){
   });
   add('素材','添加道具','sticker','左侧 → 道具','物品 立体 item wupin',shelf('item'));
   add('工程','保存 3D 工程','save','保留机位和站位 · Ctrl S','保存工程 存档为 打包 项目 save project','space-save');
+  add('工程','3D 工程另存为','copy','另存为 · Ctrl+Shift+S','副本 其他位置 save as','space-save-as');
   add('工程','回到 2D 画布','image','应用机位后继续后期制作','切换 2d 布局 后期 蒙版 文字 字体 贴纸 元素 图层 名牌 特效 标注 人群 画布','use-view');
   if($('save-view')&&!$('save-view').disabled)add('工程','保存场景 PNG','download','当前 3D 取景','图片 导出 保存 png export','save-view');
  }else{
@@ -151,7 +152,8 @@ function shortcuts(d){
   add('工程','本机方案与对比','split','工程 → 本机方案','历史 多个版本 备选 方案对比 比较 草稿','variants');
   add('工程','新建工程','plus','选择 2D 画布或 3D 布景','新项目 新布局 新文件 new','new-document');
   add('工程','打开工程','folder','选择工程文件','项目 打开文件 .athumb open','open-project');
-  add('工程','保存工程','save','保存为 .athumb · Ctrl S','保存项目 打包 另存为 save','save-project');
+  add('工程','保存工程','save','保存为 .athumb · Ctrl S','保存项目 打包 save','save-project');
+  add('工程','工程另存为','copy','另存为 · Ctrl+Shift+S','保存到其他位置 新文件 save as','save-project-as');
   add('工程','导出封面','export','PNG、JPG 或 WebP','导出图片 保存图片 成品 png jpg webp export','export');
   if(A.desktop)add('工程','桌面与打开方式','screen','快捷方式与工程文件关联','默认打开方式 桌面图标 文件关联','desktop');
   add('工程','检查更新','redo','查看版本与下载选项','升级 版本 下载 update','update');
@@ -290,12 +292,13 @@ function routes(scene){
  set('回到 2D 画布','3D 布景 / 2D 画布','#accept-view');
  set('保存场景 PNG','3D 布景 / 保存 PNG','#save-view');
  set('保存 3D 工程',(desk?more:top)+' / 保存工程');
+ set('3D 工程另存为',(desk?more:top)+' / 工程另存为');
  set('导出封面','顶部 / 导出封面','[data-action=export]');
  set('桌面与打开方式',more+' / 检查更新 / 桌面与打开方式');
  set('维度示例地形','背景 / 3D 布景 / 维度示例');
  set('建筑蓝图','背景 / 3D 布景 / 建筑');
  set('背景库','背景 / 背景库');
- for(const k of ['新建工程','打开工程','保存工程'])set(k,(desk?more:'工程')+' / '+k,'#desk-more');
+ for(const k of ['新建工程','打开工程','保存工程','工程另存为'])set(k,(desk?more:'工程')+' / '+k,'#desk-more');
  for(const [k,v] of Object.entries({'浏览封面参考库':'封面参考库','完整素材库':'素材库','切换材质包':'材质包','创意工坊':'创意工坊','本机方案与对比':'我的方案','导入模组模型':'导入模组模型','分享可编辑模板':'分享可编辑模板'}))set(k,d&&k==='导入模组模型'?'3D 布景 / 导入模组模型':resources+' / '+v,desk?'[data-action=step][data-val=resources]':'#host');
  const cn={'画布底部':'Canvas footer','画布工具栏':'Canvas toolbar','更多画布工具':'More canvas tools','取景工具栏':'Scene toolbar','更多取景工具':'More scene tools','更多选项':'More options','顶部':'Top bar','画面下方':'Below preview','选中标题':'Select title','选中图片':'Select image','选中生物':'Select mob','属性栏':'Inspector','快捷键设置':'Keyboard shortcuts','手持物品':'Held items','灵敏度与键位':'Camera settings','绘制与表情':'Paint & expressions','原版动作定格':'Freeze animation','显示位置':'Location','分享可编辑模板':'Share template','官方示例':'Samples','悬浮界面':'Floating UI','GPU 加速':'GPU acceleration'};
  function place(o){
@@ -318,7 +321,7 @@ function routes(scene){
   const steps=place(o).split(' / ').filter((v,i,a)=>v&&v!==a[i-1]);
   const parts=steps.map(v=>C.i18n.english?(cn[v]||C.i18n.englishLabel(v)):v);
   const hot=o.kind==='commands'?A.keymap.forName(o.name):null;
-  const label=hot?A.keymap.label(hot.id):({'保存工程':'Ctrl+S','保存 3D 工程':'Ctrl+S'})[o.name]||'';
+  const label=hot?A.keymap.label(hot.id):({'保存工程':'Ctrl+S','保存 3D 工程':'Ctrl+S','工程另存为':'Ctrl+Shift+S','3D 工程另存为':'Ctrl+Shift+S'})[o.name]||'';
   return o.location={parts,label,id:hot?.id,selector:o.kind==='commands'?targets[o.name]:'',text:parts.join(' › ')};
  };
 }

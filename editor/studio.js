@@ -145,6 +145,32 @@ A.flushDraft=async()=>{
  }
  await A.projects.idle;
 };
+A.saveDocument=async(as=false)=>{
+ if(!A.s||A.space||!$('busy').hidden)return;
+ const session=A.projects.session;
+ if(session.filePending)return;
+ session.filePending=true;
+ A.close();A.busy('正在保存工程');
+ try{
+  const plan=await A.projectFiles.prepare(session,A.s.name,as);
+  if(!plan)return;
+  // The file picker can stay open while an older recovery write finishes.
+  await A.projects.idle;
+  if(A.projects.session!==session)return;
+  const seq=version,data=C.serialise(A.s,true);
+  const result=await A.projectFiles.write(plan,data);
+  if(!result?.link)return;
+  clearTimeout(pendingSave);
+  try{
+   await A.projects.savedFile(data,result.link);
+   if(seq===version)written=seq;
+  }catch{
+   saved('文件已保存');A.toast('文件已保存，项目库记录更新失败',true);return;
+  }
+  $('saved').title=result.link.name;
+  saved('文件已保存');A.toast((C.i18n.english?'Saved · ':'已保存 · ')+result.link.name);
+ }finally{delete session.filePending;A.busy('')}
+};
 A.closeDraft=async()=>{
  if(!A.s)return;
  A.finishEdit();
@@ -155,7 +181,8 @@ A.switchDocument=card=>{
  clearTimeout(pendingSave);written=++version;
  undo.length=0;redo.length=0;
  A.projects.begin(card);A.legacyRef='';
- saved(card?'草稿已保存':'本地编辑');
+ $('saved').title=card?.link?.name||'';
+ saved(card?.link?(card.dirty?'已存草稿 · 文件待保存':'文件已保存'):card?'草稿已保存':'本地编辑');
 };
 A.useTemplate=id=>{
  if(Object.hasOwn(C.templateById,id))dispatch('apply-template',id);
@@ -1157,7 +1184,7 @@ document.addEventListener('keydown',e=>{
   }
   e.preventDefault();return;
  }
- if(cmd&&key==='s'){e.preventDefault();dispatch('save-project');return}
+ if(cmd&&key==='s'){e.preventDefault();if(!e.repeat)dispatch(e.shiftKey?'save-project-as':'save-project');return}
  if(original&&key==='escape'){e.preventDefault();dispatch('compare');$('compare').focus({preventScroll:true});return}
  if(original&&key.startsWith('arrow')&&!editing){
   const step=e.shiftKey?10:1;
@@ -1253,7 +1280,9 @@ async function start(version=C.local.defaultVersion){
     if(opened){
      // A file opened from Explorer takes priority. Keep the last draft
      // available until the user actually changes the imported project.
-     await A.replace(await C.restore(opened));saved('工程已打开');externalFile=true;
+     await A.replace(await C.restore(opened));
+     const grant=await A.projects.associate(opened);if(grant)A.projects.begin(grant);
+     saved('工程已打开');externalFile=true;
     }
    }catch(e){
     issue=e;
@@ -1277,7 +1306,10 @@ async function start(version=C.local.defaultVersion){
   }
   if(!A.s&&!requested&&draft?.project){  // A direct template link starts a new editable draft.
    try{
-    await A.replace(await C.restore(draft));restored=true;saved('已恢复草稿');
+    if(card?.link)draft=await A.projectFiles.read(card,draft);
+    await A.replace(await C.restore(draft));restored=true;
+    $('saved').title=card?.link?.name||'';
+    saved(card?.link&&!card.dirty?'文件已保存':'已恢复草稿');
    }catch{A.toast('无法恢复草稿，可以从工程文件继续',true)}
   }
   if(!A.s){initial=!requested&&!query.has('embedded');const next=C.template(requested);await C.preferLocalModels(next);await A.replace(next);saved('本地编辑')}

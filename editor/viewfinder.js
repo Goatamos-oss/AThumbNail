@@ -830,6 +830,15 @@ A.saveSpaceOnExit=async()=>{
 async function finishView(downloadOnly){
  const d=finder;if(!d||d.loading)return;
  if(d.staging.busy())return;
+ let plan;
+ if(downloadOnly==='project'||downloadOnly==='save-as'){
+  if(d.choosingFile)return;
+  d.choosingFile=true;
+  try{plan=await A.projectFiles.prepare(A.projects.stageSession(d),d.draft.name,downloadOnly==='save-as')}
+  finally{d.choosingFile=false}
+  if(!plan||finder!==d||d.loading)return;
+  downloadOnly='project';
+ }
  if(d.blocks.pending){
   $('find-status').textContent='正在更新搭建的方块…';
   await d.blocks.settle();
@@ -882,15 +891,17 @@ async function finishView(downloadOnly){
    C.validateScene(draft);
    const snapshot=C.serialise(draft,true);
    if(cancelled||finder!==d)return;
-   if(downloadOnly==='project'){
-    const blob=new Blob([JSON.stringify(snapshot)],{type:'application/json'});
-    if(blob.size>145*1024*1024)throw Error('工程过大，请减小导出分辨率后重试');
-    C.download(blob,C.filename(draft.name).slice(0,55)+'.athumb');
+   let result;
+   if(plan){
+    result=await A.projectFiles.write(plan,snapshot);
+    if(!result)return;
+    if(result.link)A.projects.stageSession(d).link=result.link;
    }
    await A.flushDraft();
    if(cancelled||finder!==d)return;
    const cover=C.renderStands(target,C.finalizeDepth(pic),view.cam,view.light,syncLight);
-   await A.projects.saveStage(d,snapshot,cover);
+   await A.projects.saveStage(d,snapshot,cover,result?.link);
+   if(result?.link)A.toast((C.i18n.english?'Saved · ':'已保存 · ')+result.link.name);
    if(downloadOnly==='close')return true;
    if(downloadOnly==='library'&&!cancelled&&finder===d){
     const card=A.projects.stageSession(d);
@@ -1096,6 +1107,7 @@ A.viewActions={
   showControls();return preview();
  },
  'space-save':()=>finishView('project'),
+ 'space-save-as':()=>finishView('save-as'),
  'library-view':()=>finishView('library'),
  'space-world':()=>{
   const d=finder;if(!d||d.loading)return;

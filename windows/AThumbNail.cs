@@ -253,6 +253,7 @@ internal sealed class Window : Form {
     readonly DesktopIntegration desktop;
     readonly ProjectInbox projects = new ProjectInbox();
     readonly ProjectLibrary projectLibrary = new ProjectLibrary(Program.Home);
+    readonly ProjectDocuments documents = new ProjectDocuments(Program.Home);
     readonly ProjectPipe channel = new ProjectPipe();
     readonly Queue<string> waiting = new Queue<string>();
     bool editorReady;
@@ -351,7 +352,58 @@ internal sealed class Window : Form {
                 if (!Library.IsEditor(core.Source) || !req.Headers.Contains("X-AThumbNail-Local") ||
                     req.Headers.GetHeader("X-AThumbNail-Local")!="library") throw new IOException();
                 string text=null,id=action.StartsWith("item/",StringComparison.Ordinal)?action.Substring(5):null;
-                if (req.Method=="GET" && action=="status") text=projectLibrary.Folder;
+                if (action.StartsWith("document/",StringComparison.Ordinal)&&!closing) {
+                    string op=action.Substring(9),path=null,rev=null;
+                    bool saveAs=op=="save-as",choosing=saveAs||op=="open";
+                    if (choosing&&req.Method=="POST") {
+                        await Task.Yield();
+                        using (FileDialog picker=saveAs?(FileDialog)new SaveFileDialog():new OpenFileDialog()) {
+                            picker.Title=saveAs?Local("保存封面工程","Save thumbnail project"):Local("打开工程","Open project");
+                            picker.Filter="AThumbNail (*.athumb)|*.athumb";
+                            if (!saveAs) picker.Filter+="|JSON / CuteCube (*.json;*.cccover)|*.json;*.cccover";
+                            picker.InitialDirectory=lastFolder;
+                            picker.RestoreDirectory=true;
+                            picker.DefaultExt="athumb";
+                            if (saveAs&&req.Headers.Contains("X-Project-Name")) {
+                                string suggested=Uri.UnescapeDataString(req.Headers.GetHeader("X-Project-Name"));
+                                if (suggested.Length<130&&suggested.IndexOfAny(Path.GetInvalidFileNameChars())<0&&
+                                    suggested.EndsWith(".athumb",StringComparison.OrdinalIgnoreCase))picker.FileName=suggested;
+                            }
+                            if (closing||picker.ShowDialog(this)!=DialogResult.OK) {
+                                e.Response=core.Environment.CreateWebResourceResponse(null,204,"No Content",headers);
+                                return;
+                            }
+                            path=picker.FileName;
+                            lastFolder=Path.GetDirectoryName(path);
+                        }
+                        if (!saveAs&&Regex.IsMatch(path,@"\.(cccover|json)\z",RegexOptions.IgnoreCase)) {
+                            var import=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+                            if(import.Length>ProjectInbox.Limit){import.Dispose();throw new InvalidDataException();}
+                            e.Response=core.Environment.CreateWebResourceResponse(import,200,"OK",headers+
+                                "\r\nContent-Type: application/json\r\nContent-Length: "+import.Length);
+                            return;
+                        }
+                        path=ProjectInbox.Resolve(path);
+                        if(saveAs)rev=ProjectDocuments.Stamp(path);
+                    } else if (op.StartsWith("read/",StringComparison.Ordinal)&&req.Method=="GET") {
+                        path=documents.GrantedPath(op.Substring(5));
+                    } else if (op.StartsWith("save/",StringComparison.Ordinal)&&req.Method=="POST"&&req.Headers.Contains("X-Project-Revision")) {
+                        path=documents.GrantedPath(op.Substring(5));
+                        rev=req.Headers.GetHeader("X-Project-Revision");
+                        if (rev=="new")throw new IOException();
+                    } else throw new IOException();
+                    if (rev!=null) text=await documents.Save(path,rev,req.Content);
+                    else {
+                        var file=ProjectDocuments.Read(path);
+                        try {
+                            string grant=documents.Describe(path);
+                            e.Response=core.Environment.CreateWebResourceResponse(file,200,"OK",headers+
+                                "\r\nX-Project-File: "+grant+"\r\nContent-Type: application/json\r\nContent-Length: "+file.Length);
+                            return;
+                        } catch { file.Dispose();throw; }
+                    }
+                }
+                else if (req.Method=="GET" && action=="status") text=projectLibrary.Folder;
                 else if (req.Method=="GET" && action=="list") text=await Task.Run(()=>projectLibrary.List());
                 else if (req.Method=="POST" && action=="choose" && !closing) {
                     await Task.Yield();
@@ -381,7 +433,7 @@ internal sealed class Window : Form {
                 }
             } catch (Exception ex) {
                 if (!IsDisposed) e.Response=core.Environment.CreateWebResourceResponse(null,
-                    ex is InvalidDataException?413:404,"Unavailable",headers);
+                    ex is DocumentConflict?409:ex is InvalidDataException?413:404,"Unavailable",headers);
             }
         }
     }
@@ -418,9 +470,12 @@ internal sealed class Window : Form {
             try {
                 Stream file = projects.Open(id);
                 if (file != null) {
+                    string grant="";
+                    try { grant="\r\nX-Project-File: "+documents.Describe(projects.OpenedPath(id)); }
+                    catch (Exception) { /* Keep read-only imports available. */ }
                     e.Response = core.Environment.CreateWebResourceResponse(file, 200, "OK",
                         "Content-Type: application/octet-stream\r\nContent-Length: " + file.Length +
-                        "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff");
+                        "\r\nCache-Control: no-store\r\nCross-Origin-Resource-Policy: same-origin\r\nX-Content-Type-Options: nosniff"+grant);
                     return;
                 }
             } catch (InvalidDataException) { status = 413; }
@@ -547,7 +602,7 @@ internal sealed class Window : Form {
             core.WebMessageReceived += Receive;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
                 "if(self===top&&location.origin==='" + Library.Origin + "'){Object.defineProperty(window,'athRenderTier',{value:" +
-                Program.RenderTier() + "});Object.defineProperty(window,'athProjectLibrary',{value:1});}");
+                Program.RenderTier() + "});Object.defineProperty(window,'athProjectLibrary',{value:1});Object.defineProperty(window,'athDocuments',{value:1});}");
             if (IsDisposed) return;
             if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
