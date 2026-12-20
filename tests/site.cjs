@@ -108,6 +108,13 @@ async function preview(page){
  const older=page.locator('.news-archive details');
  assert.equal(await page.locator('.release').getAttribute('href'),'#updates');
  assert.equal(await page.locator('a[href="https://space.bilibili.com/495398077"]').count(),2);
+ for(const [video,duration] of [['BV17VCSzfEKP','01:05'],['BV1CPUjzsEVe','02:09']]){
+  const film=page.locator(`.winter-films a[href="https://www.bilibili.com/video/${video}/"]`);
+  assert.equal(await film.getAttribute('target'),'_blank');
+  assert.equal(await film.locator('time').textContent(),duration);
+  await film.scrollIntoViewIfNeeded();
+  assert.ok(await film.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>200}));
+ }
  await page.locator('#updates a[href="#history"]').click();
  assert.ok(await older.first().isVisible());
  const editions=require('../site/releases.cjs');
@@ -204,6 +211,8 @@ async function preview(page){
  await click('#full .close');
  await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
+ assert.equal(await page.locator('.winter-films').getAttribute('aria-label'),'Videos by Amows on Bilibili');
+ assert.equal(await page.locator('.film strong').first().innerText(),'Meet AThumbNail');
  assert.match(await announce.innerText(),/GitHub release/);assert.match(await page.locator('.render-sleeve h3').innerText(),/^Try the projects$/);
  assert.equal(await page.locator('[data-filter="4"]').innerText(),'Challenges');
  await click('.tile');await page.locator('#preview[open]').waitFor();

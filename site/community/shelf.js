@@ -114,13 +114,121 @@
  window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api});
  if(!front)return;
  const frontCount=9;
+ const controls=document.getElementById('shelf-controls'),play=document.getElementById('shelf-play');
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ let paused=motion.matches,hover=false,onScreen=false,timer=0,drag,ignoreClick=0;
+ const lanes=()=>Array.from(front.children);
+ const overflow=row=>row.scrollWidth-row.clientWidth>1;
+ function schedule(){
+  clearTimeout(timer);
+  if(onScreen&&!hover&&!paused&&!drag&&!document.hidden&&!front.contains(document.activeElement)&&lanes().some(overflow)){
+   timer=setTimeout(()=>advance(0),5600);
+  }
+ }
+ function plan(){
+  if(controls)controls.hidden=!lanes().some(overflow);
+  if(play){
+   play.dataset.paused=String(paused);
+   play.title=paused?tr('自动滚动','Start auto-scroll'):tr('暂停滚动','Pause auto-scroll');
+   play.setAttribute('aria-label',play.title);
+  }
+  schedule();
+ }
+ function move(row,direction){
+  if(!overflow(row))return;
+  const max=row.scrollWidth-row.clientWidth,at=row.scrollLeft;
+  const step=row.children[1].offsetLeft-row.children[0].offsetLeft;
+  // Bounce at each row's own end. Never duplicate a card or a focus target.
+  const auto=direction===0;
+  if(auto)direction=at>=max-2?-1:at<2?1:row.direction||1;
+  row.direction=direction;
+  let left=direction>0?(Math.floor((at+2)/step)+1)*step:(Math.ceil((at-2)/step)-1)*step;
+  if(!auto&&direction>0&&at>=max-2)left=0;
+  if(!auto&&direction<0&&at<2)left=max;
+  row.scrollTo({left,behavior:motion.matches?'instant':'smooth'});
+ }
+ function advance(direction){
+  for(const row of lanes())move(row,direction);
+  plan();
+ }
+ function makeLane(items,number){
+  const row=el('div','work-lane');
+  row.setAttribute('role','group');
+  row.setAttribute('aria-label',tr('第 '+number+' 排作品','Row '+number));
+  row.append(...items.map(tile));
+  return row;
+ }
+ controls?.addEventListener('click',e=>{
+  const trigger=e.target.closest('button');if(!trigger)return;
+  if(trigger===play){paused=!paused;plan()}
+  else advance(Number(trigger.dataset.scroll));
+ });
+ front.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hover=true;plan()}});
+ front.addEventListener('pointerleave',()=>{hover=false;plan()});
+ front.addEventListener('focusin',plan);
+ front.addEventListener('focusout',()=>queueMicrotask(plan));
+ front.addEventListener('keydown',e=>{
+  const row=e.target.closest('.work-lane');
+  if(!row||e.ctrlKey||e.altKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  const article=e.target.closest('article');
+  if(!article){move(row,e.key==='ArrowRight'?1:-1);return}
+  const next=e.key==='ArrowRight'?article.nextElementSibling:article.previousElementSibling;
+  if(next){e.preventDefault();next.querySelector('.work-image').focus()}
+ });
+ // A touch device keeps native inertial scrolling. Capture a mouse only
+ // after horizontal motion, preserving clicks, context menus and Tab.
+ front.addEventListener('dragstart',e=>e.preventDefault());
+ front.addEventListener('pointerdown',e=>{
+  const row=e.target.closest('.work-lane');
+  ignoreClick=0;
+  if(!row||!overflow(row)||e.pointerType!=='mouse'||e.button!==0||e.ctrlKey||e.metaKey)return;
+  drag={row,x:e.clientX,left:row.scrollLeft,id:e.pointerId,moved:false};clearTimeout(timer);
+ });
+ window.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=drag.x-e.clientX;
+  if(!drag.moved){
+   if(Math.abs(dx)<6)return;
+   drag.moved=true;drag.row.setPointerCapture(e.pointerId);drag.row.classList.add('dragging');
+  }
+  drag.row.scrollLeft=drag.left+dx;
+ });
+ function stop(e){
+  if(!drag||e.pointerId!=null&&e.pointerId!==drag.id)return;
+  if(drag.moved){
+   ignoreClick=performance.now()+400;
+   drag.row.classList.remove('dragging');
+  }
+  drag=null;plan();
+ }
+ for(const name of ['pointerup','pointercancel','blur'])window.addEventListener(name,stop);
+ front.addEventListener('click',e=>{
+  if(e.detail&&performance.now()<ignoreClick){e.preventDefault();e.stopPropagation()}
+ },true);
+ front.addEventListener('scroll',()=>{if(!drag)schedule()},true);
+ if('IntersectionObserver'in window){
+  const observer=new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;plan()});
+  observer.observe(front);
+ }else onScreen=true;
+ if('ResizeObserver'in window)new ResizeObserver(plan).observe(front);
+ else window.addEventListener('resize',plan);
+ motion.addEventListener?.('change',()=>{paused=motion.matches;plan()});
+ document.addEventListener('visibilitychange',plan);
  let picks=[],member=null,lastRender='',syncId=0;
  function show(){
   // Keep focused cards and their decoded images when session data refreshes.
   const key=JSON.stringify([document.documentElement.lang,picks]);
   if(key!==lastRender){
-   front.replaceChildren(...picks.concat(examples()).slice(0,frontCount).map(tile));
+   const cards=picks.concat(examples()).slice(0,frontCount),mid=Math.ceil(cards.length/2);
+   const offsets=lanes().map(row=>row.scrollLeft);
+   const focus=front.contains(document.activeElement)?document.activeElement:null;
+   const href=focus?.getAttribute('href'),cls=focus?.className;
+   stop({});
+   front.replaceChildren(makeLane(cards.slice(0,mid),1),makeLane(cards.slice(mid),2));
+   lanes().forEach((row,i)=>row.scrollLeft=offsets[i]||0);
+   if(href)Array.from(front.querySelectorAll('a')).find(a=>a.className===cls&&a.getAttribute('href')===href)?.focus({preventScroll:true});
    lastRender=key;
+   plan();
   }
   const login=document.getElementById('community-account');
   if(member){

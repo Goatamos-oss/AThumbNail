@@ -2,6 +2,7 @@
 const path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright-core');
 const site=path.resolve(__dirname,'../site');
+const controls=require('node:fs').readFileSync(path.join(site,'index.html'),'utf8').match(/<div id="shelf-controls"[\s\S]+?<\/div>/)[0];
 
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||'chrome'});
@@ -18,7 +19,7 @@ const site=path.resolve(__dirname,'../site');
    if(pathname==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="zh-CN">
     <link rel="stylesheet" href="system.css"><link rel="stylesheet" href="winter.css">
     <div class="wrap"><a id="community-account"><span></span></a>
-     <div id="front-picks" class="work-grid"></div></div>
+     <div id="front-picks" class="work-grid"></div>${controls}</div>
     <script src="community/shelf.js"></script>`});
    if(pathname==='/api/community/posts'){
     sizes.push([searchParams.get('feed'),searchParams.get('size')]);
@@ -39,9 +40,28 @@ const site=path.resolve(__dirname,'../site');
   assert.equal(await cards.last().locator('.by-author').getAttribute('href'),'community/#creator/author8');
   for(const [width,cols] of [[1440,3],[992,3],[820,2],[668,2],[390,1],[320,1]]){
    await page.setViewportSize({width,height:900});
-   assert.deepEqual(await grid.evaluate(g=>[getComputedStyle(g).gridTemplateColumns.split(' ').length,
-    document.documentElement.scrollWidth<=innerWidth]),[cols,true]);
+   assert.deepEqual(await grid.evaluate(g=>[Array.from(g.children,r=>[r.childElementCount,
+    Math.floor((r.clientWidth+2)/r.children[0].getBoundingClientRect().width),r.scrollWidth>r.clientWidth]),
+    g.children[0].getBoundingClientRect().bottom<=g.children[1].getBoundingClientRect().top,
+    document.documentElement.scrollWidth<=innerWidth]),[[[5,cols,true],[4,cols,true]],true,true]);
   }
+  await page.setViewportSize({width:1200,height:900});
+  const play=page.locator('#shelf-play'),lane=grid.locator('.work-lane').first();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>document.querySelector('#shelf-play').dataset.paused==='true');
+  await play.click();assert.equal(await play.getAttribute('data-paused'),'false');
+  await play.click();assert.equal(await play.getAttribute('data-paused'),'true');
+  await page.locator('[data-scroll="1"]').click();
+  assert.ok(await grid.evaluate(g=>[...g.children].every(r=>r.scrollLeft>5)));
+  await page.locator('[data-scroll="-1"]').click();
+  assert.ok(await grid.evaluate(g=>[...g.children].every(r=>r.scrollLeft<2)));
+  const {x,y,width}=await lane.boundingBox();
+  await page.mouse.move(x+width*.55,y+58);await page.mouse.down();
+  await page.mouse.move(x+width*.24,y+58,{steps:10});await page.mouse.up();
+  assert.ok(await lane.evaluate(r=>r.scrollLeft>5));
+  assert.equal(page.url(),'https://shelf.test/');
+  await cards.nth(1).locator('.work-image').focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator(':focus').getAttribute('href'),'community/#post/test2');
   const sync=()=>page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
   await cards.nth(2).locator('.work-image').focus();
   await Promise.all([page.waitForResponse(/posts\?/),sync()]);
@@ -59,6 +79,6 @@ const site=path.resolve(__dirname,'../site');
   await page.waitForFunction(()=>document.querySelectorAll('#front-picks article').length===6);
   assert.equal(await cards.locator('.feature-tag').first().innerText(),'Sample project');
   assert.deepEqual(errors,[]);
-  console.log('Featured gallery shows nine cards, preserves focus, separates real works and examples in both languages across six widths');
+  console.log('Two featured rows, nine cards, mouse drag, playback, keyboard, preserved focus and sample labels in both languages at six widths');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

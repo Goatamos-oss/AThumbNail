@@ -127,6 +127,20 @@
     </div>
   </div>
  </div>
+ <section class="winter-films" aria-label="Amows 的哔哩哔哩视频" data-label="Videos by Amows on Bilibili">
+  <div class="wrap film-pair">
+   <a class="film" href="https://www.bilibili.com/video/BV17VCSzfEKP/" rel="noopener noreferrer" target="_blank">
+    <span class="film-still"><img src="art/video-intro.webp" loading="lazy" decoding="async" width="480" height="270" alt=""><time datetime="PT1M5S">01:05</time></span>
+    <span class="film-copy"><small><svg aria-hidden="true"><use href="#i-bili"/></svg>Amows</small><strong data-en="Meet AThumbNail">封面制作工具介绍</strong></span>
+    <span class="play-film" aria-hidden="true"></span>
+   </a>
+   <a class="film" href="https://www.bilibili.com/video/BV1CPUjzsEVe/" rel="noopener noreferrer" target="_blank">
+    <span class="film-still"><img src="art/video-winter.webp" loading="lazy" decoding="async" width="480" height="270" alt=""><time datetime="PT2M9S">02:09</time></span>
+    <span class="film-copy"><small><svg aria-hidden="true"><use href="#i-bili"/></svg>Amows</small><strong data-en="Holiday update · 3D rendering">圣诞更新 · 3D 渲染</strong></span>
+    <span class="play-film" aria-hidden="true"></span>
+   </a>
+  </div>
+ </section>
  <section class="wrap featured" id="featured" aria-labelledby="picked-title">
   <div class="section-title">
    <h2 id="picked-title" data-en="Featured work">精选作品展示</h2>
@@ -135,7 +149,14 @@
     <a href="community/" class="all-works"><span data-en="Explore community">进入社区</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
    </div>
   </div>
-  <div id="front-picks" class="work-grid"></div>
+  <div id="front-picks" class="work-grid" aria-labelledby="picked-title" role="group"></div>
+  <div id="shelf-controls" aria-controls="front-picks" hidden>
+   <button type="button" data-scroll="-1" aria-label="上一列作品" data-label="Previous works"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+   <button type="button" id="shelf-play" aria-label="暂停滚动">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause-mark" d="M8 5v14M16 5v14"/><path class="play-mark" d="m7 5 11 7-11 7z"/></svg>
+   </button>
+   <button type="button" data-scroll="1" aria-label="下一列作品" data-label="Next works"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+  </div>
   <noscript><a class="text-link" href="community/">浏览精选作品 / Featured work</a></noscript>
  </section>
  <section class="try-desk">
