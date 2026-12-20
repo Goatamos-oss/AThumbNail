@@ -1,5 +1,6 @@
 /* Public source IDs, local annotations and checksums. No image files. */
 window.CoverStudio.ideaIndex=[
+["CS001","CreeperSaladz","v2SQ7kjq_iw","单人聚焦","雪地骑战 重锤 低机位 仰拍 反光",0,"2a07d547ba354b14cf06af7e00b11d68fb793abcbcafc0ff6f90668be0f0efd4",["#05242E","#189791","#DCF9FF","#572C1A","#B479CD"]],
 ["F001","FlameFrags","XbNyc7Azh7A","人海阵列","前景背影",0,"7d74d267c011548ba9a5bb8fef928ab0b58ae2bb1481ca8f6f75f77bd93e9530",["#867F87","#50495E","#8337C6","#32282B","#0E9DD3"]],
 ["F002","FlameFrags","ZT-k42SC7L0","人海阵列","前景背影",0,"b8d9270597ab0926b3680afd2fbfa8df6c7ff597fa0be80104b7d1698c18014d",["#7C2ABA","#757348","#4E1A1D","#CFCDDC","#33DBEA"]],
 ["F003","FlameFrags","8t8YBu7bdT0","人物与场景","前景背影",0,"52dd302685f7143b8b91fb8aeaedc759b55517065de8e73a7d66a5541b63ac76",["#130605","#483A46","#7A2327","#17A9E1","#D81813"]],

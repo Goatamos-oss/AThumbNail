@@ -45,6 +45,8 @@ C.mobLooks=id=>({classic:'原版',...Object.fromEntries(Object.entries(looks[id]
 C.harnessColors={blue:'蓝色',light_blue:'淡蓝色',cyan:'青色',purple:'紫色',magenta:'品红色',pink:'粉色',red:'红色',orange:'橙色',yellow:'黄色',green:'绿色',lime:'黄绿色',brown:'棕色',black:'黑色',gray:'灰色',light_gray:'淡灰色',white:'白色'};
 const details=['phantom/phantom_eyes',...Object.keys(C.harnessColors).map(d=>'equipment/happy_ghast_body/'+d+'_harness'),'enderman/enderman_eyes','spider/spider_eyes','villager/type/plains','sheep/sheep_wool','zombie/drowned_outer_layer','warden/warden_heart'];
 C.expandMobs(C.mobs,looks,details);
+looks['mob-horse'].frostbound=['踏雪马具','horse/horse_chestnut'];
+details.push('horse/frostbound_tack');
 C.mobTiles=new Set([...Object.values(C.mobs).map(v=>v[1]),...Object.values(looks).flatMap(table=>Object.values(table).map(v=>v[1])),...details].map(k=>'entity/'+k));
 C.mobPoses={idle:'静止',stride:'行走',dash:'奔跑',look:'回头'};
 C.mobMoves=id=>{
@@ -138,8 +140,16 @@ C.mobReaction=(a,rgba)=>{
   rgba[i+2]+=(b-rgba[i+2])*strength;
  }
 };
+const tackCache=new WeakMap();
 C.mobTexture=(key,look)=>{
  const src=C.tex('entity/'+(looks[key]?.[look]?.[1]||C.mobs[key][1]))||C.tex('entity/'+C.mobs[key][1]);
+ if(key==='mob-horse'&&look==='frostbound'&&src){
+  const trim=C.tex('entity/horse/frostbound_tack');
+  if(trim){
+   if(tackCache.get(src)?.trim!==trim)tackCache.set(src,{trim,paint:C.paintBitmap(src,trim.image)});
+   return tackCache.get(src).paint;
+  }
+ }
  return key==='mob-tropical-fish'?C.fishSkin(src,look==='b'):src;
 };
 C.mobGeometry=(a,view,part,emitBox,passengers,anchors={},probe)=>{

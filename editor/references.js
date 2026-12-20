@@ -1,10 +1,11 @@
-/* 50 selections from the 1,275-source index. A reference ID always belongs
+/* A reference ID always belongs
    to one video. Only the comparison action requests an external thumbnail. */
 (()=>{
 'use strict';
 const C=window.CoverStudio;
 const records=[
  ["F056","烈焰对小丑","FlameFrags","zvJ9Dr3Yp_k","FlameFrags VS ClownPierce","PVP 对决","橙红两侧背光，白斜线分割，双名牌顺着头部转向。"],
+ ["CS001","踏雪骑战","CreeperSaladz","v2SQ7kjq_iw","how I made this smp thumbnail","PVP 对决","低机位仰拍，战马扬蹄，骑手挥锤。马具、盔甲、风雪和边缘反光可分开调整。"],
  ["SH006","冰火双刃","Sharpness","8xePiRSwVfo","I Fought Minecraft's Best PvP Player","PVP 对决","暖色与冷色角色相向，双道发光分隔线，名字在上沿。"],
  ["SH030","红蓝决斗","Sharpness","gfrSW7uHnHs","Sharpness vs Sponker","PVP 对决","红青色斜切，右侧的大盾和左侧的亮刃构成对角线。"],
  ["T016","风暴交锋","Flowtives","FqInsXm76gQ","Flowtives vs Swight","PVP 对决","琥珀与紫色云雾，白衣前景和黑衣对手错开，取消名牌。"],
@@ -61,6 +62,7 @@ C.references=records.map(([id,name,creator,videoId,title,group,reason])=>({
  photo:'https://i.ytimg.com/vi/'+videoId+'/maxresdefault.jpg'
 }));
 C.originalHashes={
+ CS001:'2a07d547ba354b14cf06af7e00b11d68fb793abcbcafc0ff6f90668be0f0efd4',
  F056:'60a6c88c27b11207f27af2a702d3c2555487c6c8d788b2d5263ddbcc9be201cc',
  SH006:'02b8f54caf4a52ce1fe016093161b583f1e93934feb307580390993407dd5cf3',
  SH030:'fe53edf6852f62299e0b889f62d71283c4cb6acc227e3d62aaa3ec6b26578af7',
@@ -115,6 +117,7 @@ C.originalHashes={
 C.refIndex=Object.fromEntries(C.references.map(d=>[d.id,d]));
 C.templateGroups=[...new Set(C.references.map(d=>d.group))];
 const fixed=[
+ {"ref":"CS001","name":"仰望雪林","group":"人物与场景","area":"低机位","hint":"松枝从两侧伸入，适合抬头看骑手和高举的武器。","stands":[[635,707,516,18]],"floor":[],"width":1920,"height":1080,"light":"#92dffb","army":null},
  {"ref":"F001","name":"洞窟之门","group":"人海阵列","area":"左下石台","hint":"主角站在左下石台，右侧白门前留出队列通道。","stands":[[265,694,535,119]],"floor":[[0,529],[512,605],[380,720],[0,720]],"width":1672,"height":941,"light":"#fff9ef","army":[901,187,633,247]},
  {"ref":"F020","name":"林间对峙","group":"双人互动","area":"双层草台","hint":"左边站在草地上，右边站高一格。两人面对面，留出林间光束。","stands":[[403,636,484,128],[839,445,372,343]],"floor":[[0,596],[520,589],[945,618],[1280,632],[1280,720],[494,677],[0,639]],"upper":[[564,439],[975,439],[975,446],[564,446]],"width":1672,"height":941,"light":"#fff4ac","army":null},
  {"ref":"P006","name":"云端白城","group":"人物与场景","area":"左下草坡","hint":"脚落在左下草坡，侧身望向主塔。正中留空，让天桥延伸到右侧。","stands":[[222,693,545,113]],"floor":[[0,587],[519,643],[399,720],[0,720]],"width":1672,"height":941,"light":"#dcf6ff","army":null},

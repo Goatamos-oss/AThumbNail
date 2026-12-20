@@ -131,7 +131,7 @@ function shortcuts(d){
   add('布景','取景键位设置','tune','3D 布景 → 键位设置','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>A.openSpace('camera','','keys'));
   add('布景','移动预览分辨率','screen','3D 布景 → 移动预览','性能模式 画质 模糊 清晰度 移动时掉分辨率 卡顿 帧率 低配 流畅 quality fps',()=>A.openSpace('camera','','quality'));
   add('布景','方块与半砖','box','3D 布景 → 方块 · 放入后选方块形状','方块形状 半方块 下半砖 上半砖 台阶 支撑 slab block fangkuai',()=>A.openSpace('stage','','block'));
-  add('素材','浏览封面参考库','library','按作者或编号找原图和可用模板','参考图 参考封面 样本 油管 视频封面 原封面 原图 youtube 2814 灵感 pvp 竞技对战 极限生存 建筑改造 红石机械 模组材质','ideas');
+  add('素材','浏览封面参考库','library','按作者或编号找原图和可用模板','参考图 参考封面 样本 油管 视频封面 原封面 原图 youtube 2814 2815 灵感 pvp 竞技对战 极限生存 建筑改造 红石机械 模组材质','ideas');
   add('素材','完整素材库','layers','大屏浏览 · 支持拼音和模糊搜索','元素 贴纸 收藏 最近使用 图标 爱心 标注 箭头 极限模式 心心 血量 素材库 大屏 vault sucai','vault');
   add('角色','添加人物','plus','新建一个独立角色','玩家 新人物 主角 新角色 添加角色 player','add-actor');
   add('角色','添加或编辑人群','users','人物 → 人群队列 · 阵型、朝向与消失点','军队 军团 方阵 人群朝向 对撞 相撞 观众 目标 消失点 army renqun','army');

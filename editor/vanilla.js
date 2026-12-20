@@ -309,7 +309,7 @@ vanilla.loadCape=async id=>{
 };
 vanilla.restoreId=key=>{
  if(typeof key!=='string')return 'steve';
- if(key.startsWith('file-')||players.some(p=>p.id===key)||/^(steve|alex|ari|efe|kai|makena|noor|sunny|zuri)$/.test(key))return key;
+ if(key.startsWith('file-')||C.skinInfo?.(key)||players.some(p=>p.id===key)||/^(steve|alex|ari|efe|kai|makena|noor|sunny|zuri)$/.test(key))return key;
  const alias={flowclassic:'flowtives',wmclassic:'wemmbu',fragsclassic:'flamefrags',flamegold:'flamefrags',parrotclassic:'parrotx2',
   theobald:'theobaldthebird',cookie:'acookiegod',nova:'alex',flare:'zuri',moss:'kai',lime:'ari',dusk:'kai',hunter:'efe',crimson:'zuri',glitch:'noor'};
  return Object.hasOwn(alias,key)?alias[key]:'steve';

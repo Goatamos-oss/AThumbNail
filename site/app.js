@@ -4,12 +4,12 @@
  const all=selector=>Array.from(document.querySelectorAll(selector));
  const catalogue=window.athGallery;
  const key='athumbnail.site.language';
- const titles=['Flame vs Clown','Ice and Fire','Crimson vs Azure','Storm Duel','War of Worlds','Grassland Chase','Over the Void','Aerial Clash','The Final Duel','Sky Arena',
+ const titles=['Flame vs Clown','Snow Rider','Ice and Fire','Crimson vs Azure','Storm Duel','War of Worlds','Grassland Chase','Over the Void','Aerial Clash','The Final Duel','Sky Arena',
  'Inferno Fortress','Through the Cave','A Sunset Army','Three Against All','Frozen Front','On the Run','Cold War','The Underground','The Citadel','Three Defenders',
  'Sky City','Twin Peaks','Prison in Red','Temple in the Mist','Hollow Castle','The Other Palace','Diamond Pyramid','Into the Abyss','Missing Friends','Floating City',
  'At the Gate','Forest Standoff','Tidal Wave','Cherry Squad','On the Ledge','Top of the Valley','The Five Rivals','Inside the Circle','The Last Stand','First Place',
  'Twenty Hearts','Game 4 to Game 39','Two Rounds','Immortal','A Full Inventory','One Heart Left','Trident of Gold','Lucky Hearts','Full Health','Island Survival'];
- const featured=['F056','F001','W034','T024','J007','W025','P001','T046'];
+ const featured=['F056','CS001','F001','W034','T024','J007','P001','T046'];
  const lookup=new Map(catalogue.map((item,i)=>[item.id,{...item,en:titles[i]}]));
  const order=[...featured,...catalogue.map(x=>x.id).filter(id=>!featured.includes(id))].map(id=>lookup.get(id));
  const translations=[];
@@ -44,7 +44,7 @@
   const query=simplify($('query').value);
   results=order.filter(item=>{
    if(filter!=='all'&&String(item.category)!==filter||favorites&&!liked.has(item.id))return false;
-   const extra=['T046','T085','T094'].includes(item.id)?'Hoplite':'';
+   const extra=item.id==='CS001'?'雪地骑战 骑马 战马 重锤 风雪 horse mace snow':(['T046','T085','T094'].includes(item.id)?'Hoplite':'');
    return !query||[item.name,item.en,item.id,item.creator,item.title,extra].some(key=>simplify(key).includes(query));
   });
   const compact=filter==='all'&&!query&&!favorites;
@@ -52,7 +52,7 @@
   const fragment=document.createDocumentFragment();
   for(const [index,item] of showing.entries()){
    const shell=tag('article'),card=tag('button'),frame=tag('span'),image=tag('img'),row=tag('span'),star=tag('button');
-   image.src='gallery/'+item.id+'.webp';image.width=640;image.height=360;
+   image.src=item.preview||'gallery/'+item.id+'.webp';image.width=640;image.height=360;
    image.loading='lazy';image.alt='';
    frame.className='thumb';frame.append(image);
    const zoom=tag('span');zoom.className='zoom-tile';zoom.append(glyph('full'));frame.append(zoom);
@@ -67,7 +67,7 @@
   }
   $('gallery').replaceChildren(fragment);
   $('more').hidden=!compact;
-  $('more').querySelector('span').textContent=expanded?tr('收起模板','Show fewer'):tr('展开全部 50 套','Show all 50 templates');
+  $('more').querySelector('span').textContent=expanded?tr('收起模板','Show fewer'):tr('展开全部 '+catalogue.length+' 套','Show all '+catalogue.length+' templates');
   $('more').setAttribute('aria-expanded',String(expanded));
   $('more').setAttribute('aria-controls','gallery');
   $('favorites').setAttribute('aria-pressed',String(favorites));
@@ -83,7 +83,7 @@
   current=(index+results.length)%results.length;
   const item=results[current];
   $('preview-title').textContent=title(item);
-  $('example').src='gallery/'+item.id+'.webp';$('example').alt=title(item);
+  $('example').src=item.preview||'gallery/'+item.id+'.webp';$('example').alt=title(item);
   $('source').textContent=item.creator+'  /  '+item.id+'  ·  '+(current+1)+' / '+results.length;
   $('detail').textContent=en?item.title:item.reason;
   $('video').href=item.url;

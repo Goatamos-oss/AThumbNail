@@ -162,17 +162,18 @@ async function preview(page){
  // Coalesce fast changes without allowing a slow image to replace the latest one.
  await page.evaluate(()=>{for(const key of [1,2,4])document.querySelector('button[data-mask="'+key+'"]').click()});
  await page.waitForFunction(()=>document.getElementById('scene').dataset.mask==='0');
- await click('#more');assert.equal(await count(),50);
+ await click('#more');assert.equal(await count(),51);
  const ids=await page.locator('.tile').evaluateAll(l=>l.map(el=>el.dataset.id));
- assert.equal(new Set(ids).size,50);
+ assert.equal(new Set(ids).size,51);
+ assert.equal(ids[1],'CS001');
  const loaded=await page.evaluate(async()=>Promise.all([...document.querySelectorAll('.thumb img')].map(async img=>{
   img.loading='eager';await img.decode();return img.naturalWidth>320&&img.naturalWidth*9===img.naturalHeight*16;
  })));
  assert.ok(loaded.every(Boolean));
  await click('.tile');await page.locator('#preview[open]').waitFor();
- for(const i of [0,49,0,1]){
-  if(i===49)await page.keyboard.press('ArrowLeft');
-  else if(i>0||await page.locator('#source').textContent().then(t=>t.includes(ids[49])))await page.keyboard.press('ArrowRight');
+ for(const i of [0,ids.length-1,0,1]){
+  if(i===ids.length-1)await page.keyboard.press('ArrowLeft');
+  else if(i>0||await page.locator('#source').textContent().then(t=>t.includes(ids.at(-1))))await page.keyboard.press('ArrowRight');
   assert.ok((await page.locator('#source').textContent()).includes(ids[i]));
   assert.match(await page.locator('#video').getAttribute('href'),/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
   assert.ok((await page.locator('#detail').textContent()).length>5);
@@ -180,7 +181,7 @@ async function preview(page){
  await page.keyboard.press('Escape');
  for(let i=0;i<5;i++){
   await click('[data-filter="'+i+'"]');
-  assert.equal(await count(),10);
+  assert.equal(await count(),i===0?11:10);
   assert.ok(await page.locator('#more').isHidden());
  }
  assert.equal(await page.locator('[data-look]').count(),9);
@@ -239,7 +240,7 @@ async function preview(page){
   }
   if(lang==='en')await click('#lang');
  }
- console.log('8 layer combinations, 50 thumbnails, 5 filters, dialogs, keyboard and 44 viewport/language combinations passed');
+ console.log('8 layer combinations, 51 thumbnails, 5 filters, dialogs, keyboard and 44 viewport/language combinations passed');
 }
 async function checkRealms(browser,url){
  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});

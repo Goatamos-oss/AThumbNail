@@ -6,8 +6,10 @@ const C=window.CoverStudio, L=window.CoverLocal||{packs:{},pool:[],plates:[],nam
 C.local=L;
 const defaults=[['steve','Steve 史蒂夫'],['alex','Alex 艾利克斯'],['ari','Ari'],['efe','Efe'],['kai','Kai'],['makena','Makena'],['noor','Noor'],['sunny','Sunny'],['zuri','Zuri']].map(([id,name])=>({id,name,slim:['alex','ari','kai','noor','zuri'].includes(id),base:true}));
 const named=L.players;
+const winter=L.snowRider?.textures||{};
 const refreshStyles=()=>{
  C.skinStyles=[...defaults.slice(0,2),...named.filter(p=>p.texture!=null),...defaults.slice(2)];
+ if(winter['player/frostbound'])C.skinStyles.push({id:'frostbound',name:'雪原骑手',slim:false});
 };
 refreshStyles();
 C.skinInfo=key=>C.skinStyles.find(d=>d.id===key);
@@ -33,7 +35,7 @@ C.loadPlate=async ref=>{
 const equip='entity/equipment/',hud='gui/sprites/hud/',trims='trims/entity/';
 C.hud=hud;
 C.hudHeart=hud+'heart/';
-C.armors={diamond:'钻石',netherite:'下界合金',iron:'铁',gold:'金',copper:'铜',chainmail:'锁链',leather:'皮革'};
+C.armors={diamond:'钻石',netherite:'下界合金',iron:'铁',gold:'金',copper:'铜',chainmail:'锁链',leather:'皮革',frostbound:'霜铠'};
 C.trimStyles={none:'无纹饰',sentry:'哨兵',dune:'沙丘',coast:'海岸',wild:'荒野',ward:'监守',eye:'眼眸',vex:'恼鬼',tide:'海洋',snout:'猪鼻',rib:'肋骨',spire:'尖塔',wayfinder:'向导',shaper:'塑造',silence:'幽静',raiser:'牧民',host:'雇主',flow:'涡流',bolt:'镶铆'};
 C.trimColors={redstone:'红石',amethyst:'紫水晶',gold:'金',diamond:'钻石',iron:'铁',netherite:'下界合金',copper:'铜',emerald:'绿宝石',lapis:'青金石',quartz:'石英',resin:'树脂'};
 C.trimItems={redstone:'redstone',amethyst:'amethyst_shard',gold:'gold_ingot',diamond:'diamond',iron:'iron_ingot',netherite:'netherite_ingot',copper:'copper_ingot',emerald:'emerald',lapis:'lapis_lazuli',quartz:'quartz',resin:'resin_brick'};
@@ -69,7 +71,8 @@ C.trimPalette=(key,armor)=>{
  const base='trims/color_palettes/'+key;
  return (key===armor&&C.tex(base+'_darker'))||C.tex(base);
 };
-C.equipKey=(slot,mat)=>equip+(slot==='legs'?'humanoid_leggings/':'humanoid/')+mat;
+C.equipKey=(slot,mat)=>equip+(slot==='legs'?'humanoid_leggings/':'humanoid/')+
+ (slot==='boots'&&mat==='frostbound'?'frostbound_boots':mat);
 C.handBlocks=['grass_block','tnt','diamond_block','gold_block','redstone_block','emerald_block','lapis_block','obsidian','ice','oak_log','oak_planks','stone','dirt','amethyst_block','netherrack','glowstone','bookshelf','crafting_table','furnace','sea_lantern','cherry_leaves'];
 const handTiles=new Map();
 C.handBlock=k=>handTiles.get(k==='cube'?'block/grass_block':C.packPath(k));
@@ -81,8 +84,8 @@ const decodes=new Map(),overlaid=new Map();
 function selectPack(version,custom){
  const from={...L.packs[version]},over=custom?.assets||{},key=++serial;
  for(const player of named)if(player.texture!=null)from['player/'+player.id]=player.texture;
- const names=[...new Set([...Object.keys(from),...Object.keys(over)])];
- const src=path=>!path.startsWith('player/')&&Object.hasOwn(over,path)?over[path]:L.pool[from[path]];
+ const names=[...new Set([...Object.keys(from),...Object.keys(winter),...Object.keys(over)])];
+ const src=path=>!path.startsWith('player/')&&Object.hasOwn(over,path)?over[path]:Object.hasOwn(winter,path)?winter[path]:L.pool[from[path]];
  const cache=new Map();
  const load=path=>{
   if(!src(path))return Promise.resolve(null);

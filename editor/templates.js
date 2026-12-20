@@ -6,7 +6,7 @@ const C=window.CoverStudio;
 const shots=new Map();
 // A complete study already contains its final pose, grip and lighting.
 // Reapplying the old measured deltas would undo the hand-authored projection.
-C.completeStudy=id=>shots.get(id)?.complete===true;
+C.completeStudy=id=>id==='CS001'||shots.get(id)?.complete===true;
 function shot(id,actors,props={}){
  if(!C.refIndex[id]||shots.has(id))throw Error('模板编号异常 '+id);
  shots.set(id,{id,plate:id,light:'original',actors,...props});
@@ -43,7 +43,7 @@ const split=(id,plate,left,right,[l,r,line,width,angle,center=50,tint=82,sparks=
  });
 };
 // Additional split-screen studies live in the reference browser. Their
-// editable layers are independent of the 50 primary template cards.
+// editable layers are independent of the primary template cards.
 C.splitStudies=[
  ['DO017','冷焰与水晶','aVerKM-ZFy4',"I Fought ClownPierce's Minecraft Trainer (Rasplin)",'dda3aef3280e5a6f6821eaf4be0c1504b5cf4a03d51528679bbd8aa77cc201d2'],
  ['DO005','红蓝换边','osUmHcBZMqQ','I Challenged Rasplin in 1.19 PvP..','504ec3ebb8c6dee1b12014c4bb04e9a7d3f91b201c5110133ff3e2a7d67411bd']
@@ -837,6 +837,7 @@ function createActor(a,i){
  C.syncActorFacing(item);return item;
 }
 C.templateOptions=C.references.map(t=>{
+ if(t.id==='CS001')return {...t,plate:t.id,keywords:[t.title,t.videoId,t.reason,'雪地骑战 骑马 雪林 仰拍 战马 扬蹄 重锤 下雪 Snow Rider horse mace'].join(' ')};
  const def=shots.get(t.id),plate=def?.plate||(t.id==='J004'?'J005':t.id);
  if(!def&&!C.coverSetups[plate])throw Error('缺少构图 '+t.id);
  const keywords=[t.title,t.videoId,t.reason,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
@@ -851,6 +852,7 @@ C.emptyProject=(actor=true)=>({
 });
 C.template=request=>{
  const id=Object.hasOwn(C.templateById,request)?request:C.templateOptions[0].id;
+ if(id==='CS001')return structuredClone(C.local.snowRider.project);
  if(id==='J004')return C.redValley();
  if(C.coverSetups[id])return calibrated(id);
  const def=structuredClone(shots.get(id)),plate=C.plateByRef[def.plate];

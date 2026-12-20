@@ -22,7 +22,7 @@ module.exports=function bundle(write,info){
   imports.add(name);
   return read(name);
  };
- // Create a real WebP per plate. Reuse the public gallery for the 50
+ // Create a real WebP per plate. Reuse the public gallery for the original
  // thumbnails, and keep all references project-relative on both platforms.
  html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name)=>{
   if(name==='desktop.js'||name==='library-native.js')return '';
@@ -40,7 +40,7 @@ module.exports=function bundle(write,info){
   // full editor, renderers, reference library or desktop bridge.
   if(name==='artwork.js')return '<script defer src="'+tagged(name,js)+'"></script>';
   if(name==='theme-spec.js')put(name,js);
-  if(/^assets\/(photos|plates-[1-5]|cards|studies)\.js$/.test(name)){
+  if(/^assets\/(photos|plates-[1-5]|snow-forest|cards|studies)\.js$/.test(name)){
    vm.runInNewContext(js,{window:photos});
    if(name!=='assets/studies.js')return '';
    js=Object.entries(photos.CoverLocal).map(([type,images])=>{
@@ -49,7 +49,8 @@ module.exports=function bundle(write,info){
      if(!/^[\w-]{1,64}$/.test(id)||!uri.startsWith('data:image/webp;base64,'))throw Error('Invalid image '+id);
      const data=Buffer.from(uri.split(',')[1],'base64');
      if(data.toString('ascii',8,12)!=='WEBP')throw Error('Invalid WebP '+id);
-     const url=type==='photos'?tagged('photos/'+id+'.webp',data):
+     const card=type==='cards'&&require('./gallery-preview.cjs')(id);
+     const url=card?tagged(card.slice('editor/'.length),data):type==='photos'?tagged('photos/'+id+'.webp',data):
       '../'+(type==='cards'?'gallery/'+id:'duels/'+id+'-new')+'.webp?v='+hash(data).slice(0,16);
      if(url.startsWith('../'))external[url.split('?')[0]]=hash(data);
      urls[id]=url;
@@ -62,7 +63,7 @@ module.exports=function bundle(write,info){
  });
  html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name)=>{styles.push(take(name));return ''});
  if(!imports.has('studio.js')||!imports.has('updater.js')||!imports.has('studio.css')||
-    Object.keys(photos.CoverLocal.cards).length!==50||Object.keys(photos.CoverLocal.photos).length<69||
+    Object.keys(photos.CoverLocal.cards).length<51||Object.keys(photos.CoverLocal.photos).length<70||
     !source.some(s=>s.includes("C.version='"+v+"'")))throw Error('Incomplete web editor');
  source.push('\n;/* Browser shelf */\n'+read('../site/web-editor.js'));
  const script='/*! AThumbNail '+v+' | see LICENSES.txt */\n'+source.join('\n');

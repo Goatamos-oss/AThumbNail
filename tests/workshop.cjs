@@ -96,5 +96,5 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  assert.ok(await p.evaluate(()=>C.workshop.cooldown>Date.now()));const count=calls.length;await p.click('#work-refresh');assert.equal(calls.length,count);
  assert.equal(calls.length,3);
  for(const [method,url,auth,cookie] of calls){assert.equal(method,'GET');assert.equal(url,'https://amosgame.com/athumbnail/api/community/feed?page=1');assert.equal(auth,undefined);assert.equal(cookie,undefined)}
- console.log('PASS Workshop 50 recipes, text styles, privacy, preview + undo, community links, portable submission, cache, report, paste and throttling. No writes.');
+ console.log('PASS Workshop 51 recipes, text styles, privacy, preview + undo, community links, portable submission, cache, report, paste and throttling. No writes.');
 });

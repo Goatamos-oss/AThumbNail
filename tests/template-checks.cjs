@@ -25,6 +25,15 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    return r;
   }
   {
+   const s=await scene('CS001'),[a]=s.actors,[horse]=s.labels;
+   pin(a,'face',483,152,4);pin(a,'right',366,336,4);pin(a,'rightTip',243,605,4);pin(a,'left',748,271,4);
+   expect(a.right==='item/mace'&&a.skin==='frostbound'&&a.armor.helmet==='frostbound','CS001 rider');
+   expect(horse.id==='mob-horse'&&horse.mobPose==='rear'&&horse.mobLook==='frostbound','CS001 independent mount');
+   expect(s.weather2D.preset==='vanilla-snow'&&s.fx.length===22&&!C.imageReferences(s).size,'CS001 editable snowfall, lights and built-in art');
+   const before=C.template('CS001');a.skin='alex';horse.mobLook='classic';s.fx.length=0;
+   expect(JSON.stringify(C.template('CS001'))===JSON.stringify(before),'CS001 fresh state');
+  }
+  {
    const s=await scene('T031'),[a,b]=s.actors;
    pin(a,'head',231,59);pin(b,'head',1061,48);
    pin(a,'right',437,447);pin(b,'left',857,447);
