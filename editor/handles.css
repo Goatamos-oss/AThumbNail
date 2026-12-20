@@ -23,6 +23,8 @@ button.grip-pin.plane-pin::before{content:"";position:absolute;inset:-6px}
 .plane-presets button{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;min-width:0;width:100%;padding:6px 1px;line-height:1.15;white-space:normal;font-size:12px;min-height:56px}
 .plane-presets button[aria-pressed=true]{color:var(--mint,#89e0bc);border-color:currentColor}
 .plane-presets button svg{display:block;width:32px;height:23px;pointer-events:none}
+.stage-plane-tools{display:flex;gap:6px;margin:6px 0 10px}
+.stage-plane-tools button{flex:1;min-width:0}
 @media(pointer:coarse){button.grip-pin.plane-pin{width:22px;height:22px}}
 button.grip-pin[data-drag="sw"],button.grip-pin[data-drag="ne"]{cursor:nesw-resize}
 button.grip-pin.turn{background:#ecf6ff;color:#224384;border:1px solid #4878d6;width:21px;height:21px;cursor:grab}

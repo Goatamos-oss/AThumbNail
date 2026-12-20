@@ -211,7 +211,7 @@ C.stageProjection=(b,p,a)=>{
  if(reference!==forward)sceneLens.reference=reference;
  if(size>360||reference!==forward||a?.id==='mob-ender-dragon'||C.isParticle(a)){
   // Visible film rectangle in the local (unbanked) image, with a rim margin.
-  const spin=a?.uid&&!Object.hasOwn(C.mobs,a.id)?a.angle||0:0;
+  const spin=a?.uid&&!C.isScenePanel(a)&&!Object.hasOwn(C.mobs,a.id)?a.angle||0:0;
   const r=(spin+(cam.bank||0))*deg,cs=Math.cos(r),sn=Math.sin(r);
   const dx=640-x,dy=360-y,w=Math.abs(640*cs)+Math.abs(360*sn)+14,h=Math.abs(640*sn)+Math.abs(360*cs)+14;
   const X=dx*cs+dy*sn,Y=dy*cs-dx*sn,k=32/size;
@@ -369,11 +369,11 @@ C.restack=(stage,subjects)=>{
  }
 };
 C.isSpatial=d=>C.isParticle(d)||d.type==='mob'||d.id==='platform'||d.id==='floating-crystal'||d.id==='atlas-model'||d.solid===true;
-C.spatialLabel=d=>C.isParticle(d)||Object.hasOwn(C.mobs,d.id)||d.id==='floating-crystal'||d.id==='atlas-model'||
+C.spatialLabel=d=>C.isParticle(d)||C.isScenePanel(d)||Object.hasOwn(C.mobs,d.id)||d.id==='floating-crystal'||d.id==='atlas-model'||
  d.id==='resource-icon'&&(d.resource?.startsWith('item/')||d.resource?.startsWith('block/'));
 C.spatialChoices=()=>[...new Set([...C.handBlocks,...C.platformBlocks])].map(k=>'block/'+k).filter(k=>C.handBlock(k));
-C.stageScale=a=>({'mob-ghast':8,'mob-happy-ghast':8,'mob-phantom':2.6,'mob-giant':12,'mob-elder-guardian':4.7,'mob-cave-spider':1.4,'mob-wither-skeleton':2.4,'mob-bee':1.2,'mob-wither':3.8,'mob-slime':4,'mob-magma':4,'floating-crystal':3}[a.id]||2);
-C.stageLift=a=>C.isParticle(a)?1.25:({'mob-ghast':2.5,'mob-happy-ghast':2.5,'mob-phantom':3,'mob-blaze':.5,'mob-bee':1,'mob-bat':1.5,'mob-allay':.95,'mob-vex':1,'mob-breeze':.15,'mob-ender-dragon':4,'mob-parrot':a.mobPose==='perch'?0:.68,'floating-crystal':.65}[a.id]||0);
+C.stageScale=a=>C.isScenePanel(a)?1.4:({'mob-ghast':8,'mob-happy-ghast':8,'mob-phantom':2.6,'mob-giant':12,'mob-elder-guardian':4.7,'mob-cave-spider':1.4,'mob-wither-skeleton':2.4,'mob-bee':1.2,'mob-wither':3.8,'mob-slime':4,'mob-magma':4,'floating-crystal':3}[a.id]||2);
+C.stageLift=a=>C.isScenePanel(a)?1.06:C.isParticle(a)?1.25:({'mob-ghast':2.5,'mob-happy-ghast':2.5,'mob-phantom':3,'mob-blaze':.5,'mob-bee':1,'mob-bat':1.5,'mob-allay':.95,'mob-vex':1,'mob-breeze':.15,'mob-ender-dragon':4,'mob-parrot':a.mobPose==='perch'?0:.68,'floating-crystal':.65}[a.id]||0);
 const pin=a=>[a.x,a.y,a.uid?a.width:a.size];
 C.placedStand=(b,a)=>{
  const p=b?.view?.stage?.find?.(q=>q.id===C.subjectId(a));
@@ -420,7 +420,10 @@ C.applyStands=(s,cropping=false)=>{
    if(a.uid){
     const [h,v]=orient(a),ratio=(C.byLabel[a.id]?.width||200)/435;
     if(a.id==='resource-icon'){a.solid=true;a.modelRoll??=0}
-    Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600)});
+    if(C.isScenePanel(a)){
+     const image=C.floatPlanes.panelTile(a);
+     Object.assign(a,{x,y,width:clamp(size*image.width/Math.max(image.width,image.height),1,3600)});
+    }else Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600)});
     if(!cropping)Object.assign(a,{bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
    }else{
     Object.assign(a,{x,y,size});
@@ -438,6 +441,9 @@ function renderProxy(d,q){
   mask:d.mask,depthBlur:d.depthBlur||0,exposure:d.exposure??100,pose:'calm',rim:10,yaw:d[yaw]??q.yaw,pitch:d[pitch]??q.pitch});
  if(C.isParticle(d)){
   Object.assign(a,{motes:d,shadow:0,roll:d.modelRoll,rim:0,outline:0,glint:false});
+ }else if(C.isScenePanel(d)){
+  const {id,file,picture,gui,floatPanel}=d;
+  Object.assign(a,{sheet:{id,file,picture,gui,floatPanel},shadow:0,rim:0,outline:0,glint:false});
  }else if(d.id==='atlas-model'){
   Object.assign(a,{right:d.file,modelOnly:true,roll:d.modelRoll});
   a.hands.right.cuboids=d.cuboids;

@@ -157,5 +157,39 @@ function drag(d,start,i,box,dx,dy){
  q[i]=snap(start[i]+100*x/box.sourceW);q[i+1]=snap(start[i+1]+100*y/box.sourceH);
  if(convex(q))d.floatPanel.points=q;
 }
-C.floatPlanes={presets,allowed,make,valid,layout,paint,drag,inverse};
+// In a world the lens supplies the perspective, and the canvas four-corner
+// edit is retained when the user returns to a standalone 2D layer. Use the
+// original slot raster here, including transparent icons and picture crops.
+const surfaces=cache(4200000);
+function panelTile(d){
+ const image=C.labelImage(d,960);
+ if(!image)return C.swatch('#a6d4e8');
+ const o=d.floatPanel;
+ const key=JSON.stringify([o?.tint,o?.mix,o?.sheen,o?.rim,o?.glow,d.picture?.sampling]);
+ const old=surfaces.get(image);
+ if(old?.key===key)return old.tex;
+ const r=Math.min(960/Math.max(image.width,image.height),2);
+ const w=Math.max(1,Math.round(image.width*r)),h=Math.max(1,Math.round(image.height*r));
+ const dest=C.canvas(w,h),ctx=dest.getContext('2d');
+ ctx.imageSmoothingEnabled=d.id==='file'&&d.picture?.sampling!=='pixel';
+ ctx.drawImage(image,0,0,w,h);
+ if(o){
+  const unit=Math.min(w,h)/100;
+  ctx.globalCompositeOperation='source-atop';
+  ctx.fillStyle=o.tint;ctx.globalAlpha=o.mix/100;ctx.fillRect(0,0,w,h);
+  const highlight=ctx.createLinearGradient(0,0,w*.9,h*.32);
+  for(const [at,a] of [[0,.2],[.21,0],[.31,.67],[.46,0],[1,0]])highlight.addColorStop(at,'rgba(255,255,255,'+a+')');
+  ctx.fillStyle=highlight;ctx.globalAlpha=o.sheen*.01;ctx.fillRect(0,0,w,h);
+  if(o.glow||o.rim){
+   ctx.globalAlpha=1;ctx.strokeStyle=o.tint;
+   ctx.shadowColor=o.tint+Math.round(o.glow*2.55).toString(16).padStart(2,'0');
+   ctx.shadowBlur=(2+o.glow*.1)*unit;ctx.lineWidth=Math.max(1,o.rim*.08*unit);
+   ctx.strokeRect(0,0,w,h);
+  }
+ }
+ const tex={width:w,height:h,p:ctx.getImageData(0,0,w,h).data};
+ surfaces.set(image,{key,tex},w*h);return tex;
+}
+C.isScenePanel=d=>!!d&&(d.id==='file'||!!d.gui&&C.byLabel[d.id]?.type==='game-ui');
+C.floatPlanes={presets,allowed,make,valid,layout,paint,drag,inverse,panelTile};
 })();

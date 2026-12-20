@@ -716,6 +716,11 @@ C.setupStaging=(d,restore,opts)=>{
   if(q||category==='block')data.block=resources('block',building?builder.materials:C.spatialChoices());
   if(q&&!building||category==='item'){
    data.item=resources('item',C.paletteItems.filter(k=>k.startsWith('item/')));
+   if(itemGroup==='panels'||q){
+    const list=C.labels.filter(row=>row.type==='game-ui');
+    const found=C.findElements(list,/^(悬浮(界面)?|游戏界面|ui|gui|背包|inventory)$/i.test(q)?'':q);
+    data.item.unshift(...found.map(r=>[r.id,r.name,'label']));
+   }
    const crystal=catalog.byId.get('floating-crystal');
    if(!itemGroup||q)if(crystal&&C.findElements([crystal],q).length)data.item.unshift([crystal.id,crystal.name,'label']);
   }
@@ -741,7 +746,12 @@ C.setupStaging=(d,restore,opts)=>{
   else if(category==='particle')picker=A.particleFilter(particleGroup);
   else if(asset||category==='mob'){
    const opts=asset?Object.fromEntries(C.facetOptions(category==='item'?'物品图标':'方块贴图').map(k=>[k,k||'全部'+title])):{'':'全部生物',...C.mobGroups};
+   if(category==='item')opts.panels=C.i18n.english?'Floating panels':'悬浮界面';
    picker=`<label class="mob-cat">分类<select aria-label="${title}分类" id="space-${category}-group">${A.option(opts,asset?facet[category]:mobGroup)}</select></label>`;
+  }
+  if(!q&&category==='item'){
+   picker+='<div class="line stage-plane-tools"><button data-panel-picker aria-pressed="'+(itemGroup==='panels')+'">'+A.icon('screen')+
+    (C.i18n.english?'Floating UI':'悬浮界面')+'</button><button data-panel-image>'+A.icon('image')+(C.i18n.english?'Image':'导入图片')+'</button></div>';
   }
   shelf.innerHTML=picker+(html||A.blank('换个名称、拼音或英文 ID 试试'));
   const select=shelf.querySelector('.mob-cat select');
@@ -763,6 +773,20 @@ C.setupStaging=(d,restore,opts)=>{
  });
  on($('space-search'),'input',browse);
  on(shelf,'click',e=>{
+  if(e.target.closest('[data-panel-picker]')){
+   itemGroup=itemGroup==='panels'?'':'panels';limits={};browse();return;
+  }
+  if(e.target.closest('[data-panel-image]')&&canEdit()){
+   const run=++selectionRun;
+   A.pick('image/png,image/jpeg,image/webp',async([file])=>{
+    const key=await C.imageFile(file,'label');
+    if(A.space!==d||run!==selectionRun||!canEdit()||!create({
+     id:'file',file:key,x:640,y:360,width:420,angle:0,uid:C.uid(),visible:true,
+     opacity:100,bind:'',color:'#ffffff',flip:false,behind:false
+    }))C.discardImage(key);
+   });
+   return;
+  }
   if(e.target.closest('[data-edit-player]')){
    if(!canEdit())return;
    if(!subject()||subject().uid||selection.length!==1||teams.active()){status('先选中一位玩家，再换皮肤。');return}
@@ -778,6 +802,13 @@ C.setupStaging=(d,restore,opts)=>{
   const {kind,add:key}=tile.dataset,run=++selectionRun;
   if(kind==='block'&&mode==='build'){if(!builder.active())openBuild();builder.choose(key.slice(6));return}
   if(kind==='player'){add(key);return}
+  if(C.byLabel[key]?.type==='game-ui'){
+   const layer=C.labelLayer(key,{floatPanel:C.floatPlanes.make('flat')});
+   C.gameUI.prepare([layer]).then(()=>{
+    if(A.space===d&&run===selectionRun&&canEdit())create(layer);
+   }).catch(A.warn);
+   return;
+  }
   if(kind==='mob'||kind==='particle'||key==='floating-crystal'){create(C.labelLayer(key));return}
   C.prepareItems([key]).then(()=>{
    if(canEdit()&&run===selectionRun)create(C.labelLayer('resource-icon',{resource:key,solid:true}));
@@ -888,6 +919,8 @@ C.setupStaging=(d,restore,opts)=>{
  on(view,'dblclick',e=>{
   if(d.pane!=='stage'||d.loading||mode!=='select')return;
   const hit=C.pickAt(d.hitBoxes||[],...coords(e));
+  const screen=hit&&d.draft.labels.find(v=>v.uid===hit.uid&&v.gui);
+  if(screen){changeSelection(screen.uid);A.editGameUI(d,screen);return}
   if(hit?.kind==='actor'||d.draft.labels.some(v=>hit&&v.uid===hit.uid&&Object.hasOwn(C.mobs,v.id))){changeSelection(hit.uid);setTool('pose')}
  });
  on($('lens'),'change',e=>{
@@ -1018,8 +1051,56 @@ C.setupStaging=(d,restore,opts)=>{
     '<div data-hand-settings="'+side+'">'+(expanded.has(key)?A.handControls(a,side,d):'')+'</div>');
   }).join('');
  }
+ let handTarget='';
+ const handActors=()=>visible(d).filter(actor=>!actor.uid&&d.stands.some(p=>p.id===actor.id&&p.dim===dim()));
+ function handTools(){
+  const people=handActors();
+  if(!people.length)return '';
+  const en=C.i18n.english;
+  const target=people.find(a=>a.id===handTarget)||people[0];
+  const picker=people.length>1?`<select id="hand-person" aria-label="${en?'Player':'选择玩家'}">${
+   A.option(Object.fromEntries(people.map(a=>[a.id,title(a)])),target.id)}</select>`:'';
+  return picker+`<div class="line stage-plane-tools">
+   <button id="place-left">${en?'At left hand':'放到左手边'}</button><button id="place-right">${en?'At right hand':'放到右手边'}</button></div>`;
+ }
+ function nearHand(side){
+  if(!canEdit()||!C.isScenePanel(subject())||blocked())return;
+  const players=handActors(),hero=players.find(a=>a.id===handTarget)||players[0];
+  if(!hero)return;
+  const actor=d.stands.find(p=>p.id===hero.id),camera=cam();
+  const anchor=C.stageAttachment(d.draft,{stage:d.stands,cam:camera,origin:d.data.origin,dimension:dim()},hero.id,side);
+  if(!anchor)return;
+  const sign=side==='right'?-1:1,h=actor.height;
+  const [right,,front]=C.stageBasis(actor,camera.java);
+  const shift=anchor.map((n,i)=>n+(sign*.125*right[i]+.18*front[i])*h);
+  const raise=C.clamp(shift[1]-actor.at[1]+h*.055,-8,48);
+  const at=[shift[0],shift[1]+h*.055-raise,shift[2]];
+  d.history.flush();
+  if(!stand()&&!place({at,dim:dim()},true))return;
+  const p=stand();
+  delete p.on;delete p.offset;
+  Object.assign(p,{at,dim:dim(),height:C.clamp(h*.56,.3,16),raise,tilt:-9,
+   heading:C.turn(C.lookAtCamera(camera,d.data.origin,{at})+sign*24)});
+  subject().angle=sign*13;
+  mode='select';selection=[id];stack();controls();showTrack();draw();d.history.flush();
+  status(C.i18n.english?'Placed beside the hand. Drag to fine-tune.':'已放到手边，可继续拖动微调');
+ }
+ function planeStyle(a){
+  return a.floatPanel??={...C.floatPlanes.make('flat'),mix:0,glow:0,rim:0,sheen:0};
+ }
  function styling(a,maker){
   if(!a)return '';
+  if(C.isScenePanel(a)){
+   const L=(zh,en)=>C.i18n.english?en:zh,o=a.floatPanel;
+   return (a.gui?'<button id="stand-gui" class="wide">'+A.icon('screen')+L('编辑界面与槽位','Edit panel')+'</button>':'')+
+    (locked(id)?'':handTools())+(stand()?group('screen-style',L('悬浮界面','Floating panel'),
+     maker(L('不透明度 (%)','Opacity (%)'),'stand-ui-alpha',0,100,a.opacity)+
+     maker(L('染色 (%)','Tint (%)'),'stand-ui-mix',0,100,o?.mix||0)+
+     maker(L('边缘发光 (%)','Glow (%)'),'stand-ui-glow',0,100,o?.glow||0)+
+     maker(L('边框 (%)','Rim (%)'),'stand-ui-rim',0,100,o?.rim||0)+
+     maker(L('表面反光 (%)','Reflection (%)'),'stand-ui-sheen',0,100,o?.sheen||0)+
+     '<label class="line">'+L('玻璃颜色','Glass colour')+'<input type="color" data-setting="planeTint" value="'+(o?.tint||'#9cdfff')+'"></label>'):'');
+  }
   if(C.isParticle(a))return A.particlePanel(a,d);
   if(C.isStageBlock(a)){
    return choice('方块形状','blockCut',C.blockCuts,a.blockCut||'full')+A.note('点地面或方块表面放置相邻方块。用「复制放置」继续搭建。站在方块上的角色会一起移动。');
@@ -1050,7 +1131,8 @@ C.setupStaging=(d,restore,opts)=>{
  function change(e){
   const k=e.target.dataset.setting,v=e.target.value,a=subject();if(!k||!a||!canEdit())return;
   d.history.flush();
-  if(C.isParticle(a)&&k.startsWith('particle'))C.particleEdit(a,k,k==='particleTile'?+v:v);
+  if(k==='planeTint'&&C.isScenePanel(a))planeStyle(a).tint=v;
+  else if(C.isParticle(a)&&k.startsWith('particle'))C.particleEdit(a,k,k==='particleTile'?+v:v);
   else if(k==='pose'){C.pickPose(a,v,false);A.seenPose(v)}
   else if(k==='skin')return A.run('pick-skin',v);
   else if(['hurt','hurtArmor','mobCast','dying','deathRed','deathArmor'].includes(k))a[k]=v==='yes';
@@ -1110,8 +1192,8 @@ C.setupStaging=(d,restore,opts)=>{
    if(builder.active()){builder.show();return}
    if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;
-   const particle=C.isParticle(a),character=a&&(!mob||Object.hasOwn(C.mobs,a.id));
-   const facing=character?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':'';
+   const particle=C.isParticle(a),character=a&&(!mob||Object.hasOwn(C.mobs,a.id)),screen=C.isScenePanel(a);
+   const facing=character||screen?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':'';
    if(selection.length>1){
     $('lens').innerHTML='<section class="stand-pane"><div class="stand-title"><b>已选择 '+selection.length+' 个对象</b></div>'+
      A.line('<button id="stand-copy">复制</button>','<button id="stand-duplicate">创建副本</button>')+
@@ -1136,7 +1218,8 @@ C.setupStaging=(d,restore,opts)=>{
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
       (mob&&Object.hasOwn(C.mobs,a.id)?Object.entries(C.creatureDials).map(([k,[title,lo,hi]])=>maker(title,'stand-mob-'+k,lo,hi,a[k]||0)).join(''):
-       maker('身体俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(p.tilt||0,mob?-75:-180,mob?75:180),.1))+
+       maker(screen?(C.i18n.english?'Panel pitch (°)':'界面俯仰 (°)'):'身体俯仰 (°)','stand-pitch',mob?-75:-180,mob?75:180,C.clamp(p.tilt||0,mob?-75:-180,mob?75:180),.1))+
+      (screen?maker(C.i18n.english?'Panel roll (°)':'界面旋转 (°)','stand-ui-angle',-180,180,a.angle||0,.1):'')+
       (!mob?maker('身体倾斜 (°)','stand-roll',-90,90,a.roll||0,.1)+
        maker('定轴旋转 (°)','stand-rotation',-180,180,a.rotation||0,.1)+
        '<div class="line"><button id="stand-mirror">'+(a.mirror?'还原镜像':'左右镜像')+'</button><button id="stand-straight">重置倾斜</button></div>':'')):''}
@@ -1179,6 +1262,9 @@ C.setupStaging=(d,restore,opts)=>{
    if(a&&!mob&&expanded.has('appearance'))fillWardrobe();
    $('stand-person').onchange=e=>changeSelection(e.target.value);
    click('stand-new',()=>add());
+   if($('stand-gui'))$('stand-gui').onclick=()=>{if(!d.loading&&subject()===a)A.editGameUI(d,a)};
+   if($('hand-person'))$('hand-person').onchange=e=>{handTarget=e.target.value};
+   for(const side of ['left','right'])if($('place-'+side))$('place-'+side).onclick=()=>nearHand(side);
    if($('mob-direct'))$('mob-direct').onclick=()=>setTool(mode==='pose'?'select':'pose',true);
    click('stand-copy',()=>{
     const copy=structuredClone(a);
@@ -1203,10 +1289,16 @@ C.setupStaging=(d,restore,opts)=>{
    last='';paint();
   },
   set(k,v){
-   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise)$/.test(k))return;
+   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise|ui-angle)$/.test(k))return;
    if(k==='stand-heading')p.heading=v;
    if(k==='stand-pitch'){p.tilt=v;if(!subject()?.uid)p.poseAxes??=[0,0]}
    const a=subject();
+   if(k.startsWith('stand-ui-')&&C.isScenePanel(a)){
+    const key=k.slice(9);
+    if(key==='angle')a.angle=v;
+    else if(key==='alpha')a.opacity=v;
+    else if(['rim','mix','glow','sheen'].includes(key))planeStyle(a)[key]=v;
+   }
    if(k.startsWith('stand-mob-')&&a?.uid&&Object.hasOwn(C.mobs,a.id)){
     const key=k.slice(10);
     if(locked(id)&&Object.hasOwn(C.creatureDials,key))return;

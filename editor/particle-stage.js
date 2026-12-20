@@ -29,6 +29,7 @@ function attachment(s,v,id,name){
  const axes=basis(p,v);
  return foot.map((n,i)=>n+(hit[0]*axes[0][i]+hit[1]*axes[1][i]+hit[2]*axes[2][i])*p.height/32);
 }
+C.stageAttachment=attachment;
 // Derived placements never replace the manual stand. Detach restores it.
 C.stageEmitter=(a,v,p,s)=>{
  const start=attachment(s,v,a.particleFrom,a.particleAnchor);

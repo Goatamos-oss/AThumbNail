@@ -7,6 +7,7 @@ function current(){
  const {kind,obj}=A.selected();return kind==='label'&&P.allowed(obj)?obj:null;
 }
 A.floatPanel=(d,formFields)=>{
+ if(C.placedStand(A.s.background,d))return note(L('透视跟随 3D 摄像机。在布景中调倾斜和发光，移回 2D 后可单独拖动四角。','The 3D camera controls perspective. Adjust the tilt and glow in the scene or return to 2D to edit corners.'));
  const o=d.floatPanel,active=o&&A.editPlane===d.uid&&A.showGuides;
  const names={left:L('近右','Right near'),right:L('近左','Left near'),floor:L('俯视','Above'),above:L('仰视','Below'),flat:L('正面','Front')};
  let html='<div class="plane-presets">'+Object.entries(P.presets).map(([id,p])=>{

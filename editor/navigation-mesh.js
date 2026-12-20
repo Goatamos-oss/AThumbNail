@@ -36,6 +36,25 @@ function atlasBuilder(previous){
   }
   const m=f.repeat?1:f.src.width/(f.atlas||64);
   const side=n=>C.clamp(Math.ceil(Math.abs(n)*m),1,96);
+  if(f.panel){
+   // Both faces share one rectangular atlas allocation. Retain the aspect
+   // and enough texels to read a nine-column inventory while orbiting.
+   const {width:W,height:H,p}=f.src,k=Math.min(1,320/Math.max(W,H));
+   const w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+   if(!sprites.has(f.src)){
+    if(x+w>stride){y+=line;line=x=0}
+    if(y+h>limit)throw Error('Preview panel budget');
+    const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),source=new Uint32Array(p.buffer,p.byteOffset,W*H);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)words[j*w+i]=source[Math.floor((j+.5)*H/h)*W+Math.floor((i+.5)*W/w)];
+    const tile={x,y,w,h,pixels};
+    sheets.push(tile);sprites.set(f.src,tile);x+=w;line=Math.max(line,h);
+   }
+   const tile=sprites.get(f.src);
+   const corner=(pos,u,v)=>vertices.push(...pos,...f.n,tile.x+.5+(w-1)*u,tile.y+.5+(h-1)*v,3);
+   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
+   corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1);
+   return;
+  }
   const w=side(f.uv[2]),h=f.side?1:side(f.uv[3]);
   const pixels=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);
   z.fill(-Infinity);
@@ -126,7 +145,7 @@ function build(previous,cast,view){
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
   const [sky,block]=p.brightness||[15,0];
   group(mesh,pos,p.height,p.heading,tilt,a.roll||0,a.rotation||0,false,
-   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes?-1:mesh.groundRadius||7.8);
+   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes||a.sheet?-1:mesh.groundRadius||7.8);
   if(view.match!==false&&view.render?.environment!==false)mesh.rows.at(-1).grid=p.grid;
   subjects.push({mesh,pos,p,kind:a.stageLabel?'label':'actor',rotation:a.rotation||0,scale:p.height/32,
    heading:p.heading,tilt,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});

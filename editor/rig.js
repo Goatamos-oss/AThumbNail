@@ -382,6 +382,16 @@ function geometry(a){
   }
   return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors,groundRadius};
  };
+ if(a.sheet){
+  const src=C.floatPlanes.panelTile(a.sheet),k=16/Math.max(src.width,src.height);
+  const x=k*src.width,y=k*src.height;
+  // The centre of a suspended screen is the world anchor. A bottom corner
+  // would slide with tilt or when the projected low point changes.
+  addFace(root,[-x,y,0],[x,y,0],[-x,-y,0],src,[0,0,src.width,src.height],[0,0,1],
+   {atlas:src.width,luminous:80,panel:true,twoSided:true});
+  const center=root([0,0,0]);
+  return {...subjectMesh({center,head:root([0,y,0]),feet:root([0,-y,0])}),soles:[[center]]};
+ }
  if(a.stageBlock){
   const tiles=C.handBlock(a.stageBlock),main=C.tex(a.stageBlock);
   const h=['lower','upper'].includes(a.stageBlockCut)?8:16;

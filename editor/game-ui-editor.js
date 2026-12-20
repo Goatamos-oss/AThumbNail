@@ -30,8 +30,9 @@ function items(){
   });
 }
 G.inventoryItems=items;
-A.editGameUI=()=>{
- const {obj,kind}=A.selected(),s=G.specs[obj?.id];if(kind!=='label'||!s)return;
+A.editGameUI=(scene=null,target=null)=>{
+ const {obj,kind}=scene?{obj:target,kind:'label'}:A.selected(),s=G.specs[obj?.id];if(kind!=='label'||!s)return;
+ const state=scene?.draft||A.s;
  const craft=obj.id==='gui-craft';
  const isSlot=!!s.coords,hot=s.kind==='hotbar',button=s.kind==='button',tip=s.kind==='tooltip',menu=s.kind==='menu';
  let u=structuredClone(obj.gui),active=0,generation=0,from=-1,clip,query='',batch=60,dead=false,changeId=0,pending=0;
@@ -57,6 +58,7 @@ A.editGameUI=()=>{
  </div>`,`<div class="gui-history">${act('undo','撤销','undo')}${act('redo','重做','redo')}${act('reset','恢复默认')}</div>
    <span class="fill"></span>${btn('close','取消')}<button class="primary" id="gui-apply">${icon('check')}应用到画布</button>`,999);
  const root=$('gui-editor'),view=$('gui-canvas'),common=$('gui-common'),right=$('gui-selection'),list=$('gui-items'),apply=$('gui-apply');
+ if(scene)apply.lastChild.nodeValue=C.i18n.english?'Apply to scene':'应用到场景';
  const activeObject=()=>(isSlot?u.slots:u.rows)[active];
  // Results are ordinary editable stacks. Matching is an opt-in tool for
  // this editing session. A project never changes when the book loads.
@@ -391,8 +393,11 @@ A.editGameUI=()=>{
  apply.onclick=()=>{
   if(pending)return;
   try{
-   const candidate={...obj,gui:u};C.validateScene({...A.s,labels:A.s.labels.map(l=>l===obj?candidate:l)});
-   A.close();A.change(()=>{obj.gui=u});
+   if(scene&&A.space!==scene||!state.labels.includes(obj)){A.close();return}
+   const candidate={...obj,gui:u};C.validateScene({...state,labels:state.labels.map(l=>l===obj?candidate:l)});
+   if(scene){
+    scene.history.flush();obj.gui=u;A.close();scene.staging.update();scene.history.flush();
+   }else{A.close();A.change(()=>{obj.gui=u})}
   }catch(error){A.warn(error)}
  };
  A.disposePanel=()=>{dead=true;controller.abort()};
