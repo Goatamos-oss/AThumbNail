@@ -14,6 +14,8 @@
    ['在 3D 布景中打开基岩版 .mcworld 或 ZIP 存档。可切换主世界、下界和末地取景。','Open a Bedrock .mcworld or ZIP in the 3D scene. Frame the Overworld, Nether or End.','sun','基岩版世界','Bedrock worlds']
   ],
   details:[
+   ['按 Shift+G 切换构图辅助线，按 Shift+K 设置快捷键。搜索结果会显示功能入口。','Press Shift+G for composition guides and Shift+K to edit shortcuts. Search results show the path to each tool.'],
+   ['生成投稿副本时，本地皮肤和图片自动换成内置皮肤与纯色占位图。原工程保留。','Create a public copy with bundled skins and solid image placeholders. Your private project stays intact.'],
    ['项目库点加号先选画幅。移入回收站的项目可以恢复，另存的工程文件留在原文件夹。','Choose an aspect ratio when starting a cover. Restore projects from Trash. Separate project files stay in their original folders.'],
    ['动作库增加原版动作定格。2D 天气加入原版风格的雨、雪与雷雨。','Freeze a frame of a vanilla action in the pose library. The 2D weather panel now offers vanilla-style rain, snow and storms.'],
    ['重调「烈焰对小丑」的执盾手和持剑角度，「满血挑战」改为正面构图。','Adjusted the shield arm and sword angles in Flame vs Clown. The player in 20 Hearts now faces forward.'],

@@ -36,7 +36,7 @@ W.preview=async(raw,option='')=>{
   const scene=prepare(data);
   const [bg]=await Promise.all([C.loadBackdrop(scene),C.prepareActors(scene)]);
   const c=C.canvas(640,360);
-  C.drawCover(c,scene,bg,640,'',true);return c;
+  C.drawCover(c,scene,bg,640,'',true);return C.platformCrop(c,scene);
  }
  if(type==='pose'){
   const a=C.blankActor('cast','预览','steve');

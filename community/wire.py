@@ -191,7 +191,7 @@ def recipe(code, kind):
                  data.get('version') == 1 and isinstance(data.get('light'), dict) and
                  isinstance(data.get('army'), dict) and set(data) <= {
                      'name', 'ref', 'version', 'renderVersion', 'light', 'army', 'background', 'actors',
-                     'labels', 'fx', 'duel', 'lens', 'frame'
+                     'labels', 'fx', 'duel', 'lens', 'frame', 'platformRatio', 'cropPosition', 'lensFX', 'weather2D'
                  }, 'recipe')
             for key, limit in [('actors', 32), ('labels', 120), ('fx', 24)]:
                 rows = data.get(key)

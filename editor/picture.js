@@ -51,14 +51,33 @@ function style(p,id){
  return Object.assign(reset(p,frameKeys),styles[id][1]);
 }
 function grade(p,id){return Object.hasOwn(presets,id)?Object.assign(reset(p,gradeKeys),presets[id][1]):p}
+// Shareable solid swatches keep the source's logical pixel size. Avoid
+// allocating e.g. 120 full-size canvases for a project of placeholders.
+const swatches=new WeakMap(),sizes=new WeakMap();
+C.validSwatch=p=>!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===3&&
+ [p.w,p.h].every(n=>Number.isInteger(n)&&n>0&&n<=16384)&&p.w*p.h<=33554432&&
+ typeof p.color==='string'&&/^#[0-9a-f]{6}$/i.test(p.color);
+C.pictureSource=d=>{
+ const p=d.placeholder;
+ if(!C.validSwatch(p))return C.images.get(d.file);
+ const key=[p.w,p.h,p.color].join();
+ const prev=swatches.get(p);
+ if(prev?.key===key)return prev.image;
+ const s=Math.min(1,512/Math.max(p.w,p.h));
+ const image=C.canvas(Math.max(1,Math.round(p.w*s)),Math.max(1,Math.round(p.h*s))),ctx=image.getContext('2d');
+ ctx.fillStyle=p.color;ctx.fillRect(0,0,image.width,image.height);
+ swatches.set(p,{key,image});sizes.set(image,{width:p.w,height:p.h});return image;
+};
+const original=im=>sizes.get(im)||im;
 function ratio(im,p){
- if(p.ratio==='source')return im.width/im.height;
+ if(p.ratio==='source')return original(im).width/original(im).height;
  if(p.ratio==='custom')return p.aspect/100;
  const [w,h]=p.ratio.split(':').map(Number);return w/h;
 }
 // Normalised pan reaches exactly the edge, independent of the original
 // resolution. With contain, the same control moves the remaining margin.
 function layout(im,p,w,h){
+ im=original(im);
  const f=(p.fit==='contain'?Math.min:Math.max)(w/im.width,h/im.height)*p.zoom/100;
  const width=im.width*f,height=im.height*f;
  const rx=Math.abs(w-width)/2,ry=Math.abs(h-height)/2;
@@ -112,7 +131,7 @@ function render(im,p,width,interpolate=true){
  g.restore();cache.set(im,{key,img:c});return c;
 }
 function raster(d,width){
- const source=C.images.get(d.file);
+ const source=C.pictureSource(d);
  if(!source||!d.picture)return source;
  const p=settings(d);
  if(![...cropKeys,...gradeKeys,'flipY','radius','border'].some(k=>p[k]!==defaults[k]))return source;
@@ -120,7 +139,7 @@ function raster(d,width){
 }
 function paint(g,d,im,w,h,k){
  const p=settings(d);
- g.imageSmoothingEnabled=smooth(d,C.images.get(d.file)||im);
+ g.imageSmoothingEnabled=smooth(d,C.pictureSource(d)||im);
  if(g.imageSmoothingEnabled)g.imageSmoothingQuality='high';
  if(p.blend!=='source-over')g.globalCompositeOperation=p.blend;
  if(p.shadow){

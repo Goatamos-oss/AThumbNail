@@ -42,9 +42,15 @@ const validSkin=id=>typeof id==='string'&&C.skinStyles.some(s=>s.id===id);
 function layer(src,fx=false){
  check(!src.file&&!src.paintFile,'请先移除本机图片、外部模型、绘制贴图或自定义平台贴图。');
  const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones mobShape faceParts');
+ if(src.occlusion)d.occlusion=pick(src.occlusion,'kind id z');
+ if(!fx&&d.id==='file'){
+  check(C.validSwatch(src.placeholder)&&src.file==null&&!src.pixelArt,'图片需要先生成投稿副本。');
+  d.placeholder=pick(src.placeholder,'w h color');
+  if(src.picture){check(C.pictures.valid(src.picture));d.picture=structuredClone(src.picture)}
+ }
  if(fx&&C.cinemaDefaults(src.id))Object.assign(d,pick(src,Object.keys(C.cinemaDefaults(src.id)).join(' ')));
  if(!fx&&src.floatPanel){
-  check(C.byLabel[src.id]?.type==='game-ui'&&C.floatPlanes.valid(src.floatPanel));
+  check(C.floatPlanes.allowed(src)&&C.floatPlanes.valid(src.floatPanel));
   d.floatPanel=structuredClone(src.floatPanel);
  }
  if(d.mobShape)check(Object.hasOwn(C.mobs,d.id)&&C.validMobShape(d.mobShape));
@@ -71,7 +77,7 @@ function layer(src,fx=false){
  check(typeof d.id==='string'&&(!d.bind||typeof d.bind==='string')&&(!d.text||typeof d.text==='string'&&d.text.length<=96));
  if(d.resource)check(C.publicItem(d.resource));
  if(d.riderSkin)check(validSkin(d.riderSkin));
- if(d.id==='atlas-model'||d.id==='file')check(false);
+ if(d.id==='atlas-model'||fx&&d.id==='file')check(false);
  for(const k of ['color','edge','bracket','bottom','badgeColor'])if(d[k]!=null&&d[k]!=='')check(/^#[\da-f]{6}$/i.test(d[k]));
  return d;
 }
@@ -80,10 +86,15 @@ function recipe(scene,name){
  const b=scene.background,army=scene.army;
  check(b&&['plate','empty'].includes(b.kind)&&(!b.ref||safe(C.plateByRef,b.ref)),'投稿模板请先选择内置背景或纯色背景。存档、截图和本地路径不会公开。');
  const bg=pick(b,'kind ref zoom dx dy brightness blur saturation detail night skyColor skyX snow keptFeet color toneMode toneColor toneAmount','keptFeet');
+ if(b.placeholder!=null){
+  check(C.validSwatch(b.placeholder)&&b.kind==='empty'&&b.file==null);
+  bg.placeholder=pick(b.placeholder,'w h color');
+ }
  if(b.kind==='plate')check(safe(C.plateByRef,b.ref));
  if(scene.ref)check(safe(C.templateById,scene.ref)||safe(C.plateByRef,scene.ref),'请选择当前版本中的模板。');
  const s={version:1,renderVersion:4,name,background:bg,ref:scene.ref||'',light:pick(scene.light,lightFields),army:pick(army,crowdFields,'angles offsets flex skins')};
  if(army.mask)s.army.mask=mask(army.mask);
+ Object.assign(s,pick(scene,'platformRatio cropPosition lensFX weather2D','lensFX weather2D'));
  if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
  if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
  check(validSkin(army.skin)&&(!army.skins||army.skins.every(validSkin))&&C.publicItem(army.left)&&C.publicItem(army.item),'人群请使用内置皮肤与物品。');
@@ -93,6 +104,7 @@ function recipe(scene,name){
   const look=C.publicCharacter({format:'athumbnail-character',version:1,name:'角色',look:a}).look;
   const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame'),name:'人物 '+(index+1),...look};
   if(a.mask)obj.mask=mask(a.mask);
+  if(a.occlusion)obj.occlusion=pick(a.occlusion,'kind id z');
   return obj;
  });
  s.labels=scene.labels.map(d=>layer(d));

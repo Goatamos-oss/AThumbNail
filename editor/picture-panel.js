@@ -35,7 +35,7 @@ A.picturePanel=(d,formFields)=>{
   details('混合与翻转',composite,false,'layers')+reset('重置图片效果','all');
 };
 function crop(){
- const layer=current(),im=layer&&C.images.get(layer.file);
+ const layer=current(),im=layer&&C.pictureSource(layer);
  if(!im)return;
  const p=P.settings(layer),controller=new AbortController();
  const control=(label,key)=>`<label class="ctrl"><span>${label}</span><select data-photo="${key}">${option(P.choices[key],p[key])}</select></label>`;
@@ -43,7 +43,7 @@ function crop(){
  A.modal('裁切取景',`<div id="picture-crop">
   <div><div class="photo-board"><div id="crop-frame" tabindex="0" role="group" aria-label="拖动调整画面">
     <canvas id="crop-image"></canvas><div class="photo-thirds"></div></div></div>
-   <div class="photo-caption"><span>${im.width} × ${im.height}</span>${note('拖动图片改变取景，滚轮缩放，双击居中。')}</div>
+    <div class="photo-caption"><span>${layer.placeholder?.w??im.width} × ${layer.placeholder?.h??im.height}</span>${note('拖动图片改变取景，滚轮缩放，双击居中。')}</div>
   </div>
   <div class="photo-fields">${control('裁切比例','ratio')}<div id="crop-custom">${range('宽高比 (%)','aspect')}</div>
     ${control('适配方式','fit')}${range('放大 (%)','zoom')}${range('水平取景','panX')}${range('垂直取景','panY')}
@@ -140,7 +140,7 @@ A.pictureActions={
   A.pick('image/png,image/jpeg,image/webp',async([file])=>{
    const key=await C.imageFile(file,'label');
    if(!A.s.labels.includes(d)){C.discardImage(key);return}
-   A.change(()=>{d.file=key},true);
+    A.change(()=>{d.file=key;delete d.placeholder},true);
   });
  }
 };

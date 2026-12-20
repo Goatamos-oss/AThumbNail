@@ -31,7 +31,7 @@ C.prepareActors=state=>{
 C.loadBackdrop=async state=>{
  const b=state.background;
  if(b.kind==='plate')return C.loadPlate(b.ref);
- return C.images.get(b.file)||null;
+ return (b.kind==='empty'&&b.placeholder?C.pictureSource(b):C.images.get(b.file))||null;
 };
 const coloredMasks=new WeakMap();
 function tinted(mask,color){

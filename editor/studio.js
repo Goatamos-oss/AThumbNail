@@ -1324,5 +1324,10 @@ function recover(error){
  };
  box.showModal();
 }
-C.i18n.ready().then(()=>start()).catch(recover);
+// Only the editor and community on this origin can use the local converter.
+// Do not restore an open project, read recent skins or open the native picker.
+if(query.has('public-copy')&&window.parent!==window){
+ C.workshop.stockReady=Promise.all([C.selectPack(C.local.defaultVersion),C.coverFontsReady])
+  .then(()=>{C.preparePixelUI?.();return true},()=>false);
+}else C.i18n.ready().then(()=>start()).catch(recover);
 })();

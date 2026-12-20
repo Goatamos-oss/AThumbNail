@@ -285,7 +285,8 @@ function validate(s){
    }
   }
   else{
-   check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&typeof l.file==='string'&&l.file.startsWith('file-'),'所选工程的元素版本不可用');
+   if(l.placeholder!=null)check(l.id==='file'&&C.validSwatch(l.placeholder)&&l.file==null&&!l.pixelArt,'占位图片参数无效');
+   check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&(l.placeholder||typeof l.file==='string'&&l.file.startsWith('file-')),'所选工程的元素版本不可用');
    if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(l.picture!==undefined)check(l.id==='file'&&C.pictures.valid(l.picture),'图片裁切或外观参数无效');
@@ -362,6 +363,7 @@ function validate(s){
   }
  }
  const b=s.background,c=s.army;
+ if(b.placeholder!=null)check(b.kind==='empty'&&C.validSwatch(b.placeholder)&&b.file==null,'占位图片参数无效');
  check(b.liveDepth==null&&C.validStage(b.view),'存档布景的机位或人物位置无效');
  if(b.depthFile!=null)check(typeof b.depthFile==='string'&&b.depthFile.startsWith('file-')&&['scene','world'].includes(b.kind));
  check(['plate','scene','world','image','empty'].includes(b.kind)&&range(b.zoom,100,300)&&range(b.blur,0,40));

@@ -329,7 +329,7 @@ function publishArtwork(prefer='template'){
 }
 
 const instructions={
- template:'发布当前画面的可编辑构图，包括人物、标注文字、光影和效果。可见文字也会公开。仅支持内置资源。请先去掉私人名牌、存档截图和外部图片。',
+ template:'副本会用内置皮肤和同尺寸纯色图替换本地素材，保留构图，不改原工程。请检查可见文字。',
  pose:'只分享关节、镜头与手部参数，不包含玩家名、皮肤或物品文件。可从「我的动作」中选择已保存的动作。',
  character:'分享内置皮肤、装备、纹饰和手持微调。玩家名查询记录和私有 PNG 不会公开。',
  text:'选择当前画布的像素名牌或标题样式。文字可继续编辑，套用后是独立元素。',
@@ -352,7 +352,8 @@ function publish(type='template',name='',supplied=null){
    ${nophoto?'':`<label class="atelier-label">PNG 贴图<input id="publish-image" type="file" accept=".png,image/png"></label>`}
    ${type==='model'?'<label class="atelier-label">Java 模型 JSON<input type="file" id="publish-json" accept=".json,application/json"></label>':''}
    <p class="work-prompt">${esc(instructions[type])}</p>
-   <button class="wide" id="publish-build">${icon('image')}检查并预览</button>
+   <button class="wide" id="publish-build">${icon(type==='template'?'copy':'image')}${type==='template'?'生成投稿副本':'检查并预览'}</button>
+   <div id="publish-replacements" hidden></div>
    <div class="work-hint" id="publish-status" role="status"></div>
   </section>
   <section class="work-post-result">
@@ -371,6 +372,7 @@ function publish(type='template',name='',supplied=null){
  let seq=0,share=null;
  const invalidate=()=>{
   seq++;share=null;ready.checked=false;ready.disabled=true;submit.replaceChildren();out.value='';out.hidden=true;msg.textContent='';
+  const list=$('publish-replacements');list.replaceChildren();list.hidden=true;
   art.textContent='检查后显示要公开的内容';hint.textContent='先检查预览，再决定是否公开。';build.disabled=false;
  };
  // Web users transfer a single reviewed package through same-origin storage.
@@ -400,6 +402,7 @@ function publish(type='template',name='',supplied=null){
   };
  }
  const form=async()=>{
+  invalidate();
   const mine=++seq;
   build.disabled=true;msg.classList.remove('error');msg.textContent='检查并绘制预览…';
   try{
@@ -427,9 +430,18 @@ function publish(type='template',name='',supplied=null){
     }
    }
    if(seq!==mine||!root.isConnected)return;
-   const q=W.create(type,name,desc.value,data);
-   const im=await W.preview(q);
+   const copy=type==='template'?W.publicCopy(data,name,desc.value):null;
+   const q=copy?copy.recipe:W.create(type,name,desc.value,data);
+   const im=copy?await W.publicPreview(q):await W.preview(q);
    if(seq!==mine||!root.isConnected)return;
+   if(copy){
+    const list=$('publish-replacements');
+    list.hidden=false;
+    const rows=copy.changes.length?copy.changes:[C.i18n.english?'No local assets to replace':'没有需要替换的本地素材'];
+    for(const text of rows){
+     const row=document.createElement('div');row.textContent=text;list.append(row);
+    }
+   }
    append(art,im,type);
    share=W.transfer(q,im);out.value=share.code;ready.disabled=false;
    hint.textContent='确认预览后，前往社区提交审核。';
@@ -444,7 +456,7 @@ function publish(type='template',name='',supplied=null){
  $('publish-back').onclick=()=>show();
  for(const input of root.querySelectorAll('.work-form input'))input.oninput=invalidate;
  ready.onchange=controls;build.onclick=form;
- if(nophoto&&title)form();
+ if(nophoto&&title&&(type!=='template'||!W.hasPrivateAssets(supplied||A.s)))form();
 }
 A.openCommunitySample=async type=>{
  if(!['model','block','pose','item','text','character'].includes(type))throw Error('未找到此工坊示例。');

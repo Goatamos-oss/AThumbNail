@@ -437,7 +437,7 @@ function asset(d,f,sz){
  }
 }
 C.labelImage=(d,width=384,light)=>{
- const f=C.byLabel[d.id];if(!f)return d.id==='file'&&d.picture?C.pictures.raster(d,width):C.images.get(d.file);
+ const f=C.byLabel[d.id];if(!f)return d.id==='file'?C.pictures.raster(d,width):C.images.get(d.file);
  if(d.id==='first-person')return C.povPNG({...d,angle:0,flip:false,opacity:100},width);
  if(f.type==='game-ui')return C.gameUI.image(d);
  if(d.id==='atlas-model')return C.atlasImage(d,width,light);
@@ -476,7 +476,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
  if(!image)return null;
  const wrap=coverage&&C.interleavedTitle(d);
  const t=wrap?coverage.cut(d,image):image;
- const w=d.width,h=w*t.height/t.width;
+ const w=d.width,h=d.placeholder&&(!d.picture?.ratio||d.picture.ratio==='source')?w*d.placeholder.h/d.placeholder.w:w*t.height/t.width;
  let plane;
  C.paintMasked(g,d.mask,g=>{
   if(mode&&sprite?.mobFeet)drawFloor(g,d,sprite);
