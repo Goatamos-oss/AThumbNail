@@ -37,6 +37,11 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await click(g,'expand');
  await click('hero','locked');
  assert.deepEqual(await get(()=>[A.locked('hero'),A.locked('second')]),[true,false]);
+ const alt={modifiers:['Alt']};
+ await click('second','locked',alt);
+ assert(await get(()=>A.locked('crit')&&!A.locked('second')));
+ await click('second','locked',alt);
+ assert(await get(()=>!A.locked('crit')&&A.locked('hero')&&!A.locked('second')));
  await click(g,'locked');assert.equal(await get(()=>A.locked('second')),true);
  await click('second');
  assert.equal(await get(()=>!!document.querySelector('#properties [data-field]:enabled')),false);

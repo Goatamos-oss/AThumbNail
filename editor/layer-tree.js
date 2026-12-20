@@ -22,8 +22,10 @@ panel.setAttribute('translate','no');
 panel.id='layer-tree';panel.hidden=true;panel.setAttribute('aria-label','图层列表');
 $('library').append(panel);
 const collapsed=new Set();
+const isolated=new Map();
 let multi=false,effectsOpen=false,anchor='',query='',moving='',brushing=null,edit='',activeRow='';
 function reset(){
+ isolated.clear();
  effectsOpen=multi=false;collapsed.clear();anchor=query=moving=edit=activeRow=A.layerFolder='';brushing=null;
 }
 function show(on=panel.hidden){
@@ -137,15 +139,39 @@ function all(prop){
  const n=index(),keys=allKeys(),on=prop==='locked'?!keys.every(k=>view(k,n).locked):!keys.some(k=>view(k,n).hidden);
  modes(keys,prop,on);
 }
+// Alt-click one column to compare a layer in isolation. Preserve exceptions
+// in siblings and nested folders when switching targets or returning.
+function flagSnapshot(prop){
+ return allKeys().map(key=>{
+  const g=group(key),obj=g||find(key);
+  const fields=g?[prop]:prop==='locked'?['canvasLocked']:key==='bg'?['layerHidden']:
+   key==='army'?['show','layerListed']:['visible','overflow'];
+  return [key,fields.map(field=>Object.hasOwn(obj,field)?[field,obj[field]]:[field])];
+ });
+}
+function restoreFlags(before){
+ for(const [key,fields] of before){
+  const obj=group(key)||find(key);
+  if(obj)for(const row of fields){
+   if(row.length===1)delete obj[row[0]];else obj[row[0]]=row[1];
+  }
+ }
+}
 function isolate(k,prop){
+ const previous=isolated.get(prop),current=flagSnapshot(prop);
+ const match=previous&&previous.after===JSON.stringify(current);
+ if(match&&previous.key===k){
+  A.change(()=>restoreFlags(previous.before));isolated.delete(prop);return;
+ }
+ const before=match?previous.before:current;
  const n=index(),keep=new Set([k,...n.parents(k),...n.leaves(k)]);
  for(const g of n.groups.keys())if(n.parents(g).includes(k))keep.add(g);
  const outside=allKeys().filter(t=>!keep.has(t));
- const set=outside.some(t=>!view(t,n)[prop]);
  A.change(()=>{
-  for(const t of outside)mark(t,prop,set);
+  for(const t of outside)mark(t,prop,true);
   for(const t of keep)mark(t,prop,false);
  });
+ isolated.set(prop,{key:k,before,after:JSON.stringify(flagSnapshot(prop))});
 }
 // Reduce a multi-selection to a forest of complete roots before moving
 // anything. A nested folder must never become its own ancestor.
