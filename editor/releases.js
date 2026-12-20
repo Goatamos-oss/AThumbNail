@@ -6,6 +6,22 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.17':{
+  date:'2026-12-20',title:['皮肤绘制、悬浮界面与基岩版存档','Skin painting, floating panels and Bedrock worlds'],
+  items:[
+   ['给玩家画皮肤，叠上 36 种透明五官。给生物换配色、单独改变头和身体的比例。','Paint a skin, add one of 36 transparent expressions or recolour a mob and reshape its parts.','grass','绘制与表情','Paint and expressions'],
+   ['把背包、工作台或图片摆到人物手边。2D 可以拖四角，3D 会随镜头改变透视，也能被场景挡住。','Place a chest, crafting grid or image beside a hand. Drag corners in 2D or use camera perspective and occlusion in 3D.','diamond','悬浮界面','Floating panels'],
+   ['在 3D 布景中打开基岩版 .mcworld 或 ZIP 存档。可切换主世界、下界和末地取景。','Open a Bedrock .mcworld or ZIP in the 3D scene. Frame the Overworld, Nether or End.','sun','基岩版世界','Bedrock worlds']
+  ],
+  details:[
+   ['项目库点加号先选画幅。移入回收站的项目可以恢复，另存的工程文件留在原文件夹。','Choose an aspect ratio when starting a cover. Restore projects from Trash. Separate project files stay in their original folders.'],
+   ['动作库增加原版动作定格。2D 天气加入原版风格的雨、雪与雷雨。','Freeze a frame of a vanilla action in the pose library. The 2D weather panel now offers vanilla-style rain, snow and storms.'],
+   ['重调「烈焰对小丑」的执盾手和持剑角度，「满血挑战」改为正面构图。','Adjusted the shield arm and sword angles in Flame vs Clown. The player in 20 Hearts now faces forward.'],
+   ['外观里可选 12 款图标，Ore 的按钮和滑块也重新设计了。修复中文搜索滞后、灯带跳动、部分生物缺影和斜边锯齿。','Pick one of 12 icons and try the new Ore controls. Fixed stale search results, jumping decorations, missing mob shadows and jagged edges.'],
+   ['手机和平板用双指调整画面。Mac 显示 ⌘ 快捷键。网页版能从本机缓存重新打开已加载的编辑器。','Use two fingers to frame a shot. Mac shortcuts show ⌘. The web editor can reopen from its local cache after an outage.'],
+   ['Windows 缺少 WebView2 时，可选择安装微软运行时并重试，或直接使用网页版。','If WebView2 is missing on Windows, install Microsoft’s runtime and retry or open the web editor.']
+  ]
+ },
  '0.6.16':{
   date:'2026-12-20',title:['项目库、镜头透视与光影','Projects, perspective and lighting'],
   items:[
