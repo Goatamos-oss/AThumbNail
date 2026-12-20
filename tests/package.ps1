@@ -37,6 +37,10 @@ foreach ($item in (Get-ChildItem -LiteralPath (Join-Path $root 'editor') -Recurs
 }
 $null = $expected.Add('LICENSE')
 $null = $expected.Add('THIRD_PARTY.md')
+# The project library shares its default banner with the site. Verify
+# the embedded copy against the original, including in offline builds.
+$banner = 'editor/assets/solstice.webp'
+if (!$expected.Add($banner)) { throw "Duplicate source for $banner" }
 try {
     foreach ($entry in $zip.Entries) {
         $name = $entry.FullName
@@ -46,7 +50,8 @@ try {
         try {
             $digest = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
         } finally { $stream.Dispose() }
-        $original = (Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash
+        $source = if ($name -ceq $banner) { 'site/art/solstice.webp' } else { $name }
+        $original = (Get-FileHash -LiteralPath (Join-Path $root $source) -Algorithm SHA256).Hash
         if ($original -cne $digest) { throw "Packaged editor differs from source at $name" }
     }
     if ($expected.Count) { throw "Missing files in executable: $($expected -join ', ')" }
