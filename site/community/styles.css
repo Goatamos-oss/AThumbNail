@@ -120,6 +120,14 @@ textarea[name=code]{font:13px/1.45 var(--mono);overflow-wrap:anywhere}
 .field{display:grid;gap:7px;min-width:0}
 .field-title{font-size:15px;font-weight:620}
 .profile-edit,.report-form{max-width:580px;margin:0 auto}
+.support-panel{width:100%;max-width:580px;margin:36px auto 0;padding:24px 0;border-top:1px solid var(--line);gap:13px}
+.support-panel h2{font-size:21px}
+.support-panel>.btn{justify-self:start}
+.support-status,.snapshot-checksum{font-size:14px;line-height:1.65}
+.binding-code{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.binding-code .field{min-width:min(220px,100%);flex:auto}
+.binding-code input,.snapshot-checksum{font-family:var(--mono);user-select:text;overflow-wrap:anywhere}
+.snapshot-checksum{font-size:12px;white-space:pre-wrap}
 .report-form article{max-width:320px}
 .profile-edit .avatar{width:60px;height:60px;font-size:24px}
 .color-choices{display:flex;gap:9px;align-items:center;flex-wrap:wrap}

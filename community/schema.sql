@@ -116,4 +116,28 @@ CREATE TABLE IF NOT EXISTS project_queue (
     note TEXT NOT NULL DEFAULT '',
     CHECK((code='') <> (note=''))
 );
+-- Optional Afdian integration. Never persist a raw order, message, private
+-- profile, amount, email address, or an unredeemed plaintext binding code.
+CREATE TABLE IF NOT EXISTS support_codes (
+    user INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    digest TEXT NOT NULL UNIQUE,
+    issued INTEGER NOT NULL,
+    expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_members (
+    user INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    donor TEXT NOT NULL UNIQUE,
+    plan TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    checked INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_orders (
+    digest TEXT PRIMARY KEY,
+    user INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    received INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_videos (
+    post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    bvid TEXT NOT NULL
+);
 PRAGMA user_version=1;

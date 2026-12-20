@@ -20,7 +20,7 @@ def thread(db, slug):
 
 def card(db, row, uid, owner):
     user = db.execute('SELECT * FROM accounts WHERE id=?', (row['author'],)).fetchone()
-    result = dict(id=row['id'], author=catalog.user_card(user), body=row['body'], created=row['created'],
+    result = dict(id=row['id'], author=catalog.user_card(user, db), body=row['body'], created=row['created'],
                   deletable=uid in (owner, account.OWNER, user['id']), creator=user['id'] == owner)
     if uid == account.OWNER:
         result['reports'] = [r[0] for r in db.execute('''SELECT reason FROM comment_reports

@@ -5,7 +5,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import account
+from . import account, support
 from .wire import need, Problem, string, png_image, recipe, project, TYPES
 
 
@@ -32,16 +32,22 @@ def number(value, limit=2 ** 53 - 1):
     return int(value)
 
 
-def user_card(a):
-    return dict(id=a['id'], login=a['login'], name=a['alias'] or a['login'], color=a['color'],
+def user_card(a, db):
+    info = dict(id=a['id'], login=a['login'], name=a['alias'] or a['login'], color=a['color'],
                 official=a['id'] == account.OWNER)
+    if support.supported(db, a['id']):
+        info['supporter'] = True
+    return info
 
 
 def session(db, user, key):
-    resp = {'configured': bool(account.credentials(db)), 'user': None, 'discussion': True}
+    resp = {'configured': bool(account.credentials(db)), 'user': None, 'discussion': True, 'layerGroups': True}
     if user:
-        resp.update(user=dict(user_card(user), bio=user['bio'], blocked=bool(user['blocked'])),
+        resp.update(user=dict(user_card(user, db), bio=user['bio'], blocked=bool(user['blocked'])),
                     csrf=account.digest('csrf:' + key))
+        status = support.summary(db, user)
+        if status:
+            resp['support'] = status
     return resp
 
 
@@ -53,7 +59,7 @@ def profile(db, uid, visitor):
                        (uid,)).fetchone()
     fans = db.execute('SELECT COUNT(*),COUNT(CASE WHEN user=? THEN 1 END) FROM follows WHERE creator=?',
                       (visitor, uid)).fetchone()
-    return dict(**user_card(user), bio=user['bio'], joined=user['joined'], **dict(stats),
+    return dict(**user_card(user, db), bio=user['bio'], joined=user['joined'], **dict(stats),
                 followers=fans[0], following=bool(fans[1]))
 
 
@@ -118,9 +124,13 @@ def card(db, row, uid, with_code=False):
     likes = db.execute("SELECT COUNT(*) FROM reactions WHERE post=? AND action='like'", (pid,)).fetchone()[0]
     mine = {r[0] for r in db.execute('SELECT action FROM reactions WHERE post=? AND user=?', (pid, uid))}
     item = {k: row[k] for k in ('id', 'title', 'kind', 'caption', 'state', 'version', 'published', 'updated')}
-    item.update(author=user_card(author), tags=row['tags'].split('\n') if row['tags'] else [],
+    item.update(author=user_card(author, db), tags=row['tags'].split('\n') if row['tags'] else [],
                 featured=bool(row['featured']), project=bool(row['has_project']),
                 likes=likes, liked='like' in mine, saved='save' in mine)
+    if item['author'].get('supporter'):
+        video = db.execute('SELECT bvid FROM support_videos WHERE post=?', (pid,)).fetchone()
+        if video:
+            item['video'] = video[0]
     if row['owner'] == uid:
         item['note'] = row['note']
     if uid == account.OWNER:
@@ -197,6 +207,13 @@ def listing(db, uid, query):
         args.append(term)
     clauses = ' FROM posts p JOIN accounts a ON a.id=p.owner WHERE ' + ' AND '.join(filters)
     total = db.execute('SELECT COUNT(*)' + clauses, args).fetchone()[0]
+    if feed == 'review' and support.CONFIG:
+        # Only affect the moderator's queue. Approval, featured position,
+        # public ranking, reporting, quotas and moderation rules stay unchanged.
+        t = support.now()
+        order = ('EXISTS(SELECT 1 FROM support_members m WHERE m.user=p.owner AND NOT a.blocked '
+                 'AND m.expires>? AND m.checked>?) DESC,' + order)
+        args += [t, t-support.MAX_AGE]
     rows = db.execute('SELECT p.*' + clauses + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?',
                       args + [size, (page - 1) * size])
     codes = feed == 'workshop' and query.get('format') == 'editor'
@@ -280,6 +297,7 @@ def save(db, user, data, pid=None):
                                 VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
                              (uid, kind, title, caption, tags, parent, state, now, now, share, fingerprint)).lastrowid
             db.execute('INSERT INTO assets VALUES(?,?,?)', (pid, image, code))
+        support.video(db, pid, uid, data.get('video', ''))
     return card(db, get_row(db, pid, uid), uid)
 
 

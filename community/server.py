@@ -3,6 +3,7 @@ import http.client
 import http.cookies
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import threading
@@ -11,7 +12,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import account, catalog, discussion
+from . import account, catalog, discussion, support
 from .wire import encode, need, Problem, MAX_REQUEST, unpack
 
 
@@ -35,6 +36,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, payload, status=200, headers=None, mime='application/json; charset=utf-8'):
         data = payload if isinstance(payload, bytes) else encode(payload)
+        self.begin(status, headers, mime, len(data))
+        self.wfile.write(data)
+
+    def begin(self, status, headers, mime, size):
         self.send_response(status)
         self.send_header('Cache-Control', 'no-store, private')
         self.send_header('Referrer-Policy', 'no-referrer')
@@ -43,9 +48,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', mime)
         for k, v in headers or []:
             self.send_header(k, v)
-        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Content-Length', str(size))
         self.end_headers()
-        self.wfile.write(data)
+
+    def benefit(self, db, user, path):
+        need(support.CONFIG, 'missing', 404)
+        need(support.supported(db, catalog.active(user)), 'support', 403)
+        db.rollback()  # never hold a database read lock while streaming a download
+        mime = 'application/octet-stream'
+        if path == '/support/theme':
+            theme = support.CONFIG.get('theme')
+            need(theme, 'missing', 404)
+            headers = [('Content-Disposition', 'attachment; filename="AThumbNail-Supporter.theme.json"')]
+            return self.reply(theme, headers=headers, mime=mime)
+        need(self.server.downloads.acquire(blocking=False), 'limit', 429)
+        try:
+            with support.preview() as (file, name, size):
+                self.begin(200, [('Content-Disposition', f'attachment; filename="{name}"')], mime, size)
+                try:
+                    shutil.copyfileobj(file, self.wfile, 128 * 1024)
+                except OSError:
+                    self.close_connection = True
+        finally:
+            self.server.downloads.release()
 
     def value(self, name):
         cookies = http.cookies.SimpleCookie()
@@ -80,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
         uid = user['id'] if user else None
         if path == '/session':
             return self.reply(catalog.session(db, user, key))
+        if path in ('/support/snapshot', '/support/theme'):
+            return self.benefit(db, user, path)
         if path == '/comment-reports':
             return self.reply(discussion.reports(db, uid))
         match = re.fullmatch(r'/comments/([0-9a-z-]{1,32})', path)
@@ -129,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({}, headers=[('Set-Cookie', account.logout(db, key))])
         if path == '/profile':
             return self.reply(catalog.edit_profile(db, user, data))
+        if path == '/support/code':
+            return self.reply(support.issue(db, user))
         match = re.fullmatch(r'/comments/([0-9a-z-]{1,32})', path)
         if match:
             return self.reply(discussion.comment(db, user, match[1], data))
@@ -176,6 +205,7 @@ class Server(ThreadingHTTPServer):
     daemon_threads = False
     request_queue_size = 32
     slots = threading.BoundedSemaphore(8)
+    downloads = threading.BoundedSemaphore(2)
 
     def process_request(self, request, address):
         if not self.slots.acquire(timeout=1):
@@ -203,6 +233,7 @@ def main():
         raise SystemExit('Private Unix socket required')
     dbfile = Path(os.environ['STATE_DIRECTORY']) / 'community.sqlite3'
     catalog.init(dbfile)
+    support.start(dbfile)
     Server.address_family = socket.AF_UNIX
     with Server('', Handler, bind_and_activate=False) as server:
         server.socket.close()

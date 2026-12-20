@@ -46,7 +46,8 @@ function proxy(port,requests,r){
  return r.fulfill({path:local,headers});
 }
 async function run(){
- const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py'],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
+ const support=process.argv.includes('--support');
+ const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py',...(support?['--support']:[])],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
  let browser,last;
  try{
   const {port,cookies}=await new Promise((resolve,reject)=>{
@@ -82,6 +83,35 @@ async function run(){
    await p.waitForURL(app+'#'+key);if(selector)await p.locator(selector).first().waitFor();
   };
   const click=(p,name)=>p.getByRole('button',{name,exact:true}).first().click();
+  if(support){
+   const user=await visit(0,'settings');
+   await user.setViewportSize({width:320,height:780});
+   assert.equal(await user.locator('.support-panel a').getAttribute('href'),'https://afdian.com/a/EXAMPLE_ONLY');
+   await click(user,'生成绑定码');
+   const field=user.locator('input[name="support-code"]'),old=await field.inputValue();
+   assert.match(old,/^ATH(-[A-Z2-7]{4}){4}$/);
+   await click(user,'更换绑定码');await click(user,'生成新码');
+   await user.waitForFunction(x=>document.querySelector('.binding-code input')?.value!==x,old);
+   assert.notEqual(await field.inputValue(),old);
+   assert.ok(!await user.evaluate(()=>JSON.stringify(localStorage).includes('ATH-')));
+   await shot(user,'mock-code');
+   const member=await visit(2,'settings');
+   assert.equal(await member.locator('.support-panel [download]').getAttribute('href'),'../api/community/support/theme');
+   await shot(member,'mock-member');
+   await route(member,'submit','.submission');assert.equal(await member.locator('input[name=video]').count(),1);
+   const visitor=await visit(-1,'post/1');
+   assert.equal(await visitor.locator('.post-info .support-badge').count(),1);
+   assert.equal(await visitor.locator('a[href*="bilibili.com/video/"]').first().getAttribute('href'),'https://www.bilibili.com/video/BV17VCSzfEKP/');
+   await visitor.setViewportSize({width:360,height:790});
+   await visitor.click('#lang');await visitor.locator('.post-info .support-badge').waitFor();
+   await shot(visitor,'mock-video');
+   assert.equal(await visitor.locator('.support-panel').count(),0);
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('PASS mock approval, codes, badge, video, theme, languages and narrow layout');return;
+  }
+  const settings=await visit(0,'settings');
+  assert.equal(await settings.locator('.support-panel, a[href*="afdian.com"]').count(),0);
+  await settings.context().close();
   // Inspect the actual encoded form without sending QA traffic to GitHub.
   // The web client must work with the first API as well as the fixed API.
   const setup=await visit(-1,'featured'),api=home+'api/community/';

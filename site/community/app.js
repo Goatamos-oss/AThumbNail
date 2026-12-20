@@ -28,6 +28,9 @@
  const opBadge=()=>row('op-badge',icon('badge'),el('span','','OP'),t('管理员','Admin'));
  function message(e){
   const values={
+   bound:['此账号已经绑定。请刷新状态。','This account is linked. Refresh its status.'],
+   support:['当前没有有效赞助，请刷新状态或移除视频链接。','No current sponsorship. Refresh your status or remove the video.'],
+   video:['请填写哔哩哔哩视频链接或 BV 号。','Enter a Bilibili video link or BV ID.'],
    comment:['请填写 1 至 500 字的评论，最多 12 行。','Write a comment of up to 500 characters and 12 lines.'],
    repeated:['这条评论刚刚已发出。','You already posted this comment.'],
    projectFile:['无法生成副本。请用新版编辑器打开工程，检查可见文字与本地资源后导出投稿包。','Could not create a public copy. Check the text and local files in the latest editor, then export a package.'],
@@ -354,6 +357,7 @@
   const handle=link('@'+info.login,'https://github.com/'+encodeURIComponent(info.login),'subtle');
   handle.target='_blank';handle.rel='noopener noreferrer';
   const who=row('intro',row('name',heading(info.name),studioPage?icon('badge'):info.official===true?opBadge():null),handle);
+  if(info.supporter===true)who.firstChild.append(el('b','support-badge',t('赞助者','Supporter')));
   if(info.bio)who.append(el('p','bio',info.bio));
   const stats=row('stats');
   for(const [count,label] of [[info.posts,t('作品','Posts')],[info.projects,t('工程','Projects')],[info.featured,t('精选','Featured')],[info.followers,t('关注者','Followers')]]){
@@ -375,6 +379,75 @@
   screen.replaceChildren(row('profile',avatar(info),who,side));
   if(mine)screen.append(personalNav('me'));
   await gallery(ctx,'creator',info);
+ }
+ function supportPanel(ctx){
+  let state=session.support;
+  const pane=el('section','compact support-panel');
+  const updated=el('div','support-status');updated.setAttribute('aria-live','polite');
+  const date=s=>new Date(s*1000).toLocaleString(isEN()?'en':'zh-CN',{dateStyle:'medium',timeStyle:'short'});
+  const check=action(t('刷新状态','Refresh status'),async()=>{
+   const info=await read('session');
+   if(!ctx.active())return;
+   if(!info.support||!info.user||info.user.id!==session.user.id){pane.remove();return}
+   state=info.support;session=info;
+   if(state.linked||!state.pending)issued=null;
+   draw();
+  },'text-link');
+  let issued=null;
+  async function issue(){
+   if(state.pending&&!await confirmBox(t('换一个绑定码？','Replace your code?'),
+     t('旧码会立即失效。如果已在订单中留言，请先刷新状态。','The previous code will stop working. Refresh first if you already used it.'),
+     t('生成新码','Replace code')))return;
+   if(!ctx.active())return;
+   const result=await write('support/code',{});
+   if(!ctx.active())return;
+   issued=result;state.pending=issued.until;draw();
+  }
+  function draw(){
+   const live=state.active;
+   const head=live?t('赞助者','Supporter'):t('爱发电','Afdian');
+   const open=tagLink(t('前往爱发电','Open Afdian'),state.home,'btn border','external');
+   open.target='_blank';open.rel='noopener noreferrer';
+   pane.replaceChildren(row('compact-heading',el('h2','',head),check),updated);
+   if(live){
+    updated.textContent=t('有效至 ','Active until ')+date(state.until);
+    pane.append(desc('个人主页会显示赞助者头衔。投稿可附上 B 站视频，稿件优先送审，仍需审核通过。',
+     'Your profile shows a supporter badge. Submissions may include a Bilibili video and get earlier review. Approval is still required.'));
+    const items=row('buttons');
+    if(state.theme){
+     const theme=tagLink(t('下载主题','Download theme'),api+'support/theme','btn soft');
+     theme.download='AThumbNail-Supporter.theme.json';items.append(theme);
+    }
+    const build=state.preview;
+    if(build){
+     const snap=tagLink(t('下载快照版','Download preview'),api+'support/snapshot','btn soft');
+     snap.download=build.name;items.append(snap);
+    }
+    if(items.children.length)pane.append(items);
+    if(state.theme)pane.append(desc('在编辑器的「外观」中导入主题 JSON。','Import the theme JSON in Appearance.'));
+    if(build)pane.append(el('code','snapshot-checksum',build.name+' · '+(build.bytes/1048576).toFixed(1)+' MiB\nSHA-256 '+build.sha256));
+   }else if(!state.linked){
+    updated.textContent=t('首次赞助时，把完整绑定码填入订单留言。请勿公开绑定码，续期无需再填写。',
+     'For your first sponsorship, put the entire code in the order message. Keep the code private. Renewals do not need a code.');
+    pane.append(desc('仅保存绑定和核验所需的摘要与有效期。确认后主页会显示赞助者头衔。',
+     'We keep the binding and verification digests and expiry. A badge will appear on your profile after verification.'));
+    if(issued){
+     const field=input('support-code',24,issued.code);field.readOnly=true;field.autocomplete='off';field.onclick=()=>field.select();
+     const copy=action(t('复制','Copy'),async()=>{
+      try{await navigator.clipboard.writeText(field.value);toast(t('绑定码已复制','Code copied'))}
+      catch{field.focus();field.select();toast(t('请手动复制选中的绑定码','Copy the selected code'))}
+     },'btn soft');
+     pane.append(row('binding-code',labelled(t('一次性绑定码','One-time code'),field),copy));
+    }
+    if(state.pending)pane.append(desc('绑定码有效至 '+date(state.pending)+'。核验可能需要几分钟。','Code valid until '+date(state.pending)+'. Verification may take a few minutes.'));
+    pane.append(action(state.pending?t('更换绑定码','Replace code'):t('生成绑定码','Get a code'),issue,'btn soft'));
+   }else{
+    updated.textContent=t('账号已绑定，当前未确认有效赞助。续期后可直接刷新状态。',
+      'Account linked. No current sponsorship confirmed. Refresh after renewal.');
+   }
+   pane.append(row('buttons',open));
+  }
+  draw();return pane;
  }
  function settings(ctx){
   const user=session.user,form=el('form','compact profile-edit');
@@ -400,6 +473,7 @@
    catch(e){announce(e)}finally{save.disabled=false}
   };
   screen.replaceChildren(personalNav('settings'),form);
+  if(session.support)screen.append(supportPanel(ctx));
  }
 
  async function fetchPost(id){
@@ -769,6 +843,10 @@
    el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):theme?t('界面主题','UI theme'):kindName(p.kind)):stages()[p.state]),
    p.example?null:el('time','subtle',when(p.published||p.updated))),heading(p.title),author(p.author));
   if(text)info.append(el('p','caption',text));
+  if(p.author.supporter===true&&/^BV[A-Za-z0-9]{10}$/.test(p.video)){
+   const video=tagLink(t('在哔哩哔哩看视频','Watch on Bilibili'),'https://www.bilibili.com/video/'+p.video+'/','text-link','external');
+   video.target='_blank';video.rel='noopener noreferrer';info.append(video);
+  }
   if(theme)info.append(looks.details(theme,true));
   if(p.source)info.append(tagLink(t('源自 · ','Based on · ')+p.source.title,'#post/'+p.source.id,'text-link','layers'));
   if(p.tags.length)info.append(row('tag-list',...p.tags.map(word=>link('#'+word,'#latest?q='+encodeURIComponent(word)))));
@@ -889,7 +967,12 @@
   const workshop=group('div','resource-options',row('resource-line',labelled(t('分类','Type'),kind),loadPack),custom);
   const optional=group('details','extra-fields',el('summary','',t('说明和标签（可选）','Description and tags (optional)')),
    labelled(t('说明','Description'),caption),labelled(t('标签','Tags'),tags));
-  optional.open=!!(caption.value||tags.value);
+  const video=session.support?.active&&!theme?input('video',512,post?.video||''):null;
+  if(video){
+   video.placeholder='BV…';
+   optional.append(labelled(t('相关 B 站视频链接或 BV 号','Related Bilibili link or BV ID'),video));
+  }
+  optional.open=!!(caption.value||tags.value||video?.value);
   const note=el('p','warn');note.setAttribute('role','alert');note.hidden=true;
   const save=el('button','btn border',t('保存草稿','Save draft')),send=el('button','btn',t('提交审核','Submit for review'));
   save.type=send.type='submit';save.value='draft';send.value='pending';
@@ -994,6 +1077,7 @@
    const content={title:title.value.trim(),caption:caption.value.trim(),tags:[...new Set(tags.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean))],
     kind:assets?kind.value:'cover',consent:consent.field.checked,share:(assets||!!attached)&&share.field.checked,code:assets?code.value.trim():attached?.code||'',state};
    if(id)content.version=post.version;
+   if(video?.value.trim())content.video=video.value.trim();
    if(remix)content.source=Number(remix);
    if(data)content.image=data;
    try{

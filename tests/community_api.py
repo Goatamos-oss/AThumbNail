@@ -357,6 +357,7 @@ class CommunityTests(unittest.TestCase):
         self.a.call('/posts', {**pkt, 'code': code[:-4]}, 400)
 
     def test_shared_layers(self):
+        self.assertTrue(self.guest.call('/session')['layerGroups'])
         item = dict(type='template', name='Groups', desc='', version=1,
                     data=dict(version=1, light={}, army={}, background={'kind': 'empty'},
                               actors=[dict(id='a')], fx=[dict(id='glow', uid='f')], labels=[]))
