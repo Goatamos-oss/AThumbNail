@@ -3,6 +3,9 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "功能预览版":"Preview build",
+ "·　Windows x64　·　功能预览版":"· Windows x64 · Preview build",
+ "请在获取快照的页面查看新版。正式版和快照版各自保存草稿，更新时互不覆盖。":"Check for updates where you downloaded the preview. Stable and preview builds have separate drafts and update independently.",
  "骑手与战马":"Rider and horse",
  "武器反光":"Weapon glints",
  "冰雾与雪线":"Snow mist",

@@ -601,7 +601,11 @@ internal sealed class Window : Form {
             };
             core.WebMessageReceived += Receive;
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                "if(self===top&&location.origin==='" + Library.Origin + "'){Object.defineProperty(window,'athRenderTier',{value:" +
+                "if(self===top&&location.origin==='" + Library.Origin + "'){" +
+#if PREVIEW_BUILD
+                "Object.defineProperty(window,'athPreviewBuild',{value:1});" +
+#endif
+                "Object.defineProperty(window,'athRenderTier',{value:" +
                 Program.RenderTier() + "});Object.defineProperty(window,'athProjectLibrary',{value:1});Object.defineProperty(window,'athDocuments',{value:1});}");
             if (IsDisposed) return;
             if (desktop != null) desktop.Configure(false);

@@ -183,7 +183,9 @@ async function binary(info,signal,onBytes){
 }
 const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
 const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+btn('close','关闭');
-const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+'　·　Windows x64　·　免费测试版</p></div></div>';
+const preview=window.athPreviewBuild===1;
+const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+
+ (preview?'　·　Windows x64　·　功能预览版':'　·　Windows x64　·　免费测试版')+'</p></div></div>';
 let active=null,available=null,installed=null;
 function start(){
  active?.abort();const ctrl=new AbortController();active=ctrl;
@@ -200,6 +202,7 @@ function restart(){
  A.close();updateBridge().postMessage('update:restart');
 }
 async function update(){
+ if(preview)return A.modal('功能预览版',head()+note('请在获取快照的页面查看新版。正式版和快照版各自保存草稿，更新时互不覆盖。'),btn('close','关闭'),491);
  if(installed)return installedDialog();
  const ctrl=start();available=null;
  A.modal('检查更新',head()+note('正在获取 AThumbNail 的版本信息…'),btn('close','取消'),491);
