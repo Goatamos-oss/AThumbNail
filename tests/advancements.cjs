@@ -106,5 +106,17 @@ require('./editor-page.cjs')(async({p,open,assert,click,shot})=>{
   return errors;
  });
  assert.deepEqual(missing,[]);
+ // The 2D selection has its own command. Sharing "sky-reset" with the
+ // 3D weather panel used to make that panel's reset button a no-op.
+ await p.evaluate(async()=>{
+  const project=C.emptyProject(false);
+  project.background={kind:'image',...C.backdropDefaults(),file:A.s.background.file,
+    skyCut:{tolerance:3,points:[[.5,.2]]},skyPart:'sky'};
+  await A.replace(project);
+ });
+ await action('sky-cut-reset');
+ assert.equal(await p.evaluate(()=>!A.s.background.skyCut&&!A.s.background.skyPart),true);
+ await p.keyboard.press('Control+z');
+ await p.waitForFunction(()=>A.s.background.skyCut?.points?.length===1);
  console.log('PASS advancement icons and six frames in 3 packs, GUI edit + undo, sharing, 3D, sky depth, manual samples, transparent split and lossless recombination');
 });

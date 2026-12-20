@@ -620,7 +620,7 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
  'layer-order':key=>{editView();A.layerOrder.set(key)},
  'sample-depth':()=>{editView();A.layerOrder.start()},
  'sample-sky':()=>{editView();A.layerOrder.pickSky()},
- 'sky-reset':()=>A.change(()=>{delete A.s.background.skyCut;delete A.s.background.skyPart}),
+ 'sky-cut-reset':()=>A.change(()=>{delete A.s.background.skyCut;delete A.s.background.skyPart}),
  'sky-export':async part=>{
   const blob=await C.toBlob(C.skyPNG(A.s,A.background,part));
   C.download(blob,C.filename(A.s.name)+'-'+part+'.png');

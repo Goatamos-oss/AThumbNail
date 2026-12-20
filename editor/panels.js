@@ -754,7 +754,7 @@ A.objectPanel=()=>{
    html+=details('方块与天空',controls+(ready?
     select('显示背景','b.skyPart',{both:'合成',sky:'仅天空',terrain:'仅方块'},'both')+
     line(btn('sky-export','导出天空','download','sky'),btn('sky-export','导出方块','download','terrain'))+
-    (!world?btn('sky-reset','清除标记','undo','','wide'):''):''),!!d.skyCut,'layers');
+    (!world?btn('sky-cut-reset','清除标记','undo','','wide'):''):''),!!d.skyCut,'layers');
   }
   html+=tonePanel(d);
   html+=details(plate?.name||d.name||'自定义场景',(plate?note(plate.hint):note('双击画面中的人物，切换到对应的动作库。'))+
