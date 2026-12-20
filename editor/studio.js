@@ -634,6 +634,7 @@ const actions={...A.lookActions,...A.findActions,...A.layoutActions,...A.modActi
   const v=A.s.background.view;
   if(v?.stage)v.stage=v.stage.filter(p=>p.id!==A.selection);
  }),
+ 'skin-studio':mode=>A.skinStudio(mode==='mob'),
  'pick-skin':k=>A.pickPlayerSkin(A.currentPlayer(),{skin:k,player:'',slim:C.skinSlim(k),outer:true},C.skinStyles.find(d=>d.id===k)?.name),
  'active-hand':side=>{A.hand=side;A.inspector();updateOutline(null);fold('properties')},
  'swap-hands':()=>{

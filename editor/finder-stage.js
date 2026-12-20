@@ -1031,6 +1031,7 @@ C.setupStaging=(d,restore,opts)=>{
    const target=choice('看向','gazeTarget',C.gazeChoices(d,a),a.gazeTarget||'');
    return '<div class="line stage-actions">'+(p?'<button type="button" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
     '<button type="button" class="rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+' 骨骼编排</button></div>'+
+    A.btn('skin-studio',C.i18n.english?'Appearance & expressions':'外形与表情','paint','mob','wide')+
     (a.id==='mob-warden'&&p?A.btn('attached-particle','添加音波攻击','sun','sonic_boom','wide'):'')+
     (Object.keys(looks).length>1?choice('外观','mobLook',looks,a.mobLook):'')+
     choice('动作','mobPose',C.mobMoves(a.id),a.mobPose)+

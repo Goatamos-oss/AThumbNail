@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,icon}=A,shelf=C.personalCatalog('character');
 const groups={
- skin:'skin slim outer headOverlay eyeLit eyeRow eyeGlow eyeInk uniform uniformColor duelGear duelColor brim brimHeight brimDepth helmetBand capHeight hatColor cape capeLift capeSwing capeCurve capeText capeColor capeInk elytra wingSpread',
+ skin:'skin paintFile faceParts slim outer headOverlay eyeLit eyeRow eyeGlow eyeInk uniform uniformColor duelGear duelColor brim brimHeight brimDepth helmetBand capHeight hatColor cape capeLift capeSwing capeCurve capeText capeColor capeInk elytra wingSpread',
  armor:'armor headItem armorOnly trims trim trimColor trimLight metal glint glintAmount glintColor glintFaces glintDetail glintPhase glintWash',
  held:'right left hands shield shieldText shieldPattern shieldInk'
 };
@@ -83,7 +83,7 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
    if(!Object.hasOwn(data.files||{},old))reject('缺少角色使用的本机贴图。');
    remap.set(old,await C.registerImage(data.files[old],role));
   }
-  for(const [obj,fields] of [[look,['skin','cape',...sides]],[look.armor,slots],[look.headItem,['key']]]){
+  for(const [obj,fields] of [[look,['skin','cape','paintFile',...sides]],[look.armor,slots],[look.headItem,['key']]]){
    if(obj)for(const k of fields)if(remap.has(obj[k]))obj[k]=remap.get(obj[k]);
   }
   if(look.skin)look.player=slice(data.player,64);
@@ -92,6 +92,7 @@ C.wearCharacter=async(data,part='all',asNew=false)=>{
   await C.prepareActors(state(probe));
   if(C.missingModels(state(probe)).length)reject('缺少这个角色用的本地模型，请先在装备里加载对应资源包。');
   const put=a=>{
+   if(look.skin){delete a.paintFile;delete a.faceParts}
    if(look.armor&&!look.headItem)delete a.headItem;
    Object.assign(a,look);
    if(look.hands)fit(a);

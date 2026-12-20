@@ -248,7 +248,8 @@ function duelist(a,box,arm,ra,la,body,rl,ll){
 }
 function geometry(a){
  if(a.motes)return C.particleMesh(a,fn);
- const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),tex=C.skinTexture(a.skin,a.slim),legacy=tex.width===tex.height*2;
+ const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),base=C.skinTexture(a.skin,a.slim);
+ const tex=a.mob?base:C.skinSurface(a,base),legacy=tex.width===tex.height*2;
  // Roll the sleeve around the shoulder-to-hand axis. Grip positions do not move.
  // Scale the actual cuboids before projection, including both UV layers and armor.
  const sleeve=(bone,hand)=>{
@@ -266,7 +267,7 @@ function geometry(a){
   const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
-  if(options.side||options.cloth){
+  if(options.side||options.cloth||a.mobShape){
    // Compression across the diagonal makes the basis non-orthogonal.
    // Use the actual plane normal for lighting and backface culling.
    const u=p1.map((x,i)=>x-p[i]),v=p2.map((x,i)=>x-p[i]);
@@ -593,6 +594,9 @@ function geometry(a){
  const airUp=a.stagePose?.[5]&&!rest?liftedUp(a):null;
  return {view,unview,recumbent:!!rest,airUp,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
+// A studio preview reads the very same geometry as the final renderer.
+// Unit and model transforms remain private to this isolated copy.
+C.skinMesh=a=>geometry({...a,paintScan:true,paintFile:null,faceParts:null});
 // Pinhole projection, in model units. A virtual film plane through the
 // pelvis keeps the scale near the reference value as the lens is changed.
 function camera(a,data){

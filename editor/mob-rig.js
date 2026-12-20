@@ -36,15 +36,33 @@ C.mobFields={...C.creatureDials,...C.dragonDials};
 C.mobPoseFields=['mobPose','phase','headNod','headTurn','mobBones',...Object.keys(C.mobFields)];
 C.dragonBase=-40;
 const zero=[0,0,0];
+C.validMobShape=shape=>shape&&typeof shape==='object'&&!Array.isArray(shape)&&Object.keys(shape).length<=64&&
+ Object.entries(shape).every(([key,xyz])=>/^[a-z][a-zA-Z0-9]{0,23}$/.test(key)&&!Object.hasOwn(Object.prototype,key)&&
+ !/[a-z]/i.test(C.mobBoneTitle(key))&&Array.isArray(xyz)&&xyz.length===3&&xyz.every(n=>Number.isInteger(n)&&n>=50&&n<=175));
 C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
- const mods=a.mobBones||{},markers=a.mobHandles||probe?new Map():null;
+ const mods=a.mobBones||{},markers=a.mobHandles||a.paintScan||probe?new Map():null;
  const side=(x,part,i='')=>(x>0?'left':'right')+part+i;
  const legKey=(x,z)=>side(x,z>0?'Foreleg':'Hindleg');
+ const basisByNode=a.mobShape?new WeakMap():null;
  function make(key,parent,p,angle,offset){
   const m=key&&Object.hasOwn(mods,key)&&mods[key];
   const at=m&&m.length===6?p.map((v,i)=>v+m[i+3]):p;
   const rot=m?angle.map((v,i)=>v+m[i]):angle;
-  const node=part(parent,at,rot,offset);
+  // Scale local coordinates, leaving the cuboid's original UV rectangle
+  // untouched. Eyes, snouts, armour and child joints stay attached.
+  // A resized joint moves the next pivot. Do not compound its stretch into
+  // the next named joint (in particular the dragon's long chain of vertebrae).
+  const inherited=basisByNode?.get(parent);
+  let frame=parent;
+  if(inherited&&key){
+   const scaled=parent(at),delta=inherited(at).map((x,i)=>scaled[i]-x);
+   frame=v=>inherited(v).map((x,i)=>x+delta[i]);
+  }
+  const transform=part(frame,at,rot,offset);
+  const scale=key&&a.mobShape?.[key],o=offset||zero;
+  const node=scale?pos=>transform(pos.map((x,i)=>(x+o[i])*scale[i]/100-o[i])):transform;
+  if(scale)basisByNode.set(node,transform);
+  else if(inherited&&!key)basisByNode.set(node,part(inherited,at,rot,offset));
   if(key&&markers){
    const ancestor=markers.get(parent)?.key||'';
    const pivot=parent(at),mark={key,pivot,ancestor,weight:0};
@@ -105,6 +123,7 @@ C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
     }
    }
   }
+  if(a.paintScan&&marker)rest[3]={...rest[3],jointKey:marker.key};
   box(node,mid,size,...rest);
  }:box;
  return {root,joint,branch,place,side,legKey};

@@ -71,6 +71,32 @@ Hoplite 是第三方服务器。T046 的[原视频简介](https://www.youtube.co
 
 Studio 等工作区使用 [Lucide](https://lucide.dev/) 的部分图标，来自 lucide-static 1.94.0，采用 ISC 和 MIT 许可。完整声明随[图标代码](editor/ui-icons.js)分发。
 
+## 表情五官
+
+皮肤编辑器中从「笑出眼泪」到「星星眼」的 24 款五官参考 [Microsoft Fluent Emoji 的 Flat 系列](https://github.com/microsoft/fluentui-emoji/tree/main/assets)。已针对 8×8 方块头像重新绘制眉、眼、口与泪滴，去掉原表情底色和脸形，并拆分为可组合的像素蒙版。下列 MIT 许可适用于相应素材。其余表情为本项目绘制。
+
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+
 ## 联网范围
 
 首次加载、补齐缺失的玩家皮肤和切换未缓存的原版材质需要联网。通过校验的素材保存在本机缓存，之后可以离线编辑和导出。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，并行查询 Amosgame 和 GitHub Releases。编辑不需要登录。打开创意工坊会从 AThumbNail 社区读取公开作品。投稿、点赞和举报使用 GitHub 授权登录，投稿经审核后公开。界面主题只分享设置值，不会附带本地字体。投稿不会自动附加本地工程、世界存档或模组 JAR。文件类投稿会公开选中的图像像素和相应模型参数，详见[工坊说明](docs/WORKSHOP.md)。

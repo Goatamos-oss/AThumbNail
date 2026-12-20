@@ -11,6 +11,7 @@ C.registerImage=async(uri,role='background')=>{
  const im=await C.loadImage(uri);
  check(im.width*im.height<=33554432&&im.width<16385&&im.height<16385,'图片尺寸过大，请换一张较小的图');
  if(role==='depth')check(uri.startsWith('data:image/png;')&&im.width<=3840&&im.height===Math.round(im.width*9/16),'场景深度图尺寸无效');
+ if(role==='paint')check(uri.startsWith('data:image/png;')&&im.width<=2048&&im.height<=2048,'局部绘制图尺寸无效');
  if(role==='skin')check(uri.startsWith('data:image/png;')&&im.width%64===0&&(im.width===im.height||im.width===im.height*2)&&im.width<=1024,'请输入 64×64 或 64×32 的 Java 版 PNG 皮肤，也支持等比高清图');
  if(role==='cape')check(uri.startsWith('data:image/png;')&&im.width%64===0&&im.width===im.height*2&&im.width<=1024,'披风需要 64×32 或等比高清的 Java 版 PNG 贴图');
  if(role==='armor')check(im.width%64===0&&im.width===im.height*2&&im.width<=1024,'盔甲需要 64×32 或等比例的 Java 版装备贴图');
@@ -74,12 +75,13 @@ function references(s){
  if(s.trace?.file)file(s.trace.file,'reference');
  file(s.background.file,'background');file(s.background.depthFile,'depth');
  for(const a of s.actors){
-  file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');
+  file(a.skin,'skin');file(a.cape,'cape');file(a.right,'item');file(a.left,'item');file(a.paintFile,'paint');
   if(a.headItem)file(a.headItem.key,'item');
   Object.values(a.armor).forEach(k=>file(k,'armor'));
  }
  for(const l of s.labels){
   file(l.file,'label');
+  if(Object.hasOwn(C.mobs,l.id))file(l.paintFile,'paint');
   if(l.id==='first-person')file(l.povSkin,'skin');
  }
  file(s.army.skin,'skin');file(s.army.item,'item');file(s.army.left,'item');
@@ -212,6 +214,8 @@ function validate(s){
   if(a.hurtStrength!=null)check(range(a.hurtStrength,0,100),'受击强度无效');
   if(a.hurtFrame!=null)check(Number.isInteger(a.hurtFrame)&&range(a.hurtFrame,0,9),'受击帧无效');
   if(a.eyeLit!=null)check(typeof a.eyeLit==='boolean');
+  if(a.faceParts!=null)check(C.validFace(a.faceParts));
+  if(a.paintFile!=null)check(typeof a.paintFile==='string'&&a.paintFile.startsWith('file-'));
   if(a.eyeInk!=null)check(color(a.eyeInk));
   if(a.eyeRow!=null)check(Number.isInteger(a.eyeRow)&&range(a.eyeRow,1,8));
   if(a.eyeGlow!=null)check(range(a.eyeGlow,0,200));
@@ -340,6 +344,9 @@ function validate(s){
     if(l.mobGround!=null)check(typeof l.mobGround==='boolean');
     if(l.gazeTarget!=null)check(typeof l.gazeTarget==='string'&&/^[\w.-]{0,100}$/.test(l.gazeTarget));
     if(l.mobBones!=null)check(C.validMobBones(l.mobBones));
+    if(l.mobShape!=null)check(C.validMobShape(l.mobShape));
+    if(l.faceParts!=null)check(C.validFace(l.faceParts));
+    if(l.paintFile!=null)check(typeof l.paintFile==='string'&&l.paintFile.startsWith('file-'));
     if(l.mobState!=null)check(Object.hasOwn(C.mobStates(l.id),l.mobState));
     if(l.mobPose!=null)check(Object.hasOwn(C.mobPoses,l.mobPose)||Object.hasOwn(C.mobMoves(l.id),l.mobPose));
     if(l.mobLook!=null)check(Object.hasOwn(C.mobLooks(l.id),l.mobLook));
@@ -473,12 +480,13 @@ C.restore=async data=>{
   }
   const resolve=(obj,field)=>{if(remap.has(obj[field]))obj[field]=remap.get(obj[field])};
   for(const a of s.actors){
-   for(const k of ['skin','cape','right','left'])resolve(a,k);
+   for(const k of ['skin','cape','right','left','paintFile'])resolve(a,k);
    if(a.headItem)resolve(a.headItem,'key');
    for(const k in a.armor)resolve(a.armor,k);
   }
   for(const l of s.labels){
    resolve(l,'file');
+   if(Object.hasOwn(C.mobs,l.id))resolve(l,'paintFile');
    if(l.id==='first-person')resolve(l,'povSkin');
   }
   if(s.look?.kind==='cube')resolve(s.look,'file');

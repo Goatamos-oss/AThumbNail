@@ -93,6 +93,7 @@ C.turn=value=>value===360?360:Math.round((((value%360)+360)%360)*1e8)/1e8;
 // A template costume and a brim can hide a replacement skin. Preserve
 // fitted armor and the pose, but expose the new skin's own hat and jacket.
 C.setSkin=(actor,profile)=>{
+ if(actor.skin!==profile.skin)delete actor.paintFile;
  if(actor.skin!==profile.skin)Object.assign(actor,{uniform:false,duelGear:false,brim:0,capHeight:0,helmetBand:false,headOverlay:'skin'});
  Object.assign(actor,profile);
 };

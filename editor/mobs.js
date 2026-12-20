@@ -76,6 +76,7 @@ C.mobActor=d=>{
   ...Object.fromEntries(Object.keys(C.flightDefaults[d.id]||{}).map(k=>[k,v[k]])),
   ...Object.fromEntries(Object.keys(C.mobFields).map(k=>[k,v[k]])),
   mobGlow:v.mobGlow,mobLight:v.mobLight,...(v.mobCast===false?{shadow:0}:{}),
+  paintFile:v.paintFile,faceParts:v.faceParts,mobShape:v.mobShape,
   yaw:v.mobYaw,pitch:v.mobPitch,exposure:v.exposure,rim:12,rimWidth:2,perspective:0
  });
  return actor;
@@ -137,8 +138,12 @@ C.mobReaction=(a,rgba)=>{
   rgba[i+2]+=(b-rgba[i+2])*strength;
  }
 };
+C.mobTexture=(key,look)=>{
+ const src=C.tex('entity/'+(looks[key]?.[look]?.[1]||C.mobs[key][1]))||C.tex('entity/'+C.mobs[key][1]);
+ return key==='mob-tropical-fish'?C.fishSkin(src,look==='b'):src;
+};
 C.mobGeometry=(a,view,part,emitBox,passengers,anchors={},probe)=>{
- const key=a.mob,family=C.mobFamily[key],src=C.tex('entity/'+(looks[key]?.[a.mobLook]?.[1]||C.mobs[key][1]))||C.tex('entity/'+C.mobs[key][1]);
+ const key=a.mob,family=C.mobFamily[key],src=C.skinSurface(a,C.mobTexture(key,a.mobLook));
  const id=({squid:'mob-squid',spider:'mob-spider',bovine:'mob-cow',villager:'mob-villager',evoker:'mob-evoker',zombie:'mob-zombie',skeleton:'mob-skeleton'})[family]||key;
  if(id==='cave-mob'&&a.mobState==='flash'){
   // Model the wider silhouette in 3D, including the feet and turned head.

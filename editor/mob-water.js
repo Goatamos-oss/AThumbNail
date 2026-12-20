@@ -11,6 +11,26 @@ function dye(tile,rgb){
  for(let i=0;i<p.length;i+=4)for(let j=0;j<3;j++)p[i+j]=p[i+j]*rgb[j]/255;
  const t={width:tile.width,height:tile.height,p};dyes.set(tile,t);return t;
 }
+// Combine the two colour masks into a private pixel sheet. It has the same
+// UV coordinates as the original, including on the double-sided fins.
+const scalesBySkin=new WeakMap();
+C.fishSkin=(src,wide)=>{
+ if(!src)return src;
+ const mask=C.tex('entity/fish/tropical_'+(wide?'b_pattern_6':'a_pattern_4'));
+ const old=scalesBySkin.get(src);
+ if(old&&old.mask===mask&&old.wide===wide)return old.sheet;
+ const tint=dye(src,wide?[80,202,255]:[255,149,43]);
+ if(!mask)return tint;
+ const pattern=dye(mask,wide?[236,63,158]:[255,255,255]);
+ const {width:w,height:h}=tint,p=tint.p.slice();
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const k=4*(Math.floor(y*pattern.height/h)*pattern.width+Math.floor(x*pattern.width/w));
+  if(pattern.p[k+3]>=128)p.set(pattern.p.subarray(k,k+4),4*(y*w+x));
+ }
+ const sheet={width:w,height:h,p};
+ scalesBySkin.set(src,{sheet,mask,wide});
+ return sheet;
+};
 C.mobAssemblers.push(r=>{
  const {family,species:k,src,pose,a,put,node,root,head,leg,side,legKey,sides,move,wave,clock,tex}=r;
  const swim=wave*move,bend=37*swim;
@@ -39,10 +59,7 @@ C.mobAssemblers.push(r=>{
    }
   }else{
    const wide=a.mobLook==='b',h=wide?6:3,y=5;
-   const tint=dye(src,wide?[80,202,255]:[255,149,43]),pattern=dye(tex('fish/tropical_'+(wide?'b_pattern_6':'a_pattern_4')),wide?[236,63,158]:[255,255,255]);
-   const scales=(p,pos,sz,u,v)=>{
-    put(p,pos,sz,u,v,{image:tint});if(pattern)put(p,pos,sz,u,v,{image:pattern,pad:.015});
-   };
+   const scales=put;
    scales(root,[0,y,0],[2,h,6],0,wide?20:0);
    scales(node('tail',[0,y,-3],[0,bend,0]),[0,0,wide?-2.5:-3],[0,h,wide?5:6],wide?21:22,wide?16:-6);
    scales(node('dorsal',[0,y+h/2,0]),[0,wide?2:1.5,0],[0,wide?4:3,6],wide?20:10,wide?11:-5);

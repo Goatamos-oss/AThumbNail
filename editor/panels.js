@@ -246,7 +246,7 @@ A.playerPanel=(a,tab,stage=null)=>{
   html+=btn('import-armor','导入装备贴图','download','','wide');
   if(stage)html+=glintControls(a,false,false,stage);
  }else{
-  html=wardrobe+section('我的皮肤')+btn('upload-skin','上传 PNG 皮肤','export','','wide primary')+
+  html=wardrobe+section('我的皮肤')+`<div class="skin-file-row">${btn('upload-skin','上传 PNG 皮肤','export')}${btn('skin-studio',C.i18n.english?'Edit & emote':'绘制与表情','paint')}</div>`+
    `<div class="nameinput"><input type="text" id="${queryId}" aria-label="Java 版玩家名" aria-describedby="${queryId}-status" placeholder="Java 版玩家名" maxlength="64" autocomplete="off" spellcheck="false" value="${esc(a.player||'')}">${btn('player','获取')}</div>`+
    `<div class="caption player-status" id="${queryId}-status" role="status" aria-live="polite"></div>`+
    '<p class="skin-privacy">用 PlayerDB 查玩家名，失败时试 Visage。上传的 PNG 只在本机处理。</p>';
@@ -816,6 +816,7 @@ A.objectPanel=()=>{
   }
   if(editable==='particle')html+=A.particlePanel(d);
   if(editable==='mob'){
+   html+=btn('skin-studio',C.i18n.english?'Appearance & expressions':'外形与表情','paint','mob','wide');
    html+=btn('pose-studio','3D 动作编排','bone','','wide rig-open');
    if(d.id==='mob-warden')html+=btn('attached-particle','添加音波攻击','sun','sonic_boom','wide');
    if(!C.mobAvailable(d.id))html+=note('此生物需要 Vanilla 26.2 或更新版本。');
