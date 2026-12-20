@@ -60,11 +60,28 @@ foreach ($id in @('void-crossing','ember-ridge')) {
 }
 foreach ($i in 0..7) { $parts += "layers/$i.webp" }
 $gallery = (Get-Content -LiteralPath (Join-Path $site 'gallery.js') -Raw -Encoding utf8) -replace '^window\.athGallery=','' -replace ';\s*$','' | ConvertFrom-Json
-if ($gallery.Count -ne 50) { throw 'Expected 50 published templates' }
+# The original gallery uses 50 stable URLs. Studio covers share their
+# already verified card with the web editor, without a second copy.
+$shared = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($key in $manifest.files.Keys) {
+    if ($key -cmatch '^photos/card-[A-Z]{1,2}\d{3}\.webp$') { [void]$shared.Add("editor/$key") }
+}
+if (!$shared.Contains('editor/photos/card-CS001.webp') -or $gallery.Count -ne (50 + $shared.Count)) {
+    throw 'Incomplete published gallery or studio card manifest'
+}
+$galleryIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($row in $gallery) {
-    if ($row.id -cnotmatch '^[A-Z]{1,2}\d{3}$') { throw 'Invalid template ID' }
+    if ($row.id -cnotmatch '^[A-Z]{1,2}\d{3}$' -or !$galleryIds.Add($row.id)) { throw 'Invalid or duplicate template ID' }
+    if ($null -ne $row.preview) {
+        $expected = "editor/photos/card-$($row.id).webp"
+        if ($row.preview -isnot [string] -or $row.preview -cne $expected -or !$shared.Remove($expected)) {
+            throw 'Unexpected studio preview'
+        }
+        continue
+    }
     $parts += "gallery/$($row.id).webp"
 }
+if ($shared.Count -ne 0) { throw 'Unreferenced studio previews' }
 $scenes = (Get-Content -LiteralPath (Join-Path $site 'scenes.js') -Raw -Encoding utf8) -replace '^window\.athScenes=','' -replace ';\s*$','' | ConvertFrom-Json
 foreach ($scene in $scenes) {
     if ($scene.id -cnotin @('P001','F017','T046','S001')) { throw 'Invalid preview ID' }
