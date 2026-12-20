@@ -41,9 +41,12 @@ module.exports=function renderRelease(version,records=versions){
   const status=date?`<time class="mono" datetime="${date}">${date}</time>`:bilingual([`合入 v${included}`,`Included in v${included}`],'small');
   const target=date?`${base}/releases/tag/v${key}`:`${base}/blob/main/docs/releases/${key}.md`;
   const action=date?['查看原公告与下载','Release notes and downloads']:['查看版本说明','Read version notes'];
+  const archived=items.map(([zh,en,,zhLabel,enLabel])=>zhLabel&&enLabel
+   ?`<p>${bilingual([zhLabel,enLabel],'strong')} · ${bilingual([zh,en])}</p>`:bilingual([zh,en],'p'));
+  for(const detail of records[key].details||[])archived.push(bilingual(detail,'p'));
   return `<details id="release-${key.replaceAll('.','-')}">
     <summary><b class="mono">v${key}</b>${bilingual(title)}${status}</summary>
-    <div>${[...items,...(records[key].details||[])].map(item=>bilingual(item,'p')).join('\n     ')}
+    <div>${archived.join('\n     ')}
      <a class="news-link" href="${target}">${bilingual(action)}${linkIcon}</a>
     </div>
    </details>`;
