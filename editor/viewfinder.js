@@ -881,7 +881,7 @@ async function finishView(downloadOnly){
  // On Windows a warmed scene can stay resident for the next pose or save.
  d.lastStill=d.seq+1;
  const renderer=A.desktop?.acceleration?.active?d.renderer:C.makeRayWorker(),progress=document.createElement('dialog');
- let cancelled=false;
+ let cancelled=false,download;
  const temporary=[];
  const project=['project','library','close'].includes(downloadOnly);
  const working=project?'正在保存工程':downloadOnly?'正在生成高清 PNG':'正在渲染 2D 背景';
@@ -919,6 +919,7 @@ async function finishView(downloadOnly){
    if(plan){
     result=await A.projectFiles.write(plan,snapshot);
     if(!result)return;
+    download=result.download;
     if(result.link)A.projects.stageSession(d).link=result.link;
    }
    await A.flushDraft();
@@ -977,6 +978,9 @@ async function finishView(downloadOnly){
    if(d.presented<d.seq||d.frame?.live)d.render();
    d.cameras?.paint();
    updateModelDetail(d).catch(A.warn);
+   // Do not signal a completed download while Undo is still blocked by
+   // the progress dialog. Offer the file even if local recovery failed.
+   if(!cancelled)download?.();
   }
  }
 }

@@ -159,6 +159,7 @@ A.saveDocument=async(as=false)=>{
   if(A.projects.session!==session)return;
   const seq=version,data=C.serialise(A.s,true);
   const result=await A.projectFiles.write(plan,data);
+  if(result?.download)return result.download();
   if(!result?.link)return;
   clearTimeout(pendingSave);
   try{

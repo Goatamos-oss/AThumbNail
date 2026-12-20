@@ -147,8 +147,23 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.deepEqual(result,[0,0],'3D export, 2D image and restored project');
  await press('space');await ready();assert.equal(await p.evaluate(()=>f.draft.look.choice),3);
  await p.click('[data-action="finder-pane"][data-val="light"]');await press('import-look');await pick(lutFile);await p.waitForSelector('#look-use:enabled');
- await p.click('#look-use');await ready();const second=JSON.parse(await save('space-save'));
+ await p.click('#look-use');await ready();
+ // A browser without file handles can finish a download while the project
+ // shelf is still writing. Undo immediately after receiving the file.
+ await p.evaluate(()=>{
+  const save=A.projects.saveStage,download=C.download;
+  A.projects.saveStage=async(...args)=>{
+   await new Promise(r=>setTimeout(r,360));
+   return save(...args);
+  };
+  C.download=(...args)=>{
+   window.lockedOnDownload=f.loading||!!document.querySelector('.space-render[open]');
+   return download(...args);
+  };
+ });
+ const second=JSON.parse(await save('space-save'));
  assert.equal(second.project.look.kind,'cube');assert(second.files[second.project.look.file]);
+ assert.equal(await p.evaluate(()=>window.lockedOnDownload),false,'project download cannot swallow a following shortcut');
  await p.keyboard.press('Control+z');await ready();assert.equal(await p.evaluate(()=>f.draft.look.kind),'iris');
  console.log('PASS look library, '+tested+' parser and colour checks, 3D ZIP + sidecar, profiles, LUT, undo, byte-identical 2D and reopened project pixels');
 });

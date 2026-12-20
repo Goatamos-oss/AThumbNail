@@ -105,7 +105,9 @@ async function prepare(session,name,as=false){
 async function write(plan,data){
  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
  if(blob.size>145*1024*1024)throw Error(C.i18n.text('单个工程不能超过 145 MB'));
- if(plan.kind==='download'){C.download(blob,plan.filename);return {download:true}}
+ // Browsers without file handles announce the download immediately. Let
+ // the caller finish any pending local work and release its modal first.
+ if(plan.kind==='download')return {download:()=>C.download(blob,plan.filename)};
  if(plan.kind==='desktop'){
   const {link,filename}=plan;
   const res=await request(link?'save/'+link.id:'save-as','POST',blob,
