@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyVersion("1.2.3.0")]
 [assembly: System.Reflection.AssemblyProduct("AThumbNail")]
@@ -295,6 +296,38 @@ public static class WindowsChecks {
         }
         Console.WriteLine("PASS fixed release path, asset hosts, cancellation and exact-length in-memory response");
     }
+    // Exercise the missing-runtime dialog in memory only. Never install a
+    // system component or modify the actual WebView2 profile during tests.
+    static void Click(RuntimeHelp form, string name) {
+        var button = (Button)form.Controls.Find(name,true)[0];
+        typeof(Button).GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
+            .Invoke(button,new object[]{EventArgs.Empty});
+    }
+    static void RuntimeDialog() {
+        string link = "";
+        int calls = 0;
+        using (var dialog = new RuntimeHelp(() => ++calls, url => link=url)) {
+            Check(calls==0 && link=="", "implicit install");
+            Click(dialog,"web");
+            Check(link=="https://amosgame.com/athumbnail/editor/" && calls==0, "web fallback");
+        }
+        using (var dialog = new RuntimeHelp(() => ++calls, url => link=url)) {
+            Click(dialog,"retry");
+            Check(dialog.DialogResult==DialogResult.Retry && calls==0, "manual retry");
+        }
+        using (var dialog = new RuntimeHelp(() => ++calls==1 ? 1223 : 0, url => link=url)) {
+            for (int i=0;i<2;i++) {
+                Click(dialog,"install");
+                var limit=DateTime.UtcNow.AddSeconds(4);
+                while(!dialog.Controls.Find("install",true)[0].Enabled && DateTime.UtcNow<limit) {
+                    Application.DoEvents(); Thread.Sleep(5);
+                }
+                Check(calls==i+1 && dialog.DialogResult==(i==0 ? DialogResult.None : DialogResult.Retry), "missing-runtime retry");
+                if(i==0)Check(dialog.Controls.Find("status",true)[0].Text.Contains("000004C7"),"cancelled setup status");
+            }
+        }
+        Console.WriteLine("PASS WebView2 prompt, browser-only option, manual retry, cancelled and successful setup simulations");
+    }
     static void Run(string temp, string key) {
         Releases();
         using (var user = Registry.CurrentUser.CreateSubKey(key))
@@ -307,5 +340,6 @@ public static class WindowsChecks {
         var context = SynchronizationContext.Current;
         try { SynchronizationContext.SetSynchronizationContext(null); Open(temp); }
         finally { SynchronizationContext.SetSynchronizationContext(context); }
+        RuntimeDialog();
     }
 }

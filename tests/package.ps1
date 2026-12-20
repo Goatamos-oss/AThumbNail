@@ -23,6 +23,13 @@ $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($target))
 if ($assembly.GetType('Program').GetField('Channel','NonPublic,Static').GetRawConstantValue() -ne $(if ($PreviewPath) { 'AThumbNail-Preview' } else { 'AThumbNail' })) { throw 'Unexpected desktop build channel' }
 if ($assembly.GetName().Version.ToString() -ne "$version.$($package.windowsRevision)") { throw 'Unexpected assembly version' }
 $names = $assembly.GetManifestResourceNames()
+$runtime = $assembly.GetManifestResourceStream('MicrosoftEdgeWebview2Setup.exe')
+if (!$runtime) { throw 'Missing setup for PCs without WebView2' }
+try {
+    if ((Get-FileHash -Algorithm SHA256 -InputStream $runtime).Hash -ne '8D44F412D5E751FA5B8C894C4454897F575A9BE2872D6A50A50DF41BF9639309') {
+        throw 'Unexpected embedded WebView2 bootstrapper'
+    }
+} finally { $runtime.Dispose() }
 foreach ($color in 'glacier','apricot','christmas','jade','cobalt','ink','porcelain','doom','graduation','allcaps','grass','ender') {
     $res = $assembly.GetManifestResourceStream("AThumbNail.Icon.$color.ico")
     if (!$res) { throw "Missing icon $color" }

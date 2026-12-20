@@ -53,6 +53,29 @@ $wvc = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll'
 $wvf = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll'
 $loader = Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll'
 $license = Join-Path $sdk 'LICENSE.txt'
+# Microsoft's Evergreen bootstrapper is redistributable with the application.
+# The full runtime is only downloaded after a user explicitly requests setup.
+$bootstrapHash = '8D44F412D5E751FA5B8C894C4454897F575A9BE2872D6A50A50DF41BF9639309'
+$bootstrap = Join-Path $CacheDir "WebView2Setup-$bootstrapHash.exe"
+if (!(Test-Path -LiteralPath $bootstrap)) {
+    $tmpSetup = Join-Path $CacheDir ("WebView2Setup-" + [guid]::NewGuid().ToString('N') + ".exe")
+    try {
+        $pinnedUrl = 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/4bc20d94-f9f6-4fe1-bc75-0d3a6987e74e/MicrosoftEdgeWebview2Setup.exe'
+        try { Invoke-WebRequest -UseBasicParsing -Uri $pinnedUrl -OutFile $tmpSetup -TimeoutSec 60 }
+        catch { Invoke-WebRequest -UseBasicParsing -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $tmpSetup -TimeoutSec 60 }
+        if ((Get-FileHash -LiteralPath $tmpSetup -Algorithm SHA256).Hash -ne $bootstrapHash) {
+            throw 'Microsoft WebView2 setup changed. Review its signature and refresh the pinned URL and digest.'
+        }
+        Move-Item -LiteralPath $tmpSetup -Destination $bootstrap
+    } finally {
+        if (Test-Path -LiteralPath $tmpSetup) { Remove-Item -LiteralPath $tmpSetup -Force }
+    }
+}
+$sig = Get-AuthenticodeSignature -LiteralPath $bootstrap
+if ((Get-FileHash -LiteralPath $bootstrap -Algorithm SHA256).Hash -ne $bootstrapHash -or
+    $sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,') {
+    throw 'WebView2 bootstrapper failed content or Microsoft publisher verification.'
+}
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $pack = Join-Path $CacheDir ('content-' + [guid]::NewGuid().ToString('N') + '.zip')
 Add-Type -AssemblyName System.IO.Compression
@@ -77,12 +100,12 @@ try {
     }
 } finally { $zip.Dispose() }
 try {
-    $defines = @()
+    $defines = @("/resource:$bootstrap,MicrosoftEdgeWebview2Setup.exe")
     $icons = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'icons') -File -Filter '*.ico')
     if ($icons.Count -ne 12) { throw "Incomplete app icon set" }
     foreach ($item in $icons) { $defines += "/resource:$($item.FullName),AThumbNail.Icon.$($item.Name)" }
     if ($Preview) { $defines += '/define:PREVIEW_BUILD' }
-    & $compiler @defines '/nologo' '/target:winexe' '/optimize+' '/platform:x64' '/codepage:65001' "/out:$OutputPath" "/win32manifest:$PSScriptRoot\AThumbNail.manifest" "/win32icon:$PSScriptRoot\AThumbNail.ico" "/reference:$wvc" "/reference:$wvf" '/reference:System.IO.Compression.dll' "/resource:$wvc,Microsoft.Web.WebView2.Core.dll" "/resource:$wvf,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$license,WebView2-LICENSE.txt" "/resource:$pack,editor.zip" "$PSScriptRoot\AThumbNail.cs" "$PSScriptRoot\DesktopIntegration.cs" "$PSScriptRoot\ProjectInbox.cs" "$PSScriptRoot\ProjectLibrary.cs" "$PSScriptRoot\ReleaseFile.cs"
+    & $compiler @defines '/nologo' '/target:winexe' '/optimize+' '/platform:x64' '/codepage:65001' "/out:$OutputPath" "/win32manifest:$PSScriptRoot\AThumbNail.manifest" "/win32icon:$PSScriptRoot\AThumbNail.ico" "/reference:$wvc" "/reference:$wvf" '/reference:System.IO.Compression.dll' "/resource:$wvc,Microsoft.Web.WebView2.Core.dll" "/resource:$wvf,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$license,WebView2-LICENSE.txt" "/resource:$pack,editor.zip" "$PSScriptRoot\AThumbNail.cs" "$PSScriptRoot\RuntimeHelp.cs" "$PSScriptRoot\DesktopIntegration.cs" "$PSScriptRoot\ProjectInbox.cs" "$PSScriptRoot\ProjectLibrary.cs" "$PSScriptRoot\ReleaseFile.cs"
     if ($LASTEXITCODE -ne 0) { throw "Windows build exited with code $LASTEXITCODE" }
 } finally { Remove-Item -LiteralPath $pack -Force }
 $hash = (Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256).Hash.ToLowerInvariant()

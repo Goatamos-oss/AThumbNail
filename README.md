@@ -32,7 +32,7 @@ AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的
 
 多次修改同一机位的角色时，推荐使用 Windows 版。「3D 布景 → 渲染设置 → 桌面加速」按启动时的可用内存分配缓存。复用同一地形时仍会重新绘制人物、投影与遮挡。修改机位、地形、光照或材质后会重新计算背景。
 
-1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
+1. 在 [GitHub 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/latest)下载 `AThumbNail-版本号-win-x64.exe`，双击打开。系统需要 [WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。缺少组件时点击「安装并重试」，也可以选择「使用网页版」。离线电脑可先用微软提供的 Evergreen 独立安装包。当前测试版没有 Windows 代码签名，发布页同时提供 SHA-256 校验文件。首次运行需联网准备 Vanilla 材质和玩家皮肤。
 2. 新建时选「2D 画布」或「3D 布景」。两边都有 **全局搜索**。按 Ctrl+K 搜「受击变红」「死亡倒地」「音波」「半砖」或模板编号，切换分类可以只看功能、已添加的对象或素材。支持英文 ID、拼音和模糊搜索。
 3. 想从现成构图开始，选「2D 画布」。50 个主模板从 1,275 条样本中选出。另有 DO005、DO017 两个 PvP 构图，可在「资源 → 封面参考库」里找到。扩展索引有 2,814 条。先选好背景时，点「保留背景」套用构图。只想增加人物和元素时，选「叠加前景」。原图仅作对照，点「原封面」可拖动分隔线比较。
 4. 想在游戏世界里自由取景，选「3D 布景」。有 16 份来源标注为 CC0 的建筑和 9 种自然地形，也可以导入自己的 Java 世界 ZIP。左键点方块放角色、动物或道具。在「光影」选原版或增强，在「天空」改云、天气、太阳和月相。回到 2D 继续后期，想换机位时点「重新取景」。

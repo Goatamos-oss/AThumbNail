@@ -500,7 +500,19 @@ internal sealed class Window : Form {
         try {
             Task listening = channel.Listen(ActivateProject);
             if (listening.IsFaulted) channel.Dispose();
-            if (environment == null) environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Home, "Profile"));
+            while (environment == null) {
+                try {
+                    environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Home, "Profile"));
+                } catch (WebView2RuntimeNotFoundException) {
+                    if (IsDisposed) return;
+                    using (var help = new RuntimeHelp(() => RuntimeHelp.Install(Program.Home), OpenLink)) {
+                        if (help.ShowDialog(this) != DialogResult.Retry) {
+                            allowClose = true; Close(); return;
+                        }
+                    }
+                }
+                if (IsDisposed) return;
+            }
             await view.EnsureCoreWebView2Async(environment);
             if (IsDisposed) return;
             CoreWebView2 core = view.CoreWebView2;
@@ -539,11 +551,6 @@ internal sealed class Window : Form {
             if (IsDisposed) return;
             if (desktop != null) desktop.Configure(false);
             core.Navigate(initial);
-        } catch (WebView2RuntimeNotFoundException) {
-            if (MessageBox.Show("此电脑缺少 Microsoft Edge WebView2 运行时。打开微软官方下载页？\nMicrosoft Edge WebView2 is required. Open Microsoft's download page?", Program.Title,
-                    MessageBoxButtons.YesNo) == DialogResult.Yes)
-                OpenLink("https://developer.microsoft.com/microsoft-edge/webview2/");
-            allowClose = true; Close();
         } catch (Exception error) {
             MessageBox.Show("编辑器未能启动。\nCould not start the editor.\n" + error.Message, Program.Title);
             allowClose = true; Close();
