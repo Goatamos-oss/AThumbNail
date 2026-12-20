@@ -1,6 +1,6 @@
 'use strict';
-// Render the edition on the site at package time. The full archive, version
-// and download links remain accessible without client-side rendering.
+// Keep five earlier public downloads next to the current edition. The
+// complete changelog stays available in the project and on GitHub.
 const versions=require('../site/releases.cjs');
 const base='https://github.com/Goatamos-oss/AThumbNail';
 const linkIcon='<svg aria-hidden="true"><use href="#i-external"/></svg>';
@@ -24,7 +24,7 @@ module.exports=function renderRelease(version,records=versions){
  }
  const latest=records[version];
  if(!latest?.date)throw Error('Missing public announcement for v'+version);
- const older=keys.filter(key=>compare(key,version)<0);
+ const older=keys.filter(key=>records[key].date&&compare(key,version)<0).slice(0,5);
  const notes=latest.items.map(([zh,en,icon,labelZh,labelEn])=>{
   if(!/^[a-z][a-z-]*$/.test(icon||''))throw Error('Missing icon for v'+version);
   return `<li><svg class="px" aria-hidden="true"><use href="#p-${icon}"/></svg><div>${bilingual([labelZh,labelEn],'b')}${bilingual([zh,en],'p')}</div></li>`;
@@ -37,10 +37,10 @@ module.exports=function renderRelease(version,records=versions){
      </ul>
     </details>`:'';
  const history=older.map(key=>{
-  const {date,included,title,items}=records[key];
-  const status=date?`<time class="mono" datetime="${date}">${date}</time>`:bilingual([`合入 v${included}`,`Included in v${included}`],'small');
-  const target=date?`${base}/releases/tag/v${key}`:`${base}/blob/main/docs/releases/${key}.md`;
-  const action=date?['查看原公告与下载','Release notes and downloads']:['查看版本说明','Read version notes'];
+  const {date,title,items}=records[key];
+  const status=`<time class="mono" datetime="${date}">${date}</time>`;
+  const target=`${base}/releases/tag/v${key}`;
+  const action=['查看原公告与下载','Release notes and downloads'];
   const archived=items.map(([zh,en,,zhLabel,enLabel])=>zhLabel&&enLabel
    ?`<p>${bilingual([zhLabel,enLabel],'strong')} · ${bilingual([zh,en])}</p>`:bilingual([zh,en],'p'));
   for(const detail of records[key].details||[])archived.push(bilingual(detail,'p'));

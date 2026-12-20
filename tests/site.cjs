@@ -88,15 +88,6 @@ async function preview(page){
   for(const [summary,,,title] of current.items){
    assert.ok(content.includes(summary)&&content.includes(title));
   }
-  const previous=page.locator('#release-0-6-15');
-  assert.match(await previous.textContent(),/界面主题/);
-  assert.match(await previous.textContent(),/掌心光球/);
-  assert.match(await previous.textContent(),/局部补光/);
-  assert.match(await previous.textContent(),/2D 天气/);
-  assert.match(await previous.textContent(),/120 帧/);
-  assert.match(await previous.textContent(),/圣诞松林/);
-  assert.match(await page.locator('#release-0-6-13').textContent(),/中英双语/);
-  assert.match(await page.locator('#release-0-6-14').textContent(),/动作定格、图片工具与社区/);
   const fine=announce.locator('#update-details');
   assert.equal(await announce.locator('.news-items li').count(),current.items.length);
   assert.ok(!content.includes(hidden));
@@ -106,9 +97,6 @@ async function preview(page){
   await page.locator('#lang').click();
   await fine.locator('summary').focus();await page.keyboard.press('Enter');
   assert.equal(await fine.locator('ul').isVisible(),false);
-  assert.equal(await page.locator('#release-0-6-10 a.news-link').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.10');
-  assert.match(await page.locator('#release-0-6-11').textContent(),/头部佩戴与原版彩蛋/);
-  assert.match(await page.locator('#release-0-6-12').textContent(),/第一人称、3D 搭建与桌面加速/);
  }
  assert.ok((await page.locator('.lead').innerText()).length<35);
  assert.equal(await page.locator('.walkthrough li').count(),3);
@@ -126,14 +114,18 @@ async function preview(page){
  const known=fs.readdirSync(path.resolve(__dirname,'../docs/releases')).filter(n=>/^\d+\.\d+\.\d+\.md$/.test(n))
   .map(n=>n.slice(0,-3)).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}));
  assert.equal(known.shift(),version);
- assert.deepEqual(await older.locator('summary b').allTextContents(),known.map(n=>'v'+n));
- assert.equal(await page.locator('#history > summary small').textContent(),String(known.length));
+ const history=known.filter(v=>editions[v].date).slice(0,5);
+ assert.deepEqual(await older.locator('summary b').allTextContents(),history.map(n=>'v'+n));
+ assert.equal(await page.locator('#history > summary small').textContent(),String(history.length));
+ assert.equal(await page.locator('#history .release-index').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases');
  for(const entry of await older.all()){
   await entry.locator('summary').click();assert.ok(await entry.locator('p').first().isVisible());
   const href=await entry.locator('a').getAttribute('href');
   const v=(await entry.locator('summary b').textContent()).slice(1);
-  assert.ok(href.endsWith(editions[v].date?'/releases/tag/v'+v:'/blob/main/docs/releases/'+v+'.md'));
-  assert.equal(await entry.locator('summary time').count(),editions[v].date?1:0);
+  assert.equal(href,'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v'+v);
+  assert.equal(await entry.locator('summary time').getAttribute('datetime'),editions[v].date);
+  assert.ok((await entry.innerText()).includes(editions[v].title[0]));
+  for(const [zh] of [...editions[v].items,...editions[v].details||[]])assert.ok((await entry.textContent()).includes(zh));
   await entry.locator('summary').click();
  }
  await page.locator('#history > summary').click();
