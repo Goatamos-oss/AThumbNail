@@ -66,7 +66,7 @@ function shortcuts(d){
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');
   add('素材','绘制像素对象','pixel','画笔、填色、取色、对称绘制 · B','画板 画图 像素画 自定义图标 pixel draw','pixel-open');
-  add('后期','钢笔蒙版','pen','进阶设置 · 遮住不该露出的部分','遮挡 遮腿 抠图 剪切 羽化 曲线 钢笔工具 蒙板 mengban mask pen','advanced');
+  add('后期','钢笔蒙版','pen','绘制路径、镂空和边缘羽化','遮挡 遮腿 抠图 剪切 羽化 曲线 钢笔工具 蒙板 进阶设置 mengban mask pen','advanced');
  }
  add('角色','自由移动肢体','move',actorHelp+(hasPlayer?' → 自由移动 · G':''),'脱离肢体 分离 手臂分开 手脚 arm 手臂位置 拉开 平移 移动关节 pose offset limb',pose(true));
  add('编辑','构图辅助','grid',d?'辅助线 · 安全区 · 时长占位':'三分线 · 吸附 · 安全区','对齐 磁吸 辅助线 网格 缩略图 视频时长 黄金分割 参考线 guide composition snap 安全框 居中','composition-guide');
@@ -79,7 +79,7 @@ function shortcuts(d){
  if(d)add('布景','调整移动速度','move','飞行时滚轮调速 · 室内慢速','灵敏度 飞行速度 滚轮 快速 慢速 走路 前进 建筑 室内 speed',()=>{if(d.pane==='light')A.run('finder-pane','stage');if($('rate-menu').hidden)$('fly-rate').click()});
  add('布景',d?'镜头与取景':'重新取景','camera',d?'取景 · 角度和视野':A.canReframe(A.s.background)?'保留上次的机位、光照和站位':'选择可转动的 3D 世界','摄影机 相机 自由飞行 镜头 透视 机位 视角 视野 FOV camera qujing',pane('camera'));
  add('镜头','镜头效果','camera','旋转模糊、变焦模糊、方向模糊、移轴和色散','运动 动感 径向 旋转 模糊 推拉 速度线 镜头 虚化 色差 spin motion zoom blur tilt shift lens chromatic aberration',()=>A.openLens());
- if(!d)add('后期','2D 天气','weather','风雪、斜雨、雷暴、雾、落樱与余烬','天气 下雪 暴风雪 轻雪 大雪 雪花 风向 下雨 暴雨 斜雨 雷暴 闪电 晨雾 飘花 落樱 余烬 飘雪 weather snow rain storm lightning fog petal ember',()=>A.openWeather());
+ if(!d)add('后期','2D 天气','weather','风雪、斜雨、雷暴、雾、落樱与余烬','天气 原版天气 原版降雪 原版下雨 原版雷雨 vanilla snow rain 下雪 暴风雪 轻雪 大雪 雪花 风向 下雨 暴雨 斜雨 雷暴 闪电 晨雾 飘花 落樱 余烬 飘雪 weather snow rain storm lightning fog petal ember',()=>A.openWeather());
  if(d)add('布景','希区柯克变焦','camera','固定主体大小，改变背景透视','镜头 变焦 推拉 希区柯克 dolly zoom vertigo hitchcock',()=>A.openLens('dolly'));
  if(d)add('布景','放置摄像机','camera','复制当前视角，设为 2D 输出镜头','机位 相机 摄像机 镜头 焦距 监看 多机位 camera',()=>d.cameras.command('add'));
  add('布景','景深与点选对焦','camera','取景 → 景深 · 跟随角色或锁定方块','景深 背景虚化 焦点 景深模糊 跟焦 镜头 对焦 depth of field DOF focus jing shen duijiao',()=>{
@@ -313,8 +313,12 @@ function launch(options={}){
   const r=e.target.closest('[data-command]');if(r)choose(+r.dataset.command,e.target.closest('[data-pick-hand]')?.dataset.pickHand);
  };
  extra.onclick=e=>{const sub=e.target.closest('[data-hold]')?.dataset.hold;if(sub)choose(active,sub)};
- input.oninput=e=>{if(!e.isComposing)refresh()};
- input.oncompositionend=refresh;
+ // Chromium can commit text while the last input event is still composing.
+ // oncompositionend is an expando on some versions of WebView2.
+ const commitQuery=()=>{if(input.value.trim()!==prev)refresh()};
+ input.addEventListener('input',e=>{if(!e.isComposing)commitQuery()});
+ input.addEventListener('compositionend',commitQuery);
+ input.addEventListener('search',commitQuery);
  input.onkeydown=e=>{
   if(e.isComposing||e.keyCode===229)return;
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();A.close();return}

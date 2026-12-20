@@ -84,7 +84,7 @@ function grid(){
  const label=L('新建封面','New thumbnail');
  const first=`<button id="project-new" class="project-card" type="button" aria-label="${label}">
   <span class="project-art">${icon('plus')}</span><strong>${label}</strong>
-  <small>${L('2D 画布 · 16:9','2D canvas · 16:9')}</small></button>`;
+  <small>${L('选择比例和工作区','Choose a ratio & workspace')}</small></button>`;
  const body=items.map(card=>{
   const name=esc(card.name),isCurrent=store.id===card.id;
   const current=isCurrent?`<em>${L('当前','Current')}</em>`:'';
@@ -145,7 +145,7 @@ home.addEventListener('click',e=>{
  if(!el)return;
  if(opening){e.stopPropagation();return}
  if(el.id==='project-return')return run(back);
- if(el.id==='project-new')return run(()=>A.layoutActions['begin-2d']());
+ if(el.id==='project-new')return run(()=>A.layoutActions['new-document']('ratio'));
  if(el.dataset.projectScene)return run(()=>A.viewActions['scene-view'](el.dataset.projectScene,null,{
   pane:'stage',fresh:true,seed:el.dataset.projectScene==='orchard',platformRatio:'16:9'
  }));

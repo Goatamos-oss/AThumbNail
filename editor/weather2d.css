@@ -26,10 +26,15 @@
 #weather-dialog input[type=range]{width:100%;margin:0;min-width:0;cursor:pointer;accent-color:var(--accent)}
 #weather-dialog output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;color:var(--on-text,var(--accent))}
 #weather-roll{font-size:12px}
-.weather-presets{min-width:0;display:grid;grid-template-columns:repeat(9,minmax(66px,1fr));gap:6px;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px 2px 5px}
+.weather-presets{min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(94px,1fr);gap:6px;overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:3px 2px 5px}
 #weather-dialog [data-weather]{padding:3px;display:flex;flex-direction:column;gap:3px;min-width:0;line-height:21px;font-size:12px;font-weight:550}
 #weather-dialog [data-weather] span{overflow:hidden;max-width:100%;text-overflow:ellipsis}
 #weather-dialog [data-weather] canvas{width:100%;display:block;border-radius:4px;aspect-ratio:16/9;pointer-events:none}
+@media(min-width:761px) and (min-height:641px){
+ .weather-presets{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}
+ #weather-dialog [data-weather] canvas{height:clamp(30px,5dvh,50px);object-fit:cover}
+ #weather-dialog [data-weather] span{white-space:normal;text-overflow:clip;line-height:1.25;overflow-wrap:anywhere;padding-block:2px}
+}
 #weather-dialog [data-weather][aria-pressed=true]{outline:1px solid var(--on-line,var(--accent));outline-offset:0}
 .weather-options{min-height:0;overflow:auto;border-left:1px solid var(--line);padding:14px 17px;overscroll-behavior:contain}
 .weather-options .weather-pair{justify-content:space-between}
@@ -58,7 +63,7 @@ html[data-ui=ore] :is(#weather-apply,#lens-apply):enabled:hover{filter:brightnes
  .weather-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,min(49dvh,68vw + 84px)) minmax(0,1fr)}
  .weather-options{border-left:0;border-top:1px solid var(--line);padding:10px 15px 16px}
  .weather-strip{gap:3px;padding:6px 9px 4px}
- .weather-presets{grid-template-columns:repeat(9,76px);scroll-snap-type:x proximity}
+ .weather-presets{grid-auto-columns:94px;scroll-snap-type:x proximity}
  #weather-dialog [data-weather]{scroll-snap-align:center;font-size:11px;line-height:16px}
  #weather-dialog header,#weather-dialog footer{padding:8px 9px;gap:6px}
  #weather-dialog button:not([data-weather]){min-height:35px;padding-inline:8px;font-size:12px}

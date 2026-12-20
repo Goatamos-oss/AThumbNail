@@ -507,9 +507,10 @@ html[data-palette=christmas][data-desk=true]{
  & #host #command button.primary{background:#ff9590;color:#331516}
  & #host #command button.primary:enabled:hover{background:#ffaaa3}
 }
+.holiday-lights{display:none}
 @media(min-width:1220px){
- html[data-palette=christmas][data-desk=true] :is(#host,#space-editor .space-top) .brand:after{
-  position:absolute;content:"";pointer-events:none;left:64%;top:0;width:93px;height:26px;rotate:-6deg;
+ html[data-palette=christmas][data-desk=true] :is(#host,#space-editor .space-top) > .holiday-lights{
+  display:block;position:absolute;pointer-events:none;left:calc(50% + 141px);top:0;width:clamp(58px,4.8vw,93px);height:24px;rotate:-6deg;
   background:
    radial-gradient(circle at 16% 62%,#ffd886 0 3px,transparent 3.5px),
    radial-gradient(circle at 51% 79%,#f98788 0 3px,transparent 3.5px),
@@ -543,3 +544,11 @@ html[data-motion=false] .desk-pop,html[data-motion=false] #template-demo figure{
   & #mobile button{min-height:32px;height:32px;line-height:1.2;padding-block:3px;font-size:min(14px,var(--desk-label))}
  }
 }
+
+/* Six equal chips leave less than four Chinese glyphs on a compact inspector.
+   Keep each category readable with larger UI fonts and translated labels. */
+#editor #properties .block .bar:has(> [data-action="fx-set"]){
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;height:auto;
+ & > button{min-width:0;width:100%;height:auto;white-space:normal;line-height:1.28;padding:6px 2px;overflow-wrap:anywhere}
+}
+html:lang(en) #editor #properties .block .bar:has(> [data-action="fx-set"]){grid-template-columns:repeat(2,minmax(0,1fr))}

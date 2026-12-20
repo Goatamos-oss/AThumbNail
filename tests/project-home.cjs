@@ -13,6 +13,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  };
  const fresh=async()=>{
   await p.click('#project-new');
+  await p.click('#new-formats [data-ratio="16:9"]');
+  await p.click('#modal [data-action=begin-2d]');
   await p.waitForFunction(()=>!A.projectHome.visible&&!A.s.ref);
  };
  const tile=p.locator('#project-home [data-project-id]');
@@ -27,6 +29,23 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await start();
  assert.equal(await tile.count(),0);
  await shot(p,'project-home-empty');
+ await p.click('#project-new');
+ for(const ratio of ['16:9','4:3','1:1','9:16','3:4']){
+  await p.click('#new-formats [data-ratio="'+ratio+'"]');
+  assert.equal(await p.inputValue('#new-ratio'),ratio);
+  assert.equal(await p.getAttribute('#new-formats [aria-pressed=true]','data-ratio'),ratio);
+  assert.equal(await p.locator('.start-layout.cropped').count(),Number(ratio!=='16:9'));
+ }
+ await shot(p,'project-choose-size');
+ await p.keyboard.press('Escape');
+ await p.waitForSelector('#project-new');
+ assert.equal(await tile.count(),0);
+ await p.click('#project-new');await p.click('#new-formats [data-ratio="4:3"]');
+ await p.click('#modal [data-action=begin-3d]');
+ await p.waitForSelector('#world-source');
+ assert.equal(await p.evaluate(()=>document.getElementById('world-source').intent.platformRatio),'4:3');
+ await p.keyboard.press('Escape');await p.waitForSelector('#project-new');
+ assert.equal(await tile.count(),0);
  await fresh();
  await p.evaluate(()=>A.useTemplate('T046'));
  await p.waitForFunction(()=>A.s.ref==='T046'&&A.frame&&document.getElementById('busy').hidden);
@@ -56,8 +75,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  assert.deepEqual(await current(),['夜行 A','T046',first[2]]);
  await pick(2);assert.deepEqual(await current(),second);
  await home();await count(3);
- await p.click('#project-home .projects-actions [data-action=new-document]');
- await p.selectOption('#new-ratio','9:16');
+ await p.click('#project-new');await p.click('#new-formats [data-ratio="9:16"]');
  await p.click('[data-action=begin-2d]');
  await p.waitForFunction(()=>A.s.platformRatio==='9:16'&&!A.projectHome.visible);
  await p.evaluate(()=>A.useTemplate('P001'));
@@ -100,5 +118,5 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await p.waitForFunction(()=>document.getElementById('toast').innerText==='No space');
  assert(!await p.isVisible('#project-home'));
  assert.equal((await current())[2],before[2]);
- console.log('Project library: one-click create, IDs, separate undo, reopen, duplicate, portrait, search, languages, draft migration, conflict and failed save passed');
+ console.log('Project library: format picker, cancel, create, IDs, separate undo, reopen, duplicate, portrait, search, languages, draft migration, conflict and failed save passed');
 });

@@ -137,7 +137,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  refreshStyles();
  const candidate=selectPack(version,custom);
  const always=candidate.names.filter(n=>C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
- await Promise.all([...always,...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ await Promise.all([...always,'environment/snow','environment/rain',...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
  C.addStatusIcons?.(candidate.names);

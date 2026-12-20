@@ -4,6 +4,9 @@
 'use strict';
 const C=window.CoverStudio,{clamp}=C;
 const styles={
+ 'vanilla-snow':['原版降雪','snow','#ffffff',105,0,0,0,108,96,13,18,44,0],
+ 'vanilla-rain':['原版下雨','rain','#8db5ff',104,0,0,0,106,89,9,35,38,0],
+ 'vanilla-thunder':['原版雷雨','rain','#94baff',143,0,0,0,110,91,15,62,37,87],
  flurry:['轻雪','snow','#e3f4ff',45,0,5,10,100,54,19,0,35,0],
  snow:['风雪','snow','#daefff',112,-22,20,25,116,87,40,23,52,0],
  whiteout:['暴风雪','snow','#cde9ff',184,-52,68,34,118,89,69,31,56,0],
@@ -62,6 +65,26 @@ function lightning(g,f){
  const r=noise(f.seed+5011),p=f.flash*.01,tilt=Math.sin(f.wind*Math.PI/180),color=C.mix(f.color,'#ddd5ff',.38);
  g.save();g.globalCompositeOperation='screen';
  glow(g,f.x,f.y,455,385,color,.61*p);
+ if(f.preset.startsWith('vanilla-')){
+  // A stepped, faceted bolt, with the origin fixed at the strike point.
+  const step=f.y/8,vertices=[[f.x,f.y]];
+  for(let i=1;i<=8;i++)vertices.push([vertices[i-1][0]+Math.round((r()-.5)*9)*9-tilt*step,f.y-i*step]);
+  const paths=[vertices];
+  for(const n of [4,6]){
+   const branch=[vertices[n]],sign=n===4?1:-1;
+   for(let i=1;i<4;i++)branch.push([branch[i-1][0]+sign*(21+Math.floor(r()*7)*11),branch[i-1][1]+step*(.5+r())]);
+   paths.push(branch);
+  }
+  for(const [width,amount,ink] of [[24,.18,'#aaaaff'],[15,.32,'#c4c4ff'],[9,.7,'#d7dbff'],[4,1,'#ffffff']]){
+   g.strokeStyle=ink;g.globalAlpha=amount*p;
+   for(const v of paths){
+    g.beginPath();g.lineJoin='bevel';g.lineWidth=width*(v===vertices?1:.5);
+    for(const [x,y] of v)g.lineTo(x,y);
+    g.stroke();
+   }
+  }
+  g.restore();return;
+ }
  const streak=(x0,y0,x1,y1,main)=>{
   const path=new Path2D();path.moveTo(x0,y0);
   const n=main?23:9,branches=[];
@@ -153,6 +176,52 @@ function scatter(g,f,band){
  }
  g.restore();
 }
+// The scene renderer samples the alpha channel of the pack's environment
+// textures. Use the same masks here, at several distances from the lens.
+// Cache just the current tint for each source, never a copy per frame.
+const weatherTiles=new WeakMap();
+function vanillaSheets(g,f,front){
+ const src=C.tex('environment/'+f.kind);
+ if(!src)return false;
+ const rain=f.kind==='rain',ink=f.color;
+ let stamp=weatherTiles.get(src);
+ if(!stamp||stamp.ink!==ink){
+  const image=C.canvas(src.width,src.height),ctx=image.getContext('2d');
+  const rgba=ctx.createImageData(src.width,src.height),rgb=parseInt(ink.slice(1),16);
+  for(let i=0;i<src.p.length;i+=4){
+   rgba.data[i]=rgb>>>16;rgba.data[i+1]=rgb>>>8&255;rgba.data[i+2]=rgb&255;rgba.data[i+3]=src.p[i+3];
+  }
+  ctx.putImageData(rgba,0,0);
+  stamp={image,ink};weatherTiles.set(src,stamp);
+ }
+ const t=f.frame/120,random=noise(f.seed+(front?7919:13));
+ const pattern=g.createPattern(stamp.image,'repeat');
+ if(!pattern)return false;
+ const wind=f.wind*Math.PI/180;
+ g.save();g.translate(640,360);g.rotate(-wind);
+ g.fillStyle=pattern;
+ for(let i=0;i<6;i++){
+  const power=clamp(f.density*.03-i,0,1);
+  if(!power)break;
+  const px=(front?[4.6,7.1,3.5,5.8,3.1,8.2]:[2.3,3.3,1.8,2.6,4,1.6])[i]*f.size*.01;
+  // Map a pack's HD tile to the same world size as a 64 by 256 tile.
+  const w=px*64,h=px*256*(1+f.trail*.018);
+  const x=(random()+(rain?0:.065*Math.sin(2*Math.PI*(t+random()))))*w;
+  const y=wrap(random()+t*(rain?3:1),1)*h;
+  const sx=w/src.width,sy=h/src.height;
+  const alpha=power*f.opacity*.01*(front?.8:.55)*(rain?1.1:1);
+  g.save();g.translate(x,y);g.scale(sx,sy);
+  g.imageSmoothingEnabled=f.soft>0||px*g.canvas.width<1000;
+  const passes=f.soft?[0,-1,1]:[0];
+  for(const side of passes){
+   g.save();g.translate(side*f.soft*.009*px/sx,side*f.soft*.004*px/sy);
+   g.globalAlpha=alpha*(side?f.soft*.003:1-f.soft*.005);
+   g.fillRect((-810-x)/sx,(-810-y)/sy,1620/sx,1620/sy);g.restore();
+  }
+  g.restore();
+ }
+ g.restore();return true;
+}
 function painting(g,f,front){
  if(!front&&f.night){
   const night=g.createLinearGradient(0,0,0,720);
@@ -162,6 +231,7 @@ function painting(g,f,front){
  fog(g,f,front);
  if(!front)lightning(g,f);
  if(f.kind==='fog'||!f.density)return;
+ if(f.preset.startsWith('vanilla-')&&vanillaSheets(g,f,front))return;
  if(front){scatter(g,f,3);scatter(g,f,2)}
  else{scatter(g,f,0);scatter(g,f,1)}
 }
@@ -180,7 +250,7 @@ C.paintWeather2D=(g,f,front,heads=[])=>{
  if(front&&f.night){g.save();g.fillStyle=alpha('#122336',f.night*.0028);g.fillRect(0,0,1280,720);g.restore()}
  const amount=front?Math.min(1,f.front/50):Math.min(1,(100-f.front)/50);
  if(amount<=0&&front)return;
- const key=JSON.stringify([w,h,f,front&&f.shelter?heads:0]),slot=plates[+front];
+ const key=JSON.stringify([w,h,f,front&&f.shelter?heads:0,f.preset.startsWith('vanilla-')?C.pack?.key:0]),slot=plates[+front];
  let layer=slot.key===key?slot.layer:null;
  if(!layer){
   const keep=w<=1920;

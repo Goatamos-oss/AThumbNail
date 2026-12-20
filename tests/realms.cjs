@@ -85,6 +85,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   const dim='minecraft:'+name;
   await p.selectOption('#world-dimension',dim);await ready(dim);
   assert.equal(await p.inputValue('#realm-select'),'auto');assert.equal((await sample()).realm,realm);
+  assert.equal(await p.evaluate(()=>A.space.pane),'camera');assert(await p.isVisible('#world-dimension'));
   assert.equal(await p.evaluate(()=>C.sceneDimension(f.data)),dim);
  }
  console.log('Dimensions OK: three ZIP sources, all five Nether palettes, weather, time, responsive controls and reframe');

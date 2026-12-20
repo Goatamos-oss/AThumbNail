@@ -16,7 +16,7 @@ function advanced(){
  for(const d of targets){d.work=P.read(d.src.mask);d.initial=JSON.stringify(d.work)}
  let active=targets.find(v=>v.id===A.selection)||targets[0],work=active.work,part=work.parts.length-1,idx=-1;
  const menu=targets.map((d,i)=>`<option value="${i}">${esc(d.name)}${targets.some((v,j)=>j!==i&&v.name===d.name)?' · '+(i+1):''}</option>`).join('');
- A.modal('进阶设置 · 钢笔蒙版',`<div class="atelier pen-editor" id="pen-editor">
+ A.modal('钢笔蒙版',`<div class="atelier pen-editor" id="pen-editor">
   <div class="atelier-main">
    <div class="atelier-tools">${button('pen','钢笔','pen')}${button('rect','矩形','grid')}${button('oval','椭圆','focus')}${button('move','移动路径','move')}
     <span class="fill"></span>${button('undo','撤销','undo')}${button('redo','重做','redo')}

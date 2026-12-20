@@ -16,6 +16,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await shot(p,'home-3d');
  const id=await p.evaluate(()=>A.projects.id);
  await p.click('#project-new');
+ await p.click('#modal [data-action=begin-2d]');
  await p.waitForFunction(()=>!A.space&&!A.projectHome.visible&&!A.s.ref);
  await p.click('#host [data-action=project-home]');
  await p.click('[data-project-id="'+id+'"]');

@@ -751,7 +751,7 @@ async function relocate(mode){
    }
    if(place.dim!==previous.dim){delete view.weather;delete view.tune;view.sky.realm='auto'}
   }
-  await showFinder({source:d.source,data,reframe:d.reframe,intent:{...d.intent,draft:d.draft,newIDs:d.newIDs},projectSession:d.projectSession},view);
+  await showFinder({source:d.source,data,reframe:d.reframe,intent:{...d.intent,pane:d.pane,draft:d.draft,newIDs:d.newIDs},projectSession:d.projectSession},view);
  }catch(e){
   if(d===finder){
    lock(false);if($('world-dimension'))$('world-dimension').value=previous.dim;

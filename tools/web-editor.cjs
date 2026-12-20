@@ -66,7 +66,6 @@ module.exports=function bundle(write,info){
  const download='../downloads/'+info.windows.file+'?v='+info.windows.sha256;
  html=html.replace(/\n{3,}/g,'\n').replace('</head>',`<link rel="stylesheet" href="${css}">\n<script defer src="${app}"></script>\n</head>`)
   .replace('<title>AThumbNail · 视频封面（测试版）</title>','<title>AThumbNail · 网页版</title>')
-  .replace('id="advanced" title=', 'id="advanced" aria-label="进阶设置" title=')
   .replace(/<span class="localflag">.*?<\/span><button data-action="update".*?<\/button>/,
    `<span class="localflag">网页版</span><a class="web-install" href="${download}" download="${info.windows.file}" title="Windows x64 · 桌面加速与本地工程关联"><i data-icon="download"></i>下载 Windows 版</a>`)
   .replace('正在读取本地素材…','正在加载编辑器…')

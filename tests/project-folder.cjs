@@ -40,7 +40,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  assert(await p.isVisible('#project-storage'));cancel=false;
  await p.click('#project-folder');await p.waitForSelector('#project-storage',{state:'hidden'});
  assert.equal(await p.innerText('#project-location'),directory);
- await p.click('#project-new');await p.waitForFunction(()=>!A.projectHome.visible);
+ await p.click('#project-new');await p.click('#modal [data-action=begin-2d]');await p.waitForFunction(()=>!A.projectHome.visible);
  await p.evaluate(async()=>{A.change(()=>A.s.name='云海');await A.flushDraft()});
  const id=await p.evaluate(()=>A.projects.id);assert(files.has(id));
  assert.equal(files.size,1);

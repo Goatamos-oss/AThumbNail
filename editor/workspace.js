@@ -89,7 +89,7 @@ async function start2d(step){
   A.run('step',step);
  }finally{A.busy('')}
 }
-function launch(initial=false){
+function launch(initial=false,formats=false){
  // Both previews are already available locally. We don't need a world
  // worker or a fresh terrain render before the user chooses a workspace.
  const picture=C.local.cards.P001||C.local.cards[C.templateOptions[0].id];
@@ -107,7 +107,27 @@ function launch(initial=false){
   btn('open-project','打开工程','folder')+btn('begin-empty','空白画布','plus')+(initial?btn('project-home','项目库','library'):'')+
   '<span class="fill"></span><button type="button" class="flat" aria-haspopup="dialog" data-choose-language translate="no">中文 / English</button>',708);
  const select=$('new-ratio'),layout=$('modal-body').querySelector('.start-layout');
+ let choices;
+ if(formats){
+  // Keep a single source of truth for cropping, 2D, blank and 3D projects.
+  select.hidden=true;select.style.display='none';
+  const row=select.parentElement;
+  row.classList.add('start-formats');
+  row.firstElementChild.removeAttribute('for');row.firstElementChild.id='new-format-label';
+  choices=document.createElement('div');choices.id='new-formats';
+  choices.setAttribute('role','group');choices.setAttribute('aria-labelledby','new-format-label');
+  for(const {value} of select.options){
+   const [w,h]=value.split(':').map(Number),size=32/Math.max(w,h);
+   const button=document.createElement('button');
+   button.type='button';button.dataset.ratio=value;
+   button.innerHTML=`<span aria-hidden="true"><i style="width:${w*size}px;height:${h*size}px"></i></span>${value}`;
+   button.onclick=()=>{select.value=value;updateCrop()};
+   choices.append(button);
+  }
+  row.append(choices);
+ }
  function updateCrop(){
+  if(choices)for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.ratio===select.value));
   const {width,x,right}=C.platformBounds({platformRatio:select.value});
   layout.style.setProperty('--crop-left',x/12.8+'%');
   layout.style.setProperty('--crop-right',right/12.8+'%');
@@ -147,7 +167,7 @@ A.openSpace=(pane='stage',focus='',tool='')=>{
 A.layoutActions={
  'project-settings':settings,
  'frame-apply':()=>$('frame-preview')?.apply(),
- 'new-document':()=>launch(),
+ 'new-document':mode=>launch(false,mode==='ratio'),
  'begin-empty':()=>start2d('backgrounds'),
  'begin-2d':()=>start2d('templates'),
  'begin-3d':()=>{const r=ratio();chooseScene(true);$('world-source').intent.platformRatio=r},
@@ -177,7 +197,7 @@ A.mountSpace=(d,title,content,footer)=>{
  document.body.classList.remove('focus');
  A.space=d;
  space.hidden=false;
- space.innerHTML=`<header class="space-top"><button type="button" class="brand" data-action="project-home" title="项目库 · 保存并返回" aria-label="项目库"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></button>
+ space.innerHTML=`<header class="space-top"><span class="holiday-lights" aria-hidden="true"></span><button type="button" class="brand" data-action="project-home" title="项目库 · 保存并返回" aria-label="项目库"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></button>
   <nav class="tabs" aria-label="工作区">
    ${btn('use-view','2D 画布','image','','','应用当前机位并回到 2D 画布')}
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>

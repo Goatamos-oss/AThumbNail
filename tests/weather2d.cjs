@@ -35,7 +35,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    face:sheltered.some(({x,y})=>A.s.actors.some(o=>A.frame.anchors.get(o.id)?.face?.[0]===x&&A.frame.anchors.get(o.id)?.face?.[1]===y))};
  });
  assert.deepEqual(info.invalid,[]);
- assert.equal(Object.keys(info.stats).length,9);
+ assert.equal(Object.keys(info.stats).length,12);
  for(const [name,test] of Object.entries(info.stats))assert(test.every(Boolean),name+' '+test);
  assert(info.disabled&&info.noFront&&info.noBack&&info.face);
  assert(info.protectedPixels>60&&info.changedElsewhere===0,JSON.stringify(info));
@@ -118,5 +118,5 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   assert(sizes[0]<=width&&sizes[1]>65&&sizes[2]<=width&&sizes[3]<=height&&sizes[4]<=width,JSON.stringify(sizes));
   if(width===390)await shot(p,'weather-phone');
  }
- console.log('PASS nine independent weather presets, foreground and face mask, 120 frames, cropped lightning, two transparent exports, clean channels, undo, document reload, mobile and English');
+ console.log('PASS twelve independent weather presets, foreground and face mask, 120 frames, cropped lightning, two transparent exports, clean channels, undo, document reload, mobile and English');
 });

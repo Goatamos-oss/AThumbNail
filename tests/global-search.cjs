@@ -10,6 +10,13 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('F001');
  const before=await p.evaluate(()=>JSON.stringify(A.s));
  assert.equal(await search('jsz'),'监守者');
+ // Chromium may emit only composing input events before compositionend.
+ const ime=await p.context().newCDPSession(p);
+ await p.keyboard.press('Control+a');
+ await ime.send('Input.imeSetComposition',{text:'moyinglong',selectionStart:10,selectionEnd:10});
+ await ime.send('Input.insertText',{text:'末影龙'});
+ assert.equal(await row.locator('b').textContent(),'末影龙');
+ await ime.detach();
  for(const [q,n] of [
   ['myl','末影龙'],['监守者','监守者'],['wadr en','监守者'],['yinbo','音波攻击'],['sonci boom','音波攻击'],
   ['minecraft:sonic_boom','音波攻击'],['minecraft:oak_log','橡木原木'],['jian shou zhe','监守者'],['ybgj','音波攻击'],
