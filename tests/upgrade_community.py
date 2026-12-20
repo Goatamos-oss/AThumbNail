@@ -39,6 +39,10 @@ class Migration(unittest.TestCase):
 
     def test_digest_guards(self):
         self.assertFalse(up.validate(MODULES, CURRENT))
+        with patch.object(up, 'ORIGINAL_AUTH', up.checksum(b'earlier')):
+            self.assertFalse(up.validate(MODULES, {**CURRENT, 'account.py': b'earlier'}))
+            with self.assertRaises(RuntimeError):
+                up.validate(MODULES, {**CURRENT, 'wire.py': b'earlier'})
         self.assertTrue(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'discussion.py'}))
         for altered in ({**CURRENT, 'account.py': b''}, {**CURRENT, 'unexpected.py': b''}, {}):
             with self.assertRaises(RuntimeError):

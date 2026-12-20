@@ -22,6 +22,9 @@ BASE = Path('/opt/amos-hub')
 SERVICE = 'athumbnail-community.service'
 SOCKET = '/run/athumbnail-community.sock'
 SOURCE = '60baddd266c08e8bdbb03f5e2004d323d2056da3'
+# Initial installs can still have the original registration manifest. A
+# configured community does not need re-registration. Do not rewrite it.
+ORIGINAL_AUTH = 'adc11cf220344fd81e017d7356085e8e45630abe6683933042dd781c4a925de2'
 BEFORE = {
     '__init__.py': 'bee4211daa902f438bc91d2736aac7c841c46faa6e7fc23f382fb02e12c44eec',
     'account.py': '96712c8861ba963cc62071b225896d4aa7f360de4a66f874c1f6b1c826872dc0',
@@ -79,7 +82,10 @@ def validate(source, current):
     known = {**BEFORE, **INCOMING}
     need(set(BEFORE) <= set(current) <= set(known), 'Check installed files')
     for name, value in current.items():
-        need(checksum(value) in (BEFORE.get(name), known[name]),
+        valid = {BEFORE.get(name), known[name]}
+        if name == 'account.py':
+            valid.add(ORIGINAL_AUTH)
+        need(checksum(value) in valid,
              'Check installed ' + name + ' (' + checksum(value)[:12] + ')')
     for name, value in source.items():
         need(checksum(value) == INCOMING[name], 'Bad update: ' + name)
