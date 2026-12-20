@@ -97,6 +97,11 @@ A.openAppearance=(imported=null)=>{
   <div class="skin-layout">${layout}</div>
   <div class="skin-row"><h3>配色</h3><label><input type="checkbox" id="skin-follow">跟随风格配色</label></div>
   <div class="skin-palette">${swatches}</div>
+  <section id="app-icon-picker">
+   <div class="skin-row"><h3 id="icon-title">软件图标</h3><output aria-live="polite" translate="no"></output>
+    <button id="app-icon-default" type="button" class="flat">恢复默认图标</button></div>
+   <div role="group" aria-labelledby="icon-title" translate="no"></div>
+  </section>
   <div class="skin-pickers">${pickers}</div>
   <div class="skin-adjust">
    <div class="skin-spaces"><h3>界面密度</h3>
@@ -121,7 +126,7 @@ A.openAppearance=(imported=null)=>{
    <span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
    ${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,830);
  const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
- const font=A.typeface.mount(validate);
+ const font=A.typeface.mount(validate),icons=A.appIcon.mount();
  let busy=false,ended=false;
  if(imported?.font)font.choose(imported.font);
  const message=(value='',error=false)=>{
@@ -143,7 +148,7 @@ A.openAppearance=(imported=null)=>{
  modal.addEventListener('keydown',back,true);
  A.disposePanel=()=>{
   ended=true;modal.classList.remove('skin-preview');modal.removeEventListener('keydown',back,true);
-  font.dispose();paint(current);syncSize();
+  icons.dispose();font.dispose();paint(current);syncSize();
  };
  function validate(){
   const ok=!list.querySelector('[aria-invalid=true]');
@@ -238,16 +243,18 @@ A.openAppearance=(imported=null)=>{
   C.download(new Blob([JSON.stringify(portable,null,2)],{type:'application/json'}),'AThumbNail-'+draft.layout+'-'+draft.palette+'.theme.json');
   message(font.value()==='local'?'导出的主题使用系统字体，不含本地字体文件。':'已导出当前主题，可以发给朋友。');
  };
- $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();sync()};
+ $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();icons.reset();sync()};
  apply.onclick=async()=>{
   if(apply.disabled)return;
   if(!await font.save()||ended)return;
+  icons.save();
   current=normalize(draft);
   try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机')}
   A.close();
  };
  sync();
- if(imported?.font==='pixel'&&!imported.appearance){
+ if(imported?.icons)icons.focus();
+ else if(imported?.font==='pixel'&&!imported.appearance){
   $('skin-type').focus({preventScroll:true});
   $('skin-type').scrollIntoView({block:'nearest'});
  }else if(imported)message('已载入主题，点击应用后保存。');

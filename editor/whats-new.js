@@ -28,7 +28,7 @@ function show(){
   const details=entry.details?.length?'<details><summary>'+(en?'View details':'查看详细更新')+'</summary><ul>'+
    entry.details.map(row=>'<li>'+esc(row[idx])+'</li>').join('')+'</ul></details>':'';
   body.innerHTML='<header><div><div class="release-meta"><b>v'+esc(v)+'</b><span>'+esc(meta)+'</span></div>'+
-   '<h2>'+esc(entry.title[idx])+'</h2></div><img src="icon.svg" alt=""></header>'+
+   '<h2>'+esc(entry.title[idx])+'</h2></div><img src="'+A.appIcon.path()+'" alt=""></header>'+
    '<ul class="release-points">'+list+'</ul>'+details;
   const more=body.querySelector('details');
   if(more)more.ontoggle=()=>{if(more.open&&more.isConnected)more.scrollIntoView({block:'nearest'})};

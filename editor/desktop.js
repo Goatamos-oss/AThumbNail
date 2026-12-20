@@ -84,6 +84,7 @@ async function openQueued(){
 }
 bridge.addEventListener('message',e=>{
  if(typeof e.data!=='string')return;
+ if(e.data==='desktop:icon-failed'){A.toast('未能更新桌面图标，请在桌面与打开方式中修复。',true);return}
  const status=/^desktop:state:(ready|partial|off|newer|portable)$/.exec(e.data);
  if(status){
   state=status[1];
@@ -105,6 +106,7 @@ A.desktop={
   try{return await read(match[1])}
   finally{history.replaceState(null,'',location.pathname)}
  },
- ready:()=>send('desktop:ready')
+ icon:id=>send('desktop:icon:'+id),
+ ready:()=>{send('desktop:ready');A.appIcon?.restore()}
 };
 })();

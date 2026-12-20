@@ -23,6 +23,14 @@ $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($target))
 if ($assembly.GetType('Program').GetField('Channel','NonPublic,Static').GetRawConstantValue() -ne $(if ($PreviewPath) { 'AThumbNail-Preview' } else { 'AThumbNail' })) { throw 'Unexpected desktop build channel' }
 if ($assembly.GetName().Version.ToString() -ne "$version.$($package.windowsRevision)") { throw 'Unexpected assembly version' }
 $names = $assembly.GetManifestResourceNames()
+foreach ($color in 'glacier','apricot','christmas','jade','cobalt','ink','porcelain','doom','graduation','allcaps','grass','ender') {
+    $res = $assembly.GetManifestResourceStream("AThumbNail.Icon.$color.ico")
+    if (!$res) { throw "Missing icon $color" }
+    try {
+        $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $root "windows/icons/$color.ico")).Hash
+        if ((Get-FileHash -Algorithm SHA256 -InputStream $res).Hash -ne $expectedHash) { throw "Icon mismatch $color" }
+    } finally { $res.Dispose() }
+}
 foreach ($item in 'editor.zip','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2-LICENSE.txt') {
     if ($names -cnotcontains $item) { throw "Missing resource $item" }
 }

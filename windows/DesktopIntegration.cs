@@ -257,6 +257,46 @@ internal sealed class DesktopIntegration {
         }
         return null;
     }
+    // Only packaged icon names are accepted. Neither a project nor a web
+    // message can supply icon bytes, a shell path or a shortcut target.
+    internal static byte[] IconResource(string key) {
+        if (key == null || !System.Text.RegularExpressions.Regex.IsMatch(key, @"\A[a-z]{1,16}\z")) return null;
+        using (Stream input = typeof(DesktopIntegration).Assembly.GetManifestResourceStream("AThumbNail.Icon." + key + ".ico")) {
+            if (input == null || input.Length < 22 || input.Length > 1024 * 1024) return null;
+            using (var data = new MemoryStream()) { input.CopyTo(data); return data.ToArray(); }
+        }
+    }
+    internal void UpdateIcon(string key) {
+        if (State != "ready") return;
+        string link = ExistingLink();
+        if (link == null) return;
+        string icon = Destination;
+        if (key != "default") {
+            byte[] data = IconResource(key);
+            if (data == null) throw new InvalidDataException("Unknown app icon");
+            string home = Path.GetDirectoryName(Destination), folder = Path.Combine(home, "Icons");
+            if ((File.GetAttributes(home) & FileAttributes.ReparsePoint) != 0) throw new IOException();
+            Directory.CreateDirectory(folder);
+            if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) throw new IOException();
+            string hash;
+            using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "");
+            icon = Path.Combine(folder, key + "-" + hash.Substring(0, 12) + ".ico");
+            if (!File.Exists(icon)) {
+                string temp = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
+                try {
+                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        output.Write(data, 0, data.Length);
+                    File.Move(temp, icon);
+                } finally { if (File.Exists(temp)) File.Delete(temp); }
+            }
+            if ((File.GetAttributes(icon) & FileAttributes.ReparsePoint) != 0 || new FileInfo(icon).Length != data.Length ||
+                Digest(icon) != hash) throw new InvalidDataException("Icon verification failed");
+        }
+        if (Shortcut.SetIcon(link, Destination, icon) && notify)
+            NotifyPath(0x2000, 0x0005, link, IntPtr.Zero);
+    }
+    [DllImport("shell32.dll", EntryPoint = "SHChangeNotify", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern void NotifyPath(int eventId, uint flags, string item1, IntPtr item2);
     void CreateShortcut() {
         if (String.IsNullOrEmpty(desktop) || !Directory.Exists(desktop)) throw new IOException("无法访问桌面");
         if (ExistingLink() != null) return;
@@ -347,6 +387,32 @@ internal static class Shortcut {
                 && caption.ToString() == Caption && args.Length == 0;
         } catch (Exception) { return false; }
         finally { Marshal.ReleaseComObject(link); }
+    }
+    internal static string ReadIcon(string file) {
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            ((IPersistFile)link).Load(file, 0);
+            var path = new StringBuilder(32768); int index;
+            link.GetIconLocation(path, path.Capacity, out index);
+            return index == 0 ? path.ToString() : "";
+        } finally { Marshal.ReleaseComObject(link); }
+    }
+    internal static bool SetIcon(string file, string target, string icon) {
+        if (!BelongsTo(file, target) || String.Equals(icon, ReadIcon(file), StringComparison.OrdinalIgnoreCase)) return false;
+        string temp = Path.Combine(Path.GetDirectoryName(file), "AThumbNail-" + Guid.NewGuid().ToString("N") + ".lnk");
+        var link = (IShellLinkW)new ShellLink();
+        try {
+            ((IPersistFile)link).Load(file, 0);
+            link.SetIconLocation(icon, 0);
+            ((IPersistFile)link).Save(temp, true);
+            if (!BelongsTo(temp, target) || !String.Equals(icon, ReadIcon(temp), StringComparison.OrdinalIgnoreCase) ||
+                !BelongsTo(file, target)) throw new IOException("快捷方式校验失败");
+            File.Replace(temp, file, null);
+            return true;
+        } finally {
+            Marshal.ReleaseComObject(link);
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
     internal static void Create(string file, string target) {
         string temp = Path.Combine(Path.GetDirectoryName(file), "AThumbNail-" + Guid.NewGuid().ToString("N") + ".lnk");

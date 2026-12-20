@@ -28,6 +28,20 @@ public static class WindowsChecks {
         const string settings = @"Software\AThumbNail\Desktop";
         Check(desktop.Configure(false) == "ready", "first install");
         Check(File.Exists(link) && Shortcut.BelongsTo(link, dest), "wrong target");
+        foreach (string id in "glacier apricot christmas jade cobalt ink porcelain doom graduation allcaps grass ender".Split(' ')) {
+            desktop.UpdateIcon(id);
+            string file = Shortcut.ReadIcon(link);
+            Check(File.Exists(file) && Path.GetFileName(file).StartsWith(id + "-") && Shortcut.BelongsTo(link, dest), "icon " + id);
+            Check(Convert.ToBase64String(File.ReadAllBytes(file)) == Convert.ToBase64String(DesktopIntegration.IconResource(id)), "icon bytes " + id);
+            using (var img = new System.Drawing.Icon(file)) Check(img.Width >= 16, "icon decoding");
+            var writeTime = File.GetLastWriteTimeUtc(link);
+            desktop.UpdateIcon(id);
+            Check(writeTime == File.GetLastWriteTimeUtc(link), "rewrote unmodified shortcut");
+        }
+        foreach (var bad in new string[]{"", "unknown", "Default", "glacier\n", "../glacier", "a.ico", @"C:\windows", null})
+            Check(DesktopIntegration.IconResource(bad) == null, "accepted arbitrary icon");
+        desktop.UpdateIcon("default");
+        Check(Shortcut.ReadIcon(link) == dest && File.ReadAllText(dest) == "unit test fixture", "restore default icon");
         Check(Value(user, command, "") == "\"" + dest + "\" \"%1\"", "not a quoted path");
         Check(Value(user, ext, "") == "AThumbNail.Project", "project extension");
         Check(Value(user, @"Software\RegisteredApplications","AThumbNail") == @"Software\AThumbNail\Capabilities", "default apps registration");
@@ -40,6 +54,7 @@ public static class WindowsChecks {
         var installed = new DesktopIntegration(dest, apps, desk, null, user, merged, false);
         Check(installed.Configure(false) == "ready", "launch from shortcut");
         File.Delete(link);
+        installed.UpdateIcon("jade"); Check(!File.Exists(link), "icon created a deleted shortcut");
         Check(installed.Configure(false) == "ready" && !File.Exists(link), "recreated deleted shortcut");
         Check(installed.Configure(true) == "ready" && File.Exists(link), "repair");
         File.WriteAllText(source, "next version");
@@ -54,6 +69,7 @@ public static class WindowsChecks {
         Check(Value(user, command, "") == null && Value(user, ext, "") == "Another.Project", "other default overwritten");
         Check(desktop.Configure(false) == "off" && !File.Exists(link), "re-enabled on restart");
         File.WriteAllText(link, "unrelated file");
+        desktop.UpdateIcon("glacier"); Check(File.ReadAllText(link) == "unrelated file", "modified unrelated shortcut");
         Check(desktop.Configure(true) == "ready" && Directory.GetFiles(desk).Length == 2, "conflicting name");
         Check(File.ReadAllText(link) == "unrelated file" && Value(user, ext, "") == "Another.Project", "overwrite");
         Check(desktop.Remove() == "off" && Directory.GetFiles(desk).Length == 1 && File.Exists(link), "wrong shortcut removed");

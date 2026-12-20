@@ -44,8 +44,9 @@ function storage(){
 function render(){
  const keep=input()?.value||'',sort=$('project-order')?.value||'time';
  home.innerHTML=`<header class="projects-header">
-   <div class="projects-brand"><img src="icon.svg" alt="" width="34" height="34"><b>AThumbNail</b><small>v${esc(C.version)}</small></div>
+   <div class="projects-brand"><img src="${A.appIcon.path()}" alt="" width="34" height="34"><b>AThumbNail</b><small>v${esc(C.version)}</small></div>
    <div id="project-destination"></div>
+   <button type="button" id="projects-look" title="${L('外观','Appearance')}" aria-label="${L('外观','Appearance')}">${icon('paint')}</button>
    <button type="button" class="projects-language" data-choose-language aria-label="${L('界面语言','Language')}">${L('EN','中文')}</button>
    <button type="button" id="project-return" title="${L('返回编辑器 (Esc)','Back to editor (Esc)')}">${icon('close')}<span>${L('返回编辑器','Back to editor')}</span></button>
   </header>
@@ -145,6 +146,7 @@ home.addEventListener('click',e=>{
  if(!el)return;
  if(opening){e.stopPropagation();return}
  if(el.id==='project-return')return run(back);
+ if(el.id==='projects-look')return A.openAppearance();
  if(el.id==='project-new')return run(()=>A.layoutActions['new-document']('ratio'));
  if(el.dataset.projectScene)return run(()=>A.viewActions['scene-view'](el.dataset.projectScene,null,{
   pane:'stage',fresh:true,seed:el.dataset.projectScene==='orchard',platformRatio:'16:9'

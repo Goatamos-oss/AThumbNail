@@ -14,7 +14,8 @@ $null = New-Item -ItemType Directory -Path $folder
 try {
     $checks = Join-Path $folder 'WindowsChecks.exe'
     $inputs = @('windows/DesktopIntegration.cs','windows/ProjectInbox.cs','windows/ReleaseFile.cs','tests/WindowsChecks.cs') | ForEach-Object { Join-Path $root $_ }
-    & $compiler '/nologo' '/target:exe' '/platform:x64' '/codepage:65001' "/out:$checks" @inputs
+    $icons = Get-ChildItem -LiteralPath (Join-Path $root 'windows/icons') -Filter '*.ico' -File | ForEach-Object { "/resource:$($_.FullName),AThumbNail.Icon.$($_.Name)" }
+    & $compiler '/nologo' '/target:exe' '/platform:x64' '/codepage:65001' "/out:$checks" @icons @inputs
     if ($LASTEXITCODE) { throw 'Could not compile Windows integration checks' }
     $next = Join-Path $folder 'Next.cs'
     @'

@@ -27,6 +27,15 @@ module.exports=function bundle(write,info){
  html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name)=>{
   if(name==='desktop.js'||name==='library-native.js')return '';
   let js=take(name);
+  if(name==='app-icons.js'){
+   const icons={};
+   for(const file of fs.readdirSync(path.join(dir,'assets')).sort()){
+    const match=/^icon-([a-z]+)\.png$/.exec(file);
+    if(match)icons[match[1]]='data:image/png;base64,'+fs.readFileSync(path.join(dir,'assets',file)).toString('base64');
+   }
+   if(Object.keys(icons).length!==12||!js.includes('const bundled=null;'))throw Error('Incomplete app icon pack');
+   js=js.replace('const bundled=null;','const bundled='+JSON.stringify(icons)+';');
+  }
   // The community page uses this same local image processor without the
   // full editor, renderers, reference library or desktop bridge.
   if(name==='artwork.js')return '<script defer src="'+tagged(name,js)+'"></script>';

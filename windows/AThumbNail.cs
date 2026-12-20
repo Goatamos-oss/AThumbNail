@@ -256,6 +256,7 @@ internal sealed class Window : Form {
     readonly ProjectPipe channel = new ProjectPipe();
     readonly Queue<string> waiting = new Queue<string>();
     bool editorReady;
+    string currentIcon = "default";
     static CoreWebView2Environment environment;
     static string lastFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
     bool closing, allowClose, restarting, installing;
@@ -278,7 +279,7 @@ internal sealed class Window : Form {
         Controls.Add(view);
         Shown += Start;
         FormClosing += CloseEditor;
-        FormClosed += delegate { if (update != null) update.Cancel(); channel.Dispose(); projects.Dispose(); };
+        FormClosed += delegate { if (update != null) update.Cancel(); channel.Dispose(); projects.Dispose(); if (Icon != null) Icon.Dispose(); };
     }
     bool ActivateProject(string path) {
         if (closing || IsDisposed || Disposing) return false;
@@ -432,6 +433,25 @@ internal sealed class Window : Form {
         view.CoreWebView2.PostWebMessageAsString("desktop:state:" + (desktop == null ? "portable" : desktop.State));
     }
     private bool english;
+    void SelectIcon(string key) {
+        try {
+            if (currentIcon != key) {
+                Icon next;
+                if (key == "default") next = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                else {
+                    byte[] data = DesktopIntegration.IconResource(key);
+                    if (data == null) return;
+                    using (var input = new MemoryStream(data))
+                    using (var image = new Icon(input)) next = (Icon)image.Clone();
+                }
+                Icon old = Icon; Icon = next; currentIcon = key;
+                if (old != null) old.Dispose();
+            }
+            if (desktop != null && !installing) desktop.UpdateIcon(key);
+        } catch (Exception) {
+            if (editorReady && !IsDisposed) view.CoreWebView2.PostWebMessageAsString("desktop:icon-failed");
+        }
+    }
     private string Local(string zh, string en) { return english ? en : zh; }
     private string DialogTitle { get { return Local(Program.Title, "AThumbNail (Beta)"); } }
     void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs args) {
@@ -452,6 +472,8 @@ internal sealed class Window : Form {
             editorReady = true;
             PostDesktopState();
             Deliver();
+        } else if (editorReady && message.StartsWith("desktop:icon:", StringComparison.Ordinal)) {
+            SelectIcon(message.Substring("desktop:icon:".Length));
         } else if (Regex.IsMatch(message, "^project:done:[a-f0-9]{32}$")) {
             projects.Finish(message.Substring("project:done:".Length));
         } else if (desktop != null && !installing) {
@@ -460,6 +482,7 @@ internal sealed class Window : Form {
                 Close();
             } else if (message == "desktop:repair") {
                 desktop.Configure(true);
+                SelectIcon(currentIcon);
                 PostDesktopState();
             } else if (message == "desktop:remove") {
                 if (MessageBox.Show(this, Local("移除 AThumbNail 创建的桌面快捷方式和 .athumb 打开方式？工程、草稿和本机程序副本会保留。",

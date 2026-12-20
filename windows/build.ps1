@@ -78,6 +78,9 @@ try {
 } finally { $zip.Dispose() }
 try {
     $defines = @()
+    $icons = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'icons') -File -Filter '*.ico')
+    if ($icons.Count -ne 12) { throw "Incomplete app icon set" }
+    foreach ($item in $icons) { $defines += "/resource:$($item.FullName),AThumbNail.Icon.$($item.Name)" }
     if ($Preview) { $defines += '/define:PREVIEW_BUILD' }
     & $compiler @defines '/nologo' '/target:winexe' '/optimize+' '/platform:x64' '/codepage:65001' "/out:$OutputPath" "/win32manifest:$PSScriptRoot\AThumbNail.manifest" "/win32icon:$PSScriptRoot\AThumbNail.ico" "/reference:$wvc" "/reference:$wvf" '/reference:System.IO.Compression.dll' "/resource:$wvc,Microsoft.Web.WebView2.Core.dll" "/resource:$wvf,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$license,WebView2-LICENSE.txt" "/resource:$pack,editor.zip" "$PSScriptRoot\AThumbNail.cs" "$PSScriptRoot\DesktopIntegration.cs" "$PSScriptRoot\ProjectInbox.cs" "$PSScriptRoot\ProjectLibrary.cs" "$PSScriptRoot\ReleaseFile.cs"
     if ($LASTEXITCODE -ne 0) { throw "Windows build exited with code $LASTEXITCODE" }

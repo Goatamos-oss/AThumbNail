@@ -29,6 +29,7 @@ function shortcuts(d){
   const terms=C.searchTerms(name,[...aliases,...translated]);
   list.push({name,group,hint,glyph,terms,exec:typeof action==='function'?action:()=>A.run(action,arg)});
  };
+ add('功能','软件图标','paint','外观 → 软件图标','图标 桌面 快捷方式 任务栏 应用程序图标 更换图标 app icon shortcut',()=>A.openAppearance({icons:true}));
  add('功能','外观','paint','选择界面风格和配色','主题 自定义 换色 主题色 界面皮肤 调色 外观设置 浅色 深色 ore classic UI skin color themes palette','appearance');
  const pane=key=>()=>d?A.run('finder-pane',key):A.openSpace(key);
  const shelf=key=>()=>{

@@ -197,7 +197,7 @@ A.mountSpace=(d,title,content,footer)=>{
  document.body.classList.remove('focus');
  A.space=d;
  space.hidden=false;
- space.innerHTML=`<header class="space-top"><span class="holiday-lights" aria-hidden="true"></span><button type="button" class="brand" data-action="project-home" title="项目库 · 保存并返回" aria-label="项目库"><img src="icon.svg" alt=""><b>A<span>Thumb</span>Nail</b></button>
+ space.innerHTML=`<header class="space-top"><span class="holiday-lights" aria-hidden="true"></span><button type="button" class="brand" data-action="project-home" title="项目库 · 保存并返回" aria-label="项目库"><img src="${A.appIcon.path()}" alt=""><b>A<span>Thumb</span>Nail</b></button>
   <nav class="tabs" aria-label="工作区">
    ${btn('use-view','2D 画布','image','','','应用当前机位并回到 2D 画布')}
    <button aria-current="page" type="button">${icon('box')}3D 布景</button>

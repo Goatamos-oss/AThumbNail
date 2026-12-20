@@ -183,7 +183,7 @@ async function binary(info,signal,onBytes){
 }
 const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
 const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+btn('close','关闭');
-const head=()=>'<div class="update-lead"><img alt="" src="icon.svg"><div><b>AThumbNail</b><p>当前版本 v'+C.version+'　·　Windows x64　·　免费测试版</p></div></div>';
+const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+'　·　Windows x64　·　免费测试版</p></div></div>';
 let active=null,available=null,installed=null;
 function start(){
  active?.abort();const ctrl=new AbortController();active=ctrl;
