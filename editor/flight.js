@@ -193,6 +193,31 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  listen(document,'visibilitychange',release);
  listen(document,'focusin',e=>{if(e.target!==view)release()});
  listen(view,'contextmenu',e=>e.preventDefault());
+ // A two-finger look/zoom must not push a selected subject along the
+ // ground. Explicit paint, placement and posing tools keep their gestures.
+ C.touchPair(view,()=>!d.loading&&!d.picking&&!keys.open&&
+  (d.pane!=='stage'||d.staging?.mode()==='select'&&{key:d.staging.id(),ids:d.staging.ids()}),(_,saved)=>{
+  d.staging?.cancelTouch();release();focus();
+  if(saved?.ids&&(d.staging.id()!==saved.key||d.staging.ids().join()!==saved.ids.join()))d.staging.choose(saved.key,saved.ids);
+  const {angle,elevation,f,distance}=d.opt;
+  return {angle,elevation,f,distance,power:d.tune?.power,azimuth:d.tune?.azimuth,altitude:d.tune?.altitude};
+ },(base,from,to,ratio)=>{
+  if(d.loading)return;
+  const k=keys.motion.sensitivity/100;
+  const dx=(to.x-from.x)*k*right,dy=(to.y-from.y)*k*(keys.motion.invert?-1:1);
+  if(lighting()){
+   d.tune.power=C.clamp(base.power*ratio,45,175);
+   d.tune.azimuth=wrap(base.azimuth+dx*.26);
+   d.tune.altitude=C.clamp(base.altitude-dy*.22,5,88);
+  }else{
+   const fixed=d.opt.fly||d.opt.eye;
+   d.opt.angle=wrap(base.angle+dx*(fixed ? .26 : -.32));
+   d.opt.elevation=C.clamp(base.elevation+dy*(fixed ? .24 : .2),fixed?-90:Math.min(-35,base.elevation),fixed?90:Math.max(81,base.elevation));
+   if(fixed)d.opt.f=C.clamp(base.f*ratio,360/Math.tan(60*rad),360/Math.tan(3.5*rad));
+   else d.opt.distance=C.clamp(base.distance/ratio,3,d.maxDistance);
+  }
+  motion();
+ },signal);
  listen(view,'pointerdown',e=>{
   if(d.loading||drag||!e.isPrimary||![0,2].includes(e.button))return;
   e.preventDefault();focus();

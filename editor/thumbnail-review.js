@@ -152,7 +152,7 @@ $('review-default').onclick=()=>{
  seq++;picture.removeAttribute('src');picture.hidden=$('review-default').hidden=true;
  avatar.firstElementChild.hidden=false;$('review-warn').hidden=true;
 };
-const phone=matchMedia('(max-width:850px)');
+const phone=A.desk.phone;
 phone.addEventListener('change',()=>{floating=false;sync()});
 document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.key!=='Escape'||!floating||document.querySelector('dialog[open]')||!settings.hidden)return;

@@ -28,7 +28,7 @@ document.querySelectorAll('i[data-icon]').forEach(el=>el.innerHTML=icon(el.datas
 const undo=[],redo=[];let pendingSave=0,version=0,raf=0,replacing=false,grid=false,mini=false,original=false,clean=false,zoom=1,offset=[0,0],drag=null,suppress=false,hover=null;
 const copy=structuredClone;
 const notice=(text)=>{$('hint').textContent=text};
-const isMobile=()=>innerWidth<=850;
+const isMobile=A.desk.mobile;
 page.dataset.fold='library';
 function title(){
  $('cover-lens').classList.toggle('lens-on',C.lensActive(A.s.lensFX));
@@ -1113,9 +1113,34 @@ surface.ondblclick=e=>{
   if(input){input.closest('details').open=true;input.focus();input.select()}
  }else if(!hit)goto('backgrounds');
 };
+function focusZoom(rect,from,to,k){
+ const z=C.clamp(k,.5,3);
+ const dx=from.x-rect.x-rect.width/2,dy=from.y-rect.y-rect.height/2;
+ offset=[to.x-from.x+dx-(dx-from.offset[0])*z/from.zoom,
+         to.y-from.y+dy-(dy-from.offset[1])*z/from.zoom];
+ setZoom(z);
+}
+C.touchPair(stage,()=>!A.space&&A.frame&&!mini&&!clean&&!original&&!A.maskTool&&
+ !A.aimPick&&!A.layerOrder.sampling()&&!A.directPose?.enabled2D()&&{
+  fold:page.dataset.fold,scroll:$('choices').scrollTop,
+  ui:Object.fromEntries(['selection','currentActor','step','category','query','page','tab','elementMode','right','joint','editPlane','directPick','picks'].map(k=>[k,A[k]]))
+ },(start,saved)=>{
+ if(saved)Object.assign(A,saved.ui);
+ stopDrag({type:'pointercancel'});
+ if(saved){
+  fold(saved.fold);A.refresh(true);$('choices').scrollTop=saved.scroll;
+ }
+ return {rect:stage.getBoundingClientRect(),from:{...start,zoom,offset}};
+},(base,start,now,ratio)=>{
+ if(A.space||!A.frame||mini||original||clean)return;
+ focusZoom(base.rect,base.from,now,base.from.zoom*ratio);
+});
 stage.addEventListener('wheel',e=>{
- if(!e.ctrlKey&&!e.shiftKey)return;
- e.preventDefault();setZoom(zoom-.25*Math.sign(e.deltaY));
+ if(!e.ctrlKey&&!e.shiftKey&&!e.metaKey)return;
+ e.preventDefault();
+ const point={x:e.clientX,y:e.clientY,offset,zoom};
+ const z=e.ctrlKey&&e.deltaMode===0&&Math.abs(e.deltaY)<40?zoom*Math.exp(-.012*e.deltaY):zoom-.25*Math.sign(e.deltaY);
+ focusZoom(stage.getBoundingClientRect(),point,point,z);
 },{passive:false});
 document.addEventListener('keydown',e=>{
  const cmd=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),editing=!!e.target.closest('input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea,[contenteditable]');

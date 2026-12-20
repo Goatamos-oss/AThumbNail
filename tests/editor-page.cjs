@@ -4,10 +4,10 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const origin='https://editor.athumbnail.invalid',root=path.resolve(__dirname,'..');
 const cache=require('../tools/vanilla-cache.cjs');
 const shot=(page,name)=>process.env.ATH_QA_DIR?page.screenshot({path:path.join(process.env.ATH_QA_DIR,name+'.png'),animations:'disabled'}):Promise.resolve();
-async function test(run,{firstLaunch=false}={}){
+async function test(run,{firstLaunch=false,context={}}={}){
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
-  const page=await browser.newPage({viewport:{width:1480,height:910},acceptDownloads:true});
+  const page=await browser.newPage({viewport:{width:1480,height:910},acceptDownloads:true,...context});
   if(!firstLaunch)await page.addInitScript(()=>{
    if(location.origin==='https://editor.athumbnail.invalid'&&!localStorage.getItem('athumbnail.editor.language'))localStorage.setItem('athumbnail.editor.language','zh-CN');
   });

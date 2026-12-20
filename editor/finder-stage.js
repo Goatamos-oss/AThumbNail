@@ -1144,6 +1144,7 @@ C.setupStaging=(d,restore,opts)=>{
  browse();showTrack();
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
+  cancelTouch:()=>finishGrab(null,true),
   busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   openBuild,buildWheel:builder.wheel,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,

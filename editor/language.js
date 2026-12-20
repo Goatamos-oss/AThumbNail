@@ -3,6 +3,8 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,root=document.documentElement;
+const apple=/Mac|iPhone|iPad|iPod/i.test(navigator.userAgentData?.platform||navigator.platform||'');
+const shortcut=s=>s.replace(/Ctrl[ +]Y\b/g,'⇧⌘Z').replace(/Ctrl[ +]([A-Z])\b/g,'⌘$1');
 const picker=document.getElementById('editor-language'),remember=document.getElementById('remember-editor-language');
 const key='athumbnail.editor.language',han=/[\u3400-\u9fff]/;
 const terms=new Map(Object.entries(C.englishLabels));
@@ -84,6 +86,17 @@ function convert(node,attr){
  const text=attr?node.getAttribute(attr):node.data;
  const prior=memo.get(node),last=prior?.[attr];
  if(!text)return;
+ const accelerator=apple&&(attr==='title'&&node.matches('button,[role=button]')||!attr&&node.parentElement?.tagName==='KBD');
+ if(accelerator){
+  const source=last?.value===text?last.source:text;
+  const next=shortcut(locale==='en'?english(source):source);
+  if(next!==text){
+   const map=prior||Object.create(null);
+   map[attr]={source,value:next};memo.set(node,map);
+   if(attr)node.setAttribute(attr,next);else node.data=next;
+  }
+  return;
+ }
  if(locale!=='en'){
   if(last&&text===last.value){
    if(attr)node.setAttribute(attr,last.source);
@@ -129,7 +142,7 @@ const observer=new MutationObserver(records=>{
  }finally{observe()}
 });
 function observe(){
- if(locale!=='en')return;
+ if(locale!=='en'&&!apple)return;
  const options={childList:true,characterData:true,subtree:true,attributeFilter:attrs};
  observer.observe(document.body,options);
  observer.observe(document.querySelector('title'),{characterData:true,childList:true,subtree:true});
@@ -141,7 +154,7 @@ function preferred(){
 function apply(v){
  observer.disconnect();locale=v;root.lang=v;
  C.app.desktop?.setLanguage?.(v);
- if(v==='en'||started){
+ if(v==='en'||started||apple){
   visit(document.body);visit(document.querySelector('title'));
  }
  for(const el of document.querySelectorAll('.language-switch b')){

@@ -262,7 +262,23 @@ html[data-desk=true]{
  html[data-desk=true] #space-editor .space-top #space-project{margin:0}
  html[data-desk=true] #space-editor .space-top .desk-doc{min-width:26px}
 }
-@media(max-width:567px),(min-width:568px) and (max-width:900px) and (max-height:555px){
+/* The portrait viewfinder should spend the width on the shot. Both docks
+   stay reachable underneath it, at their natural control sizes. */
+@media(min-width:761px) and (max-width:1100px) and (orientation:portrait){
+ html[data-desk=true] #space-editor:not(.wide-screen,.immersive){
+  & .space-body{grid-template-columns:minmax(0,45fr) minmax(0,55fr);grid-template-rows:minmax(0,min(59%,calc(56.25vw + 204px))) minmax(0,1fr)}
+  & .space-body>.finder{display:contents}
+  & .space-body .space-stage{grid-row:1;grid-column:1 / -1}
+  & .space-body .space-library{grid-row:2;grid-column:1}
+  & .space-body .space-inspector{grid-row:2;grid-column:2}
+  & .space-stage #weather{min-height:44px}
+  & .space-stage #space-track{min-height:44px;padding-block:5px}
+  & .space-stage .finder-foot:not(:has(#retry-blocks:not([hidden]))){display:none}
+  & .space-library>.cap{display:none}
+  & .space-inspector{--desk-pane:48px}
+ }
+}
+@media(max-width:567px),(min-width:568px) and (max-width:900px) and (max-height:555px),(any-pointer:coarse) and (min-width:851px) and (max-width:1024px) and (max-height:540px){
  html[data-desk=true] #space-editor:not(.wide-screen,.immersive){
   & .space-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,53%) auto minmax(0,1fr)}
   & .space-body>.finder{display:contents}
@@ -274,7 +290,7 @@ html[data-desk=true]{
   & .space-body:has([data-dock=assets][aria-pressed=true]) .space-inspector{display:none}
  }
 }
-@media(min-width:568px) and (max-width:900px) and (max-height:555px){
+@media(min-width:568px) and (max-width:900px) and (max-height:555px),(any-pointer:coarse) and (min-width:851px) and (max-width:1024px) and (max-height:540px){
  html[data-desk=true] #space-editor:not(.wide-screen,.immersive){
   & .space-body{grid-template-columns:minmax(0,1fr) clamp(224px,34vw,274px);grid-template-rows:auto minmax(0,1fr)}
   & #space-dock{grid-column:2;grid-row:1}

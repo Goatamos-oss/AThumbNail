@@ -4,7 +4,8 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,icon,btn,esc}=A;
 const active=()=>document.documentElement.dataset.desk==='true';
-const mobile=()=>matchMedia('(max-width:850px)').matches;
+const phone=matchMedia('(max-width:850px),(any-pointer:coarse) and (min-width:851px) and (max-width:1024px) and (max-height:540px)');
+const mobile=()=>phone.matches;
 const build=(tag,cls,html='')=>{
  const node=document.createElement(tag);node.className=cls;node.innerHTML=html;return node;
 };
@@ -308,7 +309,7 @@ function sync(){
   A.refresh(true);
  }
 }
-A.desk={active,mobile,sync,shelf,resources,templates,modeFooter,bindTemplates,filterCount,
+A.desk={active,mobile,phone,sync,shelf,resources,templates,modeFooter,bindTemplates,filterCount,
  build,iconBtn,bindMenu,closeMenu,position,arrangement,clearPreview,decorateInspector};
 sync();
 })();

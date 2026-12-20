@@ -1,0 +1,52 @@
+/* Let the page background reach each screen edge while keeping controls
+   clear of camera cutouts and the home indicator in both orientations. */
+html {
+ --safe-top:env(safe-area-inset-top,0px);
+ --safe-bottom:env(safe-area-inset-bottom,0px);
+ --safe-left:env(safe-area-inset-left,0px);
+ --safe-right:env(safe-area-inset-right,0px);
+}
+body{
+ box-sizing:border-box;
+ padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+@media(any-pointer:coarse){
+ html body dialog[open]:not([popover]){
+  max-width:calc(100dvw - var(--safe-left) - var(--safe-right));
+  max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+ }
+ html[data-desk=true]{
+  & #editor :is(#filter,#choices,#properties,#look-tools) input:is([type=text],[type=search],:not([type])),
+  & #space-editor #space-search,& #project-home input[type=search],& #tool-search input{
+   font-size:16px;
+  }
+  & :is(#space-editor,#editor) :is(#steps,#stage-tools,#space-categories,#finder-pane) button{touch-action:manipulation}
+  & #canvas-tools button,& #editor #preview .preview-tools :is(button,summary){touch-action:manipulation}
+  & :is(#property-body,.space-inspector,#choices,#space-shelf,#project-grid){overscroll-behavior:contain}
+ }
+}
+@media(any-pointer:coarse) and (min-height:680px){
+ html[data-desk=true]{
+  & #host #command>:is(.icon,.desk-button),& #space-editor .space-top :is(.icon,.desk-button){min-height:36px}
+  & #preview #canvas-tools button{min-width:35px}
+  & #space-editor .space-stage>.cap :is(button,#stage-tools button[data-stage-tool]){min-height:34px;min-width:32px}
+  & #editor #steps button,& #mobile button{min-height:40px}
+  & #space-editor .space-library #space-search{height:36px}
+ }
+}
+/* On tall 11–13in tablets use the complete width for preview and layers.
+   Preserve the two independent scroll areas below it. */
+@media(min-width:851px) and (max-width:1100px) and (orientation:portrait){
+ html[data-desk=true]{
+  & #editor:not(.no-left,.no-right){
+   grid-template-columns:minmax(0,45fr) minmax(0,55fr);
+   grid-template-rows:minmax(0,min(61%,calc(56.25vw + 175px))) minmax(0,1fr);
+   & .center{grid-area:1/1/2/-1}
+   & #library{grid-area:2/1}
+   & #inspector{grid-area:2/2}
+   & .desk-dragbar,& .desk-fold{display:none}
+   & aside{border-block-start:1px solid var(--desk-rule)}
+  }
+ }
+}

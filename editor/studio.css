@@ -76,7 +76,7 @@ body.embedded #host{display:none}
 #advance button:hover{background:#364775}
 .center{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
 #preview{flex:1;box-shadow:0 6px 18px #05050820}
-#stage{min-height:0;flex:1;display:flex;align-items:center;justify-content:center;background:#0c0d10;overflow:hidden;position:relative}
+#stage{min-height:0;flex:1;display:flex;align-items:center;justify-content:center;background:#0c0d10;overflow:hidden;position:relative;touch-action:none}
 #stage.drop-target::after{content:"松开以导入图片或存档";position:absolute;inset:8px;z-index:4;pointer-events:none;display:grid;place-items:center;border-radius:8px;border:2px dashed #a9caff;background:#0a152ccc;color:white;font-size:16px;font-weight:600}
 #surface{position:relative;flex:none;width:100%;aspect-ratio:16/9;overflow:hidden;box-shadow:0 1px 21px #07070838;touch-action:none;user-select:none}
 #photo,#original,#guide,#outline,#duration{position:absolute;pointer-events:none}
@@ -324,7 +324,7 @@ input[type=range]::-webkit-slider-thumb:hover{background:#90aaff}
 @media(max-width:1170px){.localflag{display:none}#editor{gap:7px;--right:274px;--left:236px}#host{gap:10px}.brand{width:124px}.brand img{width:122px}.tabs button{padding:5px 9px}.short-tip{display:none}.cap{padding:0 9px;gap:6px}.pick .copy b{font-size:12px}.pick{gap:7px}#properties{padding:0 10px 15px}.block{padding:9px}}
 @media(max-width:995px){#host .inline-link{display:none}#editor{--left:222px;--right:255px}.cap .pixel-size{display:none}.pick .copy small{font-size:10px}#steps{padding:9px 8px 5px}#choices{padding:4px 7px}#filter{padding:2px 8px}#saved{display:none}#stage{min-height:160px}#compare svg,#mini svg{display:none}}
 @media(max-height:720px){#host{height:47px}#command{height:48px}.cap{height:40px}.preview-tools{height:40px}#layers{padding:6px 11px 8px;gap:5px}.center{gap:7px}#advance{padding:6px 10px}#steps{padding-top:8px}.status{margin-top:0}}
-@media(max-width:850px){#host{display:none}#command{height:50px;gap:2px;padding:0 6px}#command button.primary{min-width:0}#command .flat span,#command>i,#command>.flat:first-child{display:none}#command>#title{font-size:15px;text-align:left;max-width:32vw}
+@media(max-width:850px),(any-pointer:coarse) and (min-width:851px) and (max-width:1024px) and (max-height:540px){#host{display:none}#command{height:50px;gap:2px;padding:0 6px}#command button.primary{min-width:0}#command .flat span,#command>i,#command>.flat:first-child{display:none}#command>#title{font-size:15px;text-align:left;max-width:32vw}
 #mobile{display:flex!important;gap:6px;padding:5px 8px;order:1}#mobile button{flex:1}
 #editor,#editor.no-left,#editor.no-right,#editor.no-left.no-right{padding:0 6px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(195px,44%) minmax(0,1fr);gap:6px}
 #preview .cap{height:34px}#preview .preview-tools{height:34px}#stage{min-height:0}
