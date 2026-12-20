@@ -195,6 +195,8 @@ async function run(){
   const sceneState=await view();
   await start.click('#space-more');
   await start.click('#space-menu [data-choose-language]');
+  assert.equal(await start.locator('#editor-language > .language-options').count(),1,'Keep both locale buttons outside the wordmark');
+  assert.equal(await start.locator('#editor-language .language-brand button').count(),0);
   await start.click('#editor-language [data-locale=zh-CN]');
   assert.match(await start.innerText('.space-top'),/3D 布景/);
   assert.equal(await view(),sceneState);
