@@ -30,6 +30,8 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  }
  await shot(p,'first-launch');
  await select('en');await ready();
+ assert.equal(await p.evaluate(()=>C.i18n.text('5 项 · 左后右前')),'5 layers · Back to front');
+ assert.equal(await p.evaluate(()=>C.i18n.text('1 项 · 左后右前')),'1 layer · Back to front');
  assert.equal(await p.evaluate(()=>A.s.ref),'F056');
  assert.deepEqual(await prefs(),['zh-CN','en']);
  assert.match(await p.innerText('#host'),/3D scene/);

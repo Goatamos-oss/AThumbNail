@@ -7,7 +7,7 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.18':{
-  date:'2026-12-20',title:['Blockbench 模型、侧逆光与图层编组','Blockbench models, accent lighting and layer groups'],
+  date:'2026-12-21',title:['Blockbench 模型、侧逆光与图层编组','Blockbench models, accent lighting and layer groups'],
   items:[
    ['拖入 .bbmodel 和贴图，选取动画里的一帧。用显示器示例换上自己的截图，单独点亮屏幕。','Drop in a .bbmodel and textures, then choose a frame. Try the monitor example with your own screenshot and light the screen.','helm','Blockbench 模型','Blockbench models'],
    ['打开「光影 → 侧逆光」，用一盏可调颜色和角度的灯照亮人物边缘。关灯就能看到原来的衣服颜色。','Adjust the accent light’s color, direction and intensity. Turn it off to reveal the original clothing colors.','sun','彩色侧逆光','Colored accent lighting'],
