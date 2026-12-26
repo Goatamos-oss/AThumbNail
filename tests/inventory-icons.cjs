@@ -18,7 +18,13 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
    const d=C.labelLayer('gui-craft');
    d.gui.slots=d.gui.slots.map(()=>C.gameUI.stack());
    d.gui.slots[0]=C.gameUI.stack('block/oak_slab');
-   await C.gameUI.prepare([d]);
+   // The picker may wait briefly for optional geometry but never queues
+   // held meshes. Those would block this path until the range times out.
+   const prepare=C.blockItems.prepare;
+   let warmed=false;
+   C.blockItems.prepare=(...args)=>{warmed=true;return prepare(...args)};
+   try{await C.gameUI.prepare([d])}finally{C.blockItems.prepare=prepare}
+   if(warmed)return false;
    A.addLabel(d);
    const icon=C.inventoryIcons.icon('block/tnt');
    return icon?.height===64&&!C.vanilla.models(C.pack.version);

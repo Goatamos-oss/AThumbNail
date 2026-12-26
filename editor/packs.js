@@ -355,7 +355,7 @@ C.packPath=k=>aliases[k]||k;
 C.loadTexture=k=>active.load(C.packPath(k));
 C.tex=k=>active?.cache.get(C.packPath(k));
 C.texSrc=k=>active?.src(C.packPath(k));
-C.prepareItems=async keys=>{
+C.prepareItems=async (keys,{held=true}={})=>{
  const list=[...new Set(keys)].filter(Boolean);
  const assets=list.map(async k=>{
   if(C.isLocalModel?.(k)){
@@ -373,7 +373,8 @@ C.prepareItems=async keys=>{
   if(k==='item/spyglass')await C.loadTexture('item/spyglass_model');
   if(k.startsWith('item/')&&k.endsWith('lantern'))await C.loadTexture(k.replace('item/','block/'));
  });
- await Promise.all([...assets,C.blockItems?.prepare(list)]);
+ if(held&&C.blockItems)assets.push(C.blockItems.prepare(list));
+ await Promise.all(assets);
 };
 let initialPlayers=null,generation=0;
 C.selectPack=async(version=L.defaultVersion,custom=null)=>{

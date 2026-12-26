@@ -145,7 +145,9 @@ async function prepare(keys){
   }
   for(const part of model.parts)for(const f of part.sides)if(f)resources.add(C.blockTileKey(f.name));
  }
- await C.prepareItems([...resources]);
+ // Inventory slots have their own projection. Warming the same blocks as
+ // held equipment here would wait for the full optional model request.
+ await C.prepareItems([...resources],{held:false});
 }
 function blocks(){
  const rules=C.vanilla.models(C.pack.version);if(!rules)return [];
