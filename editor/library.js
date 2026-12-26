@@ -76,7 +76,7 @@ const tokens=new WeakMap();
 function terms(d){
  if(tokens.has(d))return tokens.get(d);
  const sub=d.type==='mob'&&C.mobGroup[d.id]==='boss'?'首领 boss':facet(d);
- const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,typeof d.keywords==='string'&&d.keywords,aliases[d.group],aliases[sub],keywords[d.id],d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
+ const extra=[d.id,d.id.split('/').at(-1),d.group,sub,d.text,d.ref,C.elementSources[d.ref]?.[0],d.icon,d.type,typeof d.keywords==='string'&&d.keywords,aliases[d.group],aliases[sub],keywords[d.id],C.blockAliases?.(d.id),d.type==='particle'?C.particleInfo[C.particleKey(d)].search:'',
   d.type==='name'?'像素字体':d.type==='arrow'?'箭头':'',
   d.icon==='hardcore'?'极限模式 hardcore jixian':null,d.id.includes('diamond')?'钻石 钻 zuanshi':null,
   d.id.includes('netherite')?'下界合金 xiajiehejin':null,d.name.includes('玩家')?'玩家 wanjia':null];

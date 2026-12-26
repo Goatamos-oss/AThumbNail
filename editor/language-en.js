@@ -5290,7 +5290,7 @@ C.englishLabels={
  "白线分开草地和末地，两边的装备、场次和标题独立编辑。":"A white line separates grass from the End. Edit each side's gear, round and title separately.",
  "黑色背景上铺满红心，黑衣主角居中，大字压住下沿。":"A dark hero stands against a wall of hearts. A large title anchors the bottom.",
  "左侧黑衣角色举着方块，倾斜的背包格子占据右边。":"A player in black holds up a block on the left. Tilted inventory slots fill the right.",
- "洞穴中手持道具，斜放的生命值只剩一格，右侧有威胁。":"An item in hand, one heart left on a tilted health bar and danger on the right.",
+ "主角举起钻石镐，头顶只剩一颗心，右侧的苦力怕朝镜头闪白。":"One heart left, diamond pickaxe raised. On the right, a creeper flashes as it faces the camera.",
  "金心网格与深色地面，人物斜持带有光晕的道具。":"A grid of gold hearts and a dark floor frame a glowing item held at an angle.",
  "放大的道具栏和问号爱心略微倾斜，红色箭头指向其中一格。":"Oversized slots and a mystery heart are tilted toward the red arrow.",
  "低机位正面，右手剑压在左下，三排红心铺满蓝天。":"A low frontal view with the sword at lower left and three rows of hearts against the sky.",

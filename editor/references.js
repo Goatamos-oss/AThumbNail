@@ -50,7 +50,7 @@ const records=[
  ["T094","两局对比","Flowtives","TqB7WHtbNGA","I Played 100 Games Of Hoplite, Here's What Happened (Part 2)","挑战对比","白线分开草地和末地，两边的装备、场次和标题独立编辑。"],
  ["T074","不朽之心","Flowtives","0CaP8i6MWLQ","I Fought Minecraft's Immortal Demon","挑战对比","黑色背景上铺满红心，黑衣主角居中，大字压住下沿。"],
  ["S034","满仓财富","Spoke","KyLqZkfv3BU","I Bankrupted Minecraft's Richest Civilization","挑战对比","左侧黑衣角色举着方块，倾斜的背包格子占据右边。"],
- ["P048","仅剩一颗心","Parrot","S7jXoxla3Yw","I Survived Minecraft on 1 Heart","挑战对比","洞穴中手持道具，斜放的生命值只剩一格，右侧有威胁。"],
+ ["P048","仅剩一颗心","Parrot","S7jXoxla3Yw","I Survived Minecraft on 1 Heart","挑战对比","主角举起钻石镐，头顶只剩一颗心，右侧的苦力怕朝镜头闪白。"],
  ["J010","金心三叉戟","Jaden-MAN","RntfFsMVVgo","I Collected a God Trident","挑战对比","金心网格与深色地面，人物斜持带有光晕的道具。"],
  ["J028","幸运生命值","Jaden-MAN","l1ENOirZuVg","Minecraft, But There Are Custom LUCKY Hearts","挑战对比","放大的道具栏和问号爱心略微倾斜，红色箭头指向其中一格。"],
  ["MP032","满血挑战","ManePear","gpfUdiTcWw4","How I Got 20 Hearts..","挑战对比","低机位正面，右手剑压在左下，三排红心铺满蓝天。"],

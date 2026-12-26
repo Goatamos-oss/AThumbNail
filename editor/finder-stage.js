@@ -667,6 +667,11 @@ C.setupStaging=(d,restore,opts)=>{
  };
  const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
  const builder=C.setupBlockBuilder(d,{view,on,coords,markers,shelf,track,status,isShown,active:()=>mode==='build'&&d.pane==='stage',leave:()=>setTool('select')});
+ const fixedBlocks=new Set(C.spatialChoices());
+ function chooseBlock(k){
+  if(!builder.active())openBuild();
+  if(builder.active())builder.choose(k);
+ }
  function closeBuild(){
   if(mode!=='build')return;
   mode='select';builder.exit();last='';browse();
@@ -711,12 +716,12 @@ C.setupStaging=(d,restore,opts)=>{
   const resources=(key,ids)=>{
    const filter=q?'':facet[key];
    const rows=ids.map(C.searchResource).filter(d=>!filter||C.assetFacet(d)===filter);
-   return C.findElements(rows,q).map(d=>[d.id,d.name,key==='block'?(building?'build-block':'platform-block'):'item',key==='block'?d.id.slice(6):null]);
+   return C.findElements(rows,q).map(d=>[d.id,d.name,key==='block'?(building||!fixedBlocks.has(d.id)?'build-block':'platform-block'):'item',key==='block'?d.id.slice(6):null]);
   };
   if(q&&!building||category==='player')data.player=C.findNamed(C.skinStyles,q).map(s=>[s.id,s.name,'pick-skin']);
   if(q&&!building||category==='mob')data.mob=C.mobFilter(q?'':mobGroup,q).filter(C.mobAvailable).map(k=>[k,C.mobs[k][0],'label']);
   if(q&&!building||category==='particle')data.particle=C.particleRows(q?'':particleGroup,q).map(el=>[el.id,el.name,'label']);
-  if(q||category==='block')data.block=resources('block',building?builder.materials:C.spatialChoices());
+  if(q||category==='block')data.block=resources('block',building||q?builder.materials:C.spatialChoices());
   if(q&&!building||category==='item'){
    data.item=resources('item',C.paletteItems.filter(k=>k.startsWith('item/')));
    if(itemGroup==='panels'||q){
@@ -731,7 +736,7 @@ C.setupStaging=(d,restore,opts)=>{
    const n=limits[key]||({particle:160,mob:120}[key]||72);
    const quick=key==='player'?'<button type="button" class="flat" data-edit-player>换当前皮肤</button>':'';
    return A.section((key==='player'?'添加玩家':groups[key][0])+' · '+rows.length,quick)+`<div class="shelf-grid">${rows.slice(0,n).map(([val,name,type,pic])=>
-    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="${building?'用来搭建':'放入场景'} · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
+    `<button class="tile" data-kind="${key}" data-add="${esc(val)}" title="${type==='build-block'?'用来搭建':'放入场景'} · ${esc(name)}">${A.thumb(type,pic||val,116,116)}<span class="cut">${esc(name)}</span></button>`).join('')}</div>`+
     (rows.length>n?`<button class="wide shelf-next" type="button" data-shelf-more="${key}">显示更多${groups[key][0]} · 还有 ${rows.length-n} 项</button>`:'');
   };
   const sections=Object.entries(data).filter(([,a])=>a.length);
@@ -803,7 +808,7 @@ C.setupStaging=(d,restore,opts)=>{
   }
   const tile=e.target.closest('[data-add]');if(!tile||!canEdit())return;
   const {kind,add:key}=tile.dataset,run=++selectionRun;
-  if(kind==='block'&&mode==='build'){if(!builder.active())openBuild();builder.choose(key.slice(6));return}
+  if(kind==='block'&&(mode==='build'||!fixedBlocks.has(key))){chooseBlock(key.slice(6));return}
   if(kind==='player'){add(key);return}
   if(C.byLabel[key]?.type==='game-ui'){
    const layer=C.labelLayer(key,{floatPanel:C.floatPlanes.make('flat')});
@@ -1150,7 +1155,7 @@ C.setupStaging=(d,restore,opts)=>{
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
   cancelTouch:()=>finishGrab(null,true),
   busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
-  openBuild,buildWheel:builder.wheel,
+  openBuild,chooseBlock,buildWheel:builder.wheel,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
   followHand(){

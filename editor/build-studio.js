@@ -3,6 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc}=A,F=C.buildField,B=C.buildBrush;
+const S=C.blockStates,P=C.buildStatePanel;
 const actions={add:'搭建',replace:'替换',erase:'破坏',restore:'还原'};
 const shapes={brush:'画笔',line:'直线',rect:'铺面',frame:'围框'};
 const anchors={surface:'贴面',air:'悬空',level:'定高'};
@@ -33,6 +34,8 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  }catch{}
  const tool={block:recent[slot]||library[0],action:'add',shape:'brush',anchor:'surface',
   plane:'auto',cut:'full',distance:5,level:f.low,thickness:1};
+ const chosen=new Map();let sampled=null;
+ tool.state=tool.block;
  let pointer=null,draw=null,hit=null,pending=[],closed=false,texture=null,loaded='',
   hot=false,frame=0,alt=false;
  const focus=()=>view.focus({preventScroll:true});
@@ -47,19 +50,48 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  }
  function material(){
   mark();
-  const items=recent.map((k,i)=>`<button data-quick="${i}" aria-pressed="${i===slot}" title="${i+1} · ${esc(name(k))}" aria-label="${i+1} ${esc(name(k))}"><small>${i+1}</small>${A.thumb('build-block',k,80,80)}</button>`).join('');
+  const items=recent.map((k,i)=>`<button data-quick="${i}" aria-pressed="${i===slot}" title="${i+1} · ${esc(name(k))}" aria-label="${i+1} ${esc(name(k))}"><small>${i+1}</small>${A.thumb('build-block',chosen.get(k)||k,80,80)}</button>`).join('');
   belt.innerHTML=items;A.previews(belt);
   if(loaded===tool.block)return;
   const k=loaded=tool.block;texture=null;
   C.buildTiles(k).then(tiles=>{if(!closed&&loaded===k){texture=tiles;request()}}).catch(()=>{loaded=''});
  }
- function choose(k){
+ function choose(k,raw,at){
   if(!list.has(k)||busy())return;
   if(!recent.includes(k))recent=[k,...recent.slice(0,8)];
-  slot=recent.indexOf(k);tool.block=k;
+  sampled=at?{at:at.slice(),raw}:null;
+  if(raw)chosen.set(k,S.parse(raw)?raw:k);
+  if(!F.canCut(k)||raw)tool.cut=B.cut(raw);
+  slot=recent.indexOf(k);tool.block=k;tool.state=chosen.get(k)||k;
   if(['erase','restore'].includes(tool.action))tool.action='add';
   try{localStorage.setItem(beltKey,JSON.stringify({items:recent,slot}))}catch{}
   material();update();
+ }
+ function changeState(el){
+  if(busy())return;
+  const host=$('lens'),scroll=host.scrollTop,open=!!host.querySelector('.build-state details[open]');
+  tool.state=P.change(tool.state,el);chosen.set(tool.block,tool.state);
+  receipt='';material();show();request();
+  const fold=host.querySelector('.build-state details');
+  if(fold)fold.open=open;
+  const target=el.dataset.state?host.querySelector('[data-state="'+el.dataset.state+'"]'):null;
+  target?.focus({preventScroll:true});host.scrollTop=scroll;
+ }
+ function revise(){
+  if(!sampled||busy())return;
+  const {at,raw}=sampled;
+  if(f.lookup(at)!==raw){
+   status(C.i18n.english?'This block changed. Sample again.':'这个位置已变化，请重新取样');
+   sampled=null;show();return;
+  }
+  const cfg={...tool,action:'replace',shape:'brush',thickness:1};
+  const {batch,reason}=B.candidates(f,B.gesture({at,axis:1,sign:1},cfg),cfg,props());
+  if(!batch.length){status(reason);return}
+  try{
+   d.history.flush();d.blocks.commit(batch);d.history.flush();
+   sampled={at,raw:f.lookup(at)};pointer=null;
+   status(C.i18n.english?'Block updated · Ctrl+Z to undo':'已更新方块 · Ctrl+Z 撤销');show();request();focus();
+  }catch(err){status(err.message)}
  }
  function markMode(){
   $('build-enter').setAttribute('aria-pressed',String(active()&&tool.action!=='erase'));
@@ -71,13 +103,15 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   const brushTip={add:'单击放一格，按住左键拖动绘制。',replace:'单击替换一格，按住左键拖动替换。',erase:'左键破坏一格，拖动可连续挖。用「还原」补回原地形。',restore:'点击挖掉或修改过的位置，恢复存档里的方块。'}[tool.action];
   const anchor=add?`<div class="build-group"><b>落点</b>${buttons('anchor',anchors,tool.anchor)}
    ${tool.anchor==='air'?range('距离','distance',1,64,tool.distance):tool.anchor==='level'?range('高度 Y','level',f.low,f.high,tool.level):''}</div>`:'';
-  const shape=add?`<div class="build-group"><b>方块</b>${buttons('cut',{full:'整块',lower:'下半砖',upper:'上半砖'},tool.cut)}
+  const cuts=F.canCut(tool.block)?buttons('cut',{full:'整块',lower:'下半砖',upper:'上半砖'},tool.cut):'';
+  const shape=add?`<div class="build-group"><b>方块</b>${cuts}
     ${range('厚度','thickness',1,32,tool.thickness)}
     ${tool.anchor==='level'?'':`<label class="build-plane">绘制平面<select id="build-plane">${A.option({auto:'自动 · 顺着落点',1:'水平 · XZ',0:'竖直 · YZ',2:'竖直 · XY'},tool.plane)}</select></label>`}</div>`:'';
   host.innerHTML=`<section id="build-inspector">
-    <div class="build-title">${A.thumb('build-block',tool.block,84,84)}<div><b class="cut">${esc(name(tool.block))}</b>
+    <div class="build-title">${A.thumb('build-block',tool.state,84,84)}<div><b class="cut">${esc(name(tool.block))}</b>
     <small id="build-size">本工程修改 ${f.size} 格</small></div><button type="button" id="build-done" title="回到选择工具 (Esc)">完成</button></div>
     <div class="build-group">${buttons('action',actions,tool.action)}${buttons('shape',shapes,tool.shape)}</div>
+    ${(add&&tool.cut==='full'||tool.action==='replace')?P.render(tool.state,sampled?.at):''}
     ${anchor}${shape}
     <div class="build-tips"><span>${tool.shape==='brush'?brushTip:tool.shape==='line'?'拖动连成直线，Shift 锁定在轴上。':'从一个角拖到对角，Shift 画正方形。'}</span>
     <span>Delete 切换搭建 / 破坏</span>
@@ -88,6 +122,8 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   const ui=$('build-inspector');A.previews(ui);
   ui.onclick=e=>{
    if(busy())return;
+   if(e.target.closest('[data-state-reset]')){changeState(e.target);return}
+   if(e.target.closest('#build-revise')){revise();return}
    const b=e.target.closest('[data-brush]');
    if(b)set(b.dataset.brush,b.dataset.value);
    if(e.target.closest('#build-done'))leave();
@@ -98,6 +134,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   };
   ui.onchange=e=>{
    const el=e.target,k=el.dataset.count;
+   if(el.matches('[data-state],[data-auto-link]')){e.stopPropagation();changeState(el);return}
    if(k){
     if(el.value!=='')tool[k]=C.clamp(Math.round(Number(el.value)),+el.min,+el.max);
     sync(k);request();
@@ -220,9 +257,9 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  function pick(xy){
   const s=aim(xy,{...tool,action:'pick'})?.source;
   const raw=s?.object?d.draft.labels.find(a=>a.uid===s.object.id)?.resource?.slice(6):s?.material;
-  const k=raw?.split('@')[0];
+  const k=S.base(raw);
   if(!list.has(k)){status(s?'这种方块暂不支持取样，试试左侧材质。':'用鼠标中键点一个已有方块');return}
-  tool.cut=B.cut(raw);choose(k);status('已取样 · '+name(k));
+  choose(k,raw,s?.object?null:s.cell);status('已取样 · '+name(k));
  }
  function move(e){
   if(!active()||d.loading||!e.isPrimary)return;
@@ -292,7 +329,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
    if(action==='erase')tool.shape='brush';
    tool.action=action;receipt='';material();visibility();
   },
-  exit(){cancel();visibility()},
+  exit(){sampled=null;cancel();visibility()},
   close(){closed=true;cancel();cancelAnimationFrame(frame);pending=[];belt.remove();hud.remove()}
  };
 };

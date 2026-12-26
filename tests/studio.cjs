@@ -217,6 +217,7 @@ async function main(){
   console.log('Enderman, mob poses, Hardcore wall, legacy drafts and particle checks passed');
   assert.ok(await get(async()=>{
    const s=C.template('P048'),d=s.labels.find(v=>v.id==='cave-mob');
+   if(!(Math.cos(d.mobYaw*Math.PI/180)>0.90&&Math.abs(d.mobPitch)<=5&&!(d.headTurn||0)))return false;
    if(d.mobState!=='flash'||d.mobTint<30||d.mobTint>80||d.opacity!==100||C.labelLayer('cave-mob').mobState!=='idle')return false;
    const src=v=>{const c=C.labelImage({...d,mobTint:v},252);return c.getContext('2d').getImageData(0,0,c.width,c.height).data};
    const dim=src(0),pale=src(d.mobTint),white=src(100);let changed=0;
@@ -235,7 +236,7 @@ async function main(){
    if(legacy.labels[0].mobState!=='flash'||(await C.restore(old)).labels[0].mobState!=='idle')return false;
    d.mobTint=110;try{await C.restore(old);return false}catch{}
    return true;
-  }),'P048 flash must lighten only the opaque texels and leave a custom creeper alone');
+  }),'P048 must face the camera, flash must lighten only the opaque texels and leave a custom creeper alone');
   console.log('Creeper flash, alpha, state validation and legacy placement passed');
   // A synthetic colour swatch and two prisms exercise the pack reader.
   // Neither the test nor the app includes any server-pack assets.

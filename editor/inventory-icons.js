@@ -89,9 +89,10 @@ function modelIcon(key,model,tiles){
   const b=a.slice(),d=a.slice();
   b[f.ui]=box[f.ui+3]-.5;d[f.vi]=box[f.vi+3]-.5;
   const u=(f.uo+box[f.ui]*f.us)*tex.width,v=(f.vo+box[f.vi]*f.vs)*tex.height;
+  const du=(b[f.ui]-a[f.ui])*f.us*tex.width,dv=(d[f.vi]-a[f.vi])*f.vs*tex.height;
   if(turn){turn(a);turn(b);turn(d);turn(normal,true)}
   if(offset)for(let j=0;j<3;j++){a[j]+=offset[j];b[j]+=offset[j];d[j]+=offset[j]}
-  view.face(a,b,d,tex,[u,v,(b[f.ui]-a[f.ui])*f.us*tex.width,(d[f.vi]-a[f.vi])*f.vs*tex.height],normal,tile?null:C.blockTint(f.name));
+  view.face(a,b,d,tex,[u,v,du,dv],normal,f.tint||(tile?null:C.blockTint(f.name)));
  }
  return view.finish();
 }
@@ -171,5 +172,5 @@ function shareable(key){
  return typeof key==='string'&&!C.isLocalModel(key)&&(C.publicItem(key)||
   C.gameItems.includes(key)||(/^block\/[a-z0-9_]+$/.test(key)&&!!C.vanilla.models(C.pack.version)?.states.has(key.slice(6))));
 }
-C.inventoryIcons={icon,prepare,blocks,onModelsReady,shareable};
+C.inventoryIcons={icon,prepare,blocks,onModelsReady,shareable,modelIcon};
 })();

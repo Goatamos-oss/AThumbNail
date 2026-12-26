@@ -6,12 +6,13 @@
 const C=window.CoverStudio;
 const parts=['west','east','down','up','north','south'];
 const direction=f=>Math.max(0,['north','east','south','west'].indexOf(f))*90;
-C.blockTileKey=name=>name.startsWith('entity/')?name:'block/'+name;
+C.blockTileKey=name=>/^(?:entity|environment)\//.test(name)?name:'block/'+name;
 C.entityPieces=(rules,name,props,compile)=>{
  const bed=name.endsWith('_bed')&&!rules.models.has('red_bed_head');
  const sign=name.endsWith('_sign')&&!rules.models.has('oak_sign_rot_0');
- const chest=['chest','ender_chest','trapped_chest'].includes(name);
- if(!bed&&!sign&&!chest)return null;
+ const copper=/^(?:waxed_)?(?:(exposed|weathered|oxidized)_)?copper_chest$/.exec(name);
+ const chest=copper||['chest','ender_chest','trapped_chest'].includes(name);
+ if(!bed&&!sign&&!chest)return C.stillBlockPieces?.(name,props,compile)||null;
  let texture,variant={y:direction(props.facing)},size=64,rotation;
  const pieces=[];
  const add=(from,to,rects,rotate=rotation)=>{
@@ -65,7 +66,7 @@ C.entityPieces=(rules,name,props,compile)=>{
   // half reaches the shared edge and owns only its half of the latch.
   const side=name==='ender_chest'?'single':props.type;
   const left=side==='left',right=side==='right',wide=left||right;
-  const kind=name==='ender_chest'?'ender':name==='trapped_chest'?'trapped':'normal';
+  const kind=copper?'copper'+(copper[1]?'_'+copper[1]:''):name==='ender_chest'?'ender':name==='trapped_chest'?'trapped':'normal';
   texture='entity/chest/'+kind+(wide?'_'+side:'');
   const x0=right?0:1,x1=left?16:15,width=x1-x0;
   for(const [lo,hi,y] of [[0,10,33],[9,14,14]]){

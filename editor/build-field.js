@@ -3,7 +3,7 @@
    Identical cells along X share a run in projects and in the undo stack. */
 (()=>{
 'use strict';
-const C=window.CoverStudio;
+const C=window.CoverStudio,S=C.blockStates;
 const dimensions=['local','minecraft:overworld','minecraft:the_nether','minecraft:the_end'];
 const validDimension=id=>typeof id==='string'&&id.length<=80&&(id==='local'||/^[a-z0-9_.-]+:[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)*$/.test(id)&&!id.includes('..'));
 const dyes='white light_gray gray black brown red orange yellow lime green cyan light_blue blue purple magenta pink'.split(' ');
@@ -15,10 +15,10 @@ const blocks=new Set([...C.handBlocks,...C.platformBlocks,
 const max=1048576,stroke=65536,maxRows=131072;
 const key=at=>at.join(',');
 function goodMaterial(m){
- if(typeof m!=='string'||m.length>68)return false;
- if(m==='air')return true;
+ if(typeof m!=='string'||m.length>352)return false;
+ if(!m.includes('@'))return blocks.has(m)||C.blockIndex.has(m)||!!S.parse(m);
  const [name,cut,...other]=m.split('@');
- return blocks.has(name)&&!other.length&&(cut===undefined||cut==='lower'||cut==='upper');
+ return blocks.has(name)&&!other.length&&(cut==='lower'||cut==='upper');
 }
 function valid(plan){
  if(!Array.isArray(plan)||plan.length>maxRows)return false;
@@ -73,9 +73,33 @@ function overlay(dim,y,z,row,updates){
  return out;
 }
 const lower=(n,a,b)=>n>=a&&n<b;
-const material=m=>m==='air'?'air':'mc:'+m;
+// Bind a material to a particular pack and input snapshot. Connected shapes
+// are derived only where an edited row intersects the current camera volume.
+function painter(field){
+ const memo=new Map();
+ function resolve(m){
+  if(memo.has(m))return memo.get(m);
+  const row=S.parse(m);
+  let result;
+  if(S.empty(m))result='air';
+  else if(!row||blocks.has(m)&&m!=='water'&&!Object.keys(row.props).length)result='mc:'+m;
+  else if(!row.manual&&S.connectors(row.name)){
+   const variants=new Map(),{name}=row;
+   result=at=>{
+    const props=S.connect(row,at,field.lookup);
+    const id=S.connectors(name).map(k=>props[k]).join('.');
+    if(!variants.has(id))variants.set(id,S.material(name,props));
+    return variants.get(id);
+   };
+  }else result=S.material(row.name,row.props);
+  memo.set(m,result);return result;
+ }
+ return resolve;
+}
 function trim(name){
  if(!name)return 'air';
+ const state=S.fromPalette(name);
+ if(state)return state;
  const [base,shape]=name.split('~')[0].split('@');
  const k=base.startsWith('mc:')?base.slice(3):C.baseBlockName(base);
  return k+(shape==='lower'||shape==='upper'?'@'+shape:'');
@@ -95,7 +119,8 @@ function field(raw,plan){
  const sourceID=at=>within(at)?v.cells[index(at)]||0:0;
  const palette=[];
  for(const [k,i] of Object.entries(v.ids))palette[i]=k;
- const original=at=>trim(palette[sourceID(at)]);
+ const originalNames=palette.map(trim);
+ const original=at=>originalNames[sourceID(at)]||'air';
  let lines,other,size;
  function reset(rows){
   lines=new Map();other=[];size=0;
@@ -150,7 +175,7 @@ function field(raw,plan){
 async function bake(raw,plan){
  const base=baseData(raw);
  if(!plan?.length)return base;
- const f=field(base),v=base.world,w=v.width,d=v.depth,stride=w*d;
+ const f=field(base,plan),paint=painter(f),v=base.world,w=v.width,d=v.depth,stride=w*d;
  const dirty=new Uint8Array(stride),writes=[];
  const [ox,oy,oz]=base.origin;
  let height=v.height;
@@ -162,7 +187,14 @@ async function bake(raw,plan){
   height=Math.max(height,y-oy+1);
   const col=from-ox+w*(z-oz),i=col+stride*(y-oy);
   dirty.fill(1,col,col+to-from);
-  writes.push([i,material(m),to-from]);
+  const shade=paint(m);
+  if(typeof shade==='string'){writes.push([i,shade,to-from]);continue}
+  let last;
+  for(let j=from;j<to;j++){
+   const ink=shade([j,y,z]);
+   if(ink===last)writes[writes.length-1][2]++;
+   else{writes.push([i+j-from,ink,1]);last=ink}
+  }
  }
  if(!writes.length)return base;
  const cells=new Uint16Array(stride*height);cells.set(v.cells);
@@ -214,12 +246,14 @@ async function bake(raw,plan){
  return data;
 }
 C.buildField={max,maxRows,stroke,baseData,matches,field,bake,key,valid,goodMaterial,validDimension,
- materials:()=>[...blocks].filter(k=>C.handBlock('block/'+k)||C.texSrc('block/'+C.blockFaces('mc:'+k)[0]))};
+ canCut:k=>blocks.has(k)&&!['water','lava'].includes(k),
+ materials:()=>[...new Set([...blocks].filter(k=>S.available(k)).concat(S.ids()))]};
 // A stroke is synchronous for picking/history. Only the most recent snapshot
 // may enter a worker. Coalesce consecutive clicks and never bake on drag.
 C.attachBuildField=(d,initial,notify)=>{
  const f=field(d.data,initial);
  let revision=0,ready=0,task=null,timer,closed=false;
+ f.settled=()=>ready===revision?d.data.world:null;
  d.buildPlan=initial;d.buildRevision=0;
  async function settle(){
   clearTimeout(timer);

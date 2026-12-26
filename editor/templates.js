@@ -718,7 +718,7 @@ shot('P048',[
   angles:{ra:[-89,15,1],head:[3,17,-6],body:[-1,-1,-1],la:[-2,6,0]},
   main:{scale:128,view:[-62,-8,9],brightness:97,z:3,y:1.14,armWidth:151,twist:-19}})
 ],{
- labels:[mark('cave-mob',1162,564,237,{angle:-8,mobYaw:154,mobPitch:7,exposure:85,opacity:100,mobState:'flash',mobTint:53}),
+ labels:[mark('cave-mob',1162,564,237,{angle:-8,mobYaw:338,mobPitch:1,exposure:85,opacity:100,mobState:'flash',mobTint:53}),
   mark('almost',530,115,806,{fill:1,angle:3.8,brightBorder:true})],
  lighting:{ambient:83,key:74,angle:24,contrast:99,saturation:106,bloom:4,vignette:17,elevation:49,occlusion:8,self:12}
 });

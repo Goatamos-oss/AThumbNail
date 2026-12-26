@@ -91,11 +91,19 @@ function catalog(d,tools){
  }
  const lib=C.searchLibrary();
  const ids=new Set(lib.entries.map(e=>e.id));
- const extra=C.spatialChoices().filter(id=>!ids.has(id)).map(C.searchResource);
+ const buildIds=d?new Set(C.buildField.materials().map(n=>'block/'+n)):null;
+ const extra=[...(buildIds||C.spatialChoices())].filter(id=>!ids.has(id)).map(C.searchResource);
  for(const a of [...lib.entries,...extra]){
   const kind=assetType(a),three=world(a),resource=a.type==='resource',id=a.id;
   const key=kind==='particle'?C.particleKey(a):kind==='mob'?C.mobSpecies[id]:id;
   const detail=[C.assetFacet(a)||a.group,key].filter(Boolean).join(' · ');
+  if(buildIds?.has(id)&&(!C.handBlock(id)||d.staging.mode()==='build')){
+   const path=C.i18n.english?'3D · Blocks · Build':'3D 布景 · 方块 · 搭建';
+   add(kind,a.name,path+' · '+key,C.assetTerms(a),C.i18n.english?'Build':'用来搭建',()=>{
+    A.run('finder-pane','stage');d.staging.chooseBlock(id.slice(6));
+   },{id,asset:a,preview:['build-block',id.slice(6)]});
+   continue;
+  }
   const action=resource&&C.handBlock(id)&&!C.texSrc(id);
   add(kind,a.name,detail,C.assetTerms(a),d&&three?'放进场景':action?'添加立体方块':'加到画布',()=>place(a,d,!!action),{
    id,asset:a,flat:!three,preview:resource?['item',id]:[a.type==='light-element'?'fx':'label',id],

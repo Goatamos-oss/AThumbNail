@@ -6,6 +6,20 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.19':{
+  date:'2026-12-26',title:['原版方块与机关布景','Vanilla blocks and redstone scenes'],
+  items:[
+   ['在「3D 布景 → 方块」搜索名称、拼音首字母或英文 ID。桌面和网页都能放置当前版本的方块。','Search Blocks in 3D by name, pinyin initials or ID. Build with the selected version on desktop and web.','grass','原版方块库','Vanilla block library'],
+   ['拉杆能贴墙、装在地面或天花板上。伸出黏性活塞，摆好红石线，透过蜘蛛网还能看到后面的场景。','Mount levers on walls, floors or ceilings. Extend a sticky piston, lay redstone wire and see through cobweb strands.','diamond','机关与透明纹理','Mechanisms and cutouts'],
+   ['中键点选一个方块，修改朝向、开关或生长阶段，点「应用到取样位置」原地更新。','Middle-click a block, change its facing, power or growth stage, then update the sampled block in place.','helm','原地调状态','Edit in place'],
+   ['栅栏和墙会随相邻方块连接。关闭「自动连接」可自己设置每一侧。','Fences and walls connect to their neighbors. Turn off Auto-connect to adjust each side.','sun','自动连接','Auto-connect']
+  ],
+  details:[
+   ['门、床、伸出的活塞等会同时放好两格。第二格被占用时保留原物。','Doors, beds and extended pistons place both parts together and leave occupied neighbors intact.'],
+   ['「仅剩一颗心」模板里的苦力怕现在朝向镜头，保留爆炸前的闪白。','The creeper in One Heart Left now faces the camera and keeps its pre-explosion flash.'],
+   ['方块状态用于静态画面。红石信号、活塞运动和流体不会随时间演算。','Block states are for stills. Redstone signals, piston motion and fluids are not simulated over time.']
+  ]
+ },
  '0.6.18':{
   date:'2026-12-26',title:['旧版存档、Blockbench 模型与图层编组','Legacy worlds, Blockbench models and layer groups'],
   items:[

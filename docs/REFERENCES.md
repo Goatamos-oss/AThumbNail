@@ -159,7 +159,7 @@
   - 左侧黑衣角色举着方块，倾斜的背包格子占据右边。
   - `a07a8f3ae203ba67cde1f7489f9cd47b682685e39078defc761d3d71b113ad08`
 - **P048 · 仅剩一颗心**　Parrot · [I Survived Minecraft on 1 Heart](https://www.youtube.com/watch?v=S7jXoxla3Yw)
-  - 洞穴中手持道具，斜放的生命值只剩一格，右侧有威胁。
+  - 主角举起钻石镐，头顶只剩一颗心，右侧的苦力怕朝镜头闪白。
   - `c3cf52cb77326a31b6b993f72e386b69178f3ec8840204a1b5c774e816a7ac23`
 - **J010 · 金心三叉戟**　Jaden-MAN · [I Collected a God Trident](https://www.youtube.com/watch?v=RntfFsMVVgo)
   - 金心网格与深色地面，人物斜持带有光晕的道具。

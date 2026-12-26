@@ -28,8 +28,56 @@ function quad(g,q,tex,alpha,dim=0){
   g.restore();
  }
 }
+// Reuse the inventory rasterizer for the builder. A slab or an open door
+// shouldn't turn into a six-sided cube in the palette or the hotbar.
+function inverse(m){
+ const r=[0,4,8].map(i=>1/(m[i]*m[i]+m[i+1]*m[i+1]+m[i+2]*m[i+2]));
+ return (point,direction=false)=>{
+  const a=point.map((x,i)=>(x+(direction?0:.5-m[i*4+3]))*r[i]);
+  for(let i=0;i<3;i++)point[i]=a[0]*m[i]+a[1]*m[i+4]+a[2]*m[i+8]-(direction?0:.5);
+ };
+}
+async function blockIcon(value){
+ const pack=C.pack,row=C.blockStates.parse(value);
+ if(!row)return null;
+ const {name,props}=row,key='block/'+name;
+ const icon=name==='light'?'light_'+String(props.level).padStart(2,'0'):name;
+ if(C.blockStates.invisible(name))return (await C.loadTexture('item/'+icon))?.image;
+ if(name==='water'||name==='bubble_column')return (await material('water'))?.[0]?.image;
+ if(name==='cobweb'||C.plantModel('mc:'+name)===1){
+  const face=await C.loadTexture(key);if(face)return face.image;
+ }
+ const rules=C.vanilla.models(pack.version)||await C.vanilla.readyModels(pack.version);
+ if(!rules||pack!==C.pack)return null;
+ const parts=C.compileBlock(rules,C.blockStates.descriptor(name,props));
+ if(parts){
+  const tiles=new Set();
+  for(const part of parts){
+   if(part.matrix)part.turn=inverse(part.matrix);
+   for(const f of part.sides)if(f){
+    tiles.add(C.blockTileKey(f.name));
+    if(name==='redstone_wire')f.tint=+props.power?'#ff3214':'#9e2520';
+   }
+  }
+  await Promise.all([...tiles].map(C.loadTexture));
+  if(pack!==C.pack)return null;
+  const style={rotation:[31,211,0],scale:[.67,.67,.67]};
+  const hand=C.handBlock(key);
+  const shown=C.inventoryIcons.modelIcon(key,{parts,gui:style},hand);
+  if(shown)return shown;
+  // Surface decorations can face away from the palette camera.
+  for(const id of tiles){const tile=C.tex(id);if(tile)return tile.image}
+ }
+ return (await C.loadTexture('item/'+name))?.image;
+}
 C.buildThumb=async(g,name)=>{
- const tiles=await material(name);
+ const icon=await blockIcon(name);
+ if(icon){
+  const w=g.canvas.width,h=g.canvas.height,r=Math.min(w/icon.width,h/icon.height);
+  g.save();g.imageSmoothingEnabled=false;
+  g.drawImage(icon,(w-icon.width*r)/2,(h-icon.height*r)/2,icon.width*r,icon.height*r);g.restore();return;
+ }
+ const tiles=await material(C.blockStates.base(name));
  if(!tiles)return;
  const {width:w,height:h}=g.canvas,p=(x,y)=>({x:w*x,y:h*y});
  const top=p(.5,.05),l=p(.085,.246),r=p(.915,.246),c=p(.5,.45),lb=p(.085,.736),rb=p(.915,.736),bottom=p(.5,.95);

@@ -186,11 +186,12 @@ const extra=/(?:_(?:rail|bed|sign|campfire|lightning_rod|amethyst_bud))$|^(?:che
 const ornaments=/^potted_|_coral(?:_wall)?(?:_fan)?$|^(?:bamboo|hanging_roots|mangrove_propagule|pale_hanging_moss|big_dripleaf|big_dripleaf_stem|small_dripleaf|twisting_vines|twisting_vines_plant|weeping_vines|weeping_vines_plant|kelp|kelp_plant|tall_seagrass|seagrass|wheat|carrots|potatoes|beetroots|sweet_berry_bush|pitcher_crop|pink_petals|wildflowers|leaf_litter|frogspawn|resin_clump|sulfur_spike|sculk_vein|redstone_wire|tripwire|fire|soul_fire|nether_portal|dried_ghast|piston_head|chorus_plant|chorus_flower)$/;
 C.thinDetail=name=>ornaments.test(name)&&!name.startsWith('potted_')&&!/^(?:dried_ghast|piston_head|chorus_flower|chorus_plant)$/.test(name)||
  /(?:^|_)rail$|^(?:crimson_roots|warped_roots|crimson_fungus|warped_fungus|nether_wart|nether_sprouts|sugar_cane|pointed_dripstone|bamboo_sapling|cave_vines|cave_vines_plant|vine|glow_lichen|torchflower_crop|lever|comparator|repeater|cobweb)$/.test(name);
-const prop=/^(?:leaves|tip|short|tilt|hydration|flower_amount|segment_amount|rotation|part|type|shape|delay|mode|locked|stage|thickness|berries|bloom|charges|eggs|hatch|pickles|sculk_sensor_phase|can_summon|trial_spawner_state|axis|age|facing|half|hinge|open|north|east|south|west|up|down|powered|power|in_wall|hanging|face|lit|extended|level|bites|eye|candles|inverted|honey_level|attached|ominous|vault_state|crafting|triggered|bottom|vertical_direction|orientation|slot_[0-5]_occupied)$/;
+const prop=/^(?:leaves|copper_golem_pose|tip|short|tilt|hydration|flower_amount|segment_amount|rotation|part|type|shape|delay|mode|locked|stage|thickness|berries|bloom|charges|eggs|hatch|pickles|sculk_sensor_phase|can_summon|trial_spawner_state|axis|age|facing|half|hinge|open|north|east|south|west|up|down|powered|power|in_wall|hanging|face|lit|extended|level|bites|eye|candles|inverted|honey_level|attached|ominous|vault_state|crafting|triggered|bottom|vertical_direction|orientation|slot_[0-5]_occupied)$/;
 C.modelMaterial=(src,base)=>{
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'').replace(/^minecraft:/,'');
  const split=token.indexOf('['),name=split<0?token:token.slice(0,split);
- if(name.length>72||!detail.test(name)&&!extra.test(name)&&!ornaments.test(name)||!/^[a-z0-9_]+$/.test(name))return base;
+ const rendered=/(?:_skull|_head|_banner|_golem_statue|_shulker_box|_copper_chest)$|^(?:copper_chest|shulker_box|conduit|decorated_pot|end_portal|end_gateway)$/.test(name);
+ if(name.length>72||!detail.test(name)&&!extra.test(name)&&!ornaments.test(name)&&!rendered||!/^[a-z0-9_]+$/.test(name))return base;
  let props=src?.Properties||src?.properties;
  if(!props&&split>=0)props=Object.fromEntries(token.slice(split+1,-1).split(',').slice(0,36).map(v=>v.split('=')));
  // These three upper variants contain particle data but no geometry.
@@ -201,6 +202,7 @@ C.modelMaterial=(src,base)=>{
  if(name.endsWith('_sign'))base='plank@door0';
  if(name.endsWith('_bed'))base='mc:'+name.slice(0,-4)+'_wool@bed';
  if(/(?:^|_)chest$/.test(name))base='plank@chest';
+ if(rendered&&base==='air')base='mc:'+name;
  if(name==='enchanting_table')base='mc:enchanting_table@table';
  if(base==='air'){
   if(name.startsWith('potted_'))base='mc:flower_pot@bed';
@@ -215,6 +217,7 @@ C.compileBlock=(rules,key)=>{
  const [name,...pairs]=key.split('~')[0].split(','),state=rule(rules.states,name);
  if(!state)return null;
  const props=Object.fromEntries(pairs.map(pair=>pair.split('=')));
+ if(name==='moving_piston')return C.compileBlock(rules,key.replace(/^moving_piston/,'piston_head')+',short=false');
  const entity=C.entityPieces(rules,name,props,compile);if(entity)return entity;
  const parts=variants(state,props),pieces=[];
  for(const v of parts){
@@ -226,13 +229,32 @@ C.compileBlock=(rules,key)=>{
    pieces.push(piece);
   }
  }
+ // The long piston shaft extends 4 texels into the neighbouring base.
+ // DDA clips each primitive to one cell. Copy that exact interval into the
+ // base's coordinate frame, including its texture coordinates, in all axes.
+ if(props.extended==='true'&&(name==='piston'||name==='sticky_piston')){
+  const offset=C.blockStates.directions[props.facing];
+  const cap=rule(rules.states,'piston_head');
+  if(offset&&cap)for(const choice of variants(cap,{facing:props.facing,short:'false',type:name==='piston'?'normal':'sticky'})){
+   const v=Array.isArray(choice)?choice[0]:choice,body=definition(rules.models,v.model);
+   if(!body)continue;
+   for(const el of body.items){
+    const p=compile(el,{...v,item:true},body.texture);
+    if(!p)continue;
+    p.box=p.box.map((n,i)=>C.clamp(n+offset[i%3],0,1));
+    if(!p.box.slice(0,3).every((n,i)=>p.box[i+3]>n))continue;
+    for(const f of p.sides)if(f){f.uo-=f.us*offset[f.ui];f.vo-=f.vs*offset[f.vi]}
+    pieces.push(p);
+   }
+  }
+ }
  return pieces.length?pieces:null;
 };
 C.texturedBlock=async(rules,key,get)=>{
  const pieces=C.compileBlock(rules,key);if(!pieces)return null;
  const faces=pieces.flatMap(e=>e.sides.filter(Boolean));
  if(!faces.length)return null;
- await Promise.all(faces.map(async f=>{f.image=await get(f.name)}));
+ await Promise.all(faces.map(async f=>{f.image=await get(f.name,f.tint)}));
  if(faces.some(f=>!f.image))return null;
  const b=pieces[0].box;
  const solid=pieces.length===1&&!pieces[0].matrix&&b[0]===0&&b[1]===0&&b[2]===0&&b[3]===1&&b[4]===1&&b[5]===1;

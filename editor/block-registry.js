@@ -1,0 +1,216 @@
+// Registry IDs and state domains only. First value = default. No textures or model files.
+// Rows start with the first supported pack (1 = 1.21.11, 2 = 26.2, 3 = 26.3).
+(()=>{
+'use strict';
+const values=`false true
+y x z
+0 1
+0 1 2 3 4
+0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+0 1 2 3
+7 1 2 3 4 5 6
+north east south west up down
+harp basedrum snare hat bass flute bell guitar chime xylophone iron_xylophone cow_bell didgeridoo bit banjo pling trumpet trumpet_exposed trumpet_oxidized trumpet_weathered zombie skeleton creeper dragon wither_skeleton piglin custom_head
+0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+north south west east
+foot head
+north_south east_west ascending_east ascending_west ascending_north ascending_south
+lower upper
+normal sticky
+unconnected right center left
+uprooted dormant awake
+bottom top
+straight inner_left inner_right outer_left outer_right
+single left right
+none up side
+0 1 2 3 4 5 6 7
+8 0 1 2 3 4 5 6 7 9 10 11 12 13 14 15
+left right
+north_south east_west ascending_east ascending_west ascending_north ascending_south south_east south_west north_west north_east
+wall floor ceiling
+true false
+1 2 3 4 5 6 7 8
+x z
+0 1 2 3 4 5 6
+1 2 3 4
+bottom top double
+none low tall
+1 2 3
+0 1 2
+compare subtract
+down north south west east
+15 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+up north east south west down
+0 1 2 3 4 5
+south north east west up down
+0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25
+none small large
+7 0 1 2 3 4 5 6
+floor ceiling single_wall double_wall
+load save corner data
+north_up down_east down_north down_south down_west up_east up_north up_south up_west west_up east_up south_up
+start log fail accept
+0 1 2 3 4 5 6 7 8
+dry wet dormant erupting continuous
+inactive active cooldown
+standing sitting running star
+tip tip_merge frustum middle base
+up down
+none unstable partial full
+inactive waiting_for_players active waiting_for_reward_ejection ejecting_reward cooldown
+inactive active unlocking ejecting`.split('\n').map(v=>Object.freeze(v.split(' ')));
+const rows=`1:air stone granite polished_granite diorite polished_diorite andesite polished_andesite dirt coarse_dirt cobblestone oak_planks spruce_planks birch_planks jungle_planks acacia_planks cherry_planks dark_oak_planks pale_oak_planks mangrove_planks bamboo_planks bamboo_mosaic bedrock sand red_sand gravel gold_ore deepslate_gold_ore iron_ore deepslate_iron_ore coal_ore deepslate_coal_ore nether_gold_ore sponge wet_sponge glass lapis_ore deepslate_lapis_ore lapis_block sandstone chiseled_sandstone cut_sandstone cobweb short_grass fern dead_bush bush short_dry_grass tall_dry_grass seagrass white_wool orange_wool magenta_wool light_blue_wool yellow_wool lime_wool pink_wool gray_wool light_gray_wool cyan_wool purple_wool blue_wool brown_wool green_wool red_wool black_wool dandelion torchflower poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower wither_rose lily_of_the_valley brown_mushroom red_mushroom gold_block iron_block bricks bookshelf mossy_cobblestone obsidian torch soul_fire spawner diamond_ore deepslate_diamond_ore diamond_block crafting_table ice snow_block cactus_flower clay netherrack soul_sand soul_soil soul_torch copper_torch glowstone white_stained_glass orange_stained_glass magenta_stained_glass light_blue_stained_glass yellow_stained_glass lime_stained_glass pink_stained_glass gray_stained_glass light_gray_stained_glass cyan_stained_glass purple_stained_glass blue_stained_glass brown_stained_glass green_stained_glass red_stained_glass black_stained_glass stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks packed_mud mud_bricks infested_stone infested_cobblestone infested_stone_bricks infested_mossy_stone_bricks infested_cracked_stone_bricks infested_chiseled_stone_bricks pumpkin melon lily_pad resin_block resin_bricks chiseled_resin_bricks nether_bricks enchanting_table cauldron lava_cauldron end_portal end_stone dragon_egg emerald_ore deepslate_emerald_ore emerald_block beacon flower_pot potted_torchflower potted_oak_sapling potted_spruce_sapling potted_birch_sapling potted_jungle_sapling potted_acacia_sapling potted_cherry_sapling potted_dark_oak_sapling potted_pale_oak_sapling potted_mangrove_propagule potted_fern potted_dandelion potted_poppy potted_blue_orchid potted_allium potted_azure_bluet potted_red_tulip potted_orange_tulip potted_white_tulip potted_pink_tulip potted_oxeye_daisy potted_cornflower potted_lily_of_the_valley potted_wither_rose potted_red_mushroom potted_brown_mushroom potted_dead_bush potted_cactus redstone_block nether_quartz_ore quartz_block chiseled_quartz_block white_terracotta orange_terracotta magenta_terracotta light_blue_terracotta yellow_terracotta lime_terracotta pink_terracotta gray_terracotta light_gray_terracotta cyan_terracotta purple_terracotta blue_terracotta brown_terracotta green_terracotta red_terracotta black_terracotta slime_block prismarine prismarine_bricks dark_prismarine sea_lantern white_carpet orange_carpet magenta_carpet light_blue_carpet yellow_carpet lime_carpet pink_carpet gray_carpet light_gray_carpet cyan_carpet purple_carpet blue_carpet brown_carpet green_carpet red_carpet black_carpet terracotta coal_block packed_ice red_sandstone chiseled_red_sandstone cut_red_sandstone smooth_stone smooth_sandstone smooth_quartz smooth_red_sandstone purpur_block end_stone_bricks dirt_path end_gateway magma_block nether_wart_block red_nether_bricks structure_void white_concrete orange_concrete magenta_concrete light_blue_concrete yellow_concrete lime_concrete pink_concrete gray_concrete light_gray_concrete cyan_concrete purple_concrete blue_concrete brown_concrete green_concrete red_concrete black_concrete white_concrete_powder orange_concrete_powder magenta_concrete_powder light_blue_concrete_powder yellow_concrete_powder lime_concrete_powder pink_concrete_powder gray_concrete_powder light_gray_concrete_powder cyan_concrete_powder purple_concrete_powder blue_concrete_powder brown_concrete_powder green_concrete_powder red_concrete_powder black_concrete_powder kelp_plant dried_kelp_block dead_tube_coral_block dead_brain_coral_block dead_bubble_coral_block dead_fire_coral_block dead_horn_coral_block tube_coral_block brain_coral_block bubble_coral_block fire_coral_block horn_coral_block blue_ice bamboo_sapling potted_bamboo void_air cave_air cartography_table fletching_table smithing_table warped_nylium warped_fungus warped_wart_block warped_roots nether_sprouts crimson_nylium crimson_fungus shroomlight weeping_vines_plant twisting_vines_plant crimson_roots crimson_planks warped_planks test_instance_block honey_block honeycomb_block netherite_block ancient_debris crying_obsidian potted_crimson_fungus potted_warped_fungus potted_crimson_roots potted_warped_roots lodestone blackstone polished_blackstone polished_blackstone_bricks cracked_polished_blackstone_bricks chiseled_polished_blackstone gilded_blackstone chiseled_nether_bricks cracked_nether_bricks quartz_bricks amethyst_block budding_amethyst tuff polished_tuff chiseled_tuff tuff_bricks chiseled_tuff_bricks calcite tinted_glass powder_snow sculk copper_block exposed_copper weathered_copper oxidized_copper waxed_copper_block waxed_exposed_copper waxed_weathered_copper waxed_oxidized_copper copper_ore deepslate_copper_ore cut_copper exposed_cut_copper weathered_cut_copper oxidized_cut_copper waxed_cut_copper waxed_exposed_cut_copper waxed_weathered_cut_copper waxed_oxidized_cut_copper chiseled_copper exposed_chiseled_copper weathered_chiseled_copper oxidized_chiseled_copper waxed_chiseled_copper waxed_exposed_chiseled_copper waxed_weathered_chiseled_copper waxed_oxidized_chiseled_copper dripstone_block spore_blossom azalea flowering_azalea moss_carpet moss_block rooted_dirt mud cobbled_deepslate polished_deepslate deepslate_tiles deepslate_bricks chiseled_deepslate cracked_deepslate_bricks cracked_deepslate_tiles smooth_basalt raw_iron_block raw_copper_block raw_gold_block potted_azalea_bush potted_flowering_azalea_bush frogspawn reinforced_deepslate pale_moss_block open_eyeblossom closed_eyeblossom potted_open_eyeblossom potted_closed_eyeblossom firefly_bush
+1 snowy=0:grass_block podzol mycelium
+1 axis=1:pale_oak_wood oak_log spruce_log birch_log jungle_log acacia_log cherry_log dark_oak_log pale_oak_log mangrove_log muddy_mangrove_roots bamboo_block stripped_spruce_log stripped_birch_log stripped_jungle_log stripped_acacia_log stripped_cherry_log stripped_dark_oak_log stripped_pale_oak_log stripped_oak_log stripped_mangrove_log stripped_bamboo_block oak_wood spruce_wood birch_wood jungle_wood acacia_wood cherry_wood dark_oak_wood mangrove_wood stripped_oak_wood stripped_spruce_wood stripped_birch_wood stripped_jungle_wood stripped_acacia_wood stripped_cherry_wood stripped_dark_oak_wood stripped_pale_oak_wood stripped_mangrove_wood basalt polished_basalt quartz_pillar hay_block purpur_pillar bone_block warped_stem stripped_warped_stem warped_hyphae stripped_warped_hyphae crimson_stem stripped_crimson_stem crimson_hyphae stripped_crimson_hyphae deepslate infested_deepslate ochre_froglight verdant_froglight pearlescent_froglight
+1 stage=2:oak_sapling spruce_sapling birch_sapling jungle_sapling acacia_sapling cherry_sapling dark_oak_sapling pale_oak_sapling
+1 age=3 hanging=0 stage=2 waterlogged=0:mangrove_propagule
+1 level=4:water lava
+1 dusted=5:suspicious_sand suspicious_gravel
+1 waterlogged=0:mangrove_roots barrier copper_grate exposed_copper_grate weathered_copper_grate oxidized_copper_grate waxed_copper_grate waxed_exposed_copper_grate waxed_weathered_copper_grate waxed_oxidized_copper_grate hanging_roots heavy_core
+1 distance=6 persistent=0 waterlogged=0:oak_leaves spruce_leaves birch_leaves jungle_leaves acacia_leaves cherry_leaves dark_oak_leaves pale_oak_leaves mangrove_leaves azalea_leaves flowering_azalea_leaves
+1 facing=7 triggered=0:dispenser dropper
+1 instrument=8 note=9 powered=0:note_block
+1 facing=10 occupied=0 part=11:white_bed orange_bed magenta_bed light_blue_bed yellow_bed lime_bed pink_bed gray_bed light_gray_bed cyan_bed purple_bed blue_bed brown_bed green_bed red_bed black_bed
+1 powered=0 shape=12 waterlogged=0:powered_rail detector_rail activator_rail
+1 extended=0 facing=7:sticky_piston piston
+1 half=13:tall_seagrass sunflower lilac rose_bush peony tall_grass large_fern pitcher_plant
+1 facing=7 short=0 type=14:piston_head
+1 facing=7 type=14:moving_piston
+2:golden_dandelion potted_golden_dandelion sulfur polished_sulfur sulfur_bricks chiseled_sulfur cinnabar polished_cinnabar cinnabar_bricks chiseled_cinnabar
+1 unstable=0:tnt
+1 facing=10 slot_0_occupied=0 slot_1_occupied=0 slot_2_occupied=0 slot_3_occupied=0 slot_4_occupied=0 slot_5_occupied=0:chiseled_bookshelf
+1 facing=10 powered=0 side_chain=15 waterlogged=0:acacia_shelf bamboo_shelf birch_shelf cherry_shelf crimson_shelf dark_oak_shelf jungle_shelf mangrove_shelf oak_shelf pale_oak_shelf spruce_shelf warped_shelf
+1 facing=10:wall_torch soul_wall_torch copper_wall_torch carved_pumpkin jack_o_lantern attached_pumpkin_stem attached_melon_stem anvil chipped_anvil damaged_anvil white_wall_banner orange_wall_banner magenta_wall_banner light_blue_wall_banner yellow_wall_banner lime_wall_banner pink_wall_banner gray_wall_banner light_gray_wall_banner cyan_wall_banner purple_wall_banner blue_wall_banner brown_wall_banner green_wall_banner red_wall_banner black_wall_banner white_glazed_terracotta orange_glazed_terracotta magenta_glazed_terracotta light_blue_glazed_terracotta yellow_glazed_terracotta lime_glazed_terracotta pink_glazed_terracotta gray_glazed_terracotta light_gray_glazed_terracotta cyan_glazed_terracotta purple_glazed_terracotta blue_glazed_terracotta brown_glazed_terracotta green_glazed_terracotta red_glazed_terracotta black_glazed_terracotta loom stonecutter
+1 age=4 east=0 north=0 south=0 up=0 west=0:fire
+1 axis=1 creaking_heart_state=16 natural=0:creaking_heart
+1 facing=10 half=17 shape=18 waterlogged=0:oak_stairs cobblestone_stairs brick_stairs stone_brick_stairs mud_brick_stairs resin_brick_stairs nether_brick_stairs sandstone_stairs spruce_stairs birch_stairs jungle_stairs quartz_stairs acacia_stairs cherry_stairs dark_oak_stairs pale_oak_stairs mangrove_stairs bamboo_stairs bamboo_mosaic_stairs prismarine_stairs prismarine_brick_stairs dark_prismarine_stairs red_sandstone_stairs purpur_stairs polished_granite_stairs smooth_red_sandstone_stairs mossy_stone_brick_stairs polished_diorite_stairs mossy_cobblestone_stairs end_stone_brick_stairs stone_stairs smooth_sandstone_stairs smooth_quartz_stairs granite_stairs andesite_stairs red_nether_brick_stairs polished_andesite_stairs diorite_stairs crimson_stairs warped_stairs blackstone_stairs polished_blackstone_brick_stairs polished_blackstone_stairs tuff_stairs polished_tuff_stairs tuff_brick_stairs cut_copper_stairs exposed_cut_copper_stairs weathered_cut_copper_stairs oxidized_cut_copper_stairs waxed_cut_copper_stairs waxed_exposed_cut_copper_stairs waxed_weathered_cut_copper_stairs waxed_oxidized_cut_copper_stairs cobbled_deepslate_stairs polished_deepslate_stairs deepslate_tile_stairs deepslate_brick_stairs
+1 facing=10 type=19 waterlogged=0:chest trapped_chest copper_chest exposed_copper_chest weathered_copper_chest oxidized_copper_chest waxed_copper_chest waxed_exposed_copper_chest waxed_weathered_copper_chest waxed_oxidized_copper_chest
+1 east=20 north=20 power=4 south=20 west=20:redstone_wire
+1 age=21:wheat pumpkin_stem melon_stem carrots potatoes
+1 moisture=21:farmland
+1 facing=10 lit=0:furnace smoker blast_furnace
+1 rotation=22 waterlogged=0:oak_sign spruce_sign birch_sign acacia_sign cherry_sign jungle_sign dark_oak_sign pale_oak_sign mangrove_sign bamboo_sign crimson_sign warped_sign
+1 facing=10 half=13 hinge=23 open=0 powered=0:oak_door iron_door spruce_door birch_door jungle_door acacia_door cherry_door dark_oak_door pale_oak_door mangrove_door bamboo_door crimson_door warped_door copper_door exposed_copper_door weathered_copper_door oxidized_copper_door waxed_copper_door waxed_exposed_copper_door waxed_weathered_copper_door waxed_oxidized_copper_door
+1 facing=10 waterlogged=0:ladder oak_wall_sign spruce_wall_sign birch_wall_sign acacia_wall_sign cherry_wall_sign jungle_wall_sign dark_oak_wall_sign pale_oak_wall_sign mangrove_wall_sign bamboo_wall_sign oak_wall_hanging_sign spruce_wall_hanging_sign birch_wall_hanging_sign acacia_wall_hanging_sign cherry_wall_hanging_sign jungle_wall_hanging_sign dark_oak_wall_hanging_sign pale_oak_wall_hanging_sign mangrove_wall_hanging_sign crimson_wall_hanging_sign warped_wall_hanging_sign bamboo_wall_hanging_sign ender_chest crimson_wall_sign warped_wall_sign big_dripleaf_stem
+1 shape=24 waterlogged=0:rail
+1 attached=0 rotation=22 waterlogged=0:oak_hanging_sign spruce_hanging_sign birch_hanging_sign acacia_hanging_sign cherry_hanging_sign jungle_hanging_sign dark_oak_hanging_sign pale_oak_hanging_sign crimson_hanging_sign warped_hanging_sign mangrove_hanging_sign bamboo_hanging_sign
+1 face=25 facing=10 powered=0:lever stone_button oak_button spruce_button birch_button jungle_button acacia_button cherry_button dark_oak_button pale_oak_button mangrove_button bamboo_button crimson_button warped_button polished_blackstone_button
+1 powered=0:stone_pressure_plate oak_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate cherry_pressure_plate dark_oak_pressure_plate pale_oak_pressure_plate mangrove_pressure_plate bamboo_pressure_plate crimson_pressure_plate warped_pressure_plate polished_blackstone_pressure_plate
+1 lit=0:redstone_ore deepslate_redstone_ore redstone_lamp candle_cake white_candle_cake orange_candle_cake magenta_candle_cake light_blue_candle_cake yellow_candle_cake lime_candle_cake pink_candle_cake gray_candle_cake light_gray_candle_cake cyan_candle_cake purple_candle_cake blue_candle_cake brown_candle_cake green_candle_cake red_candle_cake black_candle_cake
+1 lit=26:redstone_torch
+1 facing=10 lit=26:redstone_wall_torch
+1 layers=27:snow
+1 age=4:cactus sugar_cane
+1 has_record=0:jukebox
+1 east=0 north=0 south=0 waterlogged=0 west=0:oak_fence iron_bars copper_bars exposed_copper_bars weathered_copper_bars oxidized_copper_bars waxed_copper_bars waxed_exposed_copper_bars waxed_weathered_copper_bars waxed_oxidized_copper_bars glass_pane nether_brick_fence white_stained_glass_pane orange_stained_glass_pane magenta_stained_glass_pane light_blue_stained_glass_pane yellow_stained_glass_pane lime_stained_glass_pane pink_stained_glass_pane gray_stained_glass_pane light_gray_stained_glass_pane cyan_stained_glass_pane purple_stained_glass_pane blue_stained_glass_pane brown_stained_glass_pane green_stained_glass_pane red_stained_glass_pane black_stained_glass_pane spruce_fence birch_fence jungle_fence acacia_fence cherry_fence dark_oak_fence pale_oak_fence mangrove_fence bamboo_fence crimson_fence warped_fence
+1 axis=28:nether_portal
+1 bites=29:cake
+1 delay=30 facing=10 locked=0 powered=0:repeater
+1 facing=10 half=17 open=0 powered=0 waterlogged=0:oak_trapdoor spruce_trapdoor birch_trapdoor jungle_trapdoor acacia_trapdoor cherry_trapdoor dark_oak_trapdoor pale_oak_trapdoor mangrove_trapdoor bamboo_trapdoor iron_trapdoor crimson_trapdoor warped_trapdoor copper_trapdoor exposed_copper_trapdoor weathered_copper_trapdoor oxidized_copper_trapdoor waxed_copper_trapdoor waxed_exposed_copper_trapdoor waxed_weathered_copper_trapdoor waxed_oxidized_copper_trapdoor
+1 down=26 east=26 north=26 south=26 up=26 west=26:brown_mushroom_block red_mushroom_block mushroom_stem
+1 axis=1 waterlogged=0:iron_chain copper_chain exposed_copper_chain weathered_copper_chain oxidized_copper_chain waxed_copper_chain waxed_exposed_copper_chain waxed_weathered_copper_chain waxed_oxidized_copper_chain
+1 east=0 north=0 south=0 up=0 west=0:vine
+1 down=0 east=0 north=0 south=0 up=0 waterlogged=0 west=0:glow_lichen resin_clump sculk_vein
+1 facing=10 in_wall=0 open=0 powered=0:oak_fence_gate spruce_fence_gate birch_fence_gate jungle_fence_gate acacia_fence_gate cherry_fence_gate dark_oak_fence_gate pale_oak_fence_gate mangrove_fence_gate bamboo_fence_gate crimson_fence_gate warped_fence_gate
+1 type=31 waterlogged=0:resin_brick_slab prismarine_slab prismarine_brick_slab dark_prismarine_slab oak_slab spruce_slab birch_slab jungle_slab acacia_slab cherry_slab dark_oak_slab pale_oak_slab mangrove_slab bamboo_slab bamboo_mosaic_slab stone_slab smooth_stone_slab sandstone_slab cut_sandstone_slab petrified_oak_slab cobblestone_slab brick_slab stone_brick_slab mud_brick_slab nether_brick_slab quartz_slab red_sandstone_slab cut_red_sandstone_slab purpur_slab polished_granite_slab smooth_red_sandstone_slab mossy_stone_brick_slab polished_diorite_slab mossy_cobblestone_slab end_stone_brick_slab smooth_sandstone_slab smooth_quartz_slab granite_slab andesite_slab red_nether_brick_slab polished_andesite_slab diorite_slab crimson_slab warped_slab blackstone_slab polished_blackstone_brick_slab polished_blackstone_slab tuff_slab polished_tuff_slab tuff_brick_slab cut_copper_slab exposed_cut_copper_slab weathered_cut_copper_slab oxidized_cut_copper_slab waxed_cut_copper_slab waxed_exposed_cut_copper_slab waxed_weathered_cut_copper_slab waxed_oxidized_cut_copper_slab cobbled_deepslate_slab polished_deepslate_slab deepslate_tile_slab deepslate_brick_slab
+1 east=32 north=32 south=32 up=26 waterlogged=0 west=32:resin_brick_wall cobblestone_wall mossy_cobblestone_wall brick_wall prismarine_wall red_sandstone_wall mossy_stone_brick_wall granite_wall stone_brick_wall mud_brick_wall nether_brick_wall andesite_wall red_nether_brick_wall sandstone_wall end_stone_brick_wall diorite_wall blackstone_wall polished_blackstone_brick_wall polished_blackstone_wall tuff_wall polished_tuff_wall tuff_brick_wall cobbled_deepslate_wall polished_deepslate_wall deepslate_tile_wall deepslate_brick_wall
+1 age=5:nether_wart beetroots frosted_ice sweet_berry_bush
+1 has_bottle_0=0 has_bottle_1=0 has_bottle_2=0:brewing_stand
+1 level=33:water_cauldron powder_snow_cauldron
+1 eye=0 facing=10:end_portal_frame
+1 age=34 facing=10:cocoa
+1 attached=0 facing=10 powered=0:tripwire_hook
+1 attached=0 disarmed=0 east=0 north=0 powered=0 south=0 west=0:tripwire
+1 conditional=0 facing=7:command_block repeating_command_block chain_command_block
+1 powered=0 rotation=4:skeleton_skull wither_skeleton_skull zombie_head player_head creeper_head dragon_head piglin_head
+1 facing=10 powered=0:skeleton_wall_skull wither_skeleton_wall_skull zombie_wall_head player_wall_head creeper_wall_head dragon_wall_head piglin_wall_head
+1 power=4:light_weighted_pressure_plate heavy_weighted_pressure_plate target
+1 facing=10 mode=35 powered=0:comparator
+1 inverted=0 power=4:daylight_detector
+1 enabled=26 facing=36:hopper
+1 level=37 waterlogged=0:light
+1 rotation=22:white_banner orange_banner magenta_banner light_blue_banner yellow_banner lime_banner pink_banner gray_banner light_gray_banner cyan_banner purple_banner blue_banner brown_banner green_banner red_banner black_banner
+1 facing=38:end_rod shulker_box white_shulker_box orange_shulker_box magenta_shulker_box light_blue_shulker_box yellow_shulker_box lime_shulker_box pink_shulker_box gray_shulker_box light_gray_shulker_box cyan_shulker_box purple_shulker_box blue_shulker_box brown_shulker_box green_shulker_box red_shulker_box black_shulker_box
+1 down=0 east=0 north=0 south=0 up=0 west=0:chorus_plant
+1 age=39:chorus_flower
+1 age=2:torchflower_crop
+1 age=3 half=13:pitcher_crop
+1 facing=40 powered=0:observer
+1 age=41:kelp weeping_vines twisting_vines
+1 eggs=30 hatch=34:turtle_egg
+1 hatch=34:sniffer_egg
+1 facing=10 hydration=5 waterlogged=0:dried_ghast
+1 waterlogged=26:dead_tube_coral dead_brain_coral dead_bubble_coral dead_fire_coral dead_horn_coral tube_coral brain_coral bubble_coral fire_coral horn_coral dead_tube_coral_fan dead_brain_coral_fan dead_bubble_coral_fan dead_fire_coral_fan dead_horn_coral_fan tube_coral_fan brain_coral_fan bubble_coral_fan fire_coral_fan horn_coral_fan conduit
+1 facing=10 waterlogged=26:dead_tube_coral_wall_fan dead_brain_coral_wall_fan dead_bubble_coral_wall_fan dead_fire_coral_wall_fan dead_horn_coral_wall_fan tube_coral_wall_fan brain_coral_wall_fan bubble_coral_wall_fan fire_coral_wall_fan horn_coral_wall_fan
+1 pickles=30 waterlogged=26:sea_pickle
+1 age=2 leaves=42 stage=2:bamboo
+1 drag=26:bubble_column
+1 bottom=0 distance=43 waterlogged=0:scaffolding
+1 facing=7 open=0:barrel
+1 face=25 facing=10:grindstone
+1 facing=10 has_book=0 powered=0:lectern
+1 attachment=44 facing=10 powered=0:bell
+1 hanging=0 waterlogged=0:lantern soul_lantern copper_lantern exposed_copper_lantern weathered_copper_lantern oxidized_copper_lantern waxed_copper_lantern waxed_exposed_copper_lantern waxed_weathered_copper_lantern waxed_oxidized_copper_lantern
+1 facing=10 lit=26 signal_fire=0 waterlogged=0:campfire soul_campfire
+1 mode=45:structure_block
+1 orientation=46:jigsaw
+1 mode=47:test_block
+1 level=48:composter
+1 facing=10 honey_level=39:bee_nest beehive
+1 charges=3:respawn_anchor
+1 candles=30 lit=0 waterlogged=0:candle white_candle orange_candle magenta_candle light_blue_candle yellow_candle lime_candle pink_candle gray_candle light_gray_candle cyan_candle purple_candle blue_candle brown_candle green_candle red_candle black_candle
+1 facing=38 waterlogged=0:amethyst_cluster large_amethyst_bud medium_amethyst_bud small_amethyst_bud
+2 potent_sulfur_state=49:potent_sulfur
+2 type=31 waterlogged=0:sulfur_slab polished_sulfur_slab sulfur_brick_slab cinnabar_slab polished_cinnabar_slab cinnabar_brick_slab
+2 facing=10 half=17 shape=18 waterlogged=0:sulfur_stairs polished_sulfur_stairs sulfur_brick_stairs cinnabar_stairs polished_cinnabar_stairs cinnabar_brick_stairs
+2 east=32 north=32 south=32 up=26 waterlogged=0 west=32:sulfur_wall polished_sulfur_wall sulfur_brick_wall cinnabar_wall polished_cinnabar_wall cinnabar_brick_wall
+1 power=4 sculk_sensor_phase=50 waterlogged=0:sculk_sensor
+1 facing=10 power=4 sculk_sensor_phase=50 waterlogged=0:calibrated_sculk_sensor
+1 bloom=0:sculk_catalyst
+1 can_summon=0 shrieking=0 waterlogged=0:sculk_shrieker
+1 lit=0 powered=0:copper_bulb exposed_copper_bulb weathered_copper_bulb oxidized_copper_bulb waxed_copper_bulb waxed_exposed_copper_bulb waxed_weathered_copper_bulb waxed_oxidized_copper_bulb
+1 copper_golem_pose=51 facing=10 waterlogged=0:copper_golem_statue exposed_copper_golem_statue weathered_copper_golem_statue oxidized_copper_golem_statue waxed_copper_golem_statue waxed_exposed_copper_golem_statue waxed_weathered_copper_golem_statue waxed_oxidized_copper_golem_statue
+1 facing=38 powered=0 waterlogged=0:lightning_rod exposed_lightning_rod weathered_lightning_rod oxidized_lightning_rod waxed_lightning_rod waxed_exposed_lightning_rod waxed_weathered_lightning_rod waxed_oxidized_lightning_rod
+1 thickness=52 vertical_direction=53 waterlogged=0:pointed_dripstone
+2 thickness=52 vertical_direction=53 waterlogged=0:sulfur_spike
+1 age=41 berries=0:cave_vines
+1 berries=0:cave_vines_plant
+1 facing=10 flower_amount=30:pink_petals wildflowers
+1 facing=10 segment_amount=30:leaf_litter
+1 facing=10 tilt=54 waterlogged=0:big_dripleaf
+1 facing=10 half=13 waterlogged=0:small_dripleaf
+1 cracked=0 facing=10 waterlogged=0:decorated_pot
+1 crafting=0 orientation=46 triggered=0:crafter
+1 ominous=0 trial_spawner_state=55:trial_spawner
+1 facing=10 ominous=0 vault_state=56:vault
+1 bottom=26 east=32 north=32 south=32 west=32:pale_moss_carpet
+1 tip=26:pale_hanging_moss
+3 type=31 waterlogged=0:black_concrete_slab black_wool_slab blue_concrete_slab blue_wool_slab brown_concrete_slab brown_wool_slab cyan_concrete_slab cyan_wool_slab gray_concrete_slab gray_wool_slab green_concrete_slab green_wool_slab light_blue_concrete_slab light_blue_wool_slab light_gray_concrete_slab light_gray_wool_slab lime_concrete_slab lime_wool_slab magenta_concrete_slab magenta_wool_slab orange_concrete_slab orange_wool_slab pink_concrete_slab pink_wool_slab poplar_slab purple_concrete_slab purple_wool_slab red_concrete_slab red_wool_slab white_concrete_slab white_wool_slab yellow_concrete_slab yellow_wool_slab
+3 facing=10 half=17 shape=18 waterlogged=0:black_concrete_stairs black_wool_stairs blue_concrete_stairs blue_wool_stairs brown_concrete_stairs brown_wool_stairs cyan_concrete_stairs cyan_wool_stairs gray_concrete_stairs gray_wool_stairs green_concrete_stairs green_wool_stairs light_blue_concrete_stairs light_blue_wool_stairs light_gray_concrete_stairs light_gray_wool_stairs lime_concrete_stairs lime_wool_stairs magenta_concrete_stairs magenta_wool_stairs orange_concrete_stairs orange_wool_stairs pink_concrete_stairs pink_wool_stairs poplar_stairs purple_concrete_stairs purple_wool_stairs red_concrete_stairs red_wool_stairs white_concrete_stairs white_wool_stairs yellow_concrete_stairs yellow_wool_stairs
+3 distance=6 persistent=0 waterlogged=0:orange_poplar_leaves red_poplar_leaves yellow_poplar_leaves
+3 face=25 facing=10 powered=0:poplar_button
+3 facing=10 half=13 hinge=23 open=0 powered=0:poplar_door
+3 east=0 north=0 south=0 waterlogged=0 west=0:poplar_fence
+3 facing=10 in_wall=0 open=0 powered=0:poplar_fence_gate
+3 attached=0 rotation=22 waterlogged=0:poplar_hanging_sign
+3 axis=1:poplar_log poplar_wood stripped_poplar_log stripped_poplar_wood
+3:poplar_planks potted_poplar_sapling red_shrub
+3 powered=0:poplar_pressure_plate
+3 stage=2:poplar_sapling
+3 facing=10 powered=0 side_chain=15 waterlogged=0:poplar_shelf
+3 rotation=22 waterlogged=0:poplar_sign
+3 facing=10 half=17 open=0 powered=0 waterlogged=0:poplar_trapdoor
+3 facing=10 waterlogged=0:poplar_wall_hanging_sign poplar_wall_sign
+3 age=2 facing=10:shelf_mushroom
+3 facing=10 occupied=0 part=11:straw_bed`;
+const all=new Map();
+for(const row of rows.split('\n')){
+ const [fields,ids]=row.split(':'),[since,...pairs]=fields.split(' ');
+ const props=Object.freeze(Object.fromEntries(pairs.map(pair=>{
+  const [k,id]=pair.split('=');return [k,values[id]];
+ })));
+ const data=Object.freeze({since:Number(since),props});
+ for(const name of ids.split(' '))all.set(name,data);
+}
+window.CoverStudio.blockIndex=all;
+})();

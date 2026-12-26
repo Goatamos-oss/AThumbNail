@@ -78,7 +78,7 @@ const handTiles=new Map();
 C.handBlock=k=>handTiles.get(k==='cube'?'block/grass_block':C.packPath(k));
 C.defaultItems=['diamond_sword','netherite_sword','diamond_pickaxe','mace','golden_apple','ender_pearl','totem_of_undying','diamond','lantern','enchanted_book','trident','shield','nether_star','amethyst_shard','emerald','end_crystal','firework_rocket','spyglass','map','iron_axe','torch','dragon_breath','bow','golden_sword','gold_ingot','iron_sword','ender_eye','netherite_axe','diamond_axe','netherite_shovel','netherite_helmet','netherite_chestplate','netherite_leggings','netherite_boots'];
 const aliases={'item/torch':'block/torch','item/soul_torch':'block/soul_torch','item/redstone_torch':'block/redstone_torch','item/crossbow':'item/crossbow_standby',gem:'item/diamond',apple:'item/golden_apple',compass:'item/compass_16',book:'item/enchanted_book',map:'item/map',lantern:'item/lantern',torch:'block/torch',orb:'item/ender_pearl',ice:'block/blue_ice',crystal:'block/amethyst_block',cube:'block/grass_block_side'};
-C.resourceName=k=>C.isLocalModel?.(k)?C.modelName(k):k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||C.textureLabel?.(k.split('/').pop())||k.split('/').pop().replaceAll('_',' ');
+C.resourceName=k=>C.isLocalModel?.(k)?C.modelName(k):k==='item/crossbow_standby'?'弩':k==='block/grass_block'?'草方块':k==='item/shield'?'盾牌':L.names[k]||C.blockLabel?.(k)||L.names[k.replace(/^item\//,'block/')]||L.names[k.replace(/_\d+$/,'')]||C.textureLabel?.(k.split('/').pop())||k.split('/').pop().replaceAll('_',' ');
 let active,serial=0;
 const decodes=new Map(),overlaid=new Map();
 function selectPack(version,custom){
@@ -390,12 +390,12 @@ C.blockName=name=>{
  for(const key of candidates)if(Object.hasOwn(variants,key)||has(key)||has(key+'_side'))return 'mc:'+key;
  return null;
 };
-async function tile(name,volume=false,strength=null){
+async function tile(name,volume=false,strength=null,tint){
  const src=await C.loadTexture(C.blockTileKey(name));
  if(!src)return null;
  const {width:w,height:h}=src;
  const px=new Uint8ClampedArray(src.p);
- let col=tints[name]&&C.rgb(tints[name]);
+ let col=tint?C.rgb(tint):tints[name]&&C.rgb(tints[name]);
  if(strength!==null&&/^redstone_dust_(?:dot|line)/.test(name)){
   // Redstone dust uses a greyscale mask. Tint a fresh copy so that
   // several signal strengths can share one source image in the pack.
@@ -505,12 +505,12 @@ C.prepareVolume=async (V,parent=null)=>{
   }
   return {...t,levels};
  };
- const tiles=new Map(),lookup=(name,power=null)=>{
-  const key=power===null?name:name+'#'+power;
-  if(!tiles.has(key))tiles.set(key,tile(name,true,power).then(mipmaps));
+ const tiles=new Map(),lookup=(name,power=null,tint)=>{
+  const key=tint?name+tint:power===null?name:name+'#'+power;
+  if(!tiles.has(key))tiles.set(key,tile(name,true,power,tint).then(mipmaps));
   return tiles.get(key);
  };
- const get=name=>lookup(name);
+ const get=(name,tint)=>lookup(name,null,tint);
  const tex=[],transparent=new Uint8Array(V.palette.length),fluids=new Uint8Array(V.palette.length);
  // Construction keeps the original palette indices. Reuse its immutable
  // models and texture pyramids, even on a save with thousands of entries.
@@ -523,12 +523,16 @@ C.prepareVolume=async (V,parent=null)=>{
   }
   const [entry,water]=key.split('~'),[base,shape,state]=entry.split('@');
   const kind=state?.split(',')[0]||base.replace(/^mc:/,'');
+  if(C.blockStates.invisible(kind)){
+   models[i]=4;geometry[i]=[];regions[i]=[];if(kind!=='barrier')decals[i]=1;
+   return;
+  }
   if(C.thinDetail(kind))decals[i]=1;
   if(/(?:^|_)glass(?:_pane)?$/.test(kind))transparent[i]=kind==='glass'||kind==='glass_pane'?1:2;
   if(kind==='ice')transparent[i]=3;
   if(kind==='water'||kind==='bubble_column')transparent[i]=4;
   if(water||transparent[i]===4||base==='mc:water')fluids[i]=water?Number(water):8;
-  if(rules&&state&&details++<2048){
+  if(rules&&state&&details++<4096){
    const dust=kind==='redstone_wire'?Number(state.match(/,power=(\d+)/)?.[1]||0):null;
    const baked=await C.texturedBlock(rules,state,dust===null?get:name=>lookup(name,dust));
    if(baked){
@@ -539,7 +543,7 @@ C.prepareVolume=async (V,parent=null)=>{
    }
   }
   if(base==='mc:water')transparent[i]=4;
-  const [a,b=a,c=b]=faces(base),three=await Promise.all([a,b,c].map(get));
+  const [a,b=a,c=b]=faces(base),three=await Promise.all([a,b,c].map(k=>get(k)));
   if(three[0])tex[i]=three.map(t=>t||three[0]);
   if(shape){models[i]=3;geometry[i]=blockBoxes(shape)}else if(three[0])models[i]=C.plantModel(base);
  }));
