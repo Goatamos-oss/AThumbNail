@@ -536,7 +536,6 @@ function deleteObject(){
    Object.assign(label,{x:point?.x??640,y:point?.y??120,bind:''});
   }
   for(const l of s.labels)if(C.isParticle(l)&&(ids.has(l.particleFrom)||ids.has(l.particleTo)))C.releaseParticle(l,A.frame?.anchors);
-  for(const label of s.labels)if(label.mobRider&&ids.has(label.mobRider))delete label.mobRider;
   for(const f of s.fx)if(ids.has(f.bind)||ids.has(f.pair))C.releaseFx(f,A.frame?.anchors);
   for(const key of ids)delete s.background.keptFeet?.[key];
   s.actors=s.actors.filter(a=>!ids.has(a.id));s.labels=s.labels.filter(d=>!ids.has(d.uid));
@@ -682,6 +681,24 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
  'align-all':()=>placeInFrame('all'),
  'fit-stand':which=>placeInFrame(which,true),
  'actor-tab':val=>goto('actors',val),
+ 'joint-from-mount':uid=>{
+  const d=A.s.labels.find(v=>v.uid===uid);
+  if(d?.mobRider)actions['joint-layers'](d.mobRider,d.uid);
+ },
+ 'joint-layers':(id,other='')=>{
+  if(A.space)return;
+  const a=A.s.actors.find(a=>a.id===id)||A.actor();
+  if(!a){A.toast('先添加一个人物。');return}
+  editView();select(a.id,false);A.playerView='pose';A.tab='pose';
+  if(!A.desk.active())setStep('actors');
+  A.jointPanel.setOwner(a.id,other);
+  page.classList.remove('no-right');fold('properties');A.refresh();
+  const block=$('properties').querySelector('[data-depth-owner]')?.closest('details');
+  if(block){
+   block.open=true;block.scrollIntoView({block:'nearest'});
+   block.querySelector('select,button:not(:disabled)')?.focus({preventScroll:true});
+  }
+ },
  'player-view':val=>{
   if(!['pose','gear','appearance'].includes(val))return;
   A.playerView=val;A.right='object';A.inspector();fold('properties');
@@ -989,7 +1006,10 @@ function field(el,finishing=false){
   obj.behind=false;delete obj.occlusion;
  }
  if(key==='o.behind'&&v)delete obj.titleOverlap;
- if(key==='o.mobRider'&&v){obj.behind=true;delete obj.occlusion}
+ if(key==='o.mobRider'&&v){
+  C.jointLayers.setParts(obj,v,null);obj.mobRider=v;
+  obj.behind=true;delete obj.occlusion;
+ }
  if((key==='o.behind'&&!v)||(key==='o.bind'&&v)||(key==='o.mobRider'&&!v))delete obj.mobRider;
  if((key==='b.toneColor'||key==='b.toneMode')&&!obj.toneAmount)obj.toneAmount=obj.toneMode==='solid'?56:88;
  if(['b.zoom','b.dx','b.dy','b.blur'].includes(key))C.applyStands(A.s,true);

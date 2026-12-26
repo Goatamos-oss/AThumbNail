@@ -78,11 +78,13 @@ M.timeline=d=>({
  layer:!M.travel(d.action),
  clip:{length:M.ticks(d.action)/20,fps:80,loop:true,repeat:0,times:Array.from({length:M.ticks(d.action)+1},(_,i)=>i/20)}
 });
+// A steady walk covers about .216 blocks per tick (limb amount = distance × 4).
+M.walkScale=.864;
 M.state=d=>{
  const step=moving.has(d.action)?d.action:d.motion,active=step!=='idle',age=d.frame/4;
  const period=step==='run'?10:16;
  const phase=d.phase*rad+(active?age*2*PI/period:0);
- const stride=active?d.stride*.01*(step==='run'?1:.58):0;
+ const stride=active?d.stride*.01*(step==='run'?1:M.walkScale):0;
  return {step,age,phase,stride,t:d.frame/M.frames(d.action),walk:stride*cos(phase)};
 };
 // Attacks, tools and gestures have their own durations. Move the start

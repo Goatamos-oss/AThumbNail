@@ -268,7 +268,10 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const endTint=gradient?rgb(a.hands[q.hand].endTint||'#ff54af'):null;
  const core=q.glint&&q.hand&&a[q.hand]?.endsWith('_sword')?(a.hands[q.hand].bladeCore||0)*.01:0;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
- const parts=proj.parts,region=(q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0)|(q.farLimb?4:0);
+ const parts=proj.parts,ranks=proj.ranks;
+ const joint=!proj.joints?0:q.prop&&q.hand?(q.hand==='right'?7:8):q.headPiece?2:(q.jointCode||1);
+ const region=(q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0)|(q.farLimb?4:0)|(joint<<3);
+ const priority=ranks?.[joint];
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
  const clip=proj.clip;
@@ -346,7 +349,12 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
    // flush with another (e.g. a cat's head and ear) randomly wins half of
    // the shared pixels when the first depth rounds down.
    const z=Math.fround(z0+s*axz+t*bxz);
-   if(z<=zBuf[k]&&!q.mote)continue;
+   // Order only changes which opaque texel wins. Keep real geometry and
+   // true depth for contact shadows, perspective, AO and world occlusion.
+   if(ranks){
+    const prior=ranks[parts[k]>>3];
+    if(priority<prior||priority===prior&&z<=zBuf[k])continue;
+   }else if(z<=zBuf[k]&&!q.mote)continue;
    const map=q.triUV;
    const U=map?map[0]+s*map[2]+t*map[4]:tu+tw*clamp(s,.000001,.999999);
    const V=map?map[1]+s*map[3]+t*map[5]:tv+th*clamp(q.side?s:t,.000001,.999999);

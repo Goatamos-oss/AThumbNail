@@ -13,6 +13,10 @@
 #build-inspector{margin:7px 0 10px;gap:12px}
 .build-group{padding-top:10px;border-top:1px solid var(--line)}
 .build-group b{font-size:13px}
+#build-inspector .build-options:has([data-brush=action]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#build-inspector [data-brush=action]{width:100%;padding-inline:1px;min-height:32px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+#build-damage .build-range{grid-template-columns:auto minmax(32px,1fr) 46px}
+#build-damage .build-attribute{cursor:pointer}
 .build-title{display:grid;grid-template-columns:42px 1fr auto;gap:8px;align-items:center}
 .build-title canvas{width:42px;height:42px}
 #build-inspector,.build-group,.build-title,.build-state{min-width:0}

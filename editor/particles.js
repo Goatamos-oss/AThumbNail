@@ -19,7 +19,7 @@ C.particleLimits={particleCount:[1,128],particleNote:[0,24],particleSeed:[0,9999
  particleTile:[0,128],particleSpin:[-720,720],particleStagger:[0,100],particleGlow:[0,100],particlePath:[-24,24],
  particleGravity:[-16,16],particleFade:[0,100],modelYaw:[-360,360],modelPitch:[-180,180],modelRoll:[-360,360]};
 const integers=new Set(['particleNote','particleCount','particleSeed','particleFrame','particleDuration','particleRate','particleTile']);
-C.particleValid=d=>C.isParticle(d)&&Object.hasOwn(C.particleShapes,d.particleShape)&&
+C.particleValid=d=>C.isParticle(d)&&(d.mineHit==null||C.blockDamage.valid(d))&&Object.hasOwn(C.particleShapes,d.particleShape)&&
  Object.entries(C.particleLimits).every(([k,[lo,hi]])=>Number.isFinite(d[k])&&d[k]>=lo&&d[k]<=hi&&(!integers.has(k)||Number.isInteger(d[k])))&&
  Object.hasOwn(C.particleTones,d.particleTone)&&d.particleFrame<=d.particleDuration&&['auto','fixed'].includes(d.particleFit)&&[d.particleColor,d.particleEnd].every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x))&&
  [d.particleFrom,d.particleTo].every(x=>typeof x==='string'&&/^[\w.-]{0,100}$/.test(x))&&
@@ -28,6 +28,11 @@ C.particleValid=d=>C.isParticle(d)&&Object.hasOwn(C.particleShapes,d.particleSha
  [d.particleX,d.particleY].every(x=>x==null||Number.isFinite(x)&&Math.abs(x)<=4096);
 C.particleLine=d=>['ray','stream'].includes(d.particleShape);
 C.particleEdit=(d,k,v)=>{
+ if(k==='particleChips'||k==='particleCrack'){
+  if(d.mineHit?.step)d.mineHit={...d.mineHit,...k==='particleChips'?{noChips:v==='no'}:{step:clamp(Math.round(+v)||1,1,10)}};
+  return;
+ }
+ if(k==='particleBlock'&&d.mineHit&&v.startsWith('block/'))d.mineHit={...d.mineHit,texture:v};
  if(k==='particleFrom'&&v!==d.particleFrom){d.particleX=d.x;d.particleY=d.y}
  d[k]=v;
  if(k==='particleDuration')d.particleFrame=Math.min(d.particleFrame,v);
@@ -51,6 +56,7 @@ function sample(id,d,m){
  const step=d.particleTile?Math.min(list.length,d.particleTile)-1:
   Math.min(list.length-1,Math.floor((randomTiles.test(id)&&d.particleShape!=='single'?m.noise:m.age)*list.length));
  let key=source?d.particleBlock||source:'particle/'+list[step];
+ if(id==='block'&&d.mineHit&&typeof d.mineHit.texture==='string'&&/^block\/[a-z0-9_]{1,84}$/.test(d.mineHit.texture)&&C.tex(d.mineHit.texture))key=d.mineHit.texture;
  if(!d.particleTile&&defaultTiles[id]&&m.y<.22)key='particle/'+C.particleFrames(defaultTiles[id])[0];
  if(id==='elder_guardian')key='ghost';
  const fragment=source&&id!=='block_marker'?Math.floor(m.noise*31)+1:0;
@@ -100,8 +106,27 @@ C.particleTilePreview=(d,k)=>{
  return tile.url??=tile.image.toDataURL();
 };
 // The fixed seed is independent of the chosen frame, layer order and scale.
-// Motion is a pure function of the tick, so scrubbing back is lossless.
+// Reuse the local trajectories and sampled tiles of frozen bursts when
+// only the camera changes. The contents of the pack are part of the key.
+let cachePack,cacheKey;
+const bursts=new Map();
 C.moteLayout=d=>{
+ if(d.particleShape!=='burst'||d.mineHit)return layout(d);
+ if(cachePack!==C.pack||cacheKey!==C.pack?.key){
+  bursts.clear();cachePack=C.pack;cacheKey=C.pack?.key;
+ }
+ const key=JSON.stringify([d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleBlock,d.flip]);
+ let cached=bursts.get(key);
+ if(!cached){
+  cached=layout(d);
+  if(bursts.size>=128)bursts.delete(bursts.keys().next().value);
+  bursts.set(key,cached);
+ }
+ // A 2D preview can sort its copy without touching the shared layout.
+ return cached.slice();
+};
+// Motion is a pure function of the tick, so scrubbing back is lossless.
+function layout(d){
  reset();
  const id=C.particleKey(d),mode=d.particleShape,one=mode==='single',line=C.particleLine(d);
  const age=(d.particleFrame-1)/Math.max(1,d.particleDuration-1),spread=d.particleSpread;
@@ -176,7 +201,7 @@ C.moteLayout=d=>{
   if(tile)list.push({...m,turn,w:size*tile.sx,h:size*tile.sy*(id==='shriek'?.44:1),tile});
  }
  return list;
-};
+}
 // Use a fixed film aperture, not a tight bounding box per tick. Otherwise
 // a growing explosion appears to stay the same size, and a beam will swim.
 function aperture(d){
@@ -199,7 +224,7 @@ function aperture(d){
 C.particleImage=(d,width)=>{
  reset();
  const box=aperture(d),scale=Math.min(clamp(Math.ceil(width),36,3200)/box.w,3200/box.h,Math.sqrt(5000000/(box.w*box.h)));
- const key=JSON.stringify([Math.round(scale*box.w),Math.round(scale*box.h),d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleShape,d.particleFit,d.particleBlock]);
+ const key=JSON.stringify([Math.round(scale*box.w),Math.round(scale*box.h),d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleShape,d.particleFit,d.particleBlock,d.mineHit?.texture]);
  if(sheets.has(key))return sheets.get(key);
  const out=C.canvas(box.w*scale,box.h*scale),g=out.getContext('2d');g.imageSmoothingEnabled=false;
  for(const m of C.moteLayout(d).sort((a,b)=>a.z-b.z)){

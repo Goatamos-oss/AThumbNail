@@ -40,6 +40,7 @@ C.applyForeground=(current,incoming,mode)=>{
   used.add(v[key]);remap.set(old,v[key]);
  }
  for(const v of [...extra.labels,...extra.fx]){
+  C.jointLayers.remapParts(v,remap);
   for(const k of ['bind','pair','mobRider'])if(v[k]&&remap.has(v[k]))v[k]=remap.get(v[k]);
  }
  if(remap.has(extra.army.targetId))extra.army.targetId=remap.get(extra.army.targetId);

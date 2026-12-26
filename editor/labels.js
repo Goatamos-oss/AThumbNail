@@ -465,7 +465,7 @@ C.drawCutout=(g,layer,scale,...args)=>{
  g.shadowOffsetY=(layer.inkY??16)*scale;
  g.drawImage(...args);g.restore();
 };
-C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>{
+C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null,weave=null)=>{
  if(d.id==='first-person')return C.paintPov(g,d,scale,lamp,interactive);
  const light=lamp&&(d.solid||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
  const mob=C.byLabel[d.id]?.type==='mob';
@@ -475,8 +475,9 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
  const image=mob?sprite?.img:C.labelImage(d,d.width*scale,light);
  if(!image)return null;
  const wrap=coverage&&C.interleavedTitle(d);
- const t=wrap?coverage.cut(d,image):image;
+ let t=wrap?coverage.cut(d,image):image;
  const w=d.width,h=d.placeholder&&(!d.picture?.ratio||d.picture.ratio==='source')?w*d.placeholder.h/d.placeholder.w:w*t.height/t.width;
+ if(weave)t=weave(d,t,w,h);
  let plane;
  C.paintMasked(g,d.mask,g=>{
   if(mode&&sprite?.mobFeet)drawFloor(g,d,sprite);
@@ -499,8 +500,8 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
   g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
-  ...(mob&&d.mobRider&&d.behind&&d.opacity?{mountImage:t}:{}),
-  ...(C.isParticle(d)||d.id==='aim-ring'||wrap||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{}),...plane};
+  ...((d.mobRider||d.jointParts)&&d.behind&&d.opacity?{mountImage:t}:{}),
+  ...(C.isParticle(d)||d.id==='aim-ring'||wrap||weave&&t.getContext||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{}),...plane};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
  if(d.id==='first-person')return C.povPNG(d,width,scene);

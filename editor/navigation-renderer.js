@@ -167,7 +167,70 @@ function gpuWorker(buildTile,makePass){
   gl.uniform3i(location('special'),ids.water||-1,ids.ice||-1,ids.glass||-1);
   gl.uniform3i(location('bounds'),w,h,d);flag('ceiling',ceiling);
   set('fadeWidth',V.edge?V.fadeWidth:0);
-  world={w,h,d,ceiling,env,opaque,cells,plane:V.plane};
+  world={w,h,d,ceiling,env,opaque,cells,cols,packed,plane:V.plane};
+  check();
+ }
+ // Keep voxel textures resident. Refresh just the edited cells and the
+ // bounds of their 8 x 8 columns. A new material needs an updated atlas,
+ // never a second copy of the entire save.
+ function changeVolume({samples,columns,tiles}){
+  const {w,d,h,cells,cols,packed}=world,stride=w*d;
+  clearTimeout(shadeTimer);
+  if(tiles){
+   world.env=materials(tiles);
+   world.cloudTile=false;
+   const ids=tiles.ids;
+   gl.uniform3i(location('special'),ids.water||-1,ids.ice||-1,ids.glass||-1);
+   const opaque=new Uint8Array(tiles.palette.length);
+   for(let id=1;id<opaque.length;id++)opaque[id]=+((!tiles.models[id]||tiles.models[id]===5)&&!tiles.transparent[id]);
+   world.opaque=opaque;
+  }
+  let x0=w,z0=d,y0=h,x1=-1,y1=-1,z1=-1,count=0;
+  for(let j=0;j<samples.length;j+=2){
+   const i=samples[j],id=samples[j+1]&65535;
+   if(cells[i]!==id){cells[i]=id;count++}
+   packed[i]=(samples[j+1]>>>16)|(world.opaque[id]<<8);
+   const x=i%w,z=Math.floor(i/w)%d,y=Math.floor(i/stride);
+   x0=Math.min(x,x0);x1=Math.max(x,x1);
+   z0=Math.min(z,z0);z1=Math.max(z,z1);
+   y0=Math.min(y,y0);y1=Math.max(y,y1);
+  }
+  if(x1>=0){
+   gl.pixelStorei(gl.UNPACK_ROW_LENGTH,w);
+   gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT,d);
+   try{
+    const box=(name,values)=>{
+     gl.activeTexture(gl.TEXTURE0+slots.get(name));
+     gl.bindTexture(gl.TEXTURE_3D,resources[name]);
+     gl.texSubImage3D(gl.TEXTURE_3D,0,x0,z0,y0,x1-x0+1,z1-z0+1,y1-y0+1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,values,x0+z0*w+y0*stride);
+    };
+    if(count)box('cells',cells);
+    box('lamps',packed);
+   }finally{
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);gl.pixelStorei(gl.UNPACK_IMAGE_HEIGHT,0);
+   }
+  }
+  const regions=new Set();
+  for(let i=0;i<columns.length;i+=4){
+   const k=columns[i],base=(k%w&~7)+(Math.floor(k/w)&~7)*w;
+   cols[k*4+1]=columns[i+1];cols[k*4+3]=columns[i+3];regions.add(base);
+  }
+  gl.activeTexture(gl.TEXTURE0+slots.get('columns'));
+  gl.bindTexture(gl.TEXTURE_2D,resources.columns);
+  gl.pixelStorei(gl.UNPACK_ROW_LENGTH,w);
+  const before=world.ceiling;
+  try{
+   for(const base of regions){
+    const x=base%w,z=Math.floor(base/w),u=Math.min(w-x,8),v=Math.min(d-z,8);
+    let high=0;
+    for(let j=0;j<v;j++)for(let i=0;i<u;i++)high=Math.max(high,cols[(base+j*w+i)*4+1]);
+    for(let j=0;j<v;j++)for(let i=0;i<u;i++)cols[(base+j*w+i)*4]=high;
+    world.ceiling=Math.max(world.ceiling,high);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,x,z,u,v,gl.RGBA_INTEGER,gl.UNSIGNED_SHORT,cols,base*4);
+   }
+  }finally{gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0)}
+  if(world.ceiling!==before){world.sunMap=null;world.sunKey='';flag('ceiling',world.ceiling)}
+  else if(world.sunKey)world.sunKey='edited';
   check();
  }
  function sunlight(dir){
@@ -305,6 +368,7 @@ function gpuWorker(buildTile,makePass){
   if(stopped)return;
   try{
    if(m.fragment){start(m.fragment);return}
+   if(m.edits){gl.useProgram(program);changeVolume(m.edits);return}
    if(m.world){
     gl.useProgram(program);upload(m.world);
     // Complete shader and resource initialization on the worker before
@@ -387,6 +451,14 @@ C.navigationGPU=()=>{
   if(failed||!lighting.atmosphere)return Promise.resolve(false);
   if(available(v))return Promise.resolve(true);
   if(init&&source===v&&v.packKey===pack)return init.promise;
+  const edits=worker&&ready&&ready===epoch&&v.packKey===pack&&C.editPatch?.(C.editVersion(source),v);
+  if(edits){
+   try{
+    queued?.resolve(null);queued=null;source=v;
+    worker.postMessage({edits});
+    return Promise.resolve(true);
+   }catch{ /* Rebuild via the normal path. */ }
+  }
   clear();epoch++;source=v;pack=v.packKey;
   if(typeof Worker!=='function'||typeof OffscreenCanvas!=='function'||!C.navigationFragment||
      v.cells.length>30000000||((navigator.deviceMemory||8)<=2&&v.cells.length>8000000)){

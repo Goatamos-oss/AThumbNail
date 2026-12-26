@@ -91,6 +91,7 @@ function target(field,cam,x,y,settings,stands=[]){
   if(!source)return null;
   ({axis,sign}=source);
   const touch=point(pos,ray,source.t);
+  if(action==='damage')source.contact=touch;
   if(source.object){
    at=touch.map(Math.floor);at[axis]=Math.floor(touch[axis]+sign*.001);
   }else{

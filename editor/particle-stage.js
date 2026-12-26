@@ -32,6 +32,10 @@ function attachment(s,v,id,name){
 C.stageAttachment=attachment;
 // Derived placements never replace the manual stand. Detach restores it.
 C.stageEmitter=(a,v,p,s)=>{
+ if(a.mineHit?.prop){
+  const base=v.stage.find(q=>q.id===a.mineHit.prop&&q.dim===v.dimension);
+  if(base)p=C.blockDamage.follow(base,p);
+ }
  const start=attachment(s,v,a.particleFrom,a.particleAnchor);
  const end=C.particleLine(a)&&attachment(s,v,a.particleTo,a.particleGoal);
  if(start)p={...p,at:start,raise:0};
@@ -45,7 +49,55 @@ C.stageEmitter=(a,v,p,s)=>{
  }
  return {a,p};
 };
+// Moving previews share a single depth surface for consecutive billboards.
+// Keep each emitter and layer intact for picking at rest, history and PNGs.
+C.batchStageParticles=cast=>{
+ if(cast.length<3)return cast;
+ const runs=[],queue=[];
+ let count=0;
+ function flush(){
+  if(queue.length<3)runs.push(...queue);
+  else{
+   const first=queue[0];
+   const moteBatch=queue.map(({motes,yaw,pitch,roll,sceneLens})=>({motes,yaw,pitch,roll,sceneLens}));
+   runs.push({...first,moteBatch});
+  }
+  queue.length=0;count=0;
+ }
+ for(const actor of cast){
+  const m=actor.motes;
+  if(!m||m.mineHit||!actor.sceneLens||actor.stageAlpha!==100||m.angle||m.mask?.points?.length||
+     m.depthBlur||m.relight?.length||actor.lane||actor.rotation){
+   flush();runs.push(actor);continue;
+  }
+  // Bound the size of a single worker job on dense scenes.
+  if(count+m.particleCount>768)flush();
+  count+=m.particleCount;queue.push(actor);
+ }
+ flush();return runs;
+};
+function cluster(actor,rotate){
+ const out=[],root=actor.sceneLens;
+ for(const a of actor.moteBatch){
+  const m=C.particleMesh(a,rotate),q=a.sceneLens;
+  // Convert the view-space billboard to the shared camera origin. This
+  // keeps each actual fragment depth, including points behind the subject.
+  const x=(q.horizontal-root.horizontal)/root.unit,y=(q.vertical-root.vertical)/root.unit;
+  const z=(root.forward-q.forward)/root.unit,s=q.unit/root.unit;
+  for(const face of m.faces){
+   for(const v of [face.mote,face.p,face.p1,face.p2,face.p3]){
+    v[0]=v[0]*s+x;v[1]=v[1]*s+y;v[2]=v[2]*s+z;
+   }
+   out.push(face);
+  }
+ }
+ out.sort((a,b)=>a.mote[2]-b.mote[2]);
+ const all=out.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
+ if(!all.length)all.push(zero);
+ return {view:v=>v,unview:v=>v,faces:out,all,low:0,soles:[[zero]],contacts:[{bottom:0}],axes:{},anchors:{center:zero}};
+}
 C.particleMesh=(a,rotate)=>{
+ if(a.moteBatch)return cluster(a,rotate);
  const d=a.motes,yaw=rotate(0,a.yaw),view=rotate(a.pitch,0,a.roll),sign=d.flip?-1:1;
  const faces=C.moteLayout(d).map(({x,y,z,w,h,tile,turn})=>{
   const m=view(yaw([sign*x*16,y*16,z*16])),c=Math.cos(turn),s=Math.sin(turn);
@@ -55,6 +107,7 @@ C.particleMesh=(a,rotate)=>{
  }).sort((a,b)=>a.p[2]-b.p[2]);
  const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
  if(!all.length)all.push(zero);
- return {view,unview:v=>v,faces,all,low:0,soles:[[zero]],contacts:[{bottom:0}],axes:{},anchors:{center:zero}};
+ const mesh={view,unview:v=>v,faces,all,low:0,soles:[[zero]],contacts:[{bottom:0}],axes:{},anchors:{center:zero}};
+ return d.mineHit?C.blockDamage.addFaces(mesh,a,rotate):mesh;
 };
 })();

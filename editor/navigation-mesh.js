@@ -261,6 +261,7 @@ function pickMesh(data,mesh,eye,ray,limit,axes){
   const src=data.vertices,arr=new Float32Array(mesh.count*9);
   for(let k=0;k<arr.length;k+=9){
    const i=k+mesh.start*9,u=src[i+3],v=src[i+4];
+   if(src[i+8]!==5){arr.set(src.subarray(i,i+9),k);continue}
    for(let j=0;j<3;j++){
     arr[k+j]=src[i+j]-src[i+3+j]+axes[j][0]*u+axes[j][1]*v;
     arr[k+j+3]=axes[j][2];

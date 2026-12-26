@@ -589,8 +589,9 @@ function povPanel(d){
  return details('第一人称动作',
   line(item,btn('pov-home','贴边','focus','','','将手臂放回当前画幅边缘'))+
   bar('pov-side',[['left','左手'],['right','右手']],d.povSide)+
-  bar('pov-pose',Object.entries(C.povPoses),d.povPose)+
-  slide('动作进度 (%)','o.povFrame',0,100)+
+  bar('pov-pose',Object.entries(C.povPoses).slice(0,3),d.povPose)+
+  bar('pov-pose',Object.entries(C.povPoses).slice(3),d.povPose)+
+  slide(d.povPose==='vanilla'&&d.resource==='item/trident'?'蓄力进度 (%)':'动作进度 (%)','o.povFrame',0,100)+
   (active?toggle('物品附魔','o.povGlint')+(d.povGlint?color('附魔颜色','o.povTint'):''):'')+
   line(btn('pov-reticle','加瞄准环','focus'),btn('pov-aim','瞄准构图','layers'))+
   note('瞄准构图会套用冰蓝背景，添加可编辑的标题和准星。'),true,'camera')+
@@ -685,8 +686,9 @@ A.objectPanel=()=>{
    html+=glintControls(a,gear,trim);
    html+=armorControls(a,trim);
   }
-  if(studio&&posing)html+=line(btn('pose-browser','浏览动作库','bone'),btn('personal-poses','我的动作','folder'))+pose+heading;
-  if(!studio)html+='<div class="ore-sub">姿态与站位</div>'+(posing?pose+heading:heading+pose);
+  const jointLayers=()=>details('关节图层',A.jointPanel.render(d),false,'layers');
+  if(studio&&posing)html+=line(btn('pose-browser','浏览动作库','bone'),btn('personal-poses','我的动作','folder'))+pose+jointLayers()+heading;
+  if(!studio)html+='<div class="ore-sub">姿态与站位</div>'+(posing?pose+jointLayers()+heading:heading+pose+jointLayers());
   const stateSection=studio?((name,fields)=>'<div class="desk-state">'+fields+'</div>'):details;
   const damage=stateSection('受击变红',toggle('受击变红','a.hurt')+
    (a.hurt?slide('变红强度 (%)','a.hurtStrength',0,100)+slide('受击帧','a.hurtFrame',0,9)+A.frameStrip('hurtFrame',0,9)+
@@ -878,6 +880,7 @@ A.objectPanel=()=>{
     const riders=s.actors.filter(a=>!A.pinned(a.id));
     if(riders.length||d.mobRider)prop+=select('骑手遮挡','o.mobRider',{'':'无',...Object.fromEntries(riders.map(a=>[a.id,a.name]))});
    }
+   if(!pinned&&d.mobRider)prop+=btn('joint-from-mount','调整关节图层','layers',d.uid,'wide');
    const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slide(title,'o.'+k,lo,hi)).join('');
    prop+=dials(C.creatureDials);
    if(C.mobHasHead(d.id,d.mobPose)){

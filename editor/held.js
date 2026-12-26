@@ -57,6 +57,7 @@ C.extrudeSprite=extrude;
 // Grip UV and display orientation for item families. The flat/generated and the
 // handheld model parents in Java have different third-person transforms.
 function profile(k,t){
+ if(k==='block/lever')return [12.4,.5,.91,89,0,90,.89];
  if(/_spear$/.test(k))return [t.width>16?25.6:17,.55,.55,45,0,0,1];
  if(k==='item/trident')return [22,.34,.66,45,-6,0,1.24];
  if(k==='item/mace')return [16,3.55/16,12.45/16,55,0,0,1];
@@ -82,7 +83,7 @@ const kind=raw=>{
  if(k==='item/shield'||k==='item/trident'||k==='item/mace'||k==='item/bow')return k.slice(5);
  if(/_(sword|axe|hoe|pickaxe|shovel|spear)$/.test(k)||k.includes('crossbow')||k==='item/spyglass')return 'tool';
  if(k.endsWith('torch')||lantern(k))return 'lamp';
- if(k.startsWith('block/'))return 'block';
+ if(k.startsWith('block/'))return C.blockItems?.mesh(k)?.sprite?'small':'block';
  return 'small';
 };
 C.itemAxis=key=>!C.isLocalModel?.(key)&&(/_(?:sword|spear|axe|hoe|pickaxe|shovel)$/.test(key)||key==='item/mace');
@@ -301,6 +302,7 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const grip=at([0,0,0]);
  if(!key||key==='none')return grip;
  const glint=gear.glint,style={repeat:true,prop:true,glint,hand:side};
+ if(!gear.cuboids&&key.startsWith('block/')&&C.blockItems?.held?.({key,side,style,at,add,box,fn,addFace,s,handed}))return grip;
  if(C.isLocalModel?.(key)||gear.cuboids){
   const model=gear.cuboids?C.atlasModel(gear.cuboids,key):C.modelData(key);
   if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3)});
@@ -403,8 +405,8 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
   }
  }
  const tile=a.motionFrame||a.clipFrame?C.motion.bowTexture(a,side,key):key;
- const t=C.tex?.(tile.replace(/_spear$/,'_spear_in_hand'))||C.tex?.(key)||C.propTexture(key);
- if(['cube','box','ice','crystal'].includes(key)||key.startsWith('block/')&&!key.endsWith('torch')){
+ const t=C.blockItems?.mesh(key)?.sprite||C.tex?.(tile.replace(/_spear$/,'_spear_in_hand'))||C.tex?.(key)||C.propTexture(key);
+ if(['cube','box','ice','crystal'].includes(key)||key.startsWith('block/')&&!key.endsWith('torch')&&!C.blockItems?.mesh(key)?.sprite){
   const blocks=C.handBlock?.(key),turn=fn(12,handed*31,0);
   const frame=p=>at(add([0,.55*s,3.15*s],turn(p)));
   const pieces=blocks?[[['front','back','left','right'],blocks[0]],[['top'],blocks[1]],[['bottom'],blocks[2]]]:[[null,t]];

@@ -37,6 +37,7 @@ add(1,[
  ['pixel','绘制像素对象','Draw pixel art',1,'B',false],
  ['lock','锁定或解锁图层','Lock layer',1,'L',false],
  ['layers','图层列表','Layer list',1,'Shift+Y',()=>A.run('layer-list')],
+ ['jointLayers','关节图层','Joint layers',1,'',()=>A.run('joint-layers')],
  ['mirror','镜像选中对象','Mirror selection',1,'M',false],
  ['mask','钢笔蒙版','Pen mask',1],
  ['image','导入图片元素','Import image',1,'Shift+I'],

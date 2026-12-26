@@ -108,3 +108,27 @@
  #mobile #layer-mobile{flex-basis:31px;min-width:28px}
  #mobile button{padding-inline:3px;font-size:12px}
 }
+
+/* Character layers use the existing inspector instead of covering the preview. */
+.joint-layers{
+ display:grid;gap:9px;min-width:0;container-type:inline-size;
+ & p{margin:0;color:var(--muted,var(--dim));font-size:12px;line-height:1.5}
+ & .jl-select,& select{min-width:0;width:100%;max-width:100%}
+ & .jl-list{display:grid;gap:4px}
+ & .jl-level,& .jl-cross{display:grid;align-items:center;gap:3px;min-width:0}
+ & .jl-level{grid-template-columns:minmax(0,1fr) 30px minmax(42px,18%) 30px}
+ & .jl-cross{grid-template-columns:minmax(0,1fr) minmax(49px,23%) minmax(49px,23%)}
+ & .jl-level span,& .jl-cross span{font-size:13px;overflow-wrap:anywhere;line-height:1.3}
+ & button[data-depth-cmd]{padding:2px;min-width:0;min-height:29px;height:auto;font-size:12px;line-height:1.25;letter-spacing:normal;font-variant-numeric:tabular-nums}
+ & button[data-depth-cmd=front],& button[data-depth-cmd=back]{font-size:18px}
+ & button[aria-pressed=true]{background:var(--on-fill,var(--hover));color:var(--on-text,var(--aqua));border-color:var(--on-line,var(--aqua))}
+ & .jl-foot{display:flex;justify-content:flex-end;gap:6px}
+ & .jl-foot button[data-depth-cmd]{padding-inline:8px}
+}
+#rig-editor .jl-rig{margin-block:8px 4px}
+#rig-editor .jl-rig summary{cursor:pointer;font-size:13px;padding:4px 0}
+#rig-editor .jl-rig[open] summary{margin-bottom:5px}
+@container (width < 200px){
+ .joint-layers .jl-level span,.joint-layers .jl-cross span{font-size:12px}
+ .joint-layers .jl-level{grid-template-columns:minmax(0,1fr) 25px 40px 25px}
+}

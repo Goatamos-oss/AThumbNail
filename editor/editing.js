@@ -161,6 +161,8 @@ A.materialize=(s,packet,three=false)=>{
  }
  for(const a of labels){
   if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
+  if(a.mineHit?.prop&&mapping.has(a.mineHit.prop))a.mineHit.prop=mapping.get(a.mineHit.prop);
+  if(three)delete a.jointParts;else C.jointLayers.remapParts(a,mapping);
   if(a.mobRider){
    if(!three&&mapping.has(a.mobRider))a.mobRider=mapping.get(a.mobRider);
    else delete a.mobRider;

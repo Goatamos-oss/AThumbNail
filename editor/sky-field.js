@@ -118,13 +118,9 @@ C.estimateBlockLight=async v=>{
  }
  return light;
 };
-C.estimateSky=async world=>{
- const {width:w,depth:d,cells,ids,palette,canopy,models,transparent,geometry}=world;
- if(world.skyLight||!canopy)return null;
- const stride=w*d;
- let ceiling=0;
- for(const h of canopy)if(h>ceiling)ceiling=h;
- if(!ceiling)return null;
+C.liveMasks=lightMasks;
+C.liveSky=world=>{
+ const {palette,ids,transparent,models,geometry}=world;
  const kind=new Uint8Array(palette.length);
  for(const [key,id] of Object.entries(ids)){
   const code=key.split('@')[0];
@@ -135,6 +131,16 @@ C.estimateSky=async world=>{
   else if(!models[id]||models[id]===5)kind[id]=2;
   else if(models[id]>=3&&geometry[id]?.some(b=>b[0]<=0&&b[2]<=0&&b[3]>=1&&b[5]>=1&&b[4]-b[1]>.12))kind[id]=1;
  }
+ return kind;
+};
+C.estimateSky=async world=>{
+ const {width:w,depth:d,cells,ids,palette,canopy,models,transparent,geometry}=world;
+ if(world.skyLight||!canopy)return null;
+ const stride=w*d;
+ let ceiling=0;
+ for(const h of canopy)if(h>ceiling)ceiling=h;
+ if(!ceiling)return null;
+ const kind=C.liveSky(world);
  // Temporary encoding is zero for a solid and 1..16 for open space.
  // Above the highest occupied layer the whole world is sunlit.
  const size=ceiling*stride,level=new Uint8Array(size).fill(16);

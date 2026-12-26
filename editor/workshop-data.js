@@ -35,13 +35,13 @@ const mask=m=>{
 const lightFields='grain kickEnabled kickColor kickPower kickAngle kickHeight kickHard kickProps referenceGrade upperFade lowerFade fill cool bounce occlusion self specular skyReflection shadowMode shadowColor shadow shadowSoft shadowDepth shadowLength contact source lightX lightY lightZ falloff id angle elevation ambient key vignette saturation contrast tint bloom';
 const crowdFields='show shape x y bottom top shift tilt lean pitch rows columns size armor secondArmor trim trimColor secondTrim secondTrimColor bank item left carry pose angles offsets flex mirror skin skins glint glintAmount secondGlintAmount direction visor lowerShade gap depthCurve farScale blockRows blockCols depthGap exposure saturation fade spread perspective sideDepth armorOnly shieldHorizontal shieldTurn shieldGlint shieldBrightness cast shield shieldInk shieldPattern shieldText facing targetX targetY targetId variation seed scatter rankScatter lookUp canvasLocked';
 const cutoutFields='layerShadow inkColor inkOpacity inkBlur inkX inkY ';
-const actorFields=cutoutFields+'raScale laScale id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets flex motionFrame clipFrame yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
-const labelFields=cutoutFields+'cleanType letterHeight mobRider mobShape faceParts id uid mobGlow mobLight mobCast mobGround bodyPitch mobRoll wingSpread wingLift neckCurl neckPitch tailCurl tailPitch lane x y visible bind flip behind width opacity color angle edge border text bracket bg slant shadow playerName block span depth rise standU standV azimuth tilt convergence brightness blockScale crystalYaw crystalPitch crystalPhase exposure mobLook mobState mobTint mobYaw mobPitch headTurn headNod mobPose mobBones phase depthBlur softShadow harness goggles riders riderSkin riderArmor riderScale behindCrowd eyeLight icon fill rows cols wide lineStep textBorder inventory amount brightBorder slot path style bottom prefix badgeColor sender suffix shine pixelBold nameFont titleFont sideColor lean vanish fringe drop resource solid blockCut modelYaw modelPitch modelRoll canvasLocked';
+const actorFields=cutoutFields+'jointDepth raScale laScale id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets flex motionFrame clipFrame yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
+const labelFields=cutoutFields+'jointParts cleanType letterHeight mobRider mobShape faceParts id uid mobGlow mobLight mobCast mobGround bodyPitch mobRoll wingSpread wingLift neckCurl neckPitch tailCurl tailPitch lane x y visible bind flip behind width opacity color angle edge border text bracket bg slant shadow playerName block span depth rise standU standV azimuth tilt convergence brightness blockScale crystalYaw crystalPitch crystalPhase exposure mobLook mobState mobTint mobYaw mobPitch headTurn headNod mobPose mobBones phase depthBlur softShadow harness goggles riders riderSkin riderArmor riderScale behindCrowd eyeLight icon fill rows cols wide lineStep textBorder inventory amount brightBorder slot path style bottom prefix badgeColor sender suffix shine pixelBold nameFont titleFont sideColor lean vanish fringe drop resource solid blockCut modelYaw modelPitch modelRoll canvasLocked';
 const fxFields='id uid lane color x y width opacity angle behind amount text anchor bind pair pairAnchor align flip flipY visible distribution particleSize seed beam dim spill pool spread soft depth incline dust';
 const validSkin=id=>typeof id==='string'&&C.skinStyles.some(s=>s.id===id);
 function layer(src,fx=false){
  check(!src.file&&!src.paintFile,'请先移除本机图片、外部模型、绘制贴图或自定义平台贴图。');
- const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones mobShape faceParts');
+ const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones mobShape faceParts jointParts');
  if(src.occlusion)d.occlusion=pick(src.occlusion,'kind id z');
  if(!fx&&d.id==='file'){
   check(C.validSwatch(src.placeholder)&&src.file==null&&!src.pixelArt,'图片需要先生成投稿副本。');
@@ -64,6 +64,7 @@ function layer(src,fx=false){
  if(!fx&&C.isParticle(src)){
   const keys=Object.keys(C.particleDefaults(C.particleKey(src))).filter(k=>k.startsWith('particle'));
   Object.assign(d,pick(src,[...keys,'particleX','particleY'].join(' ')));
+  if(src.mineHit!=null)d.mineHit=pick(src.mineHit,'step noChips cell prop material texture boxes offset','cell boxes offset');
   check(C.particleValid(d));
  }
  if(!fx&&src.aspect!=null)d.aspect=src.aspect;
@@ -111,7 +112,7 @@ function recipe(scene,name){
  check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=24);
  s.actors=scene.actors.map((a,index)=>{
   const look=C.publicCharacter({format:'athumbnail-character',version:1,name:'角色',look:a}).look;
-  const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame'),name:'人物 '+(index+1),...look};
+  const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame jointDepth'),name:'人物 '+(index+1),...look};
   if(a.mask)obj.mask=mask(a.mask);
   if(a.occlusion)obj.occlusion=pick(a.occlusion,'kind id z');
   return obj;

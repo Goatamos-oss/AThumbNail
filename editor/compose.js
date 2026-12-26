@@ -602,20 +602,18 @@ function stackOrder(jobs,overlays=[]){
  };
  return [...jobs,...overlays].sort((a,b)=>rank(a)-rank(b));
 }
-// The mount is already painted under the rider. Project its actual alpha
-// into rider space and open only the far limb pixels. Never edit cached
-// artwork or use an absolute path on the cover: hide/move the horse and
-// the rider immediately becomes whole again.
-function seatRider(sprite,a,mounts,x,y,scale,duel){
+// Project the resolved object into the rider's raster. The cached sprite
+// stays untouched, so moving or hiding a layer restores every covered pixel.
+function behindJoints(sprite,a,layers,x,y,scale,duel){
  const {parts,w,h}=sprite;
- if(!parts||!mounts?.length)return sprite;
+ if(!parts||!layers?.length)return sprite;
  const img=C.canvas(w,h),ctx=img.getContext('2d',{willReadFrequently:true});
- ctx.save();
- ctx.translate((a.x-x)*scale,(a.y-y)*scale);
- ctx.scale(scale,scale);ctx.rotate(-(a.rotation||0)*Math.PI/180);ctx.translate(-a.x,-a.y);
- for(const {d,image} of mounts){
-  const height=d.width*image.height/image.width;
-  ctx.save();
+ let alpha;
+ for(const {d,image,height,bits} of layers){
+  if(bits===0)continue;
+  ctx.clearRect(0,0,w,h);ctx.save();
+  ctx.translate((a.x-x)*scale,(a.y-y)*scale);
+  ctx.scale(scale,scale);ctx.rotate(-(a.rotation||0)*Math.PI/180);ctx.translate(-a.x,-a.y);
   if(duel?.enabled&&d.lane)C.clipLane(ctx,duel,d.lane);
   C.paintMasked(ctx,d.mask,g=>{
    g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
@@ -625,31 +623,67 @@ function seatRider(sprite,a,mounts,x,y,scale,duel){
    g.drawImage(image,-d.width/2,-height/2,d.width,height);g.restore();
   });
   ctx.restore();
+  const mask=ctx.getImageData(0,0,w,h).data;
+  for(let i=0,j=3;i<parts.length;i++,j+=4){
+   const part=parts[i];
+   if(!part||!mask[j]||!sprite.alpha[j])continue;
+   if(bits==null?!(part&4):!(bits&(1<<((part>>3)-1))))continue;
+   alpha??=sprite.alpha.slice();
+   alpha[j]*=1-mask[j]/255;
+  }
  }
- ctx.restore();
- const frame=ctx.getImageData(0,0,w,h),buf=frame.data,src=sprite.alpha;
- let clipped=false;
- for(let i=0,j=0;i<parts.length;i++,j+=4){
-  const cover=parts[i]&4?buf[j+3]:0;
-  if(cover&&src[j+3])clipped=true;
-  buf[j]=src[j];buf[j+1]=src[j+1];buf[j+2]=src[j+2];
-  buf[j+3]=src[j+3]*(1-cover/255);
+ if(!alpha)return sprite;
+ ctx.putImageData(new ImageData(alpha,w,h),0,0);
+ return {...sprite,img,alpha};
+}
+// For foreground labels do the inverse, so other people and other layers
+// stay at their own depth. Reuse the mask for hit testing through the label.
+function frontJoints(d,image,w,h,cast,duel,scale){
+ if(!cast||!d.jointParts?.length||d.behind)return image;
+ const list=d.jointParts.filter(([id,bits])=>bits!==255&&cast.has(id));
+ if(!list.length)return image;
+ const z=Math.min(Math.max(image.width/w,scale),4096/Math.max(w,h),Math.sqrt(8000000/(w*h)));
+ const dest=C.canvas(Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z))),g=dest.getContext('2d');
+ g.imageSmoothingEnabled=!(d.pixelArt||d.picture?.pixel);
+ g.drawImage(image,0,0,dest.width,dest.height);
+ g.translate(dest.width/2,dest.height/2);g.scale(dest.width/w,dest.height/h);
+ if(d.slant)g.transform(1,-d.slant,0,1,0,0);
+ if(d.flip)g.scale(-1,1);
+ g.rotate(-d.angle*Math.PI/180);g.translate(-d.x,-d.y);
+ for(const [id,bits] of list){
+  const {a,sprite,x,y,ratio,side,edge}=cast.get(id);
+  const {w:sw,h:sh,parts,alpha}=sprite;
+  const matte=C.canvas(sw,sh),m=matte.getContext('2d'),frame=m.createImageData(sw,sh);
+  for(let i=0,j=3;i<parts.length;i++,j+=4){
+   const part=parts[i]>>3;
+   if(part&&!(bits&(1<<(part-1))))frame.data[j]=alpha[j];
+  }
+  m.putImageData(frame,0,0);
+  g.save();g.globalCompositeOperation='destination-out';
+  if(side)C.clipLane(g,duel,side);
+  C.paintMasked(g,a.mask,ctx=>{
+   ctx.save();C.clipLedge(ctx,edge);ctx.translate(a.x,a.y);ctx.rotate((a.rotation||0)*Math.PI/180);
+   ctx.drawImage(matte,x-a.x,y-a.y,sw/ratio,sh/ratio);ctx.restore();
+  });
+  g.restore();matte.width=matte.height=1;
  }
- if(!clipped)return sprite;
- ctx.putImageData(frame,0,0);
- return {...sprite,img,alpha:buf};
+ return dest;
 }
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  state=C.renderLayerState(state);
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
- const riders=!solo&&state.labels.some(d=>d.mobRider)?
-  new Set(state.labels.filter(d=>d.visible&&d.mobRider&&d.behind&&d.opacity).map(d=>d.mobRider)):null;
+ let riders;
+ if(!solo)for(const d of state.labels)if(d.jointParts||d.mobRider){
+  for(const [id] of C.jointLayers.targets(d))(riders??=new Set()).add(id);
+ }
  const projection=C.printBackdrop(state);
  const castActors=C.sceneActors(state,solo,projection).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
  const spots=C.spots(state,castActors);
  const orbs=solo?[]:C.orbSources(state,castActors);
- const jobs=castActors.sort(C.actorDrawOrder).map(a=>{
+ castActors.sort(C.actorDrawOrder);
+ const preview=interactive&&!solo&&state.background.inMotion;
+ const jobs=(preview?C.batchStageParticles(castActors):castActors).map(a=>{
   const actual=a.size*(interactive&&a.sceneLens?k:Math.max(.38,k));
   // Resolve hard diagonal silhouettes at higher sampling density without
   // blurring the source texture. Keep full-size frames and drag previews
@@ -760,16 +794,21 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   ground(ctx,subject,sprite,{...l,shadowDepth:Math.min(100,(l.shadowDepth??28)*pitch/.28)},k,support?null:plate);
   ctx.restore();
  }
- let mounts;
+ let mounts,cast;
+ const weave=(d,t,w,h)=>frontJoints(d,t,w,h,cast,state.duel,k);
  function paintLabel(d){
   const clip=state.duel?.enabled&&d.lane;
   if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
   try{
-   const info=C.paintLabel(g,d,k,l,interactive,coverage,mobFloor);
+   const info=C.paintLabel(g,d,k,l,interactive,coverage,mobFloor,
+    d.jointParts&&C.jointLayers.jointTarget(d)?weave:null);
    if(info?.mountImage){
-    mounts??=new Map();
-    if(!mounts.has(d.mobRider))mounts.set(d.mobRider,[]);
-    mounts.get(d.mobRider).push({d,image:info.mountImage});
+    for(const [id,bits] of C.jointLayers.targets(d)){
+     mounts??=new Map();
+     if(!mounts.has(id))mounts.set(id,[]);
+     mounts.get(id).push({d,image:info.mountImage,height:info.h,bits});
+    }
+    delete info.mountImage;
    }
    if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
   }finally{if(clip)g.restore()}
@@ -919,7 +958,10 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(sprite.hidden)continue;
    depth?.record(sprite,a,x,y,scale);
   }
-  if(job.light.mountParts)sprite=seatRider(sprite,a,mounts?.get(a.id),x,y,scale,state.duel);
+  if(job.light.mountParts&&sprite.parts){
+   sprite=behindJoints(sprite,a,mounts?.get(a.id),x,y,scale,state.duel);
+   (cast??=new Map()).set(a.id,{a,sprite,x,y,ratio:scale,side,edge});
+  }
   coverage?.record(a,sprite,x,y,scale,edge,side,state.duel);
   if(a.relight?.length&&!b.inMotion)sprite=C.relight.paint(sprite,a.relight);
   const outline=Math.ceil(a.outline*scale);

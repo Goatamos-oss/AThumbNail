@@ -311,6 +311,8 @@ function geometry(a,mounted=false){
  // A mirrored rider exchanges sides. Boots and bent knees share the tag.
  const far=(r,l)=>r([0,0,0])[2]<l([0,0,0])[2]?r:l;
  const farLeg=mounted&&far(rl,ll),farArm=mounted&&far(rightArm,leftArm);
+ const numbered=mounted||a.jointDepth;
+ const jointCode=f=>f===head?2:f===rightArm?3:f===leftArm?4:f===rl?5:f===ll?6:1;
  const faces=[],contacts=[{bottom:0},{bottom:0}];
  const addFace=(f,A,B,D,src,uv,normal,options)=>{
   const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
@@ -354,6 +356,7 @@ function geometry(a,mounted=false){
    if(flip){uv[0]+=uv[2];uv[2]*=-1}
    const meta={name,contact,head:f===head,arm:f===rightArm||f===leftArm,...options};
    if(mounted&&(f===farLeg||f===farArm))meta.farLimb=true;
+   if(numbered)meta.jointCode=jointCode(f);
    if(!fold||axis[1]){
     addFace(axis[1]<0?distal(f):f,A,B,D,src,uv,axis,meta);
     return;
@@ -814,7 +817,9 @@ function raster(C,params,data,lens){
  const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
- if(light.titleParts||light.mountParts)proj.parts=new Uint8Array(w*h);
+ if(light.titleParts||light.mountParts||a.jointDepth)proj.parts=new Uint8Array(w*h);
+ if(light.mountParts||a.jointDepth)proj.joints=true;
+ if(a.jointDepth)proj.ranks=[-128,...a.jointDepth];
  if(light.orbs?.length){
   // Intersect the screen ray with the plane of the bound hand, in the
   // same model coordinates as the actual illuminated surfaces.
@@ -877,6 +882,12 @@ function workerInput(params,data){
   const key='misc/enchanted_glint_'+kind;glint[key]=pixelsOnly(C.tex?.(key));
  }
  const {all,soles,axes,anchors,contacts,fallPivot,airUp,motionOrigin}=data;
+ // Face vertices already contain each emitter's position. A worker only
+ // needs the small visibility and projection record, never the layer list.
+ if(params.a.moteBatch){
+  const {moteBatch,...a}=params.a;
+  params={...params,a};
+ }
  return {params,data:{all,soles,axes,anchors,contacts,faces,fallPivot,airUp,motionOrigin},glint};
 }
 function receiveActor({data:{params,data,glint}}){

@@ -64,6 +64,13 @@ function valid(s){
  return true;
 }
 function prune(s){
+ if(s.labels?.some(d=>d.mobRider||d.jointParts)){
+  const people=new Map(s.actors.map(a=>[a.id,a.id]));
+  for(const d of s.labels){
+   if(d.mobRider&&!people.has(d.mobRider))delete d.mobRider;
+   if(d.jointParts?.some(([id])=>!people.has(id)))remapParts(d,people);
+  }
+ }
  if(!s.layerGroups)return;
  const ids=new Set(objects(s).map(key));
  for(const g of s.layerGroups)ids.add(g.id);
@@ -99,6 +106,33 @@ function remap(list,ids,preserveLocks=false){
  }
  return copies;
 }
+// One byte per covered pixel is shared with interleaved titles. Bits 0–1
+// identify title categories, bit 2 marks far limbs for automatic riding,
+// and bits 3–6 identify the individual limb or held item for manual edits.
+const joints=['body','head','ra','la','rl','ll','right','left'];
+const jointTarget=d=>!!d&&!d.bind&&!d.floatPanel&&!d.occlusion&&
+ !['platform','first-person'].includes(d.id)&&!C.isParticle(d)&&!C.interleavedTitle(d);
+function remapParts(d,ids){
+ if(!d.jointParts)return;
+ const next=d.jointParts.filter(([id])=>ids.has(id)).map(([id,m])=>[ids.get(id),m]);
+ if(next.length)d.jointParts=next;else delete d.jointParts;
+}
+function setDepth(a,index,level){
+ const depths=a.jointDepth?.slice()||joints.map(()=>0);
+ depths[index]=Math.min(8,Math.max(-8,Math.round(level)));
+ if(depths.some(Boolean))a.jointDepth=depths;else delete a.jointDepth;
+}
+function setParts(d,id,bits){
+ const rest=(d.jointParts||[]).filter(([owner])=>owner!==id);
+ if(d.mobRider===id)delete d.mobRider;
+ if(bits!=null)rest.push([id,bits]);
+ if(rest.length)d.jointParts=rest;else delete d.jointParts;
+}
+function targets(d){
+ return d.visible&&d.opacity&&(d.jointParts||d.mobRider)&&jointTarget(d)?
+  [...(d.jointParts||[]),...(d.mobRider&&d.behind?[[d.mobRider,null]]:[])]:[];
+}
+C.jointLayers={joints,jointTarget,remapParts,setDepth,setParts,targets};
 C.layers={objects,index,valid,prune,capture,remap,title,MAX_DEPTH,MAX_GROUPS};
 // Visibility is inherited only while drawing. A folded or hidden parent
 // never overwrites an individual eye flag, including on save and undo.

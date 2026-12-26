@@ -104,6 +104,13 @@ function shortcuts(d){
  add('素材','导入模组模型','box','导入模型 · Blockbench / JAR','blockbench bbmodel .bbmodel bb 工程 模型导入 导入模型 mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
+ add('角色','关节图层','layers',d?'动作编排 → 关节图层':'姿势 → 关节图层','手臂 左腿 右腿 内部 排序 远近 关节 遮挡 坐骑 骑马 穿插 关节层级 joint layers rider order',()=>{
+  if(d){
+   pose(false)();
+   const section=$('rig-depth')?.closest('details');
+   if(section){section.open=true;section.scrollIntoView({block:'nearest'})}
+  }else A.run('joint-layers');
+ });
  add('角色','旋转关节与姿势','user',actorHelp,'动作编排 动作窗口 pose studio posestudio 关节 摆动作 保存动作 动作模板 dongzuo',pose(false));
  add('角色','原版动作定格','play','播放玩家行为，截取一帧','逐帧 原版动画 播放 动作 截图 定格 蹲下 趴下 挥剑 挥砍 挥锤 格挡 行走 进食 拉弓 vanilla player actions freeze frame pose walk swing block eat',()=>{
   if(!A.currentPlayer()){
@@ -259,6 +266,7 @@ function routes(scene){
  set('交换左右手物品',gear+' / 交换左右手物品','[data-action=swap-hands]');
  set('盔甲纹饰',cast+' / 纹饰','[data-action=actor-tab][data-val=trim]');
  set('动作与镜像',pose+' / 左右镜像','[data-action=mirror]');
+ set('关节图层',pose+' / 关节图层','#properties [data-depth-owner],#rig-depth');
  set('旋转关节与姿势',pose+' / 动作编排','[data-action=pose-studio]');
  set('自由移动肢体',pose+' / 动作编排 / 自由移动','[data-rig=translate]');
  set('原版动作定格',pose+' / 原版动作定格','[data-action=motion-picker]');

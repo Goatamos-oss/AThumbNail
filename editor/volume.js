@@ -655,6 +655,30 @@ function rayThread(ray){
  self.onmessage=({data:m})=>{
   try{
    if(m.world)world=m.world;
+   if(m.edits){
+    const {samples,tiles,columns}=m.edits;
+    if(tiles)Object.assign(world,tiles);
+    if(!world.skyLight){
+     const sky=new Uint8Array(Math.ceil(world.cells.length/2)).fill(255);
+     if(world.estimatedSky)sky.set(world.estimatedSky);
+     world.skyLight=sky;world.estimatedSky=null;
+    }
+    world.blockLight??=new Uint8Array(world.cells.length);
+    for(let i=0;i<samples.length;i+=2){
+     const j=samples[i],value=samples[i+1],s=(j&1)*4;
+     world.cells[j]=value&65535;
+     world.skyLight[j>>1]=(world.skyLight[j>>1]&~(15<<s))|((value>>>16&15)<<s);
+     world.blockLight[j]=value>>>20;
+    }
+    for(let i=0;i<columns.length;i+=4){
+     const k=columns[i];
+     world.canopy[k]=columns[i+1];
+     if(world.shadeCanopy)world.shadeCanopy[k]=columns[i+2];
+     if(world.edge)world.edge[k]=columns[i+3];
+    }
+    world.sunKey='';world.sunMap=null;world.cap=null;world.ceiling=0;
+   }
+
    const {id,w,h,cam,lighting,left,cols,span}=m;
    const depth=lighting.captureDepth?new Float32Array(span*h):null;
    const p=ray(world,cam,w,h,lighting,depth,left,span);
@@ -746,7 +770,10 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
    for(let i=0;i<count;i++){
     const slot=pool[i],left=offset(i),cols=offset(i+1)-left;
     const span=cols+Number(step>1&&i<count-1);
-    slot.worker.postMessage({id,w,h,left,cols,span,world:slot.loaded?null:snapshot||world,lighting,cam});
+    const edits=!slot.loaded&&!slot.shared&&slot.version&&C.editPatch?.(slot.version,world);
+    slot.worker.postMessage({id,w,h,left,cols,span,world:slot.loaded||edits?null:snapshot||world,edits,lighting,cam});
+    if(!slot.loaded&&!edits)slot.shared=!!snapshot;
+    slot.version=C.editVersion?.(world);
     slot.loaded=true;
    }
   }catch{fallback(r)}

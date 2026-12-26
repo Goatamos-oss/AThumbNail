@@ -356,7 +356,8 @@ C.loadTexture=k=>active.load(C.packPath(k));
 C.tex=k=>active?.cache.get(C.packPath(k));
 C.texSrc=k=>active?.src(C.packPath(k));
 C.prepareItems=async keys=>{
- await Promise.all([...new Set(keys)].filter(Boolean).map(async k=>{
+ const list=[...new Set(keys)].filter(Boolean);
+ const assets=list.map(async k=>{
   if(C.isLocalModel?.(k)){
    try{await C.loadModel(k)}
    catch{C.app?.toast?.('部分手持模型尚未载入。请在「装备 → 本地模型」中选择对应资源包。',true)}
@@ -371,7 +372,8 @@ C.prepareItems=async keys=>{
   if(k.endsWith('_spear'))await C.loadTexture(k+'_in_hand');
   if(k==='item/spyglass')await C.loadTexture('item/spyglass_model');
   if(k.startsWith('item/')&&k.endsWith('lantern'))await C.loadTexture(k.replace('item/','block/'));
- }));
+ });
+ await Promise.all([...assets,C.blockItems?.prepare(list)]);
 };
 let initialPlayers=null,generation=0;
 C.selectPack=async(version=L.defaultVersion,custom=null)=>{
@@ -383,7 +385,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  if(attempt!==generation)return false;
  refreshStyles();
  const candidate=selectPack(version,custom);
- const always=candidate.names.filter(n=>C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
+ const always=candidate.names.filter(n=>/^block\/destroy_stage_[0-9]$/.test(n)||C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
  await Promise.all([...always,'environment/snow','environment/rain','item/goat_horn','item/potion','item/brush',...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial)return false;
  active=C.pack=candidate;
@@ -724,7 +726,7 @@ function blockBoxes(code){
  return a;
 }
 C.blockBoxes=blockBoxes;
-C.prepareVolume=async (V,parent=null)=>{
+C.prepareVolume=async (V,parent=null,paletteOnly=false)=>{
  const selected=active.key,version=active.version;
  if(V.packKey===selected&&(!V.missingRules||!C.vanilla.models(version)))return V;
  const hasDetails=Object.keys(V.ids).some(k=>k.indexOf('@')!==k.lastIndexOf('@'));
@@ -805,6 +807,7 @@ C.prepareVolume=async (V,parent=null)=>{
  V.tex=tex;V.models=models;V.decals=decals;V.geometry=geometry;V.regions=regions;V.transforms=transforms;
  V.transparent=transparent;V.sunKey='';
  V.water=liquid?{tile:liquid,levels:fluids,flow:fluids.some(n=>n>0&&n<8)}:null;
+ if(paletteOnly){V.environment=environment;V.packKey=selected;return V}
  // Keep the geometric ceiling for ray traversal. A pane or a flower
  // above a surface does not cast a full skylight shadow on that column.
  const stride=V.width*V.depth,shade=new Uint16Array(stride);

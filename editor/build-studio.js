@@ -4,10 +4,10 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc}=A,F=C.buildField,B=C.buildBrush;
 const S=C.blockStates,P=C.buildStatePanel;
-const actions={add:'搭建',replace:'替换',erase:'破坏',restore:'还原'};
+const actions={add:'搭建',replace:'替换',erase:'破坏',restore:'还原',damage:'裂纹'};
 const shapes={brush:'画笔',line:'直线',rect:'铺面',frame:'围框'};
 const anchors={surface:'贴面',air:'悬空',level:'定高'};
-const colors={add:'#70ffde',replace:'#ffcd6b',erase:'#ff7586',restore:'#94b8ff'};
+const colors={add:'#70ffde',replace:'#ffcd6b',erase:'#ff7586',restore:'#94b8ff',damage:'#ffd077'};
 const name=k=>C.resourceName('block/'+k);
 const beltKey='athumbnail.builder.v1';
 const defaults=['stone','grass_block','oak_planks','stone_bricks','glass','sea_lantern','oak_log','cherry_leaves','diamond_block'];
@@ -18,7 +18,7 @@ function buttons(k,rows,selected){
 function range(label,k,lo,hi,value){
  return `<label class="build-range"><span>${label}</span><input type="range" data-count="${k}" min="${lo}" max="${hi}" value="${value}" aria-label="${label}"><input type="number" id="build-${k}" data-count="${k}" min="${lo}" max="${hi}" value="${value}" aria-label="${label}数值"></label>`;
 }
-C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active,leave})=>{
+C.setupBlockBuilder=(d,{view,draw:redraw,on,coords,markers,shelf,track,status,isShown,active,leave})=>{
  const f=d.blocks.field,ink=markers.getContext('2d'),library=F.materials();
  const list=new Set(library),materials=library.map(k=>'block/'+k);
  const body=view.closest('.space-body');
@@ -33,17 +33,17 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   if(Number.isInteger(saved?.slot)&&recent[saved.slot])slot=saved.slot;
  }catch{}
  const tool={block:recent[slot]||library[0],action:'add',shape:'brush',anchor:'surface',
-  plane:'auto',cut:'full',distance:5,level:f.low,thickness:1};
+  damageMode:'paint',step:5,chips:true,plane:'auto',cut:'full',distance:5,level:f.low,thickness:1};
  const chosen=new Map();let sampled=null;
  tool.state=tool.block;
- let pointer=null,draw=null,hit=null,pending=[],closed=false,texture=null,loaded='',
+ let stamping='',pointer=null,draw=null,hit=null,pending=[],closed=false,texture=null,loaded='',
   hot=false,frame=0,alt=false;
  const focus=()=>view.focus({preventScroll:true});
  const busy=()=>!!draw;
  const props=()=>d.stands.filter(p=>p.cut&&isShown(p.id));
  const settings=()=>alt&&tool.action==='add'?{...tool,anchor:'air'}:tool;
  const hint=()=>tool.action!=='add'?
-  ({erase:'左键破坏方块 · 选「还原」可恢复存档地形',replace:'拖动更换材质 · 保留已有半砖的朝向',restore:'指向修改处恢复原地形 · 包括被擦掉的方块'})[tool.action]:
+  ({damage:tool.damageMode==='clear'?'点击方块移除裂纹':'点击方块贴上裂纹，拖动滑块调整深浅',erase:'左键破坏方块 · 选「还原」可恢复存档地形',replace:'拖动更换材质 · 保留已有半砖的朝向',restore:'指向修改处恢复原地形 · 包括被擦掉的方块'})[tool.action]:
   ({surface:'左键连续搭建 · 拖动成笔 · 中键取样 · R 悬空',air:'对准空中放置 · 滚轮调远近 · R 回到贴面',level:'在同一高度搭建 · 滚轮升降 · H 回到贴面'})[tool.anchor];
  function mark(){
   for(const tile of shelf.querySelectorAll('[data-kind=block]'))tile.setAttribute('aria-pressed',String(tile.dataset.add==='block/'+tool.block));
@@ -63,7 +63,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   if(raw)chosen.set(k,S.parse(raw)?raw:k);
   if(!F.canCut(k)||raw)tool.cut=B.cut(raw);
   slot=recent.indexOf(k);tool.block=k;tool.state=chosen.get(k)||k;
-  if(['erase','restore'].includes(tool.action))tool.action='add';
+  if(['erase','restore','damage'].includes(tool.action))tool.action='add';
   try{localStorage.setItem(beltKey,JSON.stringify({items:recent,slot}))}catch{}
   material();update();
  }
@@ -88,7 +88,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   const {batch,reason}=B.candidates(f,B.gesture({at,axis:1,sign:1},cfg),cfg,props());
   if(!batch.length){status(reason);return}
   try{
-   d.history.flush();d.blocks.commit(batch);d.history.flush();
+   d.history.flush();d.blocks.warm();d.blocks.commit(batch);d.history.flush();
    sampled={at,raw:f.lookup(at)};pointer=null;
    status(C.i18n.english?'Block updated · Ctrl+Z to undo':'已更新方块 · Ctrl+Z 撤销');show();request();focus();
   }catch(err){status(err.message)}
@@ -100,6 +100,17 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
  function show(){
   markMode();
   const add=tool.action==='add',host=$('lens');
+  const damage=tool.action==='damage';
+  if(stamping&&damage){
+   const h=d.draft.labels.find(l=>l.uid===stamping)?.mineHit;
+   if(h?.step){tool.step=h.step;tool.chips=!h.noChips}
+   else stamping='';
+  }
+  const marks=damage?`<div class="build-group" id="build-damage">
+   ${buttons('damageMode',{paint:'添加裂纹',clear:'擦除裂纹'},tool.damageMode)}
+   ${tool.damageMode==='clear'?'':range('裂纹深度','step',1,10,tool.step)+
+   '<label class="build-attribute"><span>方块碎片</span><input type="checkbox" id="build-chips" '+(tool.chips?'checked':'')+'></label>'}
+  </div>`:'';
   const brushTip={add:'单击放一格，按住左键拖动绘制。',replace:'单击替换一格，按住左键拖动替换。',erase:'左键破坏一格，拖动可连续挖。用「还原」补回原地形。',restore:'点击挖掉或修改过的位置，恢复存档里的方块。'}[tool.action];
   const anchor=add?`<div class="build-group"><b>落点</b>${buttons('anchor',anchors,tool.anchor)}
    ${tool.anchor==='air'?range('距离','distance',1,64,tool.distance):tool.anchor==='level'?range('高度 Y','level',f.low,f.high,tool.level):''}</div>`:'';
@@ -110,13 +121,13 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   host.innerHTML=`<section id="build-inspector">
     <div class="build-title">${A.thumb('build-block',tool.state,84,84)}<div><b class="cut">${esc(name(tool.block))}</b>
     <small id="build-size">本工程修改 ${f.size} 格</small></div><button type="button" id="build-done" title="回到选择工具 (Esc)">完成</button></div>
-    <div class="build-group">${buttons('action',actions,tool.action)}${buttons('shape',shapes,tool.shape)}</div>
+    <div class="build-group">${buttons('action',actions,tool.action)}${damage?'':buttons('shape',shapes,tool.shape)}</div>${marks}
     ${(add&&tool.cut==='full'||tool.action==='replace')?P.render(tool.state,sampled?.at):''}
     ${anchor}${shape}
-    <div class="build-tips"><span>${tool.shape==='brush'?brushTip:tool.shape==='line'?'拖动连成直线，Shift 锁定在轴上。':'从一个角拖到对角，Shift 画正方形。'}</span>
-    <span>Delete 切换搭建 / 破坏</span>
+    <div class="build-tips"><span>${damage?hint():tool.shape==='brush'?brushTip:tool.shape==='line'?'拖动连成直线，Shift 锁定在轴上。':'从一个角拖到对角，Shift 画正方形。'}</span>
+    ${damage?'<span>Ctrl+Z 撤销</span>':'<span>Delete 切换搭建 / 破坏</span>'}
     <span>右键转镜头　中键取样　1–9 选材质</span>
-    <span>R 悬空　H 定高　Ctrl+Z 撤销整笔</span></div>
+    ${damage?'':'<span>R 悬空　H 定高　Ctrl+Z 撤销整笔</span>'}</div>
     <small>仅保存在工程里，原存档保持不变。</small>
    </section>`;
   const ui=$('build-inspector');A.previews(ui);
@@ -130,7 +141,8 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   };
   ui.oninput=e=>{
    const el=e.target,k=el.dataset.count;
-   if(k&&el.value!==''&&el.validity.valid){tool[k]=Number(el.value);sync(k);request()}
+   if(el.id==='build-chips'){tool.chips=el.checked;retouch();return}
+   if(k&&el.value!==''&&el.validity.valid){tool[k]=Number(el.value);sync(k);request();if(k==='step')retouch()}
   };
   ui.onchange=e=>{
    const el=e.target,k=el.dataset.count;
@@ -138,10 +150,41 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
    if(k){
     if(el.value!=='')tool[k]=C.clamp(Math.round(Number(el.value)),+el.min,+el.max);
     sync(k);request();
+    if(k==='step')retouch();
    }
    if(el.id==='build-plane')set('plane',el.value);
   };
   ui.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();focus()}};
+  paint();
+ }
+ function retouch(){
+  if(!stamping||tool.action!=='damage'||tool.damageMode!=='paint')return;
+  const label=d.draft.labels.find(l=>l.uid===stamping);
+  if(!label?.mineHit||C.sceneLocked(d,stamping))return;
+  const step=tool.step,noChips=!tool.chips;
+  if(label.mineHit.step===step&&label.mineHit.noChips===noChips)return;
+  label.mineHit={...label.mineHit,step,noChips};
+  d.shotsStale=true;d.history.schedule();redraw();
+ }
+ function stamp(source){
+  try{
+   const step=tool.damageMode==='paint'?tool.step:0;
+   if(step){
+    const found=C.blockDamage.crackedOn(d.draft.labels,d.stands,C.sceneDimension(d.data),source.cell,source.object?.id);
+    if(found.size){
+     stamping=found.values().next().value;
+     if(C.sceneLocked(d,stamping)||source.object&&C.sceneLocked(d,source.object.id)){
+      stamping='';status(C.i18n.english?'Unlock the block or crack layer first':'先解锁方块或裂纹图层');return;
+     }
+     pointer=null;show();status(C.i18n.english?'Selected cracks · adjust the slider':'已选中裂纹 · 拖动滑块调整');return;
+    }
+   }
+   stamping=C.blockDamage.stamp(d,source,step,tool.chips)||'';
+   d.shotsStale=true;d.history.flush();pointer=null;
+   receiptVersion=d.blocks.version;
+   receipt=step?'已添加裂纹 · Ctrl+Z 撤销':'已擦除裂纹 · Ctrl+Z 撤销';
+   status(receipt);redraw();
+  }catch(e){status(e.message)}
   paint();
  }
  function sync(k){
@@ -152,7 +195,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   show();status(hint());focus();
  }
  function set(k,value){
-  receipt='';
+  receipt='';stamping='';
   if(k==='anchor'){
    if(value==='level'&&tool.anchor!=='level'){
     const c=d.frame?.cam;
@@ -168,7 +211,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   if(hot===show)return;
   hot=show;body.classList.toggle('building',show);
   belt.hidden=!show;hud.hidden=!show;
-  if(!show){cancel();pointer=null;hit=null;alt=false;receipt='';view.style.cursor=''}
+  if(!show){stamping='';cancel();pointer=null;hit=null;alt=false;receipt='';view.style.cursor=''}
   else{view.style.cursor='crosshair';markers.hidden=false}
  }
  let lastY=null,receipt='',receiptVersion=0;
@@ -196,7 +239,11 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   let message=cfg.action==='add'&&cfg.anchor==='level'?'对准 Y '+cfg.level+' 所在平面':
    cfg.action==='add'&&cfg.anchor==='surface'?'指向方块，或按 R 凭空搭建':'移动鼠标选择落点';
   let bad=false;
-  if(hit){
+  if(hit&&cfg.action==='damage'){
+   const at=hit.at;
+   if(!hit.source.object)guide.batch([{at,part:B.cut(hit.source.material)}],colors.damage,null,true);
+   message=cfg.damageMode==='paint'?(C.i18n.english?'Crack ':'裂纹 ')+cfg.step+'/10':'擦除裂纹';
+  }else if(hit){
    lastY=hit.at[1];
    const stroke=draw?.stroke||B.gesture(hit,cfg);
    const result=B.candidates(f,stroke,cfg,objects),{batch,bounds,missed}=result;
@@ -282,6 +329,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   const cfg={...settings()},start=aim(pointer,cfg);
   if(!start){paint();status(hud.textContent);return}
   d.history.flush();
+  if(cfg.action==='damage'){stamp(start.source);return}
   draw={id:e.pointerId,cam:d.frame.cam,stroke:B.gesture(start,cfg),settings:cfg,from:pointer};
   view.setPointerCapture(e.pointerId);paint();
  }
@@ -302,7 +350,7 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   release();
   if(!batch.length){status(reason);paint();return}
   try{
-   d.blocks.commit(batch);
+   d.blocks.warm();d.blocks.commit(batch);
    pending.push({version:d.blocks.version,batch,color:colors[cfg.action],texture:cfg.action==='add'||cfg.action==='replace'?texture:null});
    d.history.flush();
    // Keep the just-placed block visible. Recast only on actual movement
@@ -327,9 +375,9 @@ C.setupBlockBuilder=(d,{view,on,coords,markers,shelf,track,status,isShown,active
   enter(anchor,action='add'){
    if(anchor)tool.anchor=anchor;
    if(action==='erase')tool.shape='brush';
-   tool.action=action;receipt='';material();visibility();
+   tool.action=action;stamping='';receipt='';material();visibility();
   },
-  exit(){sampled=null;cancel();visibility()},
+  exit(){sampled=null;cancel();d.blocks.finishLive();visibility()},
   close(){closed=true;cancel();cancelAnimationFrame(frame);pending=[];belt.remove();hud.remove()}
  };
 };

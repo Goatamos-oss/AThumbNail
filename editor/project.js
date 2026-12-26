@@ -264,6 +264,8 @@ function validate(s){
    check((data.trimColor==='inherit'||material(data.trimColor))&&(!data.glint||['inherit','on','off'].includes(data.glint)));
   }
   for(const k of ['shield','shieldInk','glintColor','stroke','rimColor'])if(a[k])check(color(a[k]));
+  if(a.jointDepth!=null)check(Array.isArray(a.jointDepth)&&a.jointDepth.length===8&&
+   a.jointDepth.every(v=>Number.isInteger(v)&&range(v,-8,8)),'关节层级无效');
   check(C.validOffsets(a.offsets)&&C.validFlex(a.flex));
   limits(a,{raScale:[60,190],laScale:[60,190]});
   check(C.relight.valid(a.relight),'局部补光参数无效');
@@ -274,6 +276,14 @@ function validate(s){
   else check(l.gui==null,'界面配置与图层不匹配');
   if(l.lane!=null)check(typeof l.lane==='string'&&C.splitSideValid(s.duel,l.lane));
   if(l.mobRider!=null)check(s.labels.includes(l)&&C.rideable(l)&&safeID(l.mobRider),'骑手遮挡参数无效');
+  if(l.jointParts!=null){
+   const used=new Set([l.mobRider]);
+   check(s.labels.includes(l)&&Array.isArray(l.jointParts)&&l.jointParts.length<=32,'关节图层参数无效');
+   for(const link of l.jointParts){
+    check(Array.isArray(link)&&link.length===2&&safeID(link[0])&&!used.has(link[0])&&Number.isInteger(link[1])&&range(link[1],0,255),'关节图层参数无效');
+    used.add(link[0]);
+   }
+  }
   id(l.uid);check(rect(l)&&range(l.width,1,3600)&&range(l.opacity,0,100)&&range(l.angle,-360,360));
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
@@ -293,6 +303,7 @@ function validate(s){
   else{
    if(l.placeholder!=null)check(l.id==='file'&&C.validSwatch(l.placeholder)&&l.file==null&&!l.pixelArt,'占位图片参数无效');
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&(l.placeholder||typeof l.file==='string'&&l.file.startsWith('file-')),'所选工程的元素版本不可用');
+   if(l.mineHit!=null)check(C.isParticle(l),'方块裂纹只可附加在碎片图层');
    if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(l.picture!==undefined)check(l.id==='file'&&C.pictures.valid(l.picture),'图片裁切或外观参数无效');

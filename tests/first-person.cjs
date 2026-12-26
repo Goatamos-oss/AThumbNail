@@ -105,6 +105,6 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
    poses:new Set(poses).size,motions:new Set(motions).size,otherHand:isSolid(left)&&left.toDataURL()!==poses[0]};
  });
  assert.deepEqual(check,{shades:true,solid:[0,157,221],clear:true,ringA:[255,0,0],ringB:[255,0,0],crops:true,local:true,privateSkin:true,
-  invalid:true,recipe:true,poses:5,motions:4,otherHand:true});
+  invalid:true,recipe:true,poses:6,motions:4,otherHand:true});
  console.log('PASS hand poses, grip, independent enemy and reticle, blue background only, undo, crops, export, skin round-trip and workshop privacy');
 });

@@ -47,7 +47,7 @@ function aimLayout(){
  A.toast('已套用瞄准构图 · Ctrl+Z 撤销');
 }
 A.povActions={
- 'pov-pose':key=>edit(d=>{if(Object.hasOwn(C.povPoses,key)&&d.povPose!==key){d.povPose=key;d.povFrame=50}}),
+ 'pov-pose':key=>edit(d=>{if(Object.hasOwn(C.povPoses,key)&&d.povPose!==key){d.povPose=key;d.povFrame=key==='vanilla'?0:50}}),
  'pov-side':side=>edit(d=>{
   if(side===d.povSide)return;
   const b=C.platformBounds(A.s);

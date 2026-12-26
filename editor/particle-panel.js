@@ -34,7 +34,7 @@ A.particlePanel=(a,d=null)=>{
  const col=(name,k)=>`<label class="ctrl"><span>${name}</span><input type="color" ${attr(k)} value="${esc(a[k])}" aria-label="${name}"></label>`;
  const field=(key,title,content,ic='tune')=>{
   const section='particles-'+key,
-   open=d?d.particleFolds?.[section]??(key==='time'):key==='time';
+   open=d?d.particleFolds?.[section]??(key==='time'||key==='crack'):key==='time'||key==='crack';
   return `<details class="${d?'stage-group':'block'} particle-group" data-id="${title}" data-section="${section}" ${open?'open':''}><summary>${d?'':icon(ic)}${title}</summary>${content}</details>`;
  };
  const pos=(k,title)=>{
@@ -70,6 +70,9 @@ A.particlePanel=(a,d=null)=>{
   slide('发光 (%)','particleGlow')+
   (!single?slide('随机种子','particleSeed')+A.note('固定种子，预览与导出使用同一组位置。'):''),'sun');
  return (!C.particleReady(id)?A.note('当前版本缺少该粒子，请切换到 Vanilla 26.3。'):'')+
+  (a.mineHit?.step?field('crack','方块裂纹',
+    A.range('裂纹深度',d?'stand-particleCrack':'o.mineHit.step',1,10,a.mineHit.step,1,d?'camera':'field')+
+    `<label class="${d?'stand-pair':'ctrl'}"><span>方块碎片</span><select ${attr('particleChips')} aria-label="方块碎片">${A.option({yes:'开启',no:'关闭'},a.mineHit.noChips?'no':'yes')}</select></label>`):'')+
   field('time','动画与定格',slide('画面帧','particleFrame',1,a.particleDuration)+
    A.frameStrip('particleFrame',1,a.particleDuration,a.particleRate)+shading+sequence+
    A.note('播放用于预览，点「定格」保留当前帧。')+

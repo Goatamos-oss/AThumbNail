@@ -66,5 +66,5 @@ C.inStageRange=(v,id,at,height,human=false,raise=0)=>{
  // Scene blocks may themselves be occluders in front of a retained actor.
  return p.forward<=(human?far:Math.max(far,v.light?.far||0))+height*(human?1.65:6);
 };
-C.stageIncluded=(v,a,p)=>!p||C.sceneVisible(v,p.id)&&C.inStageRange(v,p.id,p.at,p.height,!a.uid,p.raise||0);
+C.stageIncluded=(v,a,p)=>!p||C.sceneVisible(v,p.id)&&(!a.mineHit?.prop||C.sceneVisible(v,a.mineHit.prop)&&v.stage?.some(s=>s.id===a.mineHit.prop&&s.dim===p.dim))&&C.inStageRange(v,p.id,p.at,p.height,!a.uid,p.raise||0);
 })();

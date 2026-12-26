@@ -298,6 +298,7 @@ function row(k,level,n,selected,locks,filter){
   expand+(k===edit?'<input id="layer-title" aria-label="'+L('图层名称','Layer name')+'" maxlength="64" value="'+title+'">':
    '<button class="lt-name" type="button" data-layer-do="pick" draggable="'+(!special(k)&&!locked)+'" title="'+title+'" aria-pressed="'+active+'">'+
    '<span class="lt-art">'+photo+'</span><span class="cut">'+title+'</span>'+(g?'<small>'+n.leaves(k).length+'</small>':A.pinned(k)?'<small>3D</small>':'')+'</button>')+
+  (!g&&kind(v)==='actor'?control('joints','bone',L('关节图层','Joint layers')+' · '+text):'')+
   control('hidden',hidden?'hide':'eye',eye+' · '+text,'aria-pressed="'+hidden+'"'+(flags.hiddenBy?' data-inherited':''))+
   control('locked',locked?'lock':'unlock',lock+' · '+text,'aria-pressed="'+locked+'"'+(flags.lockedBy?' data-inherited':''))+'</div>'+inner;
 }
@@ -366,6 +367,7 @@ function finishTitle(cancel){
 }
 function actOn(e,node){
  const k=node.closest('[data-layer-row]')?.dataset.layerRow,op=node.dataset.layerDo;
+ if(op==='joints')return A.run('joint-layers',k);
  if(op==='pick'&&e.detail>1)return beginTitle(k);
  if(op==='multi'){
   multi=!multi;node.setAttribute('aria-pressed',String(multi));return;

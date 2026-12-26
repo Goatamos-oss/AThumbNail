@@ -250,8 +250,150 @@ C.buildField={max,maxRows,stroke,baseData,matches,field,bake,key,valid,goodMater
  materials:()=>[...new Set([...blocks].filter(k=>S.available(k)).concat(S.ids()))]};
 // A stroke is synchronous for picking/history. Only the most recent snapshot
 // may enter a worker. Coalesce consecutive clicks and never bake on drag.
+// One scratch buffer per editing session. Keep the imported volume and
+// project history immutable. A revision is published only after every material
+// is available. A full bake remains authoritative on exit, undo or export.
+const editVersions=new WeakMap(),edits=new WeakMap();
+let serial=0;
+C.editVersion=v=>{
+ if(!v)return 0;
+ if(!editVersions.has(v))editVersions.set(v,++serial);
+ return editVersions.get(v);
+};
+C.editPatch=(from,v)=>{
+ const delta=edits.get(v);
+ return delta&&delta.parent===from?delta:null;
+};
+function editBuffer(data){
+ const v=data.world;
+ if(!v.cells||!v.models||!v.canopy||!v.packKey||!v.shadeCanopy)return;
+ const sky=new Uint8Array(Math.ceil(v.cells.length/2)).fill(255);
+ if(v.skyLight||v.estimatedSky)sky.set(v.skyLight||v.estimatedSky);
+ // All large allocations happen once, when the brush is activated.
+ const world={...v,cells:v.cells.slice(),canopy:v.canopy.slice(),edge:v.edge?.slice(),
+  skyLight:sky,estimatedSky:null,shadeCanopy:v.shadeCanopy.slice(),
+  blockLight:v.blockLight?.slice()||new Uint8Array(v.cells.length),sunMap:null,sunKey:'',cap:null,ceiling:0};
+ return {current:v,view:{...data,world,canopy:world.canopy,top:data.top.slice(),heights:data.heights.slice(),edge:world.edge||data.edge}};
+}
+function propagate(w,roots,dirty){
+ const {width:X,depth:Z,cells,blockLight,skyLight}=w;
+ const stride=X*Z,n=cells.length;
+ const {emit,solid}=C.liveMasks(w);
+ const skyKind=C.liveSky(w);
+ const queue=Array.from(roots.keys()),scheduled=new Set(queue);
+ const val=i=>skyLight[i>>1]>>((i&1)*4)&15;
+ const around=new Int32Array(6);
+ for(let pos=0;pos<queue.length;pos++){
+  // Unusually large changes fall back to the normal full bake.
+  if(pos>=80000||dirty.size>24000)return false;
+  const i=queue[pos],m=cells[i],x=i%X,z=Math.floor(i/X)%Z;
+  scheduled.delete(i);
+  let count=0;
+  if(x)around[count++]=i-1;
+  if(x+1<X)around[count++]=i+1;
+  if(z)around[count++]=i-X;
+  if(z+1<Z)around[count++]=i+X;
+  if(i>=stride)around[count++]=i-stride;
+  if(i+stride<n)around[count++]=i+stride;
+  const dark=skyKind[m]===2,source=emit[m]||0;
+  const opaque=!!solid[m]||!!source;
+  let sky=dark?0:i+stride>=n?15:0,light=source;
+  for(let k=0;k<count;k++){
+   const j=around[k],other=cells[j];
+   if(!dark&&skyKind[other]!==2){
+    const b=val(j);
+    sky=Math.max(sky,b===15&&j===i+stride&&!skyKind[m]?15:b-1);
+   }
+   if(!opaque)light=Math.max(light,blockLight[j]-1);
+  }
+  const old=val(i),prior=blockLight[i];
+  if(old===sky&&prior===light&&!roots.has(i))continue;
+  const shift=(i&1)*4;
+  skyLight[i>>1]=(skyLight[i>>1]&~(15<<shift))|(sky<<shift);
+  blockLight[i]=light;dirty.add(i);
+  if(old===sky&&prior===light)continue;
+  for(let k=0;k<count;k++){
+   const j=around[k],other=cells[j];
+   if((skyKind[other]!==2||!solid[other])&&!scheduled.has(j)){queue.push(j);scheduled.add(j)}
+  }
+ }
+ return true;
+}
+const tileKeys=['ids','palette','tex','geometry','regions','transforms','models','decals','transparent','environment','water'];
+async function applyCells(f,buffer,plan,changes,current){
+ const data=buffer.view,prev=buffer.current,w=data.world,paint=painter(f);
+ const {width:X,height:Y,depth:Z,cells}=w,stride=X*Z;
+ if(prev.packKey!==C.pack.key||!current())return;
+ const write=new Map(),materials=new Map(),coords=new Map();
+ const targets=new Map();
+ for(const at of changes.values()){
+  if(f.index(at)>=cells.length)return;
+  targets.set(f.index(at),at);
+  for(const dir of Object.values(S.directions)){
+   const pt=S.neighbor(at,dir),value=f.editAt(pt);
+   if(value&&f.within(pt)&&S.connectors(S.base(value)))targets.set(f.index(pt),pt);
+  }
+ }
+ for(const [i,at] of targets){
+  const value=f.editAt(at);
+  if(value===undefined){write.set(i,f.sourceID(at));continue}
+  const ink=paint(value),key=typeof ink==='string'?ink:ink(at);
+  if(key==='air'||w.ids[key])write.set(i,w.ids[key]||0);
+  else materials.set(i,key);
+ }
+ let model=null;
+ if(materials.size){
+  model={...w,packKey:null,ids:Object.assign(Object.create(null),w.ids),palette:w.palette.slice()};
+  for(const [i,key] of materials){
+   const id=C.volumeId(model,key);
+   if(id!==model.ids[key])throw Error('Block palette full');
+   write.set(i,id);
+  }
+  await C.prepareVolume(model,w,true);
+ }
+ if(!current()||prev.packKey!==C.pack.key)return;
+ let tiles;
+ if(model){
+  tiles=Object.fromEntries(tileKeys.map(name=>[name,model[name]]));
+  Object.assign(w,tiles);
+ }
+ for(const [i,newID] of write){
+  if(i>=cells.length)return;
+  cells[i]=newID;coords.set(i%stride,1);
+ }
+ const columns=new Uint32Array(coords.size*4);
+ let a=0;
+ for(const k of coords.keys()){
+  let j=Y-1;
+  while(j>=0&&!cells[j*stride+k])j--;
+  data.top[k]=j<0?0:cells[j*stride+k];w.canopy[k]=data.heights[k]=j+1;
+  while(j>=0){
+   const id=cells[j*stride+k];
+   if(id&&!w.transparent[id]&&![1,2,4].includes(w.models[id]))break;
+   j--;
+  }
+  w.shadeCanopy[k]=j+1;
+  if(w.edge)w.edge[k]=Math.max(w.edge[k],Math.ceil(w.fadeWidth||0)+1);
+  columns[a++]=k;columns[a++]=w.canopy[k];columns[a++]=j+1;columns[a++]=w.edge?.[k]||0;
+ }
+ const dirty=new Set(write.keys());
+ if(!propagate(w,write,dirty))return;
+ const samples=new Uint32Array(dirty.size*2);a=0;
+ for(const i of dirty){
+  const sky=(w.skyLight[i>>1]>>((i&1)*4))&15;
+  samples[a++]=i;samples[a++]=cells[i]|(sky|w.blockLight[i]<<4)<<16;
+ }
+ const world={...w,cap:null,ceiling:0,sunMap:null,sunKey:''};
+ C.updateLightBins?.(prev,world,write);
+ const next={...data,world};
+ const delta={parent:C.editVersion(prev),samples,columns,tiles};
+ edits.set(world,delta);buffer.current=world;
+ originals.set(next,f.data);snapshots.set(next,JSON.stringify(plan||[]));
+ return next;
+}
 C.attachBuildField=(d,initial,notify)=>{
  const f=field(d.data,initial);
+ let live=null,journal=new Map();
  let revision=0,ready=0,task=null,timer,closed=false;
  f.settled=()=>ready===revision?d.data.world:null;
  d.buildPlan=initial;d.buildRevision=0;
@@ -260,8 +402,20 @@ C.attachBuildField=(d,initial,notify)=>{
   while(!closed&&ready!==revision){
    if(!task){
     const expected=revision;
-    task=bake(f.data,d.buildPlan).then(data=>{
+    const session=live,plan=d.buildPlan;
+    const current=()=>!closed&&revision===expected&&live===session;
+    const change=async()=>{
+     if(session&&journal.size&&journal.size<=512){
+      const result=await applyCells(f,session,plan,journal,current);
+      if(result||!current())return result;
+     }
+     return bake(f.data,plan);
+    };
+    task=change().then(data=>{
      if(closed||revision!==expected)return;
+     if(!data)return;
+     if(!edits.has(data.world))live=null;
+     journal.clear();
      ready=expected;d.buildRevision=ready;
      notify(data);
     }).finally(()=>{task=null});
@@ -272,16 +426,31 @@ C.attachBuildField=(d,initial,notify)=>{
  function enqueue(plan){
   d.buildPlan=plan;revision++;
   clearTimeout(timer);
-  timer=setTimeout(()=>settle().catch(e=>{if(!closed)C.app.warn(e)}),85);
+  timer=setTimeout(()=>settle().catch(e=>{if(!closed)C.app.warn(e)}),live?16:85);
  }
  return {
-  field:f,commit:batch=>enqueue(f.apply(batch)),
+  field:f,
+  warm(){
+   if(!closed&&!live&&ready===revision)live=editBuffer(d.data);
+  },
+  finishLive(){
+   if(live&&(edits.has(d.data.world)||ready!==revision)){
+    live=null;journal.clear();enqueue(d.buildPlan);
+   }
+   live=null;
+  },
+  commit(batch,keepEffects=false){
+   const plan=f.apply(batch);
+   if(!keepEffects)C.blockDamage?.dropCracks?.(d,batch);
+   if(live)for(const row of batch)journal.set(key(row.at),row.at.slice());
+   enqueue(plan);
+  },
   restore(plan){
    if(JSON.stringify(plan)===JSON.stringify(d.buildPlan))return;
-   f.reset(plan);enqueue(plan);
+   live=null;journal.clear();f.reset(plan);enqueue(plan);
   },
   settle,get pending(){return ready!==revision},get version(){return revision},
-  close(){clearTimeout(timer);closed=true}
+  close(){clearTimeout(timer);closed=true;live=null;journal.clear()}
  };
 };
 })();

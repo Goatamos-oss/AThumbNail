@@ -12,16 +12,46 @@ const strength=key=>{
  if(/^(?:torch|wall_torch|glowstone|jack_o_lantern|lantern|shroomlight|ochre_froglight|redstone_torch)$/.test(k))return .68;
  return 0;
 };
-function collect(world){
+// Actor bounce-light uses 16³ bins. Preserve unchanged bins by reference,
+// and include face-adjacent bins when a light is uncovered at a seam.
+function* rebuildRows(world,bins,dirty){
+ if(!dirty){yield [0,world.cells.length];return}
+ const {width:w,height:h,depth:d}=world;
+ for(const bin of dirty){
+  bins.delete(bin);
+  const x=(bin&255)*16,y=(bin>>>16)*16,z=((bin>>8)&255)*16;
+  for(let b=y;b<Math.min(h,y+16);b++)for(let c=z;c<Math.min(d,z+16);c++){
+   const start=(b*d+c)*w+x;
+   yield [start,start+Math.min(w-x,16)];
+  }
+ }
+}
+C.updateLightBins=(prev,world,edits)=>{
+ const bins=buckets.get(prev);if(!bins)return;
+ const {width:w,height:h,depth:d}=world,stride=w*d,dirty=new Set();
+ for(const [i] of edits){
+  const x=i%w,z=Math.floor(i%stride/w),y=Math.floor(i/stride);
+  const k=(x>>4)+256*(z>>4)+65536*(y>>4);
+  dirty.add(k);
+  if(x&&(x&15)===0)dirty.add(k-1);
+  if(x<w-1&&(x&15)===15)dirty.add(k+1);
+  if(z&&(z&15)===0)dirty.add(k-256);
+  if(z<d-1&&(z&15)===15)dirty.add(k+256);
+  if(y&&(y&15)===0)dirty.add(k-65536);
+  if(y<h-1&&(y&15)===15)dirty.add(k+65536);
+ }
+ collect(world,bins,dirty);
+};
+function collect(world,prior,dirty){
  if(buckets.has(world))return buckets.get(world);
  const {width:w,height:h,depth:d,cells,ids}=world;
  const emit=new Map(Object.entries(ids||{}).map(([name,i])=>[i,strength(name)]).filter(a=>a[1]));
- const bins=new Map();
+ const bins=new Map(prior);
  if(emit.size&&cells){
   const power=new Float32Array(Math.max(...emit.keys())+1);
   for(const [i,amount] of emit)power[i]=amount;
   const stride=w*d;
-  for(let i=0;i<cells.length;i++){
+  for(const [start,end] of rebuildRows(world,bins,dirty))for(let i=start;i<end;i++){
    const value=power[cells[i]];if(!value)continue;
    // A cell surrounded by the same material cannot directly illuminate
    // an exterior surface. Keep the top and all exposed sides.
@@ -35,7 +65,7 @@ function collect(world){
    q[0]+=x+.5;q[1]+=y+.6;q[2]+=z+.5;q[3]+=value;q[4]++;
   }
  }
- for(const [bin,points] of bins){
+ for(const [bin,points] of bins){if(Array.isArray(points))continue;
   bins.set(bin,[...points.values()].map(([x,y,z,t,n])=>[x/n,y/n,z/n,t/n*Math.min(1.7,1+Math.log(n)*.18)]));
  }
  buckets.set(world,bins);return bins;

@@ -471,7 +471,9 @@ C.setupStaging=(d,restore,opts)=>{
   if(last===key)return;last=key;
   ink.setTransform(markers.width/1280,0,0,markers.height/720,0,0);
   ink.clearRect(0,0,1280,720);
-  for(const point of d.stands)if(isShown(point.id))marker(point,c,selection.includes(point.id));
+  // A particle has no footprint. Only its selected emitter needs a handle.
+  const emitters=new Set(d.draft.labels.filter(a=>C.isParticle(a)).map(a=>a.uid));
+  for(const point of d.stands)if((!emitters.has(point.id)||selection.includes(point.id))&&isShown(point.id))marker(point,c,selection.includes(point.id));
   if(hover)marker(hover,c,false,true);
   for(const b of d.hitBoxes||[])if(selection.includes(b.uid)){
    ink.save();ink.translate(b.x,b.y);ink.rotate((b.angle||0)*Math.PI/180);
@@ -579,6 +581,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(blocked()){explain();return}
   d.history?.flush();
   const keys=new Set(selection),pending=new Set(d.newIDs.filter(k=>keys.has(k)));
+  C.blockDamage?.dropCracks?.(d,selection.map(prop=>({prop})));
   for(const child of d.stands)if(keys.has(child.on)){
    const base=stand(child.on);delete child.on;delete child.offset;
    if(base)child.at=base.at.slice();
@@ -666,7 +669,7 @@ C.setupStaging=(d,restore,opts)=>{
   player:['玩家','user'],mob:['生物','users'],team:['人群','users'],block:['方块','box'],item:['道具','sticker'],particle:['粒子','sun']
  };
  const teams=C.setupTeamStudio(d,{...opts,shelf,track,markers,on,coords,status,dim,showTrack,category:()=>category,selectActor:changeSelection,leave:()=>setTool('select')});
- const builder=C.setupBlockBuilder(d,{view,on,coords,markers,shelf,track,status,isShown,active:()=>mode==='build'&&d.pane==='stage',leave:()=>setTool('select')});
+ const builder=C.setupBlockBuilder(d,{view,draw,on,coords,markers,shelf,track,status,isShown,active:()=>mode==='build'&&d.pane==='stage',leave:()=>setTool('select')});
  const fixedBlocks=new Set(C.spatialChoices());
  function chooseBlock(k){
   if(!builder.active())openBuild();
@@ -1318,7 +1321,7 @@ C.setupStaging=(d,restore,opts)=>{
    }
    if(C.isParticle(a)&&k.startsWith('stand-particle')){
     const key=k.slice(6);
-    if(Object.hasOwn(C.particleLimits,key)){
+    if(key==='particleCrack'||Object.hasOwn(C.particleLimits,key)){
      C.particleEdit(a,key,v);
      if(key==='particleDuration'||key==='particleRate')A.syncParticleStrip($('lens'),a);
     }

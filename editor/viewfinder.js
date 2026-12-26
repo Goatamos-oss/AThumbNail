@@ -866,6 +866,7 @@ async function finishView(downloadOnly){
   if(!plan||finder!==d||d.loading)return;
   downloadOnly='project';
  }
+ d.blocks.finishLive();
  if(d.blocks.pending){
   $('find-status').textContent='正在更新搭建的方块…';
   await d.blocks.settle();

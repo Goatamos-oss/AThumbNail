@@ -12,7 +12,7 @@ const small=(act,title,i,on,extra='')=>button(act,title,icon(i),on,'class="tree-
 const safe=s=>s.replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,48);
 const rule=C.objectRule;
 const same=(a,b)=>a.length===b.length&&a.every(k=>b.includes(k));
-C.sceneTitle=(d,a)=>rule(d,C.subjectId(a)).name||(a.uid?C.elementName(a):a.name);
+C.sceneTitle=(d,a)=>rule(d,C.subjectId(a)).name||(a.mineHit?.step?(C.i18n.english?'Block cracks':'方块裂纹'):a.uid?C.elementName(a):a.name);
 A.mountOutliner=(d,controls)=>{
  const root=document.createElement('div');
  root.id='scene-tree';root.className='scene-tree';$('finder-pane').after(root);

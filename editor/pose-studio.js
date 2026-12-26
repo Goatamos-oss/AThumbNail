@@ -74,6 +74,7 @@ function studio(){
      </div>
      <div class="atelier-actions">${tool('arm-push','推向镜头','camera')}${tool('arm-home','肩部归位','undo')}</div>
     </div>
+    ${army?'':'<details class="jl-rig"><summary>关节图层</summary><div class="joint-layers" id="rig-depth" translate="no"></div></details>'}
     <div class="atelier-actions">${tool('reset-joint','还原关节')}${tool('straight','角度归零')}</div>
    </div>
    <div class="atelier-section">
@@ -122,6 +123,10 @@ function studio(){
   action('straight').textContent=off?'全部归位':'角度归零';
   $('rig-mode-hint').textContent=off?'拖动肢体可脱离关节。拖彩色箭头沿单轴移动，空心圆标记原位。':'拖动白点摆姿势，拖彩环微调角度。';
   const lim=off?C.moveLimit:180;
+  if(!army){
+   const joint=C.jointLayers.joints.indexOf(ui.joint);
+   $('rig-depth').innerHTML=A.jointPanel.levelRow(draft,joint)+(['ra','la'].includes(ui.joint)?A.jointPanel.levelRow(draft,ui.joint==='ra'?6:7):'');
+  }
   const bend=C.flexJoints[ui.joint];
   const arm=!army&&['ra','la'].includes(ui.joint);
   $('rig-foreshorten').hidden=!arm;
@@ -208,6 +213,7 @@ function studio(){
  // still contain just the pose and its grip parameters.
  function commitSwap(){
   if(army)return;
+  if(draft.jointDepth)target.jointDepth=draft.jointDepth.slice();else delete target.jointDepth;
   if(draft.clipFrame)target.dying=false;
   if(draft.motionFrame){
    target.motionFrame={...draft.motionFrame};
@@ -349,6 +355,10 @@ function studio(){
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.joint){ui.joint=b.dataset.joint;sync();surface.draw();canvas.focus({preventScroll:true})}
+  if(b.dataset.depthCmd&&!army&&!surface.active()){
+   const i=Number(b.dataset.part),cmd=b.dataset.depthCmd;
+   edit(()=>C.jointLayers.setDepth(draft,i,cmd==='zero'?0:(draft.jointDepth?.[i]||0)+(cmd==='front'?1:-1)));
+  }
   if(b.dataset.rig)command(b.dataset.rig);
  });
  $('rig-apply').onclick=apply;
