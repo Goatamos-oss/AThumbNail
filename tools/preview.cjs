@@ -6,6 +6,7 @@ const base=path.resolve(__dirname,site?'../dist/amosgame':'../editor');
 const mime={woff2:'font/woff2',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',webp:'image/webp',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',zip:'application/zip',txt:'text/plain; charset=utf-8',sha256:'text/plain'};
 const server=http.createServer((req,res)=>{
  const fail=code=>{res.writeHead(code);res.end()};
+ if(site&&req.method==='POST'&&req.url==='/athumbnail/api/activity')return fail(204);
  if(!['GET','HEAD'].includes(req.method))return fail(405);
  let url;
  try{url=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{return fail(400)}

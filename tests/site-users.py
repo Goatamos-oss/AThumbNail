@@ -96,10 +96,11 @@ def site(work, binary):
                     time.sleep(0.03)
             mode = {'Sec-Fetch-Mode': 'navigate', 'User-Agent': 'browser', 'Referer': 'https://example.com/private'}
 
-            def counter(expected):
+            def counter(expected, web=0, desktop=0):
                 for _ in range(50):
                     code, body, cookie = request(port, 'api/users', mode)
-                    if code == 200 and json.loads(body) == {'users': expected}:
+                    if code == 200 and json.loads(body) == dict(users=expected, active=web+desktop, web=web,
+                                                                desktop=desktop, minutes=30):
                         return cookie
                     time.sleep(.03)
                 raise AssertionError((expected, code, body[:150]))
@@ -138,6 +139,29 @@ def site(work, binary):
             counter(2)
             status, _, direct = request(port, 'editor/', mode)
             assert status == 200 and direct not in ('', a, new)
+            counter(3)
+            origin = 'http://127.0.0.1:' + str(port)
+            headers2 = {**headers, 'Origin': origin, 'Sec-Fetch-Site': 'same-origin'}
+            assert request(port, 'api/activity', headers2)[0] == 405
+            for bad in ({'Origin': origin + '.other'}, {'Sec-Fetch-Site': 'cross-site'}):
+                assert request(port, 'api/activity', {**headers2, **bad}, 'POST')[0] == 403
+            for skip in ({'Sec-GPC': '1'}, {'DNT': '1'}, {'Cookie': a + '; ath_count=off'},
+                         {'Cookie': 'ath_browser=' + 'e'*32}, {'X-AThumbNail-Probe': '1'}):
+                assert request(port, 'api/activity', {**headers2, **skip}, 'POST')[0] == 204
+            counter(3)
+            # No form field, query, IP, client name or arbitrary header is forwarded.
+            for _ in range(3):
+                assert request(port, 'api/activity?private', {**headers2, 'X-Ath-Forget': '1'}, 'POST')[0] == 204
+            counter(3, web=1)
+            device = {'X-Ath-Session': a.split('=')[1]}
+            for invalid in ({'Origin': origin}, {'Cookie': a}):
+                assert request(port, 'api/desktop-active', {**device, **invalid}, 'POST')[0] == 403
+            for _ in range(2):
+                assert request(port, 'api/desktop-active', device, 'POST')[0] == 204
+            counter(3, web=1, desktop=1)
+            assert request(port, 'api/users', {**headers, 'Cookie': a+'; ath_count=off'})[2] == 'ath_browser='
+            counter(3, desktop=1)
+            assert request(port, 'api/desktop-active', {**device, 'X-Ath-Forget': '1'}, 'POST')[0] == 204
             counter(3)
             expected = 3
             if os.environ.get('ATH_TEST_COUNTER_BROWSER'):
@@ -181,6 +205,21 @@ with tempfile.TemporaryDirectory() as temporary:
     assert identity.encode() not in (root / 'users.sqlite3').read_bytes()
     with closing(users.Users(root / 'users.sqlite3')) as db:
         assert db.count() == 1
-    print('PASS browser deduplication, persistence, malformed input and digest-only storage')
+    tick = [1.]
+    with closing(users.Users(root / 'users.sqlite3', clock=lambda: tick[0])) as db:
+        db.pulse('web', 'd'*32)
+        db.pulse('web', identity)
+        db.pulse('desktop', identity)
+        assert db.public() == dict(users=1, web=1, desktop=1, active=2, minutes=30)
+        tick[0] += 900
+        db.pulse('web', identity)
+        tick[0] += 899
+        assert db.public()['active'] == 2
+        tick[0] += 1
+        assert db.public()['web'] == db.public()['active'] == 1
+        tick[0] += 900
+        assert not db.public()['active']
+        assert db.conn.total_changes == 0
+    print('PASS browser deduplication, desktop isolation, RAM expiry and digest-only storage')
     if binary := os.environ.get('ATH_NGINX_PATH'):
         site(root, binary)

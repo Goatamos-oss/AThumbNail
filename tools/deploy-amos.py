@@ -95,8 +95,35 @@ def user_routes(routes):
 ''' + proxy + r'''
       set $ath_set "";
 ''' + privacy + r'''
+      set $ath_forget "";
+      if ($ath_optout) { set $ath_forget $cookie_ath_browser; }
+      proxy_set_header X-Ath-Forget $ath_forget;
       add_header X-AThumbNail-Count optional;
       proxy_pass http://unix:/run/athumbnail-users.sock:/users;
+    }
+    location = /athumbnail/api/activity {
+      if ($request_method != POST) { return 405; }
+      if ($http_origin != "$scheme://$http_host") { return 403; }
+      if ($http_sec_fetch_site != same-origin) { return 403; }
+      client_max_body_size 1k;
+      if ($http_x_athumbnail_probe = 1) { return 204; }
+      if ($http_dnt = 1) { return 204; }
+      if ($http_sec_gpc = 1) { return 204; }
+      if ($cookie_ath_count = off) { return 204; }
+      if ($cookie_ath_browser !~ "^[a-f0-9]{32}$") { return 204; }
+''' + proxy + r'''      proxy_set_header X-Ath-Session $cookie_ath_browser;
+      proxy_pass http://unix:/run/athumbnail-users.sock:/activity;
+    }
+    location = /athumbnail/api/desktop-active {
+      if ($request_method != POST) { return 405; }
+      if ($http_origin != "") { return 403; }
+      if ($http_cookie != "") { return 403; }
+      client_max_body_size 1k;
+      if ($http_x_athumbnail_probe = 1) { return 204; }
+      if ($http_x_ath_session !~ "^[a-f0-9]{32}$") { return 204; }
+''' + proxy + r'''      proxy_set_header X-Ath-Session $http_x_ath_session;
+      proxy_set_header X-Ath-Forget $http_x_ath_forget;
+      proxy_pass http://unix:/run/athumbnail-users.sock:/desktop-active;
     }
     location = /athumbnail/_record {
       internal;
