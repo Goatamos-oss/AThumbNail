@@ -2,6 +2,10 @@
 
 [AThumbNail 免费分发与署名许可协议](LICENSE) 适用于本版本中项目权利人有权授权的代码和文档。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
 
+## 旧版地图格式
+
+Java 旧版方块 ID、数据值与版本差异的核对参考了 [PrismarineJS minecraft-data 的历史对照表](https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/common/legacy.json)（[MIT](https://github.com/PrismarineJS/minecraft-data/blob/master/LICENSE)）和 [Chunker 的 Java 读取流程](https://github.com/HiveGamesOSS/Chunker/blob/main/cli/src/main/java/com/hivemc/chunker/conversion/encoding/java/base/reader/JavaChunkReader.java)。本项目直接解析存档并映射到编辑器内的方块，不随包分发转换器或测试地图。
+
 ## 玩家动作关键帧
 
 以下两组动作的数值轨道按 [CC0 1.0](editor/vendor/actions-CC0-LICENSE.txt) 提供。项目自身的免费分发与署名条款不改变这两组数据的授权。

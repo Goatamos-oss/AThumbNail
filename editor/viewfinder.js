@@ -58,14 +58,14 @@ A.worldIntro=(resume=null,intent={})=>{
    <div class="zip-guide">
     <div class="zip-sample"><b>Java 版</b>
      <p>退出世界后，点「编辑 → 打开世界文件夹」。返回上一级，把整个世界文件夹压缩成 ZIP。</p>
-     <code>level.dat + region/</code>
+     <code>level.dat + region/ (.mca / .mcr)</code>
     </div>
     <div class="zip-sample"><b>基岩版</b>
      <p>在世界设置中选择「导出世界」，直接打开 .mcworld。已有世界文件夹也可压缩成 ZIP。</p>
      <code>level.dat + db/</code>
     </div>
    </div>
-   <label class="ctrl"><span>初始取景范围</span><select id="world-load-size">${A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||6)}</select></label>
+   <label class="ctrl"><span>初始取景范围</span><select id="world-load-size"><option value="auto"${retry?.region?'':' selected'}>自动 · 适配地图</option>${A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||'auto')}</select></label>
    <p class="caption">仅在本机读取存档，布景改动保存在工程中。</p>
   </div>`,btn('close','取消'),594);
  $('world-load-size').resumeView=retry;$('world-load-size').intent=intent;
@@ -76,6 +76,7 @@ const fov=opt=>Math.round(Math.atan(360/opt.f)*2/deg);
 const focal=angle=>360/Math.tan(angle*deg/2);
 function frameInfo(data,focus){
  const player=C.playerView(data),shots=[0,1,2].map(i=>C.frameWorld(data,focus,i));
+ if(data.islandBounds)shots.push(C.islandView(data));
  return player?[player,...shots]:shots;
 }
 function environment(d){
@@ -588,6 +589,7 @@ async function showFinder(d,restore=null){
   <select id="world-radius" aria-label="读取区块范围">${A.option({4:'8 × 8 区块',6:'12 × 12 区块',8:'16 × 16 区块'},d.data.radius)}</select></div>
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
+ if(d.data.islandBounds)names.push('全景');
  A.mountSpace(d,title,`<div class="finder"><div>
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
@@ -989,7 +991,8 @@ async function finishView(downloadOnly){
 let importTask=null;
 A.readWorld=async files=>{
  if(files?.length!==1||!/\.(zip|mcworld)$/i.test(files[0]?.name||''))throw Error('请一次选择一个 .zip 或 .mcworld 存档。');
- const radius=Number($('world-load-size')?.value)||6;
+ const selectedSize=$('world-load-size')?.value||'auto';
+ const radius=Number(selectedSize)||6;
  const resume=$('world-load-size')?.resumeView,intent=$('world-load-size')?.intent||{};
  const view=resume&&structuredClone(resume);
  A.modal('正在打开存档',
@@ -1019,7 +1022,7 @@ A.readWorld=async files=>{
   }else if(view&&Object.hasOwn(view,'region')&&!!old!==!!r.start){
    throw Error('选中的文件类型和原取景不同，请选择原来的存档或蓝图。');
   }
-  const data=await r.sample(place?.x??r.x,place?.z??r.z,report,{radius,place});
+  const data=await r.sample(place?.x??r.x,place?.z??r.z,report,{radius,place,auto:!view&&selectedSize==='auto'});
   if(origin){
    view.opt.at=view.opt.at.map((n,i)=>n+origin[i]-data.origin[i]);
    if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];

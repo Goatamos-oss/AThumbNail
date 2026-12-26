@@ -8,6 +8,8 @@ const array=(v,n=3,max=6e7)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.i
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
 const ranges=(a,l,h)=>Number.isFinite(a)&&a>=l&&a<=h;
+// Independent player and element layers have separate project budgets.
+C.stageCapacity=32+120;
 C.validStage=view=>{
  if(view?.build!=null&&!C.buildField.valid(view.build))return false;
  if(!C.validLensFX(view?.lensFX))return false;
@@ -41,7 +43,7 @@ C.validStage=view=>{
     l.realm!=null&&!['nether','end'].includes(l.realm)||l.skyFloor!=null&&!ranges(l.skyFloor,0,1)||
     l.groundHeat!=null&&!ranges(l.groundHeat,0,1.5)||l.fogStart!=null&&!ranges(l.fogStart,0,96)||l.haze!=null&&!ranges(l.haze,0,3)||l.exposure!=null&&!ranges(l.exposure,0,4)))return false;
  const {cam,stage,origin}=view;
- return Array.isArray(stage)&&stage.length<=32&&array(origin)&&array(cam?.pos)&&array(cam.shift,2,8192)&&
+ return Array.isArray(stage)&&stage.length<=C.stageCapacity&&array(origin)&&array(cam?.pos)&&array(cam.shift,2,8192)&&
   ranges(cam.f,60,6500)&&ranges(cam.yaw,-720,720)&&ranges(cam.pitch,-90,90)&&
   new Set(stage.map(p=>p?.id)).size===stage.length&&stage.every(p=>typeof p?.id==='string'&&p.id.length<=100&&array(p.at)&&
    typeof p.dim==='string'&&p.dim.length<81&&ranges(p.height,.3,16)&&ranges(p.heading,-720,720)&&
@@ -72,11 +74,17 @@ C.unprojectPoint=(cam,x,y,z)=>{
  return cam.pos.map((a,i)=>a+z*(forward[i]+right[i]*u+up[i]*v));
 };
 C.sceneDimension=data=>data.place?.dim||'local';
-C.sceneSupport=(pic,cam,data,x,y,clearance=1.84,free=false)=>{
+function surfaceDepth(pic,cam,data,x,y){
+ const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720);
+ const z=C.pixelDepth(pic,col,row);
+ const solid=C.buildBrush?.transparentSurface(data.world,cam,x,y,z);
+ return solid?{x,y,z:solid.t}:{x:(col+.5)*1280/pic.width,y:(row+.5)*720/pic.height,z};
+}
+C.sceneSupport=(pic,cam,data,x,y,clearance=1.84,free=false,surface)=>{
  if(!pic?.depth&&!pic?.sampleDepth||x<0||y<0||x>=1280||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=C.pixelDepth(pic,col,row);
+ const {x:px,y:py,z}=surface||surfaceDepth(pic,cam,data,x,y);
  if(!(z>.04&&z<4096))return null;
- const hit=C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,z+.00045);
+ const hit=C.unprojectPoint(cam,px,py,z+.00045);
  const [i,j,k]=hit.map(Math.floor),v=data.world;
  // Intersect the exact pointer ray with the chosen tread. A moving
  // low-resolution preview should not quantise movement to rendered pixels.
@@ -267,7 +275,7 @@ function attachFace(base,next,face){
 // face blocks the brush too, so a hidden row cannot be painted by accident.
 C.teamSurface=(pic,cam,data,x,y,stands,height)=>{
  if(!pic?.depth&&!pic?.sampleDepth||x<0||x>=1280||y<0||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),depth=C.pixelDepth(pic,col,row);
+ const surface=surfaceDepth(pic,cam,data,x,y),depth=surface.z;
  const ray=minus(C.unprojectPoint(cam,x,y,1),cam.pos),pos=plus(cam.pos,data.origin);
  let limit=depth>.04?depth+.002:Infinity,onBlock;
  for(const p of stands){
@@ -278,7 +286,7 @@ C.teamSurface=(pic,cam,data,x,y,stands,height)=>{
   limit=face.t;
   onBlock=face.axis===1&&face.sign>0?[Math.floor(pos[0]+limit*ray[0])+.5,centre[1]+half[1],Math.floor(pos[2]+limit*ray[2])+.5]:null;
  }
- return onBlock===undefined?C.sceneSupport(pic,cam,data,x,y,height)?.at||null:onBlock;
+ return onBlock===undefined?C.sceneSupport(pic,cam,data,x,y,height,false,surface)?.at||null:onBlock;
 };
 // Rasterize small footprints once per stroke, including raised and
 // turned platforms. Treat partial overlaps as obstacles at shoulder height.
@@ -309,9 +317,9 @@ C.blockNeighbour=(cam,origin,x,y,p,next)=>{
 };
 C.worldNeighbour=(pic,cam,data,x,y,next)=>{
  if(!pic?.depth&&!pic?.sampleDepth||x<0||y<0||x>=1280||y>=720)return null;
- const col=Math.floor(x*pic.width/1280),row=Math.floor(y*pic.height/720),z=C.pixelDepth(pic,col,row);
+ const {x:px,y:py,z}=surfaceDepth(pic,cam,data,x,y);
  if(!(z>.04&&z<4096))return null;
- const ray=minus(C.unprojectPoint(cam,(col+.5)*1280/pic.width,(row+.5)*720/pic.height,1),cam.pos);
+ const ray=minus(C.unprojectPoint(cam,px,py,1),cam.pos);
  const cell=cam.pos.map((n,i)=>Math.floor(n+ray[i]*(z+.00045)));
  const [i,j,k]=cell,{width:w,height:h,depth:d,cells,geometry,models,decals}=data.world;
  if(i<0||j<0||k<0||i>=w||j>=h||k>=d)return null;
@@ -476,7 +484,7 @@ const asCamera=([f,yaw,pitch,bank,java,x,y])=>({pos:[0,0,0],f,yaw,pitch,bank,jav
 C.validPrintFrame=frame=>{
  if(frame==null)return true;
  if(!only(frame,frameKeys)||(frame.cast!=null&&typeof frame.cast!=='boolean')||typeof frame.depth!=='boolean'||!array(frame.lens,7,8192)||![0,1].includes(frame.lens[4])||!array(frame.crop,4,8192)||
-   !ranges(frame.crop[0],.1,16)||!ranges(frame.crop[1],.1,16)||!Array.isArray(frame.anchors)||frame.anchors.length>32)return false;
+   !ranges(frame.crop[0],.1,16)||!ranges(frame.crop[1],.1,16)||!Array.isArray(frame.anchors)||frame.anchors.length>C.stageCapacity)return false;
  const stage=[];
  for(const p of frame.anchors){
   if(!only(p,anchorKeys)||!array(p.at,3,100000)||!array(p.pin,3,4096)||p.pin[2]<=0||

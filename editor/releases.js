@@ -7,7 +7,7 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.18':{
-  date:'2026-12-26',title:['Blockbench 模型、侧逆光与图层编组','Blockbench models, accent lighting and layer groups'],
+  date:'2026-12-26',title:['旧版存档、Blockbench 模型与图层编组','Legacy worlds, Blockbench models and layer groups'],
   items:[
    ['拖入 .bbmodel 和贴图，选取动画里的一帧。用显示器示例换上自己的截图，单独点亮屏幕。','Drop in a .bbmodel and textures, then choose a frame. Try the monitor example with your own screenshot and light the screen.','helm','Blockbench 模型','Blockbench models'],
    ['打开「光影 → 侧逆光」，用一盏可调颜色和角度的灯照亮人物边缘。关灯就能看到原来的衣服颜色。','Adjust the accent light’s color, direction and intensity. Turn it off to reveal the original clothing colors.','sun','彩色侧逆光','Colored accent lighting'],
@@ -15,6 +15,8 @@
    ['在「游戏界面」添加成就墙，放到天空层，让树梢挡住徽章。背景也能拆成两张透明 PNG。','Add an advancement grid under Game UI. Place it behind treetops or export sky and terrain as separate PNGs.','diamond','成就墙与天空分层','Advancements and sky layers']
   ],
   details:[
+   ['直接打开旧版 Java 地图，支持含数字 ID 的 .mca 和 .mcr。小型空岛自动取景，人物可以站在玻璃上。','Open older Java .mca and .mcr regions with numeric block IDs. Frame small sky islands automatically and place actors on glass.'],
+   ['搭建工具每笔最多 65,536 格，连续铺设最多可保存 1,048,576 格。人物与独立道具分别计数。','Build up to 65,536 cells per stroke and save up to 1,048,576 contiguous edits. Actors and props have separate budgets.'],
    ['成就墙支持替换物品、图标边框、连线、空格和 3D 悬浮面板。','Change advancement icons, frames and connections, leave gaps or place a floating grid in 3D.'],
    ['外观、快捷键和工程设置使用更大的编辑区。外观侧栏可以直达图标、字体和配色。','Appearance, shortcuts and project settings use a larger workspace. Jump to icons, fonts and colors from the sidebar.'],
    ['在官网页脚或网页版「外观 → 隐私与流量」关闭人数统计。开启节省流量后，创意工坊只在点击刷新时获取新作品。','Opt out of the site count in the footer or under Appearance → Privacy & data. Data saver lets you refresh Workshop manually.'],

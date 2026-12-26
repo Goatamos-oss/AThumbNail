@@ -12,7 +12,7 @@ const blocks=new Set([...C.handBlocks,...C.platformBlocks,
  ...'glass tinted_glass water stone andesite polished_diorite polished_granite cobbled_deepslate deepslate deepslate_bricks deepslate_tiles blackstone gilded_blackstone smooth_basalt calcite chiseled_stone_bricks mossy_cobblestone mud_bricks packed_mud mud rooted_dirt coarse_dirt terracotta crying_obsidian purpur_block nether_wart_block soul_soil bone_block copper_block cut_copper hay_block bookshelf jack_o_lantern shroomlight honeycomb_block slime_block honey_block dried_kelp_block lapis_ore gold_ore copper_ore diamond_ore redstone_ore emerald_ore iron_ore coal_ore coal_block netherite_block ancient_debris'.split(' '),
  ...woods.flatMap(k=>['planks','leaves','log'].map(s=>k+'_'+s)),
  ...dyes.flatMap(k=>['wool','concrete','terracotta','stained_glass'].map(s=>k+'_'+s))]);
-const max=32768,stroke=8192;
+const max=1048576,stroke=65536,maxRows=131072;
 const key=at=>at.join(',');
 function goodMaterial(m){
  if(typeof m!=='string'||m.length>68)return false;
@@ -21,7 +21,7 @@ function goodMaterial(m){
  return blocks.has(name)&&!other.length&&(cut===undefined||cut==='lower'||cut==='upper');
 }
 function valid(plan){
- if(!Array.isArray(plan)||plan.length>max)return false;
+ if(!Array.isArray(plan)||plan.length>maxRows)return false;
  let size=0,prev=null;
  for(const r of plan){
   if(!Array.isArray(r)||r.length!==6||!validDimension(r[0])||!goodMaterial(r[5]))return false;
@@ -37,16 +37,40 @@ function compare(a,b){
  if(a[0]!==b[0])return dimensions.indexOf(a[0])-dimensions.indexOf(b[0])||(a[0]<b[0]?-1:1);
  return a[2]-b[2]||a[3]-b[3]||a[1]-b[1];
 }
-function encode(dim,changes,other){
- const rows=other.map(r=>r.slice());
- for(const [k,m] of changes)rows.push([dim,...k.split(',').map(Number),1,m]);
- const out=[];
- for(const r of rows.sort(compare)){
-  const p=out.at(-1);
-  if(p&&r[0]===p[0]&&r[2]===p[2]&&r[3]===p[3]&&r[5]===p[5]&&p[1]+p[4]===r[1])p[4]+=r[4];
-  else out.push(r);
+// One lookup per Y/Z row. For a filled area the number of allocations
+// scales with its edges, never with the volume of the whole project.
+const lane=(y,z)=>y*120000001+z;
+function find(row,x){
+ if(!row)return;
+ let lo=0,hi=row.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>>1,r=row[mid];
+  if(x<r[1])hi=mid;
+  else if(x>=r[1]+r[4])lo=mid+1;
+  else return r[5];
  }
- return out.length?out:undefined;
+}
+// Overlay a single sorted list of point changes on disjoint source runs.
+// Never mutate a row already owned by a project or its undo snapshot.
+function overlay(dim,y,z,row,updates){
+ const out=[],xs=Array.from(updates.keys()).sort((a,b)=>a-b);
+ const append=(x,n,m)=>{
+  if(!n||m===undefined)return;
+  const prev=out[out.length-1];
+  if(prev&&prev[5]===m&&prev[1]+prev[4]===x)prev[4]+=n;
+  else out.push([dim,x,y,z,n,m]);
+ };
+ let i=0;
+ for(const r of row){
+  let x=r[1];const end=x+r[4];
+  while(i<xs.length&&xs[i]<x){const j=xs[i++];append(j,1,updates.get(j))}
+  while(i<xs.length&&xs[i]<end){
+   const j=xs[i++];append(x,j-x,r[5]);append(j,1,updates.get(j));x=j+1;
+  }
+  append(x,end-x,r[5]);
+ }
+ while(i<xs.length){const j=xs[i++];append(j,1,updates.get(j))}
+ return out;
 }
 const lower=(n,a,b)=>n>=a&&n<b;
 const material=m=>m==='air'?'air':'mc:'+m;
@@ -72,33 +96,52 @@ function field(raw,plan){
  const palette=[];
  for(const [k,i] of Object.entries(v.ids))palette[i]=k;
  const original=at=>trim(palette[sourceID(at)]);
- let edits,other,reserved;
+ let lines,other,size;
  function reset(rows){
-  edits=new Map();other=[];reserved=0;
+  lines=new Map();other=[];size=0;
   for(const row of rows||[]){
-   const [where,x,y,z,n,m]=row;
-   if(where!==dim){other.push(row);reserved+=n;continue}
-   for(let i=0;i<n;i++)edits.set(key([x+i,y,z]),m);
+   const [where,,y,z,n]=row;
+   size+=n;
+   if(where!==dim){other.push(row);continue}
+   const k=lane(y,z);
+   let list=lines.get(k);
+   if(!list){list=[];lines.set(k,list)}
+   list.push(row);
   }
  }
  reset(plan);
- function lookup(at){return edits.get(key(at))??original(at)}
+ const editAt=([x,y,z])=>find(lines.get(lane(y,z)),x);
+ function lookup(at){return editAt(at)??original(at)}
  function apply(batch){
-  const updates=new Map();
-  let count=edits.size+reserved;
+  const dirty=new Map();
+  let count=size;
   for(const {at,value} of batch){
    if(!within(at)||!at.every(Number.isInteger)||value!=null&&!goodMaterial(value))throw Error('超出当前可搭建范围');
-   const k=key(at),next=value==null||value===original(at)?undefined:value;
-   const before=updates.has(k)?updates.get(k):edits.get(k);
+   const [x,y,z]=at,k=lane(y,z);
+   let info=dirty.get(k);
+   if(!info){info={y,z,row:lines.get(k)||[],updates:new Map()};dirty.set(k,info)}
+   const {row,updates}=info;
+   const before=updates.has(x)?updates.get(x):find(row,x);
+   const next=value==null||value===original(at)?undefined:value;
    count+=Number(next!==undefined)-Number(before!==undefined);
-   updates.set(k,next);
+   updates.set(x,next);
   }
   if(count>max)throw Error('本工程最多修改 '+max+' 格，请先还原部分方块');
-  for(const [k,m] of updates)if(m===undefined)edits.delete(k);else edits.set(k,m);
-  return encode(dim,edits,other);
+  const next=new Map(lines);
+  for(const [k,{y,z,row,updates}] of dirty){
+   const runs=overlay(dim,y,z,row,updates);
+   if(runs.length)next.set(k,runs);else next.delete(k);
+  }
+  const output=other.slice();
+  for(const line of next.values()){
+   if(output.length+line.length>maxRows)throw Error('零散方块过多，请合并相邻区域或还原部分方块');
+   for(const r of line)output.push(r);
+  }
+  lines=next;size=count;
+  return output.length?output.sort(compare):undefined;
  }
- return {data,dim,within,index,sourceID,original,lookup,apply,reset,
-  get edits(){return edits},get size(){return reserved+edits.size},
+ return {data,dim,within,index,sourceID,original,editAt,lookup,apply,reset,
+  get size(){return size},
   low:oy,high:oy+limit-1,lo:[ox,oy,oz],hi:[ox+w,oy+limit,oz+d]};
 }
 // The cache key in the ray and navigation workers is the volume object.
@@ -107,28 +150,32 @@ function field(raw,plan){
 async function bake(raw,plan){
  const base=baseData(raw);
  if(!plan?.length)return base;
- const f=field(base,plan),v=base.world,w=v.width,d=v.depth,stride=w*d;
- const dirty=new Set(),writes=[];
+ const f=field(base),v=base.world,w=v.width,d=v.depth,stride=w*d;
+ const dirty=new Uint8Array(stride),writes=[];
+ const [ox,oy,oz]=base.origin;
  let height=v.height;
- for(const [k,m] of f.edits){
-  const at=k.split(',').map(Number);
-  if(!f.within(at))continue; // Kept across radius and dimension changes.
-  const i=f.index(at);
-  height=Math.max(height,at[1]-f.low+1);
-  dirty.add(i%stride);writes.push([i,material(m)]);
+ // Intersect runs with the visible crop before doing any per-voxel work.
+ for(const [dim,x,y,z,n,m] of plan){
+  if(dim!==f.dim||y<f.low||y>f.high||z<oz||z>=oz+d)continue;
+  const from=Math.max(x,ox),to=Math.min(x+n,ox+w);
+  if(from>=to)continue;
+  height=Math.max(height,y-oy+1);
+  const col=from-ox+w*(z-oz),i=col+stride*(y-oy);
+  dirty.fill(1,col,col+to-from);
+  writes.push([i,material(m),to-from]);
  }
  if(!writes.length)return base;
  const cells=new Uint16Array(stride*height);cells.set(v.cells);
  const world={...v,height,cells,ids:Object.assign(Object.create(null),v.ids),palette:v.palette.slice(),
   packKey:null,cap:null,ceiling:null,canopy:v.canopy.slice(),sunMap:null,sunKey:'',estimatedSky:null,blockLight:null};
  const top=base.top.slice(),heights=base.heights.slice();
- for(const [i,m] of writes){
+ for(const [i,m,n] of writes){
   const id=C.volumeId(world,m);
   if(m!=='air'&&world.ids[m]!==id)throw Error('该区域的方块种类过多，请缩小取景范围');
-  cells[i]=id;
+  cells.fill(id,i,i+n);
  }
  if(v.edge)world.edge=v.edge.slice();
- for(const k of dirty){
+ for(let k=dirty.indexOf(1);k>=0;k=dirty.indexOf(1,k+1)){
   let y=height-1;
   while(y>=0&&!cells[y*stride+k])y--;
   top[k]=y<0?0:cells[y*stride+k];heights[k]=world.canopy[k]=y+1;
@@ -140,7 +187,7 @@ async function bake(raw,plan){
   const sky=world.skyLight=new Uint8Array(Math.ceil(cells.length/2));sky.fill(255);sky.set(v.skyLight);
   const lightAt=i=>((v.skyLight[i>>1]??255)>>((i&1)*4))&15;
   const pass=new Set(Object.entries(world.ids).filter(([name])=>/glass|ice|leaves|water|@lower|@upper/.test(name)).map(([,i])=>i));
-  for(const k of dirty){
+  for(let k=dirty.indexOf(1);k>=0;k=dirty.indexOf(1,k+1)){
    const x=k%w,z=Math.floor(k/w);
    let ceiling=15,changed=false;
    for(let i=k+stride*(world.canopy[k]>v.canopy[k]?world.canopy[k]-1:v.canopy[k]-1);i>=0;i-=stride){
@@ -166,7 +213,7 @@ async function bake(raw,plan){
  originals.set(data,base);snapshots.set(data,JSON.stringify(plan));
  return data;
 }
-C.buildField={max,stroke,baseData,matches,field,bake,key,valid,goodMaterial,validDimension,
+C.buildField={max,maxRows,stroke,baseData,matches,field,bake,key,valid,goodMaterial,validDimension,
  materials:()=>[...blocks].filter(k=>C.handBlock('block/'+k)||C.texSrc('block/'+C.blockFaces('mc:'+k)[0]))};
 // A stroke is synchronous for picking/history. Only the most recent snapshot
 // may enter a worker. Coalesce consecutive clicks and never bake on drag.

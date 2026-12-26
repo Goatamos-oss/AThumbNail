@@ -355,7 +355,8 @@ C.setupStaging=(d,restore,opts)=>{
   let group;
   try{group=A.materialize(d.draft,packet,true)}catch(e){status(e.message);return}
   const {actors,labels,stands,keys}=group;
-  if(d.stands.length+keys.length>32){status('当前场景最多放置 32 个对象');return}
+  if(d.draft.actors.length+actors.length>32){status('最多可添加 32 个独立人物。');return}
+  if(d.draft.labels.length+labels.length>120||d.stands.length+keys.length>C.stageCapacity){status('独立元素已达 120 个。批量铺方块请使用搭建工具。');return}
   const c=d.frame.cam,theta=c.yaw*Math.PI/180,dir=c.java?-1:1;
   const step=(1+packet.serial%9)*(snap?1:.45);
   const right=[Math.cos(theta)*dir,0,-Math.sin(theta)*dir];
@@ -603,7 +604,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(d.newIDs.includes(id)&&!stand())remove();
   if(a.uid)C.defaultMobGround(a);
   const list=a.uid?d.draft.labels:d.draft.actors,max=a.uid?120:32;
-  if(list.length>=max||d.stands.length>=32){status('最多同时摆放 32 个对象。可移除对象再试。');return false}
+  if(list.length>=max||d.stands.length>=C.stageCapacity){status(a.uid?'独立元素已达 120 个。批量铺方块请使用搭建工具。':'最多可添加 32 个独立人物。');return false}
   d.history?.flush();
   list.push(a);id=getID(a);d.newIDs.push(id);changeSelection(id);
   status((C.isStageBlock(a)?'点地面或方块表面放置「':'点地面放置「')+title(a)+'」');return true;
@@ -620,7 +621,7 @@ C.setupStaging=(d,restore,opts)=>{
   let p=stand();const a=subject();if(!a)return false;
   if(dragging&&p&&p.dim===hit.dim&&p.on===hit.on&&p.at.every((n,i)=>n===hit.at[i]))return true;
   if(!p){
-   if(d.stands.length>=32){status('最多同时摆放 32 个对象');return false}
+   if(d.stands.length>=C.stageCapacity){status('场景对象已满。批量铺方块请使用搭建工具。');return false}
    p={id,...hit,height:a.uid?C.stageScale(a):1.84,heading:a.resource?.startsWith('block/')?180:C.lookAtCamera(d.frame.cam,d.data.origin,hit),raise:a.uid?C.stageLift(a):0};
    if(!a.uid&&!d.newIDs.includes(id)){
     p.tilt=a.pitch-d.frame.cam.pitch;p.heading=C.stageHeading(d.frame.cam,a.yaw);

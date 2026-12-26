@@ -288,7 +288,7 @@ C.setupTeamStudio=(d,api)=>{
  }
  for(const el of [shelf,lens])for(const key of ['input','change'])on(el,key,settings);
  function promote(t,index){
-  if(d.stands.length>=32||d.draft.actors.length>=32){status('角色和物体已达上限，先移除一项');return}
+  if(d.stands.length>=C.stageCapacity||d.draft.actors.length>=32){status('最多可添加 32 个独立人物。');return}
   const p=t.points[index],v={cam:d.frame.cam,origin:d.data.origin,stage:d.stands,teams:d.teams,
    match:$('match-light').checked,render:C.renderPrefs(d)};
   const style=C.memberLook(t,p,C.teamTarget(t,v)),a=C.memberActor(t,p,v,0,v.cam.pitch);

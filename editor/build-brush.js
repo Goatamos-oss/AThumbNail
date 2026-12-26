@@ -15,9 +15,9 @@ function rayAt(field,cam,x,y){
  const pos=cam.pos.map((v,i)=>v+field.lo[i]);
  return {pos,ray:delta(C.unprojectPoint(cam,x,y,1),cam.pos)};
 }
-function hit(field,{pos,ray},action,stands){
+function hit(field,{pos,ray},action,stands,maxDepth=4096){
  const v=field.data.world,lo=field.lo,hi=field.hi;
- let start=.026,end=4096,object=null;
+ let start=.026,end=maxDepth,object=null;
  for(const p of stands){
   if(!p.cut||p.dim!==field.dim)continue;
   const face=C.pickBlockFace(pos,ray,p);
@@ -34,17 +34,18 @@ function hit(field,{pos,ray},action,stands){
  const inc=ray.map(n=>Math.abs(n)<1e-10?Infinity:1/Math.abs(n));
  const edge=ray.map((n,i)=>inc[i]===Infinity?Infinity:(cell[i]+Number(step[i]>0)-pos[i])/n);
  for(let n=0;n<v.width+v.depth+hi[1]-lo[1]+3&&field.within(cell);n++){
-  const m=field.edits.get(F.key(cell)),id=field.sourceID(cell);
+  const surface=action==='support';
+  const m=surface?undefined:field.editAt(cell),id=field.sourceID(cell);
   const deleted=m==='air';
   const deco=v.models?.[id]===1||v.models?.[id]===2||v.decals?.[id];
-  if(m!==undefined?!deleted||action==='restore':id&&(!deco||action!=='add')){
+  if(surface?id&&!deco&&v.transparent[id]!==4:m!==undefined?!deleted||action==='restore':id&&(!deco||action!=='add')){
    const list=m!==undefined?boxes[cut(m)]:v.geometry?.[id]?.length?v.geometry[id]:boxes.full;
    const local=delta(pos,cell);let closest=null;
    for(const b of list){
     const face=C.buildRayBox(local,ray,b.slice(0,3),b.slice(3,6));
     if(face&&face.t<=end+.00001&&(!closest||face.t<closest.t))closest=face;
    }
-   if(closest)return {...closest,cell,material:field.lookup(cell)};
+   if(closest)return surface?{...closest,id,cell}:{...closest,cell,material:field.lookup(cell)};
   }
   const i=edge[0]<=edge[1]&&edge[0]<=edge[2]?0:edge[1]<=edge[2]?1:2;
   if(edge[i]>end+1e-6)break;
@@ -154,7 +155,7 @@ function candidates(field,draw,settings,stands=[]){
  const chosen=block+(settings.cut==='full'?'':'@'+settings.cut);
  for(const at of points){
   if(!field.within(at)){fail(at,'超出已读取区域，可扩大范围或调近距离');continue}
-  const k=F.key(at),edit=field.edits.get(k),current=field.lookup(at),id=field.sourceID(at);
+  const k=F.key(at),edit=field.editAt(at),current=edit??field.original(at),id=field.sourceID(at);
   const replaceable=edit===undefined&&(v.models?.[id]===1||v.models?.[id]===2||v.decals?.[id]);
   if(action!=='add'&&draw.start.source?.object){fail(at,action==='erase'?'独立方块请按 Esc，选中后按 Delete 删除':'这是独立道具，请用选择工具调整');continue}
   if(action==='restore'&&edit===undefined){fail(at,'这里已是原地形');continue}
@@ -183,5 +184,23 @@ function candidates(field,draw,settings,stands=[]){
  if(!batch.length&&rejects.size===1)reason=rejects.values().next().value.msg;
  return {batch,missed,reason,bounds};
 }
-C.buildBrush={rayAt,hit,target,endpoint,line,gesture,candidates,cut};
+// The colour/depth buffers describe what is visible *through* glass.
+// Placement needs the first solid face, even when the sky is behind it.
+// Reuse traversal for the baked volume so no build-plan expansion occurs.
+const supportFields=new WeakMap();
+function transparentSurface(v,cam,x,y,depth){
+ if(!v?.transparent||!v.cells||!cam?.pos)return null;
+ let field=supportFields.get(v);
+ if(!field){
+  const {width:w,depth:d,height:h,cells}=v;
+  field={data:{world:v},lo:[0,0,0],hi:[w,h,d],
+   sourceID:p=>cells[p[0]+w*(p[2]+d*p[1])],
+   within:p=>p[0]>=0&&p[1]>=0&&p[2]>=0&&p[0]<w&&p[1]<h&&p[2]<d};
+  supportFields.set(v,field);
+ }
+ const limit=depth>.04?Math.min(4096,depth+.002):4096;
+ const p=hit(field,rayAt(field,cam,x,y),'support',[],limit);
+ return p&&v.transparent[p.id]>0&&v.transparent[p.id]<4?p:null;
+}
+C.buildBrush={rayAt,hit,target,endpoint,line,gesture,candidates,cut,transparentSurface};
 })();

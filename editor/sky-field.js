@@ -24,7 +24,13 @@ C.relightEdits=async(v,writes)=>{
  const {blockLight:light,cells,width:w,depth:d}=v,S=w*d;
  const {emit,solid}=lightMasks(v),adjacent=new Uint32Array(6);
  let pending=[],next=[],tick=performance.now(),steps=0;
- for(const [i] of writes){light[i]|=16;pending.push(i)}
+ for(const [at,,n=1] of writes){
+  for(let i=at;i<at+n;i++){
+   const id=cells[i];
+   if(!light[i]&&solid[id]&&!emit[id])continue;
+   light[i]|=16;pending.push(i);
+  }
+ }
  while(pending.length){
   for(const i of pending){
    const id=cells[i],old=light[i]&15,x=i%w,z=Math.floor(i/w)%d;

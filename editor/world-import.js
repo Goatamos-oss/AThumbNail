@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const C=window.CoverStudio,zip=window.fflate,decoder=new TextDecoder();
-const MiB=1024*1024,regionName=/(?:^|\/)r\.(-?\d+)\.(-?\d+)\.mca$/i;
+const MiB=1024*1024,regionName=/(?:^|\/)r\.(-?\d+)\.(-?\d+)\.mc[ar]$/i;
 const playerFile=/(?:^|\/)(?:playerdata|players\/data)\/([a-f\d-]{32,36})\.dat$/i;
 const sleep=()=>new Promise(done=>setTimeout(done,0));
 const view=arr=>new DataView(arr.buffer,arr.byteOffset,arr.byteLength);
@@ -24,7 +24,7 @@ function inflate(arr,type,limit){
 // Only ask the OS for Level, player and Anvil entries. A directory handle lets
 // us skip unrelated folders and defer opening each file until it is sampled.
 const relevant=name=>regionName.test(name)||playerFile.test(name)||/(^|\/)level\.dat$/i.test(name)||/\.(schem|litematic|nbt)$/i.test(name)||C.isBedrockEntry?.(name);
-const ignored=name=>/(?:^|\/)(?:__MACOSX\/|\._)|(?:^|\/)(?:poi|entities)\/r\.-?\d+\.-?\d+\.mca$/i.test(name);
+const ignored=name=>/(?:^|\/)(?:__MACOSX\/|\._)|(?:^|\/)(?:poi|entities)\/r\.-?\d+\.-?\d+\.mc[ar]$/i.test(name);
 function asEntry(name,file,getFile){
  let pending;
  const resolve=()=>file||(pending??=Promise.resolve().then(getFile).then(f=>file=f));
@@ -219,15 +219,21 @@ function nbt(buf,cursor=null){
    case 8:return str();
    case 9:{
     const k=u8(),n=i32();check(n>=0&&n<=1000000&&(k>0||!n));
+    if(keep==='skull'&&(k!==10||n>65536))keep=false;
     const a=keep?[]:null;
-    for(let i=0;i<n;i++){const b=read(k,depth+1,keep);if(keep)a.push(b)}
+    for(let i=0;i<n;i++){const b=read(k,depth+1,keep);if(keep&&(keep!=='skull'||Number.isInteger(b?.SkullType)))a.push(b)}
     return a;
    }
    case 10:{
     const obj=keep?Object.create(null):null;
     while(true){
      const k=u8();if(!k)break;
-     const name=str(),retain=keep&&!['entities','Entities','block_entities','TileEntities','structures','Structures','Heightmaps','block_ticks','fluid_ticks','biomes','CarvingMasks','PostProcessing'].includes(name);
+     const name=str();
+     // Numeric skull blocks only store their subtype in the entity list.
+     // Discard inventories, profiles, signatures, text, and other entity data.
+     const retain=keep==='skull'?['x','y','z','SkullType'].includes(name)&&[1,2,3].includes(k):
+      keep&&name==='TileEntities'&&!le&&depth<=1&&k===9?'skull':
+      keep&&!['entities','Entities','block_entities','TileEntities','structures','Structures','Heightmaps','block_ticks','fluid_ticks','biomes','CarvingMasks','PostProcessing'].includes(name);
      const a=read(k,depth+1,retain);if(retain)obj[name]=a;
     }
     return obj;
@@ -309,6 +315,15 @@ function detailShape(name,src,token){
 function materialFor(src){
  const token=String(typeof src==='string'?src:src?.Name||src?.id||src?.name||'air').replace(/^minecraft:/,'');
  const raw=token.split('[')[0];
+ // Only read a head's type and wall orientation. A save can reference an
+ // arbitrary online profile, which is never fetched while importing terrain.
+ if(/^(?:player|creeper|zombie|piglin|skeleton|wither_skeleton)_(?:wall_)?(?:head|skull)$/.test(raw)){
+  const wall=raw.includes('_wall_'),dir=['north','east','south','west'].indexOf(
+    src?.Properties?.facing||src?.properties?.facing||token.match(/facing=([a-z]+)/)?.[1]);
+  const texture=raw.startsWith('wither')?'black':raw.includes('skull')?'quartz':
+    /^(?:zombie|creeper)/.test(raw)?'green':raw.startsWith('piglin')?'pink':'mc:brown_terracotta';
+  return texture+(wall?'@headwall'+Math.max(0,dir):'@head');
+ }
  const shape=detailShape(raw,src,token);
  if(raw==='farmland'&&String(src?.Properties?.moisture??src?.properties?.moisture??token.match(/moisture=(\d)/)?.[1])==='7')return 'mc:farmland_moist@path';
  if(shape){
@@ -367,24 +382,31 @@ function chunkIndices(region,rx,rz,length=region.length){
  }
  return r;
 }
-function parseChunk(bytes,desc,block){
+function parseChunk(bytes,desc,block,legacy){
  const v=view(bytes),p=desc.offset,n=v.getUint32(p),method=bytes[p+4];
  check(n>1&&n+4<=desc.size&&p+n+4<=bytes.length);
  check(method>=1&&method<=3,'区块采用外部或 LZ4 压缩，暂不支持');
  const arr=inflate(bytes.subarray(p+5,p+4+n),method,12*MiB),tag=nbt(arr);
  const root=tag.Level||tag;
- const sections=root.sections||root.Sections||[];
- const out=[];
+ const sections=root.sections||root.Sections||(root.Blocks?C.legacyBlocks.column(root):[]);
+ const out=[],heads=new Map();
+ if(Array.isArray(root.TileEntities))for(const t of root.TileEntities){
+  if(!Number.isInteger(t?.SkullType)||t.SkullType<1||t.SkullType>5||![t.x,t.y,t.z].every(Number.isInteger))continue;
+  const y=t.y>>4;
+  if(!heads.has(y))heads.set(y,new Map());
+  heads.get(y).set((t.x&15)+((t.z&15)<<4)+((t.y&15)<<8),t.SkullType);
+ }
  for(const section of sections){
   const state=section.block_states||section,palette=state.palette||state.Palette;
-  if(!palette?.length){if(section.Blocks)throw Error('暂不支持旧数字方块 ID 的存档，请使用较新的 Java 版世界');continue}
-  const table=palette.map(block);
+  if(!palette?.length&&!section.Blocks)continue;
+  const numeric=palette?.length?null:legacy.section(section,heads.get(section.Y));
+  const table=numeric?.table||palette.map(block);
   // Copy only the two 2 KiB light planes. A cached subarray would otherwise
   // retain the complete, uncompressed NBT tree.
   const light=section.BlockLight?.length===2048?section.BlockLight.slice():null;
   const sky=section.SkyLight?.length===2048?section.SkyLight.slice():null;
   if(!light&&table.every(m=>m==='air')&&(!sky||sky.every(x=>x===255)))continue;
-  out.push({base:section.Y*16,table,light,sky,data:unpack(state.data||state.BlockStates,table.length)});
+  out.push({base:section.Y*16,light,sky,...(numeric||{table,data:unpack(state.data||state.BlockStates,table.length)})});
  }
  return out;
 }
@@ -395,24 +417,64 @@ const center=(item,size)=>[item.x*size+size/2,item.z*size+size/2];
 const sqr=x=>x*x;
 const d2=([x,z],[u,v])=>sqr(x-u)+sqr(z-v);
 const nearest=(list,pos,size)=>list.reduce((a,b)=>!a||d2(center(a,size),pos)>d2(center(b,size),pos)?b:a,null);
-function terrain(v,origin,prefer,metrics){
+// Only grow an automatic crop when an island is cut in half. Whole columns
+// of intentionally generated sky distinguish a void map from solid terrain.
+// Work on compact section palettes before allocating any dense volume.
+function clippedIslands(sections,size,loaded){
+ if(loaded<12)return false;
+ const seen=new Uint8Array(size*size),limit=loaded*256*.57;
+ let n=0,border=false;
+ for(const s of sections){
+  if(s.table.every(k=>k==='air'))continue;
+  const solid=s.table.map(k=>k!=='air'),all=solid.every(Boolean);
+  for(let i=0;i<256;i++){
+   const x=s.x+(i&15),z=s.z+(i>>>4),p=x+z*size;
+   if(seen[p])continue;
+   if(!all){
+    let j=i;
+    while(j<4096&&!solid[s.data?.[j]||0])j+=256;
+    if(j>=4096)continue;
+   }
+   seen[p]=1;
+   if(++n>=limit)return false;
+   if(!x||!z||x===size-1||z===size-1)border=true;
+  }
+ }
+ return border&&n>32;
+}
+// A boundary in loaded chunk coverage is different from an air column in
+// a valid chunk. The first can be hidden in haze. The second is open sky.
+function distanceToEdge(mask,w,d){
+ const edge=new Uint16Array(w*d);
+ let margin=1;
+ for(let i=0;i<edge.length;i++)if(mask[i])
+  edge[i]=1+Math.min(i%w?edge[i-1]:0,i>=w?edge[i-w]:0);
+ for(let i=edge.length-1;i>=0;i--)if(edge[i]){
+  edge[i]=Math.min(edge[i],1+((i+1)%w?edge[i+1]:0),1+(edge[i+w]||0));
+  margin=Math.max(margin,edge[i]);
+ }
+ return {edge,margin};
+}
+function terrain(v,origin,prefer,metrics,coverage){
  const {data:V}=v,{width:X,height:Y,depth:Z,cells:B,ids}=V,stride=X*Z;
  const top=new Uint16Array(stride),heights=new Uint16Array(stride),canopy=new Uint16Array(stride);
  const isPlant=key=>C.plantModel(key)||C.thinDetail(key.split('@')[2]?.split(/[~,]/)[0]||'');
  const natural=new Set(Object.entries(ids).filter(([key])=>isPlant(key)||/leaves|grass|flower|poppy|dandelion|fern|vine|bush|petals|sapling|orchid|lily|tulip|daisy/.test(key)&&!key.includes('grass_block')&&key!=='grass').map(([,id])=>id));
  const plantIds=new Set(Object.entries(ids).filter(([key])=>isPlant(key)).map(([,id])=>id));
  const built=new Set(Object.entries(ids).filter(([key])=>/brick|plank|quartz|bookshelf|terracotta|glass|concrete|redstone|wool|lantern|copper|crafting|smooth_stone|polished|stained|furnace|lamp|prismarine/.test(key)).map(([,id])=>id));
+ let x1=X,z1=Z,x2=0,z2=0,tall=0;
  let count=0,highest=0,lowest=Y,cx=prefer[0],cz=prefer[1],score=-Infinity,spot=null;
  for(let k=0;k<stride;k++){
   let y=Y-1;
   while(y>=0&&!B[y*stride+k])y--;
   if(y<0)continue;
-  count++;top[k]=B[y*stride+k];canopy[k]=y+1;
+  count++;top[k]=B[y*stride+k];canopy[k]=y+1;tall=Math.max(tall,y+1);
   while(y>0&&natural.has(B[y*stride+k]))y--;
   if(plantIds.has(top[k]))top[k]=B[y*stride+k];
   heights[k]=y+1;
   highest=Math.max(highest,y+1);lowest=Math.min(lowest,y+1);
   const x=k%X,z=Math.floor(k/X);
+  x1=Math.min(x1,x);x2=Math.max(x2,x);z1=Math.min(z1,z);z2=Math.max(z2,z);
   if(built.has(top[k])){
    const q=y-Math.hypot(x-cx,z-cz)*.17;
    if(q>score){spot=[x,z];score=q}
@@ -420,16 +482,19 @@ function terrain(v,origin,prefer,metrics){
  }
  V.canopy=canopy;V.floor=lowest;
  check(count>0,'当前范围没有可见方块，请换另一个区域');
- // Regions can contain many chunks whose headers exist but whose terrain is empty.
- // Keep the initial subject away from these boundaries without inventing terrain.
- const edge=new Uint16Array(stride);
- for(let k=0;k<stride;k++)if(heights[k]){
-  edge[k]=1+Math.min(k%X?edge[k-1]:0,k>=X?edge[k-X]:0);
- }
- let margin=1;
- for(let k=stride-1;k>=0;k--)if(edge[k]){
-  edge[k]=Math.min(edge[k],1+((k+1)%X?edge[k+1]:0),1+(edge[k+X]||0));
-  margin=Math.max(margin,edge[k]);
+ // Preserve the footprint of the terrain for close-up camera framing.
+ const {edge,margin}=distanceToEdge(heights,X,Z);
+ const islands=metrics.place?.dim===OVER&&count<.57*metrics.chunks*256;
+ let islandBounds;
+ if(islands){
+  let base=0;
+  while(base<highest){
+   const at=base*stride;
+   let k=at;while(k<at+stride&&!B[k])k++;
+   if(k<at+stride)break;
+   base++;
+  }
+  islandBounds={x1,z1,x2:x2+1,z2:z2+1,base,height:tall};
  }
  let best=Infinity,focus=[cx,cz];
  for(let i=0;i<stride;i++)if(heights[i]){
@@ -440,9 +505,12 @@ function terrain(v,origin,prefer,metrics){
  // Only fade finite world samples. A void around an End island and the
  // silhouette of a standalone schematic are deliberate.
  if(metrics.place?.dim===OVER&&margin>=22){
-  V.edge=edge;V.fadeWidth=Math.min(38,margin*.52);
+  if(coverage){
+   V.edge=distanceToEdge(coverage,X,Z).edge;
+   V.fadeWidth=islands?3:Math.min(38,margin*.52);
+  }else{V.edge=edge;V.fadeWidth=Math.min(38,margin*.52)}
  }
- return {world:V,heights,top,origin,focus,lowest,highest,edge,canopy,...metrics};
+ return {world:V,heights,top,origin,focus,lowest,highest,edge,canopy,islandBounds,...metrics};
 }
 // Litematica stores signed subregion extents and tightly packed Java longs.
 // Normalize all subregions before allocating the shared volume.
@@ -654,7 +722,9 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  for(const r of regions.filter(r=>r.prefix===prefix).sort((a,b)=>Number(b.dim===OVER)-Number(a.dim===OVER))){
   if(!available.has(r.dim))available.set(r.dim,new Map());
   const map=available.get(r.dim),key=r.x+','+r.z;
-  if(!map.has(key)||r.modern)map.set(key,r);
+  const prev=map.get(key);
+  if(!prev||Number(!!r.modern)>Number(!!prev.modern)||
+     (r.modern===prev.modern&&/\.mcr$/i.test(prev.name)&&/\.mca$/i.test(r.name)))map.set(key,r);
  }
  const piecesFor=dim=>Array.from(available.get(dim)?.values()||[]);
  report('正在查找玩家位置…');
@@ -682,7 +752,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   return headers.get(r);
  }
  function remember(key,sections){
-  const bytes=sections.reduce((n,p)=>n+(p.data?.byteLength||0)+(p.light?.byteLength||0)+(p.sky?.byteLength||0)+p.table.length*48+192,128);
+  const bytes=sections.reduce((n,p)=>n+(p.data?.byteLength||0)+(p.codes?.byteLength||0)+(p.light?.byteLength||0)+(p.sky?.byteLength||0)+p.table.length*48+192,128);
   if(bytes>40*MiB)return;
   while(parsed.size&&(cacheBytes+bytes>40*MiB||parsed.size>=400)){
    const first=parsed.keys().next().value;cacheBytes-=parsed.get(first).bytes;parsed.delete(first);
@@ -753,7 +823,13 @@ C.openWorld=async(files,report=()=>{},signal)=>{
    if(key==null){key=paletteMaterial(src);if(common.size<4096)common.set(name,key)}
    return key;
   };
+  const coverage=spot.dim===OVER?new Uint8Array(span*span):null;
+  const legacy=C.legacyBlocks.reader(block);
   const append=(item,s)=>{
+   if(coverage){
+    const start=(item.x-rx+(item.z-rz)*span)*16;
+    for(let z=start;z<start+16*span;z+=span)coverage.fill(1,z,z+16);
+   }
    if(spot.kind==='player'&&s.length&&item.x===Math.floor(spot.x/16)&&item.z===Math.floor(spot.z/16))playerLoaded=true;
    for(const part of s)if(Number.isInteger(part.base)&&part.base>=-2048&&part.base<2048){
     sections.push({...part,x:(item.x-rx)*16,z:(item.z-rz)*16});
@@ -789,7 +865,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
      const input=inputs[i];
      for(const {item,key} of group.items){
       try{
-       const s=bedrock?await bedrock.parse(item,block):parseChunk(input,{...item,offset:item.offset-group.start},block);
+       const s=bedrock?await bedrock.parse(item,block):parseChunk(input,{...item,offset:item.offset-group.start},block,legacy);
        remember(key,s);append(item,s);
       }catch(err){signal?.throwIfAborted();failed++;lastError=err.message}
       if(performance.now()-tick>12){progress('已读 '+total+' 个区块 · 目标范围 '+radius*2+' × '+radius*2,(total+failed)/cover);await sleep();signal?.throwIfAborted();tick=performance.now()}
@@ -799,6 +875,9 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   }
   check(sections.length,lastError||'这个范围没有生成区块，请换一个区域');
   signal?.throwIfAborted();
+  if(options.auto&&radius===6&&spot.dim===OVER&&clippedIslands(sections,span,total)){
+   return sample(cx,cz,progress,{...options,auto:false,radius:8});
+  }
   progress('构建地形 · '+total+' 个区块'+(reused?'，复用 '+reused+' 个':''));
   const limit=Math.min(512,Math.floor(30000000/(span*span*16))*16);
   const low=max-min<=limit?min:spot.kind==='player'?C.clamp(Math.floor(spot.y/16)*16-limit/2,min,max-limit):max-limit;
@@ -822,9 +901,10 @@ C.openWorld=async(files,report=()=>{},signal)=>{
     }
    }
   }
+  if(sections.some(s=>s.joins))await C.legacyBlocks.connect(v,sections,low,legacy.resolve,signal);
   const origin=[rx*16,low,rz*16],point=[Math.floor(cx)-origin[0],Math.floor(cz)-origin[2]];
   const place=spot.kind==='player'&&!playerLoaded?{...spot,kind:'region',notice:'玩家区块无法读取，已显示附近地形'}:{...spot};
-  const result=terrain(v,origin,point,{chunks:total,reused,failed,title,radius,place});
+  const result=terrain(v,origin,point,{chunks:total,reused,failed,title,radius,place},coverage);
   if(playerLoaded||place.kind!=='region'&&result.heights[point[0]+point[1]*span])result.focus=point;
   C.netherInterior(result);
   return result;
@@ -868,6 +948,29 @@ function measureBuilding(data){
  const id=[...groundVotes].sort((a,b)=>b[1]-a[1])[0]?.[0]||v.ids.grass;
  v.plane={height:base,id};
 }
+C.islandView=data=>{
+ // Fit the outline of the islands instead of an empty rectangular prism.
+ // Both the lowest and the highest occupied voxel in each column can touch
+ // the safe frame. Perspective extrema along that column are at its ends.
+ const {x1,z1,x2,z2,height,base}=data.islandBounds,v=data.world;
+ const at=[(x1+x2)/2,(base+height)/2,(z1+z2)/2],f=480;
+ const angle=22,elevation=27,a=angle*Math.PI/180,b=elevation*Math.PI/180;
+ const ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(b),st=Math.sin(b);
+ const stride=v.width*v.depth;
+ let distance=5;
+ for(let z=z1;z<z2;z++)for(let x=x1;x<x2;x++){
+  const k=x+z*v.width,top=data.canopy[k];
+  if(!top)continue;
+  let bottom=base;
+  while(bottom<top&&!v.cells[bottom*stride+k])bottom++;
+  const dx=x+.5-at[0],dz=z+.5-at[2],horizontal=dx*ca-dz*sa,forward=dx*sa+dz*ca;
+  for(const y of [bottom,top]){
+   const dy=y-at[1],depth=forward*ct-dy*st,up=dy*ct+forward*st;
+   distance=Math.max(distance,(Math.abs(horizontal)+.8)*f/572-depth,(Math.abs(up)+.8)*f/(up>0?257:367)-depth);
+  }
+ }
+ return {at,angle,elevation,distance:Math.ceil(distance+1),f,side:0,shiftY:300};
+};
 function buildingView(data,point,style){
  const {x1,z1,x2,z2,base,height}=data.bounds;
  const angle=[-168,-145,165][style],elevation=[6,27,4][style];

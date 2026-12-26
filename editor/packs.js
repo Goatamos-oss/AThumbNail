@@ -441,6 +441,8 @@ function blockBoxes(code){
  else if(code==='chest')box(1,0,1,15,14,15);
  else if(code==='carpet')slab(0,1);
  else if(code==='path')slab(0,15);
+ else if(code==='head')box(4,0,4,12,8,12);
+ else if(code.startsWith('headwall'))slabEdge((i+2)%4,0,8,4,12,8);
  else if(code.startsWith('snow'))slab(0,2*i);
  else if(code.startsWith('stair')){
   const d=i%4,lo=i<4?8:0,hi=lo+8;

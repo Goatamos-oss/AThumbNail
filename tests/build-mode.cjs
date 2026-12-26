@@ -75,7 +75,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
   const set=Array.from({length:4096},(_,i)=>({at:[seed[0]+i%64,seed[1],seed[2]+(i>>6)],value:'sea_lantern'}));
   const plan=field.apply(set),data=await F.bake(base,plan),u=field.index(seed);
   let bad=0;
-  for(const arg of [[['local',1,2,3,32769,'stone']],[...plan,plan[0]],[['local',1,2,3,1,'unknown']],[[null,0,0,0,1,'stone']]]){
+  for(const arg of [[['local',1,2,3,F.max+1,'stone']],[...plan,plan[0]],[['local',1,2,3,1,'unknown']],[[null,0,0,0,1,'stone']]]){
    if(!C.validStage({...A.s.background.view,build:arg}))bad++;
   }
   const B=C.buildBrush,opts={shape:'frame',action:'add',thickness:1};
