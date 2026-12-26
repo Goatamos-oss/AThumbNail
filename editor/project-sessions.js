@@ -66,7 +66,8 @@ function save(session,input,thumbnail,latest=true,localOnly=false,clean=false){
   try{
    if(!await db.save(card,data,latest)){
     card.id=unique();card.created=now;card.revision=0;
-    delete card.link;delete card.dirty;delete session.link;delete session.dirty;
+    if(session.link===card.link){delete session.link;delete session.dirty}
+    delete card.link;delete card.dirty;
     if(!await db.save(card,data,latest))throw Error('项目库保存失败，请检查本机空间');
     A.toast('其他窗口修改过这个工程，已另存为副本',true);
    }
@@ -83,8 +84,12 @@ function save(session,input,thumbnail,latest=true,localOnly=false,clean=false){
     A.toast('已保存在本机，文件夹写入失败',true);
    }
   }else if(localError)throw localError;
-  Object.assign(session,card);
-  return mirror&&lastIssue?'已保存在本机，文件夹写入失败':card.link?(clean?'文件已保存':'已存草稿 · 文件待保存'):'草稿已保存';
+  // A manual save can finish while this older draft is in IndexedDB.
+  // Only the file writer owns the live handle and its revision. Copying
+  // the draft's link back here would undo Save As or cause a false 409.
+  const {link,...metadata}=card;
+  Object.assign(session,metadata);
+  return mirror&&lastIssue?'已保存在本机，文件夹写入失败':link?(clean?'文件已保存':'已存草稿 · 文件待保存'):'草稿已保存';
  });
 }
 async function list(includeRemoved=false){

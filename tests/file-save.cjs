@@ -17,6 +17,35 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const saved=async()=>p.waitForFunction(()=>!A.projects.session.filePending&&document.getElementById('busy').hidden);
  const edit=name=>p.evaluate(title=>A.change(()=>A.s.name=title),name);
  const save=async(as=false)=>{await p.keyboard.press(as?'Control+Shift+s':'Control+s');await saved()};
+ // Hold an automatic recovery transaction open across a manual file commit.
+ // Large projects can hit this order when the autosave timer fires mid-write.
+ const overlap=()=>p.evaluate(()=>{
+  const shelf=C.projectShelf,store=shelf.save,write=A.projectFiles.write,commit=A.projects.savedFile;
+  let entered,release;
+  const started=new Promise(done=>entered=done),finish=new Promise(done=>release=done);
+  A.projectFiles.write=async(...args)=>{
+   A.projectFiles.write=write;
+   shelf.save=async(...row)=>{
+    shelf.save=store;
+    entered();await finish;
+    return store(...row);
+   };
+   A.projects.save(C.serialise(A.s,true));
+   await started;
+   try{return await write(...args)}catch(e){release();throw e}
+  };
+  A.projects.savedFile=(...args)=>{
+   A.projects.savedFile=commit;
+   try{return commit(...args)}finally{release()}
+  };
+ });
+ const verifyLink=async name=>{
+  const stamps=await p.evaluate(async name=>{
+   const f=await (await file8(name)).getFile(),card=(await C.projectShelf.last()).card;
+   return [f.lastModified+'-'+f.size,A.projects.session.link?.revision,card.link?.revision,card.link?.name,card.dirty];
+  },name);
+  assert.deepEqual(stamps,[stamps[0],stamps[0],stamps[0],name,false]);
+ };
  const read=async(name='chosen.athumb')=>p.evaluate(async name=>JSON.parse(await (await (await file8(name)).getFile()).text()).project.name,name);
  const replace=async(name,title)=>p.evaluate(async([name,title])=>{
   const handle=await file8(name),stream=await handle.createWritable();
@@ -25,13 +54,16 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  },[name,title]);
  await edit('First');await save();
  assert.equal(await read(),'First');
- await edit('Second');await save();
+ await overlap();await edit('Second');await save();
+ await verifyLink('chosen.athumb');
  assert.equal(await read(),'Second');assert.equal(await p.evaluate(()=>picks),1);
  await p.evaluate(()=>window.abortPicker=true);
  await edit('Third');await save(true);assert.equal(await read(),'Second');
  await save();assert.equal(await read(),'Third');assert.equal(await p.evaluate(()=>picks),2);
  await p.evaluate(()=>{window.abortPicker=false;window.destination='new.athumb'});
- await save(true);await edit('Fourth');await save();
+ await overlap();await edit('Save As during recovery');await save(true);
+ await verifyLink('new.athumb');
+ await edit('Fourth');await save();
  assert.equal(await read('new.athumb'),'Fourth');assert.equal(await read(),'Third');
  assert.equal(await p.evaluate(()=>picks),3);
  assert.equal(await p.evaluate(()=>JSON.stringify(C.serialise(A.s)).includes('new.athumb')),false);
