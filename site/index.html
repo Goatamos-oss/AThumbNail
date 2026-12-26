@@ -16,12 +16,12 @@
  <link rel="preload" href="art/solstice.webp" as="image" fetchpriority="high">
  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="system.css?v={{VERSION}}-r2">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow3">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow4">
  <script src="community/shelf.js?v={{VERSION}}-r2" defer></script>
  <script src="gallery.js" defer></script>
  <script src="editor/theme-spec.js?v=1" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-snow3" defer></script>
+ <script src="app.js?v={{VERSION}}-snow4" defer></script>
  <script src="playground.js" defer></script>
 </head>
 <body data-release="{{VERSION}}">
@@ -124,7 +124,6 @@
     </div>
     <div class="byline">
      <a class="bili" href="https://space.bilibili.com/495398077" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#i-bili"/></svg><span data-en="Amos on Bilibili">Amos 的 B 站</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
-     <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
     </div>
   </div>
  </div>
@@ -283,7 +282,6 @@
  <section class="wrap bulletin" id="updates" aria-labelledby="news-title">
   <div class="section-title">
    <h2 id="news-title"><svg aria-hidden="true" class="px"><use href="#p-glint"/></svg><span data-en="What’s new">版本更新</span></h2>
-   <a class="news-link" href="#history"><span data-en="Version history">历史版本</span><svg aria-hidden="true" class="turn"><use href="#i-next"/></svg></a>
   </div>
   <div class="news-columns">
    <article class="current-release" aria-labelledby="release-heading">
@@ -325,13 +323,6 @@
     </div>
    </div>
   </div>
-  <details id="history">
-   <summary><svg class="disc-mark" aria-hidden="true" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="5"/><path d="M5.5 14A8.5 8.5 0 0 1 14 5.5M22.5 14a8.5 8.5 0 0 1-8.5 8.5"/></svg><span data-en="Version history">历史版本</span><small class="mono">{{PAST_COUNT}}</small></summary>
-   <div class="news-archive">
-   {{HISTORY}}
-   </div>
-   <a class="news-link release-index" href="https://github.com/Goatamos-oss/AThumbNail/releases"><span data-en="All public releases on GitHub">在 GitHub 查看已发布版本</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
-  </details>
  </section>
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Common questions">常见问题</span></h2>
@@ -356,7 +347,7 @@
    <img src="icon.svg" alt="" width="70" height="70">
    <div>
     <h2 id="download-title" data-en="Download AThumbNail">下载 AThumbNail</h2>
-    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><a href="#history" data-en="History">历史版本</a></p>
+    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
    </div>
    <div class="dl-actions">
     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
@@ -446,16 +437,16 @@
   <img id="duelAfter" alt="" width="640" height="360" draggable="false">
   <img id="duelBefore" alt="" width="640" height="360" draggable="false">
   <div class="cut" aria-hidden="true"><span><svg class="flip"><use href="#i-next"/></svg><svg><use href="#i-next"/></svg></span></div>
-  <input id="duelRange" type="range" min="0" max="100" value="50" aria-label="左右拖动比较两个版本" data-label="Drag to compare versions" aria-describedby="duelNote">
+  <input id="duelRange" type="range" min="0" max="100" value="50" aria-label="左右拖动对比调整前后的效果" data-label="Drag to compare before and after" aria-describedby="duelNote">
   <div class="duel-message" hidden id="duelError" role="alert"><span data-en="Could not load the preview.">预览加载失败</span><button type="button" id="duelRetry" data-en="Retry">再试一次</button></div>
  </div>
  <div class="duelFooter">
   <div class="compare-controls">
    <button type="button" id="duelPrev" aria-label="上一幅构图" data-label="Previous layout"><svg aria-hidden="true" class="flip"><use href="#i-next"/></svg></button>
-   <div role="group" aria-label="对照方式" data-label="Compare versions">
-    <button type="button" data-cut="100" aria-pressed="false">0.6.3</button>
+   <div role="group" aria-label="对照方式" data-label="Compare renders">
+    <button type="button" data-cut="100" aria-pressed="false" data-en="Before">调整前</button>
     <button type="button" data-cut="50" aria-pressed="true" data-en="Split">左右对照</button>
-    <button type="button" data-cut="0" aria-pressed="false">0.6.4</button>
+    <button type="button" data-cut="0" aria-pressed="false" data-en="After">调整后</button>
    </div>
    <button type="button" id="duelNext" aria-label="下一幅构图" data-label="Next layout"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
   </div>
@@ -466,7 +457,7 @@
  <div class="modal-bar"><h3 id="preview-title"></h3><button type="button" class="close" aria-label="关闭" data-label="Close" autofocus><svg><use href="#i-close"/></svg></button></div>
  <div class="modal-frame"><img width="640" height="360" id="example" alt=""></div>
  <div class="modal-info">
-  <div class="source-line"><p class="mono" id="source"></p><button type="button" id="showChanges" aria-haspopup="dialog" hidden data-en="Compare changes">对照旧版</button></div><p id="detail"></p>
+  <div class="source-line"><p class="mono" id="source"></p><button type="button" id="showChanges" aria-haspopup="dialog" hidden data-en="Compare renders">对比效果</button></div><p id="detail"></p>
   <div class="modal-actions"><a id="editTemplate" href="editor/" class="btn mini" target="_blank" rel="noopener" data-en="Open in editor">在线编辑</a><button type="button" id="tryIt" hidden class="btn mini" data-en="Try this scene">试试这个场景</button><a id="video" target="_blank" rel="noopener noreferrer" class="text-link"><span data-en="Original video">查看原视频</span><svg><use href="#i-external"/></svg></a>
   <button type="button" id="prev" aria-label="上一个模板" data-label="Previous"><svg class="flip"><use href="#i-next"/></svg></button>
   <button type="button" id="next" aria-label="下一个模板" data-label="Next"><svg><use href="#i-next"/></svg></button></div>

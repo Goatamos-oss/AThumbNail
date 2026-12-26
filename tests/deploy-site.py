@@ -3,13 +3,13 @@
 Optional developer dependency: pyfakefs. No browser, host, daemon or real hub
 is contacted. Run after tools/pack-web.ps1.
 """
+import argparse
 import hashlib
 import importlib.util
 import json
 import io
 import shutil
 import tarfile
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,7 +30,17 @@ deployer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deployer)
 
 payload = {}
-with tarfile.open(dist / ('AThumbNail-' + version + ('-winter' if '--winter' in sys.argv else '-amosgame') + '.tar.gz')) as archive:
+parser = argparse.ArgumentParser()
+variant = parser.add_mutually_exclusive_group()
+variant.add_argument('--winter', action='store_true')
+variant.add_argument('--revision', type=int, default=0)
+args = parser.parse_args()
+if not 0 <= args.revision <= 999:
+    parser.error('--revision must be between 0 and 999')
+suffix = 'winter' if args.winter else 'amosgame'
+if args.revision:
+    suffix += f'-r{args.revision}'
+with tarfile.open(dist / f'AThumbNail-{version}-{suffix}.tar.gz') as archive:
     for entry in archive:
         assert entry.isfile() and entry.name not in payload
         assert all(piece not in ('.', '..', '') for piece in entry.name.split('/'))

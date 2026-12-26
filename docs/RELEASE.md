@@ -128,7 +128,7 @@ pwsh.exe -NoProfile -File tools/pack-web.ps1
 
 1. 确认 `dist/release.json` 里的文件名、文件长度和 SHA-256 都对应本次 EXE。构建后改过程序或打包内容时重新构建并核对内嵌资源与部署压缩包。
 2. 用独立的测试配置启动 EXE，检查首次获取素材、重启、保存和打开工程、PNG 导出与多方案 ZIP。手动载入本机模型，测试撤销、恢复原版、重新打开和缺包提醒。
-3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、语言、更新公告、历史版本和下载链接。页面示例使用当前版编辑器的 1512 × 932 实拍，更新时检查人群、生物等六个工作区。
+3. 本地预览网站可运行 `node tools/preview.cjs --site`，访问 [下载页](http://127.0.0.1:4174/athumbnail/)。核对安装说明、模板筛选、中英文的最新版公告和下载链接。官网只展示当前版，旧的 `#history` 和 `#release-X-Y-Z` 书签应跳到当前公告。页面示例使用当前版编辑器的 1512 × 932 实拍，更新时检查人群、生物等六个工作区。
 
 ### 浏览器入口与桌面渲染
 
@@ -166,7 +166,7 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 成都实例已使用受限发布通道。请保留门户、其他产品、统计接口和社区服务的现有配置。首次部署脚本 `tools/install-delivery.py` 只用于管理员初始化。已迁移的站点不要再运行整站替换脚本。
 
 1. 在干净的发布目录中构建 Windows 版，运行 `npm run release`、`npm run site`、`npm run test:site`、`npm run test:web` 和 `pwsh -File tools/pack-web.ps1`。单独运行 `tests/community_api.py`、`tests/delivery.py`、`tests/community-wire.cjs` 和 `tests/community-browser.cjs`。端到端社区测试使用本地身份提供方，避免产生线上稿件。
-2. 把版本对应的 EXE、其 .sha256、release.json 和 AThumbNail-X.Y.Z-amosgame.tar.gz 上传到 GitHub Release。公开后核对摘要。纯网站修订可用 `-r1` 等后缀，保留原始文件。
+2. 把版本对应的 EXE、其 .sha256、release.json 和 AThumbNail-X.Y.Z-amosgame.tar.gz 上传到 GitHub Release。公开后核对摘要。纯网站修订用 `pwsh -File tools/pack-web.ps1 -Revision 1` 和 `python -B tests/deploy-site.py --revision 1` 打包和验证 `-r1` 网站包。按修订号追加到同一个 GitHub Release，保留原始文件和标签。
 3. 从已配置的本机运行 `pwsh -File tools/publish.ps1 -Status` 记下旧的 active。再运行 `pwsh -File tools/publish.ps1 -Version X.Y.Z -Archive dist/AThumbNail-X.Y.Z-amosgame.tar.gz`。有修订号时加 `-Revision 1` 并使用相应文件名。经固定来源下载、路径和摘要检查后切换。检查 HTTPS 返回的下载、清单、编辑器和社区页面。
 4. 若发布连接中断，先查询状态。需要回退时运行 `pwsh -File tools/publish.ps1 -Rollback <此前记录的 active>`。这只切换网站快照，GitHub 最新版标记和用户已下载的程序需单独处理。
 

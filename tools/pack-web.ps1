@@ -1,7 +1,10 @@
 # Stage only this version's public site. The build tree may contain earlier
 # downloads, templates made with personal packs and private comparison sheets.
-[CmdletBinding()]
-param([switch]$Winter)
+[CmdletBinding(DefaultParameterSetName = 'Standard')]
+param(
+    [Parameter(ParameterSetName = 'Winter')][switch]$Winter,
+    [Parameter(ParameterSetName = 'Standard')][ValidateRange(0,999)][int]$Revision=0
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $web = Join-Path $root 'dist/amosgame'
@@ -98,7 +101,7 @@ foreach ($name in $entries) {
     $item = Get-Item -LiteralPath (Join-Path $web $name)
     if (!$item.Length -or $item.LinkType) { throw "Unexpected asset $name" }
 }
-$suffix = if ($Winter) { 'winter' } else { 'amosgame' }
+$suffix = if ($Winter) { 'winter' } elseif ($Revision) { "amosgame-r$Revision" } else { 'amosgame' }
 $archive = Join-Path $root "dist/AThumbNail-$v-$suffix.tar.gz"
 $source = Join-Path $root 'site'
 $deployTools = @('deploy-amos.py','install-users.py','site-users.py')

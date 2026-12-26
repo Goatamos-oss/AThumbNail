@@ -141,7 +141,6 @@
  .featured{padding-block:46px}
 }
 @media(max-width:850px){
- .byline .news-link{display:none}
  .hero{min-height:455px;padding-top:85px}
  .hero-copy{max-width:58%}
  .hero-actions{gap:9px}

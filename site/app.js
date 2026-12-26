@@ -123,19 +123,16 @@
   button.autofocus=button.dataset.language===fallback;
  }
  if(!valid(saved)&&typeof picker.showModal==='function')picker.showModal();
- // Opening a shared release fragment should reveal the correct version.
- // Keep the current download link outside this archive.
- const archive=$('history');
- function showArchive(hash){
-  const entry=document.getElementById(hash.slice(1));
-  if(entry?.id==='update-details'){entry.open=true;return entry}
-  if(!entry||!(entry===archive||entry.matches('#history details')))return;
-  archive.open=true;
-  if(entry!==archive)entry.open=true;
-  return entry;
+ // Bookmarks from previous releases should land on the current announcement.
+ function reveal(){
+  if(/^#(?:history|release-\d+-\d+-\d+)$/.test(location.hash)){
+   history.replaceState(history.state,'','#updates');
+   $('updates').scrollIntoView({block:'start'});
+  }else if(location.hash==='#update-details'){
+   const entry=$('update-details');
+   if(entry){entry.open=true;entry.scrollIntoView({block:'start'})}
+  }
  }
- for(const a of all('a[href="#history"]'))a.addEventListener('click',()=>{archive.open=true});
- const reveal=()=>showArchive(location.hash)?.scrollIntoView({block:'start'});
  function afterLanguage(fn){
   window.addEventListener('hashchange',()=>{if(!picker.open)fn()});
   if(picker.open)picker.addEventListener('close',fn,{once:true});
@@ -391,14 +388,15 @@
   ['DO005','右侧换成冰川，顶部留出名牌位置。','Glaciers on the right, space for names above.','红蓝换边','Fire and Ice'],
   ['DO017','左侧换成红色殿堂，水晶移到人物身后。','A red hall on the left, crystals behind the player.','冷焰与水晶','Cold Fire and Crystals']
  ];
- const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage'),release=duel.querySelector('[data-cut="0"]').textContent;
+ const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage');
+ const before=duel.querySelector('[data-cut="100"]'),after=duel.querySelector('[data-cut="0"]');
  let duelIndex=0,duelRequest=0;
  const canCompare=typeof duel.showModal==='function';
  function splitAt(value){
   split.value=value;
   stageBox.toggleAttribute('data-full',value===0||value===100);
   stageBox.style.setProperty('--split',value+'%');
-  split.setAttribute('aria-valuetext','0.6.3 · '+value+'%, '+release+' · '+(100-value)+'%');
+  split.setAttribute('aria-valuetext',before.textContent+' · '+value+'%, '+after.textContent+' · '+(100-value)+'%');
   for(const b of all('[data-cut]'))b.setAttribute('aria-pressed',String(+b.dataset.cut===(value===0||value===100?value:50)));
  }
  function openComparison(pos){
@@ -414,7 +412,7 @@
   stageBox.setAttribute('aria-busy','true');
   splitAt(50);
   const old=$('duelBefore'),next=$('duelAfter');
-  old.alt='0.6.3 · '+label;next.alt=release+' · '+label;
+  old.alt=before.textContent+' · '+label;next.alt=after.textContent+' · '+label;
   old.src='duels/'+id+'.webp';
   next.src=main?'gallery/'+id+'.webp':'duels/'+id+'-new.webp';
   Promise.all([old.decode(),next.decode()]).catch(()=>{

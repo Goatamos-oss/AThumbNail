@@ -164,7 +164,7 @@
 .walkthrough li{padding-left:41px;position:relative;counter-increment:step}
 .walkthrough li:before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:0;font:630 21px/1 var(--display);letter-spacing:-.04em;color:var(--berry)}
 .walkthrough h3{font-size:19px;font-weight:660}
-.walkthrough p,.news-items p,.faq p,.guide-caption,#update-details li,.news-archive p{font-size:15px;line-height:1.74;color:var(--muted);text-wrap:pretty}
+.walkthrough p,.news-items p,.faq p,.guide-caption,#update-details li{font-size:15px;line-height:1.74;color:var(--muted);text-wrap:pretty}
 .walkthrough p{margin-top:6px}
 .screens{min-width:0}
 .shot-tabs{display:flex;align-items:center;gap:6px;margin:0 0 13px;flex-wrap:wrap}
@@ -177,7 +177,7 @@
 .appshot>span,.proof-photo>svg{bottom:14px;right:14px;width:36px;height:36px;padding:7px}
 .guide-caption{margin-top:15px;font-size:14px;min-height:1.6em}
 .news-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);gap:5%;align-items:start;border-top:1px solid var(--line);padding:36px 0 38px}
-.news-meta,.news-foot,.proof-label,.proof-label button,#history>summary,.news-archive summary{display:flex;align-items:center;gap:12px}
+.news-meta,.news-foot,.proof-label,.proof-label button{display:flex;align-items:center;gap:12px}
 .news-meta{font-size:14px;color:var(--muted)}
 .news-meta time{font-size:13px}
 .news-meta strong{font-weight:670;color:var(--berry)}
@@ -220,16 +220,6 @@
  #projectFile{justify-content:center;width:38px;border-radius:9px;border:1px solid var(--line)}
  #projectFile span{display:none}
 }
-#history{border-block:1px solid var(--line)}
-#history>summary{font-size:18px;font-weight:650;padding-block:20px}
-#history>summary .mono{font-size:13px;font-weight:500;color:var(--muted)}
-#history>summary svg{width:16px;height:16px}
-#history>summary svg.px{display:none}
-.news-archive summary{position:relative;gap:22px;min-height:56px;border-top:1px solid var(--line);padding:13px 0;font-size:15px;font-weight:580}
-.news-archive summary .mono:first-child{color:var(--teal);font-size:14px;min-width:58px}
-.news-archive summary time,.news-archive summary>span:last-child{margin-left:auto;font-size:13px;color:var(--muted);font-weight:500}
-.news-archive details>div{margin-left:80px;max-width:70ch;display:grid;gap:10px;padding:1px 0 26px}
-.release-index{margin:18px 0 24px}
 
 /* Help, desktop download and footer */
 :root:has(#download:target){scroll-behavior:auto}
@@ -237,18 +227,16 @@
 .faq>div{border-block:1px solid var(--line)}
 .faq details+details{border-top:1px solid var(--line)}
 .faq summary{padding:17px 0;line-height:1.5;font-size:17px;font-weight:580}
-.faq summary,.news-archive summary,#history>summary{display:flex;align-items:center;gap:12px}
-.faq summary:after,.news-archive summary:after,#history>summary:after{content:"+";font-weight:430;margin-left:auto;font-size:22px;line-height:1;color:var(--teal)}
-.faq details[open] summary:after,.news-archive details[open] summary:after,#history[open]>summary:after{content:"−"}
-.news-archive summary:after{margin-left:9px}
-.faq summary:hover,.news-archive summary:hover,#history>summary:hover{color:var(--teal)}
+.faq summary{display:flex;align-items:center;gap:12px}
+.faq summary:after{content:"+";font-weight:430;margin-left:auto;font-size:22px;line-height:1;color:var(--teal)}
+.faq details[open] summary:after{content:"−"}
+.faq summary:hover{color:var(--teal)}
 .faq p{max-width:78ch;padding-bottom:21px}
-.faq a,.verify a,.download-row .meta a{color:var(--teal);font-weight:560;text-decoration:underline;text-underline-offset:3px}
+.faq a,.verify a{color:var(--teal);font-weight:560;text-decoration:underline;text-underline-offset:3px}
 .download{margin-block:86px 65px}
 .download-row{gap:20px;padding:30px 32px;border-radius:15px;color:white;background:linear-gradient(111deg,#0b2833,#175142)}
 .download-row img{width:62px;height:62px}
 .download-row .meta{margin-top:9px;color:#d9ebe3;gap:6px}
-.download-row .meta a{color:inherit}
 .download-row h2{font-size:clamp(24px,2vw,32px)}
 .dl-actions{gap:11px;margin-left:auto}
 .download-row .border{color:white;border-color:#ccf3e7a1}
@@ -470,10 +458,6 @@ dialog:not(#site-language){--text:white;--muted:#c4d3e5;--line:#34536a;color:whi
  .card-row strong{font-size:14px}
  .card-row span{font-size:12px}
  .star{top:6px;right:6px;width:30px;height:30px;font-size:14px;border-radius:7px}
- .news-archive summary{flex-wrap:wrap;gap:4px 12px}
- .news-archive summary>span:nth-child(2){flex:1}
- .news-archive summary time,.news-archive summary>span:last-child{display:none}
- .news-archive details>div{margin-left:0}
  .faq{gap:21px}
  .faq summary{font-size:16px;padding:15px 0}
  .download-row img{display:none}
@@ -486,7 +470,7 @@ dialog:not(#site-language){--text:white;--muted:#c4d3e5;--line:#34536a;color:whi
  .walkthrough ol{grid-template-columns:1fr;gap:20px}
  .walkthrough li{padding:0 0 0 38px}
  .walkthrough h3{font-size:17px}
- .walkthrough p,.faq p,.news-items p,.guide-caption,#update-details li,.news-archive p{font-size:14px}
+ .walkthrough p,.faq p,.news-items p,.guide-caption,#update-details li{font-size:14px}
  .workflow,.library,.bulletin{padding-block:41px}
  .proof-strip button{flex-direction:column}
  .proof-strip img{width:100%}

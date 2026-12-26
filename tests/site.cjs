@@ -70,11 +70,23 @@ async function verifyDownloads(page,url){
  }
  console.log('Release, download buttons and SHA-256 checked',version,bytes);
 }
+async function latestOnly(page){
+ const body=page.locator('body');
+ assert.equal(await body.locator('#history,.news-archive,.release-index,[href="#history"],[href^="#release-"],[id^="release-0-"]').count(),0);
+ assert.doesNotMatch(await body.textContent(),/历史版本|版本历史|Version history|All public releases/i);
+ const links=await body.locator('a[href*="/AThumbNail/releases"]').evaluateAll(nodes=>nodes.map(a=>a.href));
+ assert.ok(links.includes('https://github.com/Goatamos-oss/AThumbNail/releases/tag/v'+version));
+ for(const link of links)assert.ok(link.endsWith('/latest')||link.endsWith('/tag/v'+version)||link.includes('/download/v'+version+'/'),link);
+ const notes=await body.locator('#updates,.release,.download-row .meta').allTextContents();
+ assert.deepEqual([...new Set(notes.join(' ').match(/\d+\.\d+\.\d+/g))],[version]);
+ assert.doesNotMatch((await body.locator('.download-row .meta').first().textContent()).trim(),/·$/);
+}
 async function preview(page){
  const click=selector=>page.locator(selector).first().click();
  const locale=()=>page.locator('html').getAttribute('lang');
  const count=()=>page.locator('.tile').count();
  assert.equal(await locale(),'zh-CN');
+ await latestOnly(page);
  assert.equal(await count(),8);
  const announce=page.locator('#updates .current-release');
  assert.ok(await page.locator('nav a[href="#updates"]').count());
@@ -109,7 +121,6 @@ async function preview(page){
  assert.match(await announce.locator('time').getAttribute('datetime'),/^\d{4}-\d{2}-\d{2}$/);
  assert.ok((await announce.locator('.news-link').getAttribute('href')).endsWith('/releases/tag/v'+version));
  assert.equal(await announce.locator('.btn').getAttribute('href'),'#download');
- const older=page.locator('.news-archive details');
  assert.equal(await page.locator('.release').getAttribute('href'),'#updates');
  assert.equal(await page.locator('a[href="https://space.bilibili.com/495398077"]').count(),2);
  for(const [video,duration] of [['BV17VCSzfEKP','01:05'],['BV1CPUjzsEVe','02:09']]){
@@ -119,27 +130,6 @@ async function preview(page){
   await film.scrollIntoViewIfNeeded();
   assert.ok(await film.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>200}));
  }
- await page.locator('#updates a[href="#history"]').click();
- assert.ok(await older.first().isVisible());
- const editions=require('../site/releases.cjs');
- const known=fs.readdirSync(path.resolve(__dirname,'../docs/releases')).filter(n=>/^\d+\.\d+\.\d+\.md$/.test(n))
-  .map(n=>n.slice(0,-3)).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}));
- assert.equal(known.shift(),version);
- const history=known.filter(v=>editions[v].date).slice(0,5);
- assert.deepEqual(await older.locator('summary b').allTextContents(),history.map(n=>'v'+n));
- assert.equal(await page.locator('#history > summary small').textContent(),String(history.length));
- assert.equal(await page.locator('#history .release-index').getAttribute('href'),'https://github.com/Goatamos-oss/AThumbNail/releases');
- for(const entry of await older.all()){
-  await entry.locator('summary').click();assert.ok(await entry.locator('p').first().isVisible());
-  const href=await entry.locator('a').getAttribute('href');
-  const v=(await entry.locator('summary b').textContent()).slice(1);
-  assert.equal(href,'https://github.com/Goatamos-oss/AThumbNail/releases/tag/v'+v);
-  assert.equal(await entry.locator('summary time').getAttribute('datetime'),editions[v].date);
-  assert.ok((await entry.innerText()).includes(editions[v].title[0]));
-  for(const [zh] of [...editions[v].items,...editions[v].details||[]])assert.ok((await entry.textContent()).includes(zh));
-  await entry.locator('summary').click();
- }
- await page.locator('#history > summary').click();
  assert.equal(await page.locator('#preview-news,#bend,#recap,.recap-strip,a[href="#recap"],#reader').count(),0);
  assert.equal(await page.locator('[data-proof]').count(),3);
  assert.ok(await page.locator('#treeLine').evaluate(c=>c.width>300));
@@ -298,8 +288,11 @@ async function checkDuels(browser,url){
   const ids=[];
   for(let i=1;i<=12;i++){
    await dialog.locator('#duelStage[aria-busy=false]').waitFor();
-   assert.equal(await dialog.locator('[data-cut="0"]').innerText(),'0.6.4');
-   assert.match(await dialog.locator('#duelAfter').getAttribute('alt'),/^0\.6\.4 /);
+   assert.equal(await dialog.locator('[data-cut="100"]').innerText(),'调整前');
+   assert.equal(await dialog.locator('[data-cut="0"]').innerText(),'调整后');
+   assert.match(await dialog.locator('#duelBefore').getAttribute('alt'),/^调整前 · /);
+   assert.match(await dialog.locator('#duelAfter').getAttribute('alt'),/^调整后 · /);
+   assert.equal(await slider.getAttribute('aria-valuetext'),'调整前 · 50%, 调整后 · 50%');
    const id=(await dialog.locator('#duelTitle').textContent()).split(' ')[0];
    ids.push(id);
    assert.ok(/^([A-Z]{1,2})\d{3}$/.test(id),id);
@@ -338,6 +331,9 @@ async function checkDuels(browser,url){
   await page.locator('.tile[data-id="F056"]').tap();
   await page.locator('#showChanges').tap();await dialog.waitFor();
   assert.match(await dialog.locator('#duelNote').textContent(),/FlameFrags/);
+  assert.equal(await dialog.locator('[data-cut="100"]').innerText(),'Before');
+  assert.equal(await dialog.locator('[data-cut="0"]').innerText(),'After');
+  assert.equal(await slider.getAttribute('aria-valuetext'),'Before · 50%, After · 50%');
   for(const width of [320,390,900]){
    await page.setViewportSize({width,height:750});
    assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth),'comparison spills at '+width);
@@ -375,6 +371,12 @@ async function checkWinter(browser,url){
    await fine.locator('summary').tap();assert.equal(await fine.locator('ul').isVisible(),false);
    await phone.goto(new URL('#update-details',url).href);
    await fine.locator('ul').waitFor();await fine.locator('summary').tap();
+  }
+  for(const anchor of ['#history','#release-0-6-18']){
+   await phone.goto(new URL(anchor,url).href);
+   await phone.waitForFunction(()=>location.hash==='#updates');
+   await phone.waitForFunction(()=>document.getElementById('news-title').getBoundingClientRect().top<innerHeight);
+   assert.equal(await phone.locator('#updates .news-meta span').innerText(),'v'+version);
   }
   const previews=new Set();
   for(const key of ['snowbound','pulse','stormlight']){
@@ -488,6 +490,7 @@ async function main(){
   await page.locator('#remember-site-language').uncheck();
   await page.click('[data-language=en]');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await latestOnly(page);
   const qq=page.locator('#copy-qq');
   assert.equal(await page.locator('#qq-number').innerText(),'1140346869');
   assert.match(await qq.getAttribute('aria-label'),/QQ group number 1140346869/);
