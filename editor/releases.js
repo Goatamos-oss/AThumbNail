@@ -7,13 +7,15 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.20':{
-  date:'2026-12-26',title:['三代光照与材质','Three lighting and texture eras'],
+  date:'2026-12-27',title:['三代光照与关节图层','Lighting eras and joint layers'],
   items:[
-   ['在「3D 布景 → 光影 → 原版」切换 1.8.9、1.12.2 和 1.21+。用同一个机位比较阴影和火把色温。','In 3D, open Lighting → Vanilla and compare 1.8.9, 1.12.2 and 1.21+ from the same camera.','sun','三档光照','Lighting presets'],
-   ['打开「材质包」，在「画面材质」选择年代。木板、石砖和玻璃等常用方块有新的像素图案。','Choose a texture style in Resource packs for new pixel patterns on planks, stone bricks, glass and other blocks.','grass','内置年代材质','Texture styles'],
-   ['导入自己电脑上的 Java 版 JAR 或 ZIP 资源包，自动识别旧版方块和物品路径。','Import a local Java edition JAR or ZIP resource pack with support for legacy block and item paths.','diamond','旧版材质兼容','Legacy pack support']
+   ['「3D 布景 → 光影 → 原版」可切换 1.8.9、1.12.2 和 1.21+。「材质包」中可单独选择年代。','Switch lighting in 3D → Lighting → Vanilla. Mix it with 1.8.9, 1.12.2 or 1.21+ textures under Resource packs.','sun','光照与材质','Lighting and textures'],
+   ['选中人物，在「姿势 → 关节图层」调整手脚与躯干的前后，也可以让一条腿被坐骑挡住。','Select a character and open Pose → Joint layers. Reorder the limbs and torso or tuck one leg behind a mount.','diamond','关节图层','Joint layers'],
+   ['3D 布景里打开「方块 → 搭建 → 裂纹」，点选方块调整 10 级裂纹，碎片可单独开关。','In 3D open Blocks → Build → Cracks. Click a block and pick a crack stage from 1 to 10. Toggle debris independently.','grass','方块裂纹','Block cracks']
   ],
   details:[
+   ['可以导入本机 Java 版 JAR 或 ZIP 资源包，自动识别旧版方块和物品路径。','Local Java JAR and ZIP resource packs now recognize legacy block and item paths.'],
+   ['多组粒子同时入镜时加快移动预览，保留每个独立图层。第一人称增加原版握姿和动作进度。','Moving previews batch particle bursts without flattening layers. First-person hands support a vanilla grip and action progress.'],
    ['光照和材质可以混搭。保存工程后再次打开，会记住所选的内置材质和场景光照。','Mix lighting and textures freely. Projects remember the chosen built-in textures and scene lighting.'],
    ['改善了天光、局部光源和转角处的明暗过渡，让预览和导出更一致。','Smoother skylight, local light and corner shading keep previews and exports consistent.'],
    ['蓄力时三叉戟指向角色的瞄准方向。幻翼振翅时，身体不再跟着翅尖上下跳。','A charged trident follows the character’s aim. Flapping wings no longer move the entire phantom up and down.'],

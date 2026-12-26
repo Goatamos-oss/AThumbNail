@@ -467,15 +467,17 @@ C.setupStaging=(d,restore,opts)=>{
   const active=d.pane==='stage'&&mode!=='pose';
   if(markers.hidden===active)markers.hidden=!active;
   if(!active){last='';hover=null;return}
-  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,markers.width,d.stands.map(p=>[p.at,p.raise,isShown(p.id)]),hover?.at,d.hitBoxes?.map(b=>[b.uid,b.x,b.y,b.w,b.h,b.angle])]);
+  // Hidden handles need neither visibility lookups nor a repaint on camera motion.
+  const emitters=new Set(d.draft.labels.filter(a=>C.isParticle(a)).map(a=>a.uid));
+  const points=d.stands.filter(p=>(!emitters.has(p.id)||selection.includes(p.id))&&isShown(p.id));
+  const boxes=d.hitBoxes?.filter(b=>selection.includes(b.uid))||[];
+  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,markers.width,points.map(p=>[p.id,p.at,p.raise,p.height,p.dim]),hover?.at,boxes.map(b=>[b.uid,b.x,b.y,b.w,b.h,b.angle])]);
   if(last===key)return;last=key;
   ink.setTransform(markers.width/1280,0,0,markers.height/720,0,0);
   ink.clearRect(0,0,1280,720);
-  // A particle has no footprint. Only its selected emitter needs a handle.
-  const emitters=new Set(d.draft.labels.filter(a=>C.isParticle(a)).map(a=>a.uid));
-  for(const point of d.stands)if((!emitters.has(point.id)||selection.includes(point.id))&&isShown(point.id))marker(point,c,selection.includes(point.id));
+  for(const point of points)marker(point,c,selection.includes(point.id));
   if(hover)marker(hover,c,false,true);
-  for(const b of d.hitBoxes||[])if(selection.includes(b.uid)){
+  for(const b of boxes){
    ink.save();ink.translate(b.x,b.y);ink.rotate((b.angle||0)*Math.PI/180);
    ink.strokeStyle=b.uid===id?'#ffe2a2':'#75ebd7';ink.lineWidth=1.65;ink.globalAlpha=.9;
    ink.beginPath();ink.roundRect(-b.w/2-5,-b.h/2-5,b.w+10,b.h+10,4);ink.stroke();ink.restore();

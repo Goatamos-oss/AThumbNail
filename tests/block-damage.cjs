@@ -64,6 +64,13 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert(saved.ok);assert.equal(saved.n,5);assert.deepEqual(saved.m,big.m);
  await p.locator('[data-action=space]:visible').first().click();await ready();
  assert.deepEqual(await stats(),big);
+ await p.click('[data-shelf=block]');await action('damage');await dab();
+ assert.equal(await p.inputValue('#build-step'),'9');assert(!(await p.isChecked('#build-chips')));
+ await key('Escape');
+ await p.evaluate(()=>f.staging.choose(f.draft.labels.find(a=>a.mineHit).uid));
+ await p.fill('#lens input[type=number][data-camera=stand-particleCrack]','6');
+ await p.selectOption('#lens [data-setting=particleChips]','yes');
+ assert.equal((await stats()).m.step,6);assert(!(await stats()).m.noChips);
  await p.click('[data-shelf=block]');await action('erase');await dab();
  assert.equal((await stats()).count,0);
  console.log('PASS 3D cracks, fragments, erase, rendering, history and project reload · delta entries',delta/2);

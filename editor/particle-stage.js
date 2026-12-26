@@ -67,47 +67,40 @@ C.batchStageParticles=cast=>{
  for(const actor of cast){
   const m=actor.motes;
   if(!m||m.mineHit||!actor.sceneLens||actor.stageAlpha!==100||m.angle||m.mask?.points?.length||
-     m.depthBlur||m.relight?.length||actor.lane||actor.rotation){
+     m.depthBlur||m.relight?.length||actor.lane){
    flush();runs.push(actor);continue;
   }
   // Bound the size of a single worker job on dense scenes.
-  if(count+m.particleCount>768)flush();
+  if(count+m.particleCount>768||queue.length&&actor.rotation!==queue[0].rotation)flush();
   count+=m.particleCount;queue.push(actor);
  }
  flush();return runs;
 };
-function cluster(actor,rotate){
- const out=[],root=actor.sceneLens;
- for(const a of actor.moteBatch){
-  const m=C.particleMesh(a,rotate),q=a.sceneLens;
-  // Convert the view-space billboard to the shared camera origin. This
-  // keeps each actual fragment depth, including points behind the subject.
-  const x=(q.horizontal-root.horizontal)/root.unit,y=(q.vertical-root.vertical)/root.unit;
-  const z=(root.forward-q.forward)/root.unit,s=q.unit/root.unit;
-  for(const face of m.faces){
-   for(const v of [face.mote,face.p,face.p1,face.p2,face.p3]){
-    v[0]=v[0]*s+x;v[1]=v[1]*s+y;v[2]=v[2]*s+z;
-   }
-   out.push(face);
-  }
+// Work in the first emitter's view space. Depth, pixel rotation and size
+// remain specific to each point, even when an emitter is behind an actor.
+function appendBurst(a,rotate,root,faces){
+ const d=a.motes,yaw=rotate(0,a.yaw),view=rotate(a.pitch,0,a.roll),sign=d.flip?-1:1,q=a.sceneLens;
+ const dx=root?(q.horizontal-root.horizontal)/root.unit:0,dy=root?(q.vertical-root.vertical)/root.unit:0;
+ const dz=root?(root.forward-q.forward)/root.unit:0,k=root?q.unit/root.unit:1;
+ for(const {x,y,z,w,h,tile,turn} of C.moteLayout(d)){
+  const m=view(yaw([sign*x*16,y*16,z*16])),c=Math.cos(turn),s=Math.sin(turn);
+  if(root){m[0]=m[0]*k+dx;m[1]=m[1]*k+dy;m[2]=m[2]*k+dz}
+  const corner=(u,v)=>[m[0]+(u*w*c-v*h*s)*8*k,m[1]+(v*h*c+u*w*s)*8*k,m[2]];
+  faces.push({p:corner(-1,1),p1:corner(1,1),p2:corner(-1,-1),p3:corner(1,-1),
+   n:[0,0,1],mote:m,src:tile,atlas:tile.width,uv:[0,0,tile.width,tile.height]});
  }
- out.sort((a,b)=>a.mote[2]-b.mote[2]);
- const all=out.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
- if(!all.length)all.push(zero);
- return {view:v=>v,unview:v=>v,faces:out,all,low:0,soles:[[zero]],contacts:[{bottom:0}],axes:{},anchors:{center:zero}};
+ return view;
 }
 C.particleMesh=(a,rotate)=>{
- if(a.moteBatch)return cluster(a,rotate);
- const d=a.motes,yaw=rotate(0,a.yaw),view=rotate(a.pitch,0,a.roll),sign=d.flip?-1:1;
- const faces=C.moteLayout(d).map(({x,y,z,w,h,tile,turn})=>{
-  const m=view(yaw([sign*x*16,y*16,z*16])),c=Math.cos(turn),s=Math.sin(turn);
-  const corner=(u,v)=>[m[0]+(u*w*c-v*h*s)*8,m[1]+(v*h*c+u*w*s)*8,m[2]];
-  return {p:corner(-1,1),p1:corner(1,1),p2:corner(-1,-1),p3:corner(1,-1),
-   n:[0,0,1],mote:m,src:tile,atlas:tile.width,uv:[0,0,tile.width,tile.height]};
- }).sort((a,b)=>a.p[2]-b.p[2]);
- const all=faces.flatMap(f=>[f.p,f.p1,f.p2,f.p3]);
+ const faces=[],all=[];
+ let view=v=>v;
+ if(a.moteBatch){
+  for(const emitter of a.moteBatch)appendBurst(emitter,rotate,a.sceneLens,faces);
+ }else view=appendBurst(a,rotate,null,faces);
+ faces.sort((a,b)=>a.p[2]-b.p[2]);
+ for(const face of faces)all.push(face.p,face.p1,face.p2,face.p3);
  if(!all.length)all.push(zero);
  const mesh={view,unview:v=>v,faces,all,low:0,soles:[[zero]],contacts:[{bottom:0}],axes:{},anchors:{center:zero}};
- return d.mineHit?C.blockDamage.addFaces(mesh,a,rotate):mesh;
+ return a.motes.mineHit?C.blockDamage.addFaces(mesh,a,rotate):mesh;
 };
 })();

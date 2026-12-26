@@ -11,7 +11,7 @@ const source=a=>C.actorKey({...a,sceneLens:null,pitch:0,roll:0,yaw:0},32,null);
 const layoutChanged=Symbol('new rig');
 // During a drag or a lighting edit only the transforms and instance lighting
 // change. Keep the atlas immutable so the previous frame can still be picked.
-function atlasBuilder(previous){
+function atlasBuilder(previous,reuse){
  const sheets=[],vertices=[],models=new Map(),instances=[];
  let x=0,y=0,line=0;
  const sprites=new Map();
@@ -22,7 +22,7 @@ function atlasBuilder(previous){
    if(!sprites.has(f.src)){
     if(x+w>stride){y+=line;line=x=0}
     if(y+h>limit)throw Error('Preview particle budget');
-    const texel={x,y,w,h,pixels};
+    const texel={x,y,w,h,pixels,source:f.src};
     sheets.push(texel);sprites.set(f.src,texel);
     line=Math.max(line,h);x+=w;
    }
@@ -32,7 +32,7 @@ function atlasBuilder(previous){
    const corner=(p,u,v)=>vertices.push(...p,p[0]-f.mote[0],p[1]-f.mote[1],0,tile.x+w*u,tile.y+h*v,5);
    corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
    corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1);
-   return;
+   return tile;
   }
   const m=f.repeat?1:f.src.width/(f.atlas||64);
   const side=n=>C.clamp(Math.ceil(Math.abs(n)*m),1,96);
@@ -43,7 +43,7 @@ function atlasBuilder(previous){
    if(!sprites.has(f.src)){
     if(x+w>stride){y+=line;line=x=0}
     if(y+h>limit||w>stride)throw Error('Preview model budget');
-    const tile={x,y,w,h,pixels};
+    const tile={x,y,w,h,pixels,source:f.src};
     sheets.push(tile);sprites.set(f.src,tile);
     x+=w;line=Math.max(line,h);
    }
@@ -56,7 +56,7 @@ function atlasBuilder(previous){
     corner(f.p1,u+s,v);corner(f.p2,u,v+t);
     corner(f.p2,u,v+t);corner(f.p1,u+s,v);corner(f.p3,u+s,v+t);
    }
-   return;
+   return tile;
   }
   if(f.panel){
    // Both faces share one rectangular atlas allocation. Retain the aspect
@@ -68,14 +68,14 @@ function atlasBuilder(previous){
     if(y+h>limit)throw Error('Preview panel budget');
     const pixels=new Uint8ClampedArray(w*h*4),words=new Uint32Array(pixels.buffer),source=new Uint32Array(p.buffer,p.byteOffset,W*H);
     for(let j=0;j<h;j++)for(let i=0;i<w;i++)words[j*w+i]=source[Math.floor((j+.5)*H/h)*W+Math.floor((i+.5)*W/w)];
-    const tile={x,y,w,h,pixels};
+    const tile={x,y,w,h,pixels,source:f.src};
     sheets.push(tile);sprites.set(f.src,tile);x+=w;line=Math.max(line,h);
    }
    const tile=sprites.get(f.src);
    const corner=(pos,u,v)=>vertices.push(...pos,...f.n,tile.x+.5+(w-1)*u,tile.y+.5+(h-1)*v,3);
    corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
    corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1);
-   return;
+   return tile;
   }
   const w=side(f.uv[2]),h=f.side?1:side(f.uv[3]);
   const pixels=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);
@@ -89,7 +89,7 @@ function atlasBuilder(previous){
   if(!has)return;
   if(x+w>stride){y+=line;line=x=0}
   if(y+h>limit||vertices.length>2600000)throw Error('Preview mesh budget');
-  sheets.push({x,y,w,h,pixels});
+  const tile={x,y,w,h,pixels};sheets.push(tile);
   // Pack a constant per-face reaction beside the material code. The
   // instance stride and depth geometry remain unchanged.
   const flash=a.mob==='cave-mob'&&a.mobState==='flash';
@@ -101,7 +101,30 @@ function atlasBuilder(previous){
   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
   if(!f.triangle){corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1)}
   line=Math.max(line,h);x+=w;
+  return tile;
  };
+ // Retain geometry only for subjects in the last frame. When one pose
+ // changes or a burst is added, move the other subjects' baked UVs into
+ // this atlas instead of resampling every skin, item and billboard.
+ function repack(old){
+  const start=vertices.length/9,src=reuse.data.vertices,base=old.start*9,tiles=[];
+  for(const {offset,end,tile} of old.tiles){
+   const {w,h,pixels,source}=tile;
+   let next=source&&sprites.get(source);
+   if(!next){
+    if(x+w>stride){y+=line;line=x=0}
+    if(y+h>limit||w>stride||vertices.length>2600000)throw Error('Preview mesh budget');
+    next={x,y,w,h,pixels,source};
+    sheets.push(next);if(source)sprites.set(source,next);
+    x+=w;line=Math.max(line,h);
+   }
+   const dx=next.x-tile.x,dy=next.y-tile.y;
+   for(let i=base+offset;i<base+end;i+=9)
+    vertices.push(src[i],src[i+1],src[i+2],src[i+3],src[i+4],src[i+5],src[i+6]+dx,src[i+7]+dy,src[i+8]);
+   tiles.push({offset,end,tile:next});
+  }
+  return {...old,start,tiles,rows:[]};
+ }
  function model(a,key=source(a)){
   if(models.has(key))return models.get(key);
   if(previous){
@@ -109,12 +132,17 @@ function atlasBuilder(previous){
    if(!old)throw layoutChanged;
    const mesh={...old,rows:[]};models.set(key,mesh);return mesh;
   }
-  const {origin,faces,groundRadius}=C.navigationModel(a);
+  const prior=reuse?.models.get(key);
+  if(prior){
+   const mesh=repack(prior);models.set(key,mesh);return mesh;
+  }
+  const {origin,faces,groundRadius}=C.navigationModel(a),tiles=[];
   const start=vertices.length/9,lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
   for(const f of faces){
    const before=vertices.length;
-   push(f,a);
+   const tile=push(f,a);
    if(vertices.length===before)continue;
+   tiles.push({offset:before-start*9,end:vertices.length-start*9,tile});
    for(let k=before;k<vertices.length;k+=9)for(let j=0;j<3;j++){
     const p=vertices[k+j]-=origin[j];
     if(f.mote){
@@ -125,7 +153,7 @@ function atlasBuilder(previous){
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
   const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01,Number(a.mob==='mob-ender-dragon')]:null;
-  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,groundRadius,receive,motes:!!a.motes};
+  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,groundRadius,receive,motes:!!a.motes,tiles};
   models.set(key,mesh);
   return mesh;
  }
@@ -147,8 +175,8 @@ function atlasBuilder(previous){
  return {model,finish,models};
 }
 
-function build(previous,cast,view){
- const atlas=atlasBuilder(previous),subjects=[],members=[];
+function build(previous,cast,view,reuse){
+ const atlas=atlasBuilder(previous,reuse),subjects=[],members=[];
  // A team point also stores path heading and lighting after XYZ. Keep
  // those fields out of the 16-float instance stride.
  const world=at=>[at[0]-view.origin[0],at[1]-view.origin[1],at[2]-view.origin[2]];
@@ -352,7 +380,7 @@ C.navigationCast=d=>{
     try{cache=build(previous,cast,v)}
     catch(error){
      if(error!==layoutChanged)throw error;
-     cache=build(null,cast,v);
+     cache=build(null,cast,v,previous);
     }
     cache.data.table=lut;
    }catch{cache=null}
