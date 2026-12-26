@@ -1,0 +1,33 @@
+#java-converter{
+ width:min(506px,calc(100vw - 24px));max-height:calc(100dvh - 28px);padding:0;
+ background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;
+ box-shadow:0 14px 64px #0006;font-size:14px;line-height:1.52;
+}
+#java-converter[open]{display:flex;flex-direction:column}
+#java-converter::backdrop{background:#07080bc2}
+#java-converter :is(header,footer){display:flex;align-items:center;gap:8px;padding:14px 18px;flex-wrap:wrap}
+#java-converter header{justify-content:space-between;border-bottom:1px solid var(--line)}
+#java-converter footer{justify-content:flex-end;border-top:1px solid var(--line)}
+#java-converter :is(h2,p){margin:0;text-wrap:pretty}
+#java-convert.primary{color:var(--button-text,#fff);border-color:var(--blue);background:var(--blue)}
+#java-convert.primary:enabled:hover{background:var(--hot-button,var(--hover))}
+#java-converter footer #java-reset{margin-right:auto}
+#java-converter h2{font-size:17px;font-weight:600}
+#java-converter .java-body{min-height:0;padding:18px;display:grid;gap:15px;overflow:auto;overscroll-behavior:contain}
+#java-converter .java-line{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#java-converter .java-line b:last-child{color:var(--accent)}
+#java-file{background:var(--field);width:100%;min-height:60px;border:1px dashed var(--line-hi)}
+#java-file:hover{border-color:var(--accent)}
+#java-file span{overflow-wrap:anywhere;white-space:normal}
+#java-options:not([hidden]),#java-summary:not([hidden]){display:grid;gap:11px}
+#java-options label{display:flex;align-items:center;gap:8px}
+#java-options label:first-child{justify-content:space-between;flex-wrap:wrap}
+#java-options select{max-width:100%}
+#java-progress progress{width:100%;height:8px;display:block;margin-top:6px;accent-color:var(--accent)}
+#java-summary{background:var(--bg);padding:14px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+#java-summary ul{list-style:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:0;padding:0}
+#java-summary li{display:grid;color:var(--muted);gap:1px}
+#java-summary li strong{font-size:15px;color:var(--text)}
+#java-error,#java-summary .java-notes{color:var(--danger,#f29c75);overflow-wrap:anywhere}
+#map-area [data-action=java-upgrade]{width:100%;margin-top:6px}
+.world-zip [data-action=java-upgrade]{white-space:normal}

@@ -78,6 +78,7 @@ function state(code,near=none,skull=0){
  }
  if([23,29,33,34,54,61,62,65,68,130,137,146,154,158,177,198,210,211,218].includes(id)||id>=219&&id<=234){
   props.facing=side[m&7]||'north';
+  if((m&7)<2&&[54,61,62,65,68,130,146,177].includes(id))props.facing='north';
   if(id===54||id===146){
    props.type='single';
    const d=dirs.indexOf(props.facing);
@@ -90,7 +91,7 @@ function state(code,near=none,skull=0){
   if(id===29||id===33)props.extended=!!(m&8);
   if(id===34)props.type=m&8?'sticky':'normal';
  }
- if([27,28,66,157].includes(id)){props.shape=rails[id===66?m:m&7]||rails[0];if(id!==66)props.powered=!!(m&8)}
+ if([27,28,66,157].includes(id)){props.shape=rails[id===66?m:(m&7)>5?0:m&7]||rails[0];if(id!==66)props.powered=!!(m&8)}
  if(id===59||id===141||id===142||id===207||id===115)props.age=m&(id===207||id===115?3:7);
  if(id===60)props.moisture=m&7;
  if(id===78)props.layers=(m&7)+1;
@@ -249,5 +250,6 @@ async function connect(volume,sections,low,resolve,signal){
   }
  }
 }
-C.legacyBlocks={reader,column,connect};
+C.legacyBlocks={reader,column,connect,state,codeOf,
+ joins:id=>!!connected[id],known:id=>!!names[id],colors,dirs,wood};
 })();

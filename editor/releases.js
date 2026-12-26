@@ -16,6 +16,7 @@
   ],
   details:[
    ['直接打开旧版 Java 地图，支持含数字 ID 的 .mca 和 .mcr。小型空岛自动取景，人物可以站在玻璃上。','Open older Java .mca and .mcr regions with numeric block IDs. Frame small sky islands automatically and place actors on glass.'],
+   ['在「存档取景」点「另存为新版世界」，把 1.13 以前的 Java 地图 ZIP 转成 1.21.6 副本。可保留玩家位置、背包和末影箱。','In Load world, choose Convert legacy world to save a pre-1.13 Java ZIP for 1.21.6. Choose whether to retain player data.'],
    ['搭建工具每笔最多 65,536 格，连续铺设最多可保存 1,048,576 格。人物与独立道具分别计数。','Build up to 65,536 cells per stroke and save up to 1,048,576 contiguous edits. Actors and props have separate budgets.'],
    ['成就墙支持替换物品、图标边框、连线、空格和 3D 悬浮面板。','Change advancement icons, frames and connections, leave gaps or place a floating grid in 3D.'],
    ['外观、快捷键和工程设置使用更大的编辑区。外观侧栏可以直达图标、字体和配色。','Appearance, shortcuts and project settings use a larger workspace. Jump to icons, fonts and colors from the sidebar.'],

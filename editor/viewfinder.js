@@ -67,6 +67,7 @@ A.worldIntro=(resume=null,intent={})=>{
    </div>
    <label class="ctrl"><span>初始取景范围</span><select id="world-load-size"><option value="auto"${retry?.region?'':' selected'}>自动 · 适配地图</option>${A.option({4:'8 × 8 区块 · 快速',6:'12 × 12 区块 · 标准',8:'16 × 16 区块 · 远景'},retry?.region?.radius||'auto')}</select></label>
    <p class="caption">仅在本机读取存档，布景改动保存在工程中。</p>
+   ${btn('java-upgrade','另存为新版世界','download')}
   </div>`,btn('close','取消'),594);
  $('world-load-size').resumeView=retry;$('world-load-size').intent=intent;
 };
@@ -615,7 +616,7 @@ async function showFinder(d,restore=null){
   <div class="finder-foot"><button type="button" id="retry-blocks" hidden title="重新下载当前版本的原版方块模型，无需重开存档">重试方块模型</button><p class="caption" id="find-status" role="status">正在计算机位…</p>
    <div class="preview-tools"><select id="preview-backend" aria-label="移动预览加速"><option value="auto">自动加速</option><option value="cpu">仅 CPU</option></select><label>移动预览 <select id="preview-quality" aria-label="移动预览分辨率"></select><small id="preview-tier"></small></label></div></div></div>
   <div><div id="finder-pane"></div><div id="map-area"><div class="section" id="map-title"></div><canvas id="map" aria-label="区域地图，上方为世界负 Z 方向"></canvas>
-  ${coordinates}</div><div id="lens"></div></div></div>`,
+  ${coordinates}${p&&A.hasLegacySource(d.source)?btn('java-upgrade','另存为新版世界','download'):''}</div><div id="lens"></div></div></div>`,
   (d.scene?.building||d.source?.building?btn('building-file','保存蓝图','download',d.scene?.building||d.source.building):btn('space-world','换存档','folder'))+'<span class="fill"></span>'+
   `<label class="match-light"><input type="checkbox" id="match-light" ${restore?.match||!restore&&intent.pane==='stage'?'checked':''}>同步角色受光</label>
   <select id="world-output" aria-label="背景分辨率">${A.option({1280:'720p',1920:'1080p',3840:'4K'},restore?.width||1920)}</select>
@@ -1023,6 +1024,7 @@ A.readWorld=async files=>{
    throw Error('选中的文件类型和原取景不同，请选择原来的存档或蓝图。');
   }
   const data=await r.sample(place?.x??r.x,place?.z??r.z,report,{radius,place,auto:!view&&selectedSize==='auto'});
+  if(r.legacy||r.version>0&&r.version<=1343)A.keepLegacySource(r,files[0]);
   if(origin){
    view.opt.at=view.opt.at.map((n,i)=>n+origin[i]-data.origin[i]);
    if(view.opt.fly)view.opt.borders=[0,data.world.width-.01,-16,data.world.height+96,0,data.world.depth-.01];
@@ -1052,6 +1054,7 @@ A.viewActions={
   C.download(await C.toBlob(canvas),C.plateByRef[id].name+'.png');
  },
  world:A.worldIntro,
+ 'java-upgrade':()=>A.convertWorld(),
  'world-file':()=>A.pick('.zip,.mcworld',files=>A.readWorld(files)),
  'scene-view':async(id,view,intent={})=>{
   A.close();A.busy('加载方块场景…');

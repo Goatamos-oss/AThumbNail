@@ -79,6 +79,7 @@ function shortcuts(d){
  if(!d)add('素材','游戏界面','screen','编辑原版按钮、菜单和容器','工作台 配方书 自动匹配成品 自定义合成 合成表 recipe crafting 铁砧 难度 游戏菜单 按钮 生物群系 物品栏 gui ui','vault','game-ui');
  add('工程','项目库','folder','浏览、打开和新建封面','工程库 最近文件 首页 保存位置 文件夹 project library home recent','project-home');
  add('工程','工程设置','tune','调整画幅、构图和导出分辨率','画布 尺寸 画幅 比例 横屏 竖屏 横版 竖版 裁剪 裁切 16:9 4:3 1:1 3:4 9:16 ratio','project-settings');
+ add('布景','另存为新版世界','download','存档取景 · Java 1.13 之前','存档转换 转换器 低版本 旧地图 升级 世界 存档 转版 Java Chunker zip mca mcr legacy convert world upgrade','java-upgrade');
  if(!d)add('布景','导入世界存档','folder','换背景 → 存档取景 · 本机读取','我的世界 压缩包 文件 世界 区块 导入地图 存档上传 world cun dang cundang Java ZIP mcworld 基岩版 手机版 bedrock db jiyan','world');
  else add('布景','取景键位设置','tune','支持自定义 Shift 下降','向下 按键 快捷键 改键 控制 飞行 下降 下蹲 shift ctrl wasd jianwei',()=>$('flight-config').click());
  if(d)add('布景','调整移动速度','move','飞行时滚轮调速 · 室内慢速','灵敏度 飞行速度 滚轮 快速 慢速 走路 前进 建筑 室内 speed',()=>{if(d.pane==='light')A.run('finder-pane','stage');if($('rate-menu').hidden)$('fly-rate').click()});
@@ -297,6 +298,7 @@ function routes(scene){
  set('项目库','顶部 / AThumbNail / 项目库','[data-action=project-home]');
  set('工程设置',(desk?(d?more:'画布底部'):top)+' / 工程设置','.frame-settings');
  set('导入世界存档','背景 / 存档取景','[data-action=world]');
+ set('另存为新版世界','背景 / 存档取景 / 另存为新版世界','[data-action=java-upgrade],[data-action=world]');
  set('重新取景','画布工具栏 / 重新取景','#reframe,#desk-extra');
  set('回到 2D 画布','3D 布景 / 2D 画布','#accept-view');
  set('保存场景 PNG','3D 布景 / 保存 PNG','#save-view');

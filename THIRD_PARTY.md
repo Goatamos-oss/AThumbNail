@@ -4,7 +4,7 @@
 
 ## 旧版地图格式
 
-Java 旧版方块 ID、数据值与版本差异的核对参考了 [PrismarineJS minecraft-data 的历史对照表](https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/common/legacy.json)（[MIT](https://github.com/PrismarineJS/minecraft-data/blob/master/LICENSE)）和 [Chunker 的 Java 读取流程](https://github.com/HiveGamesOSS/Chunker/blob/main/cli/src/main/java/com/hivemc/chunker/conversion/encoding/java/base/reader/JavaChunkReader.java)。本项目直接解析存档并映射到编辑器内的方块，不随包分发转换器或测试地图。
+Java 旧版方块 ID、数据值与版本差异的核对参考了 [PrismarineJS minecraft-data 的历史对照表](https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/common/legacy.json)（[MIT](https://github.com/PrismarineJS/minecraft-data#license)）和 [Chunker 的 Java 读取流程](https://github.com/HiveGamesOSS/Chunker/blob/main/cli/src/main/java/com/hivemc/chunker/conversion/encoding/java/base/reader/JavaChunkReader.java)。本项目直接解析存档并映射到编辑器内的方块，不随包分发 Chunker 或测试地图。内置另存功能使用从 minecraft-data 的历史物品表和实体名称表整理的编号对照，详见[许可及来源](editor/vendor/minecraft-data-LICENSE.txt)。
 
 ## 玩家动作关键帧
 

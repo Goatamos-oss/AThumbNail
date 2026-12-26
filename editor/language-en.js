@@ -3,6 +3,9 @@
 'use strict';
 const C=window.CoverStudio;
 C.englishLabels={
+ "另存为新版世界":"Convert legacy world",
+ "存档取景 · Java 1.13 之前":"Load world · Java before 1.13",
+ "背景 / 存档取景 / 另存为新版世界":"Background / Load world / Convert legacy world",
  "外观 → 隐私与流量":"Appearance → Privacy & data",
  "隐私与流量":"Privacy & data",
  "参与官网人数统计":"Include this browser in the user count",

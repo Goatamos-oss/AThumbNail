@@ -14,6 +14,8 @@ module.exports=function bundle(write,info){
  const tagged=(name,data)=>{put(name,data);return name+'?v='+hashes[name].slice(0,16)};
  let html=read('index.html');
  const source=[],styles=[],photos={CoverLocal:{}};
+ // Reuse these packaged functions in a Blob worker without fetching scripts.
+ const javaModules=new Set(["vendor/fflate-0.8.2.js","legacy-blocks.js","world-import.js","java-write.js","java-items.js","java-palette.js","java-entities.js","java-chunks.js","java-level.js","java-upgrade.js"]);
  const imports=new Set();
  const take=name=>{
   if(!/^(?:assets\/|vendor\/)?[a-zA-Z0-9._-]+\.(css|js)$/.test(name)||imports.has(name)||
@@ -27,6 +29,7 @@ module.exports=function bundle(write,info){
  html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name)=>{
   if(name==='desktop.js'||name==='library-native.js')return '';
   let js=take(name);
+  if(javaModules.has(name))js='(window.CoverStudio.javaWorkerModules??=[]).push(function(){\n'+js+'\n});window.CoverStudio.javaWorkerModules.at(-1)();';
   if(name==='app-icons.js'){
    const icons={};
    for(const file of fs.readdirSync(path.join(dir,'assets')).sort()){

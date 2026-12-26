@@ -154,6 +154,7 @@ async function directory(file,allow,signal,report=()=>{}){
   const nameSize=d.getUint16(k+28,true),extra=d.getUint16(k+30,true),comment=d.getUint16(k+32,true);
   const from=k+46+nameSize;
   check(from+extra+comment<=size);
+  const crc=d.getUint32(k+16,true);
   const modified=d.getUint32(k+12,true); // DOS date above time, sufficient for sorting.
   const name=decoder.decode(central.subarray(k+46,k+46+nameSize)).replaceAll('\\','/');
   k+=46+nameSize+extra+comment;
@@ -196,16 +197,33 @@ async function directory(file,allow,signal,report=()=>{}){
    check(a>=0&&a<=b&&a<=unpacked);
    return bytes(file,start+a,start+Math.min(b,unpacked));
   }:undefined;
-  files.push({name,read,range,modified,size:unpacked});
+  files.push({name,read,range,modified,size:unpacked,crc});
  }
  return files;
 }
 // Java stores one big-endian root. A Bedrock palette stores successive
 // uncompressed little-endian roots and advances a shared cursor.
-function nbt(buf,cursor=null){
+// Modified UTF-8 is used by Java's NBT writer for NUL and UTF-16 surrogate
+// pairs. Ordinary UTF-8 is also common in third-party conversion tools.
+function javaText(bytes){
+ const s=decoder.decode(bytes);
+ if(!s.includes('\ufffd'))return s;
+ const chunks=[];
+ let from=0;
+ for(let i=0;i<bytes.length;i++){
+  const a=bytes[i],b=bytes[i+1],c=bytes[i+2];
+  const zero=a===192&&b===128;
+  if(!zero&&!(a===237&&b>=160&&b<=191&&c>=128&&c<=191))continue;
+  chunks.push(decoder.decode(bytes.subarray(from,i)),String.fromCharCode(zero?0:0xd000|((b&63)<<6)|(c&63)));
+  i+=zero?1:2;from=i+1;
+ }
+ chunks.push(decoder.decode(bytes.subarray(from)));
+ return chunks.join('');
+}
+function nbt(buf,cursor=null,full=false){
  const v=view(buf),le=!!cursor;let p=cursor?.pos??0,budget=1300000;
  const skip=len=>{const k=p;p+=len;check(len>=0&&p<=buf.length,'存档 NBT 截断或结构未知');return k};
- const u8=()=>v.getUint8(skip(1)),i32=()=>v.getInt32(skip(4),le),str=()=>{const n=v.getUint16(skip(2),le);return decoder.decode(buf.subarray(skip(n),p))};
+ const u8=()=>v.getUint8(skip(1)),i32=()=>v.getInt32(skip(4),le),str=()=>{const n=v.getUint16(skip(2),le);const b=buf.subarray(skip(n),p);return le?decoder.decode(b):javaText(b)};
  function read(type,depth,keep=true){
   check(depth<84&&--budget>0,'这个 NBT 数据过于复杂');
   switch(type){
@@ -231,7 +249,7 @@ function nbt(buf,cursor=null){
      const name=str();
      // Numeric skull blocks only store their subtype in the entity list.
      // Discard inventories, profiles, signatures, text, and other entity data.
-     const retain=keep==='skull'?['x','y','z','SkullType'].includes(name)&&[1,2,3].includes(k):
+     const retain=full?true:keep==='skull'?['x','y','z','SkullType'].includes(name)&&[1,2,3].includes(k):
       keep&&name==='TileEntities'&&!le&&depth<=1&&k===9?'skull':
       keep&&!['entities','Entities','block_entities','TileEntities','structures','Structures','Heightmaps','block_ticks','fluid_ticks','biomes','CarvingMasks','PostProcessing'].includes(name);
      const a=read(k,depth+1,retain);if(retain)obj[name]=a;
@@ -382,11 +400,15 @@ function chunkIndices(region,rx,rz,length=region.length){
  }
  return r;
 }
-function parseChunk(bytes,desc,block,legacy){
+function readChunk(bytes,desc,full=false){
  const v=view(bytes),p=desc.offset,n=v.getUint32(p),method=bytes[p+4];
  check(n>1&&n+4<=desc.size&&p+n+4<=bytes.length);
  check(method>=1&&method<=3,'区块采用外部或 LZ4 压缩，暂不支持');
- const arr=inflate(bytes.subarray(p+5,p+4+n),method,12*MiB),tag=nbt(arr);
+ const arr=inflate(bytes.subarray(p+5,p+4+n),method,12*MiB);
+ return nbt(arr,null,full);
+}
+function parseChunk(bytes,desc,block,legacy){
+ const tag=readChunk(bytes,desc);
  const root=tag.Level||tag;
  const sections=root.sections||root.Sections||(root.Blocks?C.legacyBlocks.column(root):[]);
  const out=[],heads=new Map();
@@ -677,7 +699,9 @@ async function worldLocations(files,prefix,available,signal,bedrock){
    initial={...await fallback.get(),key:fallback.key,name:fallback.name,notice};break;
   }
  }
- return {places,initial};
+ const version=Number(meta.DataVersion??meta.Version?.Id??0);
+ const format=typeof meta.Version?.Name==='string'&&/^1\.\d+(\.\d+)?$/.test(meta.Version.Name)?meta.Version.Name:'';
+ return {places,initial,version,format};
 }
 C.openWorld=async(files,report=()=>{},signal)=>{
  const folder=files?.kind==='directory'?files:null;
@@ -728,7 +752,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  }
  const piecesFor=dim=>Array.from(available.get(dim)?.values()||[]);
  report('正在查找玩家位置…');
- const {places,initial}=await worldLocations(valid,prefix,available,signal,bedrock);
+ const {places,initial,version,format}=await worldLocations(valid,prefix,available,signal,bedrock);
  signal?.throwIfAborted();
  // Folder imports only slice the Anvil header and requested chunk sectors.
  // ZIP members are decompressed on demand, retaining at most one region.
@@ -789,6 +813,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   check(point,'无法读取这个玩家的位置');
   return locate({...point,key,name:selected.name});
  }
+ let numeric=false;
  async function sample(cx=start.x,cz=start.z,progress=report,options={}){
   check([cx,cz].every(inWorld),'坐标超出范围');
   const spot=options.place||(cx===start.x&&cz===start.z?start:{kind:'manual',dim:start.dim,x:cx,z:cz});
@@ -826,6 +851,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   const coverage=spot.dim===OVER?new Uint8Array(span*span):null;
   const legacy=C.legacyBlocks.reader(block);
   const append=(item,s)=>{
+   if(!numeric&&!bedrock&&s.some(section=>section.codes))numeric=true;
    if(coverage){
     const start=(item.x-rx+(item.z-rz)*span)*16;
     for(let z=start;z<start+16*span;z+=span)coverage.fill(1,z,z+16);
@@ -909,8 +935,11 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   C.netherInterior(result);
   return result;
  }
- return {title,regions:piecesFor(start.dim).map(r=>({x:r.x,z:r.z})),locations:places.map(({key,name,regionDim})=>regionDim?{key,name,regionDim}:{key,name}),position,start,x:start.x,z:start.z,sample};
+ return {title,get legacy(){return numeric},version,format,regions:piecesFor(start.dim).map(r=>({x:r.x,z:r.z})),locations:places.map(({key,name,regionDim})=>regionDim?{key,name,regionDim}:{key,name}),position,start,x:start.x,z:start.z,sample};
 };
+// Only the explicit, local conversion command needs inventory/entity data.
+// Preview never parses it into the scene or retains the original archive in a project.
+C.worldIO=Object.freeze({check,readChunk,nbt,inflate,regionEntry,chunkIndices,metadata});
 // A schematic is a bounded building. Framing a roof block as though it were a
 // landscape feature often places the initial camera on that same roof.
 function measureBuilding(data){
