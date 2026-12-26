@@ -30,7 +30,7 @@ NEW = install.routes('# Portal\n' + deploy.user_routes(deploy.ROUTES).replace('_
 
 def previous():
     # Reconstruct the 0.6.17 layout, pinned by its historical checksum.
-    old = NEW.replace(b"frame-src 'self'; ", b'').replace(up.ELIGIBLE, b'').replace(up.NAVIGATE, b'')
+    old = NEW.replace(up.ACTIVITY, b'').replace(up.FORGET, b'').replace(b"frame-src 'self'; ", b'').replace(up.ELIGIBLE, b'').replace(up.NAVIGATE, b'')
     old = old.replace(b'      if ($ath_browser = "") { return 204; }\n', b'')
     old = old.replace(b'      set $ath_set "";\n' + up.PRIVACY +
                       b'\n      add_header X-AThumbNail-Count optional;', b'      set $ath_browser $cookie_ath_browser;\n')
@@ -53,6 +53,32 @@ class Migration(unittest.TestCase):
                        NEW.replace(b'if ($http_dnt = 1)', b'if ($http_dnt = 0)')):
             with self.assertRaises(RuntimeError):
                 up.policy(broken)
+
+    def test_reader_rollback(self):
+        source = (ROOT / 'tools' / 'site-users.py').read_bytes()
+        self.assertEqual(up.checksum(source), up.READER_18)
+        with tempfile.TemporaryDirectory() as folder:
+            d = Path(folder)
+            cfg = d / 'routes.inc'
+            cfg.write_bytes(OLD)
+            counter = d / 'reader.py'
+            counter.write_bytes(b'old')
+            args = d, {}, {}, cfg, OLD, NEW, 0o644, True
+            with patch.object(os, 'fchmod', create=True), patch.object(up, 'COUNTER', counter), patch.object(up, 'READER_17', up.checksum(b'old')), \
+                 patch.object(up, 'restart_counter') as restart, patch.object(up, 'reload_nginx'), \
+                 patch.object(up, 'check_counter'), patch.object(up, 'health') as health:
+                health.side_effect = RuntimeError('offline')
+                with self.assertRaisesRegex(RuntimeError, 'offline'):
+                    up.switch(*args, (b'old', source, 0o644))
+                self.assertEqual(counter.read_bytes(), b'old')
+                self.assertEqual(cfg.read_bytes(), OLD)
+                self.assertEqual(restart.call_count, 2)
+                health.side_effect = None
+                up.switch(*args, (b'old', source, 0o644))
+                self.assertEqual(counter.read_bytes(), source)
+                self.assertEqual(restart.call_count, 3)
+                with self.assertRaises(RuntimeError):
+                    up.switch(*args, (b'old', source, 0o644))
 
     def test_digest_guards(self):
         self.assertFalse(up.validate(MODULES, CURRENT))

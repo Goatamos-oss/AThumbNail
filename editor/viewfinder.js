@@ -680,7 +680,7 @@ async function showFinder(d,restore=null){
  d.outliner=A.mountOutliner(d,showControls);
  d.renderPanel=A.mountRenderPanel(d);
  $('world-output').onchange=()=>{d.history?.schedule();d.renderPanel.sync()};
- d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>motion(d),refresh:showControls});
+ d.nav=C.attachFlight(d,{view,mode:$('fly-mode'),motion:()=>{motion(d);window.athUsage?.edited()},refresh:showControls});
  A.studioSpace?.mount(d);
  view.onwheel=e=>{
   e.preventDefault();if(d.loading||!e.deltaY)return;

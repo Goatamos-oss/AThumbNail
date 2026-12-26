@@ -97,6 +97,7 @@ bridge.addEventListener('message',e=>{
  pending.add(match[1]);queue.push(match[1]);openQueued();
 });
 A.desktop={
+ activity:(kind,id)=>send('activity:'+kind+':'+id),
  acceleration,
  setLanguage:v=>send('desktop:language:'+(v==='en'?'en':'zh-CN')),
  managed:()=>state==='ready',

@@ -219,7 +219,7 @@ async function saveImage(){
   const filename=C.filename(s.name).slice(0,50)+suffix+'-'+w+'.'+settings.ext;
   const blob=await C.encodeExport(c,settings,()=>signal.aborted);
   cancel();signal.throwIfAborted();
-  C.download(blob,filename);A.toast('已生成 '+filename+' · '+C.outputSize(blob.size));
+  window.athUsage?.edited();C.download(blob,filename);A.toast('已生成 '+filename+' · '+C.outputSize(blob.size));
  }catch(e){
   if(e.name==='AbortError')A.toast('已停止导出');else throw e;
  }finally{

@@ -466,7 +466,7 @@ async function main(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(url.href))errors.push(res.status()+' '+res.url())});
   let count=null,countReads=0;
-  if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>{countReads++;return route.fulfill({json:{users:count}})});
+  if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>{countReads++;return route.fulfill({json:{users:count,...(count==null?{}:{active:count===0?0:6,minutes:30})}})});
   await page.goto(url.href);
   const picker=page.locator('#site-language');
   assert.equal(await page.locator('.linux-download a').first().getAttribute('href'),
@@ -479,6 +479,7 @@ async function main(){
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await meter.waitFor();
    assert.equal(await total.innerText(),'304');
+   assert.equal(await page.locator('#user-active').innerText(),'0');
    count=12345;
   }else if(process.env.ATH_LIVE_COUNTER){
    await meter.waitFor();
@@ -499,6 +500,8 @@ async function main(){
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await page.waitForFunction(()=>document.getElementById('user-total').textContent==='12,649');
    assert.match(await meter.innerText(),/Users/);
+   assert.match(await meter.innerText(),/Active · 30 min/);
+   assert.equal(await page.locator('#user-active').innerText(),'6');
    await meter.locator('summary').click();
    assert.match(await meter.innerText(),/browser/);
    assert.equal(await meter.locator('#user-current').innerText(),'12,345');

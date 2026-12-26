@@ -488,6 +488,31 @@ internal sealed class Window : Form {
         view.CoreWebView2.PostWebMessageAsString("desktop:state:" + (desktop == null ? "portable" : desktop.State));
     }
     private bool english;
+    // Fixed destination, no cookies, paths, project data or system identifier.
+    // Serialize a later opt-out behind any in-flight request, off the UI thread.
+    private Task activityQueue = Task.FromResult(0);
+    private DateTime nextActivity = DateTime.MinValue;
+    private void Activity(string message) {
+        var match = Regex.Match(message, @"\Aactivity:(use|clear):([a-f0-9]{32})\z");
+        if (!match.Success) return;
+        bool clear = match.Groups[1].Value == "clear";
+        string id = match.Groups[2].Value;
+        if (!clear && DateTime.UtcNow < nextActivity) return;
+        nextActivity = clear ? DateTime.MinValue : DateTime.UtcNow.AddSeconds(60);
+        activityQueue = activityQueue.ContinueWith(_ => {
+            try {
+                var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("https://amosgame.com/athumbnail/api/desktop-active");
+                req.Method = "POST"; req.ContentLength = 0;
+                req.AllowAutoRedirect = false;
+                req.Timeout = req.ReadWriteTimeout = 4500;
+                req.Headers["X-Ath-Session"] = id;
+                if (clear) req.Headers["X-Ath-Forget"] = "1";
+                using (req.GetResponse()) {}
+            } catch (System.Net.WebException e) {
+                if (e.Response != null) e.Response.Close();
+            } catch (Exception) { /* An offline editor works as usual. */ }
+        }, TaskScheduler.Default);
+    }
     void SelectIcon(string key) {
         try {
             if (currentIcon != key) {
@@ -527,6 +552,8 @@ internal sealed class Window : Form {
             editorReady = true;
             PostDesktopState();
             Deliver();
+        } else if (editorReady && message.StartsWith("activity:", StringComparison.Ordinal)) {
+            Activity(message);
         } else if (editorReady && message.StartsWith("desktop:icon:", StringComparison.Ordinal)) {
             SelectIcon(message.Substring("desktop:icon:".Length));
         } else if (Regex.IsMatch(message, "^project:done:[a-f0-9]{32}$")) {

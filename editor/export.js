@@ -131,7 +131,7 @@ async function renderBatch(){
   },cancelled,task.signal);
   if(cancelled())return;
   bar.value=ids.length;
-  C.download(blob,'AThumbNail-'+ids.length+'张封面-'+out.width+'.zip');
+  window.athUsage?.edited();C.download(blob,'AThumbNail-'+ids.length+'张封面-'+out.width+'.zip');
   A.toast('已打包 '+ids.length+' 张封面 · '+C.outputSize(blob.size));
  }catch(e){
   if(e.name==='AbortError')A.toast('已停止，未保存未完成的压缩包');else throw e;

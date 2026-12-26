@@ -81,7 +81,7 @@ A.appearance={paint,read};
 const syncSize=()=>window.dispatchEvent(new Event('resize'));
 
 A.openAppearance=(imported=null)=>{
- const usage=window.athUsage,showCount=usage.site&&!A.desktop,priorCount=showCount&&usage.allowed(),priorSaver=usage.saver();
+ const usage=window.athUsage,showCount=usage.local||usage.site&&!A.desktop,priorCount=usage.local?usage.enabled():showCount&&usage.allowed(),priorSaver=usage.saver();
  let draft=imported?.appearance?normalize(imported.appearance):structuredClone(current);
  const layout=Object.entries(layouts).map(([k,[name,subtitle,p]])=>{
   const {accent,card,bg}=palettes[p];
@@ -142,15 +142,15 @@ A.openAppearance=(imported=null)=>{
    <h3>隐私与流量</h3>
    ${showCount?`<label class="usage-choice">
     <input type="checkbox" id="usage-count" ${priorCount?'checked':''} ${usage.signal()?'disabled':''}>
-    <span>参与官网人数统计</span>
-    <small>${usage.signal()?'浏览器已请求不跟踪，统计已关闭。':'下次打开网页版或从官网下载 Windows 版时生效。关闭后会清除去重标识，已计入的人数不会回退。'}</small>
+    <span>${usage.local?'把本机计入近 30 分钟活跃人数':'参与官网人数统计'}</span>
+    <small>${usage.signal()?'浏览器已请求不跟踪，统计已关闭。':usage.local?'默认关闭。开启后，编辑或导出时只发送短期随机标识。停用 30 分钟后标识失效，不关联账号。':'打开网页版或下载 Windows 版时按浏览器去重。实际编辑会计入近 30 分钟活跃人数。关闭后清除标识，历史总数保留。'}</small>
    </label>`:''}
    <label class="usage-choice">
     <input type="checkbox" id="usage-saver" ${priorSaver?'checked':''}>
     <span>节省流量</span>
     <small>打开创意工坊时只看本地内容和缓存。点击刷新再获取社区作品。</small>
    </label>
-   <p class="usage-explainer">AThumbNail 不上报编辑操作。在线素材与手动检查更新仍需联网。</p>
+   <p class="usage-explainer">活跃统计不含工程、文件名或具体操作。节省流量会暂停活跃统计。</p>
   </section>
  </div></div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
    <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
@@ -282,8 +282,8 @@ A.openAppearance=(imported=null)=>{
  $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();icons.reset();sync()};
  apply.onclick=async()=>{
   if(apply.disabled)return;
-  if(showCount&&$('usage-count').checked!==priorCount&&!usage.setAllowed($('usage-count').checked)){
-   message('无法保存统计偏好，请检查浏览器的 Cookie 设置。',true);return;
+  if(showCount&&$('usage-count').checked!==priorCount&&!(usage.local?usage.setDesktop:usage.setAllowed)($('usage-count').checked)){
+   message(usage.local?'无法保存到本机':'无法保存统计偏好，请检查浏览器的 Cookie 设置。',true);return;
   }
   if($('usage-saver').checked!==priorSaver&&!usage.setSaver($('usage-saver').checked)){
    message('无法保存到本机',true);return;

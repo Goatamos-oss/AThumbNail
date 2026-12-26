@@ -1,6 +1,8 @@
 #!/usr/bin/python3 -IB
 """AThumbNail for GTK. Only installed resources may run in the embedded view."""
 import os
+import threading
+import time
 from pathlib import Path, PurePosixPath
 import re
 import sqlite3
@@ -56,11 +58,29 @@ def read_body(req):
     return bytes(data)
 
 
+def send_activity(identity, forget):
+    # Fixed HTTPS destination and a short-lived random session. No redirects.
+    import http.client
+    headers = {'X-Ath-Session': identity}
+    if forget:
+        headers['X-Ath-Forget'] = '1'
+    connection = http.client.HTTPSConnection('amosgame.com', timeout=4.5)
+    try:
+        connection.request('POST', '/athumbnail/api/desktop-active', b'', headers)
+        connection.getresponse().close()
+    except (OSError, http.client.HTTPException):
+        pass  # Offline editing is always available.
+    finally:
+        connection.close()
+
+
 class Studio(Gtk.Application):
     def __init__(self):
         super().__init__(application_id='com.amosgame.AThumbNail', flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.window = self.view = None
         self.ready = self.picking = False
+        self.activity_task = None
+        self.next_activity = 0
         self.waiting = []
         self.english = not GLib.get_language_names()[0].startswith('zh')
         self.home = Path(GLib.get_user_data_dir()) / 'athumbnail'
@@ -149,6 +169,21 @@ class Studio(Gtk.Application):
         if value == 'ready':
             self.ready = True
             self.dispatch()
+        elif self.ready and re.fullmatch(r'activity:(use|clear):[a-f0-9]{32}', value):
+            _, action, identity = value.split(':')
+            forget = action == 'clear'
+            if not forget and time.monotonic() < self.next_activity:
+                return
+            self.next_activity = 0 if forget else time.monotonic() + 60
+            previous = self.activity_task
+
+            def update():
+                if previous:
+                    previous.join()
+                send_activity(identity, forget)
+
+            self.activity_task = threading.Thread(target=update, daemon=True)
+            self.activity_task.start()
         elif value in ('en', 'zh-CN'):
             self.english = value == 'en'
         elif re.fullmatch(r'icon:[a-z]{2,12}', value):

@@ -159,6 +159,7 @@ A.saveDocument=async(as=false)=>{
   if(A.projects.session!==session)return;
   const seq=version,data=C.serialise(A.s,true);
   const result=await A.projectFiles.write(plan,data);
+  if(result?.download||result?.link)window.athUsage?.edited();
   if(result?.download)return result.download();
   if(!result?.link)return;
   clearTimeout(pendingSave);
@@ -206,7 +207,7 @@ function record(prev){
  undo.push(prev);redo.length=0;
  if(undo.length>60)undo.shift();
  C.releaseUnused([A.s,...undo.map(r=>r.state),...A.bufferStates()]);
- A.autosave();return true;
+ A.autosave();window.athUsage?.edited();return true;
 }
 function commit(prev,keep=true){
  record(prev);editView();A.refresh(keep);
@@ -330,7 +331,7 @@ async function history(back){
   A.cancelComparison();original=false;
   A.refresh(true);
   if(selected===A.selection)keep();
-  A.autosave();
+  A.autosave();window.athUsage?.edited();
  }catch(e){
   if(swap){await C.selectPack(prev.pack.version,prev.pack.custom);await C.prepareActors(prev.state)}
   throw e;

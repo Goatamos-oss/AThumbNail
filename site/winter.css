@@ -72,6 +72,15 @@
 #copy-qq strong,#user-total{font-size:16px;font-weight:560;color:white;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 #copy-qq svg{width:15px;height:15px}
 .qq-contact,#user-count{position:relative}
+#active-meter:not([hidden]){display:inline-flex;gap:7px;align-items:center;margin-inline-start:8px;font-variant-numeric:tabular-nums}
+#active-meter:before{content:"";width:7px;height:7px;border-radius:50%;background:#85efc2;box-shadow:0 0 0 3px #85efc21b}
+#user-active{color:#95f8d3;font-size:1.12em}
+#active-explain:not([hidden]){display:block;margin:9px 0 4px}
+@media(max-width:980px){
+ #user-count:has(#active-meter:not([hidden])) summary{display:grid;grid-template-columns:auto auto auto auto;row-gap:2px;width:max-content;padding-block:6px}
+ #user-count:has(#active-meter:not([hidden])) summary:after{grid-column:4;grid-row:1}
+ #active-meter:not([hidden]){grid-column:1/-1;grid-row:2;font-size:12px;margin-inline-start:3px}
+}
 #qq-status:not(:empty){position:absolute;top:100%;left:50%;transform:translateX(-50%);color:white;background:var(--ink);box-shadow:0 4px 16px #031e242b;z-index:2;font-size:13px;width:max-content;max-width:91vw;border-radius:7px;padding:6px 12px}
 #user-count summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:4px}
 #user-count[open] summary:after{transform:translateY(1px) rotate(225deg)}

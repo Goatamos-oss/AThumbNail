@@ -170,18 +170,22 @@
   loadingUsers=true;
   try{
    const res=await fetch('api/users',{cache:'no-store',credentials:'same-origin',redirect:'error'});
-   if(res.status!==200)return;
-   const {users}=await res.json();
+   if(res.status!==200)throw Error('Unavailable');
+   const {users,active,minutes}=await res.json();
    if(!usage.allowed())return;
    if(!Number.isSafeInteger(users)||users<0||!Number.isSafeInteger(previousUsers+users))return;
    if(lastCount!==users){
     $('user-current').textContent=users.toLocaleString('en-US');
     $('user-total').textContent=(previousUsers+users).toLocaleString('en-US');
    }
+   const fresh=Number.isSafeInteger(active)&&active>=0&&minutes===30;
+   if(fresh)$('user-active').textContent=active.toLocaleString('en-US');
+   $('active-meter').hidden=$('active-explain').hidden=!fresh;
    lastCount=users;counter.hidden=false;
-  }catch{/* Keep a static mirror independent of server features. */}
+  }catch{$('active-meter').hidden=$('active-explain').hidden=true}
   finally{loadingUsers=false}
  }
+ setInterval(updateUsers,60000);
  document.addEventListener('visibilitychange',updateUsers);
  window.addEventListener('pageshow',updateUsers);
  window.addEventListener('focus',updateUsers);

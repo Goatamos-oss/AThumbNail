@@ -337,6 +337,7 @@ A.spaceHistory=(d,capture,restore)=>{
   const key=JSON.stringify({...project,view:scene});
   const selection={focusActor,selectedIDs,selectedTeam};
   if(!cameraEdit&&key===history[current]?.key){history[current].selection=selection;return}
+  if(current>=0)window.athUsage?.edited();
   history.splice(current+1);history.push({key,selection,cameraEdit});
   if(history.length>50)history.shift();
   current=history.length-1;render();

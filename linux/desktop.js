@@ -59,6 +59,7 @@ async function enqueue(id){
  }finally{running=false}
 }
 A.desktop={
+ activity:(kind,id)=>send('activity:'+kind+':'+id),
  linux:true,managed:()=>false,enqueue,
  ready:()=>{A.appIcon?.restore();send('ready')},
  setLanguage:value=>send(value==='en'?'en':'zh-CN'),

@@ -2,7 +2,7 @@
 """One-time, owner-run migration for the original AThumbNail community.
 
 Only the modules below, the community frame policy, and the optional
-browser-count part of the existing site routes can change. The
+counter (reader and existing site routes) can change. The
 deployment key cannot invoke this program. Accounts, authentication code,
 the public website, the systemd units and SSH configuration stay in place.
 """
@@ -71,7 +71,61 @@ def trusted(path, folder=False):
 # Pinned fragments keep this one-off migration independent of the checkout on
 # the server. Only the anonymous counter routes are touched, never portal rules.
 COUNT_17 = 'df39af6dbf1f4e6b0f7caf98f99398045a52a7fc76305182b1b82cc5942c4068'
-COUNT_18 = '157c803f148d113e1191a33c01a0aa9f64556e99b2e4ed7646658b57ea0fec97'
+COUNT_18 = '78dd51692120d9e58dcaf5fa4b9c711b1c1f3877a89fff8ea8f0075a67343b86'
+COUNTER = Path('/usr/local/lib/athumbnail-users/reader.py')
+COUNTER_SOCKET = '/run/athumbnail-users.sock'
+COUNTER_SOURCE = '50b45a8fc4ab5d1ec29d7e34025579112db3a4e0'
+READER_17 = '50ae910adf56db9d1efcb14879a628a66b183e4a3eedffa168ab88e8c26bba11'
+READER_18 = '5594d4e03d89759cb4b5dd385104de4c99f4110234e195861a66ec692bbf2497'
+ACTIVITY = b'''    location = /athumbnail/api/activity {
+      if ($request_method != POST) { return 405; }
+      if ($http_origin != "$scheme://$http_host") { return 403; }
+      if ($http_sec_fetch_site != same-origin) { return 403; }
+      client_max_body_size 1k;
+      if ($http_x_athumbnail_probe = 1) { return 204; }
+      if ($http_dnt = 1) { return 204; }
+      if ($http_sec_gpc = 1) { return 204; }
+      if ($cookie_ath_count = off) { return 204; }
+      if ($cookie_ath_browser !~ "^[a-f0-9]{32}$") { return 204; }
+
+      set $args "";
+      access_log off;
+      proxy_connect_timeout 1s;
+      proxy_read_timeout 3s;
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_set_header Host localhost;
+      proxy_method GET;
+      proxy_set_header X-Ath-Session $cookie_ath_browser;
+      proxy_pass http://unix:/run/athumbnail-users.sock:/activity;
+    }
+    location = /athumbnail/api/desktop-active {
+      if ($request_method != POST) { return 405; }
+      if ($http_origin != "") { return 403; }
+      if ($http_cookie != "") { return 403; }
+      client_max_body_size 1k;
+      if ($http_x_athumbnail_probe = 1) { return 204; }
+      if ($http_x_ath_session !~ "^[a-f0-9]{32}$") { return 204; }
+
+      set $args "";
+      access_log off;
+      proxy_connect_timeout 1s;
+      proxy_read_timeout 3s;
+      proxy_pass_request_headers off;
+      proxy_pass_request_body off;
+      proxy_set_header Content-Length "";
+      proxy_set_header Host localhost;
+      proxy_method GET;
+      proxy_set_header X-Ath-Session $http_x_ath_session;
+      proxy_set_header X-Ath-Forget $http_x_ath_forget;
+      proxy_pass http://unix:/run/athumbnail-users.sock:/desktop-active;
+    }
+'''
+FORGET = b'''      set $ath_forget "";
+      if ($ath_optout) { set $ath_forget $cookie_ath_browser; }
+      proxy_set_header X-Ath-Forget $ath_forget;
+'''
 NAVIGATE = (b'      if ($http_sec_fetch_mode != navigate) { set $ath_browser ""; }\n'
             b'      if ($http_sec_fetch_dest = iframe) { set $ath_browser ""; }\n')
 PRIVACY = b'''      # Respect browser privacy signals even on direct links.
@@ -109,6 +163,9 @@ def count_policy(body):
     editor = b'      mirror_request_body off;\n'
     block = block.replace(editor, editor + NAVIGATE + ELIGIBLE, 1)
     block = block[:-1] + ELIGIBLE + block[-1:]
+    record_location = b'    location = /athumbnail/_record {'
+    marker = b'      add_header X-AThumbNail-Count optional;'
+    block = block.replace(record_location, ACTIVITY + record_location).replace(marker, FORGET + marker)
     need(checksum(block) == COUNT_18, 'Check migrated count policy')
     return before + begin + block + end + after
 
@@ -221,10 +278,49 @@ def restart():
     subprocess.run(['systemctl', 'restart', SERVICE], check=True)
 
 
-def switch(files, current, changes, cfg, old, new, mode, configured):
+def new_reader(remote):
+    if remote:
+        url = ('https://raw.githubusercontent.com/Goatamos-oss/AThumbNail/' + COUNTER_SOURCE +
+               '/tools/site-users.py')
+        value = subprocess.check_output(['curl', '-qfsS', '--max-filesize', '16384', '--connect-timeout',
+                                         '8', '--retry', '2', '--max-time', '23', url])
+    else:
+        path = Path(__file__).resolve().with_name('site-users.py')
+        trusted(path)
+        value = path.read_bytes()
+    need(checksum(value) == READER_18, 'Check counter source')
+    return value
+
+
+def restart_counter():
+    subprocess.run(['systemctl', 'restart', 'athumbnail-users.service'], check=True)
+
+
+def check_counter(before=False):
+    raw = subprocess.check_output(['curl', '-qfsS', '--max-time', '8', '--noproxy', '*', '--unix-socket',
+                                   COUNTER_SOCKET, 'http://localhost/users'])
+    data = json.loads(raw)
+    need(type(data.get('users')) is int and data['users'] >= 0, 'Check installed counter')
+    if not before:
+        need(data.get('minutes') == 30 and
+             all(type(data.get(k)) is int and data[k] >= 0 for k in ('web', 'desktop', 'active')) and
+             data['active'] == data['web'] + data['desktop'], 'Check active counter')
+
+
+def switch(files, current, changes, cfg, old, new, mode, configured, reader=None):
     installed = []
     changed_cfg = False
+    changed_counter = False
     try:
+        if reader:
+            prior, source, permissions = reader
+            need(checksum(prior) in (READER_17, READER_18) and checksum(source) == READER_18 and
+                 COUNTER.read_bytes() == prior, 'Unexpected changes in installed counter')
+            if checksum(prior) != checksum(source):
+                atomic(COUNTER, source, permissions)
+                changed_counter = True
+                restart_counter()
+            check_counter()
         for name, value in changes.items():
             atomic(files / name, value, 0o644)
             installed.append(name)
@@ -249,12 +345,17 @@ def switch(files, current, changes, cfg, old, new, mode, configured):
                 atomic(cfg, old, mode)
                 reload_nginx()
         finally:
-            if installed:
-                restart()
+            try:
+                if changed_counter:
+                    atomic(COUNTER, prior, permissions)
+                    restart_counter()
+            finally:
+                if installed:
+                    restart()
         raise
 
 
-def upgrade(source, install):
+def upgrade(source, install, counter_source):
     import fcntl
     files = RUNTIME / 'community'
     root = (BASE / 'current').resolve(strict=True)
@@ -274,20 +375,26 @@ def upgrade(source, install):
                 trusted(entry)
                 current[name] = entry.read_bytes()
         changes = validate(source, current)
+        trusted(COUNTER.parent, True)
+        reader_mode = trusted(COUNTER)
+        prior = COUNTER.read_bytes()
+        need(checksum(prior) in (READER_17, READER_18), 'Check installed counter version')
+        check_counter(before=True)
         old = cfg.read_bytes()
         new = policy(old)
         configured = endpoint('session').get('configured')
         need(configured is True, 'Check existing GitHub sign-in')
-        print('Checked AThumbNail update. Modules:', len(changes), 'policy:', old != new, flush=True)
+        print('Checked AThumbNail update. Modules:', len(changes), 'policy:', old != new,
+              'activity:', checksum(prior) != READER_18, flush=True)
         if not install:
             return
         # Back up only the source code and policy. Never read the database
         # or OAuth keys from the owner account.
-        backup = RUNTIME / ('before-' + SOURCE[:12])
-        if changes or old != new:
+        backup = RUNTIME / ('before-' + COUNTER_SOURCE[:12])
+        if changes or old != new or checksum(prior) != READER_18:
             backup.mkdir(mode=0o700, exist_ok=True)
             trusted(backup, True)
-            for name, data in {**current, 'routes.inc': old}.items():
+            for name, data in {**current, 'routes.inc': old, 'reader.py': prior}.items():
                 dest = backup / name
                 if os.path.lexists(dest):
                     trusted(dest)
@@ -296,7 +403,7 @@ def upgrade(source, install):
                     atomic(dest, data, 0o600)
         need(root == (BASE / 'current').resolve(strict=True) and old == cfg.read_bytes(),
              'Portal changed during preflight')
-        switch(files, current, changes, cfg, old, new, mode, configured)
+        switch(files, current, changes, cfg, old, new, mode, configured, (prior, counter_source, reader_mode))
         print('AThumbNail community OK. GitHub active. Discussion active. Grouped projects active.')
 
 
@@ -310,4 +417,4 @@ if __name__ == '__main__':
          'Run as owner with /usr/bin/python3 -IB')
     os.umask(0o077)
     upgrade(fetch() if options.fetch else local_source(Path(__file__).resolve().parents[1] / 'community'),
-            options.install)
+            options.install, new_reader(options.fetch))
