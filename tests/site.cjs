@@ -572,7 +572,14 @@ async function main(){
    await page.goto(new URL('/',url).href);
    for(const route of ['/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
    for(const route of ['/game/','/elasticity/'])assert.equal(await page.locator('a[href="'+route+'"]').count(),0,route);
-   assert.match(await page.locator('.caption').first().innerText(),/02/);
+   // The portal deploys independently. Both layouts must present two project
+   // cards on screen. Older builds also display a numeric count.
+   const cards=page.locator('.cards > a[href],.projects > article a:is(.ath-project,.partner)');
+   assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))).sort(),['/athumbnail/','/cutecube/']);
+   for(const a of await cards.all())assert.ok(await a.isVisible());
+   if(await page.locator('.projects').count())assert.equal(await page.locator('.projects > article').count(),2);
+   const count=page.locator('.caption');
+   if(await count.count())assert.match(await count.first().innerText(),/02/);
    await page.locator('a[href="/athumbnail/"]').first().click();
    await page.locator('#scene').waitFor();assert.equal(page.url(),url.href);
    console.log('Amos Projects shows the editor and partner only');
