@@ -186,10 +186,13 @@ const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+bt
 const preview=window.athPreviewBuild===1;
 const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+
  (preview?'　·　Windows x64　·　功能预览版':'　·　Windows x64　·　免费测试版')+'</p></div></div>';
-let active=null,available=null,installed=null;
-function start(){
- active?.abort();const ctrl=new AbortController();active=ctrl;
- $('modal').addEventListener('close',()=>ctrl.abort(),{once:true});
+let available=null,installed=null;
+function start(...args){
+ // The dialog element is reused. Its native close event can arrive during
+ // the next update check. Dispose each panel's controller synchronously.
+ A.modal(...args);
+ const ctrl=new AbortController();
+ A.disposePanel=()=>ctrl.abort();
  return ctrl;
 }
 function installedDialog(){
@@ -204,8 +207,8 @@ function restart(){
 async function update(){
  if(preview)return A.modal('功能预览版',head()+note('请在获取快照的页面查看新版。正式版和快照版各自保存草稿，更新时互不覆盖。'),btn('close','关闭'),491);
  if(installed)return installedDialog();
- const ctrl=start();available=null;
- A.modal('检查更新',head()+note('正在获取 AThumbNail 的版本信息…'),btn('close','取消'),491);
+ available=null;
+ const ctrl=start('检查更新',head()+note('正在获取 AThumbNail 的版本信息…'),btn('close','取消'),491);
  try{
   const info=await lookup(ctrl.signal);if(ctrl.signal.aborted)return;
   if(!info.newer){
@@ -223,8 +226,8 @@ async function update(){
 }
 async function download(saveAs=false){
  if(!available||installed)return;
- const info=available,ctrl=start(),managed=!saveAs&&A.desktop?.managed();
- A.modal('下载 v'+info.version,head()+'<progress id="update-progress" max="100" value="0"></progress><p class="caption" id="update-status">正在连接下载服务…</p>',btn('close','取消下载'),491);
+ const info=available,managed=!saveAs&&A.desktop?.managed();
+ const ctrl=start('下载 v'+info.version,head()+'<progress id="update-progress" max="100" value="0"></progress><p class="caption" id="update-status">正在连接下载服务…</p>',btn('close','取消下载'),491);
  const timeout=setTimeout(()=>ctrl.abort('timeout'),240000);
  try{
   const progress=n=>{

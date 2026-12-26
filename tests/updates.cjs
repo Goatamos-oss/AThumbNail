@@ -133,7 +133,12 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
  await p.waitForSelector('#modal-actions [data-action=download-update]');
  assert.match(await p.textContent('#modal-actions'),/下载新版/);
  await clickAction('close');
- await p.evaluate(()=>{fakeBytes('desktop:state:ready');A.run('update')});
+ // Native dialog.close() queues its event. It can fire after the user has
+ // opened the next check in the same element. Simulate this ordering.
+ await p.evaluate(()=>{
+  fakeBytes('desktop:state:ready');A.run('update');
+  document.getElementById('modal').dispatchEvent(new Event('close'));
+ });
  await p.waitForSelector('#modal-actions [data-action=download-update]');
  assert.match(await p.textContent('#modal-actions'),/下载并更新/);
  await clickAction('download-update');
