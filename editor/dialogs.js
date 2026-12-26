@@ -95,15 +95,34 @@ function updateItems(){
 A.updateItemFilter=()=>{itemMax=64;updateItems()};
 function packDialog(){
  const vers=Object.fromEntries(C.vanilla.versions.map(k=>[k,'Vanilla · Java '+k]));
- const current=C.pack.version,extra=C.pack.custom;
+ const current=C.pack.version,extra=C.pack.custom,english=C.i18n?.english;
+ const title=english?'Texture style':'画面材质';
+ const styles={'':english?'Base pack':'沿用基础包'};
+ for(const [id,ver] of Object.entries(C.packEd.sets))styles[id]=(id==='modern21'?(english?'Modern':'现代'):(english?'Classic':'经典'))+' · '+ver;
  A.modal('材质包',
   section('Vanilla 原版材质')+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
-  `<div id="pack-info"></div>`+section('我的资源包')+
+  `<div id="pack-info"></div>`+section(title)+
+  '<select id="pack-edition" aria-label="'+title+'">'+option(styles,extra?.preset||'')+'</select>'+
+  '<div id="edition-preview"></div>'+section('我的资源包')+
   (extra?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
   btn('import-pack','导入资源包 ZIP 或客户端 JAR','folder','','wide')+
   `<div style="margin-top:12px">${note('支持的原版客户端 JAR 会切换到对应版本并缓存工作台配方。自定义资源包只替换已有贴图，缺少的沿用基础包。')}</div>`,
-  btn('close','取消')+btn('apply-pack',extra?'只用基础包':'应用材质包','check','','primary'),464);
- const info=$('pack-info');
+  btn('close','取消')+btn('apply-pack','应用材质包','check','','primary'),480);
+ const info=$('pack-info'),edition=$('pack-edition'),preview=$('edition-preview');
+ function sample(){
+  const p=C.packEd.preset(edition.value);
+  preview.textContent='';
+  if(!p){
+   preview.innerHTML=note(english?'Import legacy ZIP packs or a local Java JAR to use your own textures.':
+    '可导入 1.8.9、1.12.2 或 1.21.x 的资源包和本机客户端 JAR。');return;
+  }
+  const tiles=['stone','cobblestone','oak_planks','bricks','grass_block_side','diamond_ore','red_wool','netherrack'];
+  const n=Object.keys(p.assets).length;
+  preview.innerHTML='<div class="swatches">'+tiles.map(k=>'<img style="width:100%;image-rendering:pixelated;border-radius:3px" alt="'+k+'" src="'+p.assets['block/'+k]+'">').join('')+'</div>'+
+   note(english?n+' original tiles. Other assets use the base pack. New scenes start with matching light.':
+    n+' 张原创贴图，未覆盖的沿用基础包。新布景默认使用相应光照。');
+ }
+ edition.onchange=sample;sample();
  const select=$('version');
  const refresh=async()=>{
   const version=select.value;
@@ -406,7 +425,7 @@ document.addEventListener('paste',e=>{
 A.dialogActions={
  close:A.close,project,export:chooseExport,'save-image':saveImage,
  'export-label':exportLabel,pack:packDialog,
- 'apply-pack':()=>switchPack($('version').value),
+ 'apply-pack':()=>switchPack($('version').value,C.packEd.preset($('pack-edition').value)),
  'retry-players':async()=>{
   A.busy('正在重新读取玩家皮肤…');
   try{

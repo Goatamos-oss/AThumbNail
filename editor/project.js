@@ -104,7 +104,8 @@ C.serialise=(state,full=false,pack=C.pack)=>{
  }
  const custom=pack.custom;
  return {format:'athumbnail',version:1,skinProfiles:1,project:state,files,pack:pack.version,
-  custom:full&&custom?{name:custom.name,assets:custom.assets}:null,
+  custom:custom?.preset&&Object.hasOwn(C.packEd.sets,custom.preset)?{name:custom.name,assets:{},preset:custom.preset}:
+   full&&custom?{name:custom.name,assets:custom.assets,...custom.edition?{edition:custom.edition}:{}}:null,
   customName:custom?.name||''};
 };
 // Two complete 24-effect templates can share a local canvas. Workshop
@@ -272,6 +273,7 @@ function validate(s){
   if(C.byLabel[l.id]?.type==='game-ui')C.gameUI.check(l,check,range,color);
   else check(l.gui==null,'界面配置与图层不匹配');
   if(l.lane!=null)check(typeof l.lane==='string'&&C.splitSideValid(s.duel,l.lane));
+  if(l.mobRider!=null)check(s.labels.includes(l)&&C.rideable(l)&&safeID(l.mobRider),'骑手遮挡参数无效');
   id(l.uid);check(rect(l)&&range(l.width,1,3600)&&range(l.opacity,0,100)&&range(l.angle,-360,360));
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){

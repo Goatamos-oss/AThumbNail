@@ -161,6 +161,10 @@ A.materialize=(s,packet,three=false)=>{
  }
  for(const a of labels){
   if(a.bind)a.bind=three?'':mapping.get(a.bind)||'';
+  if(a.mobRider){
+   if(!three&&mapping.has(a.mobRider))a.mobRider=mapping.get(a.mobRider);
+   else delete a.mobRider;
+  }
   for(const key of ['particleFrom','particleTo','gazeTarget']){
    const owner=a[key];if(!owner)continue;
    if(mapping.has(owner))a[key]=mapping.get(owner);

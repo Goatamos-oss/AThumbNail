@@ -602,10 +602,49 @@ function stackOrder(jobs,overlays=[]){
  };
  return [...jobs,...overlays].sort((a,b)=>rank(a)-rank(b));
 }
+// The mount is already painted under the rider. Project its actual alpha
+// into rider space and open only the far limb pixels. Never edit cached
+// artwork or use an absolute path on the cover: hide/move the horse and
+// the rider immediately becomes whole again.
+function seatRider(sprite,a,mounts,x,y,scale,duel){
+ const {parts,w,h}=sprite;
+ if(!parts||!mounts?.length)return sprite;
+ const img=C.canvas(w,h),ctx=img.getContext('2d',{willReadFrequently:true});
+ ctx.save();
+ ctx.translate((a.x-x)*scale,(a.y-y)*scale);
+ ctx.scale(scale,scale);ctx.rotate(-(a.rotation||0)*Math.PI/180);ctx.translate(-a.x,-a.y);
+ for(const {d,image} of mounts){
+  const height=d.width*image.height/image.width;
+  ctx.save();
+  if(duel?.enabled&&d.lane)C.clipLane(ctx,duel,d.lane);
+  C.paintMasked(ctx,d.mask,g=>{
+   g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
+   if(d.flip)g.scale(-1,1);
+   if(d.slant)g.transform(1,d.slant,0,1,0,0);
+   g.globalAlpha=d.opacity/100;
+   g.drawImage(image,-d.width/2,-height/2,d.width,height);g.restore();
+  });
+  ctx.restore();
+ }
+ ctx.restore();
+ const frame=ctx.getImageData(0,0,w,h),buf=frame.data,src=sprite.alpha;
+ let clipped=false;
+ for(let i=0,j=0;i<parts.length;i++,j+=4){
+  const cover=parts[i]&4?buf[j+3]:0;
+  if(cover&&src[j+3])clipped=true;
+  buf[j]=src[j];buf[j+1]=src[j+1];buf[j+2]=src[j+2];
+  buf[j+3]=src[j+3]*(1-cover/255);
+ }
+ if(!clipped)return sprite;
+ ctx.putImageData(frame,0,0);
+ return {...sprite,img,alpha:buf};
+}
 C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  state=C.renderLayerState(state);
  const k=width/1280,l=C.lookLight(state),light=C.lightFor(l);
  const titleParts=!solo&&state.labels.some(C.interleavedTitle);
+ const riders=!solo&&state.labels.some(d=>d.mobRider)?
+  new Set(state.labels.filter(d=>d.visible&&d.mobRider&&d.behind&&d.opacity).map(d=>d.mobRider)):null;
  const projection=C.printBackdrop(state);
  const castActors=C.sceneActors(state,solo,projection).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
  const spots=C.spots(state,castActors);
@@ -626,6 +665,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
   if(spots.length)lamp=C.spotLamp(lamp,a,spots);
   if(orbs.length)lamp=C.orbLamp(lamp,a,orbs,state.background.keptFeet?.[a.id]);
   if(titleParts&&!a.stageLabel)lamp={...lamp,titleParts:true};
+  if(riders?.has(a.id)&&!a.sceneLens&&!a.stageLabel)lamp={...lamp,mountParts:true};
   const cast=!solo&&a.shadow&&l.shadow&&(a.sceneLens?l.shadowMode!=='none':l.shadowMode==='cast'&&a.y<750);
   return {a,height,side,light:cast?lamp:{...lamp,skipProjection:true},interactive};
  });
@@ -720,11 +760,17 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   ground(ctx,subject,sprite,{...l,shadowDepth:Math.min(100,(l.shadowDepth??28)*pitch/.28)},k,support?null:plate);
   ctx.restore();
  }
+ let mounts;
  function paintLabel(d){
   const clip=state.duel?.enabled&&d.lane;
   if(clip){g.save();C.clipLane(g,state.duel,d.lane)}
   try{
    const info=C.paintLabel(g,d,k,l,interactive,coverage,mobFloor);
+   if(info?.mountImage){
+    mounts??=new Map();
+    if(!mounts.has(d.mobRider))mounts.set(d.mobRider,[]);
+    mounts.get(d.mobRider).push({d,image:info.mountImage});
+   }
    if(info)boxes.push(clip?{...info,duel:state.duel,lane:d.lane}:info);
   }finally{if(clip)g.restore()}
  }
@@ -873,6 +919,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
    if(sprite.hidden)continue;
    depth?.record(sprite,a,x,y,scale);
   }
+  if(job.light.mountParts)sprite=seatRider(sprite,a,mounts?.get(a.id),x,y,scale,state.duel);
   coverage?.record(a,sprite,x,y,scale,edge,side,state.duel);
   if(a.relight?.length&&!b.inMotion)sprite=C.relight.paint(sprite,a.relight);
   const outline=Math.ceil(a.outline*scale);

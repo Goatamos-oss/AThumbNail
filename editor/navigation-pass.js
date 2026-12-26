@@ -121,7 +121,8 @@ in vec3 gridUVW;
 flat in vec4 gridTile;
 uniform highp sampler3D irradiance;
 in float opacity;
-uniform highp sampler2D actors;
+uniform highp sampler2D actors,voxelTable;
+uniform vec3 voxelLeft,voxelRight;
 uniform vec3 air,dir,tint,fill,blockTint;
 uniform int spotsCount;
 uniform vec2 stagePixel;
@@ -192,7 +193,14 @@ void main(){
   rgb+=fill*extra.y*(.25*above+.57*grazing*grazing*(.32+.68*above));
  }
  if(facing<0.)rgb=src.rgb*power.x*sky*.55;
- if(vanilla&&kind==2.)rgb=src.rgb*blockTint*blockLevel*(n.y>.5?1.:n.y<-.5?.5:.8);
+ if(vanilla&&kind!=3.&&kind!=5.&&facing>=0.){
+  vec3 lightRGB=texture(voxelTable,(info.yx*15.+.5)/16.).rgb;
+  float diffuse=min(1.,.4+.6*(max(0.,dot(n,voxelLeft))+max(0.,dot(n,voxelRight))));
+  if(kind==2.)diffuse=n.y>.5?1.:n.y<-.5?.5:.8;
+  vec3 voxelGain=lightRGB*world.w*diffuse;
+  if(kickDir.w>0.&&prop<=kickRGB.w&&kind!=2.)voxelGain+=kickRGB.rgb*pow(clamp(dot(n,kickDir.xyz),0.,1.),kickDir.w);
+  rgb=src.rgb*voxelGain;
+ }
  if(spotsCount>0&&kind!=2.&&groundLight.y<0.){
   float strongest=0.;
   vec3 key=rgb;
@@ -512,7 +520,7 @@ void main(){
   }
   if(transparent)gl.depthMask(true);
  }
- function draw(cam,l,a){
+ function draw(cam,l,a,voxelUnit){
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);
   gl.activeTexture(gl.TEXTURE0+12);gl.bindTexture(gl.TEXTURE_2D,material);
   gl.depthFunc(gl.LEQUAL);
@@ -541,7 +549,9 @@ void main(){
   set('kickDir',...(kick?.dir||[0,0,0]),kick?.hard||0);
   set('kickRGB',...(kick?.rgb||[0,0,0]),Number(!!kick?.props));
   set('air',...colour(l.air||[206,226,254]));
-  set('blockTint',...(l.light||[1,1,1]));
+  const axes=voxelAxes(cam);
+  set('voxelLeft',...axes[0]);set('voxelRight',...axes[1]);
+  flag('voxelTable',voxelUnit);
   const vanilla=match&&l.style==='vanilla';
   set('fogRange',l.fogStart??7,l.skyFloor||0,l.groundHeat??.62);
   set('world',l.haze??.35,vanilla?l.daylight??(l.night?.39:1):0,Number(match&&l.style==='studio'),l.exposure||1);
@@ -567,9 +577,9 @@ void main(){
   gl.bindVertexArray(null);gl.disable(gl.BLEND);
   return cast;
  }
- function display({cam,lighting,appearance,models}){
+ function display({cam,lighting,appearance,models,voxelUnit}){
   if(models){refresh(models);gl.bindVertexArray(null)}
-  const cast=groups.length&&draw(cam,lighting,appearance);
+  const cast=groups.length&&draw(cam,lighting,appearance,voxelUnit);
   gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.activeTexture(gl.TEXTURE0+12);gl.bindTexture(gl.TEXTURE_2D,scene);
   gl.activeTexture(gl.TEXTURE0+13);gl.bindTexture(gl.TEXTURE_2D,depth);

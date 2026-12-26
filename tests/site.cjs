@@ -77,7 +77,12 @@ async function latestOnly(page){
  const links=await body.locator('a[href*="/AThumbNail/releases"]').evaluateAll(nodes=>nodes.map(a=>a.href));
  assert.ok(links.includes('https://github.com/Goatamos-oss/AThumbNail/releases/tag/v'+version));
  for(const link of links)assert.ok(link.endsWith('/latest')||link.endsWith('/tag/v'+version)||link.includes('/download/v'+version+'/'),link);
- const notes=await body.locator('#updates,.release,.download-row .meta').allTextContents();
+ // The changelog also names supported game versions. Check the product's
+ // version badges and Release links, rather than game versions in its prose.
+ assert.equal(await body.locator('#updates article').count(),1);
+ assert.deepEqual(await body.locator('#updates .news-meta>span').allTextContents(),['v'+version]);
+ assert.equal(await body.getAttribute('data-release'),version);
+ const notes=await body.locator('#updates .news-meta,#updates .news-foot,.release,.download-row .meta').allTextContents();
  assert.deepEqual([...new Set(notes.join(' ').match(/\d+\.\d+\.\d+/g))],[version]);
  assert.doesNotMatch((await body.locator('.download-row .meta').first().textContent()).trim(),/·$/);
 }

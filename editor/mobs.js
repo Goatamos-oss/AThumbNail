@@ -41,6 +41,7 @@ const looks={
  'mob-ghast':{fire:['张嘴','ghast/ghast_shooting']},
  'mob-evoker':{vindicator:['卫道士','illager/vindicator'],pillager:['掠夺者','illager/pillager']}
 };
+C.rideable=d=>/^mob-(?:(?:zombie-|skeleton-)?horse|donkey|mule|camel|pig|strider|(?:trader-)?llama)$/.test(d.id);
 C.mobLooks=id=>({classic:'原版',...Object.fromEntries(Object.entries(looks[id]||{}).map(([k,[name]])=>[k,name]))});
 C.harnessColors={blue:'蓝色',light_blue:'淡蓝色',cyan:'青色',purple:'紫色',magenta:'品红色',pink:'粉色',red:'红色',orange:'橙色',yellow:'黄色',green:'绿色',lime:'黄绿色',brown:'棕色',black:'黑色',gray:'灰色',light_gray:'淡灰色',white:'白色'};
 const details=['phantom/phantom_eyes',...Object.keys(C.harnessColors).map(d=>'equipment/happy_ghast_body/'+d+'_harness'),'enderman/enderman_eyes','spider/spider_eyes','villager/type/plains','sheep/sheep_wool','zombie/drowned_outer_layer','warden/warden_heart'];

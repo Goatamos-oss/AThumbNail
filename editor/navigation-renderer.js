@@ -146,7 +146,7 @@ function gpuWorker(buildTile,makePass){
   ceiling||=h;
   tex('cells',gl.R16UI,gl.RED_INTEGER,gl.UNSIGNED_SHORT,w,d,cells,h);
   tex('columns',gl.RGBA16UI,gl.RGBA_INTEGER,gl.UNSIGNED_SHORT,w,d,cols);
-  const packed=new Uint8Array(cells.length),sky=V.skyLight||V.estimatedSky,lamps=V.blockLight;
+  const packed=new Uint16Array(cells.length),sky=V.skyLight||V.estimatedSky,lamps=V.blockLight;
   if(sky){
    for(let i=0;i<cells.length;i+=2){
     const q=sky[i>>1]??255;packed[i]=q&15;packed[i+1]=q>>4;
@@ -158,14 +158,15 @@ function gpuWorker(buildTile,makePass){
     packed[y*w*d+k]=Math.max(5,Math.round(15-Math.min(9,(cap[k]-y)*1.5)));
   }
   if(lamps)for(let i=0;i<cells.length;i++)packed[i]|=lamps[i]<<4;
-  tex('lamps',gl.R8UI,gl.RED_INTEGER,gl.UNSIGNED_BYTE,w,d,packed,h);
+  const opaque=new Uint8Array(V.palette.length);
+  for(let id=1;id<opaque.length;id++)opaque[id]=+((!V.models?.[id]||V.models[id]===5)&&!V.transparent?.[id]);
+  for(let i=0;i<cells.length;i++)packed[i]|=opaque[cells[i]]<<8;
+  tex('lamps',gl.R16UI,gl.RED_INTEGER,gl.UNSIGNED_SHORT,w,d,packed,h);
   tex('shade',gl.R8,gl.RED,gl.UNSIGNED_BYTE,1,1,null,1);
   const ids=V.ids;
   gl.uniform3i(location('special'),ids.water||-1,ids.ice||-1,ids.glass||-1);
   gl.uniform3i(location('bounds'),w,h,d);flag('ceiling',ceiling);
   set('fadeWidth',V.edge?V.fadeWidth:0);
-  const opaque=new Uint8Array(V.palette.length);
-  for(let id=1;id<opaque.length;id++)opaque[id]=+((!V.models?.[id]||V.models[id]===5)&&!V.transparent?.[id]);
   world={w,h,d,ceiling,env,opaque,cells,plane:V.plane};
   check();
  }
@@ -197,6 +198,13 @@ function gpuWorker(buildTile,makePass){
   const {env}=world;
   const a=cam.yaw*Math.PI/180,b=cam.pitch*Math.PI/180;
   const sun=l.sun||[-.53,.66,-.4],vanilla=l.style==='vanilla',night=!!l.night;
+  const levels=voxelRamp(l);
+  if(world.levels!==levels){
+   tex('voxelTable',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,16,16,levels);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   world.levels=levels;
+  }
   const plane=cam.extend!==false&&world.plane;
   // Keep the static volume for camera-only movement. Never synchronously
   // rebuild it on every step of a sun drag.
@@ -281,6 +289,7 @@ function gpuWorker(buildTile,makePass){
   });
   gl.drawArrays(gl.TRIANGLES,0,3);
   if(m.appearance){
+   m.voxelUnit=slots.get('voxelTable');
    const bitmap=pass.display(m);
    if(m.models)check();
    return {id:m.id,w,h,bitmap};
@@ -388,7 +397,7 @@ C.navigationGPU=()=>{
   init={promise,resolve,cam,lighting};guard(30000);
   try{
    if(!worker){
-    const script='('+gpuWorker.toString()+')('+String(C.cloudTile)+','+String(C.navigationPass)+')';
+    const script=String(C.voxelRamp)+';'+String(C.voxelAxes)+';('+gpuWorker.toString()+')('+String(C.cloudTile)+','+String(C.navigationPass)+')';
     const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     worker.onmessage=receive;

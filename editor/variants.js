@@ -40,7 +40,7 @@ C.applyForeground=(current,incoming,mode)=>{
   used.add(v[key]);remap.set(old,v[key]);
  }
  for(const v of [...extra.labels,...extra.fx]){
-  for(const k of ['bind','pair'])if(v[k]&&remap.has(v[k]))v[k]=remap.get(v[k]);
+  for(const k of ['bind','pair','mobRider'])if(v[k]&&remap.has(v[k]))v[k]=remap.get(v[k]);
  }
  if(remap.has(extra.army.targetId))extra.army.targetId=remap.get(extra.army.targetId);
  if(!add||extra.army.show)scene.army=extra.army;

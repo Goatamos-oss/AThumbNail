@@ -26,7 +26,7 @@ C.extraMobGeometry=({a,root,id,clock,swing,gaze,joint,cube,part,box,passengers,s
   // The two wing sections pivot on separate joints, with the outer
   // membrane lagging behind the shoulder. Do not fill the alpha gaps.
   const diving=a.mobPose==='dash';
-  const tilt=diving?21+wave*9:0;
+  const tilt=diving?21:0; // Only the wings and tail beat around the diving torso.
   const body=joint([0,0,0],[tilt-5.7,0,0],'torso');
   cube(body,[0,.5,3.5],[5,3,9],0,8);
   const head=part(body,[0,-1,7],[11+gaze[0],gaze[1],0],'head');

@@ -6,6 +6,21 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.20':{
+  date:'2026-12-26',title:['三代光照与材质','Three lighting and texture eras'],
+  items:[
+   ['在「3D 布景 → 光影 → 原版」切换 1.8.9、1.12.2 和 1.21+。用同一个机位比较阴影和火把色温。','In 3D, open Lighting → Vanilla and compare 1.8.9, 1.12.2 and 1.21+ from the same camera.','sun','三档光照','Lighting presets'],
+   ['打开「材质包」，在「画面材质」选择年代。木板、石砖和玻璃等常用方块有新的像素图案。','Choose a texture style in Resource packs for new pixel patterns on planks, stone bricks, glass and other blocks.','grass','内置年代材质','Texture styles'],
+   ['导入自己电脑上的 Java 版 JAR 或 ZIP 资源包，自动识别旧版方块和物品路径。','Import a local Java edition JAR or ZIP resource pack with support for legacy block and item paths.','diamond','旧版材质兼容','Legacy pack support']
+  ],
+  details:[
+   ['光照和材质可以混搭。保存工程后再次打开，会记住所选的内置材质和场景光照。','Mix lighting and textures freely. Projects remember the chosen built-in textures and scene lighting.'],
+   ['改善了天光、局部光源和转角处的明暗过渡，让预览和导出更一致。','Smoother skylight, local light and corner shading keep previews and exports consistent.'],
+   ['蓄力时三叉戟指向角色的瞄准方向。幻翼振翅时，身体不再跟着翅尖上下跳。','A charged trident follows the character’s aim. Flapping wings no longer move the entire phantom up and down.'],
+   ['「踏雪骑战」中远侧腿会被马身挡住。选中坐骑，在「生物动作与外观」里设置骑手。','The mount now hides the rider’s far leg in Snow Rider. Choose a rider in the mount’s pose and appearance settings.'],
+   ['年代材质采用原创像素图案，覆盖部分常用方块，其余沿用当前资源。','The original era textures cover selected blocks and fall back to the current resources elsewhere.']
+  ]
+ },
  '0.6.19':{
   date:'2026-12-26',title:['原版方块与机关布景','Vanilla blocks and redstone scenes'],
   items:[

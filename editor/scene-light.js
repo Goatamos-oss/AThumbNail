@@ -17,7 +17,7 @@ C.defaultFinish=(style,l)=>{
 C.initFinish=(d,view)=>{
  d.style=view?.style||(view?'legacy':'vanilla');
  d.finish=C.defaultFinish(d.style,d.draft.light);
- d.profile=view?.profile||'';
+ d.profile=view?.profile||(!view&&['classic8','classic12'].includes(C.pack?.custom?.edition)?C.pack.custom.edition:'');
  if(view)for(const k of Object.keys(d.finish)){
   const n=view.finish?.[k];if(Number.isFinite(n))d.finish[k]=C.clamp(n,...settings[k]);
  }
@@ -49,7 +49,10 @@ C.applyLightStyle=(d,style,id='')=>{
 };
 C.terrainFinish=(d,l)=>{
  l.style=d.style;
- if(d.style==='vanilla')l.soft=false;
+ if(d.style==='vanilla'){
+  l.soft=false;
+  l.voxelEra=d.profile==='classic8'?8:d.profile==='classic12'?12:21;
+ }
  if(d.style==='studio'){
   const p=profile(d);
   const rgb=C.rgb(p?.tint||'#fff6e9');
@@ -84,7 +87,7 @@ const tuneRange={azimuth:[-180,180],altitude:[0,90],power:[45,175],shadows:[0,15
 const within=(n,[a,b])=>Number.isFinite(n)&&n>=a&&n<=b;
 const valid=p=>p&&typeof p.name==='string'&&p.name.length<=24&&typeof p.weather==='string'&&p.weather.length<32&&
  ['vanilla','studio','legacy'].includes(p.style)&&p.sky&&C.validSky(p.sky)&&
- typeof p.match==='boolean'&&['','match',...C.lightPresets.map(q=>q.id)].includes(p.profile)&&
+ typeof p.match==='boolean'&&['','match','classic8','classic12',...C.lightPresets.map(q=>q.id)].includes(p.profile)&&
  p.tune&&Object.entries(tuneRange).every(([k,r])=>within(p.tune[k],r))&&
  (p.tune.time==null||Number.isInteger(p.tune.time)&&within(p.tune.time,[0,1439]))&&
  (!p.kick||C.validKick(p.kick))&&p.finish&&Object.entries(p.finish).every(([k,n])=>Object.hasOwn(settings,k)&&within(n,settings[k]));
@@ -147,8 +150,10 @@ C.lightPanel=(d,maker)=>{
  const palettes=[['match','沿用 2D'],...C.lightPresets.map(p=>[p.id,p.name])];
  const kick=`<details id="kick-panel" class="scene-more" ${d.kickOpen?'open':''}><summary>侧逆光</summary>${A.kickFields(d)}</details>`;
  return spotPanel(d)+kick+A.lookButton(d.draft.look)+moodPanel(d)+bar('light-style',choices,full?'studio':'vanilla')+
+  (!full?bar('light-edition',[['classic8','1.8.9'],['classic12','1.12.2'],['modern21','1.21+']],
+   ['classic8','classic12'].includes(d.profile)?d.profile:'modern21'):'')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
-   note('原版方块明暗、存档亮度与脚底阴影。增强模式可调投影、补光和泛光。'))+
+   note(C.i18n?.english?'Light only. Select textures in Resource packs.':'仅调整光照，贴图在「材质包」中切换。'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
   maker('曝光 (%)','power',45,175,t.power)+maker(full?'投影强度 (%)':'脚底阴影 (%)','shadows',0,150,t.shadows)+(C.environmentRealm(d)==='overworld'?maker('雾浓度 (%)','fog',0,130,t.fog):maker('雾浓度 (%)','sky-realmFog',0,130,d.sky.realmFog))+
   (full&&d.style==='studio'?

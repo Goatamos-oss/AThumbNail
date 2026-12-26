@@ -246,7 +246,52 @@ function duelist(a,box,arm,ra,la,body,rl,ll){
   for(let i=0;i<4;i++)piece(hand,[(i-1.5)*w/4,-10.27,0],[w*.14,.08,.62],dark);
  }
 }
-function geometry(a){
+// A swimming or flying body travels with its stand. Measure its rest
+// pose once per species, never the changing tips of wings or tentacles.
+const suspendedRests=new Map();
+function suspendedRest(a){
+ if(!a.mob||a.mob==='mob-ender-dragon'||C.mobGroundDefault(a.mob))return null;
+ if(suspendedRests.has(a.mob))return suspendedRests.get(a.mob);
+ const neutral=C.mobActor({id:a.mob,mobPitch:0,mobYaw:0,mobPose:'idle',phase:0,
+  headNod:0,headTurn:0,bodyPitch:0,mobRoll:0,riders:0});
+ if(!neutral)return null;
+ const [min,max]=C.poseRig(neutral,true).box;
+ const y=Number.isFinite(min[1])?min[1]:0;
+ const extent=Math.max(max[0]-min[0],max[2]-min[2]);
+ const state={y,radius:clamp(Number.isFinite(extent)?extent*.33:5,2.6,13)};
+ suspendedRests.set(a.mob,state);
+ return state;
+}
+// Also used by the joint editor and the look-at solver. They must work
+// relative to the very same origin as the depth-tested mesh.
+C.mobPoseOrigin=(a,bottom,root,view=v=>v)=>{
+ if(a.mob==='mob-ender-dragon')return root([0,C.dragonBase,0]);
+ const rest=suspendedRest(a);
+ return rest?root([0,rest.y,0]):view([0,bottom,0]);
+};
+// A flat layer is laid out by its raster width. Giving each stroke its own
+// tight crop would move and scale the torso even with a fixed world origin.
+// Sample the swept envelope in model space, without rasterising extra poses.
+const envelopes=new Map();
+function motionEnvelope(a){
+ if(!a.mob||a.sceneLens||a.perspective||a.riders||a.mobPose==='idle'||!suspendedRest(a))return;
+ const key=JSON.stringify([a.mob,a.mobPose,a.mobLook,a.mobState,a.yaw,a.pitch,a.roll,a.mirror,
+  a.headTurn,a.headNod,a.mobBones,a.mobShape,...Object.keys(C.mobFields).map(k=>a[k])]);
+ if(envelopes.has(key))return envelopes.get(key);
+ const bounds=[Infinity,Infinity,-Infinity,-Infinity];
+ for(let phase=0;phase<100;phase+=5){
+  const [min,max]=C.poseRig({...a,phase},true).box;
+  for(let i=0;i<2;i++){
+   bounds[i]=Math.min(bounds[i],min[i]-.5);
+   bounds[i+2]=Math.max(bounds[i+2],max[i]+.5);
+  }
+ }
+ if(!bounds.every(Number.isFinite))return;
+ if(envelopes.size>=48)envelopes.delete(envelopes.keys().next().value);
+ envelopes.set(key,bounds);
+ return bounds;
+}
+function geometry(a,mounted=false){
  if(a.motes)return C.particleMesh(a,fn);
  const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),base=C.skinTexture(a.skin,a.slim);
  const tex=a.mob?base:C.skinSurface(a,base),legacy=tex.width===tex.height*2;
@@ -262,6 +307,10 @@ function geometry(a){
   return f;
  };
  const rightArm=sleeve(ra,a.hands.right),leftArm=sleeve(la,a.hands.left);
+ // Use joint depth, not the screen side or the direction of the boot.
+ // A mirrored rider exchanges sides. Boots and bent knees share the tag.
+ const far=(r,l)=>r([0,0,0])[2]<l([0,0,0])[2]?r:l;
+ const farLeg=mounted&&far(rl,ll),farArm=mounted&&far(rightArm,leftArm);
  const faces=[],contacts=[{bottom:0},{bottom:0}];
  const addFace=(f,A,B,D,src,uv,normal,options)=>{
   const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
@@ -304,6 +353,7 @@ function geometry(a){
    if(f===head&&name==='bottom'&&!options.repeat&&!options.tiles){uv[1]+=uv[3];uv[3]*=-1}
    if(flip){uv[0]+=uv[2];uv[2]*=-1}
    const meta={name,contact,head:f===head,arm:f===rightArm||f===leftArm,...options};
+   if(mounted&&(f===farLeg||f===farArm))meta.farLimb=true;
    if(!fold||axis[1]){
     addFace(axis[1]<0?distal(f):f,A,B,D,src,uv,axis,meta);
     return;
@@ -360,7 +410,8 @@ function geometry(a){
   // geometry and item atlases may instead have an offset origin.
   // The wing tips, neck and tail may dip under the feet. In flight
   // the dragon's torso must not jump upwards with every wing stroke.
-  let sole=a.mob==='mob-ender-dragon'?root([0,C.dragonBase,0]):view([0,y,0]);
+  const rest=suspendedRest(a);
+  let sole=C.mobPoseOrigin(a,y,root,view);
   if(!a.mob){
    const points=all.map(unview),centre=k=>{
     let min=Infinity,max=-Infinity;
@@ -381,7 +432,7 @@ function geometry(a){
     const [x,h,z]=unview(v),dy=h-y;
     if(dy<6)r=Math.max(r,Math.hypot(x,z)*(1-dy*.105));
    }
-   groundRadius=a.mob==='mob-ender-dragon'?14:Math.max(2.6,Math.min(24,r*1.08+1.35));
+   groundRadius=a.mob==='mob-ender-dragon'?14:rest?rest.radius:Math.max(2.6,Math.min(24,r*1.08+1.35));
   }
   return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors,groundRadius};
  };
@@ -572,9 +623,12 @@ function geometry(a){
  // For a recumbent figure find downward-facing surfaces across the whole
  // rig. Evaluate the normals before camera pitch. Props never prop up the body.
  const surfaces=rest?faces.filter(q=>(q.base||q.slot)&&unview(q.n)[1]<-.18):null;
+ // Keep the waist above the stand while a motion is playing or frozen.
+ // A swinging boot is a contact candidate, never the root of a stride.
+ const pad=a.armor.boots&&a.armor.boots!=='none'?.64:a.outer&&!legacy?.225:0;
+ const motionOrigin=!rest&&a.motionFrame&&!a.viewHand?root([0,-12-pad,0]):null;
  const soles=surfaces?.length?surfaces
     .map(q=>[q.p,q.p1,q.p3,q.p2]):[rl,ll].map(bone=>{
-  const pad=a.armor.boots&&a.armor.boots!=='none'?.64:a.outer&&!legacy?.225:0;
   const e=2+pad;
   return [[-e,-e],[e,-e],[e,e],[-e,e]].map(([x,z])=>distal(bone)([x,-12-pad,z]));
  });
@@ -605,7 +659,7 @@ function geometry(a){
  // Even an entirely empty outfit must have finite projection bounds.
  if(!all.length)all.push(...soles.flat(),head([0,8,0]));
  const airUp=a.stagePose?.[5]&&!rest?liftedUp(a):null;
- return {view,unview,recumbent:!!rest,airUp,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
+ return {view,unview,recumbent:!!rest,airUp,motionOrigin,fallPivot:a.dying?root([0,-12,0]):null,contacts,faces,all,low,soles,axes,anchors:{center:body([0,5,0]),head:head([0,8.8,0]),face:head([0,4,4.5]),feet:[0,low,0],...hands}};
 }
 // A studio preview reads the very same geometry as the final renderer.
 // Unit and model transforms remain private to this isolated copy.
@@ -626,7 +680,7 @@ function camera(a,data){
   // Falling is a rotation around the planted feet. Keep their horizontal
   // pivot fixed even when an arm becomes the new supporting surface.
   const pivot=data.fallPivot||[0,1,2].map(i=>support.reduce((s,v)=>s+v[i],0)/support.length);
-  const drop=height(pivot)-low,origin=pivot.map((v,i)=>v-up[i]*drop);
+  const drop=height(pivot)-low,origin=data.motionOrigin||pivot.map((v,i)=>v-up[i]*drop);
   const near=.04/unit,d=(q.reference??forward)/unit,F=forward/unit+origin[2],sx=origin[0]-horizontal/unit,sy=origin[1]-vertical/unit;
   const project=([x,y,z])=>{
    const k=d/Math.max(near,F-z);
@@ -684,7 +738,7 @@ C.itemLook=(a,side,volume)=>{
 };
 const cache=new Map();let pixelsUsed=0,cacheGeneration=0;
 C.rigGeneration=()=>cacheGeneration;
-C.resetRigCache=()=>{cacheGeneration++;cache.clear();plans.clear();pixelsUsed=0;C.dropCastPreview?.()};
+C.resetRigCache=()=>{cacheGeneration++;cache.clear();plans.clear();envelopes.clear();pixelsUsed=0;C.dropCastPreview?.()};
 // Keep the visible hand ID in the depth pass. A blocked item cannot glow
 // through the chest. Filter on a smaller grid and composite in scene space.
 // Picking, feet, occlusion bounds and outline are taken from the solid mesh.
@@ -760,7 +814,7 @@ function raster(C,params,data,lens){
  const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
- if(light.titleParts)proj.parts=new Uint8Array(w*h);
+ if(light.titleParts||light.mountParts)proj.parts=new Uint8Array(w*h);
  if(light.orbs?.length){
   // Intersect the screen ray with the plane of the bound hand, in the
   // same model coordinates as the actual illuminated surfaces.
@@ -822,8 +876,8 @@ function workerInput(params,data){
  for(const kind of ['armor','entity','item']){
   const key='misc/enchanted_glint_'+kind;glint[key]=pixelsOnly(C.tex?.(key));
  }
- const {all,soles,axes,anchors,contacts,fallPivot,airUp}=data;
- return {params,data:{all,soles,axes,anchors,contacts,faces,fallPivot,airUp},glint};
+ const {all,soles,axes,anchors,contacts,fallPivot,airUp,motionOrigin}=data;
+ return {params,data:{all,soles,axes,anchors,contacts,faces,fallPivot,airUp,motionOrigin},glint};
 }
 function receiveActor({data:{params,data,glint}}){
  try{
@@ -934,7 +988,7 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   for(const [id,image] of cache)if(image.sc*32>=size&&id.endsWith(signature))return image;
  }
  if(cache.has(key)){const entry=cache.get(key);cache.delete(key);cache.set(key,entry);return entry}
- const data=geometry(a);let sc=size/32;
+ const data=geometry(a,light.mountParts);let sc=size/32;
  const lens=camera(a,data),screen=data.all.map(lens.project);
  if((a.mob||a.headItem||a.viewHand)&&!lens.scene){
   // Long tails or an offset wing must not allocate an oversized bitmap.
@@ -943,6 +997,10 @@ C.actorRender=(a,nominal=420,light=C.defaultLight,interactive=false,lane=null,re
   sc=Math.min(sc,5400/Math.max(1,X-x,Y-y),Math.sqrt(13500000/Math.max(1,(X-x)*(Y-y))));
  }
  let xs=screen.map(p=>p[0]),ys=screen.map(p=>-p[1]);
+ const envelope=motionEnvelope(a);
+ if(envelope){
+  xs.push(envelope[0],envelope[2]);ys.push(-envelope[1],-envelope[3]);
+ }
  if(lens.scene){
   const vp=a.sceneLens.viewport;
   if(vp){

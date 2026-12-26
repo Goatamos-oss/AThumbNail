@@ -47,6 +47,14 @@ M.grip=(a,side,h,key,group,profile)=>{
  }
  if(group==='trident'){
   const axes=handMap(0,60*sign,0),base=basis([84,-sign*68,0]);
+  if(active&&d.action==='trident'){
+   // The raised arm has already rolled the hand over. Aim the fork's
+   // local +Y along gaze +Z in the torso frame, then undo the arm and
+   // atlas bases once. Orbiting the camera cannot change this grip.
+   const j=C.actorAngles(a),arm=basis(sign===1?j.ra:j.la);
+   const aim=mul(mul(basis(j.head),basis([90,0,0])),basis([0,sign*60,0]));
+   return write(h,mul(mul(inv(arm),aim),inv(base)),wrist,100/.82);
+  }
   const center=plus(convert(sign===1?[11,17,-2]:[-3,17,12]),map(axes,[-8,-8,-8]));
   return write(h,mul(axes,inv(base)),center,100/.82);
  }

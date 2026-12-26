@@ -4,14 +4,42 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
+// Light follows the placed state, including models imported from an older save.
+// Keys are either the editor material or mc:name@shape@name,prop=value.
+function blockEmission(key) {
+ const name=key.split(/[@~]/,1)[0].replace(/^(?:minecraft|mc):/,'');
+ const lit=key.includes('lit=true');
+ const value=(property,fallback)=>{
+  const found=key.match(new RegExp('(?:^|[,\\[])'+property+'=(\\d{1,2})(?:[,~\\]]|$)'));
+  return found?Math.min(15,+found[1]):fallback;
+ };
+ if(key.includes('lit=false'))return 0;
+ if(name==='light')return value('level',15);
+ if(name==='redstone_lamp')return lit?15:0;
+ if(name.endsWith('copper_bulb'))return !lit?0:name.includes('oxidized')?4:name.includes('weathered')?8:name.includes('exposed')?12:15;
+ if(/^(?:furnace|smoker|blast_furnace)$/.test(name))return lit?13:0;
+ if(name.endsWith('redstone_ore'))return lit?9:0;
+ if(name.endsWith('candle')||name.endsWith('candle_cake'))return lit?3*Math.min(4,value('candles',1)):0;
+ if(name==='sea_pickle')return key.includes('waterlogged=false')?0:3*Math.min(4,value('pickles',1))+3;
+ if(name==='respawn_anchor')return [0,3,7,11,15][Math.min(4,value('charges',0))];
+ if(name==='cave_vines'||name==='cave_vines_plant')return key.includes('berries=true')?14:0;
+ if(/^redstone_(?:wall_)?torch$/.test(name)||name==='enchanting_table'||name==='ender_chest')return 7;
+ if(/^soul_(?:fire|(?:wall_)?torch|campfire|lantern)$/.test(name)||name==='crying_obsidian')return 10;
+ if(/^(?:(?:copper_)?(?:wall_)?torch|end_rod)$/.test(name))return 14;
+ if(/^(?:lamp|fire|lava|lava_still|lava_cauldron|glowstone|shroomlight|campfire|jack_o_lantern|conduit|beacon|end_portal|end_gateway)$/.test(name)||
+    /(?:^|_)(?:lantern|froglight)$/.test(name))return 15;
+ if(name==='glow_lichen')return 7;
+ if(name==='nether_portal')return 11;
+ if(name==='magma'||name==='magma_block')return 3;
+ return ({brown_mushroom:1,brewing_stand:1,end_portal_frame:1,dragon_egg:1,amethyst_cluster:5,
+  large_amethyst_bud:4,medium_amethyst_bud:2,small_amethyst_bud:1,sculk_catalyst:6,firefly_bush:2})[name]||0;
+}
+C.blockEmission=blockEmission;
 function lightMasks({palette,models,transparent,ids}){
  const emit=new Uint8Array(palette.length),solid=new Uint8Array(palette.length);
  for(const [key,id] of Object.entries(ids)){
-  const name=key.split('@')[0].replace(/^(?:minecraft|mc):/,'');
-  if(name==='magma'||name==='magma_block')emit[id]=3;
-  else if(name==='redstone_torch'&&!key.includes('lit=false'))emit[id]=7;
-  else if(/^(?:torch|wall_torch)$/.test(name))emit[id]=14;
-  else if(/^(?:lamp|fire|lava|lava_still|glowstone|shroomlight|campfire|lantern|jack_o_lantern|sea_lantern)$/.test(name)&&!key.includes('lit=false'))emit[id]=15;
+  emit[id]=blockEmission(key);
+  if(emit[id])continue;
   else if(id&&!transparent[id]&&(!models[id]||models[id]===5))solid[id]=1;
  }
  return {emit,solid};

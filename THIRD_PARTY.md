@@ -2,6 +2,34 @@
 
 [AThumbNail 免费分发与署名许可协议](LICENSE) 适用于本版本中项目权利人有权授权的代码和文档。第三方软件、建筑、图像、名称和商标仍按其各自的条款使用。AThumbNail 是独立的非官方创作工具，与 Mojang、Microsoft 或示例中提及的创作者没有隶属、赞助或背书关系。
 
+## 体素场景的光照参考
+
+这里的天光、方块光与角落遮蔽使用本项目的实现。算法参考 [TuBo0617/VoxelMC 的光照计算](https://github.com/TuBo0617/VoxelMC/blob/933b6c2a4b026cef0dc3ae30668e0f5dfe5043a1/src/js/render.js#L1739-L1841)。内置年代材质由程序生成，无需该仓库的素材。
+
+```text
+MIT License
+
+Copyright (c) 2026 AuroraStudio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## 旧版地图格式
 
 Java 旧版方块 ID、数据值与版本差异的核对参考了 [PrismarineJS minecraft-data 的历史对照表](https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/common/legacy.json)（[MIT](https://github.com/PrismarineJS/minecraft-data#license)）和 [Chunker 的 Java 读取流程](https://github.com/HiveGamesOSS/Chunker/blob/main/cli/src/main/java/com/hivemc/chunker/conversion/encoding/java/base/reader/JavaChunkReader.java)。本项目直接解析存档并映射到编辑器内的方块，不随包分发 Chunker 或测试地图。内置另存功能使用从 minecraft-data 的历史物品表和实体名称表整理的编号对照，详见[许可及来源](editor/vendor/minecraft-data-LICENSE.txt)。

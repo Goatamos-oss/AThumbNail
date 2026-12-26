@@ -874,6 +874,10 @@ A.objectPanel=()=>{
    if(['mob-blaze','mob-wither','mob-breeze','mob-ender-dragon'].includes(d.id)||C.phaseControls(d.mobPose))prop+=slide('动作进度 (%)','o.phase',0,100);
    prop+=slide('身体朝向 (°)','o.mobYaw',0,360)+slide('镜头俯仰 (°)','o.mobPitch',-75,75);
    const pinned=A.pinned(d.uid),view=s.background.view;
+   if(!pinned&&!d.bind&&C.rideable(d)){
+    const riders=s.actors.filter(a=>!A.pinned(a.id));
+    if(riders.length||d.mobRider)prop+=select('骑手遮挡','o.mobRider',{'':'无',...Object.fromEntries(riders.map(a=>[a.id,a.name]))});
+   }
    const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slide(title,'o.'+k,lo,hi)).join('');
    prop+=dials(C.creatureDials);
    if(C.mobHasHead(d.id,d.mobPose)){

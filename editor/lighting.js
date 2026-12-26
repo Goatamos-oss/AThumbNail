@@ -150,6 +150,17 @@ C.resolveRigEdges=(buf,z,w,h)=>{
 };
 function lightSurface(q,light,actor){
  const {dir,tint,fill}=light,n=q.n,ld=dot(n,dir);
+ if(light.voxelAxes&&!q.interior&&!actor.motes&&!actor.sheet&&!actor.stageBlock){
+  const [left,right]=light.voxelAxes;
+  const diffuse=Math.min(1,.4+.6*(Math.max(0,dot(n,left))+Math.max(0,dot(n,right))));
+  const ambient=light.blockTint.map(channel=>channel*diffuse*light.level);
+  const kick=light.kick;
+  if(kick&&!q.luminous&&(kick.props||!actor.modelOnly)){
+   const gain=Math.pow(clamp(dot(n,kick.dir)),kick.hard);
+   for(let i=0;i<3;i++)ambient[i]+=kick.rgb[i]*gain;
+  }
+  return {ambient,direct:[0,0,0],highlight:[0,0,0],ld:0};
+ }
  if(light.vanilla&&actor.stageBlock){
   const scale=light.level*({top:1,bottom:.5,left:.6,right:.6}[q.name]||.8);
   return {ambient:(light.blockTint||[1,1,1]).map(c=>scale*c),direct:[0,0,0],highlight:[0,0,0],ld:0};
@@ -257,7 +268,7 @@ C.drawRigFace=(q,buf,zBuf,w,h,proj,light,shadow,a,F,emission)=>{
  const endTint=gradient?rgb(a.hands[q.hand].endTint||'#ff54af'):null;
  const core=q.glint&&q.hand&&a[q.hand]?.endsWith('_sword')?(a.hands[q.hand].bladeCore||0)*.01:0;
  const owner=emission&&q.prop&&q.glint&&q.hand?(q.hand==='right'?1:2):0;
- const parts=proj.parts,region=q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0;
+ const parts=proj.parts,region=(q.head||q.headPiece?1:q.arm?2:q.prop&&q.hand?3:0)|(q.farLimb?4:0);
  const [x0,y0,z0]=proj(q.p),[x1,y1,z1]=proj(q.p1),[x2,y2,z2]=proj(q.p2);
  const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,[x3,y3]=proj(q.p3);
  const clip=proj.clip;

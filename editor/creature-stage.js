@@ -27,7 +27,7 @@ C.subjectPoint=(v,id,ratio=.83)=>{
 function poseInfo(d,p){
  const a=C.navigationSubject(d,p);if(!a)return;
  const probe=C.poseRig({...a,yaw:0,pitch:0,roll:0,mirror:!!d.flip},true);
- probe.base=a.mob==='mob-ender-dragon'?C.dragonBase:probe.box[0][1];
+ probe.origin=C.mobPoseOrigin(a,probe.box[0][1],probe.root);
  return probe;
 }
 function basis(p,v){
@@ -41,7 +41,7 @@ C.lookMob=(d,v,p)=>{
  const probe=poseInfo(d,p),head=probe?.joints.head;
  if(!head)return d;
  const delta=minus(at,p.at);delta[1]-=p.raise||0;
- const local=basis(p,v).map((ax,i)=>dot(delta,ax)*32/p.height+(i===1?probe.base:0));
+ const local=basis(p,v).map((ax,i)=>dot(delta,ax)*32/p.height+probe.origin[i]);
  const to=minus(local,head.center);
  if(Math.hypot(...to)<.1)return d;
  // Parent basis includes every neck segment, roll and mirrored skeleton.
@@ -59,7 +59,7 @@ C.creaturePoints=(d,v,p)=>{
  o[1]+=p.raise||0;
  const points={};
  for(const [id,joint] of Object.entries(probe.joints)){
-  const u=minus(joint.center,d.id==='mob-ender-dragon'?probe.root([0,probe.base,0]):[0,probe.base,0]);
+  const u=minus(joint.center,probe.origin);
   const pos=o.map((q,i)=>q+(axes[0][i]*u[0]+u[1]*axes[1][i]+u[2]*axes[2][i])*p.height/32);
   points[id]=C.projectPoint(v.cam,pos);
  }

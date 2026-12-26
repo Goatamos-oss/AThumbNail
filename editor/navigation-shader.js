@@ -379,6 +379,31 @@ float beam(ivec3 q){
  }
  return 0.;
 }
+uniform highp sampler2D voxelTable;
+// xy = sky and lamp, z = opaque mask. Blocked samples reuse the face
+// centre. Two opaque neighbours also hide the diagonal across the corner.
+vec3 voxelLevel(ivec3 q,vec2 centre){
+ uint value=texelFetch(lamps,q.xzy,0).r;
+ if(value>=256u)return vec3(centre,1.);
+ return vec3(uvec3(value&15u,(value>>4u)&15u,0u));
+}
+vec3 cornerLevel(ivec3 q,vec3 a,vec3 b){
+ vec2 mean=(a.xy+b.xy)*.5;
+ if(a.z+b.z>1.5)return vec3(mean,3.);
+ vec3 level=voxelLevel(q,mean);
+ return vec3(level.xy,a.z+b.z+level.z);
+}
+vec3 shadeNeighbours(ivec3 q,int axis,vec2 uv,vec2 centre){
+ ivec3 dx=axis==0?ivec3(0,0,1):ivec3(1,0,0);
+ ivec3 dy=axis==1?ivec3(0,0,1):ivec3(0,1,0);
+ vec3 l=voxelLevel(q-dx,centre),r=voxelLevel(q+dx,centre);
+ vec3 t=voxelLevel(q-dy,centre),b=voxelLevel(q+dy,centre);
+ vec3 top=mix(cornerLevel(q-dx-dy,l,t),cornerLevel(q+dx-dy,r,t),uv.x);
+ vec3 bottom=mix(cornerLevel(q-dx+dy,l,b),cornerLevel(q+dx+dy,r,b),uv.x);
+ vec3 edge=mix(top,bottom,uv.y);
+ vec2 levels=.25*(centre+mix(l.xy,r.xy,uv.x)+mix(t.xy,b.xy,uv.y)+edge.xy);
+ return vec3(levels,clamp(1.-.2*edge.z*direct.w,.25,1.));
+}
 vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,bool plant){
  vec4 mat=meta(id*3+2);
  bool emissive=mat.a>0.&&mat.a!=3.;
@@ -388,28 +413,31 @@ vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,
  bool valid=inside(front);
  float diffuse=plant?sat(sun.y*.8+.16):sat(dot(vec3(normal),sun));
  int du=u<.5?-1:1,dv=v<.5?-1:1;
- bool a=solid(front+(axis==0?ivec3(0,0,du):ivec3(du,0,0)));
- bool b=solid(front+(axis==1?ivec3(0,0,dv):ivec3(0,dv,0)));
+ bool a=!vanilla&&solid(front+(axis==0?ivec3(0,0,du):ivec3(du,0,0)));
+ bool b=!vanilla&&solid(front+(axis==1?ivec3(0,0,dv):ivec3(0,dv,0)));
  float ao=plant?1.:clamp(1.-((a?abs(u-.5)*.48:0.)+(b?abs(v-.5)*.48:0.))*direct.w,.24,1.);
  float shadow=vanilla||!valid||front.y>=ceiling?0.:sat((movingSun?beam(front):texelFetch(shade,front.xzy,0).r)*direct.x);
  float fall=tex.a<0.?1.+(hash3(q)-.5)*.115:1.;
  if(any(equal(special,ivec3(id))))fall+=.19+sin(float(q.x+q.z)*.66)*.12;
  float factor=emissive?(mat.a==2.?1.75:1.16):fall*ao*(grading.y+(axis==1?.14:axis==0?-.025:.018)+diffuse*direct.y*(1.-shadow)-shadow*direct.z);
- bool lamp=false;
+ vec3 lightRGB=emissive?vec3(1.):tint;
  int lit=valid?int(texelFetch(lamps,front.xzy,0).r):15;
- float skyLight=float(lit&15)/15.,local=float(lit>>4)/15.;
+ float skyLight=float(lit&15)/15.,local=float((lit>>4)&15)/15.;
  if(vanilla){
   float value=plant?1.:axis==1?(stepDir.y<0?1.:.5):axis==0?.6:.8;
   int kind=int(meta(id*3).x);
   if(valid&&(kind==3||kind==4)&&rel[axis]>.001&&rel[axis]<.999&&inside(q)){
    int back=int(texelFetch(lamps,q.xzy,0).r);
    skyLight=max(skyLight,float(back&15)/15.);
-   local=max(local,float(back>>4)/15.);
+   local=max(local,float((back>>4)&15)/15.);
   }
-  float daylight=max(horizon.w,(.065+.935*skyLight/(4.-3.*skyLight))*grading.w);
-  float warmth=local*local*.95;
-  lamp=warmth>daylight&&!emissive;
-  factor=value*(.38+.62*ao)*(emissive?1.:max(daylight,warmth));
+  vec3 levels=vec3(skyLight*15.,local*15.,1.);
+  if(direct.w>0.&&valid&&t<72.&&!plant&&kind!=3&&kind!=4&&
+     all(greaterThan(q,ivec3(0)))&&all(lessThan(q,bounds-ivec3(1)))){
+   levels=shadeNeighbours(front,axis,clamp(vec2(u,v),0.,1.),levels.xy);
+  }
+  lightRGB=emissive?vec3(1.):texture(voxelTable,(levels.yx+.5)/16.).rgb;
+  factor=value*levels.z;
  }
  float haze=grading.z;
  float extra=horizon.y>0.?max(0.,t-water.z)*.019:0.;
@@ -419,7 +447,7 @@ vec3 lightBlock(ivec3 q,int id,int axis,ivec3 stepDir,vec3 rel,vec4 tex,float t,
   fog+=(1.-fog)*(1.-f*f*(3.-2.*f))*sat((t-12.)/17.)*sat(haze*4.);
  }
  vec3 base=tex.a<0.?mat.rgb:tex.rgb;
- vec3 rgb=mix(base*factor*(emissive?vec3(1.):lamp?vec3(1.,.94,.84):tint),air,fog);
+ vec3 rgb=mix(base*factor*lightRGB,air,fog);
  if(mat.a==3.)rgb+=.68*sat((base.r-89.)/141.)*(1.-fog)*blockBounce*(vec3(.64,.68,0.)*base+vec3(72.,21.,4.));
  if(indirect&&!emissive)rgb+=base*grading.y*ao*fall*(1.-fog)*(bounce*(1.-(1.-max(horizon.w,skyLight))*.61)-tint);
  if(valid&&!emissive&&!vanilla)rgb+=base*local*local*.98*ao*(1.-fog)*(1.-.45*diffuse*(1.-shadow))*torch;

@@ -62,6 +62,7 @@ function panel(obj,key){
 }
 function writeOrder(obj,next,id){
  delete obj.occlusion;
+ if(next!=='back')delete obj.mobRider;
  if(next!=='front')delete obj.titleOverlap;
  if('behind' in obj||obj.uid)obj.behind=next==='back';
  if(next==='back'&&(!obj.uid||obj.bind))obj.occlusion={kind:'back'};

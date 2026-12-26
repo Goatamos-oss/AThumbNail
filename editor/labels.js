@@ -499,6 +499,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null)=>
   g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
+  ...(mob&&d.mobRider&&d.behind&&d.opacity?{mountImage:t}:{}),
   ...(C.isParticle(d)||d.id==='aim-ring'||wrap||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{}),...plane};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{

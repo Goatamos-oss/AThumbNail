@@ -12,7 +12,8 @@ function stamp(sprite){
  if(stamps.has(sprite))return stamps.get(sprite);
  const canvas=C.canvas(w,h),g=canvas.getContext('2d'),pixels=g.createImageData(w,h),p=pixels.data;
  for(let k=0,i=0;k<w*h;k++,i+=4){
-  if(parts?.[k])p[i+parts[k]-1]=255;
+  const region=parts?.[k]&3; // The mount uses the next bit in the same buffer.
+  if(region)p[i+region-1]=255;
   p[i+3]=alpha[i+3];
  }
  g.putImageData(pixels,0,0);

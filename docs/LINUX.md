@@ -4,11 +4,11 @@
 
 ## 安装
 
-在 Debian 13 桌面上，下载同一版本的 `.deb` 和 `.deb.sha256` 到同一文件夹。打开该文件夹下的终端，核对摘要后安装。下面以 0.6.19 为例。
+在 Debian 13 桌面上，下载同一版本的 `.deb` 和 `.deb.sha256` 到同一文件夹。打开该文件夹下的终端，核对摘要后安装。下面以 0.6.20 为例。
 
 ```sh
-sha256sum -c athumbnail_0.6.19-1_all.deb.sha256 &&
-sudo apt install ./athumbnail_0.6.19-1_all.deb
+sha256sum -c athumbnail_0.6.20-1_all.deb.sha256 &&
+sudo apt install ./athumbnail_0.6.20-1_all.deb
 ```
 
 在应用菜单里搜索 AThumbNail。也可以用普通用户运行 `athumbnail` 或 `athumbnail "我的封面.athumb"`。程序运行时不需要管理员权限。首次使用原版素材时保持联网，或按编辑器提示选择本地客户端资源。

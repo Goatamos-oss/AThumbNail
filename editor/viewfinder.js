@@ -1103,6 +1103,12 @@ A.viewActions={
  'spot-add-3d':()=>editSpot('add'),
  'spot-delete-3d':id=>editSpot('delete',id),
  'spot-toggle-3d':id=>editSpot('toggle',id),
+ 'light-edition':profile=>{
+  const d=finder;if(!d||d.loading||!['classic8','classic12','modern21'].includes(profile))return;
+  d.history?.flush();d.profile=profile==='modern21'?'':profile;
+  $('match-light').checked=true;
+  showControls();d.history?.flush();d.render();lightRefresh(d);
+ },
  'light-style':style=>{
   const d=finder;if(!d||d.loading)return;
   C.applyLightStyle(d,style);showControls();d.render();lightRefresh(d);

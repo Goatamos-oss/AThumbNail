@@ -18,7 +18,10 @@ C.volumeId=({ids,palette},key)=>{
   const s=mats[base]||(/^#[\da-f]{6}$/i.test(key)?key:mats.stone);
   const emit=({lamp:1,fire:1,lava:1,magma:3,'mc:magma_block':3,'mc:magma':3,magic:1,light:1,sun:1,gate:2,aqua:1,rose:1})[base]||(/(?:lantern|_light|glowstone|lava|froglight|shroomlight|portal|fire)$/.test(base)?1:0);
   if(palette.length>=65535)return ids.stone||1;
-  ids[key]=palette.length;palette.push([...C.rgb(s),emit]);return ids[key];
+  const level=C.blockEmission?.(key)??(emit?15:0);
+  const reactive=key.includes('lit=false')||/copper_bulb|redstone_lamp/.test(base);
+  const glow=level>=14?1:reactive?0:emit;
+  ids[key]=palette.length;palette.push([...C.rgb(s),glow]);return ids[key];
 };
 C.makeVolume=(width=224,depth=240,height=112)=>{
  if([width,depth,height].some(k=>!Number.isInteger(k)||k<1)||width*height*depth>30000000)throw Error('选定的区域过大');
@@ -43,6 +46,62 @@ C.makeVolume=(width=224,depth=240,height=112)=>{
  };
  return {data,material,offset,get,put,box};
 };
+// One 16 x 16 sky/block ramp is shared by the CPU, both WebGL programs,
+// and the static actor pass. Inspired by VoxelMC's MIT lighting model.
+// Keep the lamp stable: a thumbnail must survive snapshots and reprojection.
+function voxelRamp(l) {
+ const night=l.daylight??(l.night?.36:1);
+ const cover=l.cloudCover||0;
+ const floor=l.skyFloor||0;
+ const tone=l.light||[1,1,1];
+ const era=l.voxelEra,classic=era===8||era===12;
+ const key=[night,cover,floor,l.realm,era,...tone].join(',');
+ if(voxelRamp.last===key)return voxelRamp.bytes;
+ const data=new Uint8Array(16*16*4),clamp=x=>x<0?0:x>1?1:x;
+ const value=n=>n/(60-3*n);
+ const day=(classic?clamp((night-.33)/.67):clamp(1.25*night-.25))*(1-.27*cover);
+ const sky=day*.95+.05;
+ const color=classic?[.28+.72*day,.28+.72*day,1]:[.35+.65*day,.35+.65*day,1];
+ const lift=era===8?.17:era===12?.29:.46;
+ for(let k=0;k<3;k++)color[k]*=floor?tone[k]:1+.18*(tone[k]-1);
+ const encode=x=>{
+  const linear=clamp(x*.96+.03);
+  const bright=1-(1-linear)**4;
+  return Math.round(255*clamp((linear*(1-lift)+bright*lift)*.96+.03));
+ };
+ for(let s=0;s<16;s++){
+  const sun=value(s)*sky;
+  for(let b=0;b<16;b++){
+   const fire=value(b)*(era===8?1.39:era===12?1.45:1.5);
+   const j=4*(16*s+b);
+   const level=i=>Math.max(floor*(tone[i]||1)*.56,color[i]*sun);
+   data[j]=encode(level(0)+fire);
+   data[j+1]=encode(level(1)+fire*(classic?.60+.40*fire:.64+.36*fire));
+   data[j+2]=encode(level(2)+fire*(classic?.34+.66*fire*fire:.4+.6*fire*fire));
+   data[j+3]=255;
+  }
+ }
+ voxelRamp.bytes=data;voxelRamp.last=key;
+ return data;
+}
+// Camera X points right, Y points up, Z faces back towards the viewer.
+// Project both fixed world lights once, before evaluating any entity faces.
+function voxelAxes(cam) {
+ const yaw=(cam.yaw||0)*Math.PI/180,pitch=(cam.pitch||0)*Math.PI/180;
+ const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch),k=1/Math.sqrt(1.53);
+ const right=(cam.java?-1:1)*(.2*a+.7*b)*k,forward=(.2*b-.7*a)*k;
+ return [[right,c*k+d*forward,d*k-c*forward],[-right,c*k-d*forward,d*k+c*forward]];
+}
+function voxelSample(data,x,y,output) {
+ const ix=x|0,iy=y|0,a=x-ix,b=y-iy;
+ const i=4*(iy*16+ix),r=ix===15?0:4,t=iy===15?0:64;
+ for(let k=0;k<3;k++){
+  const j=i+k;
+  output[k]=((data[j]*(1-a)+data[j+r]*a)*(1-b)+(data[j+t]*(1-a)+data[j+t+r]*a)*b)/255;
+ }
+ return output;
+}
+Object.assign(C,{voxelRamp,voxelAxes,voxelSample});
 const makeSky=C.createSky,makeCloudTile=C.cloudTile,makeField=C.sunField,makeWater=C.createWater;
 // Self contained so the same function can run in a worker on slower desktops.
 function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
@@ -71,12 +130,37 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
  const vanilla=lighting.style==='vanilla',skyLight=V.skyLight||V.estimatedSky;
  const water=V.water?makeWater(V,cam,lighting):null,levels=V.water?.levels;
  const skyAt=i=>((skyLight[i>>1]??255)>>((i&1)*4))&15;
- const blendLight=vanilla&&!lighting.quick&&lighting.smooth!==0;
+ const blendLight=vanilla&&lighting.smooth!==0;
  const inBounds=(x,y,z)=>x>=0&&x<X&&y>=0&&y<Y&&z>=0&&z<Z;
  const model=V.models||new Uint8Array(P.length);
  const transparent=V.transparent||new Uint8Array(P.length);
  const solid=id=>(model[id]===0||model[id]===5)&&!transparent[id];
  const hit=(x,y,z)=>inBounds(x,y,z)&&solid(B[x+z*X+y*stride])?B[x+z*X+y*stride]:0;
+ // Face-corner shading. Interpolate irradiance, never pixel-art albedo.
+ // The four cardinal and four diagonal samples are shared by all corners.
+ const ramp=vanilla?voxelRamp(lighting):null,litRGB=[1,1,1];
+ const ambientField=V.blockLight;
+ const packedAt=i=>B[i]&&solid(B[i])?256:(skyLight?skyAt(i):15)|((ambientField?.[i]||0)<<4);
+ const diagonal=(a,b,i)=>a===256&&b===256?256:packedAt(i);
+ const cornerAO=(a,b,c)=>a===256&&b===256?3:(a>>8)+(b>>8)+(c>>8);
+ function joinLight(centre,bit,l,r,t,b,lt,rt,lb,rb,u,v){
+  const x=l===256?centre:(l>>bit)&15,y=r===256?centre:(r>>bit)&15;
+  const z=t===256?centre:(t>>bit)&15,w=b===256?centre:(b>>bit)&15;
+  const nw=lt===256?(x+z)*.5:(lt>>bit)&15,ne=rt===256?(y+z)*.5:(rt>>bit)&15;
+  const sw=lb===256?(x+w)*.5:(lb>>bit)&15,se=rb===256?(y+w)*.5:(rb>>bit)&15;
+  return .25*(centre+x+(y-x)*u+z+(w-z)*v+(1-v)*(nw+(ne-nw)*u)+v*(sw+(se-sw)*u));
+ }
+ function faceRamp(i,xs,ys,u,v,skyHere,lampHere){
+  const l=packedAt(i-xs),r=packedAt(i+xs),t=packedAt(i-ys),b=packedAt(i+ys);
+  const lt=diagonal(l,t,i-xs-ys),rt=diagonal(r,t,i+xs-ys);
+  const lb=diagonal(l,b,i-xs+ys),rb=diagonal(r,b,i+xs+ys);
+  const n=(1-v)*((1-u)*cornerAO(l,t,lt)+u*cornerAO(r,t,rt))+
+   v*((1-u)*cornerAO(l,b,lb)+u*cornerAO(r,b,rb));
+  const skyMix=skyLight?joinLight(skyHere,0,l,r,t,b,lt,rt,lb,rb,u,v):skyHere;
+  const lampMix=ambientField?joinLight(lampHere,4,l,r,t,b,lt,rt,lb,rb,u,v):0;
+  voxelSample(ramp,lampMix,skyMix,litRGB);
+  return clamp(1-.2*n*(lighting.smooth??1),.25,1);
+ }
  // A conservative height bound for each 8x8 stack lets a sky ray skip
  // empty space. Entries are upper bounds, so caves and overhangs still use
  // exact per-block DDA once the ray approaches any solid surface.
@@ -311,8 +395,8 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
     const outside=ptr+increment,inside=inBounds(x+ax,y+ay,z+az);
     let sm=field?field.sample(x+xx,y+yy,z+zz,axis,lighting.soft):!vanilla&&inside?sunMap[outside]/255:0;
     const un=u<.5?-1:1,vn=v<.5?-1:1;
-    const ao1=axis===0?hit(x+ax,y,z+un):hit(x+un,y+ay,z+az);
-    const ao2=axis===1?hit(x,y+ay,z+vn):hit(x+ax,y+vn,z+az);
+    const ao1=vanilla?0:axis===0?hit(x+ax,y,z+un):hit(x+un,y+ay,z+az);
+    const ao2=vanilla?0:axis===1?hit(x,y+ay,z+vn):hit(x+ax,y+vn,z+az);
     const du=Math.abs(u-.5),dv=Math.abs(v-.5);
     const ao=leaf?1:clamp(1-((ao1?du*.48:0)+(ao2?dv*.48:0))*(lighting.smooth??1),.24,1);
     if(!vanilla&&!field&&inside&&lighting.soft&&!lighting.quick&&x>0&&x<X-1&&y>0&&y<Y-1&&z>0&&z<Z-1){
@@ -324,7 +408,7 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
     if(id===ids.water||id===ids.ice||id===ids.glass)falloff+=.19+Math.sin((x+z)*.66)*.12;
     let m=emit?1.16:falloff*ao*(ambient+(axis===1?.14:axis===0?-.025:.018)+direct*(lighting.diffuse??.69)*(1-sm)-sm*(lighting.style==='studio'?.083:lighting.soft?.19:.09));
     if(emit===2)m=1.75;
-    let lamp=false;
+    let voxelTint=light;
     if(vanilla){
      // A top surface stays bright while N/S and E/W faces have their
      // familiar distinct values. No directional cast shadows in this mode.
@@ -340,28 +424,14 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
       if(y0>0)v=Math.max(5,15-Math.min(9,y0*1.5));
      }
      let local=inside&&V.blockLight?Math.max(V.blockLight[outside],V.blockLight[lookup]):0;
-     // Blend neighbouring light samples at the edges of the face. Do
-     // not bleed light across a wall or interpolate the texture itself.
-     if(blendLight&&inside&&t<72&&!leaf&&!partial&&(skyLight||V.blockLight)&&
-        x>0&&x<X-1&&y>0&&y<Y-1&&z>0&&z<Z-1&&!(ao1&&ao2)){
-      const a=outside+un*(axis===0?X:1),b=outside+vn*(axis===1?X:stride),c=a+b-outside;
-      const corner=!ao1&&!ao2&&(!B[c]||!solid(B[c]));
-      if(skyLight){
-       const u=ao1?v:skyAt(a),w=ao2?v:skyAt(b),q=corner?skyAt(c):(u+w)*.5;
-       v+=(u-v)*du+(w-v)*dv+(v-u-w+q)*du*dv;
-      }
-      if(V.blockLight){
-       const u=ao1?local:V.blockLight[a],w=ao2?local:V.blockLight[b],q=corner?V.blockLight[c]:(u+w)*.5;
-       local+=(u-local)*du+(w-local)*dv+(local-u-w+q)*du*dv;
-      }
+     let amount=1;
+     if(!emit){
+      if(blendLight&&inside&&t<72&&!leaf&&!partial&&x>0&&x<X-1&&y>0&&y<Y-1&&z>0&&z<Z-1)
+       amount=faceRamp(outside,axis===0?X:1,axis===1?X:stride,clamp(u),clamp(axis===1?zz:yy),v,local);
+      else voxelSample(ramp,local,v,litRGB);
+      voxelTint=litRGB;
      }
-     const intensity=lighting.daylight??(night?.39:lighting.light?.[2]<.8?.84:1);
-     const q=v/15;
-     const daylight=Math.max(lighting.skyFloor||0,(.065+.935*q/(4-3*q))*intensity);
-     const nearLight=local/15;
-     const warm=nearLight*nearLight*.95;
-     lamp=warm>daylight&&!emit;
-     m=shade*(.38+.62*ao)*(emit?1:Math.max(daylight,warm));
+     m=shade*amount;
     }
     const lit=emit?0:1;
     const groundHaze=plane?Math.max(0,t-Math.max(X,Z,cam.distance||0)*1.6)*.019:0;
@@ -371,9 +441,9 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
      fog+=(1-fog)*(1-ease)*clamp((t-12)/17)*clamp(haze*4);
     }
     const base=albedo||c;
-    r=base[0]*m*(lit&&!lamp?light[0]:1)*(1-fog)+air[0]*fog;
-    g=base[1]*m*(lamp?.94:lit?light[1]:1)*(1-fog)+air[1]*fog;
-    b=base[2]*m*(lamp?.84:lit?light[2]:1)*(1-fog)+air[2]*fog;
+    r=base[0]*m*(lit?voxelTint[0]:1)*(1-fog)+air[0]*fog;
+    g=base[1]*m*(lit?voxelTint[1]:1)*(1-fog)+air[1]*fog;
+    b=base[2]*m*(lit?voxelTint[2]:1)*(1-fog)+air[2]*fog;
     if(magma){
      // Light the cracks, not the whole cube. Keep the dark sides and
      // screen-space material detail even in a zero-skylight chamber.
@@ -635,7 +705,7 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
   }catch(e){discard();complete(r,null,e)}
  }
  function spawn(count){
-  const source='const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
+  const source=String(voxelRamp)+';'+String(voxelSample)+';const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{
    while(pool.length<count){

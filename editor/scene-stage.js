@@ -739,9 +739,11 @@ C.localStageLight=(lamp,v,id)=>{
  if(light.style==='vanilla'){
   const radiance=Math.max(light.skyFloor||0,(.065+.935*q/(4-3*q))*daylight);
   const value=Math.max(radiance,warm);
-  const level=value*(light.exposure||1),gain=value/(light.daylight??(light.night?.39:1));
+  const gain=value/(light.daylight??(light.night?.39:1));
   const lit=warm>radiance;
-  return {...lamp,vanilla:true,level,blockTint:lit?[1,.94,.84]:light.light,
+  const tint=C.voxelSample(C.voxelRamp(light),block,sky,[0,0,0]);
+  const axes=C.voxelAxes(v.cam||{});
+  return {...lamp,vanilla:true,level:light.exposure??1,blockTint:tint,voxelAxes:axes,
    tint:lit?[255,244,219]:lamp.tint,fill:lit?[255,223,184]:lamp.fill,
    cool:lit?.55:lamp.cool,ambient:lamp.ambient*gain,intensity:lamp.intensity*gain};
  }
@@ -886,14 +888,29 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
  }
  if(!map)return;
  const sc=Math.min(res,map.width/(1280*c.scale),large?(b.inMotion?.32:1.2):(b.inMotion?(vanilla?205:119):1400)/Math.max(1,a.size*2.8));
- const r=large?2600+Math.abs(a.x)+Math.abs(a.y):a.size*(vanilla?.5:a.dying?2.25:1.65),lx=Math.max(0,a.x-r),rx=Math.min(1280,a.x+r),ty=Math.max(0,a.y-r),by=Math.min(720,a.y+r);
+ // Bound the receiver in world space. A shadow below a jumping actor
+ // may lie completely outside the on-screen rectangle around their boots.
+ const size=sprite.groundRadius||(vanilla?7.8:8.3);
+ const r=large?2600+Math.abs(a.x)+Math.abs(a.y):a.size*(vanilla?.5:a.dying?2.25:1.65);
+ let lx=a.x-r,rx=a.x+r,ty=a.y-r,by=a.y+r;
+ if(vanilla&&anchor){
+  if(elevation>=2.5)return;
+  const pos=minus(anchor.at,b.view.origin),radius=size*unit;
+  lx=ty=Infinity;rx=by=-Infinity;
+  for(const x of [-radius,radius])for(const z of [-radius,radius])for(const y of [-6*unit,.5*unit]){
+   const q=C.projectPoint(b.view.cam,[pos[0]+x,pos[1]+y,pos[2]+z]);
+   if(q.forward<=.04){lx=ty=0;rx=1280;by=720;continue}
+   const u=c.x+q.x*c.scale,v=c.y+q.y*c.sy;
+   lx=Math.min(lx,u-2);rx=Math.max(rx,u+2);ty=Math.min(ty,v-2);by=Math.max(by,v+2);
+  }
+ }
+ lx=Math.max(0,lx);rx=Math.min(1280,rx);ty=Math.max(0,ty);by=Math.min(720,by);
  if(lx>=rx||ty>=by)return;
  const w=Math.ceil((rx-lx)*sc),h=Math.ceil((by-ty)*sc);
  const el=C.canvas(w,h),ctx=el.getContext('2d'),pic=ctx.createImageData(w,h),out=pic.data;
  const [red,green,blue]=C.rgb(l.shadowColor||'#100e21'),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
  const roll=(b.view.cam.bank||0)*deg,co=Math.cos(roll),si=Math.sin(roll);
  const {depth,w:W,h:H,I,J,dir}=m||{};
- const size=sprite.groundRadius||(vanilla?7.8:8.3);
  for(let j=0;j<h;j++){
   const v=(ty+(j+.5)/sc-c.y)/c.sy,my=Math.floor(v*map.height/720);if(my<0||my>=map.height)continue;
   const vy=(shift[1]-v)/f;
@@ -911,7 +928,7 @@ C.stageShadow=(g,sprite,a,b,l,res,occupied)=>{
    const t=receiver/unit;if(!t)continue;
    const vx=(u-shift[0])/f,x=sx+(vx*co-vy*si)*t,y=sy+(vy*co+vx*si)*t,z=F-t;
    const oy=y-origin[1],oz=z-origin[2],height=ct*oy+st*oz;
-   if(large?height>182||height< -320:height>48||height< -55)continue;
+   if(!vanilla&&(large?height>182||height< -320:height>48||height< -55))continue;
    const dx=x-origin[0],dz=ct*oz-st*oy;
    let factor=0;
    if(Math.abs(height)<.65){

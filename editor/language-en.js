@@ -1689,6 +1689,7 @@ C.englishLabels={
  "挽具颜色":"Harness color",
  "无挽具":"No harness",
  "乘员人数":"Riders",
+ "骑手遮挡":"Rider overlap",
  "乘员皮肤":"Rider skin",
  "乘员盔甲":"Rider armor",
  "乘员大小 (%)":"Rider size (%)",

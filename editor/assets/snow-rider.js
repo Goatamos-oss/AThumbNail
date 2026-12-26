@@ -285,50 +285,6 @@ window.CoverLocal.snowRider={
     },
     "flex": {
      "ra": 18.93
-    },
-    "mask": {
-     "mode": "polygon",
-     "points": [
-      [
-       768,
-       166
-      ],
-      [
-       865,
-       112
-      ],
-      [
-       960,
-       433
-      ],
-      [
-       914,
-       586
-      ],
-      [
-       858,
-       506
-      ],
-      [
-       808,
-       457
-      ],
-      [
-       762,
-       438
-      ],
-      [
-       688,
-       361
-      ],
-      [
-       732,
-       307
-      ]
-     ],
-     "enabled": true,
-     "invert": false,
-     "feather": 0
     }
    }
   ],
@@ -434,6 +390,7 @@ window.CoverLocal.snowRider={
   "labels": [
    {
     "uid": "winterhorse",
+    "mobRider": "hero",
     "x": 780.99,
     "y": 520.04,
     "visible": true,
