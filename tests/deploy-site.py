@@ -169,7 +169,11 @@ with Patcher() as fake:
         assert not (current / name).exists()
         assert (root / name).read_bytes() == b'retired example'
     assert (current / 'cutecube/index.html').read_bytes() == b'partner'
-    assert (current / 'portal/index.html').read_text(encoding='utf-8').count('href="/athumbnail/"') == 1
+    after = (current / 'portal/index.html').read_text(encoding='utf-8')
+    assert after.count('class="ath-project"') == 1
+    for link in ('/game/', '/elasticity/', '/cutecube/'):
+        anchor = 'href="' + link + '"'
+        assert after.count(anchor) == home.decode('utf8').count(anchor)
     assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail begin') == 1
     assert (current / 'routes.inc').read_text(encoding='utf-8').count('# AThumbNail anonymous count') == 1
     for tool in ('deploy-amos.py', 'site-users.py', 'install-users.py'):

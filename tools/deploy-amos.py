@@ -225,7 +225,11 @@ def patch_portal(original, card, style):
             html = html.replace(anchor, snippet + '\n' + anchor)
     html = html.replace('我做的网页游戏、课堂实验和研究工具。', '我做的网页游戏、创作工具和研究项目。')
     html = html.replace('My browser games, classroom experiments and research tools.', 'My browser games, creative tools and research projects.')
-    for link in ['/game/', '/elasticity/', '/cutecube/', '/athumbnail/']:
+    # The portal owner chooses which unrelated projects appear on the home page.
+    for optional in ['/game/', '/elasticity/']:
+        anchor = 'href="' + optional + '"'
+        require(original.count(anchor) == html.count(anchor), 'Unexpected portal change ' + optional)
+    for link in ['/cutecube/', '/athumbnail/']:
         require('href="' + link + '"' in html, 'Missing link ' + link)
     return html
 

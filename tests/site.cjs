@@ -570,10 +570,12 @@ async function main(){
   await checkEntrance(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
-   for(const route of ['/game/','/elasticity/','/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
+   for(const route of ['/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
+   for(const route of ['/game/','/elasticity/'])assert.equal(await page.locator('a[href="'+route+'"]').count(),0,route);
+   assert.match(await page.locator('.caption').first().innerText(),/02/);
    await page.locator('a[href="/athumbnail/"]').first().click();
    await page.locator('#scene').waitFor();assert.equal(page.url(),url.href);
-   console.log('Amos Projects has all four links');
+   console.log('Amos Projects shows the editor and partner only');
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}
