@@ -6,6 +6,20 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.21':{
+  date:'2026-12-27',title:['经典材质与 3D 姿势','Classic textures and 3D poses'],
+  items:[
+   ['在「材质包」中选择 Java 1.8.9 或 1.12.2。首次使用需联网，也可以导入本机对应版本的原版 JAR。','Choose Java 1.8.9 or 1.12.2 in Resource packs. Go online the first time or import a matching local vanilla client JAR.','grass','经典材质','Classic textures'],
+   ['将玩家放入 3D 场景时，保留封面上的动作、握持和画面旋转。转动机位时人物固定在原来的方向。','Players placed in 3D retain the original pose, grip and canvas rotation. Orbit to inspect them from any angle.','hero','人物朝向','Pose and orientation'],
+   ['可导入配套光影 ZIP，支持控制光影强度并在工程里保存参数。','Import a compatible lighting ZIP and keep the lighting settings in the project.','sun','光影包','Lighting packs']
+  ],
+  details:[
+   ['打开「字效 → 3D 标题」，拖动文字检查角度，选择方块纹理和厚度。可添加到画布或单独导出透明 PNG。','Open Type → 3D Title. Drag to orbit and choose a texture and depth. Add editable text or export it as a transparent PNG.'],
+   ['选中 3D 人物，打开「位置与大小」单独调整地面投影。不会更改原来 2D 封面的投影强度。','Select a staged player and open Transform to adjust its ground shadow independently.'],
+   ['原版旧材质来自相应的 Java 客户端，较新的物品和方块沿用基础材质。','Historic textures come from the selected Java client. Later blocks and items use the base resources.'],
+   ['移动镜头时重用模型和材质，停下后恢复精细预览。','The moving view reuses model and texture data. Detailed previews resume when the camera stops.']
+  ]
+ },
  '0.6.20':{
   date:'2026-12-27',title:['三代光照与关节图层','Lighting eras and joint layers'],
   items:[

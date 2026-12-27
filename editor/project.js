@@ -306,6 +306,7 @@ function validate(s){
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&(l.placeholder||typeof l.file==='string'&&l.file.startsWith('file-')),'所选工程的元素版本不可用');
    if(l.mineHit!=null)check(C.isParticle(l),'方块裂纹只可附加在碎片图层');
    if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');
+   if(l.title3d!=null)check(C.byLabel[l.id]?.type==='title'&&C.type3D.valid(l.title3d)&&typeof l.text==='string'&&l.text.length<=48&&range(l.border,0,16),'3D 标题参数无效');
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(l.picture!==undefined)check(l.id==='file'&&C.pictures.valid(l.picture),'图片裁切或外观参数无效');
    if(l.floatPanel!==undefined)check(C.floatPlanes.allowed(l)&&C.floatPlanes.valid(l.floatPanel),'界面透视的四个角不能交叉或重叠');

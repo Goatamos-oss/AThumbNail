@@ -45,7 +45,7 @@ function draw(canvas,labels,fx=[],bg=['#242f48','#111624']){
  for(const label of labels)C.paintLabel(g,label,w/1280);
  g.restore();
 }
-A.openLooks=ref=>{
+A.openLooks=(ref,page='')=>{
  const s=A.s,sel=A.selected(),picked=sel.kind==='label'&&C.byLabel[sel.obj.id]?.type==='title'&&!A.locked(sel.obj.uid)?sel.obj:null;
  const match=C.titleMatches?.[ref?.ref];
  const chosen=C.studyById[ref?.ref]||C.studyById[match?.[0]];
@@ -57,6 +57,7 @@ A.openLooks=ref=>{
  A.modal('标题与光效',`<div id="looks">
   <div class="looks-nav">
    <button data-page="study" aria-pressed="true">${icon('layers')}封面排版 · ${studies.length}</button>
+   <button data-page="3d">${icon('box')}${C.i18n.english?'3D Title':'3D 标题'}</button>
    <button data-page="type">${icon('type')}单行字效</button>
    <button data-page="pack">带光效组合</button>
    <button data-page="fx">${icon('sun')}光效与标注</button>
@@ -66,6 +67,7 @@ A.openLooks=ref=>{
    <div class="looks-grid study-cards">${studies.map(p=>tile('study',p.ref,p.name,(p===chosen?'推荐 · ':'')+studyName(p)+' · '+(studyMeta(p)?.[1]||'示例 3')+' · '+p.lines.length+' 段')).join('')}</div>
    <div id="study-edit" hidden></div>
   </section>
+  <section id="title3d" data-pages="3d" hidden></section>
   <section data-pages="type" hidden>
    <div class="looks-entry"><input id="look-text" maxlength="48" aria-label="试写标题" placeholder="输入标题，实时预览所有样式" value="${esc(picked?.text||'')}">
     ${picked?'<label><input type="checkbox" id="look-replace" checked> 修改选中标题</label>':''}
@@ -116,7 +118,9 @@ A.openLooks=ref=>{
    draw(b.querySelector('canvas'),[obj]);
   }
  }
+ let closeTitle;
  function previews(key){
+  if(key==='3d'&&!closeTitle)closeTitle=C.type3D.open($('title3d'),picked,(settings,update)=>apply('3d','brick',settings,update));
   if(key==='type')return refresh();
   if(key==='pack')for(const b of root.querySelectorAll('[data-look=pack]')){
    const pack=packs[b.dataset.which];
@@ -128,16 +132,16 @@ A.openLooks=ref=>{
    draw(b.querySelector('canvas'),[],[f]);
   }
  }
- function apply(kind,key){
+ function apply(kind,key,settings,update){
   const added=[],fx=[];let lamp=null,replaced=null;
   if(kind==='study')added.push(...C.studyLayers(activeStudy,words()));
-  else if(kind==='type'){
-   const props=recipe(key);
-   if(picked&&$('look-replace')?.checked)replaced=props;
+  else if(kind==='type'||kind==='3d'){
+   const props=settings||recipe(key);
+   if(picked&&(settings?update:$('look-replace')?.checked))replaced=props;
    else{
     const pos=ref?.regions?.[0];
     const obj=C.labelLayer('font-'+key,props),img=C.labelImage(obj,640);
-    let width=pos?C.clamp(pos[2]*4.2,215,1220):key==='prism'?1110:672;
+    let width=pos?C.clamp(pos[2]*4.2,215,1220):settings?890:key==='prism'?1110:672;
     const ratio=img.height/img.width;
     width=Math.min(width,Math.round(502/ratio));
     const bound=width*ratio/2+5;
@@ -152,7 +156,7 @@ A.openLooks=ref=>{
   if(added.length+s.labels.length>120||fx.length+s.fx.length>C.effectLimit){A.toast('图层已满，请先移除部分元素或光效');return}
   A.close();A.directPose.off2D();
   A.change(()=>{
-   if(replaced){delete picked.aspect;Object.assign(picked,replaced)}
+   if(replaced){delete picked.aspect;delete picked.title3d;Object.assign(picked,replaced)}
    if(lamp)light(s,lamp);
    s.labels.push(...added);s.fx.push(...fx);
    if(added.length||replaced){
@@ -184,7 +188,8 @@ A.openLooks=ref=>{
    refresh();
   }else if(b.dataset.look)apply(b.dataset.look,b.dataset.which);
  };
- A.disposePanel=()=>{observer.disconnect();cancelAnimationFrame(pending)};
- if(picked&&!ref)root.querySelector('[data-page=type]').click();
+ A.disposePanel=()=>{closeTitle?.();observer.disconnect();cancelAnimationFrame(pending)};
+ if(page==='3d'||picked?.title3d&&!ref)root.querySelector('[data-page="3d"]').click();
+ else if(picked&&!ref)root.querySelector('[data-page=type]').click();
 };
 })();

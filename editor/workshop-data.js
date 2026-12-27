@@ -55,6 +55,10 @@ function layer(src,fx=false){
  }
  if(d.mobShape)check(Object.hasOwn(C.mobs,d.id)&&C.validMobShape(d.mobShape));
  if(d.faceParts)check(Object.hasOwn(C.mobs,d.id)&&C.validFace(d.faceParts));
+ if(!fx&&src.title3d!=null){
+  check(C.byLabel[src.id]?.type==='title'&&C.type3D.valid(src.title3d),'3D 标题参数无效');
+  d.title3d=structuredClone(src.title3d);
+ }
  if(!fx&&src.titleOverlap&&C.byLabel[src.id]?.type==='title')d.titleOverlap=src.titleOverlap;
  if(!fx&&src.id==='first-person'){
   Object.assign(d,pick(src,Object.keys(C.povDefaults).filter(k=>k.startsWith('pov')).join(' ')));

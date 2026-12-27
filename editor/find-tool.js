@@ -67,6 +67,7 @@ function shortcuts(d){
   add('后期','图片处理','image','选择图片 → 圆角与边框','圆边 原边 圆角 画中画 卡片 阴影 投影 描边 边框 相框 裁剪 裁切 混合模式 图片滤镜 头像 crop frame round radius corners shadow photo border image','picture-tools');
   add('素材','添加瞄准环','focus','加元素 → 箭头与标注','准星 红色 十字 aim guide crosshair reticle','label','aim-ring');
   add('后期','标题穿插','type','选择标题 → 元素内容 · 没有标题时添加一个','标题遮挡 人物压字 文字穿插 手臂 武器 手持物 遮住字 抠图 蒙版 标题前后关系','title-overlap');
+  add('素材','3D 标题','type','画布工具栏 → 字效 → 3D 标题','3d字体 3d标题 立体字 三维文字 方块字 title generator extrude 字效','open-title3d');
   add('素材','立体标题与光效','type','预览工具栏 → 字效','3d字 3D字体 立体文字 标题 金红 渐变 字效 光影 特效 像素方砖 霓虹 打字','open-looks');
   add('素材','像素字体与名牌','type','素材库 → 像素字体','字体 文字 像素字 像素风 玩家名牌 昵称 对白 字幕 聊天 字效 font pixel ziti','vault','fonts');
   add('素材','绘制像素对象','pixel','画笔、填色、取色、对称绘制 · B','画板 画图 像素画 自定义图标 pixel draw','pixel-open');
@@ -245,6 +246,7 @@ function routes(scene){
  set('背景滤镜',(desk?edit:'背景')+' / 背景滤镜','#desk-effects,[data-action=bg-tones]');
  set('2D 天气',edit+' / 天气','#cover-weather,#desk-effects');
  set('镜头效果',d?'3D 布景 / 摄像机 / 镜头效果':edit+' / 镜头效果',d?'[data-action=finder-pane][data-val=camera]':'#desk-effects,#cover-lens');
+ set('3D 标题','画布工具栏 / 字效 / 3D 标题','[data-action=open-looks]');
  set('立体标题与光效','画布工具栏 / 字效','[data-action=open-looks]');
  set('标题穿插','选中标题 / 当前对象 / 元素内容','#properties');
  set('添加瞄准环','元素 / 2D / 箭头与标注');

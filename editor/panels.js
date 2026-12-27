@@ -832,12 +832,20 @@ A.objectPanel=()=>{
   if(editable==='title'){
    prop+=select('标题穿插','o.titleOverlap',C.titleOverlaps,'none')+
     note('选中的部位会盖住标题，身体留在字后。换动作时自动跟随。');
+   if(d.title3d){
+    prop+=btn('open-title3d',C.i18n.english?'Edit 3D title':'编辑 3D 标题','type','','wide')+
+     slide(C.i18n.english?'Depth (%)':'立体厚度 (%)','o.title3d.depth',0,90)+
+     slide(C.i18n.english?'Yaw (°)':'左右旋转 (°)','o.title3d.yaw',-68,68)+
+     slide(C.i18n.english?'Pitch (°)':'俯仰 (°)','o.title3d.pitch',-65,65)+
+     color('侧面颜色','o.sideColor',d.edge)+color('渐变底色','o.bottom',d.color);
+   }else{
    prop+=btn('open-looks','浏览立体字与光效','type','','wide')+select('标题字形','o.style',C.titleStyles,'classic');
    if(!d.style||d.style==='classic')prop+=toggle('简洁粗体','o.cleanType')+range('字高 (%)','o.letterHeight',50,200,d.letterHeight??100);
    if(Object.hasOwn(C.depthRecipes,d.style))prop+=select('字体','o.titleFont',C.depthFonts,'auto')+
     color('侧面颜色','o.sideColor',d.edge)+slide('立体收缩 (%)','o.vanish',0,45)+slide('斜体倾角 (%)','o.lean',-40,40)+
     slide('色散','o.fringe',0,10,.1)+slide('投影强度 (%)','o.drop',0,100);
    if(d.style&&d.style!=='classic')prop+=color('渐变底色','o.bottom',d.color)+slide('立体厚度','o.depth',0,24);
+   }
   }
   if(editable==='title'||editable==='name')prop+=graphicShadow(d,'o');
   if(d.bracket)prop+=color('方括号','o.bracket');
@@ -897,7 +905,7 @@ A.objectPanel=()=>{
   if(editable==='name')prop+=slide('底色不透明度 (%)','o.bg',0,100)+toggle('文字加粗','o.pixelBold')+toggle('发光字','o.shine')+toggle('文字阴影','o.shadow')+(!d.bg?toggle('黑色描边','o.textBorder'):'')+slide('倾斜','o.slant',-.5,.5,.01);
   if(['title','mark','arrow'].includes(editable)){
    if(editable!=='mark')prop+=color('边线颜色','o.edge');
-   prop+=slide('边线宽度','o.border',0,45);
+   prop+=slide('边线宽度','o.border',0,d.title3d?16:45);
   }
   if(editable==='arrow')prop+=toggle('用投影代替描边','o.shadow')+btn('source-position','居中放置','focus','','wide');
   if(['heart','bar','callout'].includes(editable))prop+=select('爱心样式','o.icon',C.heartStyles);

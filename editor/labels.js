@@ -388,6 +388,7 @@ function asset(d,f,sz){
   g.fillStyle=d.color;g.fill();return c;
  }
  if(f.type==='title'){
+  if(d.title3d)return C.type3D.render(d,sz);
   if(Object.hasOwn(C.depthRecipes,d.style))return C.depthTitle(d,sz);
   if(d.style&&d.style!=='classic')return displayTitle(d,sz);
   const c=C.canvas(1),text=d.text||' ',font=(d.cleanType?'bold ':'1000 ')+(d.id==='infty'?'187':'100')+'px '+
@@ -447,7 +448,7 @@ C.labelImage=(d,width=384,light)=>{
  if(f.type==='particle')return C.particleImage(d,width);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.title3d,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
  const img=asset(d,f,sz);if(!img)return null;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}

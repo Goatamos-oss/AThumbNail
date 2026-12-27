@@ -16,7 +16,7 @@
  <link rel="preload" href="art/solstice.webp" as="image" fetchpriority="high">
  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
  <link rel="stylesheet" href="system.css?v={{VERSION}}-r2">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow4">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-snow4-deb2">
  <script src="community/shelf.js?v={{VERSION}}-r2" defer></script>
  <script src="gallery.js" defer></script>
  <script src="editor/theme-spec.js?v=1" defer></script>
@@ -354,12 +354,26 @@
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
    </div>
   </div>
-  <div class="linux-download">
-   <a href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-1_all.deb">
-    <svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download for Linux (.deb)">下载 Linux 版 (.deb)</span>
-   </a>
-   <span data-en="Debian 13 · Beta">Debian 13 · 测试版</span>
-   <a href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}/docs/LINUX.md" data-en="Installation notes">安装说明</a>
+  <div class="linux-download linux-panel">
+   <div class="linux-platform">
+    <svg class="px" aria-hidden="true" viewBox="0 0 24 24">
+     <path fill="#133734" d="M9 1h6v1h2v2h1v6h1v2h1v2h1v3h1v3h-3v2h-4v1H9v-1H5v-2H2v-3h1v-3h1v-2h1v-2h1V4h1V2h2z"/>
+     <path fill="#37605b" d="M9 2h5v1H9v1H8v5H7V4h1V3h1zm-4 11h1v3H5v2H4v-3h1z"/>
+     <path fill="#fffdf3" d="M8 6h3v4H8zm5 0h3v4h-3zm-4 5h6v1h1v2h1v3h1v3h-3v1H9v-1H6v-3h1v-3h1v-2h1z"/>
+     <path fill="#16302d" d="M10 7h1v2h-1zm3 0h1v2h-1z"/>
+     <path fill="#a9dcd2" d="M13 20h2v-2h1v-5h1v3h1v4h-3v1h-2z"/>
+     <path fill="#ffbc41" d="M11 9h2v1h2v1h-2v1h-2v-1H9v-1h2zM5 18h3v1h1v2h1v2H4v-1H2v-2h2v-1h1zm11 1v-1h3v1h1v1h2v2h-2v1h-6v-2h1v-2z"/>
+     <path fill="#ea8425" d="M11 11h2v1h-2zM4 22h6v1H4zm10 0h6v1h-6z"/>
+    </svg>
+    <div>
+     <h3 data-en="Linux">Linux 版</h3>
+     <p class="meta"><span>Debian 13</span><b>·</b><span data-en="Beta">测试版</span></p>
+    </div>
+   </div>
+   <div class="linux-actions">
+    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-1_all.deb" aria-label="下载 Linux 版 (.deb)" data-label="Download for Linux (.deb)"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .deb">下载 .deb</span></a>
+    <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}/docs/LINUX.md"><span data-en="Installation notes">安装说明</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+   </div>
   </div>
   <div class="verify">
    <p><span data-en="The unsigned Windows beta adds a desktop shortcut and requires ">Windows 测试版未签名，首次运行会创建桌面快捷方式，需要 </span><a href="https://developer.microsoft.com/microsoft-edge/webview2/" rel="noopener noreferrer">Microsoft Edge WebView2</a><span data-en=".">。</span></p>

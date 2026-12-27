@@ -64,7 +64,7 @@ C.sceneDraft=(d,cam,light,save=false)=>{
  ...C.sceneFlags(d,save),
  embers:C.localEmitters(d,save),teamLight:C.teamIrradiance(d,save),
  targets:!save&&d.draft?.labels.some(a=>a.gazeTarget?.startsWith('cam-'))?d.cameras?.list():undefined,
- cam,light,render,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,poseAxes:axes(p),legacyLift:p.legacyLift,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,grid:grid(p),brightness:render?.environment===false?[15,0]:C.standLight(d.data,p),daylight:render?.environment===false?1:C.standSun(d.data,p,light)})),
+ cam,light,render,teams:d.teams?.length?d.teams:undefined,focus:C.newFocus(d.focus),style:d.style,weather:d.weather,match:$('match-light').checked,stage:d.stands.map(p=>({id:p.id,at:p.at.slice(),heading:p.heading,tilt:p.tilt||0,poseAxes:axes(p),legacyLift:p.legacyLift,groundShadow:p.groundShadow,height:p.height,dim:p.dim,raise:p.raise||0,on:p.on,offset:p.offset?.slice(),cut:p.cut,grid:grid(p),brightness:render?.environment===false?[15,0]:C.standLight(d.data,p),daylight:render?.environment===false?1:C.standSun(d.data,p,light)})),
  dimension:C.sceneDimension(d.data),origin:[...d.data.origin]
  };
 };
@@ -630,7 +630,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(d.stands.length>=C.stageCapacity){status('场景对象已满。批量铺方块请使用搭建工具。');return false}
    p={id,...hit,height:a.uid?C.stageScale(a):1.84,heading:a.resource?.startsWith('block/')?180:C.lookAtCamera(d.frame.cam,d.data.origin,hit),raise:a.uid?C.stageLift(a):0};
    if(!d.newIDs.includes(id)||pasted.has(a))C.placeFromLayer(a,p,d.frame.cam,d.data.origin);
-   if(copyPreset?.id===id){const {heading,height,raise,tilt,poseAxes,legacyLift}=copyPreset;Object.assign(p,{heading,height,raise,tilt,poseAxes,legacyLift});copyPreset=null}
+   if(copyPreset?.id===id){const {heading,height,raise,tilt,poseAxes,legacyLift,groundShadow}=copyPreset;Object.assign(p,{heading,height,raise,tilt,poseAxes,legacyLift,groundShadow});copyPreset=null}
    d.stands.push(p);
   }else{p.at=hit.at;p.dim=hit.dim;p.on=hit.on;p.offset=hit.offset}
   if(!dragging&&C.isStageBlock(a)){
@@ -1250,6 +1250,7 @@ C.setupStaging=(d,restore,opts)=>{
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
       maker('悬空 (格)','stand-raise',-8,48,p.raise||0,.05)+
+      (!mob?maker(C.i18n.english?'Ground shadow (%)':'地面投影 (%)','stand-ground-shadow',0,180,p.groundShadow??a.shadow??100):'')+
       (mob?'':maker('头部大小 (%)','stand-head',60,180,a.headScale||100)+
        ['right','left'].map(side=>maker((side==='right'?'右':'左')+'臂粗细 (%)','stand-width-'+side,70,160,a.hands[side].armWidth??100)+
         maker((side==='right'?'右':'左')+'臂扭转 (°)','stand-twist-'+side,-90,90,a.hands[side].twist||0)).join('')+
@@ -1283,7 +1284,7 @@ C.setupStaging=(d,restore,opts)=>{
     const copy=structuredClone(a);
     if(C.isParticle(copy))copy.particleFrom=copy.particleTo='';
     if(a.uid)copy.uid=C.uid();else{copy.id='actor-'+C.uid();copy.name=copy.name.slice(0,48)+' 副本'}
-    delete copy.mask;if(create(copy)&&p){copyPreset={id:getID(copy),heading:p.heading,height:p.height,raise:p.raise||0,tilt:p.tilt||0,poseAxes:p.poseAxes?.slice(),legacyLift:p.legacyLift}}
+    delete copy.mask;if(create(copy)&&p){copyPreset={id:getID(copy),heading:p.heading,height:p.height,raise:p.raise||0,tilt:p.tilt||0,poseAxes:p.poseAxes?.slice(),legacyLift:p.legacyLift,groundShadow:p.groundShadow}}
    });
    click('stand-face',()=>p.heading=C.lookAtCamera(cam(),d.data.origin,p));
    click('stand-flip',()=>p.heading=C.turn(p.heading+180));
@@ -1302,7 +1303,7 @@ C.setupStaging=(d,restore,opts)=>{
    last='';paint();
   },
   set(k,v){
-   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise|ui-angle)$/.test(k))return;
+   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise|ground-shadow|ui-angle)$/.test(k))return;
    if(k==='stand-heading')p.heading=v;
    if(k==='stand-pitch'){p.tilt=v;if(!subject()?.uid)p.poseAxes??=[0,0]}
    const a=subject();
@@ -1338,6 +1339,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(k==='stand-height')p.height=v;
    if(k==='stand-scale')p.height=C.clamp(v*C.stageScale(subject())/100,.3,16);
    if(k==='stand-raise')p.raise=v;
+   if(k==='stand-ground-shadow'&&!a.uid)p.groundShadow=v;
    stack();
   }
  };

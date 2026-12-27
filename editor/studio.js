@@ -632,6 +632,7 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
  'edit-gui':()=>A.editGameUI(),
  'canvas-pose':()=>{editView();if(A.mobTarget())return A.mobStudio();A.directPose.toggle2D()},
  'open-looks':()=>A.openLooks(),
+ 'open-title3d':()=>A.openLooks(null,'3d'),
  'open-lens':()=>A.openLens(),
   'open-weather':val=>A.openWeather(val),
  'relight':()=>A.openRelight(),
@@ -961,6 +962,7 @@ function field(el,finishing=false){
  if(el.type==='text')v=v.replace(/[<>]/g,'');
  if(obj?.playerName&&k==='text')obj.width=C.clamp(v.length*43,177,452);
  if(key==='o.style'||key==='o.text')delete obj.aspect;
+ if(key==='o.style')delete obj.title3d;
  if(key==='o.style'&&Object.hasOwn(C.depthRecipes,v))Object.assign(obj,C.titleRecipe(v,obj.text));
  if(key==='a.yaw'){pickAim();A.actor().facing='fixed'}
  if(key==='f.bind'&&obj.bind!==v){

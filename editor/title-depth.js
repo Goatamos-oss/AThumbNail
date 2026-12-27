@@ -87,6 +87,7 @@ function shape(d){
   w:Math.max(18,m.actualBoundingBoxLeft+m.actualBoundingBoxRight),
   h:Math.max(20,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)};
 }
+C.titleShape=shape;
 const tint=(matte,colour)=>{
  const c=C.canvas(matte.width,matte.height),g=c.getContext('2d');
  g.drawImage(matte,0,0);g.globalCompositeOperation='source-in';g.fillStyle=colour;g.fillRect(0,0,c.width,c.height);return c;

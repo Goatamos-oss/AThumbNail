@@ -47,7 +47,7 @@ C.validStage=view=>{
   ranges(cam.f,60,6500)&&ranges(cam.yaw,-720,720)&&ranges(cam.pitch,-90,90)&&
   new Set(stage.map(p=>p?.id)).size===stage.length&&stage.every(p=>typeof p?.id==='string'&&p.id.length<=100&&array(p.at)&&
    typeof p.dim==='string'&&p.dim.length<81&&ranges(p.height,.3,16)&&ranges(p.heading,-720,720)&&
-   (p.raise==null||ranges(p.raise,-8,48))&&(p.tilt==null||ranges(p.tilt,-270,270))&&
+   (p.groundShadow==null||ranges(p.groundShadow,0,180))&&(p.raise==null||ranges(p.raise,-8,48))&&(p.tilt==null||ranges(p.tilt,-270,270))&&
    (p.poseAxes==null||array(p.poseAxes,2,360)&&ranges(p.poseAxes[1],-90,90))&&
    (p.legacyLift==null||typeof p.legacyLift==='boolean')&&
    (p.offset==null||array(p.offset,2,16))&&
@@ -165,6 +165,9 @@ C.restoreStagePose=(a,p,cam)=>{
  if(p.raise>0&&(p.tilt||a.rotation))p.legacyLift=true;
 };
 C.worldRig=(a,p)=>{
+ // This override belongs to the stand. A flat cutout may have been
+ // intentionally shadowless against a painted backdrop.
+ if(a&&p?.groundShadow!=null)a={...a,shadow:p.groundShadow};
  if(!p||!a||a.motes||a.stageBlock||a.modelOnly||a.crystalOnly)return a;
  const tilt=p.tilt||0,roll=a.roll||0,spin=a.rotation||0;
  if(!tilt&&!roll&&!spin)return a;

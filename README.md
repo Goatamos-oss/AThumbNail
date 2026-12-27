@@ -6,7 +6,7 @@
 
 **界面语言** · 官网、网页版编辑器和桌面版首次打开会分别询问语言。编辑器里点右上角「⋯」切换语言，旧版可直接点顶部的语言按钮。取消「记住选择」后，下次进入会重新询问。
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [Linux 测试版](docs/LINUX.md) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.20.md) · [0.6.19 更新](docs/releases/0.6.19.md) · [0.6.18 更新](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [Linux 测试版](docs/LINUX.md) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.21.md) · [0.6.20 更新](docs/releases/0.6.20.md) · [0.6.19 更新](docs/releases/0.6.19.md) · [0.6.18 更新](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 **[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
 
@@ -17,6 +17,8 @@
 AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的构图，换上自己的皮肤、场景和道具，调整光源，导出图片。无需账号或激活码。
 
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
+
+**0.6.21**　在「字效 → 3D 标题」设置方块字的厚度、角度和材质，也能单独导出透明 PNG。选择 Java 1.8.9 或 1.12.2 原版材质，导入配套的光影 ZIP。把 2D 玩家放进 3D 时保留其握姿、透视方向和旋转。详见[使用说明](docs/releases/0.6.21.md)。
 
 **0.6.20**　在「3D 布景 → 光影 → 原版」选择 1.8.9、1.12.2 或 1.21+ 光照，在「材质包 → 画面材质」独立切换年代材质。可导入本机的 Java 版 JAR 或 ZIP 资源包。选中人物，打开「姿势 → 关节图层」让远侧腿被马身挡住。在「3D 布景 → 方块 → 搭建 → 裂纹」调整方块破损程度和碎片。详见[使用说明](docs/releases/0.6.20.md)。
 

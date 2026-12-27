@@ -1,0 +1,53 @@
+/* Title effects stay inside the same resizable dialog on touch and desktop. */
+#looks:has(#title3d:not([hidden])){gap:11px}
+#looks #title3d{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(275px,1fr);gap:18px;align-items:start;min-width:0;--t3-line:color-mix(in srgb,currentColor 14%,transparent)}
+#title3d *{min-width:0}
+.t3-left,.t3-tools{display:grid;gap:12px}
+.t3-stage{position:relative;isolation:isolate;display:grid;overflow:hidden;border-radius:8px;border:1px solid var(--t3-line);height:clamp(146px,29vh,286px);background-color:#152332;background-image:radial-gradient(ellipse at 45% 30%,#38536799,transparent 78%),linear-gradient(45deg,#ffffff07 25%,transparent 25%,transparent 75%,#ffffff07 75%),linear-gradient(45deg,#ffffff07 25%,transparent 25%,transparent 75%,#ffffff07 75%);background-position:0 0,0 0,12px 12px;background-size:auto,24px 24px,24px 24px}
+#t3-board{display:block;position:absolute;top:0;left:0;width:100%;height:calc(100% - 32px);touch-action:none;cursor:grab;outline-offset:-3px}
+#t3-board:active{cursor:grabbing}
+.t3-hint{position:absolute;bottom:7px;inset-inline:11px;display:flex;align-items:center;gap:8px;font-size:12px;color:#bfd2de}
+.t3-hint span{flex:1}
+#title3d .t3-hint button{height:25px;min-height:24px;padding:0 9px;border:1px solid #ffffff30;background:#ffffff0d;color:#eaf7ff;font-size:12px}
+#title3d .t3-hint button:hover{background:#ffffff26}
+.t3-words{display:flex;align-items:center;gap:10px}
+.t3-words input{flex:1;font-size:16px;font-weight:700}
+.t3-words span{font:12px ui-monospace,monospace;opacity:.66;white-space:nowrap}
+.t3-surfaces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+#title3d .t3-surfaces button{display:grid;gap:1px;align-content:center;text-align:center;padding:3px 2px 6px;height:auto;font-size:12px;line-height:1.35;overflow:visible}
+.t3-surfaces canvas{width:100%;max-width:88px;margin:auto}
+#title3d .t3-surfaces button[aria-pressed=true]{outline:2px solid var(--accent,#58d79c);outline-offset:-1px;background:var(--select)}
+.t3-picks,.t3-inks,.t3-replace,.t3-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.t3-picks label,.t3-inks label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.t3-picks label{flex:1}
+#title3d .t3-picks select{width:auto;flex:1}
+#title3d input[type=color]{height:28px;width:34px;padding:2px;cursor:pointer;flex-shrink:0}
+#title3d input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#title3d input[type=color]::-webkit-color-swatch{border:0;border-radius:3px}
+.t3-inks label{cursor:pointer}
+#title3d fieldset{display:grid;gap:6px;margin:0;padding:7px 12px 12px;border:1px solid var(--t3-line);border-radius:6px;min-width:0}
+.t3-tools legend{padding:0 6px;font-size:12px;font-weight:650;color:var(--accent)}
+#title3d fieldset label{display:grid;grid-template-columns:5.5em 1fr 3em;gap:7px;font-size:13px;align-items:center;min-height:24px}
+#title3d input[type=range]{width:100%;margin:0;min-width:0}
+.t3-tools output{text-align:right;font-variant-numeric:tabular-nums}
+.t3-actions button{flex:1;min-height:35px}
+#title3d .t3-actions .primary{flex:1.6}
+.t3-replace{justify-content:start;gap:6px}
+.t3-tools small{font-size:12px;opacity:.75;line-height:1.5}
+@media(max-width:750px){
+ #looks #title3d{grid-template-columns:minmax(0,1fr)}
+ .t3-left,.t3-tools{gap:10px}
+ #title3d .t3-stage{height:clamp(147px,27vh,222px)}
+ .t3-inks,.t3-picks{flex-wrap:wrap}
+ .t3-picks label{flex-basis:135px}
+ .t3-inks label{gap:4px;font-size:12px}
+ .t3-inks{gap:5px}
+ #title3d input[type=color]{width:28px}
+ .t3-actions{padding:4px 0}
+ #title3d .t3-actions button{min-height:42px}
+}
+@media(max-width:490px){
+ .t3-surfaces{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #title3d .t3-surfaces button{grid-template-columns:auto auto;align-items:center;justify-content:center;column-gap:4px;padding:5px 3px}
+ .t3-surfaces canvas{width:38px}
+}
