@@ -153,7 +153,7 @@
  function navigation(){
   const part=location.hash.slice(1).split(/[?/]/)[0]||'featured';
   $('routes').replaceChildren(...['featured','workshop','projects','examples'].map(k=>{
-   const a=link(names()[k],'#'+k);if(part===k||(k==='featured'&&['latest','popular','post'].includes(part)))a.setAttribute('aria-current','page');return a;
+   const a=link(k==='featured'?t('社区作品','Gallery'):names()[k],'#'+k);if(part===k||(k==='featured'&&['latest','popular','post'].includes(part)))a.setAttribute('aria-current','page');return a;
   }));
   $('routes').setAttribute('aria-label',t('社区','Community'));
   $('post-new').lastElementChild.textContent=t('投稿','Submit');
@@ -440,6 +440,7 @@
   const size=18,page=Math.max(1,Math.min(9999,parseInt(query.page,10)||1));
   const moderating=queues.includes(feed),mine=moderating||['mine','following','saved'].includes(feed),title=names()[feed];
   const explore=['featured','latest','popular'].includes(feed);
+  const popular=feed==='popular',period=window.athShelf.periodKey(query.period);
   const themes=feed==='workshop'&&query.kind==='ui';
   const container=el('section','explore'),loading=el('p','loading',t('正在加载…','Loading…'));
   if(!creator){
@@ -465,23 +466,30 @@
   filter.setAttribute('aria-label',t('按分类筛选','Category'));state.setAttribute('aria-label',t('按状态筛选','Status'));
   if(feed==='mine')more.append(state);
   if(!['projects','workshop','examples'].includes(feed))more.append(filter);
-  const apply=()=>{
+  const address=(target,range,term=q.value.trim())=>{
    const params=new URLSearchParams();
-   if(q.value.trim())params.set('q',q.value.trim());
+   if(target==='popular')params.set('period',range);
+   if(term)params.set('q',term);
    if(filter.value&&feed!=='projects')params.set('kind',filter.value);
    if(state.value&&feed==='mine')params.set('state',state.value);
-   const target=path+(params.size?'?'+params:'');
-   goto(target);
+   return target+(params.size?'?'+params:'');
   };
+  const apply=()=>goto(address(path,period));
   filter.onchange=state.onchange=apply;q.onsearch=()=>{if(!q.value&&query.q)apply()};
   search.onsubmit=e=>{e.preventDefault();apply()};
   if(explore){
-   const tabs=['featured','latest','popular'];
-   choices.append(tabbar(tabs.map(k=>[k,names()[k]]),feed));
+   const tabs=['featured','popular','latest'];
+   const bar=tabbar(tabs.map(k=>[k,names()[k]]),feed);
+   bar.setAttribute('aria-label',t('浏览作品','Browse work'));
+   Array.from(bar.children).forEach((a,i)=>{a.href='#'+address(tabs[i],period)});
+   choices.append(bar);
   }
   if(moderating)choices.append(tabbar(queues.filter(k=>owner()||k!=='reports').map(k=>[k,names()[k]]),feed,'tabs queues'));
   search.append(more,searchLabel,submit);choices.append(search);
   if(creator?.posts!==0||query.q||query.kind)container.append(choices);
+  if(popular){
+   container.append(window.athShelf.periodPicker(period,value=>goto(address(path,value))));
+  }
   if(feed==='workshop'){
    const chips=row('types');
    for(const k of ['',...types]){
@@ -491,14 +499,21 @@
    }
    container.append(chips);
   }
-  if(query.q)container.append(tagLink(t('清除搜索','Clear search'),'#'+path+(themes?'?kind=ui':''),'text-link clear-filter','close'));
+  if(query.q)container.append(tagLink(t('清除搜索','Clear search'),'#'+address(path,period,''),'text-link clear-filter','close'));
   container.append(loading);
+  const previous=ctx.keepGrid&&screen.querySelector('.explore>.work-grid');
+  if(previous){
+   loading.hidden=true;
+   container.append(previous);
+  }
   if(creator)screen.append(container);else screen.replaceChildren(container);
+  if(ctx.rangeFocus)container.querySelector('.rank-period [aria-pressed=true]')?.focus({preventScroll:true});
   const local=creator?.id==='studio'||feed==='examples';
   let result={items:[],total:0},offline=false;
   const seed=!themes&&(local||page===1)&&(!creator||local)?filterExamples(feed,query):[];
   if(!local){
    const opts={feed:creator||feed==='published'?'latest':feed==='picks'?'featured':feed,page,size};
+   if(popular)opts.period=period;
    if(creator)opts.creator=creator.id;
    if(query.q)opts.q=query.q;
    if(filter.value)opts.kind=filter.value;
@@ -508,13 +523,19 @@
     opts.q=(uiSpec.prefix+' '+(query.q||'')).trim().slice(0,64);
    }
    if(state.value&&feed==='mine')opts.state=state.value;
-   try{result=await read('posts?'+new URLSearchParams(opts))}
+   try{
+    result=await read('posts?'+new URLSearchParams(opts));
+    if(popular&&(result.period!==period||result.items.some(p=>!Number.isInteger(p.periodLikes)))){
+     throw problem('offline');
+    }
+   }
    catch(e){
     if(mine||creator||e.status)throw e;
-    offline=true;
+    offline=true;result={items:[],total:0};
    }
   }
   if(!ctx.active())return;
+  if(previous)previous.remove();
   loading.remove();
   if(moderating){
    const count=el('span','queue-total',result.total);
@@ -526,7 +547,8 @@
    container.append(desc('在编辑器的「外观」里搭配颜色和字体，点「分享主题」投稿。','Open Appearance in the editor, choose colors and a font, then select Share theme.'));
   }
   const filled=seed.length&&result.items.length>0;
-  if(result.items.length)container.append(row('work-grid',...result.items.map(tile)));
+  if(result.items.length)container.append(row('work-grid',...result.items.map((item,index)=>tile(item,
+   popular?{period,position:(page-1)*size+index+1}:null))));
   if(filled)container.append(el('h2','subheading',t('官方素材','Starter assets')));
   if(seed.length)container.append(row('work-grid samples',...seed.map(tile)));
   const presets=themes&&page===1?looks.matches(query.q):[];
@@ -539,9 +561,9 @@
     shelf.append(row('ui-choice',entry,looks.jsonLink(theme)));
    }
    container.append(el('h2','subheading',t('内置风格与配色','Built-in looks')),shelf);
-  }else if(!seed.length&&!result.items.length){
+  }else if(!offline&&!seed.length&&!result.items.length){
    const empty=query.q||filter.value||state.value;
-   const cta=empty?tagLink(t('清除筛选','Clear filters'),'#'+path):
+   const cta=empty?tagLink(t('清除筛选','Clear filters'),'#'+path+(popular?'?period='+period:'')):
     feed==='mine'||(creator&&creator.id===session.user?.id)?tagLink(t('投稿','Submit'),'#submit','btn','plus'):
     feed==='picks'?tagLink(t('从已发布作品中挑选','Choose from published work'),'#published'):
     creator||moderating?null:explore||feed==='projects'?tagLink(t('浏览官方示例','Browse sample projects'),'#examples'):
@@ -568,7 +590,7 @@
   if(info.supporter===true)who.firstChild.append(el('b','support-badge',t('赞助者','Supporter')));
   if(info.bio)who.append(el('p','bio',info.bio));
   const stats=row('stats');
-  for(const [count,label] of [[info.posts,t('作品','Posts')],[info.projects,t('工程','Projects')],[info.featured,t('精选','Featured')],[info.followers,t('关注者','Followers')]]){
+  for(const [count,label] of [[info.posts,t('作品','Posts')],[info.projects,t('工程','Projects')],[info.featured,t('精选','Featured')],[info.followers,t('粉丝','Followers')]]){
    if(count!=null)stats.append(group('span','',el('b','',count),label));
   }
   who.append(stats);
@@ -1067,7 +1089,7 @@
   const entry=published?(p.example&&view!=='workshop'?'examples':view):p.author.id===session.user?.id?'mine':'review';
   const info=row('post-info',row('kicker',
    el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):theme?t('界面主题','UI theme'):kindName(p.kind)):stages()[p.state]),
-   p.example?null:el('time','subtle',when(p.published||p.updated))),heading(p.title),author(p.author));
+   p.example?null:el('time','subtle',when(p.published||p.updated))),heading(p.title),author(p.author,true));
   if(text)info.append(el('p','caption',text));
   if(p.author.supporter===true&&/^BV[A-Za-z0-9]{10}$/.test(p.video)){
    const video=tagLink(t('在哔哩哔哩看视频','Watch on Bilibili'),'https://www.bilibili.com/video/'+p.video+'/','text-link','external');
@@ -1348,12 +1370,16 @@
    history.replaceState(null,'','#submit');
    try{transfer(token[1])}catch(e){announce(e)}
   }
-  current=requested;
   const [path,params]=requested.split('?'),query=Object.fromEntries(new URLSearchParams(params));
-  const [route,id,from,...rest]=path.split('/'),ctx={path,query,active};
+  // Keep the previous results in place while a different time range loads.
+  const keepGrid=path==='popular'&&current.split('?')[0]===path&&!!screen.querySelector('.rank-period');
+  const rangeFocus=keepGrid&&!!screen.querySelector('.rank-period :focus');
+  current=requested;
+  const [route,id,from,...rest]=path.split('/'),ctx={path,query,active,keepGrid,rangeFocus};
   document.body.classList.remove('dev-open');
-  navigation();screen.setAttribute('aria-busy','true');screen.replaceChildren(el('p','loading',t('正在加载…','Loading…')));
-  window.scrollTo({top:0,behavior:'instant'});
+  navigation();screen.setAttribute('aria-busy','true');
+  if(!keepGrid)screen.replaceChildren(el('p','loading',t('正在加载…','Loading…')));
+  if(!rangeFocus)window.scrollTo({top:0,behavior:'instant'});
   try{
    if(rest.length||path.length>100||from&&route!=='submit')throw problem('missing');
    if(route==='setup'||route==='ready')return setup();
@@ -1393,7 +1419,10 @@
    prompt(e.code==='missing'?t('找不到作品','Entry not found'):t('暂时无法打开','Could not open this page'),message(e),
     tagLink(t('浏览社区','Browse'),'#featured','btn'),action(t('重试','Retry'),()=>refresh(),'btn border'));
   }finally{
-   if(active()){screen.removeAttribute('aria-busy');screen.focus({preventScroll:true})}
+   if(active()){
+    screen.removeAttribute('aria-busy');
+    if(!keepGrid||!screen.contains(document.activeElement))screen.focus({preventScroll:true});
+   }
   }
  }
  async function refresh(){

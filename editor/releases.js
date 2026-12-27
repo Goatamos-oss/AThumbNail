@@ -7,13 +7,14 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.24':{
-  date:'2026-12-27',title:['红石布景与经典材质','Redstone scenes and classic textures'],
+  date:'2026-12-28',title:['红石布景与经典材质','Redstone scenes and classic textures'],
   items:[
    ['打开「3D 布景 → 搭建 → 状态」，点选方块，直接调整朝向、开合、亮度和生长阶段等属性。','Choose 3D → Build → State and click a block to adjust its direction, opening, light level, growth stage and more.','grass','方块状态','Block states'],
    ['点击活塞头或底座，输入 0 到 100 的伸缩百分比。松开滑块就能定格。','Select a piston head or base and set its travel from 0 to 100%. Release the slider to freeze it.','diamond','活塞伸缩','Piston travel'],
    ['在「材质包」中选择 Java 1.8.9 或 1.12.2。首次使用需联网，也可以导入本机对应版本的原版 JAR。','Choose Java 1.8.9 or 1.12.2 in Resource packs. Go online the first time or import a matching local vanilla client JAR.','grass','经典材质','Classic textures']
   ],
   details:[
+   ['部分模板仍在打磨，当前预览不代表最终成品质量。','Some templates are still being refined. These previews do not represent the final quality.'],
    ['红石线可以自动转角、分叉和爬坡。也能选中一格，指定形状后旋转。','Dust connects around corners, across junctions and up steps. Pick a shape and rotate it for manual routing.','sun','红石走线','Wire routing'],
    ['在「状态」里切换拉杆或按「按线路更新通电」，查看这段线路的静态效果。','Toggle a lever in State or choose Update signal along wires for a static circuit preview.'],
    ['按 Ctrl+Z 一次撤销这次调整。活塞头需要前方留出一格，避免覆盖场景中的其他方块。','Press Ctrl+Z to undo the edit. Leave an empty cell in front of the piston to protect nearby blocks.'],

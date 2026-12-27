@@ -7,14 +7,20 @@
  <meta name="referrer" content="no-referrer">
  <title>创作社区 · AThumbNail</title>
  <link rel="icon" href="../icon.svg" type="image/svg+xml">
- <link rel="stylesheet" href="../system.css?v=4">
+ <style>
+ @media(prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-group(root){animation-duration:.18s}
+ }
+ </style>
+ <link rel="stylesheet" href="../system.css?v=5">
  <link rel="stylesheet" href="styles.css?v=9">
  <link rel="stylesheet" href="dashboard.css?v=1">
  <script defer src="../editor/artwork.js?v=1"></script>
   <script defer src="../editor/theme-spec.js?v=1"></script>
-  <script src="shelf.js?v=8" defer></script>
+  <script src="shelf.js?v=9" defer></script>
   <script src="themes.js?v=2" defer></script>
-  <script src="app.js?v=10" defer></script>
+  <script src="app.js?v=11" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" class="symbols">

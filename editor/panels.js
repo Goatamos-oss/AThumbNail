@@ -382,7 +382,7 @@ A.choices=()=>{
  if(st==='templates'){
   const arr=filtered(C.templateOptions).filter(t=>!A.favoritesOnly||A.favorites.has(t.id));
   A.desk.filterCount(arr.length);
-  html=(A.desk.active()?'':section(arr.length+' 套模板',q||A.category||A.favoritesOnly?btn('all-templates','显示全部','','','flat'):''))+'<div class="template-list">'+
+  html=(A.desk.active()?'':section(arr.length+' 套模板',q||A.category||A.favoritesOnly?btn('all-templates','显示全部','','','flat'):''))+'<p style="font-size:12px;line-height:1.5;margin:4px 0 10px;opacity:.86">'+(C.i18n?.english?'Some templates are still being refined. These previews do not represent the final quality.':'部分模板仍在打磨，当前预览不代表最终成品质量。')+'</p><div class="template-list">'+
    arr.map(d=>{
     const chosen=d.id===s.ref,src=C.local.cards[d.id]||C.local.photos[d.plate];
     return `<div class="template-row"><button class="template-card" data-action="apply-template" data-val="${d.id}" aria-pressed="${chosen}" title="${esc(d.creator+' · '+d.title)}">${src?img(src,d.name):'<span class="missing-preview">模板预览</span>'}<span><b class="cut">${esc(d.name)}</b><small>${esc(d.creator)} · ${d.id}${C.hasModelFit(d.id)?' · Hoplite':''}</small></span></button>${A.favoriteButton(d.id)}</div>`;

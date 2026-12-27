@@ -6,6 +6,32 @@
  const root=front?'':'../',route=front?'community/#':'#';
  const api=root+'api/community/';
  const tr=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+ const periods={
+  week:['最近一周','Past week',7],month:['最近一个月','Past month',30],
+  year:['最近一年','Past year',365],all:['所有时间','All time',0]
+ };
+ const periodKey=key=>Object.hasOwn(periods,key)?key:'week';
+ function periodHint(key){
+  const days=periods[key][2];
+  return days?tr('按近 '+days+' 天收到的赞排序','Ranked by likes in the last '+days+' days'):
+   tr('按累计获赞数排序','Ranked by all-time likes');
+ }
+ // The same four choices drive the moving shelf and the full results page.
+ function periodPicker(key,choose){
+  const line=el('div','rank-line'),buttons=el('div','rank-period');
+  buttons.setAttribute('role','group');
+  buttons.setAttribute('aria-label',tr('热门统计时间','Ranking period'));
+  for(const [value,[zh,en]] of Object.entries(periods)){
+   const button=el('button','',tr(zh,en));
+   button.type='button';button.dataset.period=value;
+   button.setAttribute('aria-pressed',String(value===key));
+   button.title=periodHint(value);
+   button.addEventListener('click',()=>{if(value!==key)choose(value)});
+   buttons.append(button);
+  }
+  line.append(buttons,el('span','rank-hint',periodHint(key)));
+  return line;
+ }
  const el=(tag,cls,content)=>{
   const node=document.createElement(tag);
   if(cls)node.className=cls;
@@ -66,16 +92,23 @@
   }
   return node;
  }
- function author(u){
+ function author(u,showFans=false){
   const a=link(null,route+'creator/'+u.id,'by-author');
   a.append(avatar(u),el('span',null,u.name));
   if(u.official===true&&u.id!=='studio'){a.title=tr('OP 管理员','OP Admin');a.append(el('b','author-op','OP'))}
   else if(u.id==='studio'){a.append(icon('check'));a.title=tr('官方示例','Sample project')}
   else a.title='@'+u.login;
   if(u.supporter===true)a.append(el('b','support-badge',tr('赞助者','Supporter')));
+  if(showFans&&Number.isSafeInteger(u.followers)){
+   const fans=el('span','author-fans'),count=u.followers;
+   const label=tr(count+' 粉丝',count+(count===1?' follower':' followers'));
+   fans.append(icon('users'),el('span','',label));
+   fans.title=label;
+   a.append(fans);
+  }
   return a;
  }
- function tile(p){
+ function tile(p,ranking=null){
   const container=el('article'),href=route+'post/'+p.id;
   const shot=link(null,href,'work-image'),img=el('img');
   img.loading='lazy';img.decoding='async';img.alt=p.title;img.src=image(p);img.width=640;img.height=360;shot.append(img);
@@ -86,14 +119,24 @@
    label.append(p.attachment?(p.attachment.state==='pending'?tr('工程待审','Project pending'):tr('工程已退回','Project returned')):state[p.state]||(p.example?tr('官方示例','Sample project'):tr('精选','Featured')));
    shot.append(label);
   }
+  if(ranking?.period){
+   const place=el('span','rank-place',String(ranking.position).padStart(2,'0'));
+   place.setAttribute('aria-label',tr('第 '+ranking.position+' 名','Rank '+ranking.position));
+   shot.append(place);
+  }
   const caption=el('div','work-title');
   const title=link(p.title,href);title.title=p.title;
   const appearance=p.theme||window.athUiPost?.extract(p).theme;
   caption.append(title,el('small',null,appearance?tr('界面主题','UI theme'):p.project?tr('含工程','Project included'):kindName(p.kind)));
   const meta=el('div','work-caption');
-  meta.append(author(p.author));
+  meta.append(author(p.author,true));
   if(!p.example){
-   const score=el('small');score.append(icon('fav'),String(p.likes));score.setAttribute('aria-label',p.likes+tr(' 个赞',' likes'));meta.append(score);
+   const period=ranking?.period,days=period&&periods[period][2];
+   const count=days?p.periodLikes:p.likes;
+   const total=tr('累计 '+p.likes+' 个赞',p.likes+(p.likes===1?' like':' likes')+' in total');
+   const label=days?tr('近 '+days+' 天 '+count+' 个赞',count+(count===1?' like':' likes')+' in '+days+' days')+' · '+total:total;
+   const score=el('small','work-score');
+   score.append(icon('like'),String(count));score.title=label;score.setAttribute('aria-label',label);meta.append(score);
   }
   container.append(shot,caption,meta);return container;
  }
@@ -154,9 +197,13 @@
   bar.classList.toggle('busy',!!(num||flags));
   if(!bar.firstChild?.isEqualNode(line))bar.replaceChildren(line);
  }
- window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api,reviewNotice});
+ window.athShelf=Object.freeze({el,link,icon,tr,examples,starterKit,studio,kindNames,kindName,avatar,author,colors,tile,image,project,read,api,reviewNotice,periodPicker,periodKey});
  if(!front)return;
- const frontCount=9,official=document.getElementById('front-examples');
+ const frontCount=9,popularCount=18,official=document.getElementById('front-examples');
+ const header=document.getElementById('picked-title'),periodHost=document.getElementById('front-period');
+ const status=document.getElementById('front-message'),browse=document.querySelector('#featured .all-works');
+ let feed='featured',period='week',requestId=0,renderedFeed='',pickerKey='',failed=false,loaded=false;
+ const collection=()=>feed==='popular'?feed+'?period='+period:feed;
  const controls=document.getElementById('shelf-controls'),play=document.getElementById('shelf-play');
  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
  // Only the homepage has #front-picks. The original links move in place so
@@ -259,7 +306,7 @@
   const row=el('div','work-lane');
   row.setAttribute('role','group');
   row.setAttribute('aria-label',tr('第 '+number+' 排作品','Row '+number));
-  row.append(...items.map(tile));
+  row.append(...items.map((item,i)=>tile(item,feed==='popular'?{period,position:(number===1?0:Math.ceil(picks.length/2))+i+1}:null)));
   const s={row,offset,step:0,span:0,gap:0,fx:[],dir:number===1?1:-1};
   tracks.set(row,s);
   row.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){s.hover=true;run(s)}});
@@ -383,19 +430,24 @@
    if(active)Array.from(official.querySelectorAll('a')).find(a=>a.getAttribute('href')===active)?.focus({preventScroll:true});
   }
   // Keep focused cards and their decoded images when session data refreshes.
-  const key=JSON.stringify([document.documentElement.lang,picks]);
-  if(key!==lastRender){
-   const cards=picks.slice(0,frontCount),mid=cards.length<=3?cards.length:Math.ceil(cards.length/2);
-   const offsets=lanes().map(row=>pos(tracks.get(row)));
+  const group=collection();
+  const key=JSON.stringify([document.documentElement.lang,group,picks]);
+  if(key!==lastRender&&(loaded||!renderedFeed||renderedFeed===group)){
+   const cards=picks,mid=cards.length<=3?cards.length:Math.ceil(cards.length/2);
+   const offsets=renderedFeed===group?lanes().map(row=>pos(tracks.get(row))):[];
    const focus=front.contains(document.activeElement)?document.activeElement:null;
    const href=focus?.getAttribute('href'),cls=focus?.className;
    stop({});
    for(const s of tracks.values())dispose(s);
    tracks.clear();
    const section=front.closest('#featured');
-   if(section)section.hidden=!cards.length;
+   if(section)section.hidden=!cards.length&&!header;
    front.replaceChildren(...[cards.slice(0,mid),cards.slice(mid)].filter(lane=>lane.length).map((lane,i)=>makeLane(lane,i+1,offsets[i]||0)));
    arrange();
+   if(renderedFeed&&renderedFeed!==group&&!motion.matches){
+    front.animate?.([{opacity:.35,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:240,easing:'ease-out'});
+   }
+   renderedFeed=group;
    if(href)Array.from(front.querySelectorAll('a')).find(a=>a.className===cls&&a.getAttribute('href')===href)?.focus({preventScroll:true});
    lastRender=key;
    plan();
@@ -409,20 +461,64 @@
    login.querySelector('span').textContent=tr('登录','Sign in');login.href='community/#login';
   }
  }
+ function showFilters(){
+  const hot=feed==='popular';
+  for(const btn of header?.querySelectorAll('button[data-feed]')||[])btn.setAttribute('aria-pressed',String(btn.dataset.feed===feed));
+  if(browse)browse.href=hot?route+collection():root+'community/';
+  if(periodHost){
+   const key=document.documentElement.lang+period;
+   if(key!==pickerKey){
+    const focused=periodHost.contains(document.activeElement);
+    periodHost.replaceChildren(periodPicker(period,value=>{period=value;switchFeed()}));
+    if(focused)periodHost.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    pickerKey=key;
+   }
+   periodHost.hidden=!hot;
+  }
+  if(status){
+   status.hidden=!!picks.length||(!failed&&!loaded);
+   status.textContent=failed?tr('暂时加载不了作品，请稍后再试。','Couldn’t load this collection. Please try again.'):
+    hot?tr('还没有公开作品。','No public work yet.'):tr('还没有精选作品，去看看热门吧。','No featured work yet. Try Popular.');
+  }
+ }
+ function switchFeed(){
+  failed=false;loaded=false;showFilters();loadWorks();
+ }
+ header?.addEventListener('click',event=>{
+  const next=event.target.closest('button[data-feed]')?.dataset.feed;
+  if(!next||next===feed&&!failed)return;
+  feed=next;switchFeed();
+ });
+ async function loadWorks(){
+  const id=++requestId,hot=feed==='popular',limit=hot?popularCount:frontCount;
+  front.setAttribute('aria-busy','true');
+  try{
+   const r=await read('posts?feed='+feed+'&size='+limit+(hot?'&period='+period:''));
+   if(id!==requestId)return;
+   if(!Array.isArray(r.items)||(hot&&(r.period!==period||r.items.some(p=>!Number.isInteger(p.periodLikes)))))throw new Error('ranking');
+   picks=r.items.slice(0,limit);failed=false;
+  }catch{
+   if(id!==requestId)return;
+   failed=true;
+   if(renderedFeed!==collection())picks=[];
+  }finally{
+   if(id===requestId){
+    loaded=true;front.removeAttribute('aria-busy');showFilters();show();
+   }
+  }
+ }
  async function sync(){
   if(location.protocol==='file:')return;
   const id=++syncId;
   await Promise.allSettled([
-   read('posts?feed=featured&size='+frontCount).then(r=>{
-    if(id===syncId&&Array.isArray(r.items)){picks=r.items.slice(0,frontCount);show()}
-   }),
+   loadWorks(),
    read('session').then(r=>{if(id===syncId){member=r.user;show()}}).catch(()=>{if(id===syncId){member=null;show()}})
   ]);
  }
- show();
- document.addEventListener('ath-language',show);
+ showFilters();show();
+ document.addEventListener('ath-language',()=>{showFilters();show()});
  window.addEventListener('pageshow',sync);
- window.addEventListener('pagehide',()=>{syncId++;member=null;reviewNotice(null)});
+ window.addEventListener('pagehide',()=>{syncId++;requestId++;member=null;reviewNotice(null)});
  setInterval(async()=>{
   if(!member||document.hidden)return;
   const current=syncId;
