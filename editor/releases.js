@@ -6,31 +6,46 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
- '0.6.22':{
-  date:'2026-12-27',title:['活塞与红石布景','Pistons and redstone'],
+ '0.6.24':{
+  date:'2026-12-27',title:['红石布景与经典材质','Redstone scenes and classic textures'],
   items:[
    ['打开「3D 布景 → 搭建 → 状态」，点选方块，直接调整朝向、开合、亮度和生长阶段等属性。','Choose 3D → Build → State and click a block to adjust its direction, opening, light level, growth stage and more.','grass','方块状态','Block states'],
    ['点击活塞头或底座，输入 0 到 100 的伸缩百分比。松开滑块就能定格。','Select a piston head or base and set its travel from 0 to 100%. Release the slider to freeze it.','diamond','活塞伸缩','Piston travel'],
-   ['红石线可以自动转角、分叉和爬坡。也能选中一格，指定形状后旋转。','Dust connects around corners, across junctions and up steps. Pick a shape and rotate it for manual routing.','sun','红石走线','Wire routing']
+   ['在「材质包」中选择 Java 1.8.9 或 1.12.2。首次使用需联网，也可以导入本机对应版本的原版 JAR。','Choose Java 1.8.9 or 1.12.2 in Resource packs. Go online the first time or import a matching local vanilla client JAR.','grass','经典材质','Classic textures']
   ],
   details:[
+   ['红石线可以自动转角、分叉和爬坡。也能选中一格，指定形状后旋转。','Dust connects around corners, across junctions and up steps. Pick a shape and rotate it for manual routing.','sun','红石走线','Wire routing'],
    ['在「状态」里切换拉杆或按「按线路更新通电」，查看这段线路的静态效果。','Toggle a lever in State or choose Update signal along wires for a static circuit preview.'],
    ['按 Ctrl+Z 一次撤销这次调整。活塞头需要前方留出一格，避免覆盖场景中的其他方块。','Press Ctrl+Z to undo the edit. Leave an empty cell in front of the piston to protect nearby blocks.'],
-   ['连续修改状态时，只给预览补充需要的材质，减少画面停顿。','Consecutive edits send only the missing materials to the live preview.']
-  ]
- },
- '0.6.21':{
-  date:'2026-12-27',title:['经典材质与 3D 姿势','Classic textures and 3D poses'],
-  items:[
-   ['在「材质包」中选择 Java 1.8.9 或 1.12.2。首次使用需联网，也可以导入本机对应版本的原版 JAR。','Choose Java 1.8.9 or 1.12.2 in Resource packs. Go online the first time or import a matching local vanilla client JAR.','grass','经典材质','Classic textures'],
+   ['连续修改状态时，只给预览补充需要的材质，减少画面停顿。','Consecutive edits send only the missing materials to the live preview.'],
    ['将玩家放入 3D 场景时，保留封面上的动作、握持和画面旋转。转动机位时人物固定在原来的方向。','Players placed in 3D retain the original pose, grip and canvas rotation. Orbit to inspect them from any angle.','hero','人物朝向','Pose and orientation'],
-   ['可导入配套光影 ZIP，支持控制光影强度并在工程里保存参数。','Import a compatible lighting ZIP and keep the lighting settings in the project.','sun','光影包','Lighting packs']
-  ],
-  details:[
+   ['可导入配套光影 ZIP，支持控制光影强度并在工程里保存参数。','Import a compatible lighting ZIP and keep the lighting settings in the project.','sun','光影包','Lighting packs'],
    ['打开「字效 → 3D 标题」，拖动文字检查角度，选择方块纹理和厚度。可添加到画布或单独导出透明 PNG。','Open Type → 3D Title. Drag to orbit and choose a texture and depth. Add editable text or export it as a transparent PNG.'],
    ['选中 3D 人物，打开「位置与大小」单独调整地面投影。不会更改原来 2D 封面的投影强度。','Select a staged player and open Transform to adjust its ground shadow independently.'],
    ['原版旧材质来自相应的 Java 客户端，较新的物品和方块沿用基础材质。','Historic textures come from the selected Java client. Later blocks and items use the base resources.'],
    ['移动镜头时重用模型和材质，停下后恢复精细预览。','The moving view reuses model and texture data. Detailed previews resume when the camera stops.']
+  ]
+ },
+ '0.6.23':{
+  date:'2026-12-27',title:['图层顺序修复','Layer order hotfix'],
+  items:[
+   ['选中文字、图片或其他 2D 元素，点「下移一层」可以移到人物后面。点「上移一层」可以移回前面。','Move text, images and other 2D elements behind a player or bring them forward one layer at a time.','diamond','逐层移动','Move one layer'],
+   ['图层列表和底部图层条跟随画面的前后关系更新，组内也会同步。','The layer list, including folder contents, and the bottom strip reflect the new stacking order.','grass','编组顺序','Folder order'],
+   ['向左拖动底部图层条中的 2D 元素可后移，向右拖动可前移。锁定图层和 3D 站位仍受保护。','Drag 2D elements left on the strip to move back or right to move forward. Locked layers and 3D positions stay protected.','sun','拖动排列','Drag to reorder']
+  ]
+ },
+ '0.6.21':{
+  date:'2026-12-27',title:['账号与游客模式','Accounts and guest access'],
+  items:[
+   ['桌面版启动时先检查官网版本，发现新版后由你选择立即下载或稍后再说。','At launch, the desktop app checks for a newer version. Download it now or keep working.','sun','新版提醒','Update prompt'],
+   ['下载和打开编辑器时可选「使用游客登录」，直接编辑本机工程、使用官方示例和导出。','Continue as a guest to download the app, edit local projects, use samples and export.','sun','游客创作','Guest editing'],
+   ['用邮箱验证码或 GitHub 登录，打开其他作者的工程、下载素材和套用主题。','Sign in with email or GitHub to open shared projects, download assets and apply themes.','diamond','共享资源','Shared resources'],
+   ['官网和社区右上角的铃铛会提醒你查看评论、点赞、审核结果和精选消息。','The website bell shows new comments, likes, reviews and featured work.','grass','社区通知','Notifications']
+  ],
+  details:[
+   ['桌面版可从官网复制一次性登录码，粘贴回软件即可连接工坊。登录码 5 分钟有效。','Connect your desktop workshop with a one-time code from the website. It expires in 5 minutes.'],
+   ['同一次浏览器会话只需选择一次游客模式。桌面版会记住选择直到退出程序。','Guest access lasts for the browser session or until you quit the desktop app.'],
+   ['社区资源提供公开预览。登录后可打开工程或下载，工坊本机收藏保存作品链接。','Everyone can preview posts. Sign in to use or download them. Local workshop favorites keep a link to the entry.']
   ]
  },
  '0.6.20':{

@@ -55,6 +55,7 @@ async function verifyDownloads(page,url){
  }
  const download=page.waitForEvent('download');
  await page.locator('.hero-actions [download]').click();
+ await page.locator('#access-choice .access-guest').click();
  const saved=await download;
  assert.equal(saved.suggestedFilename(),file);
  assert.equal(saved.url(),new URL(target,url).href);
@@ -476,7 +477,7 @@ async function main(){
   if(!process.env.ATHUMBNAIL_SITE)await page.route(url.href+'api/users',route=>{countReads++;return route.fulfill({json:{users:count,...(count==null?{}:{active:count===0?0:6,minutes:30})}})});
   await page.goto(url.href);
   const picker=page.locator('#site-language');
-  assert.equal(await page.locator('.linux-download a').first().getAttribute('href'),
+  assert.equal(await page.locator('.linux-download a[href$=".deb"]').getAttribute('href'),
    `https://github.com/Goatamos-oss/AThumbNail/releases/download/v${linuxVersion}/athumbnail_${linuxVersion}-1_all.deb`);
   assert(await picker.isVisible());
   const meter=page.locator('#user-count'),total=page.locator('#user-total');
@@ -578,19 +579,47 @@ async function main(){
   await checkEntrance(b,url);
   if(process.env.ATHUMBNAIL_SITE||fs.existsSync(path.join(dir,'dist','amosgame','index.html'))){
    await page.goto(new URL('/',url).href);
-   for(const route of ['/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
-   for(const route of ['/game/','/elasticity/'])assert.equal(await page.locator('a[href="'+route+'"]').count(),0,route);
-   // The portal deploys independently. Both layouts must present two project
-   // cards on screen. Older builds also display a numeric count.
-   const cards=page.locator('.cards > a[href],.projects > article a:is(.ath-project,.partner)');
-   assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))).sort(),['/athumbnail/','/cutecube/']);
-   for(const a of await cards.all())assert.ok(await a.isVisible());
-   if(await page.locator('.projects').count())assert.equal(await page.locator('.projects > article').count(),2);
-   const count=page.locator('.caption');
-   if(await count.count())assert.match(await count.first().innerText(),/02/);
-   await page.locator('a[href="/athumbnail/"]').first().click();
-   await page.locator('#scene').waitFor();assert.equal(page.url(),url.href);
-   console.log('Amos Projects shows the editor and partner only');
+   // The root portal ships separately. Test both destinations owned by this
+   // app without constraining the newer portal's other project links.
+   if(await page.locator('a.official,a.editor-link').count()){
+    const choose=page.locator('[data-language="zh-CN"]');
+    if(await choose.isVisible())await choose.click();
+    const home=page.locator('a.official'),editor=page.locator('a.editor-link');
+    for(const [link,destination] of [[home,url.href],[editor,new URL('editor/',url).href]]){
+     assert.equal(await link.count(),1);
+     assert.equal(await link.evaluate(a=>a.href),destination);
+     for(const width of [390,1280]){
+      await page.setViewportSize({width,height:830});
+      await link.scrollIntoViewIfNeeded();
+      assert.ok(await link.isVisible());
+      const rect=await link.boundingBox();
+      assert.ok(rect.width>35&&rect.x>=-1&&rect.x+rect.width<=width+1);
+     }
+     const popup=await link.evaluate(a=>a.target==='_blank');
+     const [dest]=await Promise.all([popup?page.waitForEvent('popup'):Promise.resolve(page),link.click()]);
+     try{
+      await dest.waitForURL(destination,{waitUntil:'domcontentloaded'});
+      await dest.locator(link===home?'#scene':'main#editor > #library').waitFor({state:'attached'});
+     }finally{
+      if(popup)await dest.close();else await page.goBack();
+     }
+    }
+    console.log('New Amos Projects site and editor links verified on mobile and desktop');
+   }else{
+    for(const route of ['/cutecube/','/athumbnail/'])assert.ok(await page.locator('a[href="'+route+'"]').count(),route);
+    for(const route of ['/game/','/elasticity/'])assert.equal(await page.locator('a[href="'+route+'"]').count(),0,route);
+    // The portal deploys independently. Both layouts must present two project
+    // cards on screen. Older builds also display a numeric count.
+    const cards=page.locator('.cards > a[href],.projects > article a:is(.ath-project,.partner)');
+    assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')))).sort(),['/athumbnail/','/cutecube/']);
+    for(const a of await cards.all())assert.ok(await a.isVisible());
+    if(await page.locator('.projects').count())assert.equal(await page.locator('.projects > article').count(),2);
+    const count=page.locator('.caption');
+    if(await count.count())assert.match(await count.first().innerText(),/02/);
+    await page.locator('a[href="/athumbnail/"]').first().click();
+    await page.locator('#scene').waitFor();assert.equal(page.url(),url.href);
+    console.log('Amos Projects shows the editor and partner only');
+   }
   }
   assert.deepEqual(errors,[]);
  }finally{await b.close()}

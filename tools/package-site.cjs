@@ -58,7 +58,8 @@ async function build(){
  for(const f of ['app.js','styles.css','playground.js']){
   const theme=f==='app.js'?'winter.js':f==='styles.css'?'winter.css':'';
   const common=f==='app.js'?read('editor/usage.js')+'\n':'';
-  out(f,common+read('site/'+f)+(theme?'\n'+read('site/'+theme):''));
+  const access=theme?'\n'+read(f==='app.js'?'editor/access.js':'editor/access.css'):'';
+  out(f,common+read('site/'+f)+(theme?'\n'+read('site/'+theme):'')+access);
  }
  for(const obsolete of ['art/final-boss.webp','guide/final-boss.png']){
   const old=path.join(publicDir,obsolete);
@@ -69,7 +70,7 @@ async function build(){
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
  out('icon.svg',read('editor/icon.svg'));
- for(const item of ['system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js','community/themes.js',
+ for(const item of ['system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js','community/themes.js','community/dashboard.js','community/dashboard.css',
   'fonts/fraunces.woff2','fonts/fraunces.txt','fonts/outfit.woff2','fonts/outfit.txt']){
   out(item,fs.readFileSync(path.join(repo,'site',item)));
  }

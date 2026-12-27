@@ -6,7 +6,7 @@
 
 **界面语言** · 官网、网页版编辑器和桌面版首次打开会分别询问语言。编辑器里点右上角「⋯」切换语言，旧版可直接点顶部的语言按钮。取消「记住选择」后，下次进入会重新询问。
 
-[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [Linux 测试版](docs/LINUX.md) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.22.md) · [0.6.21 更新](docs/releases/0.6.21.md) · [0.6.20 更新](docs/releases/0.6.20.md) · [0.6.19 更新](docs/releases/0.6.19.md) · [0.6.18 更新](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
+[下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [Linux 测试版](docs/LINUX.md) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.24.md) · [0.6.23 更新](docs/releases/0.6.23.md) · [0.6.19 更新](docs/releases/0.6.19.md) · [0.6.18 更新](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
 **[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
 
@@ -18,9 +18,11 @@ AThumbNail 是独立开发的免费静态封面编辑器。挑选一个喜欢的
 
 在 2D 画布或 3D 布景选中玩家，打开「装备 → 头部佩戴」。搜「独角兽」试戴末地烛，开启「采用原版彩蛋」让角从额头伸出，关闭后会竖在头顶。点「摘下」可恢复头盔和纹饰。
 
-**0.6.22**　在「3D 布景 → 搭建 → 状态」点击场景里的方块。活塞可以停在任意整数百分比，红石能自动转弯、上下台阶，也能手动指定每一边。放开滑块后一次生效，按 Ctrl+Z 可以撤销。[操作说明](docs/releases/0.6.22.md)
+**0.6.24 本地测试版**　在「3D 布景 → 搭建 → 状态」调整活塞伸缩和红石线路。可加载 Java 1.8.9、1.12.2 的原版材质与配套光影。2D 人物放入 3D 时保留握持和朝向。[操作说明](docs/releases/0.6.24.md)
 
-**0.6.21**　在「字效 → 3D 标题」设置方块字的厚度、角度和材质，也能单独导出透明 PNG。选择 Java 1.8.9 或 1.12.2 原版材质，导入配套的光影 ZIP。把 2D 玩家放进 3D 时保留其握姿、透视方向和旋转。详见[使用说明](docs/releases/0.6.21.md)。
+**0.6.23**　修复图层上下移动和编组内的显示顺序。选中 2D 元素，可在属性中逐层移动，或拖动图层条调整前后。
+
+**0.6.21**　官网下载、网页版和桌面版支持账号与游客选择。用邮箱或 GitHub 登录后可以下载、套用社区资源，接收评论、点赞和精选通知。
 
 **0.6.20**　在「3D 布景 → 光影 → 原版」选择 1.8.9、1.12.2 或 1.21+ 光照，在「材质包 → 画面材质」独立切换年代材质。可导入本机的 Java 版 JAR 或 ZIP 资源包。选中人物，打开「姿势 → 关节图层」让远侧腿被马身挡住。在「3D 布景 → 方块 → 搭建 → 裂纹」调整方块破损程度和碎片。详见[使用说明](docs/releases/0.6.20.md)。
 
@@ -97,7 +99,7 @@ Ctrl+K 可搜「第一人称」「背景滤镜」「瞄准环」「标题穿插�
 
 **图片工具**　粘贴图片后选「封面卡片」，或在 2D 画布中选中图片。支持裁切取景、圆角、描边、投影、混合和调色。换图保留样式。3D 中打开「方块 → 破坏」可移除地形方块，原存档不变。
 
-**[精选作品与创意工坊](https://amosgame.com/athumbnail/community/)**　浏览、套用和编辑器本机收藏免登录。社区投稿、点赞和举报使用 GitHub 登录。可分享封面、工程、动作、角色、文字样式、方块、物品、模型、盔甲材质和界面主题。支持直接选择本地封面图，也可点「导出封面 → 发作品」。分享前请检查预览、权限和个人信息。详见[工坊说明](docs/WORKSHOP.md)。
+**[精选作品与创意工坊](https://amosgame.com/athumbnail/community/)**　游客可以浏览社区、使用官方示例、编辑和导出本机工程。使用他人的工程、下载工坊资源、投稿和互动需登录社区。站点启用邮箱验证码后，无需 GitHub 账号也能登录。已有 GitHub 作品请继续使用原账号。可分享封面、工程、动作、角色、文字样式、方块、物品、模型、盔甲材质和界面主题。支持直接选择本地封面图，也可点「导出封面 → 发作品」。分享前请检查预览、权限和个人信息。详见[工坊说明](docs/WORKSHOP.md)。
 
 **导入模组模型**　在 3D 布景左下角或「加元素 → 3D 对象」打开「导入模组模型」。选择本地 JAR，预览后再放入画面。支持一部分带长方体的 Java 方块和物品模型、GeckoLib 静态几何及像素物品。可手动重选贴图。不会执行 JAR 内的程序。特殊渲染、动画变形和代码生成几何不受支持。选中的自定义图集和几何会存入本地工程，分享工程前请确认许可。
 
@@ -197,7 +199,7 @@ npm run test:site
 - `editor/workshop-data.js`、`workshop-use.js` 和 `workshop-ui.js` 负责工坊数据验证与套用。
 - `editor/world-import.js`、`volume.js` 和 `viewfinder.js` 读取本地世界并渲染取景。`navigation-renderer.js` 和 `navigation-shader.js` 负责移动时的地形预览，`navigation-mesh.js` 和 `navigation-pass.js` 负责角色、深度与后期合成。
 - `editor/variants.js`、`project.js` 和 `export.js` 管理本机方案、工程和批量导出。
-- `editor/updater.js` 只在用户操作时检查新版本。发布清单提供版本号、文件名、字节数与 SHA-256。
+- 桌面版启动时读取官网发布清单，发现新版才询问是否下载。可选「稍后再说」继续使用，离线也能启动。仅在手动检查时比对 GitHub。发布清单提供版本号、文件名、字节数与 SHA-256。
 
 ## 许可
 

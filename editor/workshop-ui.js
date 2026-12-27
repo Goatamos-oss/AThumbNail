@@ -24,7 +24,7 @@ async function use(recipe,opt){
  catch(e){A.toast(e.message,true)}
  finally{A.busy('')}
 }
-function pasted(code=''){
+function pasted(code='',official=false){
  A.modal('粘贴投稿码',`<div id="work-paste">
   <label class="atelier-label">粘贴 ATW1 投稿码，或旧版 GitHub 作品正文
   <textarea maxlength="65536" id="work-raw" rows="4" spellcheck="false" placeholder="ATW1:…"></textarea></label>
@@ -46,7 +46,10 @@ function pasted(code=''){
    if(!art.isConnected||seq!==n)return;
    append(art,im,q.type);
    opts.innerHTML=select('paste-choice',W.actions(q.type),'套用方式');
-   go.disabled=false;go.onclick=()=>use(q,$('paste-choice').value);
+   go.disabled=false;go.onclick=async()=>{
+    if(!official&&window.athAccess&&!await window.athAccess.signIn())return;
+    if(go.isConnected&&seq===n)use(q,$('paste-choice').value);
+   };
   }catch(e){if(n===seq){art.textContent='无法预览';tip.textContent=e.message}}
  };
  if(typeof code==='string'&&code){input.value=code;$('work-read').click()}
@@ -60,8 +63,10 @@ function report(item){
  $('work-cancel-report').onclick=()=>show();$('work-hide').onclick=()=>{hide(item.number,true);show()};
 }
 const keyOf=row=>row.number?(row.community?'post-':'issue-')+row.number:'example-'+row.type;
-const copyHint='浏览和套用免登录，投稿与点赞需要登录 GitHub。';
+const copyHint='游客可浏览和使用内置示例，登录后可下载和套用社区资源。';
+const access=window.athAccess;
 function valid(row){
+ if(row?.community&&row.locked)return Number.isSafeInteger(row.number)&&row.number>0&&Object.hasOwn(W.types,row.type);
  try{return (row.number===0||Number.isSafeInteger(row.number)&&row.number>0)&&W.decode(row.code).type===row.type}catch{return false}
 }
 async function show(){
@@ -69,6 +74,7 @@ async function show(){
  A.modal('创意工坊',`<div id="workshop">
  <div class="work-toolbar">${search('搜索作品、分类或作者','','work-query')}
   ${select('work-sort',{fresh:'最新发布',likes:'最多点赞'},'排序')}<span class="fill"></span>
+  ${access?tool('work-account',access.member?(access.desktop?'退出桌面登录':'我的账号'):'登录 / 注册'):''}
   ${tool('work-paste-open','粘贴投稿码')}${tool('work-refresh','刷新','redo')}<button id="work-publish" class="primary">${icon('plus')}我要投稿</button>
  </div>
  <div class="work-tabs" id="work-types">${Object.entries({all:'全部',...W.types}).map(([k,t])=>`<button data-kind="${k}" aria-pressed="${k==='all'}">${t}</button>`).join('')}
@@ -87,6 +93,26 @@ async function show(){
  let posts=[],samples=[],saved=new Map();
  A.disposePanel=()=>{dead=true;generation++;clearTimeout(timeout);controller.abort()};
  const say=(msg,bad=false)=>{status.textContent=msg;status.classList.toggle('error',bad)};
+ if(access)$('work-account').onclick=async()=>{
+  if(access.member&&access.desktop){await access.disconnect()}
+  else if(access.member){window.open(W.base+'#me','_blank','noopener,noreferrer');return}
+  else if(!await access.signIn())return;
+  if(!dead)show();
+ };
+ // Never persist another creator's unwrapped code in the public feed cache.
+ const metadata=item=>{
+  if(!item.community)return item;
+  const {code,...rest}=item;return {...rest,locked:true};
+ };
+ async function authorize(item){
+  if(!item.number||!access)return item;
+  if(!await access.signIn()||dead||current!==item)return null;
+  if(!item.community)return item;
+  const record=await W.fetchPost(item.number,signal);
+  if(dead||current!==item)return null;
+  if(record.type!==item.type||item.version&&record.version!==item.version)throw Error('作品已更新，请刷新工坊。');
+  return {...item,code:record.code,locked:false};
+ }
  function star(item){
   const b=$('work-save');
   const on=saved.has(keyOf(item));
@@ -96,10 +122,14 @@ async function show(){
    try{
     const k=keyOf(item);
     if(on){await local.set(k);saved.delete(k)}
-    else{await local.set(k,item,{code:item.code});saved.set(k,item)}
+    else{
+     const authorized=await authorize(item);if(!authorized)return;
+     const record=metadata(authorized);
+     await local.set(k,record,record.locked?{}:{code:item.code});saved.set(k,record)
+    }
     if(dead)return;
     if(src.value==='saved')paint();
-    else if(item===current){star(item);say(on?'已取消收藏。':'已保存到本机，离线也能套用。')}
+    else if(item===current){star(item);say(on?'已取消收藏。':item.community?'已收藏。使用时需登录社区。':'已保存到本机，离线也能套用。')}
    }catch(e){say(e.message,true)}finally{b.disabled=false}
   };
  }
@@ -121,6 +151,36 @@ async function show(){
    return;
   }
   const isReal=item.number>0&&item.community,muted=hidden.has(item.number)&&isReal;
+  if(isReal&&item.locked){
+   generation++;actions.replaceChildren();art.replaceChildren();info.replaceChildren();
+   const title=document.createElement('b');title.textContent=item.name+' · '+item.author;
+   const detail=document.createElement('p');detail.textContent=item.desc||copyHint;
+   info.append(title,detail);
+   if(muted){
+    art.textContent='作品已隐藏。取消隐藏后可预览。';apply.disabled=true;
+    info.insertAdjacentHTML('beforeend',tool('work-unhide','取消隐藏'));
+    $('work-unhide').onclick=()=>{hide(item.number,false);paint()};return;
+   }
+   const image=document.createElement('img');image.alt=item.name;image.referrerPolicy='no-referrer';
+   image.src='https://amosgame.com/athumbnail/api/community/posts/'+item.number+'/image';
+   art.append(image);
+   info.insertAdjacentHTML('beforeend','<div class="work-line">'+link('work-like',W.communityPost(item.number),'查看作品')+
+    tool('work-report','举报 / 隐藏')+'</div>');
+   $('work-report').onclick=()=>report(item);
+   apply.disabled=false;apply.textContent=access?.member?'打开资源':'登录后使用';
+   apply.onclick=async()=>{
+    apply.disabled=true;
+    try{
+     const ready=await authorize(item);
+     if(ready&&!dead&&current===item&&ready.code){
+      if(access)$('work-account').textContent=access.desktop?'退出桌面登录':'我的账号';
+      choose(ready);
+     }
+    }catch(e){if(!dead)say(e.message,true)}
+    finally{if(!dead&&current===item)apply.disabled=false}
+   };return;
+  }
+  apply.innerHTML=icon('check')+'套用';
   info.innerHTML=`<div class="work-line">${label(item.type)}<b class="cut">${esc(item.name)}</b><span class="fill"></span>
    ${isReal?'#'+item.number+' · '+esc(item.author):item.number?'GitHub · '+esc(item.author):'内置示例'}</div>
    <p>${esc(item.desc||'作者未填写说明。')}</p>
@@ -136,7 +196,8 @@ async function show(){
   if($('work-keep'))$('work-keep').onclick=async e=>{
    const b=e.currentTarget;b.disabled=true;
    try{
-    const {type,data}=fresh(item.code);
+    const authorized=await authorize(item);if(!authorized)return;
+    const {type,data}=fresh(authorized.code);
     if(type==='pose')await C.writePersonalPose(C.uid(),data);
     else{await C.prepareActors({actors:[data.look],army:{},labels:[],background:{}});await C.saveCharacter(data)}
     b.textContent=type==='pose'?'已存入我的动作':'已存入我的角色';
@@ -144,7 +205,12 @@ async function show(){
   };
   if($('work-report'))$('work-report').onclick=()=>report(item);
   if($('work-unhide'))$('work-unhide').onclick=()=>{hide(item.number,false);paint()};
-  apply.onclick=()=>use(fresh(item.code),$('work-choice').value);
+  apply.onclick=async()=>{
+   try{
+    const authorized=await authorize(item);
+    if(authorized&&!dead&&current===item)await use(fresh(authorized.code),$('work-choice').value);
+   }catch(e){if(!dead)say(e.message,true)}
+  };
   if(muted){generation++;art.textContent='作品已隐藏。取消隐藏后可预览。';apply.disabled=true;return}
   preview(item);
  }
@@ -177,7 +243,7 @@ async function show(){
    if(dead)return;
    posts=n===1?data.cards:[...new Map([...posts,...data.cards].map(x=>[x.number,x])).values()];
    page=n;more=data.next;
-   if(n===1)C.workshopFeed(data).catch(()=>{});
+   if(n===1)C.workshopFeed({...data,cards:data.cards.map(metadata)}).catch(()=>{});
    if(n===1&&posts.length&&current?.number===0)current=null;
    paint();
    say((data.skipped?'已跳过 '+data.skipped+' 件格式异常的投稿。':'')+(posts.length?'已同步 '+posts.length+' 件公开作品。':'目前没有公开投稿，先试试内置示例。')+copyHint);
@@ -206,8 +272,8 @@ async function show(){
  try{samples=W.sampleRecipes()}catch(e){say(e.message,true)}
  const [stored,cache]=await Promise.all([local.list().catch(()=>[]),C.workshopFeed().catch(()=>null)]);
  if(dead)return;
- saved=new Map(stored.filter(valid).map(item=>[keyOf(item),item]));
- if(cache?.source==='community'&&cache.cards?.length){posts=cache.cards.filter(valid);more=cache.next;page=1}
+ saved=new Map(stored.filter(valid).map(item=>[keyOf(item),metadata(item)]));
+ if(cache?.source==='community'&&cache.cards?.length){posts=cache.cards.filter(valid).map(metadata);more=cache.next;page=1}
  paint();
  if(window.athUsage.saver())say('节省流量已开启，点刷新可同步社区作品。'+copyHint);
  else if(cache?.source==='community'&&cache.time&&Date.now()-cache.time>=0&&Date.now()-cache.time<300000)say('正在显示最近 5 分钟的列表，点刷新可同步。'+copyHint);
@@ -467,10 +533,11 @@ A.openCommunitySample=async type=>{
   if(!r.ok||Number(r.headers.get('content-length'))>61032)throw Error('未找到此工坊示例。');
   const code=(await r.text()).trim();
   if(W.decode(code).type!==type)throw Error('工坊示例分类不符。');
-  pasted(code);
+  pasted(code,true);
  }finally{clearTimeout(timeout)}
 };
 A.openCommunityPost=async id=>{
+ if(access&&!await access.signIn())return;
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
   const item=await W.fetchPost(id,controller.signal);

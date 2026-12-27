@@ -1,0 +1,39 @@
+/* Shared account choice for the download page and both editor shells. */
+:is(#access-choice,#launch-update){color-scheme:light;position:fixed;inset:0;margin:auto;width:min(446px,calc(100vw - 24px));min-width:0;max-width:none;min-height:0;height:fit-content;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid #d8e2dc;border-radius:21px;color:#112f2e;background:#fffefa;box-shadow:0 18px 86px #02182055;line-height:1.5;text-align:left;font:15px/1.5 'Segoe UI Variable','Microsoft YaHei UI',sans-serif;letter-spacing:normal;user-select:text}
+:is(#access-choice,#launch-update):not([open]),:is(#access-choice,#launch-update) [hidden]{display:none!important}
+:is(#access-choice,#launch-update)[open]{display:block}
+:is(#access-choice,#launch-update)::backdrop{background:#071e2c9e;backdrop-filter:blur(6px)}
+:is(#access-choice,#launch-update) *{box-sizing:border-box}
+:is(#access-choice,#launch-update) .access-panel{padding:26px 29px 24px;background:linear-gradient(160deg,#d6f4ea88 0,#fffefa00 30%)}
+:is(#access-choice,#launch-update) .access-top,:is(#access-choice,#launch-update) li,:is(#access-choice,#launch-update) a,:is(#access-choice,#launch-update) button,:is(#access-choice,#launch-update) form div{display:flex;align-items:center;gap:10px}
+:is(#access-choice,#launch-update) .access-top{font-size:18px;font-weight:720;letter-spacing:-.5px}
+:is(#access-choice,#launch-update) svg{width:20px;height:20px;flex:none}
+:is(#access-choice,#launch-update) img{width:32px;height:32px}
+:is(#access-choice,#launch-update) :is(a,button){font:inherit;font-weight:650;justify-content:center;min-height:46px;cursor:pointer;border-radius:11px;border:1px solid transparent;box-shadow:none;text-decoration:none;white-space:normal;height:auto;padding:8px 13px}
+:is(#access-choice,#launch-update) :is(a,button,input):focus-visible{outline:3px solid #2383d4;outline-offset:2px}
+:is(#access-choice,#launch-update) .access-close{padding:5px;min-height:34px;background:transparent;margin-left:auto;color:#42635c}
+:is(#access-choice,#launch-update) h2{font:750 26px/1.27 'Segoe UI Variable','Microsoft YaHei UI',sans-serif;margin:20px 0 8px;color:#102f2c;letter-spacing:-.4px}
+:is(#access-choice,#launch-update) p{font-size:14px;color:#526963;margin:0;line-height:1.6}
+:is(#access-choice,#launch-update) section{display:block;padding:17px 16px 16px;background:#eef6f0;border:1px solid #dcebe1;border-radius:14px;margin:20px 0}
+:is(#access-choice,#launch-update) strong{font-size:14px;color:#12604c}
+:is(#access-choice,#launch-update) ul{list-style:none;padding:0;margin:11px 0 0}
+:is(#access-choice,#launch-update) li{margin-top:9px;font-size:14px;align-items:flex-start}
+:is(#access-choice,#launch-update) li svg{color:#137b62}
+:is(#access-choice,#launch-update) .access-primary,:is(#access-choice,#launch-update) form button{background:#105548;color:white;width:100%}
+:is(#access-choice,#launch-update) .access-primary:hover,:is(#access-choice,#launch-update) form button:hover{color:white;background:#083e36}
+#launch-update .start-notes{max-height:27dvh;overflow:auto;margin-top:6px}
+#launch-update .access-status:not(:empty){margin:0 0 12px}
+:is(#access-choice,#launch-update) .access-guest{background:#fffefa;border-color:#bdcec5;color:#153d36;width:100%;margin-top:10px}
+:is(#access-choice,#launch-update) .access-guest:hover,:is(#access-choice,#launch-update) .access-close:hover{background:#e6f3ed;color:#0d4b3b}
+:is(#access-choice,#launch-update) .access-note{font-size:12px;text-align:center;margin-top:13px}
+:is(#access-choice,#launch-update) .access-status:not(:empty){margin-top:10px;font-size:13px;color:#784f12}
+:is(#access-choice,#launch-update) form{padding-top:12px}
+:is(#access-choice,#launch-update) label{font-weight:500;font-size:14px;color:#345a53}
+:is(#access-choice,#launch-update) form div{margin-top:8px}
+:is(#access-choice,#launch-update) input{width:100%;min-width:0;flex:1;border:1px solid #a9c2b4;border-radius:10px;background:#fff;padding:9px 12px;color:#102f2c;font:16px/1.5 Consolas,monospace;height:46px;user-select:text}
+@media(max-width:440px),(max-height:650px){
+ :is(#access-choice,#launch-update) .access-panel{padding:17px}
+ :is(#access-choice,#launch-update) h2{font-size:22px;margin-top:12px}
+ :is(#access-choice,#launch-update) section{padding:13px;margin:14px 0}
+ :is(#access-choice,#launch-update) li{font-size:13px}
+}

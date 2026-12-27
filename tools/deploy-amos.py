@@ -321,6 +321,7 @@ def publish(opts):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
         assets.update(('art/video-intro.webp', 'art/video-winter.webp'))
+        assets.update(('community/dashboard.js','community/dashboard.css'))
         assets.update(('system.css', 'community/index.html', 'community/app.js', 'community/styles.css',
                        'community/shelf.js', 'community/themes.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',
                        'fonts/fraunces.txt', 'art/solstice.webp', 'art/solstice-cover.webp',

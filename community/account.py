@@ -106,7 +106,7 @@ def start(db, setup, destination):
     return details, cookie(FLOW, browser, FLOW_TTL)
 
 
-def finish(db, setup, browser, state, code, send=None):
+def finish(db, setup, browser, state, code, send=None, on_signup=None):
     need(browser and state and len(state) <= 120 and len(browser) <= 120, 'state', 403)
     send = send or request_json
     now = int(time.time())
@@ -146,14 +146,24 @@ def finish(db, setup, browser, state, code, send=None):
     uid, login = user.get('id'), user.get('login')
     need(type(uid) is int and 0 < uid <= 2 ** 53 - 1 and isinstance(login, str) and
          re.fullmatch(r'[a-zA-Z0-9-]{1,39}', login) and user.get('type') == 'User', 'denied', 401)
-    key = token()
     with db:
-        db.execute('''INSERT INTO accounts(id,login,joined) VALUES(?,?,?)
-                      ON CONFLICT(id) DO UPDATE SET login=excluded.login''', (uid, login, now))
-        db.execute('DELETE FROM sessions WHERE user=? AND sid NOT IN '
-                   '(SELECT sid FROM sessions WHERE user=? ORDER BY expires DESC,rowid DESC LIMIT 7)', (uid, uid))
-        db.execute('INSERT INTO sessions VALUES (?,?,?)', (digest(key), uid, now + SESSION_TTL))
-    return row['destination'] or 'me', cookie(SESSION, key, SESSION_TTL)
+        created = db.execute('INSERT INTO accounts(id,login,joined) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING',
+                             (uid, login, now))
+        if not created.rowcount:
+            db.execute('UPDATE accounts SET login=? WHERE id=?', (login, uid))
+        elif on_signup and uid != OWNER:
+            on_signup()
+        return row['destination'] or 'me', issue_session(db, uid)
+
+
+def issue_session(db, uid):
+    """Called inside the transaction that verified the identity."""
+    now, key = int(time.time()), token()
+    db.execute('DELETE FROM sessions WHERE expires<=?', (now,))
+    db.execute('DELETE FROM sessions WHERE user=? AND sid NOT IN '
+               '(SELECT sid FROM sessions WHERE user=? ORDER BY expires DESC,rowid DESC LIMIT 7)', (uid, uid))
+    db.execute('INSERT INTO sessions VALUES (?,?,?)', (digest(key), uid, now + SESSION_TTL))
+    return cookie(SESSION, key, SESSION_TTL)
 
 
 def account(db, key):

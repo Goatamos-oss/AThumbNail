@@ -285,7 +285,7 @@ footer{background:#0a252b;color:#d4e8e1;padding-block:38px 42px}
 footer p{color:#b1c9c5;font-size:13px;margin-top:20px}
 
 /* Focus mode and native result viewers */
-dialog:not(#site-language){--text:white;--muted:#c4d3e5;--line:#34536a;color:white;background:#0c2331}
+dialog:not(#site-language,#access-choice){--text:white;--muted:#c4d3e5;--line:#34536a;color:white;background:#0c2331}
 .modal-bar{justify-content:space-between;font-weight:640;padding:12px 17px;min-height:55px;gap:12px}
 .modal-bar h2,.modal-bar h2:lang(en){font:inherit;letter-spacing:0;font-size:18px}
 .close,.modal-frame button,#prev,#next{background:#ffffff1c;padding:8px;border-radius:8px;color:white}

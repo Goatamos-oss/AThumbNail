@@ -129,6 +129,38 @@ html:has(dialog[open]){overflow:hidden}
  #site-language label{font-size:12px}
  .language-options button{padding:0 11px}
 }
+#inbox-link{position:relative;width:38px;height:38px;border-radius:50%;color:#fff}
+#inbox-link:is(:hover,:focus-visible){background:#ffffff20}
+#inbox-link svg{width:22px;height:22px}
+#inbox-link b{position:absolute;top:-2px;left:53%;padding:0 4px;min-width:18px;border-radius:12px;text-align:center;color:white;background:#d82e45;font:650 12px/18px Outfit,sans-serif;box-shadow:0 0 0 2px #102b32}
+@media(max-width:540px){
+ #inbox-link{width:32px}
+ #top .bar-actions:has(#inbox-link){gap:3px}
+}
+@media(max-width:385px){
+ #top .bar-actions:has(#inbox-link) #toggleSnow i{display:none}
+}
+#review-notice{position:relative;z-index:9;color:#ecf8f4;background:#132f37;font-size:14px;line-height:1.25}
+#review-notice .wrap{display:flex;align-items:center;gap:10px;min-height:48px}
+#review-notice strong{display:flex;gap:9px;align-items:center;color:#a4e4ce;margin-right:9px}
+#review-notice strong:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#review-notice.busy strong{color:#ffce89}
+#review-notice a{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:7px 12px;white-space:nowrap;background:#ffffff0e;font-weight:560}
+#review-notice a:last-child{margin-left:auto;color:#baf9df}
+#review-notice a:hover,#review-notice a:focus-visible{background:#ffffff26;color:white}
+#review-notice b{min-width:20px;text-align:center;border-radius:12px;padding:2px 6px;background:#314e56;font:700 13px/16px Outfit,sans-serif}
+#review-notice .has-items{background:#ff716a;color:#29141b}
+#review-notice + #top{top:48px}
+@media(max-width:730px){
+ #review-notice .wrap{gap:5px}
+ #review-notice strong{display:none}
+ #review-notice a{font-size:13px;gap:4px;padding:8px}
+}
+@media(max-width:540px){
+ #review-notice .wrap{flex-wrap:wrap;min-height:0;padding-block:6px}
+ #review-notice a{padding:5px 6px}
+ #review-notice + #top{position:relative;top:auto;background:#0b263e}
+}
 @media(prefers-reduced-motion:reduce){
  :root{scroll-behavior:auto}
  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}

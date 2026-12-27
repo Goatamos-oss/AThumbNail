@@ -174,13 +174,15 @@ GitHub 需上传名为 `release.json` 的清单。官网与发布页使用同一
 
 发布用户仅能查状态、发布和回滚。密钥与固定服务器指纹留在本机的 `~/.ssh/AThumbNail`，不得随包分发。管理员可在独立的可信会话中将 `/var/lib/athumbnail-publish/.ssh/authorized_keys` 改名为 `authorized_keys.disabled` 来撤销后续连接。不要修改其他用户的密钥。更换机器或服务器时请重新核实指纹。
 
-### 0.6.18 社区服务升级
+### 社区服务升级与邮箱登录
 
-本次服务升级增加编组工程校验。先按[社区权限检查](COMMUNITY-TESTS.md)完成本地测试。新版 API 的 `session.layerGroups` 为 `true`。旧服务仍可处理普通工程，无法接收带编组的稿件。模拟赞助和真实赞助分开，站点部署不启用真实赞助。
+先按[社区权限检查](COMMUNITY-TESTS.md)完成本地测试。社区服务和静态网页分别升级。邮箱登录默认关闭，按[邮箱登录部署说明](EMAIL-LOGIN.md)配置发信账号后才开放。赞助设置保持原样。
 
-管理员需通过独立可信会话安装，普通发布密钥没有这个权限。核对服务器与提交后，在独立临时目录验证 `tools/upgrade-community.py` 的 SHA-256。使用 `/usr/bin/python3 -IB upgrade-community.py --fetch` 预检。脚本只下载代码中锁定的六个社区文件并逐个校验。也可以在已核验的仓库目录运行脚本并省略 `--fetch`。确认预检结果符合预期后，加 `--install` 更新。
+管理员需通过独立可信会话安装，普通发布密钥没有这个权限。核对服务器与提交后，在仅管理员可写的仓库副本中验证 `tools/upgrade-community.py` 的 SHA-256。使用 `/usr/bin/python3 -IB tools/upgrade-community.py` 预检本地文件。若对应源码已公开，也可加 `--fetch <40 位提交 ID>`，脚本会逐个核对 11 个社区文件的固定摘要。确认预检结果符合预期后，加 `--install` 更新。
 
-升级会备份旧模块和路由配置。仅在路由策略变化时重载 Nginx，只允许社区页嵌入同源的本地工程转换器。模块有变时只重启社区服务。账号与 OAuth 逻辑保持不变。服务启动时按需建表，保留原有数据。核验失败会恢复旧文件，新表保留。复查 `api/community/session` 中 `configured`、`discussion`、`layerGroups` 均已启用，再以访客身份打开官方示例，确认能浏览评论、不能直接发言。
+先更新社区服务，再发布包含通知页和开发者面板的静态网站。首次启动时会导入当前公开投稿的评论、点赞和精选记录，全部标为已读。以访客身份访问 `api/community/admin/accounts` 和 `api/community/notifications` 应返回 401。用测试环境核验角色变更，无需在正式站添加测试审核员。
+
+升级会备份旧模块和路由配置。仅在路由策略变化时重载 Nginx，社区 API 从 Nginx 获取连接地址用于限流。模块有变时重启社区服务。现有 GitHub 账号、应用凭据和已登录会话保留。服务启动时按需建表。核验失败会恢复旧文件，新表保留。复查 `api/community/session` 中 `configured`、`discussion`、`layerGroups` 均已启用，再以访客身份打开官方示例，确认能浏览评论、不能直接发言。
 
 ### 保留范围和发布器更新
 

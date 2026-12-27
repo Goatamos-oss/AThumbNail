@@ -1,9 +1,9 @@
-/* User-initiated updates. The managed Windows app fetches a fixed release
-   into its own install folder. Portable and web editions use Save As. */
+/* Startup checks only the public version manifest. Downloads and managed
+   Windows installations always need a separate user action. */
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.6.22';
+C.version='0.6.24';
 C.windowsRevision=0;
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
@@ -264,6 +264,64 @@ function credits(){
   '<p>'+link(repo+'/blob/main/THIRD_PARTY.md','材质与组件许可')+'</p>'+note('非官方 Minecraft 项目，与 Mojang 或 Microsoft 无关联。'),
   link(channel,'Amosgame')+'<span class="fill"></span>'+btn('update','检查更新','redo')+btn('close','完成','','','primary'),595);
 }
-C.updates={compare,manifest,lookup,binary};
+// Run before opening a document or asking for an account. Only manual checks
+// contact GitHub. A missing or slow website must not prevent offline editing.
+async function onLaunch(){
+ if(!A.desktop||preview||self!==top||!window.athAccess?.desktop)return;
+ const probe=new AbortController(),deadline=setTimeout(()=>probe.abort(),3200);
+ let info;
+ try{
+  const data=await read(channel+'release.json',probe.signal,32768);
+  info=manifest(JSON.parse(await data.text()));
+ }catch{return}finally{clearTimeout(deadline)}
+ const linux=A.desktop.linux;
+ if(!info.newer||linux&&info.version===C.version)return;
+ const t=(zh,en)=>C.i18n.english?en:zh;
+ const label='v'+info.version+(info.revision&&!linux?' r'+info.revision:'');
+ const d=document.createElement('dialog');
+ d.id='launch-update';d.setAttribute('translate','no');d.setAttribute('aria-labelledby','launch-title');
+ d.innerHTML='<div class="access-panel"><div class="access-top"><img src="icon.svg" alt=""><b>AThumbNail</b></div>'+
+  '<h2 id="launch-title">'+t('发现新版本 ','Update available ')+label+'</h2>'+
+  '<p>'+t('正在使用 v','Running v')+C.version+t('，现在下载新版吗？','. Download the new version?')+'</p>'+
+  '<section><strong>'+t('更新内容','What’s new')+'</strong><p class="start-notes"></p></section>'+
+  '<p class="access-status" role="status"></p>'+
+  (linux?'<a class="access-primary" target="_blank" rel="noopener noreferrer" href="'+repo+'/releases/download/v'+info.version+'/athumbnail_'+info.version+'-1_all.deb">'+t('下载 Linux 安装包','Download Linux package')+' · .deb</a>':
+    '<button class="access-primary" type="button">'+t('立即下载','Download now')+' · '+MiB(info.bytes)+'</button>')+
+  '<button type="button" class="access-guest" autofocus>'+t('稍后再说','Not now')+'</button>'+
+  '<p class="access-note">'+(linux?t('在浏览器下载后，用系统安装器升级。','Open the downloaded package with your system installer.'):
+   t('校验通过后选择保存位置，退出旧版后运行新文件。','Choose where to save the verified file. Quit this version before running the new one.'))+'</p></div>';
+ const el=s=>d.querySelector(s),go=el('.access-primary'),later=el('.access-guest'),status=el('.access-status');
+ el('.start-notes').textContent=info.notes||t('可在发布页查看版本说明。','See the release page for details.');
+ const closed=new Promise(resolve=>d.addEventListener('close',resolve,{once:true}));
+ const ctrl=new AbortController();
+ const dismiss=()=>{ctrl.abort();d.close()};
+ later.onclick=dismiss;
+ d.oncancel=e=>{e.preventDefault();dismiss()};
+ if(linux)go.onclick=()=>setTimeout(dismiss,0);
+ else go.onclick=async()=>{
+  if(go.disabled)return;
+  go.disabled=true;later.textContent=t('取消下载','Cancel download');
+  status.textContent=t('正在连接官网…','Connecting…');
+  const stop=setTimeout(()=>ctrl.abort('timeout'),240000);
+  try{
+   const blob=await binary(info,ctrl.signal,n=>{
+    status.textContent=n===info.bytes?t('正在校验…','Verifying…'):MiB(n)+' / '+MiB(info.bytes);
+   });
+   if(!d.open)return;
+   C.download(blob,info.file);
+   status.textContent=t('校验通过。保存后关闭旧版，运行新文件即可升级。','Verified. Save the file, quit this version and run the new file.');
+   go.hidden=true;
+  }catch{
+   if(!d.open)return;
+   status.textContent=t('下载或校验失败。进入编辑器后可点「检查更新」重试。','Download or verification failed. Use Check for updates in the editor to retry.');
+   go.hidden=true;
+  }finally{
+   clearTimeout(stop);later.textContent=t('继续进入软件','Continue to the editor');
+  }
+ };
+ document.body.append(d);d.showModal();
+ await closed;d.remove();
+}
+C.updates={compare,manifest,lookup,binary,onLaunch};
 A.updateActions={update,credits,'download-update':()=>download(),'save-update':()=>download(true),'restart-update':restart};
 })();

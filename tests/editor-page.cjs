@@ -4,13 +4,21 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const origin='https://editor.athumbnail.invalid',root=path.resolve(__dirname,'..');
 const cache=require('../tools/vanilla-cache.cjs');
 const shot=(page,name)=>process.env.ATH_QA_DIR?page.screenshot({path:path.join(process.env.ATH_QA_DIR,name+'.png'),animations:'disabled'}):Promise.resolve();
-async function test(run,{firstLaunch=false,context={},filePickers=false}={}){
+async function test(run,{firstLaunch=false,context={},filePickers=false,autoGuest=true}={}){
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1480,height:910},acceptDownloads:true,...context});
   // Most suites exercise the browser download fallback. File-specific tests
   // opt in and use real sandboxed file handles instead of opening OS dialogs.
   if(!filePickers)await page.addInitScript(()=>{delete window.showSaveFilePicker;delete window.showOpenFilePicker});
+  // Choose guest once on launch, leaving subsequent resource prompts to the test.
+  if(autoGuest)await page.addInitScript(()=>{
+   const observer=new MutationObserver(()=>{
+    const choice=document.querySelector('#access-choice[open] .access-guest');
+    if(choice){observer.disconnect();choice.click()}
+   });
+   observer.observe(document,{subtree:true,childList:true});
+  });
   if(!firstLaunch)await page.addInitScript(()=>{
    if(location.origin==='https://editor.athumbnail.invalid'&&!localStorage.getItem('athumbnail.editor.language'))localStorage.setItem('athumbnail.editor.language','zh-CN');
   });
@@ -28,6 +36,8 @@ async function test(run,{firstLaunch=false,context={},filePickers=false}={}){
    if(!cache.files.has(url.href))outgoing.push(url.href.slice(0,150));
    return cache.resources(route);
   });
+  // Tests that exercise the updater register their own more specific reply.
+  await page.route('https://amosgame.com/athumbnail/release.json',r=>r.abort());
   const open=async id=>{
    if(page.url().startsWith(origin+'/editor/index.html'))await page.goto('about:blank');
    await page.goto(origin+'/editor/index.html#'+id);

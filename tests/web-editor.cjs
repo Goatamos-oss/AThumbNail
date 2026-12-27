@@ -58,6 +58,9 @@ async function run(){
     assert.equal(await p.evaluate(()=>localStorage.getItem('athumbnail.site.language')),'zh-CN');
     await snapshot(p,'web-language');
     await language.locator('[data-locale="en"]').click();
+    await p.locator('#access-choice').waitFor();
+    await snapshot(p,'guest-choice');
+    await p.getByRole('button',{name:'Continue as guest'}).click();
     launched=true;
    }else assert(!await language.isVisible(),'A remembered editor language should skip the prompt');
    await p.waitForFunction(()=>window.CoverStudio?.app?.s||document.querySelector('input[accept=".jar"]')?.closest('dialog[open]'));

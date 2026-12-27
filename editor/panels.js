@@ -797,7 +797,7 @@ A.objectPanel=()=>{
    note('负值为仰视，平台前沿会遮住站在台上的脚。')+toggle('水平翻转','o.flip'),true,'move');
   html+=details('平台外观',slide('平台亮度 (%)','o.brightness',20,190)+slide('不透明度 (%)','o.opacity',0,100),false,'sun');
   html+=details('精确位置',slide('水平偏移','o.x',-1500,1920)+slide('垂直偏移','o.y',-1050,1440)+slide('画布旋转 (°)','o.angle',-180,180,.1)+
-   line(btn('move-back','下移一层'),btn('move-front','上移一层')),false,'layers');
+   A.layerOrder.buttons(d),false,'layers');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }else{
   const f=C.byLabel[d.id],editable=f?.type;
@@ -916,7 +916,7 @@ A.objectPanel=()=>{
   if(editable==='exp')prop+=slide('进度 (%)','o.amount',0,100);
   if(prop)html+=details(editable==='mob'?'生物动作与外观':'元素内容',prop,true,'sticker');
   html+=details('摆放',(['particle','first-person'].includes(editable)?'':select(d.id==='aim-ring'?'瞄准人物':'跟随头顶','o.bind',{'':'自由摆放',...Object.fromEntries(s.actors.map(v=>[v.id,v.name]))}))+slide('大小','o.width',10,2100)+slide('旋转 (°)','o.angle',-180,180,.1)+slide('不透明度 (%)','o.opacity',0,100)+toggle('水平翻转','o.flip')+
-   (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):line(btn('move-back','下移一层'),btn('move-front','上移一层'))),editable!=='mob'&&d.id!=='file','layers');
+   (!d.bind&&!A.layerOrder.applies(d)&&!A.pinned(d.uid)?toggle('放在人物身后','o.behind')+(d.behind?toggle('放在人群身后','o.behindCrowd'):''):'')+(A.pinned(d.uid)?note('前后顺序由 3D 站位决定。按 G 移动对象。'):A.layerOrder.buttons(d)),editable!=='mob'&&d.id!=='file','layers');
   html+=details('精确位置',slide('水平位置','o.x',-1500,1920)+slide('垂直位置','o.y',-1050,1440),false,'move');
   html+=btn('export-label','保存透明 PNG','download','','wide');
  }
@@ -1143,12 +1143,12 @@ A.track=()=>{
   items.push(a.uid?chip(a.uid,'current-label',a.layerName||label||C.elementName(a)||'图片',true,a.visible):chip(a.id,'actor',a.layerName||a.name,true,a.visible));
  }
  row.innerHTML=items.join('');$('layer-count').textContent=A.many()?'已选 '+selected.size:items.length+' 项'+(spatial?' · 左后右前':'');row.scrollLeft=scroll;
- if(spatial)layers.forEach(obj=>{
+ layers.forEach(obj=>{
   if(!offsets.has(obj))return;
   const el=row.children[offsets.get(obj)],button=el.querySelector('[data-action=select]'),id=C.subjectId(obj);
   if(A.pinned(id)){button.title+=' · 3D 站位，按 G 移动';return}
-  if(!A.layerOrder.applies(obj)||locked.has(id))return;
-  button.draggable=true;button.title+=' · 拖到 3D 对象左侧放到它后面，右侧放到它前面';
+  if(!A.layerOrder.movable(obj)||locked.has(id))return;
+  button.draggable=true;button.title+=C.i18n.english?' · Drag left to move back, right to move forward':' · 向左拖到后面，向右拖到前面';
   const badge=A.layerOrder.badge(obj);
   if(badge){const tag=document.createElement('small');tag.textContent=badge;el.classList.add('has-order');el.insertBefore(tag,button.nextSibling)}
  });

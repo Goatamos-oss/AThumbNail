@@ -52,6 +52,41 @@ const controls=require('node:fs').readFileSync(path.join(site,'index.html'),'utf
   }
   await page.setViewportSize({width:1200,height:900});
   const play=page.locator('#shelf-play'),lane=grid.locator('.work-lane').first();
+  // Each post keeps one focusable card across the seam. Hover only holds
+  // the row being read, and both rows resume from their current positions.
+  const positions=()=>grid.evaluate(g=>Array.from(g.children,r=>r.firstElementChild.getBoundingClientRect().left));
+  const moving=()=>page.waitForFunction(()=>Array.from(document.querySelectorAll('.work-lane')).every(
+   row=>row.firstElementChild.getAnimations().some(a=>a.id==='ath-shelf'&&a.playState==='running'&&!a.pending)));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.mouse.move(1,1);await moving();
+  const start=await positions();await page.waitForTimeout(240);
+  const rolled=await positions();
+  assert.ok(start[0]>rolled[0]+2&&start[1]<rolled[1]-2);
+  await lane.hover();
+  await page.waitForFunction(()=>document.querySelector('.work-lane article').getAnimations().some(
+   a=>a.id==='ath-shelf'&&a.playState==='paused'&&!a.pending));
+  const held=await positions();await page.waitForTimeout(240);
+  const after=await positions();
+  assert.ok(Math.abs(after[0]-held[0])<.5&&after[1]>held[1]+2);
+  await page.mouse.move(1,1);await moving();
+  assert.equal(await cards.count(),9);
+  // A completed touch after dragging can arrive without a synthesized click.
+  // A finger that slides off the control must not change playback.
+  const touchControl=dx=>play.evaluate((btn,dx)=>{
+   const box=btn.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+   const touch=shift=>new Touch({identifier:41,target:btn,clientX:x+shift,clientY:y});
+   const send=(name,point)=>btn.dispatchEvent(new TouchEvent(name,{
+    bubbles:true,cancelable:true,touches:name==='touchend'?[]:[point],changedTouches:[point]
+   }));
+   send('touchstart',touch(0));
+   if(dx)send('touchmove',touch(dx));
+   send('touchend',touch(0));
+   return btn.dataset.paused;
+  },dx);
+  assert.equal(await touchControl(22),'false');
+  assert.equal(await touchControl(0),'true');
+  assert.equal(await touchControl(0),'false');
+  await moving();
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForFunction(()=>document.querySelector('#shelf-play').dataset.paused==='true');
   await play.click();assert.equal(await play.getAttribute('data-paused'),'false');

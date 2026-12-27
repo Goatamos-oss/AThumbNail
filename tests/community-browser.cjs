@@ -12,11 +12,20 @@ const csp="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inlin
 const missing=[],errors=[],writes=[];
 function proxy(port,requests,r){
  const req=r.request(),url=new URL(req.url());
+ if(url.origin==='https://editor.athumbnail.invalid'&&process.argv.includes('--access')){
+  if(url.pathname==='/index.html')return r.fulfill({contentType:'text/html; charset=utf-8',body:
+   '<html lang="zh-CN"><link rel="stylesheet" href="access.css"><body style="background:#0f2232"><dialog id="editor-language"></dialog><script src="access.js"></script><script>window.entered=false;athAccess.begin().then(()=>window.entered=true)</script></body></html>'});
+  if(['/access.js','/access.css','/icon.svg'].includes(url.pathname))
+   return r.fulfill({path:path.join(root,'editor',url.pathname),contentType:mime[path.extname(url.pathname)]});
+  return r.abort();
+ }
  if(!url.href.startsWith(home)){
   if(cache.files.has(url.href))return cache.resources(r);
   missing.push(req.method()+' '+url.href.slice(0,145));return r.abort();
  }
  const name=url.pathname.slice('/athumbnail/'.length);
+ if(name==='api/users')return r.fulfill({json:{web:13,desktop:5,minutes:30,active:18}});
+ if(name==='api/activity')return r.fulfill({status:204});
  if(name.startsWith('api/community/')){
   return new Promise(async(resolve,reject)=>{
    try{
@@ -24,11 +33,14 @@ function proxy(port,requests,r){
     if(req.method()==='POST')writes.push(op);
     requests.push(op);
     const h={};for(const k of ['cookie','origin','content-type','x-ath-csrf','content-length'])if(headers[k])h[k]=headers[k];
+    h['x-ath-client']='192.0.2.31';
     const stream=http.request({hostname:'127.0.0.1',port,path:op,method:req.method(),headers:h},response=>{
      const parts=[];response.on('data',a=>parts.push(a));
      response.on('end',()=>{
       const opts={status:response.statusCode,headers:{'content-type':response.headers['content-type']||'application/json'},body:Buffer.concat(parts)};
       if(response.headers['content-disposition'])opts.headers['content-disposition']=response.headers['content-disposition'];
+      if(response.headers['access-control-allow-origin'])opts.headers['access-control-allow-origin']=response.headers['access-control-allow-origin'];
+      if(response.headers['set-cookie'])opts.headers['set-cookie']=response.headers['set-cookie'].join('\n');
       r.fulfill(opts).then(resolve,reject);
      });
     });
@@ -36,23 +48,37 @@ function proxy(port,requests,r){
    }catch(e){reject(e)}
   });
  }
- const key=name.endsWith('/')?name+'index.html':name;
+ const key=!name||name.endsWith('/')?name+'index.html':name;
  if(!/^[A-Za-z0-9._/-]+$/.test(key)||key.includes('..'))return r.abort();
  const local=pack?path.join(pack,key):key==='editor.png'?path.join(root,'docs/editor.png'):key==='icon.svg'?path.join(root,'editor/icon.svg'):key.startsWith('editor/')?path.join(root,key):
   key.endsWith('.athumb')?path.join(root,'docs/guide',path.basename(key)):path.join(root,'site',key);
  if(!fs.existsSync(local)){missing.push(key);return r.abort()}
  const headers={'content-type':mime[path.extname(key)]||'application/octet-stream'};
+ // Source checkouts lack generated galleries and layer assets. Render the
+ // actual home header and featured shelf in isolation until the site is built.
+ if(!pack&&key==='index.html'){
+  const html=fs.readFileSync(local,'utf8');
+  const head=html.slice(0,html.indexOf('<main>')).replace('{{PIXELS}}','')
+   .replace(/<script src="(?!community\/shelf\.js)[^"]+" defer><\/script>/g,'');
+  const shelf=html.slice(html.indexOf('<section class="wrap featured" id="featured"'),html.indexOf('<section class="wrap featured official-library"'));
+  return r.fulfill({headers,body:head+'<main><div class="cover"></div>'+shelf+'</main></body></html>'});
+ }
+ if(!pack&&key==='styles.css'){
+  return r.fulfill({headers,body:fs.readFileSync(local,'utf8')+'\n'+fs.readFileSync(path.join(root,'site/winter.css'),'utf8')});
+ }
  if(key==='community/index.html')headers['content-security-policy']=csp;
  return r.fulfill({path:local,headers});
 }
 async function run(){
- const support=process.argv.includes('--support');
- const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py',...(support?['--support']:[])],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
+ const support=process.argv.includes('--support'),email=process.argv.includes('--email');
+ const dashboard=process.argv.includes('--dashboard');
+ const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py',...(support?['--support']:[]),...(email?['--email']:[]),...(dashboard?['--dashboard']:[])],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
  let browser,last;
  try{
+  const pipe=createInterface({input:server.stdout});
   const {port,cookies}=await new Promise((resolve,reject)=>{
    server.on('error',reject);server.on('exit',c=>reject(Error('fixture exited '+c)));
-   createInterface({input:server.stdout}).once('line',s=>resolve(JSON.parse(s)));
+   pipe.once('line',s=>resolve(JSON.parse(s)));
   });
   browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
   async function visit(index,hash){
@@ -83,6 +109,185 @@ async function run(){
    await p.waitForURL(app+'#'+key);if(selector)await p.locator(selector).first().waitFor();
   };
   const click=(p,name)=>p.getByRole('button',{name,exact:true}).first().click();
+  if(process.argv.includes('--access')){
+   assert.ok(pack,'Run with ATH_COMMUNITY_DIST=1 against the release candidate');
+   const maker=await visit(0,'desktop');
+   const desktop=last=await maker.context().newPage();
+   await desktop.goto('https://editor.athumbnail.invalid/index.html');
+   await desktop.locator('#access-choice').waitFor();
+   await desktop.keyboard.press('Escape');
+   assert.equal(await desktop.evaluate(()=>entered),false);
+   await shot(desktop,'desktop-choice');
+   const [connect]=await Promise.all([maker.context().waitForEvent('page'),desktop.click('.access-primary')]);
+   await connect.locator('.connect-result').waitFor({state:'attached'});
+   await click(connect,'生成桌面登录码');
+   const code=await connect.inputValue('.connect-result input');
+   await desktop.fill('#desktop-pass',code);
+   await desktop.click('form button');await desktop.waitForFunction(()=>entered);
+   assert.equal(await desktop.evaluate(()=>athAccess.member),'TestMaker');
+   assert.ok(!await desktop.evaluate(value=>JSON.stringify(localStorage).includes(value),code));
+   await desktop.reload();await desktop.waitForFunction(()=>entered);
+   assert.equal(await desktop.locator('#access-choice').count(),0);
+   await route(maker,'me','.personal');await click(maker,'退出登录');
+   await maker.waitForURL(app+'#featured');await desktop.reload();
+   await desktop.locator('.access-guest').click();await desktop.waitForFunction(()=>entered);
+   assert.equal(await desktop.evaluate(()=>athAccess.member),'');
+   await desktop.reload();await desktop.locator('.access-guest').waitFor();
+   const homePage=last=await maker.context().newPage();
+   await homePage.goto(home);
+   await homePage.evaluate(()=>{
+    window.downloadChoices=[];
+    document.addEventListener('click',e=>{
+     const a=e.target.closest('a[download$=".exe"],a[href$=".deb"]');
+     if(a){e.preventDefault();downloadChoices.push(a.href.split('?')[0].split('.').pop())}
+    });
+   });
+   await homePage.click('.hero-actions [download]');await homePage.locator('#access-choice').waitFor();
+   assert.equal(await homePage.locator('#access-choice li').first().evaluate(li=>getComputedStyle(li).color),'rgb(17, 47, 46)');
+   assert.deepEqual(await homePage.evaluate(()=>downloadChoices),[]);
+   if(qa)await homePage.screenshot({path:path.join(qa,'account-zh.jpg'),quality:91});
+   await homePage.keyboard.press('Escape');assert.deepEqual(await homePage.evaluate(()=>downloadChoices),[]);
+   await homePage.setViewportSize({width:340,height:696});
+   await homePage.click('.linux-panel a[href$=".deb"]');await homePage.locator('#access-choice').waitFor();
+   assert.ok(await homePage.locator('#access-choice').evaluate(d=>d.scrollWidth<=d.clientWidth));
+   if(qa)await homePage.screenshot({path:path.join(qa,'account-mobile.jpg'),quality:91});
+   await homePage.click('.access-guest');await homePage.click('.hero-actions [download]');
+   assert.deepEqual(await homePage.evaluate(()=>downloadChoices),['deb','exe']);
+   const visitCookie=(await maker.context().cookies(home)).find(c=>c.name==='ath_visit');
+   assert.equal(visitCookie.expires,-1);
+   const memberHome=last=await visit(-1,'continue');
+   await memberHome.goto(home);
+   await memberHome.evaluate(()=>{
+    window.resumed=0;
+    document.addEventListener('click',e=>{
+     if(e.target.closest('a[download$=".exe"]')){e.preventDefault();resumed++}
+    });
+   });
+   await memberHome.click('.hero-actions [download]');
+   const [signin]=await Promise.all([memberHome.context().waitForEvent('page'),memberHome.click('.access-primary')]);
+   await signin.locator('.signcard').waitFor();
+   await memberHome.context().addCookies([{...cookies[2],domain:'amosgame.com',secure:true,sameSite:'Lax',httpOnly:true,path:'/athumbnail/api/community/'}]);
+   await signin.reload();await memberHome.bringToFront();
+   await memberHome.waitForFunction(()=>resumed===1);
+   assert.equal(await memberHome.locator('#access-choice').count(),0);
+   await memberHome.click('.hero-actions [download]');
+   await memberHome.waitForFunction(()=>resumed===2);
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('PASS desktop connection, CORS, session revocation, guest lifetime and download choice');
+   return;
+  }
+  if(dashboard){
+   const mod=await visit(1,'admin');
+   await mod.locator('.dev-chart').first().waitFor();
+   assert.equal(await mod.locator('.dev-stat strong').first().innerText(),'28');
+   await shot(mod,'dashboard');
+   await route(mod,'admin/accounts','.dev-table');
+   await shot(mod,'accounts');
+   await mod.setViewportSize({width:320,height:700});await shot(mod,'accounts-small');
+   await route(mod,'admin/reports','.dev-table');
+   assert.match(await mod.locator('.dev-table').innerText(),/测试举报/);
+   await route(mod,'admin/posts','.dev-table');
+   assert.match(await mod.locator('.dev-table').innerText(),/冬夜/);
+   await route(mod,'admin/health','.dev-health');
+   await shot(mod,'health-small');
+   await route(mod,'admin/reviewers','.dev-grant');
+   await mod.fill('.dev-grant input','9021');await click(mod,'添加审核员');
+   await click(mod.locator('#ask'),'确认');
+   await mod.locator('.dev-table').waitFor();await shot(mod,'reviewer-small');
+   const fan=await visit(2,'review');
+   assert.equal(await fan.locator('#review-notice a[href="#review"] b').innerText(),'1');
+   assert.equal(await fan.locator('a[href="#reports"],a[href="#admin"]').count(),0);
+   await fan.locator('article a[href^="#post/"]').first().click();
+   await fan.locator('.manage').waitFor();
+   assert.deepEqual(await fan.locator('.manage button').allInnerTexts(),['通过','通过并精选','退回作者']);
+   await route(fan,'picks','article');
+   await fan.locator('article a[href^="#post/"]').first().click();
+   await fan.locator('.manage').waitFor();
+   assert.deepEqual(await fan.locator('.manage button').allInnerTexts(),['移出精选']);
+   assert.equal(await fan.locator('.manage .reports').count(),0);
+   await route(fan,'admin','.signcard');
+   assert.equal(await fan.locator('.dev-main').count(),0);
+   await click(mod,'移除');await click(mod.locator('#ask'),'确认');
+   await mod.locator('.dev-empty').waitFor();
+   await fan.reload();await fan.locator('.signcard').waitFor();
+   assert.equal(await fan.locator('#review-notice').count(),0);
+   const maker=await visit(0,'notifications');
+   assert.equal(await maker.locator('#inbox-link b').innerText(),'3');
+   assert.equal(await maker.locator('.mailbox-item.unread').count(),3);
+   await shot(maker,'inbox');
+   await maker.setViewportSize({width:320,height:700});await shot(maker,'inbox-small');
+   await maker.locator('.mailbox-quote').click();await maker.locator('.inbox-target').waitFor();
+   assert.equal(await maker.locator('#inbox-link b').innerText(),'2');
+   await maker.click('#inbox-link');await maker.locator('.mailbox-list').waitFor();
+   await maker.click('.mailbox-tabs a[href$="likes"]');
+   await maker.locator('.mailbox-tabs a[href$="likes"][aria-current]').waitFor();
+   assert.equal(await maker.locator('.mailbox-item').count(),1);
+   await click(maker,'全部标为已读');await maker.locator('#inbox-link b').waitFor({state:'hidden'});
+   await route(maker,'notifications?filter=unread','.mailbox-list .empty');
+   await route(maker,'me','.profile-id');
+   assert.equal(await maker.locator('.profile-id').innerText(),'ID 5012');
+   await mod.setViewportSize({width:1440,height:920});await mod.goto(home);
+   await mod.locator('#review-notice').waitFor();
+   assert.equal(await mod.locator('#review-notice a[href$="#review"] b').innerText(),'1');
+   const entry=mod.locator('.all-works[href="community/"]');
+   assert.ok((await entry.boundingBox()).height>=40);
+   if(qa)await mod.screenshot({path:path.join(qa,'front.jpg'),quality:90,clip:{x:0,y:0,width:1440,height:210}});
+   if(qa)await entry.locator('../..').screenshot({path:path.join(qa,'entry.png')});
+   await mod.setViewportSize({width:320,height:700});
+   assert.equal(await mod.evaluate(()=>document.body.scrollWidth),320);
+   await mod.click('#review-notice a[href$="#review"]');await mod.locator('.queues').waitFor();
+   await shot(mod,'review-small');
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('PASS owner dashboard, reviewer grants and revocation, private notifications, front page and mobile layout');
+   return;
+  }
+  if(email){
+   const page=await visit(-1,'submit'),mail='maker.11@163.com';
+   const inbox=()=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Local test inbox timed out')),12000);
+    pipe.once('line',s=>{clearTimeout(timer);resolve(JSON.parse(s).inbox)});
+   });
+   assert.deepEqual(writes,[]);
+   assert.equal(await page.locator('.mail-card button:has-text("GitHub")').count(),1);
+   await shot(page,'email-signin');
+   await page.setViewportSize({width:320,height:790});
+   await page.click('#lang');await page.click('.mail-domains summary');
+   assert.match(await page.innerText('.mail-domains'),/qq.com/);await shot(page,'email-en-narrow');
+   await page.click('#lang');
+   await page.fill('input[name=email]','wrong@example.invalid');await click(page,'获取验证码');
+   await page.getByRole('alert').filter({hasText:'请使用'}).waitFor();
+   await page.fill('input[name=email]',mail);
+   const [code]=await Promise.all([inbox(),click(page,'获取验证码')]);
+   await page.locator('input[name=code]').waitFor();
+   assert(await page.locator('.mail-code button').isDisabled());
+   await shot(page,'email-verify-narrow');
+   await page.fill('input[name=code]',code==='000000'?'123456':'000000');await click(page.locator('form'),'登录');
+   await page.getByRole('alert').filter({hasText:'请核对邮箱'}).waitFor();
+   await page.reload();await page.locator('input[name=code]').waitFor();
+   await page.fill('input[name=email]',mail);
+   await page.fill('input[name=code]',code);await page.press('input[name=code]','Enter');
+   await page.locator('.submission').waitFor();
+   assert(page.url().endsWith('#submit'));assert.deepEqual(writes,['/email/send','/email/send','/email/verify','/email/verify']);
+   assert(!await page.evaluate(mail=>JSON.stringify([localStorage,sessionStorage]).includes(mail),mail));
+   await page.reload();await page.locator('.submission').waitFor();
+   await route(page,'me','.profile');assert.equal(await page.locator('.profile a[href^="https://github.com/"]').count(),0);
+   assert(!((await page.innerText('#screen')).includes(mail)));
+   await route(page,'settings','input[name=name]');await page.fill('input[name=name]','小河');await click(page,'保存资料');
+   await page.getByRole('heading',{name:'小河'}).waitFor();await click(page,'退出登录');
+   await page.waitForURL(app+'#featured');await page.click('#account');
+   await page.locator('.mail-form').waitFor();await page.locator('#toast').waitFor({state:'hidden'});
+   await shot(page,'email-logged-out');
+   await page.setViewportSize({width:1280,height:820});await shot(page,'email-community');
+   const noGit=await visit(-1,'featured');
+   await noGit.route(home+'api/community/session',r=>r.fulfill({json:{configured:false,user:null,emailDomains:['qq.com']}}));
+   await noGit.goto(app+'?email-only#login');await noGit.locator('.mail-form').waitFor();
+   assert.equal(await noGit.locator('.mail-card button:has-text("GitHub")').count(),0);
+   await noGit.route(home+'api/community/session',r=>r.fulfill({json:{configured:true,user:null}}));
+   await noGit.goto(app+'?legacy#login');await noGit.locator('.signcard button:has-text("GitHub")').waitFor();
+   assert.equal(await noGit.locator('.mail-form').count(),0);
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('PASS Email code, session, destination, privacy, logout, mobile, English and GitHub fallback');return;
+  }
   if(support){
    const user=await visit(0,'settings');
    await user.setViewportSize({width:320,height:780});
@@ -153,6 +358,9 @@ async function run(){
   const openAttachment=async page=>{
    const wait=page.context().waitForEvent('page');
    await page.click('.attachments a[target=_blank]');const editor=last=await wait;
+   if(pack&&page===anonymous&&!(await page.context().cookies(home)).some(c=>c.name==='ath_visit')){
+    await editor.locator('#access-choice .access-guest').click();
+   }
    await editor.locator('#steps button').first().waitFor({timeout:65000});
    await editor.locator('#busy').waitFor({state:'hidden',timeout:65000});
    return editor;
@@ -250,12 +458,14 @@ async function run(){
   assert.equal(await mod.locator('article').count(),1);
   await mod.setViewportSize({width:1440,height:920});
   await anonymous.reload();await anonymous.locator('.viewer').waitFor();await shot(anonymous,'club-post');
-  const download=anonymous.waitForEvent('download');await anonymous.click('.attachments [download$=".athumb"]');
+  await anonymous.locator('.member-only').waitFor();
+  assert.equal(await anonymous.locator('.attachments [download],.attachments [target=_blank]').count(),0);
+  const fan=await visit(2,'post/'+id);
+  const download=fan.waitForEvent('download');await fan.click('.attachments [download$=".athumb"]');
   const result=JSON.parse(fs.readFileSync(await (await download).path(),'utf8'));
   assert(result.project);
-  const fromPost=await openAttachment(anonymous);await fromPost.locator('#paste-use:enabled').waitFor();
+  const fromPost=await openAttachment(fan);await fromPost.locator('#paste-use:enabled').waitFor();
   assert.equal(await fromPost.inputValue('#work-raw'),packData.code);await fromPost.close();
-  const fan=await visit(2,'post/'+id);
   await route(fan,'me','.personal');
   assert.equal(await fan.locator('.moderation,.op-badge').count(),0);
   for(const key of ['review','reports','picks','published']){
@@ -351,7 +561,9 @@ async function run(){
   await click(mod,'通过工程');await click(mod.locator('#ask'),'通过');await mod.waitForURL(app+'#review');
   await anonymous.reload();await anonymous.locator('.comment-body').waitFor();
   assert.match(await anonymous.innerText('.comment-body'),/镜头角度/);
-  const [shared]=await Promise.all([anonymous.waitForEvent('download'),anonymous.click('.attachments [download$=".athumb"]')]);
+  await anonymous.locator('.member-only').waitFor();
+  await fan.goto(app+'#post/'+artworkId);await fan.reload();await fan.locator('.attachments [download]').waitFor();
+  const [shared]=await Promise.all([fan.waitForEvent('download'),fan.click('.attachments [download$=".athumb"]')]);
   const received=JSON.parse(fs.readFileSync(await shared.path(),'utf8'));
   assert.deepEqual(received.files,{});
   assert(['steve','alex'].includes(received.project.actors[0].skin));
@@ -406,13 +618,15 @@ async function run(){
   await route(mod,'post/'+uiId,'.manage');await click(mod,'通过');await click(mod.locator('#ask'),'通过');
   await mod.waitForURL(app+'#review');await anonymous.reload();await anonymous.locator('.ui-samples').waitFor();
   await shot(anonymous,'club-ui');
-  await anonymous.click('a[href="#post/'+uiId+'"]');await anonymous.locator('.post-info .ui-code').waitFor();
-  assert.equal(await anonymous.textContent('.ui-code code'),themeLink.split('/').pop());
+  await anonymous.click('a[href="#post/'+uiId+'"]');await anonymous.locator('.post-info .member-only').waitFor();
+  assert.equal(await anonymous.locator('.ui-code,.ui-recipe [download]').count(),0);
+  await route(fan,'post/'+uiId,'.post-info .ui-code');
+  assert.equal(await fan.textContent('.ui-code code'),themeLink.split('/').pop());
   await shot(anonymous,'club-theme-view');
-  const [file]=await Promise.all([anonymous.waitForEvent('download'),anonymous.click('.ui-recipe [download]')]);
+  const [file]=await Promise.all([fan.waitForEvent('download'),fan.click('.ui-recipe [download]')]);
   const json=JSON.parse(fs.readFileSync(await file.path(),'utf8'));
   assert.equal(json.font,'mono');assert.equal(json.appearance.palette,'christmas');
-  const [trial]=await Promise.all([anonymous.context().waitForEvent('page'),anonymous.click('.ui-recipe a[target=_blank]')]);
+  const [trial]=await Promise.all([fan.context().waitForEvent('page'),fan.click('.ui-recipe a[target=_blank]')]);
   last=trial;await trial.locator('#skin-apply').waitFor({timeout:65000});
   assert.equal(await trial.getAttribute('html','data-ui'),'ore-plus');
   assert.equal(await trial.getAttribute('html','data-palette'),'christmas');
