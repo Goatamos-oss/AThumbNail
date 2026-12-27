@@ -31,6 +31,8 @@ button.look-chip{display:block;background:none;padding:6px 8px;border:0;text-ali
 .look-settings{border-left:1px solid var(--line);padding-left:16px;min-width:0;display:flex;flex-direction:column;gap:14px}
 #look-add{display:grid;grid-template-columns:auto auto;gap:3px 7px;padding:15px;background:#1f2c42;color:#c7dfff;border:1px dashed #6d8ac6}
 #look-add:is(:hover,.drag){background:#344869;border-color:#b2d2ff}
+#look-editions:not([hidden]){display:flex;align-items:center;gap:12px;font-size:13px}
+#look-edition{min-width:0;flex:1}
 #look-add span{grid-column:span 2;font-size:12px;color:#a4b6ce}
 #look-message{font-size:12px;color:#ffc598;line-height:1.65}
 #look-start p,.look-help,#look-info{font-size:12px;color:var(--muted);line-height:1.8;overflow-wrap:anywhere}

@@ -15,7 +15,13 @@ function atlasBuilder(previous,reuse){
  const sheets=[],vertices=[],models=new Map(),instances=[];
  let x=0,y=0,line=0;
  const sprites=new Map();
- const push=(f,a)=>{
+ // Lighting and hurt tint are applied in the preview shader. A moving
+ // skin can reuse the previous frame's unlit samples at the same UVs.
+ // Metallic surfaces, props and gradients can depend on world height
+ // or face orientation, so they still take the exact sampling path.
+ const surfaces=a=>a.lowerShade?null:JSON.stringify([a.exposure,a.saturation,a.contrast,a.faceExposure,
+  a.headItem?0:a.armor?.helmet==='none'?0:a.visor||0]);
+ const push=(f,a,slots,i,prev)=>{
   if(f.mote){
    // The same animated tile may be used by 128 billboards. Store it once.
    const {width:w,height:h,p:pixels}=f.src;
@@ -78,15 +84,25 @@ function atlasBuilder(previous,reuse){
    return tile;
   }
   const w=side(f.uv[2]),h=f.side?1:side(f.uv[3]);
-  const pixels=new Uint8ClampedArray(w*h*4),z=new Float32Array(w*h);
-  z.fill(-Infinity);
-  const project=p=>[p===f.p1||p===f.p3?w:0,p===f.p2||p===f.p3?h:0,0];
-  // A mitered elbow or knee only needs three vertices. Fill the whole
-  // rectangular atlas tile so nearest sampling cannot leave diagonal holes.
-  C.drawRigFace(f.triangle?{...f,triangle:false}:f,pixels,z,w,h,project,neutral,null,a,0,null);
-  let has=false;
-  for(let i=3;i<pixels.length;i+=4)if(pixels[i]){has=true;break}
-  if(!has)return;
+  let pixels;
+  const plain=slots&&!f.metal&&!f.hand&&!f.glint&&!f.luminous&&!f.triUV&&!f.side&&!f.shield&&!f.slot;
+  const saved=plain&&prev?.[i];
+  if(saved&&saved.src===f.src&&saved.base===f.base&&saved.head===f.head&&saved.name===f.name&&
+    saved.m===m&&saved.uv.every((u,j)=>u===f.uv[j])){
+   slots[i]=saved;
+   pixels=saved.pixels;
+  }else{
+   pixels=new Uint8ClampedArray(w*h*4);
+   const z=new Float32Array(w*h);z.fill(-Infinity);
+   const project=p=>[p===f.p1||p===f.p3?w:0,p===f.p2||p===f.p3?h:0,0];
+   // Sample a full rectangle even for the two triangles of a bent joint.
+   C.drawRigFace(f.triangle?{...f,triangle:false}:f,pixels,z,w,h,project,neutral,null,a,0,null);
+   let has=false;
+   for(let j=3;j<pixels.length;j+=4)if(pixels[j]){has=true;break}
+   if(!has)pixels=null;
+   if(plain)slots[i]={src:f.src,base:f.base,head:f.head,name:f.name,m,uv:f.uv,pixels};
+  }
+  if(!pixels)return;
   if(x+w>stride){y+=line;line=x=0}
   if(y+h>limit||vertices.length>2600000)throw Error('Preview mesh budget');
   const tile={x,y,w,h,pixels};sheets.push(tile);
@@ -125,7 +141,8 @@ function atlasBuilder(previous,reuse){
   }
   return {...old,start,tiles,rows:[]};
  }
- function model(a,key=source(a)){
+ function model(a,last){
+  const key=source(a);
   if(models.has(key))return models.get(key);
   if(previous){
    const old=previous.models.get(key);
@@ -138,9 +155,10 @@ function atlasBuilder(previous,reuse){
   }
   const {origin,faces,groundRadius}=C.navigationModel(a),tiles=[];
   const start=vertices.length/9,lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
-  for(const f of faces){
-   const before=vertices.length;
-   const tile=push(f,a);
+  const colour=surfaces(a),slots=colour?[]:null,prev=colour===last?.colour?last.slots:null;
+  for(let i=0;i<faces.length;i++){
+   const f=faces[i],before=vertices.length;
+   const tile=push(f,a,slots,i,prev);
    if(vertices.length===before)continue;
    tiles.push({offset:before-start*9,end:vertices.length-start*9,tile});
    for(let k=before;k<vertices.length;k+=9)for(let j=0;j<3;j++){
@@ -153,13 +171,20 @@ function atlasBuilder(previous,reuse){
   }
   const radius=Math.hypot(...hi.map((v,i)=>Math.max(Math.abs(lo[i]),Math.abs(v))));
   const receive=a.mob?[(a.mobLight??100)*.01,(a.mobGlow||0)*.01,Number(a.mob==='mob-ender-dragon')]:null;
-  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,groundRadius,receive,motes:!!a.motes,tiles};
+  const mesh={start,count:vertices.length/9-start,lo,hi,rows:[],radius,groundRadius,receive,motes:!!a.motes,tiles,colour,slots};
   models.set(key,mesh);
   return mesh;
  }
  function finish(){
-  const h=previous?.data.h||Math.max(y+line,1),pixels=previous?.data.pixels||new Uint8Array(stride*h*4);
-  for(const s of sheets)for(let j=0;j<s.h;j++)
+  // Share the immutable buffer with pending pick tests and the worker
+  // only when the entire placement and pixel identity are unchanged.
+  const h=previous?.data.h||Math.max(y+line,1);
+  const same=h===reuse?.data.h&&sheets.length===reuse.sheets.length&&sheets.every((s,i)=>{
+   const old=reuse.sheets[i];
+   return s.pixels===old.pixels&&s.x===old.x&&s.y===old.y&&s.w===old.w&&s.h===old.h;
+  });
+  const pixels=previous?.data.pixels||(same?reuse.data.pixels:new Uint8Array(stride*h*4));
+  if(!same)for(const s of sheets)for(let j=0;j<s.h;j++)
    pixels.set(s.pixels.subarray(j*s.w*4,(j+1)*s.w*4),((s.y+j)*stride+s.x)*4);
   const groups=[],fields=[];
   for(const {start,count,rows,receive,motes} of models.values()){
@@ -172,7 +197,7 @@ function atlasBuilder(previous,reuse){
   groups.sort((a,b)=>+a.motes-+b.motes);
   return {pixels,w:stride,h,vertices:previous?.data.vertices||new Float32Array(vertices),groups,fields:C.lightGridAtlas(fields),instances:new Float32Array(instances)};
  }
- return {model,finish,models};
+ return {model,finish,models,sheets:previous?.sheets||sheets};
 }
 
 function build(previous,cast,view,reuse){
@@ -189,7 +214,7 @@ function build(previous,cast,view,reuse){
   if(!p||p.dim!==view.dimension||!input.visible)continue;
   const a=C.navigationSubject(input,p);if(!a)continue;
   const tilt=a.stagePose?0:p.tilt||0;
-  const mesh=atlas.model(a);
+  const mesh=atlas.model(a,reuse?.subjects[subjects.length]?.mesh);
   if(!mesh.count)continue;
   const pos=world(p.at);
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
@@ -234,7 +259,7 @@ function build(previous,cast,view,reuse){
   }
  }
  const shadows=lo[0]<Infinity?[...lo.map((v,i)=>(v+hi[i])*.5),Math.hypot(...lo.map((v,i)=>hi[i]-v))*.5]:null;
- return {data:atlas.finish(),models:atlas.models,subjects,members,shadows};
+ return {data:atlas.finish(),models:atlas.models,sheets:atlas.sheets,subjects,members,shadows};
 }
 // The worker returns a transferable bitmap without a full-size ID/depth
 // readback. On a click, test only triangles on this ray. This also lets the

@@ -450,6 +450,7 @@ void main(){
    gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12);
   }
   for(let i=3;i<7;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1)}
+  if(!data.pixels)return;
   gl.activeTexture(gl.TEXTURE0+12);gl.bindTexture(gl.TEXTURE_2D,material);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,data.w,data.h,0,gl.RGBA,gl.UNSIGNED_BYTE,data.pixels);
  }

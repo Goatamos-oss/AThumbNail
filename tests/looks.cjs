@@ -42,6 +42,32 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const textFile={name:'Fixture.zip.txt',mimeType:'text/plain',buffer:Buffer.from('BLOOM=true\nTM_EXPOSURE=0.8\nLOG_LEVEL=1\n')};
  const lutFile={name:'Swap.cube',mimeType:'text/plain',buffer:Buffer.from(makeCube(true))};
  await open('F001');
+ const java=(v,grade=true)=>compress({'shaders/final.fsh':
+  '// AThumbNail still-camera grade.\n#define EDITION '+v+'\n'+
+  (grade?'#define STRENGTH 1.0\n#define EDGE_GLOW 0.8\n#define ATMOSPHERE 0.5\n':'#define GRADE_SATURATION 1.11\n')+'void main(){}'});
+ const kit={
+  'shaderpacks/AThumbNail-Light-1.8.9.zip':java(8),
+  'shaderpacks/AThumbNail-Light-1.12.2.zip':java(12),
+  'shaderpacks/AThumbNail-Light-1.21.x.zip':java(21,false)
+ };
+ await p.evaluate(async files=>{
+  const file=(n,name='looks.zip')=>new File([Uint8Array.from(atob(files[n]),ch=>ch.charCodeAt(0))],name);
+  if(!await C.isLookDrop([file(0)])||await C.isLookDrop([file(3)]))throw Error('Incorrect drag-and-drop target');
+  const {look,variants}=await C.readLookFiles([file(0)]);
+  if(variants.size!==3||look.options.GRADE_SATURATION!==1.11)throw Error('Expected current edition');
+  if(variants.get('1.8.9').look.options.GRADE_SATURATION!==1.09||
+     variants.get('1.12.2').look.options.GRADE_CONTRAST!==1.04)throw Error('Incorrect legacy grade');
+  const personal=new File(['STRENGTH=0.4\nEDGE_GLOW=1.1\n'],'looks.zip.txt');
+  const adjusted=await C.readLookFiles([file(1),personal]);
+  if(adjusted.look.amount!==40||Math.abs(adjusted.look.profiles[0].values.BLOOM_STRENGTH-.605)>.001)
+   throw Error(JSON.stringify(adjusted.look));
+  for(const parts of [[file(2)],[file(0),personal],[file(4)]]){
+   let refused=false;
+   try{await C.readLookFiles(parts)}catch{refused=true}
+   if(!refused)throw Error('Invalid collection accepted');
+  }
+ },[compress(kit),java(8),compress({'shaderpacks/AThumbNail-Light-1.8.9.zip':java(12)}),
+  compress({...kit,'world/level.dat':'fixture'}),compress({...kit,'shaders/shaders.properties':'a'})].map(v=>v.toString('base64')));
  const tested=await p.evaluate(async({data,identity,swap})=>{
   const checks=[];
   function check(ok,name){if(!ok)throw Error(name);checks.push(name)}

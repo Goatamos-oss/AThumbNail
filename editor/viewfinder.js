@@ -556,6 +556,47 @@ function pickInMap(e){
  if($('world-x')){$('world-x').value=x+d.data.origin[0];$('world-z').value=z+d.data.origin[2]}
  showControls();preview().catch(A.warn);photos().catch(A.warn);
 }
+// Scene undo entries keep a small index, never thousands of PNG URLs.
+// The pinned vanilla clients can be reloaded locally from the verified cache.
+function packRef(pack){
+ const custom=pack.custom;
+ return {version:pack.version,custom:custom?.preset?{preset:custom.preset}:custom};
+}
+A.changeStagePack=async(d,version,custom,index=null)=>{
+ if(!d||finder!==d||d.loading||d.staging.busy())throw Error('请等待当前操作结束');
+ const m=d.materials,before=C.holdPack();
+ if(index==null){
+  const i=m.list.findIndex(t=>t.version===version&&(t.custom===custom||(!t.custom&&!custom)||custom?.preset&&custom.preset===t.custom?.preset));
+  if(i===m.index)return;
+  if(i>=0)index=i;
+ }
+ d.history.flush();d.nav.release();stopMotion(d);d.loading=true;d.seq++;d.photos++;
+ A.busy(C.i18n?.english?'Updating textures…':'正在更新材质…');
+ try{
+  await d.blocks.settle();
+  if(finder!==d)return;
+  if(index===0&&m.base)C.reactivatePack(m.base);
+  else if(!await C.selectPack(version,custom))throw Error('材质已更改，请重试');
+  const missing=d.draft.labels.find(q=>Object.hasOwn(C.mobs,q.id)&&!C.mobAvailable(q.id));
+  if(missing)throw Error('该材质包缺少'+C.mobs[missing.id][0]+'的材质');
+  await C.prepareActors({...d.draft,background:{...d.draft.background,view:{teams:d.teams}}});
+  if(finder!==d)return;
+  await d.blocks.retexture();
+  if(finder!==d)return;
+  m.base??=before;
+  m.index=index??(m.list.push(packRef(C.pack))-1);
+  A.sceneThumbs.clear();d.motionCast.reset();d.cast.close();d.cast=C.stageCast(d);
+ }catch(e){
+  if(finder===d)C.reactivatePack(before);
+  throw e;
+ }finally{
+  if(finder===d){
+   d.loading=false;A.busy('');d.staging.update();showControls();
+   d.history.flush();d.render();updateModelDetail(d).catch(A.warn);
+   if(d.pane==='camera')photos().catch(A.warn);
+  }
+ }
+};
 async function showFinder(d,restore=null){
  if(restore&&!C.validStage(restore))throw Error('布景机位无法读取，请重新选择场景');
  if(restore?.build)d.data=await C.buildField.bake(d.data,restore.build);
@@ -591,6 +632,7 @@ async function showFinder(d,restore=null){
   <div class="row coords"><input type="number" id="world-x" aria-label="世界 X" value="${Math.floor(p.x)}"><input type="number" id="world-z" aria-label="世界 Z" value="${Math.floor(p.z)}">${btn('go-coordinate','定位')}</div>`:'';
  const names=d.suggestions[0].eye?['玩家视角','正面','俯瞰附近','留出主角位']:['正面','俯视','留出主角位'];
  if(d.data.islandBounds)names.push('全景');
+ if(finder&&finder.materials===d.materials)finder.keepMaterials=true;
  A.mountSpace(d,title,`<div class="finder"><div>
   <div class="worldpic">
    <canvas id="worldview" width="800" height="450" tabindex="0" aria-label="取景实时画面" aria-describedby="flight-keys"></canvas>
@@ -696,7 +738,13 @@ async function showFinder(d,restore=null){
   motion(d);
  };
  showControls();
- d.history=A.spaceHistory(d,()=>({view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,light:d.draft.light,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,fx:d.draft.fx,newIDs:d.newIDs}),s=>{
+ d.materials??={list:[packRef(C.pack)],index:0,base:null};
+ d.restorePack=i=>{
+  const target=d.materials.list[i];
+  if(!target)throw Error('无法恢复材质');
+  return A.changeStagePack(d,target.version,target.custom,i);
+ };
+ d.history=A.spaceHistory(d,()=>({packIndex:d.materials.index,view:viewSettings(d),selectedIDs:d.staging.ids(),selectedTeam:d.staging.team(),platformRatio:d.draft.platformRatio,cropPosition:d.draft.cropPosition,renderWidth:d.draft.renderWidth,trace:d.draft.trace,light:d.draft.light,look:d.draft.look,actors:d.draft.actors,labels:d.draft.labels,fx:d.draft.fx,newIDs:d.newIDs}),s=>{
   const keep=A.keepDesk(document.querySelector('.space-inspector'),$('space-shelf'),$('space-track'));
   const current=d.cameras.save(),hadTeams=new Set(d.teams.map(g=>g.id));
   for(const k of ['platformRatio','cropPosition','renderWidth','trace'])if(s[k]==null)delete d.draft[k];else d.draft[k]=s[k];
@@ -776,7 +824,7 @@ async function relocate(mode){
    }
    if(place.dim!==previous.dim){delete view.weather;delete view.tune;view.sky.realm='auto'}
   }
-  await showFinder({source:d.source,data,reframe:d.reframe,intent:{...d.intent,pane:d.pane,draft:d.draft,newIDs:d.newIDs},projectSession:d.projectSession},view);
+  await showFinder({source:d.source,data,reframe:d.reframe,intent:{...d.intent,pane:d.pane,draft:d.draft,newIDs:d.newIDs},projectSession:d.projectSession,materials:d.materials},view);
  }catch(e){
   if(d===finder){
    lock(false);if($('world-dimension'))$('world-dimension').value=previous.dim;
@@ -795,6 +843,9 @@ A.stopFinder=(keepSpace=false)=>{
  const f=finder;f.blocks?.close();f.outliner?.close();A.unmountSpace(f);f.nav?.close();f.staging?.close();f.cameras?.close();
  clearTimeout(f.peopleTimer);cancelAnimationFrame(f.peopleRAF);stopMotion(f);
  finder=null;f.seq++;f.photos++;
+ if(f.materials?.base&&!f.keepMaterials){
+  C.reactivatePack(f.materials.base);A.sceneThumbs.clear();
+ }
  f.preview?.stop();f.motionCast?.reset();f.cast?.close();f.renderer.stop();f.tiles.stop();f.monitorRenderer?.stop();
 };
 A.camSlider=(el,n)=>{
@@ -934,7 +985,7 @@ async function finishView(downloadOnly){
    if(downloadOnly==='close')return true;
    if(downloadOnly==='library'&&!cancelled&&finder===d){
     const card=A.projects.stageSession(d);
-    progress.close();A.close();
+    d.keepMaterials=true;progress.close();A.close();
     await A.replace(draft,false,null,{card});temporary.length=0;
     if(!scene)A.worldData={source,data,file:draft.background.file,frames:new Set([draft.background.file])};
     await A.projectHome.show(true);
@@ -950,8 +1001,10 @@ async function finishView(downloadOnly){
    if(cancelled||finder!==d)return;
    A.switchDocument(A.projects.stageSession(d));
   }
-  progress.close();A.close();
-  const b=await A.setBackground(file,info,false,null,syncLight,[],draft,desk,!!d.intent?.fresh);
+  const base=d.materials.base?.pack;
+  const previous=base&&!d.intent?.fresh?{...A.snapshot(),pack:{version:base.version,custom:base.custom}}:null;
+  d.keepMaterials=true;progress.close();A.close();
+  const b=await A.setBackground(file,info,false,previous,syncLight,[],draft,desk,!!d.intent?.fresh);
   temporary.length=0;
   A.canvasStand.remember(b,scene?data:null);
   if(!scene){

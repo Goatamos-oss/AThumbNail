@@ -430,6 +430,18 @@ C.attachBuildField=(d,initial,notify)=>{
  }
  return {
   field:f,
+  async retexture(){
+   // Do not mutate the original world. Its palette is still in use by
+   // the previous 2D frame, the recovery copy and/or outstanding workers.
+   await settle();
+   if(closed)return;
+   const base={...f.data,world:{...f.data.world,packKey:null}};
+   await C.prepareVolume(base.world);
+   const data=await bake(base,d.buildPlan);
+   if(closed)return;
+   live=null;journal.clear();f.data=base;
+   ready=++revision;d.buildRevision=ready;notify(data);
+  },
   warm(){
    if(!closed&&!live&&ready===revision)live=editBuffer(d.data);
   },

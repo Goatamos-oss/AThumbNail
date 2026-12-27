@@ -97,14 +97,15 @@ C.releaseUnused=states=>{
  const keep=new Set(states.flatMap(s=>Array.from(references(s).keys())));
  for(const id of originals.keys())if(!keep.has(id))C.discardImage(id);
 };
-C.serialise=(state,full=false,pack=C.pack)=>{
+C.serialise=(state,full=false,pack=null)=>{
+ pack??=(state===C.app?.s&&C.app?.space?.materials?.base?.pack)||C.pack;
  const files=Object.create(null);
  for(const id of references(state).keys()){
   check(originals.has(id),'工程缺少已导入的图片');files[id]=originals.get(id);
  }
  const custom=pack.custom;
  return {format:'athumbnail',version:1,skinProfiles:1,project:state,files,pack:pack.version,
-  custom:custom?.preset&&Object.hasOwn(C.packEd.sets,custom.preset)?{name:custom.name,assets:{},preset:custom.preset}:
+  custom:custom?.preset&&(Object.hasOwn(C.packEd.sets,custom.preset)||C.vanilla.isClassic(custom.preset))?{name:custom.name,assets:{},preset:custom.preset}:
    full&&custom?{name:custom.name,assets:custom.assets,...custom.edition?{edition:custom.edition}:{}}:null,
   customName:custom?.name||''};
 };

@@ -355,12 +355,18 @@ A.spaceHistory=(d,capture,restore)=>{
  const eye=()=>JSON.stringify(d.opt);
  let startEye='';
  const reset=()=>{history=[];current=-1;flush();initial=history[0]?.key;startEye=eye()};
- function go(delta){
-  if(d.loading||d.staging?.busy?.())return;
+ async function go(delta){
+  if(locked||d.loading||d.staging?.busy?.())return;
   flush();const state=history[current+delta];if(!state)return;
   const step=(delta<0?history[current]:state).cameraEdit;
-  current+=delta;locked=true;d.nav.release();
-  try{restore({...JSON.parse(state.key),...state.selection,lensEye:step&&structuredClone(delta<0?step.before:step.after)});render()}finally{locked=false}
+  const scene=JSON.parse(state.key);
+  locked=true;d.nav.release();
+  try{
+   if(scene.packIndex!==d.materials?.index)await d.restorePack(scene.packIndex);
+   if(A.space!==d)return;
+   restore({...scene,...state.selection,lensEye:step&&structuredClone(delta<0?step.before:step.after)});
+   current+=delta;render();
+  }catch(e){A.warn(e)}finally{locked=false}
  }
  const commitLens=before=>flush(before&&{before,after:structuredClone({opt:d.opt,selected:d.selected})});
  reset();return {schedule,flush:()=>flush(),commitLens,reset,go,dirty:()=>history[current]?.key!==initial||eye()!==startEye,close:()=>clearTimeout(timeout)};

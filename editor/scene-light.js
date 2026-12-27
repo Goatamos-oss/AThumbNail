@@ -153,7 +153,8 @@ C.lightPanel=(d,maker)=>{
   (!full?bar('light-edition',[['classic8','1.8.9'],['classic12','1.12.2'],['modern21','1.21+']],
    ['classic8','classic12'].includes(d.profile)?d.profile:'modern21'):'')+
   (full?`<div class="light-presets">${palettes.map(([key,name])=>`<button data-action="light-preset-3d" data-val="${key}" aria-pressed="${d.profile===key}">${name}</button>`).join('')}</div>`:
-   note(C.i18n?.english?'Light only. Select textures in Resource packs.':'仅调整光照，贴图在「材质包」中切换。'))+
+   note(C.i18n?.english?'Lighting and textures can be changed independently.':'光照和材质可分别切换。'))+
+  line(btn('pack',(C.i18n?.english?'Textures · ':'材质包 · ')+(C.pack.custom?.name?.slice(0,22)||'Java '+C.pack.version),'box','','stage-pack',C.i18n?.english?'Change resource pack':'切换材质包'))+
   maker('光源方位 (°)','azimuth',-180,180,t.azimuth,.1)+maker('光源高度 (°)','altitude',5,88,t.altitude,.1)+
   maker('曝光 (%)','power',45,175,t.power)+maker(full?'投影强度 (%)':'脚底阴影 (%)','shadows',0,150,t.shadows)+(C.environmentRealm(d)==='overworld'?maker('雾浓度 (%)','fog',0,130,t.fog):maker('雾浓度 (%)','sky-realmFog',0,130,d.sky.realmFog))+
   (full&&d.style==='studio'?

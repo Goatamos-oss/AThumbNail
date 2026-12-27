@@ -253,6 +253,7 @@ C.setupStaging=(d,restore,opts)=>{
  const project=(pos,c)=>C.projectPoint(c,pos.map((x,i)=>x-d.data.origin[i]));
  const label=p=>p.at.map((n,i)=>'XYZ'[i]+' '+(+n.toFixed(2))).join('　');
  const status=t=>$('find-status').textContent=t;
+ const pasted=new WeakSet();
  let copyPreset=null,selection=id?[id]:[],mode=id&&!stand()?'place':'select',snap=true;
  try{snap=localStorage.getItem('athumbnail.stage.grid')!=='free'}catch{}
  const tools=$('stage-tools'),grid=$('stage-snap');
@@ -364,7 +365,7 @@ C.setupStaging=(d,restore,opts)=>{
   const need=keys.filter(k=>!stands.some(s=>s.id===k&&s.dim===dim()));
   const ground=need.length&&(hover||C.sceneSupport(d.frame.pic,c,d.data,640,565,1.84,!snap)||stand()||d.stands.find(p=>p.dim===dim()));
   if(need.length&&!ground){
-   if(keys.length===1){create(actors[0]||labels[0]);return}
+   if(keys.length===1){const a=actors[0]||labels[0];pasted.add(a);create(a);return}
    status('请先让镜头对准可落脚的地面');return;
   }
   const ready=stands.filter(s=>s.dim===dim());
@@ -372,8 +373,8 @@ C.setupStaging=(d,restore,opts)=>{
   for(const [i,k] of need.entries()){
    const a=[...actors,...labels].find(v=>getID(v)===k),v=i-(need.length-1)/2;
    const at=ground.at.slice();at[0]+=dx*v;at[2]+=dz*v;
-   ready.push({id:k,at,dim:dim(),height:a.uid?C.stageScale(a):1.84,heading:C.isStageBlock(a)?180:C.lookAtCamera(c,d.data.origin,{at}),tilt:a.uid?0:a.pitch-c.pitch,raise:a.uid?C.stageLift(a):0});
-   if(!a.uid)ready.at(-1).poseAxes=C.stageAxes(c,ready.at(-1));
+   const p={id:k,at,dim:dim(),height:a.uid?C.stageScale(a):1.84,heading:C.isStageBlock(a)?180:C.lookAtCamera(c,d.data.origin,{at}),tilt:0,raise:a.uid?C.stageLift(a):0};
+   C.placeFromLayer(a,p,c,d.data.origin);ready.push(p);
   }
   d.history.flush();d.draft.actors.push(...actors);d.draft.labels.push(...labels);d.newIDs.push(...keys);
   d.stands.push(...ready);stack();packet.serial++;mode='select';changeSelection(keys.at(-1),keys);
@@ -628,10 +629,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(!p){
    if(d.stands.length>=C.stageCapacity){status('场景对象已满。批量铺方块请使用搭建工具。');return false}
    p={id,...hit,height:a.uid?C.stageScale(a):1.84,heading:a.resource?.startsWith('block/')?180:C.lookAtCamera(d.frame.cam,d.data.origin,hit),raise:a.uid?C.stageLift(a):0};
-   if(!a.uid&&!d.newIDs.includes(id)){
-    p.tilt=a.pitch-d.frame.cam.pitch;p.heading=C.stageHeading(d.frame.cam,a.yaw);
-    if(p.tilt||a.roll||a.rotation)p.poseAxes=C.stageAxes(d.frame.cam,p);
-   }
+   if(!d.newIDs.includes(id)||pasted.has(a))C.placeFromLayer(a,p,d.frame.cam,d.data.origin);
    if(copyPreset?.id===id){const {heading,height,raise,tilt,poseAxes,legacyLift}=copyPreset;Object.assign(p,{heading,height,raise,tilt,poseAxes,legacyLift});copyPreset=null}
    d.stands.push(p);
   }else{p.at=hit.at;p.dim=hit.dim;p.on=hit.on;p.offset=hit.offset}

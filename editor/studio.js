@@ -126,7 +126,7 @@ function writeDraft(){
  const seq=version;
  if(saving?.seq===seq)return saving.task;
  const task=(async()=>{
-  const msg=await A.projects.save(C.serialise(A.s,true,A.originalPack||C.pack));
+  const msg=await A.projects.save(C.serialise(A.s,true,A.originalPack||A.space?.materials?.base?.pack||C.pack));
   if(version!==seq)return;
   written=seq;saved(msg);
   if(location.hash)try{window.history.replaceState(null,'',location.href.split('#')[0])}catch{}

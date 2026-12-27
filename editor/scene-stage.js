@@ -390,6 +390,84 @@ C.placedStand=(b,a)=>{
 };
 C.stageSubjects=s=>[...s.actors,...s.labels.filter(C.spatialLabel)];
 const orient=d=>d.id==='floating-crystal'?['crystalYaw','crystalPitch']:Object.hasOwn(C.mobs,d.id)?['mobYaw','mobPitch']:['modelYaw','modelPitch'];
+// An off-centre stand sees a different ray from the optical axis. Match
+// that ray to the original 2D lens, including its principal point. Solve
+// in world space once. Orbit, camera switches and dragging an existing
+// stand must never re-aim its limbs or rebake an equipped wrist.
+C.placeFromLayer=(a,p,cam,origin)=>{
+ if(C.isStageBlock(a)||C.isParticle(a))return;
+ const at=minus(p.at,origin),unit=p.height/32;
+ at[1]+=p.raise||0;
+ if(a.uid){
+  const [h,v]=orient(a),yaw=a[h]||0;
+  at[1]+=C.isScenePanel(a)?0:p.height*.5;
+  const [x,y,z]=minus(at,cam.pos);
+  p.heading=C.stageHeading({...cam,yaw:Math.atan2(x,z)/deg},yaw);
+  p.tilt=clamp((a[v]||0)+Math.atan2(y,Math.hypot(x,z))/deg,-75,75);
+  return;
+ }
+ const film=C.poseFilm(a),{eye:[u,v,w],boots}=film,len=Math.hypot(u,v,w),span=Math.hypot(v,w);
+ if(!boots.length||span<1e-6)return;
+ const {horizontal,vertical,forward}=C.projectPoint(cam,at);
+ const co=Math.cos(cam.pitch*deg),si=Math.sin(cam.pitch*deg);
+ const ray=[-horizontal/unit,(-vertical*co+forward*si)/unit,(forward*co+vertical*si)/unit];
+ // The world anchor is the centre of the supporting boot edge, not
+ // the pelvis. At close range include that offset in the sight line.
+ let pivot=[0,-14,0],turn=0,look=0;
+ for(let i=0;i<4;i++){
+  const [x,y,z]=plus(ray,pivot);
+  look=clamp(Math.asin(clamp(y*len/(Math.max(1e-6,Math.hypot(x,y,z))*span),-1,1))-Math.atan2(v,w),-Math.PI/2,Math.PI/2);
+  const c=Math.cos(look),s=Math.sin(look);
+  turn=Math.atan2(x,z)-Math.atan2(u,w*c-v*s);
+  const up=([,y,z])=>y*c+z*s;
+  const low=Math.min(...boots.map(up)),touch=boots.filter(t=>up(t)<low+2.25-1e-8);
+  let px=0,pz=0;
+  for(const [bx,by,bz] of touch){px+=bx;pz+=bz*c-by*s}
+  const r=Math.cos(turn),t=Math.sin(turn);
+  pivot=[(r*px+t*pz)/touch.length,low,(r*pz-t*px)/touch.length];
+ }
+ // A strong wide-angle lens stretches objects near the border. Compare
+ // the projected joints after removing just image translation and uniform
+ // zoom. Keep the better of the central and sight-line solutions, then
+ // refine only the two world angles around it. No mesh per trial.
+ const points=film.points,n=points.length;
+ const meanX=points.reduce((s,v)=>s+v.x,0)/n,meanY=points.reduce((s,v)=>s+v.y,0)/n;
+ const bank=(cam.bank||0)*deg,cb=Math.cos(bank),sb=Math.sin(bank);
+ function score(theta,angle){
+  if(Math.abs(angle)>Math.PI/2)return -Infinity;
+  const r=Math.cos(theta),t=Math.sin(theta),u=Math.cos(angle),v=Math.sin(angle);
+  let low=Infinity;
+  for(const b of boots)low=Math.min(low,b[1]*u+b[2]*v);
+  let ax=0,az=0,count=0;
+  for(const [x,y,z] of boots)if(y*u+z*v<low+2.25-1e-8){ax+=x;az+=z*u-y*v;count++}
+  ax/=count;az/=count;
+  let su=0,sv=0,s2=0,corr=0;
+  for(const pt of points){
+   const [x,y,z]=pt.p,w=z*u-y*v-az;
+   const dy=y*u+z*v-low,dz=w*r-(x-ax)*t;
+   const d=forward/unit-dy*si-dz*co;
+   if(d<=.04/unit)return -Infinity;
+   const h=(horizontal/unit+(x-ax)*r+w*t)/d,k=(vertical/unit+dy*co-dz*si)/d;
+   const X=h*cb+k*sb,Y=h*sb-k*cb;
+   su+=X;sv+=Y;s2+=X*X+Y*Y;
+   corr+=(pt.x-meanX)*X+(pt.y-meanY)*Y;
+  }
+  return corr>0?corr*corr/Math.max(1e-12,s2-(su*su+sv*sv)/n):-Infinity;
+ }
+ let quality=score(turn,look);
+ const consider=(y,x)=>{
+  const next=score(y,x);
+  if(next>quality){turn=y;look=x;quality=next}
+ };
+ consider(0,cam.pitch*deg);
+ for(let step=.12;step>.0006;step*=.5){
+  const yaw=turn,pitch=look;
+  for(const dir of [-step,step]){consider(yaw+dir,look);consider(turn,pitch+dir)}
+ }
+ p.heading=C.stageHeading(cam,a.yaw+turn/deg);
+ p.tilt=a.pitch-look/deg;
+ p.poseAxes=[C.turn(a.yaw),look/deg];
+};
 // A 2D position edit releases a world anchor. A turn updates the saved
 // heading, so the next orbit keeps the same world-facing direction.
 C.syncStands=s=>{

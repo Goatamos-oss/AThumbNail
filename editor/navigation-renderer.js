@@ -386,10 +386,10 @@ function gpuWorker(buildTile,makePass){
 // or a lost context fall back to the regular renderer without losing a pose.
 C.navigationGPU=()=>{
  let worker=null,compiled=false,failed='',source=null,pack='',epoch=0,ready=0;
- let init=null,active=null,queued=null,timeout=0,sequence=0,sent=0,geometry=null,table=null;
+ let init=null,active=null,queued=null,timeout=0,sequence=0,sent=0,geometry=null,materialPixels=null,table=null;
  const clear=()=>{
   clearTimeout(timeout);active?.resolve(null);queued?.resolve(null);init?.resolve(false);
-  active=queued=init=source=geometry=table=null;ready=sent=0;
+  active=queued=init=source=geometry=materialPixels=table=null;ready=sent=0;
  };
  function disable(message){
   failed=message||'GPU unavailable';worker?.terminate();worker=null;clear();
@@ -413,12 +413,13 @@ C.navigationGPU=()=>{
   const {id,cam,w,lighting,motion}=job;
   const models=motion&&motion.serial!==sent?{...motion.data}:null;
   if(models){
-   if(geometry===models.vertices){delete models.vertices;delete models.pixels}
+   if(geometry===models.vertices)delete models.vertices;
+   if(materialPixels===models.pixels)delete models.pixels;
    if(table===models.table)delete models.table;
   }
   try{
    worker.postMessage({id,cam,w,lighting,appearance:motion?.appearance,models});
-   if(models){sent=motion.serial;geometry=motion.data.vertices;table=motion.data.table}
+   if(models){sent=motion.serial;geometry=motion.data.vertices;materialPixels=motion.data.pixels;table=motion.data.table}
   }catch(e){disable(e.message)}
  }
  function receive({data:m}){

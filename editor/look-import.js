@@ -89,11 +89,61 @@ function expand(profiles){
  }
  return [...profiles.keys()].map(id=>({id,values:resolve(id)})).filter(p=>Object.keys(p.values).length);
 }
-async function readIris(file,sidecar,signal,progress){
+// The first AThumbNail Light packs kept the grade as shader constants.
+// Recognise this signature only and translate numeric settings to the
+// editor's existing fields. No shader source enters the saved project.
+const editions={
+ 8:[.94,1.08,1.09,.55,1.38],12:[.98,1.04,1.04,.82,1],21:[1.02,.99,1.015,1.4,.77]
+};
+function grade(version,text,personal=false){
+ const values=editions[version],v={};
+ for(const line of text.split(/\r?\n/)){
+  const m=line.match(personal?/^\s*(EDGE_GLOW|ATMOSPHERE|STRENGTH)\s*[:=]\s*([\d.]+)\s*$/:/^\s*#define\s+(EDGE_GLOW|ATMOSPHERE|STRENGTH)\s+([\d.]+)(?:\s*\/.*)?$/);
+  if(m&&valid(scalar(m[2])))v[m[1]]=clamp(scalar(m[2]),0,2);
+ }
+ if(!personal&&Object.keys(v).length!==3)return null;
+ const [brightness,contrast,saturation,bloom,fog]=values;
+ const options=personal?{}:{GRADE_BRIGHTNESS:brightness,GRADE_CONTRAST:contrast,GRADE_SATURATION:saturation};
+ if(v.EDGE_GLOW!=null)options.BLOOM_STRENGTH=bloom*v.EDGE_GLOW;
+ if(v.ATMOSPHERE!=null)options.FOG_DENSITY=fog*v.ATMOSPHERE;
+ return {options,strength:v.STRENGTH};
+}
+const bundled=/^shaderpacks\/AThumbNail-Light-(1\.8\.9|1\.12\.2|1\.21\.x)\.zip$/i;
+const shaderFile=n=>n.length<300&&!/(^|\/)(?:\.{1,2}|__MACOSX)(?:\/|$)/i.test(n)&&
+ /(^|\/)shaders\/(?:shaders\.properties|.+\.(?:[fvctg]sh|glsl|inc))$/i.test(n);
+C.isLookDrop=async files=>{
+ const zip=files.find(f=>/\.zip$/i.test(f.name));
+ if(files.length===1&&/\.cube$/i.test(files[0].name))return true;
+ if(!zip||zip.size>256*MiB||files.length>2||files.length===2&&!files.some(f=>/\.txt$/i.test(f.name)))return false;
+ try{
+  const items=await C.zipEntries(zip,n=>bundled.test(n)||shaderFile(n)||/(^|\/)level\.dat$/i.test(n));
+  return items.length>0&&!items.some(e=>/(^|\/)level\.dat$/i.test(e.name));
+ }catch{return false}
+};
+async function readIris(file,sidecar,signal,progress,nested=false){
  check(file.size>0&&file.size<=256*MiB,'请选择 256 MB 以内的光影 ZIP');
  const names=new Set(),sources=[];
- const entries=await C.zipEntries(file,n=>n.length<300&&!/(^|\/)(?:\.{1,2}|__MACOSX)(?:\/|$)/i.test(n)&&
-  /(^|\/)shaders\/(?:shaders\.properties|.+\.(?:[fvctg]sh|glsl|inc))$/i.test(n),signal);
+ const entries=await C.zipEntries(file,n=>shaderFile(n)||!nested&&bundled.test(n),signal);
+ const packs=entries.filter(e=>bundled.test(e.name));
+ if(packs.length){
+  check(!sidecar,'合集不支持设置 TXT。请选取其中一个光影 ZIP 与对应的 TXT 一起导入。');
+  const names=packs.map(e=>e.name.match(bundled)[1].toLowerCase());
+  check(packs.length===entries.length&&packs.length<=3&&new Set(names).size===packs.length&&packs.every(e=>e.size>0&&e.size<=512*1024),'合集里的光影重复或过大，请单独选择一个光影 ZIP');
+  const variants=new Map();
+  for(const [i,e] of packs.entries()){
+   signal?.throwIfAborted();
+   const bytes=await e.read();
+   check(bytes.length===e.size,'光影文件不完整');
+   const child=new File([bytes],e.name.split('/').pop(),{type:'application/zip'});
+   const entry=await readIris(child,null,signal,null,true);
+   check(entry.lightVersion===names[i],'合集里的光影版本与文件名不符，请单独导入光影 ZIP');
+   variants.set(names[i],entry);
+   progress?.((i+1)/packs.length);
+  }
+  const preferred=C.pack?.custom?.preset;
+  const picked=variants.get(preferred)||variants.get(({classic8:'1.8.9',classic12:'1.12.2'})[preferred])||variants.get('1.21.x')||variants.values().next().value;
+  return {...picked,variants};
+ }
  check(entries.length,'没有找到 shaders 目录。请选择光影包 ZIP，材质包请到「材质包」导入。');
  check(entries.length<=1800&&entries.every(e=>e.size<=2*MiB)&&entries.reduce((t,e)=>t+e.size,0)<=12*MiB,'光影配置过大，请选择单个光影包');
  let root;
@@ -106,6 +156,7 @@ async function readIris(file,sidecar,signal,progress){
   sources.push({e,name,priority});
  }
  const options={},groups=new Map(),dec=new TextDecoder();
+ let edition,legacy,strength;
  sources.sort((a,b)=>a.priority-b.priority);
  let last=performance.now();
  for(let i=0;i<sources.length;i+=8){
@@ -115,7 +166,16 @@ async function readIris(file,sidecar,signal,progress){
   for(let j=0;j<batch.length;j++){
    const source=dec.decode(bytes[j]);
    if(batch[j].name.toLowerCase()==='shaders.properties')properties(source,groups);
-   else readSettings(source,options);
+   else{
+    readSettings(source,options);
+    if(batch[j].name.toLowerCase()==='final.fsh'&&/^\/\/ AThumbNail still-camera grade\./m.test(source)){
+     edition=source.match(/^\s*#define\s+EDITION\s+(8|12|21)\s*$/m)?.[1];
+     if(edition){
+      const old=grade(edition,source);
+      if(old){legacy=true;strength=old.strength;Object.assign(options,old.options)}
+     }
+    }
+   }
   }
   if(performance.now()-last>55){
    progress?.(Math.min(1,(i+8)/sources.length));
@@ -128,15 +188,22 @@ async function readIris(file,sidecar,signal,progress){
  if(sidecar){
   check(sidecar.size>0&&sidecar.size<=256*1024,'光影设置 TXT 需小于 256 KB');
   const values={};
-  properties(await sidecar.text(),null,values);
+  const txt=await sidecar.text();
+  properties(txt,null,values);
+  if(edition){
+   const changes=grade(edition,txt,true);
+   if(legacy)Object.assign(values,changes.options);
+   if(changes.strength!=null)strength=changes.strength;
+  }
   const known=new Set([...Object.keys(options),...profiles.flatMap(p=>Object.keys(p.values))]);
   for(const k of Object.keys(values))if(!known.has(k))delete values[k];
   if(Object.keys(values).length)profiles.unshift({id:'_local',values});
-  else warning='TXT 中没有能应用到这套光影的选项，正在预览 ZIP 默认值。';
+  else if(strength==null)warning='TXT 中没有能应用到这套光影的选项，正在预览 ZIP 默认值。';
  }
- const look={kind:'iris',name:label(file.name.slice(0,-4)),amount:100,choice:sidecar&&!warning?1:0,options,profiles};
+ const amount=clamp(Math.round(100*(strength??1)),0,100);
+ const look={kind:'iris',name:label(file.name.slice(0,-4)),amount,choice:profiles[0]?.id==='_local'?1:0,options,profiles};
  check(C.validLook(look));
- return {look,warning};
+ return {look,warning,lightVersion:({8:'1.8.9',12:'1.12.2',21:'1.21.x'})[edition]};
 }
 // .cube uses RGB input, with red changing fastest. Preserve float values
 // outside 0..1 up to the final interpolation. No 8-bit image round-trip.

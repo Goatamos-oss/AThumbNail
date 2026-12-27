@@ -24,7 +24,7 @@ function set(look){
  if(d)return A.useSceneLook(d,look);
  A.change(()=>{if(look)A.s.look=look;else delete A.s.look});
 }
-function open(){
+function open(incoming){
  const scene=A.space;if(scene?.loading)return;
  const original=active().look,refocus=!scene&&!!A.s.background.view;
  const width=704,height=396;
@@ -45,6 +45,7 @@ function open(){
   </div>
   <aside class="look-settings">
    <button id="look-add" type="button">${icon('folder')}<b>选择光影包或 LUT</b><span>也可以拖到这里</span></button>
+   <label id="look-editions" hidden>合集版本 <select id="look-edition" aria-label="合集版本"></select></label>
    <div id="look-message" role="alert" hidden></div>
    <div id="look-start">
     <b>游戏里的光影</b>
@@ -136,7 +137,8 @@ function open(){
   $('look-amount').style.setProperty('--pct',look.amount+'%');$('look-value').textContent=look.amount+'%';
  }
  $('look-amount').oninput=e=>{look.amount=+e.target.value;amount();queue(110)};
- async function choose(get){
+ const editions=$('look-editions'),version=$('look-edition');
+ async function choose(get,variants=null){
   const run=++generation;
   task?.abort();task=new AbortController();
   clearTimeout(timer);request++;lock(true);warn('');
@@ -147,6 +149,16 @@ function open(){
    if(!alive()||generation!==run)return;
    if(!pack)throw Error('本机没有找到这套光影，请重新选择');
    const candidate=C.installLook(pack);
+   variants=pack.variants||variants;
+   editions.hidden=!variants;
+   version.replaceChildren();version.onchange=null;
+   if(variants){
+    for(const id of ['1.8.9','1.12.2','1.21.x']){
+     if(variants.has(id))version.add(new Option('Java '+id,id));
+    }
+    version.value=pack.lightVersion;
+    version.onchange=()=>choose(()=>variants.get(version.value),variants);
+   }
    clean();owned=candidate.kind==='cube';look=candidate;
    split.value=40;fields();warn(pack.warning);
    for(const el of root.querySelectorAll('.look-chip'))el.setAttribute('aria-pressed',String(el.dataset.id===pack.id));
@@ -201,6 +213,8 @@ function open(){
  }
  apply.onclick=()=>accept(false);if(reframe)reframe.onclick=()=>accept(true);
  split.value=100;fields();queue();list().catch(e=>{if(alive())warn(e.message)});
+ if(Array.isArray(incoming)&&incoming.length)read(incoming);
 }
-A.lookActions={'import-look':open,'clear-look':()=>set(null)};
+A.openLookFiles=files=>open(files);
+A.lookActions={'import-look':()=>open(),'clear-look':()=>set(null)};
 })();

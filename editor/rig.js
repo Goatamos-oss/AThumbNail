@@ -964,6 +964,26 @@ C.planMarks=(a,drop=0)=>{
   return [id,[a.x+u*co-v*si,a.y+u*si+v*co]];
  }));
 };
+// Measure the authored pose once, before changing from a per-layer lens
+// to a shared pinhole. Coordinates include layer spin around the boot
+// anchor. Keep actual joints and item tips, not the sprite's padded box.
+C.poseFilm=a=>{
+ const mesh=geometry(a),lens=camera(a,mesh),roll=fn(0,0,-(a.rotation||0));
+ const {joints}=C.poseRig(a),points=[];
+ const add=(key,v)=>{
+  const [u,w]=lens.project(v),[x,y]=roll([u-lens.cx,w-lens.low,0]);
+  points.push({key,p:roll(v),x:a.x+x*a.size/32,y:a.y-y*a.size/32});
+ };
+ for(const [k,v] of Object.entries(mesh.anchors))if(k!=='feet')add(k,v);
+ for(const [k,j] of Object.entries(joints)){
+  add(k+'.center',j.center);add(k+'.tip',j.tip);
+  if(j.hinge)add(k+'.hinge',j.hinge);
+ }
+ const eye=lens.F?roll([a.lensShift||0,5,lens.F]):[0,0,1];
+ const [hx,hy]=roll([(a.lensShift||0)-lens.cx,5-lens.low,0]);
+ const shift=[a.x+hx*a.size/32,a.y-hy*a.size/32];
+ return {points,eye,shift,f:lens.F*a.size/32,boots:mesh.soles.flat().map(roll)};
+};
 // Moving shots use the same articulated skin, equipment, item geometry
 // and support footprint as the full-resolution still renderer.
 C.navigationModel=actor=>{

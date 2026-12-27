@@ -15,6 +15,44 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
  await p.click('[data-action="light-style"][data-val="studio"]');
  await p.click('[data-action="finder-pane"][data-val="stage"]');
  await idle();
+ // Compare every cached atlas byte and projected corner with a cold
+ // rebuild. Changing appearance, light and gear must invalidate samples.
+ const snapshots=await p.evaluate(async()=>{
+  const d=A.space,actor=d.draft.actors[0],original=structuredClone(actor);
+  const {cam,light,lamp}=d.frame;
+  const warm=C.navigationCast(d),saved=C.drawRigFace,log=[];
+  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+  let count=0;
+  try{
+   await C.prepareItems(['item/trident','item/shield']);
+   C.drawRigFace=(...args)=>{count++;return saved(...args)};
+   const compare=()=>{
+    count=0;
+    const x=warm.plan(cam,light,lamp),cost=count;count=0;
+    const y=C.navigationCast(d).plan(cam,light,lamp);
+    if(!x||!y)throw Error('Missing motion plan');
+    log.push([cost,count]);
+    for(const k of ['pixels','vertices','instances'])if(!same(x.data[k],y.data[k]))throw Error(k+' differed at step '+log.length);
+   };
+   compare();
+   for(const v of [6,-20,58,0]){
+    actor.angles.head=[v,v*1.3,0];actor.angles.ra=[v,0,0];compare();
+   }
+   actor.hurt=true;actor.hurtStrength=85;actor.hurtFrame=4;compare();
+   actor.saturation=40;actor.exposure=69;compare();
+   actor.lowerShade=47;compare();
+   actor.armor=C.armorSet('diamond');compare();
+   C.equipHand(actor,'right','item/trident');C.equipHand(actor,'left','item/shield');compare();
+   actor.angles.ra=[-122,30,-20];compare();
+   actor.skin='alex';actor.slim=true;compare();
+   return log;
+  }finally{
+   C.drawRigFace=saved;
+   d.draft.actors[0]=original;
+   d.motionCast.reset();
+  }
+ });
+ assert(snapshots[1][0]<snapshots[1][1],'a moving skin should reuse its unlit atlas');
  const state=await p.evaluate(async()=>{
   const d=A.space,t=C.worldTeam(C.sceneDimension(d.data));
   t.points=C.planTeam(d.data,t,[[125.5,10,21.5],[130.5,10,25.5]],{mode:'rows'},[],d.stands).points.slice(0,24);

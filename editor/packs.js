@@ -16,7 +16,7 @@ function classicKey(path){
   deadbush:'dead_bush',dispenser_front_horizontal:'dispenser_front',dropper_front_horizontal:'dropper_front',
   endframe_eye:'end_portal_frame_eye',endframe_side:'end_portal_frame_side',endframe_top:'end_portal_frame_top',
   farmland_dry:'farmland',farmland_wet:'farmland_moist',fire_layer_0:'fire_0',fire_layer_1:'fire_1',
-  flower_houstonia:'azure_bluet',flower_rose:'poppy',flower_paeonia:'peony_top',furnace_front_off:'furnace_front',
+  flower_houstonia:'azure_bluet',flower_rose:'poppy',flower_paeonia:'flower_paeonia',furnace_front_off:'furnace_front',
   grass_side:'grass_block_side',grass_side_overlay:'grass_block_side_overlay',grass_side_snowed:'grass_block_snow',
   grass_top:'grass_block_top',hardened_clay:'terracotta',ice_packed:'packed_ice',itemframe_background:'item_frame',
   mob_spawner:'spawner',mushroom_block_skin_stem:'mushroom_stem',nether_brick:'nether_bricks',noteblock:'note_block',
@@ -30,7 +30,7 @@ function classicKey(path){
   stonebrick_cracked:'cracked_stone_bricks',stonebrick_mossy:'mossy_stone_bricks',stone_slab_side:'smooth_stone_slab_side',
   stone_slab_top:'smooth_stone',tallgrass:'short_grass',torch_on:'torch',trapdoor:'oak_trapdoor',
   trip_wire:'tripwire',trip_wire_source:'tripwire_hook',waterlily:'lily_pad',web:'cobweb',observer_back_lit:'observer_back_on',
-  redstone_dust_cross_overlay:'redstone_dust_overlay',redstone_dust_line_overlay:'redstone_dust_overlay',end_bricks:'end_stone_bricks',red_nether_brick:'red_nether_bricks',shulker_top:'shulker_box'
+  redstone_dust_cross_overlay:'redstone_dust_cross_overlay',redstone_dust_line_overlay:'redstone_dust_overlay',end_bricks:'end_stone_bricks',red_nether_brick:'red_nether_bricks',shulker_top:'shulker_box'
  };
  const items=classicKey.items??={
   gold_ingot:'gold_ingot',gold_nugget:'gold_nugget',clock:'clock_16',compass:'compass_16',minecart_normal:'minecart',
@@ -229,7 +229,7 @@ function preset(id){
  for(const [key,px] of lookTiles(id)){
   data.data.set(px);g.putImageData(data,0,0);assets[key]=c.toDataURL('image/png');
  }
- const kit=Object.freeze({name:'AThumbNail · '+sets[id],edition:id,preset:id,assets:Object.freeze(assets)});
+ const kit=Object.freeze({name:'AThumbNail · '+({classic8:'Retro',classic12:'Soft',modern21:'Vivid'})[id],edition:id,preset:id,assets:Object.freeze(assets)});
  tiles.set(id,kit);return kit;
 }
 function infer(file,classic,items){
@@ -377,9 +377,20 @@ C.prepareItems=async (keys,{held=true}={})=>{
  await Promise.all(assets);
 };
 let initialPlayers=null,generation=0;
+// Keep the 2D document's decoded assets while a separate 3D draft tries
+// a pack. Cancelling must restore the exact pack, even without connectivity.
+C.holdPack=()=>({pack:active,items:C.paletteItems,tiles:new Map(handTiles)});
+C.reactivatePack=held=>{
+ generation++;active=C.pack=held.pack;C.paletteItems=held.items;
+ handTiles.clear();for(const [key,value] of held.tiles)handTiles.set(key,value);
+ overlaid.clear();C.resetRigCache();C.resetCrowdCache?.();C.resetTeamCache?.();
+ C.addStatusIcons?.(active.names);
+};
 C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  const attempt=++generation;
- if(custom?.preset&&Object.hasOwn(C.packEd.sets,custom.preset))custom=C.packEd.preset(custom.preset);
+ if(C.vanilla.isClassic(custom?.preset))custom=await C.vanilla.classic(custom.preset);
+ else if(custom?.preset&&Object.hasOwn(C.packEd.sets,custom.preset))custom=C.packEd.preset(custom.preset);
+ if(attempt!==generation)return false;
  initialPlayers??=C.vanilla.loadPlayers();
  C.vanilla.prepareModels(version);
  await Promise.all([C.vanilla.load(version),initialPlayers]);
@@ -388,7 +399,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  const candidate=selectPack(version,custom);
  const always=candidate.names.filter(n=>/^block\/destroy_stage_[0-9]$/.test(n)||C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
  await Promise.all([...always,'environment/snow','environment/rain','item/goat_horn','item/potion','item/brush',...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
- if(candidate.key!==serial)return false;
+ if(candidate.key!==serial||attempt!==generation)return false;
  active=C.pack=candidate;
  C.addStatusIcons?.(candidate.names);
  C.paletteItems=candidate.names.filter(n=>n.startsWith('item/')&&(!/_(\d\d|in_hand|pulling_\d|cast)$/.test(n)||/^(item\/(clock|compass|recovery_compass)_16)$/.test(n))&&!n.endsWith('_model')&&!n.endsWith('_overlay'));
@@ -398,7 +409,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
   const out=await C.cubeTiles(name);
   if(out)return ['block/'+name,out];
  }));
- if(candidate.key!==serial)return false;
+ if(candidate.key!==serial||attempt!==generation)return false;
  for(const entry of entries)if(entry)handTiles.set(...entry);
  C.paletteItems.push(...[...handTiles.keys()].filter(k=>C.handBlocks.includes(k.slice(6))),...candidate.names.filter(n=>/^block\/(?:copper_|redstone_|soul_)?torch$/.test(n)));return true;
 };
@@ -541,7 +552,7 @@ C.fileString=blob=>new Promise((done,fail)=>{
  const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>fail(Error('无法读取所选文件'));reader.readAsDataURL(blob);
 });
 C.packFromZip=async file=>{
- const match=/(?:^|\/)assets\/minecraft\/textures\/((?:blocks?|items?|models\/armor|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:bed|chest|signs(?:\/hanging)?|creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes)|palettes\/trim_base)\.png$/i;
+ const match=/(?:^|\/)assets\/minecraft\/textures\/((?:blocks?|items?|models\/armor|mob_effect|particle|environment(?:\/celestial(?:\/moon)?)?|entity\/(?:bed|chest|signs(?:\/hanging)?|creeper|chicken|pig|cow|enderman|zombie|skeleton|wither|blaze|slime|sheep|spider|villager(?:\/type)?|illager|iron_golem|snow_golem|ghast|squid|bee|warden)|entity\/player\/(?:wide|slim)|entity\/shield|entity\/trident|entity\/end_crystal|palettes\/trim|misc|gui\/sprites\/hud(?:\/heart)?|entity\/equipment\/(?:humanoid(?:_leggings)?|wings)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?))\/[a-z0-9_]+|font\/ascii|entity\/(?:shield_base(?:_nopattern)?|trident|blaze|snow_golem|spider_eyes|steve|alex|elytra|chicken|iron_golem|snowman|squid|endercrystal\/endercrystal)|palettes\/trim_base)\.png$/i;
  const textureKey=name=>{
   const path=name.match(match)?.[1]||name.match(/(?:^|\/)assets\/minecraft\/textures\/(gui\/[a-z0-9_\/]+)\.png$/i)?.[1];
   return path&&(match.test(name)||C.gameTexture?.(path.toLowerCase()))?path.toLowerCase():null;
@@ -556,7 +567,7 @@ C.packFromZip=async file=>{
  const edition=C.packEd.infer(file,classic,contents);
  const priority=Object.create(null);
  let total=0;
- if(!contents.length)throw Error('资源包中找不到 assets/minecraft/textures 下的 Java 版贴图');
+ if(!contents.length)throw Error('没有找到 Java 版贴图。光影 ZIP 请到「光影 → 导入光影」打开。');
  if(contents.length>5800)throw Error('贴图超过 5,800 项，请精简材质包');
  for(const {name,read,size} of contents){
   const particle=sequence(name);
@@ -569,7 +580,7 @@ C.packFromZip=async file=>{
    particleFrames[particle]=sheet.map(k=>k.replace(/^minecraft:/,''));
    continue;
   }
-  const raw=textureKey(name),mapped=C.packEd.classicKey(raw),key=C.vanilla.textureKey(mapped);
+  const raw=textureKey(name),mapped=C.packEd.classicKey(raw),key=classic?C.vanilla.classicName(raw):C.vanilla.textureKey(mapped);
   const rank=raw===mapped?3:raw.split('/').pop()===mapped.split('/').pop()?2:1;
   if(priority[key]>rank)continue;
   priority[key]=rank;
@@ -612,7 +623,11 @@ C.plantModel=key=>{
  return /^(?:poppy|dandelion|golden_dandelion|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower|cactus_flower|\w+_eyeblossom|bush|dead_bush|firefly_bush|short_grass|(?:short|tall)_dry_grass|fern|(?:brown|red)_mushroom|\w+_sapling|(?:sunflower|tall_grass|rose_bush|peony|lilac|large_fern|pitcher_plant)_(?:top|bottom)|(?:wheat|beetroots|carrots|potatoes|sweet_berry_bush)_stage\d)$/.test(name)?1:0;
 };
 const tints={pink_petals_stem:'#91bd59',wildflowers_stem:'#91bd59',short_grass:'#91bd59',tall_grass_top:'#91bd59',tall_grass_bottom:'#91bd59',fern:'#83b956',large_fern_top:'#83b956',large_fern_bottom:'#83b956',lily_pad:'#57913d',grass_block_top:'#91bd59',grass_block_side_overlay:'#91bd59',oak_leaves:'#80b448',spruce_leaves:'#66966b',birch_leaves:'#96bb68',dark_oak_leaves:'#73a33f',jungle_leaves:'#5fb240',mangrove_leaves:'#92b745',vine:'#7aa941',water_still:'#508ceb',water_flow:'#508ceb'};
-C.blockTint=name=>tints[name];
+// Pre-1.13 water has baked blue pixels. Applying the modern biome colour
+// a second time would crush the red and green channels.
+const oldWater=name=>/^water_(still|flow)$/.test(name)&&['classic8','classic12'].includes(active?.custom?.edition)&&
+ Object.hasOwn(active.custom.assets,'block/'+name);
+C.blockTint=name=>oldWater(name)?undefined:tints[name];
 const has=name=>!!C.texSrc('block/'+name);
 function faces(id){
  const name=id.startsWith('mc:')?id.slice(3):names[id]||id;
@@ -650,7 +665,7 @@ async function tile(name,volume=false,strength=null,tint){
  if(!src)return null;
  const {width:w,height:h}=src;
  const px=new Uint8ClampedArray(src.p);
- let col=tint?C.rgb(tint):tints[name]&&C.rgb(tints[name]);
+ let col=oldWater(name)?null:tint?C.rgb(tint):tints[name]&&C.rgb(tints[name]);
  if(strength!==null&&/^redstone_dust_(?:dot|line)/.test(name)){
   // Redstone dust uses a greyscale mask. Tint a fresh copy so that
   // several signal strengths can share one source image in the pack.

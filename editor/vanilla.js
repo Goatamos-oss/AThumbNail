@@ -102,9 +102,20 @@ vanilla.textureKey=key=>{
  if(/^entity\/shield_base(_nopattern)?$/.test(key))return 'entity/shield/'+key.slice(7);
  return key;
 };
-function keyFor(name){
+const classicEntities={
+ 'entity/steve':'entity/player/wide/steve','entity/alex':'entity/player/slim/alex',
+ 'entity/elytra':'entity/equipment/wings/elytra','entity/chicken':'entity/chicken/temperate_chicken',
+ 'entity/cow/cow':'entity/cow/temperate_cow','entity/cow/mooshroom':'entity/cow/red_mooshroom',
+ 'entity/pig/pig':'entity/pig/temperate_pig','entity/sheep/sheep_fur':'entity/sheep/sheep_wool',
+ 'entity/iron_golem':'entity/iron_golem/iron_golem','entity/snowman':'entity/snow_golem',
+ 'entity/squid':'entity/squid/squid','entity/endercrystal/endercrystal':'entity/end_crystal/end_crystal',
+ 'environment/sun':'environment/celestial/sun','misc/enchanted_item_glint':'misc/enchanted_glint_item'
+};
+const classicName=raw=>vanilla.textureKey(classicEntities[raw]||C.packEd.classicKey(raw));
+vanilla.classicName=classicName;
+function keyFor(name,legacy){
  if(!name.startsWith(prefix)||!name.endsWith('.png'))return null;
- const key=vanilla.textureKey(name.slice(prefix.length,-4));
+ const raw=name.slice(prefix.length,-4),key=legacy?classicName(raw):vanilla.textureKey(raw);
  if(C.gameTexture?.(key))return key;
  if(/^entity\/(?:banner\/banner_base|shulker\/shulker(?:_[a-z_]+)?|conduit\/base|decorated_pot\/decorated_pot_(?:base|side))$/.test(key))return key;
  if(/^entity\/(?:chest|bed|signs(?:\/hanging)?)\/[a-z0-9_]+$/.test(key))return key;
@@ -112,11 +123,57 @@ function keyFor(name){
  if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
  return /^(?:block|item|gui\/sprites\/hud(?:\/heart)?|entity\/(?:equipment\/humanoid(?:_leggings)?|player\/(?:wide|slim)|shield)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?)|mob_effect|particle)\/[a-z0-9_]+$/.test(key)?key:null;
 }
-function unpack(data,version){
+// Desktop Java used plural folders until the flattening. Treat the old images
+// as an overlay; model rules, newer blocks and recipes stay on the active base.
+// The .athumb contains a version ID, never the user's JAR or a copy of its PNGs.
+const historic={
+ '1.8.9':{edition:'classic8',object:'3870888a6c3d349d3771a3e9d16c9bf5e076b908',size:8461484,start:2250747,end:5585399,png:1043,
+  hash:'95c1c17bd7ec19fd0b58f285465407e78f86cb319c8d14eb3694998fc975049d'},
+ '1.12.2':{edition:'classic12',object:'0f275bc1547d01fa5f56ba34bdc87d981ee12daf',size:10180113,start:2468897,end:5614247,png:1406,
+  hash:'3a635b25d51bdbdd38dbb6eae6bbce6b566bc973544c2628b09a14e1fe1ab840'}
+};
+const classicReady=new Map(),classicJobs=new Map();
+vanilla.historic=Object.freeze(Object.keys(historic));
+vanilla.isClassic=v=>typeof v==='string'&&Object.hasOwn(historic,v);
+vanilla.classicReady=v=>classicReady.get(v);
+vanilla.classic=async(version,file)=>{
+ check(vanilla.isClassic(version),'未知的 Java 材质版本');
+ const meta=historic[version];
+ if(!file&&classicReady.has(version))return classicReady.get(version);
+ if(!file&&classicJobs.has(version))return classicJobs.get(version);
+ const run=async()=>{
+  let bytes;
+  if(file){
+   if(file.size!==meta.size)return null;
+   bytes=new Uint8Array(await file.slice(meta.start,meta.end).arrayBuffer());
+   if(!await hashOK(bytes,meta.hash))return null;
+   await store(meta.hash,bytes);
+  }else{
+   const url='https://piston-data.mojang.com/v1/objects/'+meta.object+'/client.jar';
+   try{bytes=await verified(meta.hash,()=>getBytes(url,meta.end-meta.start,meta))}
+   catch{if(classicReady.has(version))return classicReady.get(version);
+    throw Error(C.i18n?.english?'Java '+version+' unavailable. Import your local '+version+'.jar.':
+     '未取得 Java '+version+' 原版材质，请在「材质包」导入本机 '+version+'.jar。')}
+  }
+  if(classicReady.has(version))return classicReady.get(version);
+  const images=unpack(bytes,version,meta);
+  const assets=Object.fromEntries(Object.entries(images).map(([key,id])=>[key,L.pool[id]]));
+  const pack=Object.freeze({name:'Java · '+version,edition:meta.edition,preset:version,assets:Object.freeze(assets)});
+  classicReady.set(version,pack);return pack;
+ };
+ if(file)return run();
+ const job=run().finally(()=>classicJobs.delete(version));
+ classicJobs.set(version,job);return job;
+};
+vanilla.importClassic=async file=>{
+ const version=vanilla.historic.find(v=>file.size===historic[v].size);
+ return version?vanilla.classic(version,file):null;
+};
+function unpack(data,version,legacy){
  const textures=Object.create(null);let error,count=0;
  const zip=new fflate.Unzip(file=>{
   if(file.name.startsWith(prefix)&&file.name.endsWith('.png'))count++;
-  const key=keyFor(file.name);if(!key)return;
+  const key=keyFor(file.name,legacy);if(!key)return;
   const parts=[];
   file.ondata=(e,chunk,end)=>{
    if(e){error=e;return}
@@ -133,7 +190,16 @@ function unpack(data,version){
  // Feeding thousands of tiny records in one push can exhaust the JS stack.
  for(let i=0;i<data.length;i+=32768)zip.push(data.subarray(i,i+32768),i+32768>=data.length);
  if(error)throw error;
- check(count===index[version].png,'原版图集不完整');
+ check(count===(legacy||index[version]).png,'原版图集不完整');
+ if(legacy){
+  for(const key of ['block/grass_block_side','block/grass_block_top','block/cobblestone','block/oak_planks','block/glass',
+   'block/lever','block/piston_top','block/cobweb','block/diamond_ore','item/diamond_sword','entity/player/wide/steve',
+   'entity/equipment/humanoid/diamond','entity/equipment/humanoid_leggings/iron'])
+   check(Object.hasOwn(textures,key),'缺少 Java '+version+' 贴图 '+key);
+  if(textures['misc/enchanted_glint_item']!=null)textures['misc/enchanted_glint_armor']=textures['misc/enchanted_glint_item'];
+  if(version==='1.8.9'&&textures['block/redstone_dust_line0']!=null)textures['block/redstone_dust_line1']=textures['block/redstone_dust_line0'];
+  return textures;
+ }
  for(const key of ['block/grass_block_side','block/stone','item/diamond_sword','entity/player/wide/steve','entity/player/slim/alex',
   'entity/shield/shield_base_nopattern','entity/trident/trident','trims/color_palettes/trim_palette','trims/entity/humanoid/sentry',
   ...['humanoid','humanoid_leggings'].flatMap(part=>['diamond','netherite','iron','gold','chainmail','leather','copper'].map(mat=>'entity/equipment/'+part+'/'+mat))]){

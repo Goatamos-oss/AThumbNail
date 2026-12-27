@@ -73,7 +73,7 @@ async function openQueued(){
     A.finishEdit();
     A.busy('读取工程…');
     const data=await read(token);
-    const before=C.serialise(A.s,true,A.originalPack||C.pack);
+    const before=C.serialise(A.s,true,A.originalPack||A.space?.materials?.base?.pack||C.pack);
     await A.openSavedScene(data);
     A.previous=before;
     if(!A.projectFiles.link(data)&&!A.space&&A.s.background.view?.workspace!=='3d')A.toast('已打开「'+A.s.name+'」，按 Ctrl+Z 可回到上一张封面。');

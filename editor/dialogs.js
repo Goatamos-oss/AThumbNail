@@ -94,55 +94,72 @@ function updateItems(){
 }
 A.updateItemFilter=()=>{itemMax=64;updateItems()};
 function packDialog(){
- const vers=Object.fromEntries(C.vanilla.versions.map(k=>[k,'Vanilla · Java '+k]));
- const current=C.pack.version,extra=C.pack.custom,english=C.i18n?.english;
- const title=english?'Texture style':'画面材质';
- const styles={'':english?'Base pack':'沿用基础包'};
- for(const [id,ver] of Object.entries(C.packEd.sets))styles[id]=(id==='modern21'?(english?'Modern':'现代'):(english?'Classic':'经典'))+' · '+ver;
+ const V=C.vanilla,extra=C.pack.custom,english=C.i18n?.english;
+ const t=(zh,en)=>english?en:zh;
+ const current=V.isClassic(extra?.preset)?extra.preset:C.pack.version;
+ const vers=Object.fromEntries([...V.versions,...V.historic.slice().reverse()].map(k=>[k,'Java · '+k]));
+ const title=t('原创材质风格','Original texture styles');
+ const styles={'':t('沿用原版材质','Use vanilla textures'),classic8:t('复古像素','Retro pixels'),
+  classic12:t('柔和像素','Soft pixels'),modern21:t('鲜明像素','Vivid pixels')};
  A.modal('材质包',
-  section('Vanilla 原版材质')+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
-  `<div id="pack-info"></div>`+section(title)+
-  '<select id="pack-edition" aria-label="'+title+'">'+option(styles,extra?.preset||'')+'</select>'+
-  '<div id="edition-preview"></div>'+section('我的资源包')+
-  (extra?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
+  section(t('Java 版原版材质','Vanilla Java textures'))+`<select id="version" aria-label="Java 版材质版本">${option(vers,current)}</select>`+
+  '<div id="pack-info"></div><div id="pack-styles">'+section(title)+
+  '<select id="pack-edition" aria-label="'+title+'">'+option(styles,Object.hasOwn(C.packEd.sets,extra?.preset)?extra.preset:'')+'</select>'+
+  '<div id="edition-preview"></div></div>'+section('我的资源包')+
+  (extra&&!extra.preset?`<p class="note">当前已叠加 ${esc(extra.name)} · ${Object.keys(extra.assets).length} 张贴图</p>`:'')+
   btn('import-pack','导入资源包 ZIP 或客户端 JAR','folder','','wide')+
-  `<div style="margin-top:12px">${note('支持的原版客户端 JAR 会切换到对应版本并缓存工作台配方。自定义资源包只替换已有贴图，缺少的沿用基础包。')}</div>`,
+  '<div style="margin-top:10px">'+note(t('也可以选择本机的 1.8.9.jar 或 1.12.2.jar。仅读取贴图，原存档不变。自定义资源包缺少的贴图沿用基础包。',
+   'You can also select a local 1.8.9.jar or 1.12.2.jar. Only textures are read. Missing textures fall back to the base pack.'))+'</div>',
   btn('close','取消')+btn('apply-pack','应用材质包','check','','primary'),480);
- const info=$('pack-info'),edition=$('pack-edition'),preview=$('edition-preview');
+ const info=$('pack-info'),edition=$('pack-edition'),preview=$('edition-preview'),select=$('version');
+ const samples=['block/grass_block_side','block/oak_log','block/stone_bricks','block/cobweb','block/diamond_block','block/obsidian',
+  'item/diamond_sword','item/diamond_pickaxe','item/diamond_helmet','item/diamond_chestplate','block/lever','block/piston_top'];
+ const swatches=(keys,url)=>'<div class="swatches">'+keys.filter(k=>url(k)).map(k=>'<img style="width:100%;image-rendering:pixelated;border-radius:3px" alt="'+k+'" title="'+k+'" src="'+url(k)+'">').join('')+'</div>';
  function sample(){
   const p=C.packEd.preset(edition.value);
   preview.textContent='';
-  if(!p){
-   preview.innerHTML=note(english?'Import legacy ZIP packs or a local Java JAR to use your own textures.':
-    '可导入 1.8.9、1.12.2 或 1.21.x 的资源包和本机客户端 JAR。');return;
-  }
+  if(!p)return;
   const tiles=['stone','cobblestone','oak_planks','bricks','grass_block_side','diamond_ore','red_wool','netherrack'];
   const n=Object.keys(p.assets).length;
-  preview.innerHTML='<div class="swatches">'+tiles.map(k=>'<img style="width:100%;image-rendering:pixelated;border-radius:3px" alt="'+k+'" src="'+p.assets['block/'+k]+'">').join('')+'</div>'+
-   note(english?n+' original tiles. Other assets use the base pack. New scenes start with matching light.':
-    n+' 张原创贴图，未覆盖的沿用基础包。新布景默认使用相应光照。');
+  preview.innerHTML=swatches(tiles,k=>p.assets['block/'+k])+note(t(n+' 张 AThumbNail 原创贴图，未覆盖的沿用基础包。',
+    n+' original AThumbNail tiles. Missing textures use the base pack.'));
  }
  edition.onchange=sample;sample();
- const select=$('version');
+ let serial=0;
+ const apply=$('modal').querySelector('[data-action="apply-pack"]');
  const refresh=async()=>{
-  const version=select.value;
-  info.innerHTML=note('正在读取 Vanilla '+version+'…');
+  const version=select.value,classic=V.isClassic(version),ticket=++serial;
+  $('pack-styles').hidden=classic;
+  if(classic){edition.value='';sample()}
+  apply.disabled=true;
+  info.innerHTML=note(t('正在读取 Java '+version+'…','Reading Java '+version+'…'));
   try{
-   const pack=await C.vanilla.load(version);if(select.value!==version||!info.isConnected)return;
+   const pack=classic?(await V.classic(version)).assets:await V.load(version);
+   if(ticket!==serial||!info.isConnected)return;
    const paths=Object.keys(pack),count=prefix=>paths.filter(p=>p.startsWith(prefix)).length;
-   const samples=['block/grass_block_side','block/oak_log','block/stone_bricks','block/cherry_leaves','block/diamond_block','block/obsidian',
-    'item/diamond_sword','item/diamond_pickaxe','item/diamond_helmet','item/diamond_chestplate','item/netherite_leggings','item/netherite_boots'];
-   info.innerHTML=section(count('block/')+' 张方块 · '+count('item/')+' 张物品 · '+count('trims/')+' 张纹饰贴图')+
-    '<div class="swatches">'+samples.map(k=>'<img style="width:100%;image-rendering:pixelated;border-radius:4px" alt="'+k+'" src="'+C.local.pool[pack[k]]+'">').join('')+'</div>'+
-    note('Vanilla '+version+' · Mojang 原版资源，已核对 SHA-256。首次使用这个版本时联网获取，随后从本机读取。');
+   const n=count('block/'),m=count('item/');
+   info.innerHTML=section(t(n+' 张方块贴图 · '+m+' 张物品贴图',n+' block textures · '+m+' item textures'))+
+    swatches(samples,k=>classic?pack[k]:C.local.pool[pack[k]])+
+    note(classic?t('已核对 Java '+version+' 原版贴图。旧版没有的方块和物品使用 Java '+C.pack.version+' 材质。模型和配方沿用基础版。',
+     'Verified Java '+version+' textures. Newer assets, models and recipes use the Java '+C.pack.version+' base pack.'):
+     t('Mojang 原版资源，已核对 SHA-256。首次使用联网获取，随后从本机读取。','Verified Mojang textures. Cached locally after the first download.'));
+   apply.disabled=false;
   }catch{
-   if(select.value===version)info.innerHTML=note('无法载入该版本。请检查网络，当前材质保持不变。');
+   if(ticket!==serial||!info.isConnected)return;
+   info.innerHTML=note(t('无法取得 Java '+version+'。请在下方导入本机的 '+version+'.jar，或检查网络后重试。当前材质保持不变。',
+    'Could not load Java '+version+'. Import your local '+version+'.jar below or retry with an internet connection. The current pack is unchanged.'));
   }
  };
  select.onchange=refresh;refresh();
 }
+function usePackSelection(){
+ const version=$('version').value;
+ return C.vanilla.isClassic(version)?switchPack(C.pack.version,{preset:version}):switchPack(version,C.packEd.preset($('pack-edition').value));
+}
 async function switchPack(version,custom=null){
- A.close();A.busy('正在更新材质…');
+ if($('modal').open)A.close();
+ if(A.space)return A.changeStagePack(A.space,version,custom);
+ A.busy('正在更新材质…');
  const prev=C.pack,before=A.snapshot();
  try{
   await C.selectPack(version,custom);
@@ -166,7 +183,7 @@ async function switchPack(version,custom=null){
     const next=await A.setBackground(image,{...b,depthFile},true,before);A.worldData.data=data;A.worldData.file=next.file;A.worldData.frames.add(next.file);
    }finally{worker.stop()}
   }else A.commitPack(before);
-  A.toast('材质已切换 · '+(custom?.name||version));
+  A.toast('材质已切换 · '+(C.pack.custom?.name||version));
  }catch(e){
   await C.selectPack(prev.version,prev.custom);await C.prepareActors(A.s);throw e;
  }finally{A.busy('')}
@@ -391,13 +408,20 @@ document.addEventListener('dragover',e=>{
  if(!$('modal').open)dropZone.classList.add('drop-target');
 });
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)dropZone.classList.remove('drop-target')});
-document.addEventListener('drop',e=>{
+document.addEventListener('drop',async e=>{
  dropZone.classList.remove('drop-target');
  if(!e.dataTransfer.types.includes('Files'))return;
  e.preventDefault();
  const files=Array.from(e.dataTransfer.files),first=files[0];
  if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&files.some(f=>/\.bbmodel$/i.test(f.name))){
   A.openBlockbench(files).catch(A.warn);return;
+ }
+ if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&
+    files.some(f=>/\.(zip|cube)$/i.test(f.name))){
+  const current=A.s,scene=A.space;
+  const look=await C.isLookDrop(files);
+  if(current!==A.s||scene!==A.space||A.space?.loading||!$('busy').hidden||$('modal').open||A.projectHome.visible)return;
+  if(look){A.openLookFiles(files);return}
  }
  if(A.space||!A.s||!$('busy').hidden||$('modal').open&&!$('world-load-size'))return;
  if(A.projectHome.visible&&(!A.projectHome.canImport()||files.length!==1||!/[.]athumb$/i.test(first?.name)))return;
@@ -406,7 +430,11 @@ document.addEventListener('drop',e=>{
   return;
  }
  if(!$('modal').open&&files.length===1&&/\.jar$/i.test(first.name)){
-  A.openMod(first).catch(A.warn);return;
+  try{
+   const pack=await C.vanilla.importClassic(first);
+   if(pack)await switchPack(C.pack.version,pack);else await A.openMod(first);
+  }catch(err){A.warn(err)}
+  return;
  }
  if(files.length===1&&/\.(zip|mcworld)$/i.test(first.name)){
   A.readWorld(files).catch(A.warn);return;
@@ -425,7 +453,7 @@ document.addEventListener('paste',e=>{
 A.dialogActions={
  close:A.close,project,export:chooseExport,'save-image':saveImage,
  'export-label':exportLabel,pack:packDialog,
- 'apply-pack':()=>switchPack($('version').value,C.packEd.preset($('pack-edition').value)),
+ 'apply-pack':usePackSelection,
  'retry-players':async()=>{
   A.busy('正在重新读取玩家皮肤…');
   try{
@@ -438,11 +466,14 @@ A.dialogActions={
   }finally{A.busy('')}
  },
  'import-pack':()=>{
-  const version=$('version').value||C.local.defaultVersion;
+  const version=C.vanilla.isClassic($('version').value)?C.pack.version:$('version').value||C.local.defaultVersion;
   A.pick('.zip,.jar',async([file])=>{
-   A.close();A.busy('正在读取资源包…');
+   A.busy('正在读取资源包…');
    try{
-    const client=/\.jar$/i.test(file.name)&&await C.vanilla.importClient(file,{allowPack:true});
+    const jar=/\.jar$/i.test(file.name),classic=jar&&await C.vanilla.importClassic(file);
+    if(classic){await switchPack(C.pack.version,classic);return}
+    if(!jar&&await C.isLookDrop([file])){A.close();A.openLookFiles([file]);return}
+    const client=jar&&await C.vanilla.importClient(file,{allowPack:true});
     if(client)await switchPack(client);
     else await switchPack(version,await C.packFromZip(file));
    }finally{A.busy('')}
