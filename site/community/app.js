@@ -5,11 +5,12 @@
  const looks=window.athUiPost,uiSpec=window.ATHTheme;
  const $=id=>document.getElementById(id),screen=$('screen'),prefix='ath.work.transfer.';
  const langKey='athumbnail.site.language';
+ const mailLifetime=300000,mailCooldown=60000;
  const nID=/^[1-9][0-9]{0,14}$/,transferred=/^submit\/([0-9]{13}-[a-f0-9-]{36})$/;
  const group=(tag,cls,...children)=>{const e=el(tag,cls);e.append(...children.filter(x=>x!=null));return e};
  const row=(cls,...children)=>group('div',cls,...children);
  const desc=(...words)=>el('p','subtle',t(...words));
- let session={configured:false,user:null},online=false,run=0,toastTimer,formChanged=false;
+ let session={configured:false,user:null},online=false,run=0,toastTimer,formChanged=false,mailUntil=0;
  const names=()=>({
   featured:t('精选作品','Featured'),latest:t('最新发布','Latest'),popular:t('热门作品','Popular'),
   workshop:t('创意工坊','Workshop'),projects:t('共享工程','Projects'),examples:t('官方示例','Samples'),
@@ -19,12 +20,33 @@
  });
  const stages=()=>({draft:t('草稿','Draft'),pending:t('审核中','In review'),published:t('已发布','Published'),returned:t('已退回','Returned')});
  const versioned=(p,action,data={})=>write('posts/'+p.id+'/action',{version:p.version,action,...data});
- const write=(path,data)=>read(path,data,session.csrf);
+ let queueVersion=0;
+ async function syncTasks(){
+  const member=session.user,version=++queueVersion;
+  if(!member)return;
+  try{
+   const info=await read('session');
+   if(version!==queueVersion||session.user!==member)return;
+   if(info.user?.id!==member.id||info.user?.reviewer!==member.reviewer){
+    if(!formChanged)return refresh();
+    return;
+   }
+   member.queue=info.user.queue;member.unread=info.user.unread;
+   window.athShelf.reviewNotice(member);
+  }catch{}
+ }
+ async function write(path,data){
+  const result=await read(path,data,session.csrf);
+  if(session.user?.queue&&/^(posts|comments)(\/|$)/.test(path))syncTasks();
+  return result;
+ }
  const isEN=()=>document.documentElement.lang==='en';
  const when=seconds=>new Date(seconds*1000).toLocaleDateString(isEN()?'en':'zh-CN',{year:'numeric',month:'short',day:'numeric'});
  const queues=['review','reports','picks','published'];
- const privateRoute=route=>['me','mine','saved','following','submit','edit','settings','report',...queues].includes(route);
+ const privateRoute=route=>['me','mine','saved','following','submit','edit','settings','report','admin','notifications','desktop','continue',...queues].includes(route);
  const owner=()=>session.user?.official===true;
+ const mayReview=()=>owner()||session.user?.reviewer===true;
+ const reviewBadge=()=>owner()?opBadge():row('op-badge',icon('badge'),t('审核员','Reviewer'));
  const opBadge=()=>row('op-badge',icon('badge'),el('span','','OP'),t('管理员','Admin'));
  function message(e){
   const values={
@@ -60,6 +82,13 @@
    state:['授权页面已过期，请用同一浏览器重新登录。','Authorization expired. Sign in again in the same browser.'],
    denied:['未取得 GitHub 授权。','GitHub authorization was not granted.'],
    provider:['暂时无法连接 GitHub，请稍后再试。','GitHub could not be reached. Try again later.'],
+   email:['请使用列表中的邮箱，检查拼写并去掉加号标签。','Use a supported address without a plus tag. Check the spelling.'],
+   mailCode:['请核对邮箱和最新的 6 位验证码。过期或连续输错 5 次后请重新获取。','Check the email and latest 6 digits. Request a new code after expiry or 5 wrong attempts.'],
+   mailLimit:['验证码请求过多，请稍后再试。每个邮箱至少间隔 60 秒。','Too many requests. Allow at least 60 seconds between emails.'],
+   mailUnavailable:['暂时发不出验证码，请稍后再试。','Could not send a code. Try again later.'],
+   signupLimit:['当前网络新注册的账号较多，请稍后再试。已有账号仍可登录。','New registrations on this network are temporarily limited. Existing accounts can still sign in.'],
+   signedIn:['登录状态已变化，请刷新页面。','Your sign-in status changed. Reload the page.'],
+   cookies:['请允许本站使用 Cookie，然后重新登录。','Allow cookies for this site and sign in again.'],
    offline:['社区服务暂时不可用，可以先浏览官方示例。','The community is offline. Sample projects are still available.'],
    transfer:['投稿包已过期或格式有误。请重新选择编辑器保存的 .atwork.json 文件。','Transfer expired or invalid. Select the .atwork.json file saved by the editor.'],
    permissions:['GitHub 应用权限与预期不符。','Unexpected GitHub App permissions.']
@@ -129,6 +158,7 @@
   $('routes').setAttribute('aria-label',t('社区','Community'));
   $('post-new').lastElementChild.textContent=t('投稿','Submit');
   const account=$('account'),user=session.user;
+  window.athShelf.reviewNotice(user);
   account.href=user?'#me':'#login';account.replaceChildren(user?avatar(user):icon('users'),el('span','',user?user.name:t('登录','Sign in')));
   account.title=user?t('我的主页','My page'):t('登录','Sign in');
   account.setAttribute('aria-label',user?user.name+' · '+account.title:account.title);
@@ -148,10 +178,102 @@
   if(url.origin!=='https://github.com'||url.pathname!=='/login/oauth/authorize')throw problem('provider');
   location.assign(url.href);
  }
+ function emailForm(next,error){
+  const form=el('form','compact mail-form');form.method='post';
+  const address=input('email',254),code=input('code',6);
+  Object.assign(address,{type:'email',required:true,autocomplete:'email',autocapitalize:'none',spellcheck:false,placeholder:'name@'+session.emailDomains[0]});
+  Object.assign(code,{inputMode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{6}',placeholder:t('6 位数字','6 digits')});
+  const hint=el('p','mail-hint');hint.setAttribute('role','status');
+  const warning=el('p','mail-error',error?message({code:error}):'');warning.setAttribute('role','alert');
+  const submit=el('button','btn',t('获取验证码','Send code'));submit.type='submit';
+  const supported=group('details','mail-domains',el('summary','text-link',t('支持哪些邮箱？','Supported addresses')),
+   el('p','subtle',session.emailDomains.join(' · ')));
+  const change=action(t('更换邮箱','Change email'),()=>{
+   sent=false;mailUntil=0;clearTimeout(timer);address.readOnly=false;code.required=false;code.value='';
+   challenge.hidden=change.hidden=true;supported.hidden=false;
+   submit.textContent=t('获取验证码','Send code');hint.textContent=warning.textContent='';address.focus();
+  },'text-link');
+  const resend=el('button','btn soft');resend.type='button';resend.onclick=send;
+  const challenge=row('mail-code',labelled(t('验证码','Code'),code),resend);
+  challenge.hidden=change.hidden=true;
+  const addressField=labelled(t('邮箱','Email address'),address);
+  form.append(row('mail-address',addressField,supported,change),challenge,hint,warning,submit);
+  let sent=false,busy=false,timer,resuming=false;
+  function enterCode(restore){
+   sent=true;resuming=restore;code.value='';code.required=true;
+   challenge.hidden=change.hidden=false;supported.hidden=true;
+   submit.textContent=t('登录','Sign in');
+   hint.textContent=restore?t('请填入刚才收信的邮箱和验证码。','Enter the address and code from your recent sign-in email.'):
+    t('验证码已发送，5 分钟内有效。没收到时请检查垃圾邮件。','Code sent. It expires in 5 minutes. Check your spam folder if needed.');
+   if(restore)queueMicrotask(countdown);
+   else{code.readOnly=false;code.focus()}
+  }
+  function countdown(){
+   clearTimeout(timer);
+   if(!form.isConnected||!sent)return;
+   const seconds=Math.ceil((mailUntil-mailLifetime+mailCooldown-Date.now())/1000);
+   resend.disabled=busy||seconds>0;
+   resend.textContent=seconds>0?t(seconds+' 秒后重发','Resend in '+seconds+'s'):t('重新发送','Resend');
+   if(seconds>0)timer=setTimeout(countdown,1000);
+  }
+  function lock(value){
+   busy=value;submit.disabled=change.disabled=value;
+   address.readOnly=sent&&!resuming||busy;code.readOnly=busy;
+   form.setAttribute('aria-busy',String(value));countdown();
+  }
+  async function send(){
+   if(busy||!address.reportValidity())return;
+   warning.textContent='';hint.textContent=t('正在发送…','Sending…');lock(true);
+   try{
+    await read('email/send',{email:address.value});
+    mailUntil=Date.now()+mailLifetime;
+    if(!form.isConnected)return;
+    enterCode(false);
+   }catch(e){hint.textContent='';warning.textContent=message(e);if(e.code==='email')supported.open=true}
+   finally{lock(false)}
+  }
+  form.onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   if(!sent)return send();
+   lock(true);warning.textContent='';
+   try{
+    await read('email/verify',{email:address.value,code:code.value});
+    code.value='';mailUntil=0;
+    const info=await read('session');
+    if(!info.user)throw problem('cookies');
+    session=info;
+    if(form.isConnected)goto(next,true);
+    else navigation();
+   }catch(err){
+    warning.textContent=message(err);
+    if(err.code==='mailCode'){code.value='';code.focus()}
+   }finally{lock(false)}
+  };
+  if(mailUntil>Date.now())enterCode(true);
+  return form;
+ }
  function login(next='me',error=null){
-  if(!online||!session.configured){
-   prompt(t('使用 GitHub 登录','Sign in with GitHub'),message({code:online?'setup':'offline'}),
+  const email=Array.isArray(session.emailDomains)&&session.emailDomains.length;
+  if(!online||(!session.configured&&!email)){
+   prompt(t('登录创作社区','Sign in to the community'),message({code:online?'setup':'offline'}),
     tagLink(t('浏览作品','Explore work'),'#featured','btn'),action(t('重新检查','Check again'),()=>refresh(),'btn border'));return;
+  }
+  if(email){
+   const logo=el('img');logo.src='../icon.svg';logo.alt='';logo.width=logo.height=42;
+   const title=next.startsWith('submit')?t('登录后投稿','Sign in to post'):t('登录创作社区','Community sign-in');
+   const card=row('signcard mail-card',logo,heading(title),
+    desc('首次验证自动注册，邮箱不会公开。','Your first code creates an account. Your email stays private.'),
+    emailForm(next,error));
+   if(next==='desktop'||next==='continue'){
+    card.querySelector('h1').textContent=next==='desktop'?t('登录桌面版','Connect your desktop'):t('登录或注册','Sign in or create an account');
+    card.querySelector('p').before(desc('使用社区账号即可打开他人的工程、下载工坊资源和发布作品。','Your community account lets you open shared projects, download resources and publish work.'));
+   }
+   if(session.configured)card.append(row('mail-divider',t('或','or')),
+    action(t('使用 GitHub 继续','Continue with GitHub'),()=>signIn(next),'btn border','git'),
+    desc('账号独立，原有作品和收藏请用 GitHub 登录查看。','Accounts are separate. Use GitHub to see your earlier posts and saves.'));
+   card.append(row('buttons',tagLink(t('先看看','Browse first'),'#featured','text-link'),
+    tagLink(t('社区规则与隐私','Rules & privacy'),'#rules','text-link')));
+   screen.replaceChildren(card);return;
   }
   const detail=error?message({code:error}):t('首次授权会用你的 GitHub ID 创建社区账号，用户名会显示在个人主页。只读取公开身份。','Your GitHub ID identifies your account. Your public GitHub login appears on your profile. No repository access is requested.');
   const submit=next==='submit'&&!error;
@@ -159,6 +281,30 @@
    t('登录后可直接选本地图片或粘贴截图。首次授权会用 GitHub 公开身份创建账号。','Choose a local image or paste a screenshot after signing in. Your public GitHub identity creates your community profile.'):detail,
    action(t('使用 GitHub 继续','Continue with GitHub'),()=>signIn(next),'btn','git'),tagLink(t('先看看','Browse first'),'#featured','btn border'));
   screen.firstChild.append(tagLink(t('社区规则与隐私','Community rules & privacy'),'#rules','text-link'));
+ }
+ function accessPage(ctx,desktop){
+  const card=row('signcard mail-card',avatar(session.user),heading(desktop?t('连接桌面版','Connect your desktop'):t('登录成功','Signed in')),
+   el('strong','',session.user.name));
+  screen.replaceChildren(card);
+  if(!desktop){
+   card.append(desc('返回刚才的页面即可继续下载或使用编辑器。','Return to the previous tab to download or edit.'),
+    action(t('关闭此页并继续','Close this tab and continue'),()=>window.close(),'btn','check'));
+   try{const ch=new BroadcastChannel('ath-community-access');ch.postMessage('signed-in');ch.close()}catch{}
+  }else{
+   const result=el('div','connect-result'),copyBtn=action(t('复制登录码','Copy code'),()=>copy(field.value),'btn border','copy');
+   const field=el('input');field.readOnly=true;field.autocomplete='off';field.spellcheck=false;
+   field.setAttribute('aria-label',t('一次性桌面登录码','One-time desktop code'));field.onclick=()=>field.select();
+   const request=action(t('生成桌面登录码','Generate desktop code'),async b=>{
+    const response=await write('desktop/code',{});
+    if(!ctx.active())return;
+    field.value=response.code;
+    result.replaceChildren(field,copyBtn,desc('5 分钟内有效，仅可使用一次。重新生成后旧码失效。','Valid once for 5 minutes. A new code replaces the previous one.'));
+    b.querySelector('span').textContent=t('重新生成','Generate again');
+   },'btn','badge');
+   card.append(desc('生成登录码，复制到你自己电脑上的 AThumbNail。桌面版只获得读取已公开工坊资源的权限，退出官网后授权失效。','Generate a code and paste it into AThumbNail on your computer. This only grants access to published workshop resources until you sign out of the website.'),
+    el('strong','',t('不要把登录码发给任何人。','Never share your code.')),request,result);
+  }
+  card.append(tagLink(t('我的主页','My profile'),'#me','text-link'));
  }
  function setup(){
   if(!online)return login();
@@ -182,12 +328,14 @@
  }
  function rules(){
   const content=[
-   [t('评论','Comments'),t('登录后可在作品下留言。评论、昵称和个人主页链接会公开。本人、作品作者和管理员可删除评论。请勿留下联系方式或私人信息。','Sign in to comment. Comments, display names and profile links are public. You, the creator and moderators can remove your comment. Keep personal details private.')],
+   [t('评论','Comments'),t('登录后可在作品下留言。评论、昵称和个人主页链接会公开。本人、作品作者和管理员可删除评论。请勿留下联系方式或私人信息。','Sign in to comment. Comments, display names and profile links are public. You, the creator and the administrator can remove your comment. Keep personal details private.')],
+   [t('站内通知','Notifications'),t('你评论或点赞时，作品作者会看到你的昵称和相关互动。取消点赞或删除评论后，对应通知会消失。审核结果只通知作者，收藏保持私密。','When you like or comment, the creator sees your display name and the interaction. Removing a like or comment removes the notification. Only the creator receives review decisions. Saves are private.')],
    [t('补传工程','Adding a project'),t('从本机工程生成的投稿副本会替换私人图片和皮肤，保留文字和构图。提交前请检查文字、隐藏图层和成品预览图。审核期间，原作品和已发布的工程仍然公开。','Public copies replace personal images and skins and keep text and layout. Check text, hidden layers and the cover image before sharing. Your current work and accepted project remain public during review.')],
-   [t('界面主题','UI themes'),t('主题以配色示意图和一行主题参数投稿。审核通过后其他人可以下载和套用。不会读取桌面截图、工程或字体文件。','A theme post contains a palette card and one line of settings. Others can download and use approved themes. No screen capture, project data or font files are included.')],
-   [t('投稿与审核','Submissions'),t('只投稿你有权分享的作品。请勿上传私人信息、恶意文件、冒用署名或骚扰内容。提交审核的稿件只对作者与审核员可见。公开后可随时撤回，已下载的副本无法收回。','Share only work you have permission to publish. Keep private information, harmful files, impersonation and harassment out of submissions. Until approval, only you and the reviewer can see a submission. You can withdraw it at any time, though downloaded copies will remain.')],
+   [t('界面主题','UI themes'),t('主题以配色示意图和一行主题参数投稿。审核通过后其他用户登录即可下载和套用。不会读取桌面截图、工程或字体文件。','A theme post contains a palette card and one line of settings. Signed-in users can download and use approved themes. No screen capture, project data or font files are included.')],
+   [t('投稿与审核','Submissions'),t('只投稿你有权分享的作品。请勿上传私人信息、恶意文件、冒用署名或骚扰内容。待审作品仅作者、管理员和审核员可见。公开后可随时撤回，已下载的副本无法收回。','Share only work you have permission to publish. Keep private information, harmful files, impersonation and harassment out of submissions. Until approval, only you, the administrator and reviewers can see a submission. You can withdraw it at any time, though downloaded copies will remain.')],
    [t('工程与署名','Projects and credit'),t('附带投稿码即允许他人在 AThumbNail 中下载和套用这份素材。二次投稿请注明原作者。商用、转售或站外分发需另行确认素材授权。','A shared code lets others download and use that resource in AThumbNail. Credit the original creator when submitting a remix. Ask the rightsholder about commercial use, resale or redistribution.')],
-   [t('账号和数据','Accounts and data'),t('GitHub 的数字 ID 对应一个社区账号。登录名、昵称、简介和已发布稿件公开。收藏、草稿和举报说明不对外展示。登录 Cookie 有效期为 7 天，可以在个人页退出。','Each numeric GitHub ID maps to one account. Your login, display name, bio and published posts are public. Saved items, drafts and report details are private. Session cookies last seven days. Sign out from your profile.')],
+   [t('账号和数据','Accounts and data'),t('邮箱账号和 GitHub 账号各自独立。公开信息包括社区账号名或 GitHub 登录名、昵称、简介和已发布稿件。收藏、草稿和举报说明不公开。游客可看预览，下载和套用社区资源需要登录。登录 Cookie 有效期为 7 天，可在个人页退出。','Email and GitHub accounts are separate. Your community handle or GitHub login, display name, bio and published posts are public. Saved items, drafts and reports are private. Guests can preview entries. Sign in to download and use community resources. Session cookies last seven days. Sign out from your profile.')],
+   [t('邮箱验证与注册限制','Email verification and sign-up limits'),t('邮箱仅用于登录验证。发信服务会收到你的邮箱地址，社区数据库只保存带密钥的邮箱摘要。验证码 5 分钟有效。为防止批量注册，服务器按网络地址和邮箱摘要限制频率，统计最近 24 小时的请求。','Email is used for sign-in only. The mail provider receives your address. The community stores a keyed digest of it. Codes last five minutes. To prevent mass sign-ups, we use network and email digests to limit activity over the last 24 hours.')],
    [t('文件范围','What gets uploaded'),t('点击保存草稿或提交审核时，社区会接收表单内容、预览图和你勾选分享的投稿码。存档、工程目录和 GitHub 密码不会一并上传。','Saving a draft or submitting for review sends the form, preview image, and any code you choose to share. It does not send your world, project folder or GitHub password.')],
    [t('举报','Reporting'),t('如有侵权或违规，打开作品点「举报」。请说明具体问题并提供公开来源，避免填写联系方式。','Report infringements or other issues from the entry page. Include relevant public sources and omit personal contact details.')]
   ];
@@ -213,15 +361,71 @@
   return bar;
  }
  function personalNav(active){
-  const routes=['me','mine','saved','following','settings'];
-  const table={...names(),me:t('个人主页','Profile'),settings:t('编辑资料','Settings')};
+  const routes=['me','mine','saved','following','notifications','settings'];
+  const table={...names(),me:t('个人主页','Profile'),notifications:t('通知','Notifications'),settings:t('编辑资料','Settings')};
   const nav=tabbar(routes.map(k=>[k,table[k]]),active,'tabs personal');
-  if(owner()){
-   const admin=tagLink(t('管理中心','Moderation'),'#review','moderation','badge');
+  if(mayReview()){
+   const admin=tagLink(owner()?t('管理中心','Moderation'):t('作品审核','Review work'),'#review','moderation','badge');
    if(queues.includes(active))admin.setAttribute('aria-current','page');
    nav.append(admin);
+   if(owner()&&!session.user.blocked)nav.append(tagLink(t('开发者面板','Dashboard'),'#admin','dev-entry','grid'));
   }
   return nav;
+ }
+ async function notifications(ctx){
+  const labels={all:t('全部','All'),unread:t('未读','Unread'),comments:t('评论','Comments'),likes:t('点赞','Likes'),reviews:t('作品动态','Post updates')};
+  const filter=Object.hasOwn(labels,ctx.query.filter)?ctx.query.filter:'all';
+  const page=Math.max(1,parseInt(ctx.query.page,10)||1);
+  const info=await read('notifications?'+new URLSearchParams({filter,page}));
+  if(!ctx.active())return;
+  const update=count=>{queueVersion++;session.user.unread=count;window.athShelf.reviewNotice(session.user)};
+  update(info.unread);
+  const titles={
+   comment:t('评论了你的作品','commented on your work'),like:t('赞了你的作品','liked your work'),
+   published:t('作品已通过审核','Post approved'),featured:t('你的作品入选了精选','Your work was featured'),
+   returned:t('作品已退回，请查看修改意见','Post returned for changes'),
+   attached:t('补传工程已通过审核','Project update approved'),revision:t('补传工程已退回','Project update returned')
+  };
+  const icons={comment:'edit',like:'like',published:'check',featured:'fav',returned:'back',attached:'layers',revision:'back'};
+  const mark=action(t('全部标为已读','Mark all as read'),async()=>{
+   const result=await write('notifications/read',{through:info.through});
+   if(ctx.active()){update(result.unread);await render()}
+  },'btn border small','check');
+  mark.disabled=!info.unread;
+  const top=row('mailbox-head',row('name',heading(t('通知','Notifications')),el('span','mailbox-total',t(info.unread+' 条未读',info.unread+' unread'))),mark);
+  const tabs=el('nav','tabs mailbox-tabs');tabs.setAttribute('aria-label',t('通知类型','Notification categories'));
+  for(const [key,label] of Object.entries(labels)){
+   const a=link(label,'#notifications?filter='+key);
+   if(filter===key)a.setAttribute('aria-current','page');
+   tabs.append(a);
+  }
+  const list=el('div','mailbox-list');
+  for(const entry of info.items){
+   const actor=entry.actor;
+   const badge=actor?avatar(actor):row('mailbox-icon '+entry.kind,icon(icons[entry.kind]));
+   const body=el('span','mailbox-body');
+   const subject=entry.kind==='comment'||entry.kind==='like'?(actor?.name||t('社区成员','A member'))+' ':'';
+   const name=typeof entry.target==='string'?builtins().find(p=>p.id===entry.target)?.title:entry.title;
+   body.append(el('strong','',subject+titles[entry.kind]),el('span','mailbox-title',name||entry.title));
+   if(entry.excerpt)body.append(el('span','mailbox-quote',entry.excerpt));
+   const date=el('time','',new Date(entry.created*1000).toLocaleString(isEN()?'en':'zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}));
+   date.dateTime=new Date(entry.created*1000).toISOString();
+   const path='post/'+entry.target+(entry.comment?'?comment='+entry.comment:'');
+   const open=link(null,'#'+path,'mailbox-item'+(entry.seen?'':' unread'));open.append(badge,body,date,icon('next'));
+   if(!entry.seen)open.onclick=async e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    try{
+     const result=await write('notifications/read',{id:entry.id});
+     if(ctx.active()){update(result.unread);goto(path)}
+    }catch(error){if(ctx.active())announce(error)}
+   };
+   list.append(open);
+  }
+  if(!info.items.length)list.append(row('empty',icon('check'),el('h2','',filter==='unread'?t('已读完所有通知','All caught up'):t('暂无通知','No notifications yet')),
+   desc('收到评论、点赞或作品审核结果时，会在这里通知你。','Comments, likes and review decisions appear here.')));
+  screen.replaceChildren(personalNav('notifications'),el('div','mailbox'));
+  screen.lastChild.append(top,tabs,list,pagination('notifications',{filter},info.page,info.total,info.size));
  }
  function pagination(path,query,current,total,size){
   const pages=Math.ceil(total/size),both=row('pages');
@@ -241,7 +445,7 @@
   if(!creator){
    if(mine)container.append(personalNav(feed));
    const top=row(mine?'compact-heading':'collection-heading',heading(moderating?t('管理中心','Moderation'):title));
-   if(moderating)top.append(opBadge());
+   if(moderating)top.append(reviewBadge());
    if(!mine)top.append(themes?editor(t('设计主题','Design a theme'),'appearance'):
     feed==='workshop'||feed==='examples'?editor(t('在编辑器中制作','Create in editor')):
     tagLink(t('投稿作品','Submit work'),'#submit','btn primary','plus'));
@@ -275,7 +479,7 @@
    const tabs=['featured','latest','popular'];
    choices.append(tabbar(tabs.map(k=>[k,names()[k]]),feed));
   }
-  if(moderating)choices.append(tabbar(queues.map(k=>[k,names()[k]]),feed,'tabs queues'));
+  if(moderating)choices.append(tabbar(queues.filter(k=>owner()||k!=='reports').map(k=>[k,names()[k]]),feed,'tabs queues'));
   search.append(more,searchLabel,submit);choices.append(search);
   if(creator?.posts!==0||query.q||query.kind)container.append(choices);
   if(feed==='workshop'){
@@ -318,7 +522,7 @@
   }
   if(offline)container.append(el('p','warn',message({code:'offline'})));
   if(themes){
-   result.items=result.items.filter(post=>looks.extract(post).theme);
+   result.items=result.items.filter(post=>post.theme||looks.extract(post).theme);
    container.append(desc('在编辑器的「外观」里搭配颜色和字体，点「分享主题」投稿。','Open Appearance in the editor, choose colors and a font, then select Share theme.'));
   }
   const filled=seed.length&&result.items.length>0;
@@ -349,14 +553,18 @@
  }
  async function profilePage(ctx,uid){
   const personal=!uid,studioPage=uid==='studio',user=personal?session.user.id:uid;
-  if(!studioPage&&!nID.test(user))throw problem('missing');
+  if(!studioPage&&!/^-?[1-9][0-9]{0,15}$/.test(user))throw problem('missing');
   const info=studioPage?{...studio,bio:t('可直接打开的官方示例与素材。','Editable examples from AThumbNail.'),projects:examples().length,posts:builtins().length}:
    await read('creators/'+user);
   if(!ctx.active())return;
   const mine=info.id===session.user?.id;
-  const handle=link('@'+info.login,'https://github.com/'+encodeURIComponent(info.login),'subtle');
-  handle.target='_blank';handle.rel='noopener noreferrer';
+  const handle=info.id<0?el('span','subtle','@'+info.login):link('@'+info.login,'https://github.com/'+encodeURIComponent(info.login),'subtle');
+  if(handle.tagName==='A'){handle.target='_blank';handle.rel='noopener noreferrer'}
   const who=row('intro',row('name',heading(info.name),studioPage?icon('badge'):info.official===true?opBadge():null),handle);
+  if(!studioPage&&(mine||owner())){
+   const id=action('ID '+info.id,()=>copy(String(info.id)),'text-link profile-id','copy');
+   id.title=t('复制账号 ID','Copy account ID');who.append(id);
+  }
   if(info.supporter===true)who.firstChild.append(el('b','support-badge',t('赞助者','Supporter')));
   if(info.bio)who.append(el('p','bio',info.bio));
   const stats=row('stats');
@@ -374,7 +582,7 @@
    side.append(follow);
   }
   if(personal)side.append(action(t('退出登录','Sign out'),async()=>{
-   await write('logout',{});session={configured:true,user:null};discard();goto('featured');
+   await write('logout',{});session={...session,user:null,csrf:null,support:null};discard();goto('featured');
   },'text-link'));
   screen.replaceChildren(row('profile',avatar(info),who,side));
   if(mine)screen.append(personalNav('me'));
@@ -464,7 +672,9 @@
   }
   name.oninput=()=>{preview.textContent=Array.from(name.value.trim()||user.login)[0].toUpperCase()};
   const save=el('button','btn',t('保存资料','Save profile'));save.type='submit';
-  form.append(row('name',preview,heading(t('编辑资料','Edit profile'))),desc('公开的 GitHub 登录名为 @'+user.login,'Your public GitHub login is @'+user.login),
+  form.append(row('name',preview,heading(t('编辑资料','Edit profile'))),user.id<0?
+   desc('公开的社区账号为 @'+user.login,'Your public community handle is @'+user.login):
+   desc('公开的 GitHub 登录名为 @'+user.login,'Your public GitHub login is @'+user.login),
    labelled(t('昵称','Display name'),name),labelled(t('简介','Bio'),about),choices,row('buttons',save,tagLink(t('取消','Cancel'),'#me','btn border')));
   form.onsubmit=async e=>{
    e.preventDefault();if(save.disabled)return;save.disabled=true;
@@ -490,7 +700,8 @@
    a.setAttribute('aria-busy','true');
    try{
     const response=await fetch(href,{credentials:'same-origin',redirect:'error',cache:'no-store'});
-    if(!response.ok)throw problem(response.status===404?'missing':'offline');
+    if(response.status===401){session.user=null;navigation();return login(current.split('?')[0])}
+    if(!response.ok)throw problem(response.status===404?'missing':response.status===403?'blocked':'offline');
     const data=await response.blob();
     if(!data.size||data.size>5*1024*1024)throw problem('size');
     const text=await data.text();
@@ -549,6 +760,7 @@
   const list=el('div','comment-list'),status=el('p','subtle thread-status');
   status.setAttribute('role','status');
   let before=null,serial=0;
+  const focusComment=nID.test(ctx.query.comment||'')?Number(ctx.query.comment):0;
   const endpoint='comments/'+id;
   const more=action(t('查看更多评论','More comments'),()=>fetchRows(true),'btn border');
   more.hidden=true;
@@ -557,11 +769,19 @@
    if(!append)more.hidden=true;
    status.textContent=t('正在加载评论…','Loading comments…');
    try{
-    const page=await read(endpoint+(append&&before?'?before='+before:''));
+    const anchor=ticket===1?focusComment:0;
+    const page=await read(endpoint+(append&&before?'?before='+before:anchor?'?before='+(anchor+1):''));
     if(ticket!==serial||!ctx.active())return;
     if(!append)list.replaceChildren();
     count.textContent=String(page.total);
-    for(const v of page.items)list.append(commentRow(ctx,id,v,()=>fetchRows()));
+    for(const v of page.items){
+     const item=commentRow(ctx,id,v,()=>fetchRows());list.append(item);
+     if(anchor&&v.id===anchor){
+      item.classList.add('inbox-target');
+      requestAnimationFrame(()=>{if(ctx.active())item.scrollIntoView({block:'center'})});
+     }
+    }
+    if(anchor&&page.total>page.items.length)status.before(action(t('查看最新评论','Show latest comments'),async b=>{b.remove();await fetchRows()},'text-link'));
     before=page.before;more.hidden=!before;
     status.textContent=page.total?'':t('还没有评论','No comments yet');
    }catch{
@@ -736,6 +956,12 @@
  function attachments(post){
   const p=post,box=row('attachments');
   const publicPost=p.state==='published';
+  if(p.locked){
+   if(session.user?.blocked)return row('notice',desc('此账号暂时无法使用社区资源。','Resource access for this account is restricted.'));
+   const label=p.project?t('登录后打开或下载工程','Sign in to open or download'):p.theme?t('登录后下载或套用主题','Sign in to use this theme'):t('登录后下载或套用资源','Sign in to use this resource');
+   const button=action(label,()=>{session.user=null;navigation();login('post/'+p.id)},'btn','users');
+   return row('member-only',button,desc('首次用邮箱验证码或 GitHub 登录会自动注册。','Your first email or GitHub sign-in creates a free account.'));
+  }
   if(p.project){
    if(publicPost)box.append(editor(t('打开工程','Open project'),(p.example?'project-':'post-')+p.id));
    box.append(download(t('下载工程','Project file'),project(p),'AThumbNail-'+p.id+'.athumb'));
@@ -801,7 +1027,7 @@
    tools.append(op(t('删除稿件','Delete post'),'delete',t('将永久删除「'+p.title+'」和附件，无法撤销。','Permanently delete “'+p.title+'” and its attachments? You cannot undo this.'),false,'btn danger'));
    panel.append(el('h2','',t('管理稿件','Manage submission')),tools);
   }
-  if(owner()&&['pending','published'].includes(p.state)){
+  if((owner()||mayReview()&&!editable)&&['pending','published'].includes(p.state)){
    const review=row('buttons');
    panel.append(el('h2','',t('审核','Review')));
    if(p.reports?.length){
@@ -813,7 +1039,7 @@
    else review.append(p.featured?
     op(t('移出精选','Unfeature'),'unfeature',t('作品仍会公开。','The entry will still be public.')):
     op(t('加入精选','Feature'),'feature',t('这件作品将出现在官网精选栏目。','Feature this entry in the homepage gallery.')));
-   review.append(op(t('退回作者','Return to author'),'return',t('稿件将停止展示。作者会看到以下说明。','This entry will be hidden. The author will receive the note below.'),true,'btn danger'));
+   if(owner()||p.state==='pending')review.append(op(t('退回作者','Return to author'),'return',t('作者会看到以下说明。已发布的作品将停止展示。','The author will receive the note below. Published work will be hidden.'),true,'btn danger'));
    panel.append(review);
   }
   return panel.childElementCount?panel:null;
@@ -826,18 +1052,18 @@
    const reason=input('reason',240,'','textarea');reason.rows=5;reason.required=true;
    const send=el('button','btn',t('提交举报','Send report'));send.type='submit';
    const form=group('form','compact report-form',heading(t('举报','Report')),tile(p),labelled(t('说明具体问题或公开来源','Issue or public source'),reason),
-    desc('只有审核员能看到说明。请勿填写个人联系方式。','Only moderators can see this report. Omit personal contact details.'),
+    desc('只有管理员能看到举报说明。请勿填写个人联系方式。','Only the administrator can see this report. Omit personal contact details.'),
     row('buttons',send,tagLink(t('取消','Cancel'),'#post/'+p.id)));
    form.onsubmit=async e=>{
     e.preventDefault();if(send.disabled||!reason.value.trim())return;send.disabled=true;
-    try{await versioned(p,'report',{reason:reason.value.trim()});if(ctx.active()){toast(t('已提交给审核员','Report sent'));goto('post/'+id,true)}}
+    try{await versioned(p,'report',{reason:reason.value.trim()});if(ctx.active()){toast(t('已提交给管理员','Report sent'));goto('post/'+id,true)}}
     catch(error){announce(error)}finally{send.disabled=false}
    };
    screen.replaceChildren(form);return;
   }
   const lead=el('img');lead.src=image(p);lead.alt=p.title;
   const {theme,text}=looks.extract(p);
-  const published=p.state==='published',view=theme?'workshop':p.project?'projects':p.kind==='cover'?'latest':'workshop';
+  const published=p.state==='published',view=theme||p.theme?'workshop':p.project?'projects':p.kind==='cover'?'latest':'workshop';
   const entry=published?(p.example&&view!=='workshop'?'examples':view):p.author.id===session.user?.id?'mine':'review';
   const info=row('post-info',row('kicker',
    el('span','',p.example?t('官方示例','Sample project'):published?(p.featured?t('精选','Featured'):theme?t('界面主题','UI theme'):kindName(p.kind)):stages()[p.state]),
@@ -851,7 +1077,7 @@
   if(p.source)info.append(tagLink(t('源自 · ','Based on · ')+p.source.title,'#post/'+p.source.id,'text-link','layers'));
   if(p.tags.length)info.append(row('tag-list',...p.tags.map(word=>link('#'+word,'#latest?q='+encodeURIComponent(word)))));
   const files=attachments(p);if(files)info.append(files);
-  if(session.discussion&&published&&!theme&&!p.example&&['cover','template'].includes(p.kind)){
+  if(session.discussion&&published&&!theme&&!p.theme&&!p.example&&['cover','template'].includes(p.kind)){
    const queue=projectReview(ctx,p);if(queue)info.append(queue);
   }
   if(published&&!p.example)info.append(social(ctx,p));
@@ -1125,6 +1351,7 @@
   current=requested;
   const [path,params]=requested.split('?'),query=Object.fromEntries(new URLSearchParams(params));
   const [route,id,from,...rest]=path.split('/'),ctx={path,query,active};
+  document.body.classList.remove('dev-open');
   navigation();screen.setAttribute('aria-busy','true');screen.replaceChildren(el('p','loading',t('正在加载…','Loading…')));
   window.scrollTo({top:0,behavior:'instant'});
   try{
@@ -1139,7 +1366,15 @@
    if(route==='login')return session.user?goto('me',true):login();
    if(route==='rules')return rules();
    if(privateRoute(route)&&!session.user)return login(path);
-   if(queues.includes(route)&&!owner())throw problem('forbidden');
+   if(!id&&['continue','desktop'].includes(route))return accessPage(ctx,route==='desktop');
+   if(route==='notifications'&&!id)return await notifications(ctx);
+   if(route==='admin'){
+    if(!owner()||session.user.blocked)throw problem('forbidden');
+    const {dashboard}=await import('./dashboard.js?v=1');
+    if(!active())return;
+    return await dashboard({screen,ctx,view:id||'overview',user:session.user,heading,refresh,choose,confirmBox,write});
+   }
+   if(queues.includes(route)&&(!mayReview()||route==='reports'&&!owner()))throw problem('forbidden');
    if(route==='me'||route==='creator'&&id)return await profilePage(ctx,route==='me'?null:id);
    if(route==='settings')return settings(ctx);
    if(route==='post'||route==='report')return await detail(ctx,id,route==='report');
@@ -1167,6 +1402,7 @@
   try{info=await read('session')}catch{}
   if(index!==refreshIndex)return;
   online=!!info;session=info||{user:null,configured:false};
+  mailUntil=info?.emailPending?Date.now()+info.emailPending*1000:0;
   await render();
  }
  const picker=$('site-language'),remember=$('remember-site-language');
@@ -1193,5 +1429,13 @@
  window.addEventListener('hashchange',()=>{if(!$('ask').open)render();else history.replaceState(null,'','#'+current)});
  window.addEventListener('beforeunload',event=>{if(formChanged){event.preventDefault();event.returnValue=''}});
  window.addEventListener('pageshow',e=>{if(e.persisted&&!formChanged)refresh()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!formChanged)syncTasks()});
+ setInterval(()=>{if(session.user&&!document.hidden&&!formChanged)syncTasks()},90000);
+ window.addEventListener('pagehide',()=>{
+  if(document.body.classList.contains('dev-open')||screen.querySelector('.mailbox')){
+   run++;queueVersion++;screen.replaceChildren();window.athShelf.reviewNotice(null);
+   if($('ask').open)$('ask').close();
+  }
+ });
  navigation();refresh();
 })();

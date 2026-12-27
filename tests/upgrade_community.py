@@ -30,7 +30,7 @@ NEW = install.routes('# Portal\n' + deploy.user_routes(deploy.ROUTES).replace('_
 
 def previous():
     # Reconstruct the 0.6.17 layout, pinned by its historical checksum.
-    old = NEW.replace(up.ACTIVITY, b'').replace(up.FORGET, b'').replace(b"frame-src 'self'; ", b'').replace(up.ELIGIBLE, b'').replace(up.NAVIGATE, b'')
+    old = NEW.replace(up.CLIENT_HEADER, b'').replace(up.ACTIVITY, b'').replace(up.FORGET, b'').replace(b"frame-src 'self'; ", b'').replace(up.ELIGIBLE, b'').replace(up.NAVIGATE, b'')
     old = old.replace(b'      if ($ath_browser = "") { return 204; }\n', b'')
     old = old.replace(b'      set $ath_set "";\n' + up.PRIVACY +
                       b'\n      add_header X-AThumbNail-Count optional;', b'      set $ath_browser $cookie_ath_browser;\n')
@@ -46,10 +46,14 @@ OLD = previous()
 class Migration(unittest.TestCase):
     def test_policy(self):
         self.assertEqual(up.policy(OLD), NEW)
+        self.assertEqual(up.policy(NEW.replace(up.CLIENT_HEADER, b'')), NEW)
         self.assertEqual(up.policy(NEW), NEW)
         for broken in (OLD + OLD, OLD.replace(b"connect-src 'self'", b"connect-src *"),
                        OLD.replace(b'form-action', b'frame-src *; form-action'),
                        OLD.replace(b'community/', b'other/'), OLD.replace(b'$request_id', b'$uri'),
+                       NEW.replace(up.CLIENT_HEADER, up.CLIENT_HEADER * 2),
+                       NEW.replace(up.CLIENT_HEADER, up.CLIENT_HEADER.replace(b'$remote_addr', b'$http_x_ath_client')),
+                       NEW.replace(b'proxy_pass_request_headers off;', b'proxy_pass_request_headers on;'),
                        NEW.replace(b'if ($http_dnt = 1)', b'if ($http_dnt = 0)')):
             with self.assertRaises(RuntimeError):
                 up.policy(broken)
@@ -83,9 +87,12 @@ class Migration(unittest.TestCase):
     def test_digest_guards(self):
         self.assertFalse(up.validate(MODULES, CURRENT))
         with patch.object(up, 'ORIGINAL_AUTH', up.checksum(b'earlier')):
-            self.assertFalse(up.validate(MODULES, {**CURRENT, 'account.py': b'earlier'}))
+            self.assertEqual(up.validate(MODULES, {**CURRENT, 'account.py': b'earlier'}),
+                             {'account.py': CURRENT['account.py']})
             with self.assertRaises(RuntimeError):
                 up.validate(MODULES, {**CURRENT, 'wire.py': b'earlier'})
+        self.assertEqual(set(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'email_login.py'})),
+                         {'email_login.py'})
         self.assertTrue(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'discussion.py'}))
         self.assertEqual(set(up.validate(MODULES, {k: v for k, v in CURRENT.items() if k != 'support.py'})),
                          {'support.py'})
@@ -94,6 +101,18 @@ class Migration(unittest.TestCase):
                 up.validate(MODULES, altered)
         with self.assertRaises(RuntimeError):
             up.validate({**MODULES, 'server.py': b'# wrong'}, CURRENT)
+
+    def test_remote_source_is_pinned(self):
+        with patch.object(up.subprocess, 'check_output') as fetch:
+            with self.assertRaises(RuntimeError):
+                up.fetch('main')
+            fetch.assert_not_called()
+            fetch.side_effect = lambda args: MODULES[args[-1].split('/')[-1]]
+            self.assertEqual(up.fetch('a'*40), MODULES)
+            fetch.side_effect = None
+            fetch.return_value = b'unknown version'
+            with self.assertRaises(RuntimeError):
+                up.fetch('a'*40)
 
     def test_preserves_legacy_rows(self):
         with closing(sqlite3.connect(':memory:')) as db:
@@ -120,7 +139,8 @@ class Migration(unittest.TestCase):
                 self.assertEqual(rows(), before)
                 self.assertFalse(db.execute('PRAGMA foreign_key_check').fetchall())
                 for name in ('comments', 'comment_reports', 'project_queue',
-                             'support_codes', 'support_members', 'support_orders', 'support_videos'):
+                             'support_codes', 'support_members', 'support_orders', 'support_videos',
+                             'email_settings', 'email_identities', 'email_challenges', 'login_activity'):
                     self.assertEqual(db.execute('SELECT count(*) FROM ' + name).fetchone(), (0,))
 
     def test_rollback(self):

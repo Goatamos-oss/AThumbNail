@@ -5,7 +5,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import account, support
+from . import account, email_login, inbox, support
 from .wire import need, Problem, string, png_image, recipe, project, TYPES
 
 
@@ -23,6 +23,7 @@ def init(path):
     try:
         need(db.execute('PRAGMA user_version').fetchone()[0] in (0, 1), 'migration', 503)
         db.executescript(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8'))
+        inbox.initialize(db)
     finally:
         db.close()
 
@@ -30,6 +31,14 @@ def init(path):
 def number(value, limit=2 ** 53 - 1):
     need(isinstance(value, (str, int)) and re.fullmatch('[1-9][0-9]{0,15}', str(value)) and int(value) <= limit)
     return int(value)
+
+
+def creator_id(value):
+    # Positive ids are reserved for GitHub. Only creator routes accept
+    # negative ids, never posts, versions, attachment tickets or page sizes.
+    if isinstance(value, str) and value.startswith('-'):
+        return -number(value[1:])
+    return number(value)
 
 
 def user_card(a, db):
@@ -42,6 +51,8 @@ def user_card(a, db):
 
 def session(db, user, key):
     resp = {'configured': bool(account.credentials(db)), 'user': None, 'discussion': True, 'layerGroups': True}
+    if email_login.CONFIG:
+        resp['emailDomains'] = email_login.CONFIG['domains']
     if user:
         resp.update(user=dict(user_card(user, db), bio=user['bio'], blocked=bool(user['blocked'])),
                     csrf=account.digest('csrf:' + key))
@@ -106,16 +117,25 @@ def toggle_follow(db, user, creator, on):
     return profile(db, creator, uid)
 
 
-def readable(row, uid):
+def reviewer(db, uid):
+    return bool(uid and db.execute('''SELECT 1 FROM reviewers r JOIN accounts a ON r.user=a.id
+                                       WHERE r.user=? AND a.blocked=0''', (uid,)).fetchone())
+
+
+def readable(db, row, uid):
     # Moderators can only inspect content that has actually been submitted.
     return row and (row['state'] == 'published' or row['owner'] == uid or
-                    row['state'] == 'pending' and uid == account.OWNER)
+                    row['state'] == 'pending' and (uid == account.OWNER or reviewer(db, uid)))
 
 
 def get_row(db, post, uid):
     row = db.execute('SELECT * FROM posts WHERE id=?', (post,)).fetchone()
-    need(readable(row, uid), 'missing', 404)
+    need(readable(db, row, uid), 'missing', 404)
     return row
+
+
+def can_download(db, uid):
+    return bool(uid and db.execute('SELECT 1 FROM accounts WHERE id=? AND blocked=0', (uid,)).fetchone())
 
 
 def card(db, row, uid, with_code=False):
@@ -139,14 +159,23 @@ def card(db, row, uid, with_code=False):
         original = db.execute("SELECT id,title FROM posts WHERE id=? AND state='published'", (row['parent'],)).fetchone()
         if original:
             item['source'] = dict(original)
-    if with_code:
+    # Theme recipes travel in the final caption line. Do not leak them in
+    # thumbnails, public feeds, search results or anonymous post details.
+    entitled = with_code and can_download(db, uid)
+    if row['kind'] == 'cover' and not row['has_project'] and re.search(r'(?:^|\n)ATUI1_[a-zA-Z0-9_-]+$', row['caption']):
+        item['theme'] = True
+    if not entitled:
+        item['caption'] = re.sub(r'ATUI1_[a-zA-Z0-9_-]+|ATW1:[0-9]+:[a-f0-9]{8}:[A-Za-z0-9_-]+', '', row['caption']).rstrip()
+    if entitled:
         item['code'] = db.execute('SELECT code FROM assets WHERE post=?', (pid,)).fetchone()[0]
+    elif row['kind'] != 'cover' or row['has_project'] or item.get('theme'):
+        item['locked'] = not can_download(db, uid)
     if row['state'] == 'published' and uid in (row['owner'], account.OWNER):
         pending = db.execute('SELECT ticket,created,code,note FROM project_queue WHERE post=?', (pid,)).fetchone()
         if pending and (pending['code'] or uid == row['owner']):
             item['attachment'] = dict(ticket=pending['ticket'], created=pending['created'],
                                       state='pending' if pending['code'] else 'returned')
-            if with_code:
+            if entitled:
                 item['attachment'].update(code=pending['code'], note=pending['note'])
     return item
 
@@ -160,8 +189,10 @@ def listing(db, uid, query):
     filters, args = [], []
     if feed in ('mine', 'saved', 'following', 'review', 'reports'):
         need(uid, 'auth', 401)
-    if feed in ('review', 'reports'):
+    if feed == 'reports':
         need(uid == account.OWNER, 'forbidden', 403)
+    if feed == 'review':
+        need(uid == account.OWNER or reviewer(db, uid), 'forbidden', 403)
     if feed == 'mine':
         filters.append('p.owner=?')
         args.append(uid)
@@ -170,6 +201,10 @@ def listing(db, uid, query):
             need(query['state'] in ('draft', 'pending', 'published', 'returned'))
             filters.append('p.state=?')
             args.append(query['state'])
+    elif feed == 'review' and uid != account.OWNER:
+        filters.append("p.state='pending' AND p.owner<>?")
+        args.append(uid)
+        order = 'p.updated ASC,p.id ASC'
     elif feed == 'review':
         filters.append("""(p.state='pending' OR (p.state='published' AND EXISTS(
             SELECT 1 FROM project_queue q WHERE q.post=p.id AND q.code<>'')))""")
@@ -197,13 +232,18 @@ def listing(db, uid, query):
             need(feed == 'latest')
     if query.get('creator'):
         filters.append('p.owner=?')
-        args.append(number(query['creator']))
+        args.append(creator_id(query['creator']))
     if kind:
         need(kind in TYPES + ('cover',))
         filters.append('p.kind=?')
         args.append(kind)
     for term in string(query.get('q', ''), 64).lower().split()[:5]:
-        filters.append("instr(lower(p.title||' '||p.tags||' '||p.caption||' '||a.login||' '||a.alias),?)>0")
+        if term == 'atui1_':
+            filters.append("instr(p.caption,'ATUI1_')>0")
+            continue
+        filters.append("""instr(lower(p.title||' '||p.tags||' '||
+            CASE WHEN instr(p.caption,'ATUI1_')>0 THEN substr(p.caption,1,instr(p.caption,'ATUI1_')-1)
+            ELSE p.caption END||' '||a.login||' '||a.alias),?)>0""")
         args.append(term)
     clauses = ' FROM posts p JOIN accounts a ON a.id=p.owner WHERE ' + ' AND '.join(filters)
     total = db.execute('SELECT COUNT(*)' + clauses, args).fetchone()[0]
@@ -227,6 +267,8 @@ def asset(db, pid, uid, what):
         return db.execute('SELECT image FROM assets WHERE post=?', (pid,)).fetchone()[0]
     code = db.execute('SELECT code FROM assets WHERE post=?', (pid,)).fetchone()[0]
     need(code and (what == 'recipe' or row['has_project']), 'missing', 404)
+    need(uid, 'auth', 401)
+    need(can_download(db, uid), 'blocked', 403)
     return project(code) if what == 'project' else code.encode('ascii')
 
 
@@ -322,6 +364,11 @@ def transition(db, user, pid, data):
                     db.execute('INSERT OR IGNORE INTO reactions VALUES(?,?,?,?)', (uid, pid, action, now))
                 else:
                     db.execute('DELETE FROM reactions WHERE user=? AND post=? AND action=?', (uid, pid, action))
+                if action == 'like' and row['owner'] != uid:
+                    if data['on']:
+                        inbox.add(db, row['owner'], 'like', now, pid, uid)
+                    else:
+                        db.execute("DELETE FROM notifications WHERE kind='like' AND post=? AND actor=?", (pid, uid))
             return card(db, row, uid)
         if action in ('withdraw', 'submit', 'delete'):
             need(row['owner'] == uid, 'forbidden', 403)
@@ -336,7 +383,12 @@ def transition(db, user, pid, data):
                 need(state in ('published', 'pending'))
                 state, published, featured = 'draft', None, None
         else:
-            need(uid == account.OWNER, 'forbidden', 403)
+            # Check the live grant inside the same write transaction as the
+            # decision. A previously opened page confers no continuing access.
+            if uid != account.OWNER:
+                allowed = ((state == 'pending' and action in ('publish', 'pick', 'return')) or
+                           (state == 'published' and action in ('feature', 'unfeature')))
+                need(allowed and uid != row['owner'] and reviewer(db, uid), 'forbidden', 403)
             if action in ('publish', 'pick'):
                 need(state == 'pending', 'changed', 409)
                 state, published, featured = 'published', now, now if action == 'pick' else None
@@ -352,6 +404,9 @@ def transition(db, user, pid, data):
                 raise Problem(400, 'invalid')
             if action in ('return', 'dismiss'):
                 db.execute('DELETE FROM reports WHERE post=?', (pid,))
+            if action in ('publish','pick','return') or (action == 'feature' and not row['featured']):
+                kind = {'publish':'published','return':'returned'}.get(action, 'featured')
+                inbox.add(db, row['owner'], kind, now, pid)
         if state != 'published':
             db.execute('DELETE FROM project_queue WHERE post=?', (pid,))
         db.execute('''UPDATE posts SET state=?,published=?,featured=?,note=?,updated=?,version=version+1

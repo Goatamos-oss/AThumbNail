@@ -15,12 +15,25 @@ CREATE TABLE IF NOT EXISTS accounts (
     color TEXT NOT NULL DEFAULT 'mint',
     blocked INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS reviewers (
+    user INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    granted INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessions (
     sid TEXT PRIMARY KEY,
     user INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     expires INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS session_owner ON sessions(user);
+-- Redeeming a short-lived desktop code grants read access only to public
+-- resources. Revoking or expiring the browser session ends that access too.
+CREATE TABLE IF NOT EXISTS desktop_grants (
+    digest TEXT PRIMARY KEY,
+    sid TEXT NOT NULL REFERENCES sessions(sid) ON DELETE CASCADE,
+    issued INTEGER NOT NULL,
+    pending INTEGER NOT NULL CHECK(pending IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS desktop_session ON desktop_grants(sid,pending,issued);
 CREATE TABLE IF NOT EXISTS flows (
     browser TEXT PRIMARY KEY,
     state TEXT NOT NULL,
@@ -106,6 +119,23 @@ CREATE TABLE IF NOT EXISTS comment_reports (
     PRIMARY KEY(comment,user)
 );
 CREATE INDEX IF NOT EXISTS comment_flags ON comment_reports(created,comment);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    actor INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    post INTEGER REFERENCES posts(id) ON DELETE CASCADE,
+    comment INTEGER UNIQUE REFERENCES comments(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('like','comment','featured','published','returned','attached','revision')),
+    created INTEGER NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0 CHECK(seen IN (0,1)),
+    CHECK(actor IS NULL OR actor<>recipient),
+    CHECK(post IS NOT NULL OR comment IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS inbox_list ON notifications(recipient,created DESC,id DESC);
+CREATE INDEX IF NOT EXISTS inbox_badge ON notifications(recipient,seen,id);
+CREATE INDEX IF NOT EXISTS inbox_post ON notifications(post);
+CREATE UNIQUE INDEX IF NOT EXISTS inbox_like ON notifications(post,actor) WHERE kind='like';
+CREATE TABLE IF NOT EXISTS inbox_setup (singleton INTEGER PRIMARY KEY CHECK(singleton=1));
 -- A public cover and its last accepted file stay online while a replacement
 -- is reviewed. A ticket id prevents stale tabs approving a later upload.
 CREATE TABLE IF NOT EXISTS project_queue (
@@ -140,4 +170,27 @@ CREATE TABLE IF NOT EXISTS support_videos (
     post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
     bvid TEXT NOT NULL
 );
+-- Email addresses, verification codes and network addresses are never stored
+-- in plaintext. Positive account ids belong exclusively to GitHub.
+CREATE TABLE IF NOT EXISTS email_settings (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    stamp TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS email_identities (
+    identity TEXT PRIMARY KEY,
+    user INTEGER UNIQUE NOT NULL REFERENCES accounts(id) ON DELETE CASCADE CHECK(user < 0)
+);
+CREATE TABLE IF NOT EXISTS email_challenges (
+    identity TEXT PRIMARY KEY,
+    browser TEXT NOT NULL,
+    proof TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    attempts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS login_activity (
+    bucket TEXT NOT NULL,
+    moment INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS login_bucket ON login_activity(bucket,moment);
+CREATE INDEX IF NOT EXISTS login_expiry ON login_activity(moment);
 PRAGMA user_version=1;

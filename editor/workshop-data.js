@@ -242,8 +242,12 @@ W.communityPost=(number,report=false)=>{
 };
 function readPost(post){
  if(!Number.isSafeInteger(post?.id)||post.id<=0||post.state!=='published'||typeof post.author?.login!=='string'||
-    !/^[-a-zA-Z0-9]{1,39}$/.test(post.author.login)||typeof post.title!=='string'||!post.title.trim())return null;
+    !/^[-a-zA-Z0-9_]{1,39}$/.test(post.author.login)||typeof post.title!=='string'||!post.title.trim())return null;
  try{
+  if(post.locked&&!post.code&&Object.hasOwn(types,post.kind)){
+   return {number:post.id,community:true,author:post.author.login,likes:Number.isSafeInteger(post.likes)?post.likes:0,
+    type:post.kind,name:clean(post.title,48),desc:clean(post.caption,500),version:post.version,locked:true};
+  }
   const data=W.decode(post.code);
   if(post.kind!==data.type&&!(post.kind==='cover'&&data.type==='template'))return null;
   return {number:post.id,community:true,author:post.author.login,likes:Number.isSafeInteger(post.likes)&&post.likes>=0?post.likes:0,
@@ -252,7 +256,7 @@ function readPost(post){
 }
 W.waitText=()=> '工坊暂时限制读取，预计 '+new Date(W.cooldown).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 可刷新。仍可打开收藏或粘贴投稿码。';
 async function get(path,signal){
- const response=await fetch(urlAPI+path,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{Accept:'application/json'}});
+ const response=await fetch(urlAPI+path,{signal,cache:'no-store',credentials:path.startsWith('posts/')?'same-origin':'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{Accept:'application/json'}});
  if(response.status===429){
   const delay=Number(response.headers.get('retry-after'))*1000;
   W.cooldown=Date.now()+Math.min(3600000,Math.max(delay||0,60000));throw Error(W.waitText());
@@ -282,9 +286,18 @@ W.fetchPage=async(page=1,signal)=>{
 };
 W.fetchPost=async(id,signal)=>{
  check(Number.isSafeInteger(id)&&id>0);
- const item=readPost(await get('posts/'+id,signal));
+ const desktop=window.athAccess?.desktop;
+ const row=desktop?await window.athAccess.readPost(id,signal):await get('posts/'+id,signal);
+ check(!row.locked,'请先登录社区，再打开共享资源。');
+ if(desktop){
+  check(row.id===id&&row.code);
+  const q=W.decode(row.code);
+  check(row.kind===q.type||row.kind==='cover'&&q.type==='template');
+  return {number:id,code:row.code,type:q.type,version:row.version};
+ }
+ const item=readPost(row);
  check(item&&item.number===id,'无法读取这个工坊作品，请更新编辑器。');
- return item;
+ return {...item,version:row.version};
 };
 // Explicit local hand-off only. Neither a GitHub credential nor a private
 // project file belongs in a share URL.

@@ -3,7 +3,7 @@ import hashlib
 import time
 import unicodedata
 
-from . import account, catalog
+from . import account, catalog, inbox
 from .wire import need, recipe, string
 
 SAMPLES = frozenset(('ice-rush', 'solstice', 'end-flight', 'snowbound', 'pulse', 'stormlight',
@@ -69,6 +69,8 @@ def comment(db, user, slug, data):
             need(not duplicate.fetchone(), 'repeated', 409)
             cid = db.execute('INSERT INTO comments(post,sample,author,body,created) VALUES(?,?,?,?,?)',
                              (pid, sample, uid, text, now)).lastrowid
+            if uid != owner:
+                inbox.add(db, owner, 'comment', now, pid, uid, cid)
             row = db.execute('SELECT * FROM comments WHERE id=?', (cid,)).fetchone()
             return card(db, row, uid, owner)
         cid = catalog.number(data.get('id'))
@@ -123,6 +125,7 @@ def attachment(db, user, pid, data):
             if action == 'return':
                 reason = string(data.get('reason'), 240, True)
                 db.execute("UPDATE project_queue SET code='',note=? WHERE post=?", (reason, pid))
+                inbox.add(db, row['owner'], 'revision', now, pid)
             else:
                 if action == 'approve':
                     code = waiting['code']
@@ -132,5 +135,6 @@ def attachment(db, user, pid, data):
                     db.execute('UPDATE assets SET code=? WHERE post=?', (code, pid))
                     db.execute('UPDATE posts SET updated=?,has_project=1,sha=?,version=version+1 WHERE id=?',
                                (now, sha, pid))
+                    inbox.add(db, row['owner'], 'attached', now, pid)
                 db.execute('DELETE FROM project_queue WHERE post=?', (pid,))
     return catalog.card(db, catalog.get_row(db, pid, uid), uid)

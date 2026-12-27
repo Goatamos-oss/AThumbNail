@@ -1,16 +1,16 @@
 #!/usr/bin/python3 -IB
 """One-time, owner-run migration for the original AThumbNail community.
 
-Only the modules below, the community frame policy, and the optional
-counter (reader and existing site routes) can change. The
-deployment key cannot invoke this program. Accounts, authentication code,
-the public website, the systemd units and SSH configuration stay in place.
+Only the pinned modules, community routes and optional counter can change.
+The deployment key cannot invoke this program. Existing accounts, private
+credentials, the website, systemd units and SSH configuration stay in place.
 """
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import stat
 import subprocess
@@ -22,9 +22,8 @@ RUNTIME = Path('/usr/local/lib/athumbnail-delivery')
 BASE = Path('/opt/amos-hub')
 SERVICE = 'athumbnail-community.service'
 SOCKET = '/run/athumbnail-community.sock'
-SOURCE = '03a91d6806603c1f5ca0bf377416d9d7af6b2176'
-# Initial installs can still have the original registration manifest. A
-# configured community does not need re-registration. Do not rewrite it.
+# Initial installs can still have the original registration manifest.
+# A configured community does not need re-registration.
 ORIGINAL_AUTH = 'adc11cf220344fd81e017d7356085e8e45630abe6683933042dd781c4a925de2'
 BEFORE = {
     '__init__.py': 'bee4211daa902f438bc91d2736aac7c841c46faa6e7fc23f382fb02e12c44eec',
@@ -41,7 +40,7 @@ RELEASE_17 = {
     'server.py': '6f0a52f9d15ccea08bb230c40c3986a7507412ff47514447ea80db241dfee389',
     'wire.py': '62e4c71da21a20a60f7f1884d74a62799933e308b9c5a6dad13cab03f60b30b2',
 }
-INCOMING = {
+RELEASE_18 = {
     'catalog.py': '2be2c292485669f8a84ab9183de87cc55ddb4dc2f7c68414164f6c6dc447a279',
     'discussion.py': '703550eb01e101e9ff0999edf0c8ec56867aff9c6fa95a6834e8950ba46eff03',
     'schema.sql': 'cea34edcf88531fed070018d3513d19693b0e5ddf7befd1a1f5f4a33a0c0a648',
@@ -49,6 +48,31 @@ INCOMING = {
     'support.py': '39f97b80c95482b79f1ba2fca28f97dccd4305f5a387636d42ff7dc547574788',
     'wire.py': 'fc2c6bb829f878b3438d3de864a890087388ccf4e345ca480f027eb7713a282c',
 }
+EMAIL_RELEASE = {
+    'catalog.py': '17b7f51f0d9d576ca6e84e060d897e2417861274b2e015421d688d2013c7ee65',
+    'schema.sql': '24603a4914bd0267e259f4f554aa3cb070bd05a351df239c21634f35656f16a0',
+    'email_login.py': 'c21d63380b9862fe630be883fce56fd6bfd8e2d76ef58806e34bd71eef9aa288',
+    'server.py': 'bb63d70461cf48e6b9d4e2ddf8bd89c4ccfdaf96f7070b11c9a46958d846ae1f',
+}
+DASHBOARD_RELEASE = {
+    'catalog.py': 'ca58ba9940153de08672601800b313fb6c35f8fa1a8c02d3f579750a687ea0ed',
+    'schema.sql': '6101f366934f21baf7fa880e3ae9c3127450a320d09e146c08f407e3668243fc',
+    'server.py': '19d2d3646b1ad09a6d16b9993ad23aa38a33f0fb67633bff0f82104678a3c851',
+}
+INCOMING = {
+    'desktop_access.py': '8cb66ee89b2d9ea4cf71c48b965b8bc4ae6e1cfb7c093cfa1d8aecb84fcf9cd7',
+    **RELEASE_18,
+    'account.py': '2ab08b21e623c8d8e84fb5fdeca79efb883952639d3959e9eda772c83de2bf33',
+    'catalog.py': '495837ad0fbe346e4eec7c514b54c8fdff66de86dd836967440b03a2c385d353',
+    'email_login.py': '5d2c392d67024f844b2a0810fb27854f3aec0e70c90f4ce19b1ac82470ce8c5f',
+    'dashboard.py': '449e42debcb0e3ff2822e6c9b53b09bb2ea8fef569ca62af1c68333efa335b75',
+    'discussion.py': '19c0ad3081487b78a782c7cda0f5f7e352fdd3c7e2b948101a117cc89439cd31',
+    'inbox.py': '782b7fa6117b81d3987e3d48a514cbf43fb2203338257960c8863db8151515a2',
+    'schema.sql': '3d7eac1c7ce29db5ff8645ea880d98a6d86532e85a98a3e76e976a451d92bd53',
+    'server.py': 'a1f7e585d57b0fb70f8e054081c0eed3ea05950679e77a6a716db57ef863b31c',
+    'support.py': '39f97b80c95482b79f1ba2fca28f97dccd4305f5a387636d42ff7dc547574788',
+}
+CLIENT_HEADER = b'      proxy_set_header X-Ath-Client $remote_addr;\n'
 
 
 def need(ok, reason):
@@ -177,6 +201,18 @@ def policy(value):
     prefix, block = value.split(start)
     body, suffix = block.split(stop)
     body = count_policy(body)
+    # Keep browser-provided forwarding headers out of the registration limits.
+    api = b'    location ^~ /athumbnail/api/community/ {'
+    anchor = b'      proxy_set_header X-Ath-CSRF $http_x_ath_csrf;\n'
+    need(body.count(api) == 1, 'Expected one community API location')
+    before, rest = body.split(api)
+    route, after = rest.split(b'\n    }', 1)
+    need(route.count(anchor) == 1 and route.count(b'proxy_pass_request_headers off;') == 1 and
+         route.count(b'proxy_pass http://unix:/run/athumbnail-community.sock:/;') == 1 and
+         route.lower().count(b'x-ath-client') == route.count(CLIENT_HEADER) <= 1,
+         'Check community proxy headers')
+    route = route.replace(CLIENT_HEADER, b'').replace(anchor, anchor + CLIENT_HEADER)
+    body = before + api + route + b'\n    }' + after
     need(body.count(header) == 1, 'Expected one community location')
     first, rem = body.split(header)
     location, last = rem.split(b'\n    }', 1)
@@ -194,7 +230,7 @@ def validate(source, current):
     known = {**BEFORE, **INCOMING}
     need(set(BEFORE) <= set(current) <= set(known), 'Check installed files')
     for name, value in current.items():
-        valid = {BEFORE.get(name), RELEASE_17.get(name), known[name]}
+        valid = {BEFORE.get(name), RELEASE_17.get(name), RELEASE_18.get(name), EMAIL_RELEASE.get(name), DASHBOARD_RELEASE.get(name), known[name]}
         if name == 'account.py':
             valid.add(ORIGINAL_AUTH)
         need(checksum(value) in valid,
@@ -209,8 +245,10 @@ def validate(source, current):
     try:
         for data in (current, source, source):
             db.executescript(data['schema.sql'].decode('utf-8'))
-        for table in ('registration', 'accounts', 'posts', 'comments', 'comment_reports', 'project_queue',
-                      'support_codes', 'support_members', 'support_orders', 'support_videos'):
+        for table in ('registration', 'accounts', 'desktop_grants', 'reviewers', 'notifications', 'inbox_setup',
+                      'posts', 'comments', 'comment_reports', 'project_queue',
+                      'support_codes', 'support_members', 'support_orders', 'support_videos',
+                      'email_settings', 'email_identities', 'email_challenges', 'login_activity'):
             db.execute('SELECT 1 FROM ' + table + ' LIMIT 0')
         need(db.execute('PRAGMA user_version').fetchone() == (1,), 'Unexpected database version')
     finally:
@@ -218,10 +256,11 @@ def validate(source, current):
     return {k: v for k, v in source.items() if k not in current or checksum(current[k]) != checksum(v)}
 
 
-def fetch():
+def fetch(commit):
+    need(re.fullmatch('[0-9a-f]{40}', commit), 'Use the full audited commit id')
     result = {}
     for name in INCOMING:
-        url = 'https://raw.githubusercontent.com/Goatamos-oss/AThumbNail/' + SOURCE + '/community/' + name
+        url = 'https://raw.githubusercontent.com/Goatamos-oss/AThumbNail/' + commit + '/community/' + name
         value = subprocess.check_output(['curl', '-qfsS', '--max-filesize', '131072', '--connect-timeout',
                                          '8', '--retry', '2', '--max-time', '23', url])
         need(checksum(value) == INCOMING[name], 'Download did not match: ' + name)
@@ -390,7 +429,7 @@ def upgrade(source, install, counter_source):
             return
         # Back up only the source code and policy. Never read the database
         # or OAuth keys from the owner account.
-        backup = RUNTIME / ('before-' + COUNTER_SOURCE[:12])
+        backup = RUNTIME / ('before-access-' + INCOMING['server.py'][:12])
         if changes or old != new or checksum(prior) != READER_18:
             backup.mkdir(mode=0o700, exist_ok=True)
             trusted(backup, True)
@@ -410,11 +449,11 @@ def upgrade(source, install, counter_source):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--install', action='store_true')
-    parser.add_argument('--fetch', action='store_true',
-                        help='Get the pinned files from the public repository')
+    parser.add_argument('--fetch', metavar='COMMIT',
+                        help='Get the hash-pinned modules from this full public commit id')
     options = parser.parse_args()
     need(sys.version_info >= (3, 8) and sys.flags.isolated and os.geteuid() == 0,
          'Run as owner with /usr/bin/python3 -IB')
     os.umask(0o077)
-    upgrade(fetch() if options.fetch else local_source(Path(__file__).resolve().parents[1] / 'community'),
+    upgrade(fetch(options.fetch) if options.fetch else local_source(Path(__file__).resolve().parents[1] / 'community'),
             options.install, new_reader(options.fetch))

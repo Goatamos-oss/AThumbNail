@@ -19,6 +19,144 @@
  theatre.id='theatre';theatre.setAttribute('aria-label','AThumbNail');
  document.body.append(theatre);
  const isExpanded=()=>theatre.open;
+// The presentation sits above the live artboard. Never animate a layer in
+ // the export canvas, mutate a user's pose or delay the first pointer event.
+ const replay=$('playBuild'),picker=$('site-language');
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const canPlay=()=>!!Element.prototype.animate&&!reduce.matches&&!document.hidden;
+ const ease='cubic-bezier(.18,.79,.17,1)';
+ let run=0,overlay=null,tracks=[],started=false,inView=false;
+ const firstVisit=!location.hash&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward';
+ function finishBuild(){
+  ++run;
+  for(const a of tracks)a.cancel();
+  tracks=[];
+  overlay?.remove();overlay=null;
+  delete frame.dataset.building;
+ }
+ function play(node,steps,duration,delay=0,easing=ease){
+  const a=node.animate(steps,{duration,delay,easing,fill:'both',id:'ath-layers'});
+  tracks.push(a);
+  return a;
+ }
+ function flash(mask,delay){
+  const button=toggles.find(b=>Number(b.dataset.mask)===mask);
+  if(button)play(button,[{offset:0,boxShadow:'0 0 0 0 #85f3c100'},
+   {offset:.36,boxShadow:'0 0 0 1px #85f3c1ce,0 0 15px #77edb92b'},
+   {boxShadow:'0 0 0 1px #85f3c100'}],430,delay,'ease-in-out');
+ }
+ function snapshot(){
+  const still=document.createElement('canvas');still.width=W;still.height=H;
+  still.getContext('2d').drawImage(canvas.hidden?poster:canvas,0,0,W,H);
+  still.setAttribute('aria-hidden','true');still.className='scene-curtain';
+  return still;
+ }
+ function freezeFrame(){
+  if(!draft||comparing||!canPlay())return null;
+  // Capture before swapping the poster source, including any moved players.
+  return {still:snapshot(),from:draft.index};
+ }
+ function animateChange(last){
+  if(!last){firstBuild();return}
+  const {still,from}=last;
+  overlay=still;frame.append(still);
+  const forward=(index-from+scenes.length)%scenes.length!==scenes.length-1;
+  const frames=from===index?[{opacity:1},{opacity:0}]:[
+   {clipPath:'inset(0% 0% 0% 0%)',transform:'translate3d(0,0,0)'},
+   {clipPath:forward?'inset(0% 100% 0% 0%)':'inset(0% 0% 0% 100%)',
+    transform:'translate3d('+(forward?'-4%':'4%')+',0,0)'}];
+  const animation=play(still,frames,from===index?190:410,0,'cubic-bezier(.51,.07,.16,1)');
+  animation.onfinish=()=>{if(overlay===still)finishBuild()};
+ }
+ function plates(s,mask){
+  const field=s.layers[(mask>>1)&1];
+  return Promise.all([load(s.layers[0]),load(field)]);
+ }
+ async function build(manual=false){
+  if(!draft||!canPlay()||draft.index!==index||(frame.getAttribute('aria-busy')==='true'&&manual))return;
+  finishBuild();
+  const job=run,s=scene(),{mask,people,plate}=draft,{moves}=current();
+  const t=performance.now();
+  try{
+   const [bare,field]=await plates(s,mask);
+   if(job!==run||!canPlay()||(!manual&&performance.now()-t>240))return;
+   const layer=document.createElement('div');layer.className='build-layer';layer.setAttribute('aria-hidden','true');
+   overlay=layer;frame.dataset.building='';
+   const add=(original,x=0,y=0,w=W,h=H)=>{
+    const pic=original.cloneNode();pic.alt='';pic.draggable=false;
+    Object.assign(pic.style,{left:100*x/W+'%',top:100*y/H+'%',width:100*w/W+'%',height:100*h/H+'%'});
+    layer.append(pic);return pic;
+   };
+   frame.append(layer);
+   const delay=manual?145:220;
+   const base=add(bare);
+   play(base,[{transform:'scale(1.09)'},{transform:'scale(1)'}],950,delay,'cubic-bezier(.21,.64,.24,1)');
+   if(mask&2){
+    const crowd=add(field);
+    play(crowd,[{opacity:0,transform:'translateY(3%) scale(1.04)'},{opacity:1,transform:'none'}],480,delay+65);
+    flash(2,delay+40);
+   }
+   const hit=delay+720;
+   if(mask&4)play(add(plate),[{opacity:0},{opacity:1}],300,hit-50);
+   for(const [i,img] of people.entries()){
+    const actor=s.actors[i],move=moves[i],p=actor.poses[Number(!!(mask&4))];
+    const [x,y]=transform(actor,move,p.x,p.y);
+    const person=add(img,Math.round(x),Math.round(y),Math.round(img.width*move.scale),Math.round(img.height*move.scale));
+    const side=actor.pivot[0]<W/2?-1:1,duel=!!s.tips;
+    person.style.transformOrigin='50% 55%';
+    const start=duel?'translate3d('+side*37+'%,8%,0) rotate('+side*9+'deg) scale(.90)':'translate3d('+side*5+'%,16%,0) scale(.86)';
+    play(person,[{transform:start,opacity:0},{offset:.4,opacity:1},{transform:'none',opacity:1}],
+     duel?490-i*65:540,delay+230+i*65,'cubic-bezier(.2,.73,.19,1)');
+   }
+   if(people.length)flash(1,delay+226);
+   if(mask&4)flash(4,hit-35);
+   // The real composite supplies its screen-blended glow at the moment the
+   // swords meet. The same hand-off works for shifted, separated swords.
+   const duration=hit+20+(mask&4?290:160);
+   const end=play(layer,[{opacity:manual?0:1},{opacity:1,offset:160/duration},
+    {opacity:1,offset:(hit+20)/duration,easing:'ease-out'},{opacity:0}],duration,0,'linear');
+   end.onfinish=()=>{if(overlay===layer)finishBuild()};
+  }catch{if(job===run)finishBuild()}
+ }
+ function firstBuild(){
+  if(started||!firstVisit||!canPlay()||!draft||picker.open||interacted||!inView||location.hash)return;
+  started=true;
+  build();
+ }
+ function confirmExport(){
+  message('PNG 已生成 · 1280 × 720','PNG ready · 1280 × 720');
+  const notice=$('layerStatus');
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>{notice.textContent=''},2200);
+  if(canPlay())notice.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:240,easing:ease});
+ }
+ function motionMode(){
+  replay.disabled=reduce.matches||!Element.prototype.animate;
+  if(replay.disabled)finishBuild();
+ }
+ motionMode();reduce.addEventListener('change',motionMode);
+ picker.addEventListener('close',firstBuild,{once:true});
+ replay.addEventListener('click',()=>{
+  stopDrag();menu(false);if(comparing)endCompare();
+  build(true);
+ });
+ for(const ev of ['pointerdown','keydown'])bench.addEventListener(ev,()=>{
+  started=true;finishBuild();
+ },{capture:true,passive:true});
+ window.addEventListener('pagehide',finishBuild);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)finishBuild()});
+ if('IntersectionObserver' in window&&firstVisit&&canPlay()&&!navigator.connection?.saveData){
+  const preload=new IntersectionObserver(([entry])=>{
+   if(!entry.isIntersecting)return;
+   preload.disconnect();plates(scene(),current().mask).catch(()=>{});
+  },{rootMargin:'500px 0px'});
+  const watch=new IntersectionObserver(([entry])=>{
+   if(entry.intersectionRatio<.42)return;
+   watch.disconnect();inView=true;firstBuild();
+  },{threshold:.42});
+  preload.observe(frame);watch.observe(frame);
+ }
+
  function message(zh,en){
   clearTimeout(noticeTimer);$('layerStatus').textContent=tr(zh,en);
   noticeTimer=setTimeout(()=>{$('layerStatus').textContent=''},4500);
@@ -233,6 +371,7 @@
   players.inert=busy||comparing;
  };
  async function render(){
+  finishBuild();
   const job=++serial,s=scene(),ix=index,{mask}=current();
   handleTools();setBusy(true);
   const light=!!(mask&4),figure=!!(mask&1),file='layers/'+mask+'.webp';
@@ -246,11 +385,12 @@
     ix===0?load(file):null
    ]);
    if(job!==serial)return;
+   const previous=freezeFrame();
    draft={plate,people,veil,backlight,mask,index:ix};
    if(ix===0)poster.src=file;
    poster.dataset.mask=String(mask);
    frame.dataset.scene=s.id;frame.dataset.layers=String(mask);
-   renderPlayers();paint();$('dragHint').hidden=interacted||!figure;
+   renderPlayers();paint();animateChange(previous);$('dragHint').hidden=interacted||!figure;
    $('layerStatus').textContent='';
   }catch{
    if(job!==serial)return;
@@ -357,6 +497,7 @@
     if(!blob){message('导出失败，请重试。','Export failed. Try again.');return}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
     document.body.append(a);a.click();a.remove();
+    confirmExport();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    },'image/png');
   }catch{message('请在官网或本地预览服务器中保存图片。','Save from the website or a local preview server.')}

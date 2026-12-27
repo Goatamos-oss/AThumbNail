@@ -12,7 +12,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import account, catalog, discussion, support
+from . import account, catalog, dashboard, desktop_access, discussion, email_login, inbox, support
 from .wire import encode, need, Problem, MAX_REQUEST, unpack
 
 
@@ -46,6 +46,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; sandbox")
         self.send_header('Content-Type', mime)
+        if getattr(self, 'desktop_origin', None):
+            self.send_header('Access-Control-Allow-Origin', self.desktop_origin)
+            self.send_header('Vary', 'Origin')
         for k, v in headers or []:
             self.send_header(k, v)
         self.send_header('Content-Length', str(size))
@@ -84,7 +87,8 @@ class Handler(BaseHTTPRequestHandler):
         headers = [('Set-Cookie', account.cookie(account.FLOW, '', 0))]
         try:
             dest, cookie = account.finish(db, setup, self.value(account.FLOW), params.get('state'),
-                                          params.get('code'), getattr(self.server, 'provider', None))
+                                          params.get('code'), getattr(self.server, 'provider', None),
+                                          lambda: email_login.signup(db, self.headers.get('X-Ath-Client')))
             if cookie:
                 headers.append(('Set-Cookie', cookie))
             target = account.HOME + '#' + dest
@@ -96,15 +100,30 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/callback', '/registered'):
             return self.callback(db, query, path == '/registered')
         if path == '/feed':
-            # This is the only desktop cross-origin endpoint. No cookie lookup.
+            # Anonymous public metadata only. Never attach a cookie identity.
             # State and owner selectors are deliberately not forwarded.
             args = {'feed': 'workshop', 'format': 'editor', 'page': query.get('page', '1'), 'size': '24'}
             return self.reply(catalog.listing(db, None, args), headers=[('Access-Control-Allow-Origin', '*')])
         key = self.value(account.SESSION)
         user = account.account(db, key)
         uid = user['id'] if user else None
+        if path.startswith('/admin/'):
+            return self.reply(dashboard.read(db, user, path[len('/admin/'):], query))
+        if path == '/notifications':
+            need(user, 'auth', 401)
+            return self.reply(inbox.listing(db, uid, query))
         if path == '/session':
-            return self.reply(catalog.session(db, user, key))
+            info = catalog.session(db, user, key)
+            if user:
+                info['user']['unread'] = inbox.unread(db, uid)
+            if user and not user['blocked'] and (uid == account.OWNER or catalog.reviewer(db, uid)):
+                info['user']['reviewer'] = uid != account.OWNER
+                info['user']['queue'] = dashboard.tasks(db, uid)
+            if email_login.CONFIG and not user:
+                seconds = email_login.pending(db, self.value(email_login.FLOW))
+                if seconds:
+                    info['emailPending'] = seconds
+            return self.reply(info)
         if path in ('/support/snapshot', '/support/theme'):
             return self.benefit(db, user, path)
         if path == '/comment-reports':
@@ -114,9 +133,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(discussion.listing(db, uid, match[1], query))
         if path == '/posts':
             return self.reply(catalog.listing(db, uid, query))
-        match = re.fullmatch(r'/creators/([0-9]+)', path)
+        match = re.fullmatch(r'/creators/(-?[0-9]+)', path)
         if match:
-            return self.reply(catalog.profile(db, catalog.number(match[1]), uid))
+            return self.reply(catalog.profile(db, catalog.creator_id(match[1]), uid))
         match = re.fullmatch(r'/posts/([0-9]+)(?:/(image|recipe|project))?', path)
         if not match:
             raise Problem(404, 'missing')
@@ -134,6 +153,16 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(catalog.card(db, row, uid, True))
 
     def write(self, db, path):
+        if path == '/desktop/read':
+            origins = self.headers.get_all('Origin') or []
+            need(len(origins) == 1 and origins[0] in desktop_access.ORIGINS, 'origin', 403)
+            self.desktop_origin = origins[0]
+            need(not self.headers.get('Cookie') and self.headers.get_content_type() == 'text/plain' and
+                 not self.headers.get('Transfer-Encoding'), 'invalid', 400)
+            length = self.headers.get('Content-Length', '')
+            need(len(self.headers.get_all('Content-Length', [])) == 1 and re.fullmatch('[1-9][0-9]{0,2}', length)
+                 and int(length) <= 256, 'size', 413)
+            return self.reply(desktop_access.read(db, unpack(self.rfile.read(int(length)))))
         need(self.headers.get_all('Origin') == [account.ORIGIN] and
              self.headers.get('Sec-Fetch-Site', 'same-origin') == 'same-origin', 'origin', 403)
         need(self.headers.get_content_type() == 'application/json' and not self.headers.get('Transfer-Encoding'),
@@ -144,11 +173,34 @@ class Handler(BaseHTTPRequestHandler):
         key = self.value(account.SESSION)
         user = account.account(db, key)
         login = path in ('/login', '/setup')
-        if not login:
+        email = path in ('/email/send', '/email/verify')
+        if email:
+            need(email_login.CONFIG, 'setup', 409)
+            need(not user, 'signedIn', 409)
+            need(int(length) <= 1024, 'size', 413)
+        elif not login:
             uid = account.protect(user, key, self.headers.get('X-Ath-CSRF'))
+            if path.startswith('/admin/'):
+                need(uid == account.OWNER, 'forbidden', 403)
+                need(int(length) <= 256, 'size', 413)
         raw = self.rfile.read(int(length))
         need(len(raw) == int(length))
         data = unpack(raw)
+        if path == '/desktop/code':
+            return self.reply(desktop_access.issue(db, user, key, data))
+        if path == '/admin/reviewers':
+            return self.reply(dashboard.set_reviewer(db, user, data))
+        if path == '/notifications/read':
+            return self.reply(inbox.mark(db, uid, data))
+        if email:
+            client = self.headers.get('X-Ath-Client')
+            if path == '/email/send':
+                cookie = email_login.send(db, data.get('email'), client)
+                return self.reply({}, headers=[('Set-Cookie', cookie)])
+            cookie = email_login.verify(db, data.get('email'), data.get('code'),
+                                        self.value(email_login.FLOW), client)
+            return self.reply({}, headers=[('Set-Cookie', cookie),
+                                           ('Set-Cookie', account.cookie(email_login.FLOW, '', 0))])
         if login:
             result, cookie = account.start(db, path == '/setup', data.get('next', ''))
             return self.reply(result, headers=[('Set-Cookie', cookie)])
@@ -164,9 +216,9 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r'/posts/([0-9]+)/attachment', path)
         if match:
             return self.reply(discussion.attachment(db, user, catalog.number(match[1]), data))
-        match = re.fullmatch(r'/creators/([0-9]+)/follow', path)
+        match = re.fullmatch(r'/creators/(-?[0-9]+)/follow', path)
         if match:
-            return self.reply(catalog.toggle_follow(db, user, catalog.number(match[1]), data.get('on')))
+            return self.reply(catalog.toggle_follow(db, user, catalog.creator_id(match[1]), data.get('on')))
         if path == '/posts':
             return self.reply(catalog.save(db, user, data), 201)
         match = re.fullmatch(r'/posts/([0-9]+)(/action)?', path)
@@ -177,6 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         raise Problem(404, 'missing')
 
     def handle_api(self):
+        self.desktop_origin = None
         try:
             url = urllib.parse.urlsplit(self.path)
             need(not url.netloc and not url.scheme and not url.fragment and len(self.path) <= 2048)
@@ -233,6 +286,8 @@ def main():
         raise SystemExit('Private Unix socket required')
     dbfile = Path(os.environ['STATE_DIRECTORY']) / 'community.sqlite3'
     catalog.init(dbfile)
+    with closing(catalog.connect(dbfile)) as db:
+        email_login.start(db)
     support.start(dbfile)
     Server.address_family = socket.AF_UNIX
     with Server('', Handler, bind_and_activate=False) as server:

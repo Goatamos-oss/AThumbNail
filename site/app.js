@@ -3,6 +3,7 @@
  const $=id=>document.getElementById(id);
  const all=selector=>Array.from(document.querySelectorAll(selector));
  const catalogue=window.athGallery;
+ $('library-title').querySelector('small').textContent=String(catalogue.length);
  const key='athumbnail.site.language';
  const titles=['Flame vs Clown','Snow Rider','Ice and Fire','Crimson vs Azure','Storm Duel','War of Worlds','Grassland Chase','Over the Void','Aerial Clash','The Final Duel','Sky Arena',
  'Inferno Fortress','Through the Cave','A Sunset Army','Three Against All','Frozen Front','On the Run','Cold War','The Underground','The Citadel','Three Defenders',
@@ -108,7 +109,8 @@
  try{saved=localStorage.getItem(key);preferred=localStorage.getItem('amos.portal.lang')}catch{}
  const valid=value=>value==='en'||value==='zh-CN';
  const fallback=valid(preferred)?preferred:(navigator.language?.toLowerCase().startsWith('zh')?'zh-CN':'en');
- language((valid(saved)?saved:fallback)==='en');
+ const arrival=document.documentElement.dataset.portalLanguage;
+ language((valid(arrival)?arrival:valid(saved)?saved:fallback)==='en');
  function chooseLanguage(next){
   language(next==='en');
   try{
@@ -122,7 +124,7 @@
   button.addEventListener('click',()=>chooseLanguage(button.dataset.language));
   button.autofocus=button.dataset.language===fallback;
  }
- if(!valid(saved)&&typeof picker.showModal==='function')picker.showModal();
+ if(!valid(saved)&&!valid(arrival)&&typeof picker.showModal==='function')picker.showModal();
  // Bookmarks from previous releases should land on the current announcement.
  function reveal(){
   if(/^#(?:history|release-\d+-\d+-\d+)$/.test(location.hash)){

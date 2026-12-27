@@ -1425,5 +1425,9 @@ function recover(error){
 if(query.has('public-copy')&&window.parent!==window){
  C.workshop.stockReady=Promise.all([C.selectPack(C.local.defaultVersion),C.coverFontsReady])
   .then(()=>{C.preparePixelUI?.();return true},()=>false);
-}else C.i18n.ready().then(()=>start()).catch(recover);
+}else C.i18n.ready().then(async()=>{
+ if(!query.has('embedded'))await C.updates?.onLaunch?.();
+ await window.athAccess?.begin();
+ await start();
+}).catch(recover);
 })();

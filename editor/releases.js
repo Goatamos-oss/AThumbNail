@@ -6,6 +6,20 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.21':{
+  date:'2026-12-27',title:['账号与游客模式','Accounts and guest access'],
+  items:[
+   ['桌面版启动时先检查官网版本，发现新版后由你选择立即下载或稍后再说。','At launch, the desktop app checks for a newer version. Download it now or keep working.','sun','新版提醒','Update prompt'],
+   ['下载和打开编辑器时可选「使用游客登录」，直接编辑本机工程、使用官方示例和导出。','Continue as a guest to download the app, edit local projects, use samples and export.','sun','游客创作','Guest editing'],
+   ['用邮箱验证码或 GitHub 登录，打开其他作者的工程、下载素材和套用主题。','Sign in with email or GitHub to open shared projects, download assets and apply themes.','diamond','共享资源','Shared resources'],
+   ['官网和社区右上角的铃铛会提醒你查看评论、点赞、审核结果和精选消息。','The website bell shows new comments, likes, reviews and featured work.','grass','社区通知','Notifications']
+  ],
+  details:[
+   ['桌面版可从官网复制一次性登录码，粘贴回软件即可连接工坊。登录码 5 分钟有效。','Connect your desktop workshop with a one-time code from the website. It expires in 5 minutes.'],
+   ['同一次浏览器会话只需选择一次游客模式。桌面版会记住选择直到退出程序。','Guest access lasts for the browser session or until you quit the desktop app.'],
+   ['社区资源提供公开预览。登录后可打开工程或下载，工坊本机收藏保存作品链接。','Everyone can preview posts. Sign in to use or download them. Local workshop favorites keep a link to the entry.']
+  ]
+ },
  '0.6.20':{
   date:'2026-12-27',title:['三代光照与关节图层','Lighting eras and joint layers'],
   items:[

@@ -42,15 +42,29 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  });
  const rows=issues.map(i=>({id:i.number,state:'published',title:'Entry '+i.number,kind:['pose','template','character','text','text','model'][i.number-1],
   author:{login:i.user.login},likes:i.reactions['+1'],code:i.body.trim()}));
- const calls=[];let offline=false,limited=false;
+ const calls=[],reads=[];let offline=false,limited=false;
+ const headers={'Access-Control-Allow-Origin':'*'};
+ await p.route('https://amosgame.com/athumbnail/api/community/posts/*/image',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
+ await p.route('https://amosgame.com/athumbnail/api/community/desktop/read',r=>{
+  const {action,id,token}=r.request().postDataJSON();
+  if(offline)return r.abort();
+  if(action==='redeem'&&token==='a'.repeat(43))return r.fulfill({headers,json:{name:'Test',token:'b'.repeat(43)}});
+  if(token!=='b'.repeat(43))return r.fulfill({headers,status:401});
+  if(action==='post'){reads.push(id);return r.fulfill({headers,json:rows[id-1]})}
+  return r.fulfill({headers,json:{name:'Test'}});
+ });
  await p.route('https://amosgame.com/athumbnail/api/community/feed?**',route=>{
   const r=route.request();calls.push([r.method(),r.url(),r.headers().authorization,r.headers().cookie]);
   if(offline)return route.abort();
   if(limited)return route.fulfill({status:429,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'retry-after','retry-after':'200'}});
-  return route.fulfill({json:{items:rows,page:1,next:false},headers:{'Access-Control-Allow-Origin':'*'}});
+  const items=rows.map(({code,...row})=>row.id<=4?{...row,locked:true}:{...row,code});
+  return route.fulfill({json:{items,page:1,next:false},headers});
  });
  const online=async()=>{await click('workshop');await p.waitForSelector('[data-entry="post-1"]');await p.waitForSelector('#work-apply:enabled')};
- const choose=async n=>{await p.click('[data-entry="post-'+n+'"]');await p.waitForSelector('#work-apply:enabled')};
+ const choose=async n=>{
+  await p.click('[data-entry="post-'+n+'"]');await p.click('#work-apply');
+  await p.waitForSelector('#work-save');await p.waitForSelector('#work-apply:enabled');
+ };
  const applied=async()=>{await p.locator('#modal').waitFor({state:'hidden'});await p.locator('#busy').waitFor({state:'hidden'})};
  const cancel=async()=>{await p.keyboard.press('Escape');await p.locator('#modal').waitFor({state:'hidden'})};
  const privacy=async()=>{
@@ -63,7 +77,15 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await click('workshop');await p.waitForFunction(()=>document.querySelector('#work-status')?.textContent.includes('节省流量'));
  assert.equal(calls.length,0);
  await p.click('#work-refresh');await p.waitForSelector('[data-entry="post-1"]');
- assert.equal(calls.length,1);await cancel();
+ assert.equal(calls.length,1);
+ await p.click('[data-entry="post-1"]');await p.click('#work-apply');
+ await p.waitForSelector('#access-choice');assert.equal(await p.locator('#work-save').count(),0);
+ assert.deepEqual(reads,[]);await p.click('#access-choice .access-guest');
+ await p.click('#work-account');
+ await p.locator('#access-choice a').evaluate(a=>a.addEventListener('click',e=>e.preventDefault()));
+ await p.click('#access-choice a');await p.fill('#desktop-pass','ATH-'+'a'.repeat(43));
+ await p.click('#access-choice form button');await p.waitForSelector('#work-account:has-text("退出桌面登录")');
+ await cancel();
  await privacy();assert.ok(await p.isChecked('#usage-saver'));await p.uncheck('#usage-saver');await p.click('#skin-apply');await applied();
  await online();assert.equal(await p.locator('#work-cards [data-entry^=post-]').count(),4);
  await p.selectOption('#work-sort','likes');assert.equal(await p.locator('#work-cards button').first().getAttribute('data-entry'),'post-4');
@@ -102,6 +124,8 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
  offline=true;await open('F001');await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');await p.selectOption('#work-source','saved');
  assert.equal(await p.locator('#work-cards [data-entry]').count(),1);
+ assert.equal(await p.evaluate(async()=>JSON.stringify([await C.workshopFeed(),await C.personalCatalog('workshop').list()]).includes('ATW1:')),false);
+ assert.equal(await p.locator('#work-save').count(),0);offline=false;
  await p.click('#work-paste-open');await p.fill('#work-raw',issues[3].body);await p.click('#work-read');await p.waitForSelector('#paste-use:enabled');
  await p.click('#paste-use');await applied();assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
  offline=false;limited=true;await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');
