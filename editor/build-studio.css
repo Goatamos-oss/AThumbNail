@@ -13,7 +13,7 @@
 #build-inspector{margin:7px 0 10px;gap:12px}
 .build-group{padding-top:10px;border-top:1px solid var(--line)}
 .build-group b{font-size:13px}
-#build-inspector .build-options:has([data-brush=action]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#build-inspector .build-options:has([data-brush=action]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 #build-inspector [data-brush=action]{width:100%;padding-inline:1px;min-height:32px;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 #build-damage .build-range{grid-template-columns:auto minmax(32px,1fr) 46px}
 #build-damage .build-attribute{cursor:pointer}
@@ -28,6 +28,23 @@
 #build-inspector .build-state details{border:0;padding:0;background:transparent;box-shadow:none}
 #build-inspector .build-state summary{font-size:12px;color:var(--muted);cursor:pointer;padding:5px 0}
 .build-state details .build-attribute{margin-top:5px}
+
+#build-inspector .build-attribute:has([data-state-scale]){display:grid;grid-template-columns:auto minmax(32px,1fr) minmax(52px,30%);gap:7px}
+#build-inspector .build-attribute:has([data-state-scale]) select{width:100%;padding-inline:5px}
+#build-inspector [data-state-scale]{width:100%;min-width:0}
+#build-inspector .block-travel{display:grid;gap:5px;min-width:0;background:var(--field);padding:8px;border-radius:6px}
+#build-inspector .block-travel label{gap:6px;font-size:12px}
+#build-inspector .travel-number{display:flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+#build-inspector .travel-number span{min-width:0}
+#build-inspector [data-travel-number]{width:51px;min-height:28px}
+.travel-ruler{position:relative;height:11px;overflow:hidden;margin:0 6px 0 0;background:linear-gradient(90deg,#92a0a5 0 19%,transparent 19% 100%)}
+.travel-ruler i{display:block;position:absolute;left:19%;top:4px;width:calc(var(--travel) * .78);height:3px;background:#d6a25d}
+.travel-ruler i:after{content:'';position:absolute;right:-6px;top:-4px;width:6px;height:11px;background:#6ddaad;box-shadow:inset 2px 0 #d2b282}
+#build-inspector .wire-shapes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#build-inspector .wire-shapes button{display:grid;align-items:center;justify-items:center;width:100%;padding:3px 0;min-height:33px;min-width:0}
+#build-inspector .wire-shapes svg{max-width:90%;pointer-events:none}
+#wire-evaluate{min-width:0;min-height:32px;width:100%;white-space:normal}
+#build-inspector .inspect-empty{line-height:1.6;color:var(--muted)}
 #build-revise{width:100%;min-width:0;padding:6px;white-space:normal}
 #build-inspector .build-state input[type=checkbox]{flex-shrink:0}
 #build-inspector .build-state small{line-height:1.5}

@@ -51,6 +51,14 @@ async function blockIcon(value){
  if(!rules||pack!==C.pack)return null;
  const parts=C.compileBlock(rules,C.blockStates.descriptor(name,props));
  if(parts){
+  // Build the two parts in one local frame for the inspector miniature.
+  const mate=C.blockStates.carrier(name)&&C.blockStates.mate(row);
+  if(mate){
+   const tip=C.compileBlock(rules,C.blockStates.descriptor(mate.name,mate.props));
+   if(tip)for(const part of tip)parts.push({...part,offset:mate.offset});
+   const amount=C.blockStates.travel(row)/100;
+   for(const part of parts)part.offset=mate.offset.map((v,k)=>(part.offset?.[k]||0)-v*amount*.5);
+  }
   const tiles=new Set();
   for(const part of parts){
    if(part.matrix)part.turn=inverse(part.matrix);
@@ -61,7 +69,8 @@ async function blockIcon(value){
   }
   await Promise.all([...tiles].map(C.loadTexture));
   if(pack!==C.pack)return null;
-  const style={rotation:[31,211,0],scale:[.67,.67,.67]};
+  const scale=.67/(1+(mate?C.blockStates.travel(row)*.007:0));
+  const style={rotation:[31,211,0],scale:[scale,scale,scale]};
   const hand=C.handBlock(key);
   const shown=C.inventoryIcons.modelIcon(key,{parts,gui:style},hand);
   if(shown)return shown;

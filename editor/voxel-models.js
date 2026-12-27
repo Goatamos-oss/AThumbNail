@@ -212,12 +212,47 @@ C.modelMaterial=(src,base)=>{
  }
  return base+(base.includes('@')?'@':'@@')+[name,...list].join(',');
 };
+// The shaft and front plate translate together. The tracer tests one
+// voxel at a time, so partition the translated *raw* cuboids at the cell
+// boundary, then clip the shaft against the back housing. At travel < 1/4
+// even the plate straddles two cells. Keep continuous UVs in all six axes.
+function slidingHead(rules,props,inFront){
+ const offset=C.blockStates.directions[props.facing],cap=rule(rules.states,'piston_head');
+ if(!offset||!cap)return null;
+ const axis=offset.findIndex(Boolean),forward=offset[axis]>0;
+ const travel=Number(props.extension||100)/100,parts=[];
+ const displacement=offset.map(x=>x*(travel-Number(inFront)));
+ for(const choice of variants(cap,{facing:props.facing,short:inFront&&!props.extension?props.short||'false':'false',type:props.type})){
+  const v=Array.isArray(choice)?choice[0]:choice,body=definition(rules.models,v.model);
+  if(!body)return null;
+  for(const el of body.items){
+   const p=compile(el,{...v,item:true},body.texture);
+   if(!p)return null;
+   const box=p.box;
+   for(let i=0;i<3;i++){
+    const a=box[i]+displacement[i],b=box[i+3]+displacement[i];
+    const low=!inFront&&i===axis&&forward?.75:0,high=!inFront&&i===axis&&!forward?.25:1;
+    box[i]=Math.max(low,a);box[i+3]=Math.min(high,b);
+    // A slice is not a new textured face.
+    if(a<low-1e-8)p.sides[2*i]=null;
+    if(b>high+1e-8)p.sides[2*i+1]=null;
+   }
+   if(!(box[3]-box[0]>1e-8&&box[4]-box[1]>1e-8&&box[5]-box[2]>1e-8))continue;
+   for(const f of p.sides)if(f){
+    f.uo-=f.us*displacement[f.ui];f.vo-=f.vs*displacement[f.vi];
+   }
+   parts.push(p);
+  }
+ }
+ return parts.length?parts:null;
+}
 C.compileBlock=(rules,key)=>{
  if(!rules||!key)return null;
  const [name,...pairs]=key.split('~')[0].split(','),state=rule(rules.states,name);
  if(!state)return null;
  const props=Object.fromEntries(pairs.map(pair=>pair.split('=')));
  if(name==='moving_piston')return C.compileBlock(rules,key.replace(/^moving_piston/,'piston_head')+',short=false');
+ if(name==='piston_head'&&props.extension)return slidingHead(rules,props,true);
  const entity=C.entityPieces(rules,name,props,compile);if(entity)return entity;
  const parts=variants(state,props),pieces=[];
  for(const v of parts){
@@ -229,24 +264,9 @@ C.compileBlock=(rules,key)=>{
    pieces.push(piece);
   }
  }
- // The long piston shaft extends 4 texels into the neighbouring base.
- // DDA clips each primitive to one cell. Copy that exact interval into the
- // base's coordinate frame, including its texture coordinates, in all axes.
- if(props.extended==='true'&&(name==='piston'||name==='sticky_piston')){
-  const offset=C.blockStates.directions[props.facing];
-  const cap=rule(rules.states,'piston_head');
-  if(offset&&cap)for(const choice of variants(cap,{facing:props.facing,short:'false',type:name==='piston'?'normal':'sticky'})){
-   const v=Array.isArray(choice)?choice[0]:choice,body=definition(rules.models,v.model);
-   if(!body)continue;
-   for(const el of body.items){
-    const p=compile(el,{...v,item:true},body.texture);
-    if(!p)continue;
-    p.box=p.box.map((n,i)=>C.clamp(n+offset[i%3],0,1));
-    if(!p.box.slice(0,3).every((n,i)=>p.box[i+3]>n))continue;
-    for(const f of p.sides)if(f){f.uo-=f.us*offset[f.ui];f.vo-=f.vs*offset[f.vi]}
-    pieces.push(p);
-   }
-  }
+ if(props.extended==='true'&&C.blockStates.carrier(name)){
+  const cap=slidingHead(rules,{...props,type:name==='piston'?'normal':'sticky'},false);
+  if(cap)pieces.push(...cap);
  }
  return pieces.length?pieces:null;
 };

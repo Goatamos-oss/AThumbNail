@@ -138,6 +138,19 @@ function line(a,b,visit){
  if(!dist){visit(a);return}
  for(let i=0;i<=dist;i++)visit(a.map((n,k)=>n+Math.round((b[k]-n)*i/dist)));
 }
+// A diagonal corner isn't a connection. Rasterise a dust stroke by the
+// grid faces crossed, resolving ties identically in either drag direction.
+function dustLine(a,b,visit){
+ if(a[1]!==b[1])return line(a,b,visit);
+ const dx=b[0]-a[0],dz=b[2]-a[2],x=Math.abs(dx),z=Math.abs(dz);
+ let i=0,j=0;visit(a);
+ while(i<x||j<z){
+  const next=(2*i+1)*z-(2*j+1)*x;
+  if(next<0||next===0&&dx>0)i++;
+  else j++;
+  visit([a[0]+i*Math.sign(dx),a[1],a[2]+j*Math.sign(dz)]);
+ }
+}
 function gesture(start,settings){
  const {axis,sign,at}=start,[a,b]=planeAxes(axis),{shape,action,thickness}=settings;
  let last=at,overflow=false;
@@ -155,7 +168,10 @@ function gesture(start,settings){
     if(shape==='frame'&&x!==l&&x!==r&&y!==t&&y!==u)continue;
     const p=at.slice();p[a]=x;p[b]=y;add(p);
    }
-  }else line(shape==='brush'?last:at,end,add);
+  }else{
+   const path=settings.block==='redstone_wire'&&(action==='add'||action==='replace')?dustLine:line;
+   path(shape==='brush'?last:at,end,add);
+  }
   last=end;
  }
  extend(at);

@@ -649,6 +649,28 @@ function terrainCache(limit){
   }
  };
 }
+// Plain data shared by the software renderer and the WebGL worker. A
+// live edit only appends to the palette. Never post the old atlas, all
+// of its models and the sky textures for a newly seen orientation.
+function appendTiles(v,part){
+ if(v.palette.length!==part.from)throw Error('Out-of-order block material update');
+ const end=part.from+part.palette.length;
+ Object.assign(v.ids,part.ids);
+ for(const k of ['palette','tex','geometry','regions','transforms']){
+  const dst=v[k]||(v[k]=[]);
+  for(let i=0;i<part[k].length;i++)if(part[k][i]!=null)dst[part.from+i]=part[k][i];
+ }
+ function extend(current,next){
+  const a=new Uint8Array(end);
+  if(current)a.set(current);
+  if(next)a.set(next,part.from);
+  return a;
+ }
+ for(const k of ['models','decals','transparent'])v[k]=extend(v[k],part[k]);
+ if(part.water)v.water={tile:v.water?.tile||part.water.tile,flow:part.water.flow,
+  levels:extend(v.water?.levels,part.water.levels)};
+}
+C.appendTiles=appendTiles;
 // Serialized workers have no imports, network or filesystem access, including under file://.
 function rayThread(ray){
  let world;
@@ -657,7 +679,7 @@ function rayThread(ray){
    if(m.world)world=m.world;
    if(m.edits){
     const {samples,tiles,columns}=m.edits;
-    if(tiles)Object.assign(world,tiles);
+    if(tiles)appendTiles(world,tiles);
     if(!world.skyLight){
      const sky=new Uint8Array(Math.ceil(world.cells.length/2)).fill(255);
      if(world.estimatedSky)sky.set(world.estimatedSky);
@@ -729,7 +751,7 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
   }catch(e){discard();complete(r,null,e)}
  }
  function spawn(count){
-  const source=String(voxelRamp)+';'+String(voxelSample)+';const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
+  const source=String(voxelRamp)+';'+String(voxelSample)+';const appendTiles='+String(appendTiles)+';const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{
    while(pool.length<count){

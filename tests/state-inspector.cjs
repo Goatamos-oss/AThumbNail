@@ -1,0 +1,96 @@
+'use strict';
+const ui=require('./workspace-controls.cjs');
+require('./editor-page.cjs')(async({p,open,assert,shot})=>{
+ p.setDefaultTimeout(60000);await open('');
+ await p.click('[data-action=begin-3d]');await p.click('[data-action=choose-world][data-val=orchard]');
+ const ready=()=>p.waitForFunction(()=>{window.d=A.space;return d?.frame&&!d.frame.live&&!d.loading&&!d.inFlight&&d.seq===d.presented&&d.frame.buildRevision===d.blocks.version});
+ await p.waitForFunction(()=>A.space?.stands.length&&A.space.frame?.cam.distance<10);await ready();
+ await p.keyboard.press('Control+k');await p.fill('#tool-query','粘性活塞');await p.click('[data-kind-filter=block]');
+ await p.keyboard.press('Enter');await p.waitForSelector('#build-inspector .build-title b');
+ const action=v=>p.click('[data-brush=action][data-value='+v+']');
+ const rows=()=>p.evaluate(()=>d.buildPlan);
+ const centre=async(x,y)=>{
+  const box=await p.locator('#worldview').boundingBox();
+  return [box.x+x*box.width,box.y+y*box.height];
+ };
+ const choose=(k,v)=>p.selectOption('[data-state="'+k+'"]',v);
+ const travel=p.locator('[data-state=extension]'),number=p.locator('[data-travel-number]');
+ const set=async n=>{await number.fill(String(n));await number.press('Enter');await ready()};
+ const click=async(at,q=[.5,.51,.5])=>{
+  const pt=await p.evaluate(({at,q})=>{
+   const f=d.blocks.field,cam=d.frame.cam;
+   const {x,y}=C.projectPoint(cam,at.map((v,k)=>v-f.lo[k]+q[k]));
+   const strike=C.buildBrush.target(f,cam,x,y,{action:'pick',anchor:'surface'},[]);
+   if(!strike||String(strike.at)!==String(at))throw Error('Cannot project '+at+' at '+x+','+y+', got '+JSON.stringify(strike?.at));
+   return [x/1280,y/720];
+  },{at,q});
+  await p.mouse.click(...await centre(...pt));
+ };
+ await choose('facing','east');await set(37);
+ assert.equal(await travel.inputValue(),'37');
+ await p.click('[data-brush=anchor][data-value=air]');
+ await p.mouse.click(...await centre(.21,.275));await ready();
+ const initial=await rows();console.log('Initial placement',initial);
+ assert.equal(initial.length,2);
+ assert(initial.every(r=>r[5].includes('extension=37')));
+ const a=initial[0].slice(1,4),b=initial[1].slice(1,4);
+ await p.mouse.move(30,312);await shot(p,'piston-placed');
+ await action('inspect');await click(b,[.3,.5,.5]);assert.equal(await number.inputValue(),'37');
+ await p.mouse.move(110,42);await shot(p,'piston-inspector');
+ await set(2);
+ assert((await rows()).every(r=>r[5].includes('extension=2')));
+ await set(0);assert.equal((await rows()).length,1);
+ assert.deepEqual((await rows()).map(r=>r[5]),['sticky_piston[facing=east]']);
+ await set(100);
+ const full=await rows();
+ assert(full[0][5].includes('extended=true'));assert(full[1][5].includes('piston_head'));assert(full.every(r=>!r[5].includes('extension=')));
+ await travel.scrollIntoViewIfNeeded();
+ const box=await travel.boundingBox();const y=box.y+box.height*.5;
+ const rev=()=>p.evaluate(()=>d.blocks.version);
+ const v=await rev();await p.mouse.move(box.x+box.width-8,y);await p.mouse.down();
+ await p.mouse.move(box.x+box.width*.5,y,{steps:32});assert.equal(await rev(),v);
+ await p.mouse.up();await ready();
+ assert.equal(await rev(),v+1);assert(Math.abs(+await number.inputValue()-50)<=2);
+ const half=await rows();
+ await p.locator('#worldview').focus();await p.keyboard.press('Control+z');await ready();
+ assert.deepEqual(await rows(),full);assert.equal(await number.inputValue(),'100');
+ await p.keyboard.press('Control+Shift+z');await ready();
+ assert.deepEqual(await rows(),half);
+ await choose('facing','north');await ready();const turned=await rows();
+ assert.equal(await p.evaluate(at=>d.blocks.field.lookup(at),b),'air');
+ assert.equal(turned.filter(r=>r[5].includes('extension=')).length,2);
+ // Reuse the point in front of the camera to test several block families.
+ const pick=async(value,q)=>{
+  await p.evaluate(async({at,value})=>{
+   const cfg={action:'replace',shape:'brush',state:value,block:C.blockStates.base(value),cut:'full',thickness:1};
+   const B=C.buildBrush,{batch,reason}=B.candidates(d.blocks.field,B.gesture({at,axis:1,sign:1},cfg),cfg);
+   if(!batch.length)throw Error(reason);
+   d.history.flush();d.blocks.warm();d.blocks.commit(batch);await d.blocks.settle();d.history.flush();
+  },{at:a,value});await ready();await click(a,q);
+ };
+ const get=()=>p.evaluate(at=>C.blockStates.parse(d.blocks.field.lookup(at)),a);
+ await pick('redstone_wire[power=15]',[.5,.015,.5]);
+ await p.click('[data-wire-shape=elbow]');await ready();
+ assert.equal((await get()).manual,true);assert.equal((await get()).props.north,'side');
+ await p.click('[data-wire-shape=rotate]');await ready();
+ assert.equal((await get()).props.south,'side');assert.equal((await get()).props.north,'none');
+ await shot(p,'wire-inspector');await p.click('[data-auto-link]');await ready();
+ assert.equal((await get()).manual,false);
+ await choose('power','8');await ready();assert.equal((await get()).props.power,'8');
+ await pick('oak_stairs',[.5,.25,.5]);await choose('half','top');await ready();
+ assert.equal((await get()).props.half,'top');
+ await pick('redstone_lamp');await p.click('[data-state=lit]');await ready();assert.equal((await get()).props.lit,'true');
+ await pick('snow[layers=4]',[.5,.28,.5]);await choose('layers','7');await ready();assert.equal((await get()).props.layers,'7');
+ await pick('piston[facing=east]');await set(63);
+ const saved=await rows();assert.equal(saved.filter(r=>r[5].includes('extension=63')).length,2);
+ assert(await p.evaluate(()=>A.$('lens').scrollWidth<=A.$('lens').clientWidth+1));
+ await ui.choose(p,'#world-output','1280');await p.evaluate(()=>A.run('use-view'));
+ await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&A.$('busy').hidden);
+ assert.deepEqual(await p.evaluate(async()=>{
+  C.validateScene(A.s);const copy=await C.restore(C.serialise(A.s,true)),build=copy.background.view.build;
+  C.releaseDetached(copy);return build;
+ }),saved);
+ await p.locator('[data-action=space]:visible').first().click();await ready();
+ assert.deepEqual(await rows(),saved);
+ console.log('PASS linked selection, travel entry, drag coalescing, history, rotate, routing, stair, lamp, snow, 2D and reopen');
+});

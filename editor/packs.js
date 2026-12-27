@@ -742,10 +742,16 @@ function blockBoxes(code){
  return a;
 }
 C.blockBoxes=blockBoxes;
-C.prepareVolume=async (V,parent=null,paletteOnly=false)=>{
+// Keep decoded tiles and texture pyramids with the corresponding
+// prepared atlas. Rotating a door or changing travel reuses its pixels.
+const preparedTiles=new WeakMap();
+C.prepareVolume=async (V,parent=null,paletteOnly=false,added=null)=>{
  const selected=active.key,version=active.version;
  if(V.packKey===selected&&(!V.missingRules||!C.vanilla.models(version)))return V;
- const hasDetails=Object.keys(V.ids).some(k=>k.indexOf('@')!==k.lastIndexOf('@'));
+ const reuse=parent&&parent.packKey===selected&&!parent.missingRules&&parent.models&&parent.tex;
+ const append=!!(paletteOnly&&reuse&&added);
+ const entries=Object.entries(append?added:V.ids);
+ const hasDetails=entries.some(([k])=>k.indexOf('@')!==k.lastIndexOf('@'));
  const rules=hasDetails?await C.vanilla.readyModels(version):null;
  V.missingRules=hasDetails&&!rules;
  if(!V.canopy){
@@ -753,7 +759,8 @@ C.prepareVolume=async (V,parent=null,paletteOnly=false)=>{
   for(let i=0;i<stride;i++)for(let j=V.height-1;j>=0;j--)if(V.cells[i+j*stride]){heights[i]=j+1;break}
   V.canopy=heights;
  }
- const models=new Uint8Array(V.palette.length),decals=new Uint8Array(V.palette.length),geometry=[],regions=[],transforms=[];
+ const models=new Uint8Array(V.palette.length),decals=new Uint8Array(V.palette.length);
+ const geometry=append?parent.geometry.slice():[],regions=append?parent.regions.slice():[],transforms=append?parent.transforms.slice():[];
  let details=0;
  // Mip levels only live in the local render cache. Average in premultiplied
  // alpha to keep distant leaves and grass from turning into black speckles.
@@ -775,17 +782,26 @@ C.prepareVolume=async (V,parent=null,paletteOnly=false)=>{
   }
   return {...t,levels};
  };
- const tiles=new Map(),lookup=(name,power=null,tint)=>{
+ const tiles=append&&preparedTiles.get(parent.tex)||new Map();
+ const lookup=(name,power=null,tint)=>{
   const key=tint?name+tint:power===null?name:name+'#'+power;
-  if(!tiles.has(key))tiles.set(key,tile(name,true,power,tint).then(mipmaps));
+  if(!tiles.has(key))tiles.set(key,tile(name,true,power,tint).then(image=>{
+   if(!image){tiles.delete(key);return null}
+   const pyramid=mipmaps(image);
+   pyramid.tileKey=key;
+   return pyramid;
+  }));
   return tiles.get(key);
  };
  const get=(name,tint)=>lookup(name,null,tint);
- const tex=[],transparent=new Uint8Array(V.palette.length),fluids=new Uint8Array(V.palette.length);
+ const tex=append?parent.tex.slice():[],transparent=new Uint8Array(V.palette.length),fluids=new Uint8Array(V.palette.length);
+ if(append){
+  models.set(parent.models);decals.set(parent.decals);transparent.set(parent.transparent);
+  if(parent.water)fluids.set(parent.water.levels);
+ }
  // Construction keeps the original palette indices. Reuse its immutable
  // models and texture pyramids, even on a save with thousands of entries.
- const reuse=parent&&parent.packKey===selected&&!parent.missingRules&&parent.models&&parent.tex;
- await Promise.all(Object.entries(V.ids).map(async([key,i])=>{
+ await Promise.all(entries.map(async([key,i])=>{
   if(reuse&&parent.ids[key]===i){
    tex[i]=parent.tex[i];geometry[i]=parent.geometry[i];regions[i]=parent.regions[i];transforms[i]=parent.transforms[i];
    models[i]=parent.models[i];decals[i]=parent.decals[i];transparent[i]=parent.transparent[i];
@@ -818,7 +834,9 @@ C.prepareVolume=async (V,parent=null,paletteOnly=false)=>{
   if(shape){models[i]=3;geometry[i]=blockBoxes(shape)}else if(three[0])models[i]=C.plantModel(base);
  }));
  if(active.key!==selected)return C.prepareVolume(V);
- const environment=await C.environmentTiles(),liquid=fluids.some(Boolean)?await get('water_still'):null;
+ const environment=append?parent.environment:await C.environmentTiles();
+ const liquid=append&&parent.water?parent.water.tile:fluids.some(Boolean)?await get('water_still'):null;
+ preparedTiles.set(tex,tiles);
  if(active.key!==selected)return C.prepareVolume(V);
  V.tex=tex;V.models=models;V.decals=decals;V.geometry=geometry;V.regions=regions;V.transforms=transforms;
  V.transparent=transparent;V.sunKey='';

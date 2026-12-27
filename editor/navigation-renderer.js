@@ -63,13 +63,15 @@ function gpuWorker(buildTile,makePass){
  }
  const set=(name,...vals)=>gl['uniform'+vals.length+'f'](location(name),...vals);
  const flag=(k,x)=>gl.uniform1i(location(k),+x);
+ let appendMaterials;
  function materials(V){
   // Table rows store three records per material, followed by indexed
   // cuboids, face UV transforms and the mip offsets for each distinct tile.
   const refs=new Map(),layers=[];
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const limit=Math.min(16777216,max*2048);
-  let size=0,length=V.palette.length*3;
+  const slotsReserved=Math.min(65535,V.palette.length+256);
+  let size=0,length=slotsReserved*3;
   let rows=new Float32Array(Math.max(16384,length*4));
   function reserve(n){
    const at=length;length+=n;
@@ -82,7 +84,10 @@ function gpuWorker(buildTile,makePass){
   }
   function ref(img){
    if(!img)return -1;
-   if(refs.has(img))return refs.get(img);
+   // The worker receives a structured clone per delta. Use the scoped
+   // pack key for texture data already resident on the GPU.
+   const token=img.tileKey??img;
+   if(refs.has(token))return refs.get(token);
    const list=[img,...(img.levels||[])],start=reserve(list.length);
    for(const [i,entry] of list.entries()){
     const {w,h,p}=entry;
@@ -90,36 +95,79 @@ function gpuWorker(buildTile,makePass){
     rows.set([size,w,h,list.length-i-1],(start+i)*4);
     layers.push(p);size+=w*h;
    }
-   refs.set(img,start);return start;
+   refs.set(token,start);return start;
   }
-  for(let id=0;id<V.palette.length;id++){
-   const shape=V.models?.[id]||0,transparency=V.transparent?.[id]||0;
-   const boxes=shape>=3?V.geometry[id]:[],stride=shape===3?2:17;
-   const offset=reserve(boxes.length*stride);
-   const images=(V.tex?.[id]||[]).map(ref);
-   rows.set([shape,transparency,offset,boxes.length],id*12);
-   rows.set([images[0]??-1,images[1]??-1,images[2]??-1,V.water?.levels[id]||0],id*12+4);
-   rows.set(V.palette[id],id*12+8);
-   for(let j=0;j<boxes.length;j++){
-    const box=boxes[j],m=V.transforms?.[id]?.[j],pos=(offset+j*stride)*4;
-    rows.set([box[0],box[1],box[2],+!!m,box[3],box[4],box[5],0],pos);
-    if(shape===3)continue;
-    if(m)rows.set(m,pos+8);
-    for(let k=0;k<6;k++){
-     const face=V.regions[id][j][k],index=ref(face?.image);
-     rows.set(face?[face.ui,face.us,face.uo,index,face.vi,face.vs,face.vo,0]:[0,0,0,-1],pos+20+k*8);
+  function addRows(first){
+   for(let id=first;id<V.palette.length;id++){
+    const shape=V.models?.[id]||0,transparency=V.transparent?.[id]||0;
+    const boxes=shape>=3?V.geometry[id]:[],stride=shape===3?2:17;
+    const offset=reserve(boxes.length*stride);
+    const images=(V.tex?.[id]||[]).map(ref);
+    rows.set([shape,transparency,offset,boxes.length],id*12);
+    rows.set([images[0]??-1,images[1]??-1,images[2]??-1,V.water?.levels[id]||0],id*12+4);
+    rows.set(V.palette[id],id*12+8);
+    for(let j=0;j<boxes.length;j++){
+     const box=boxes[j],m=V.transforms?.[id]?.[j],pos=(offset+j*stride)*4;
+     rows.set([box[0],box[1],box[2],+!!m,box[3],box[4],box[5],0],pos);
+     if(shape===3)continue;
+     if(m)rows.set(m,pos+8);
+     for(let k=0;k<6;k++){
+      const face=V.regions[id][j][k],index=ref(face?.image);
+      rows.set(face?[face.ui,face.us,face.uo,index,face.vi,face.vs,face.vo,0]:[0,0,0,-1],pos+20+k*8);
+     }
     }
    }
   }
+  addRows(0);
   const env={};
   for(const [key,t] of Object.entries(V.environment||{}))if(t.p)env[key]=ref(t);
   const water=ref(V.water?.tile);
-  const atlasH=Math.max(1,Math.ceil(size/2048)),tableH=Math.max(1,Math.ceil(length/1024));
-  const pixels=new Uint8Array(atlasH*8192);
-  let start=0;for(const layer of layers){pixels.set(layer,start);start+=layer.length}
-  const data=new Float32Array(tableH*4096);data.set(rows.subarray(0,length*4));
-  tex('tableData',gl.RGBA32F,gl.RGBA,gl.FLOAT,1024,tableH,data);
-  tex('atlas',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,2048,atlasH,pixels);
+  // Keep an append-only table and a little spare room for new states.
+  // Upload only rows whose header, geometry or texture texels changed.
+  // Growing past the reserved header rebuilds just the material book.
+  function span(name,from,to,width,type,array){
+   if(to<=from)return;
+   const y=Math.floor(from/width),h=Math.ceil(to/width)-y;
+   gl.activeTexture(gl.TEXTURE0+slots.get(name));
+   gl.bindTexture(gl.TEXTURE_2D,resources[name]);
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,width,h,gl.RGBA,type,array,y*width*4);
+  }
+  let atlasH=0,tableH=0,pixels;
+  function uploadRows(id,tail,prior){
+   const atlas=Math.ceil(size/2048),table=Math.ceil(length/1024);
+   const larger=atlas>atlasH||!pixels;
+   if(larger){
+    atlasH=Math.min(limit/2048,atlas+Math.max(8,Math.min(64,atlas>>3)));
+    const next=new Uint8Array(atlasH*8192);
+    if(pixels)next.set(pixels.subarray(0,prior*4));
+    pixels=next;
+   }
+   let pos=prior*4;
+   for(const layer of layers){pixels.set(layer,pos);pos+=layer.length}
+   layers.length=0;
+   if(table>tableH){
+    tableH=Math.min(max,2048,table+Math.max(8,Math.min(64,table>>3)));
+    if(rows.length<4096*tableH){
+     const next=new Float32Array(4096*tableH);next.set(rows);rows=next;
+    }
+    tex('tableData',gl.RGBA32F,gl.RGBA,gl.FLOAT,1024,tableH,rows);
+   }else{
+    span('tableData',id*3,V.palette.length*3,1024,gl.FLOAT,rows);
+    span('tableData',tail,length,1024,gl.FLOAT,rows);
+   }
+   if(larger)tex('atlas',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,2048,atlasH,pixels);
+   else span('atlas',prior,size,2048,gl.UNSIGNED_BYTE,pixels);
+  }
+  uploadRows(0,0,0);
+  appendMaterials=from=>{
+   if(V.palette.length>slotsReserved)return false;
+   const prior=size,tail=length;
+   addRows(from);
+   const water=ref(V.water?.tile);
+   uploadRows(from,tail,prior);
+   flag('waterTile',water);flag('flow',!!V.water?.flow);
+   return true;
+  };
   const clouds=V.environment?.clouds;
   tex('clouds',gl.R8,gl.RED,gl.UNSIGNED_BYTE,clouds?.w||1,clouds?.h||1,clouds?.alpha||null);
   tex('vapour',gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,1,1,null);
@@ -131,7 +179,8 @@ function gpuWorker(buildTile,makePass){
   if(Math.max(w,h,d)>gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)||cells.length>30000000)throw Error('World exceeds GPU limits');
   if(resources)for(const t of Object.values(resources))gl.deleteTexture(t);
   resources=Object.create(null);
-  const env=materials(V);
+  const book=Object.fromEntries(['ids','palette','models','tex','geometry','regions','transforms','transparent','environment','water'].map(k=>[k,V[k]]));
+  const env=materials(book);
   const cols=new Uint16Array(w*d*4),wide=Math.ceil(w/8),cap=new Uint16Array(wide*Math.ceil(d/8));
   let ceiling=0;
   if(canopy)for(let z=0;z<d;z++)for(let x=0;x<w;x++){
@@ -167,7 +216,7 @@ function gpuWorker(buildTile,makePass){
   gl.uniform3i(location('special'),ids.water||-1,ids.ice||-1,ids.glass||-1);
   gl.uniform3i(location('bounds'),w,h,d);flag('ceiling',ceiling);
   set('fadeWidth',V.edge?V.fadeWidth:0);
-  world={w,h,d,ceiling,env,opaque,cells,cols,packed,plane:V.plane};
+  world={w,h,d,ceiling,env,opaque,cells,cols,packed,book,plane:V.plane};
   check();
  }
  // Keep voxel textures resident. Refresh just the edited cells and the
@@ -177,12 +226,14 @@ function gpuWorker(buildTile,makePass){
   const {w,d,h,cells,cols,packed}=world,stride=w*d;
   clearTimeout(shadeTimer);
   if(tiles){
-   world.env=materials(tiles);
-   world.cloudTile=false;
-   const ids=tiles.ids;
-   gl.uniform3i(location('special'),ids.water||-1,ids.ice||-1,ids.glass||-1);
-   const opaque=new Uint8Array(tiles.palette.length);
-   for(let id=1;id<opaque.length;id++)opaque[id]=+((!tiles.models[id]||tiles.models[id]===5)&&!tiles.transparent[id]);
+   const book=world.book;
+   appendTiles(book,tiles);
+   if(!appendMaterials(tiles.from)){
+    world.env=materials(book);world.cloudTile=false;
+   }
+   // Air, water, glass and ice are reserved when a volume is created.
+   const opaque=new Uint8Array(book.palette.length);opaque.set(world.opaque);
+   for(let id=tiles.from;id<opaque.length;id++)opaque[id]=+((!book.models[id]||book.models[id]===5)&&!book.transparent[id]);
    world.opaque=opaque;
   }
   let x0=w,z0=d,y0=h,x1=-1,y1=-1,z1=-1,count=0;
@@ -470,7 +521,7 @@ C.navigationGPU=()=>{
   init={promise,resolve,cam,lighting};guard(30000);
   try{
    if(!worker){
-    const script=String(C.voxelRamp)+';'+String(C.voxelAxes)+';('+gpuWorker.toString()+')('+String(C.cloudTile)+','+String(C.navigationPass)+')';
+    const script=String(C.voxelRamp)+';'+String(C.voxelAxes)+';const appendTiles='+String(C.appendTiles)+';('+gpuWorker.toString()+')('+String(C.cloudTile)+','+String(C.navigationPass)+')';
     const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     worker.onmessage=receive;

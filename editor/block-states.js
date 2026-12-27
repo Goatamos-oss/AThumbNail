@@ -9,6 +9,19 @@ const directions={north:[0,0,-1],east:[1,0,0],south:[0,0,1],west:[-1,0,0],up:[0,
 const empty=n=>n==='air'||n==='cave_air'||n==='void_air';
 const invisible=n=>n==='barrier'||n==='structure_void'||n==='light';
 const carrier=n=>/^(?:sticky_)?piston$/.test(n);
+// Intermediate travel is editor metadata. The endpoints retain exact
+// vanilla state strings so old 0% / 100% projects round-trip unchanged.
+const piston=n=>carrier(n)||n==='piston_head';
+const partial=v=>/^[1-9][0-9]?$/.test(v);
+function travel(row){
+ if(!row||!piston(row.name))return 0;
+ return row.name==='piston_head'||row.props.extended==='true'?Number(row.props.extension||100):0;
+}
+function setTravel(row,amount){
+ const n=Math.min(100,Math.max(0,Math.round(Number(amount)||0)));
+ if(!carrier(row.name))return encode(row.name,row.props,row.manual);
+ return encode(row.name,{...row.props,extended:String(n>0),extension:String(n)});
+}
 const layers=n=>/^(?:glow_lichen|resin_clump|sculk_vein|vine)$/.test(n);
 const technical=n=>invisible(n)||n==='moving_piston'||n==='piston_head'||n==='end_gateway'||n==='end_portal';
 const base=m=>m?.split(/[@\[]/,1)[0];
@@ -58,6 +71,7 @@ function encode(name,props={},manual=false){
   const v=String(props[k]);
   if(domain.includes(v)&&(d[k]!==v||forced?.includes(k)))set.push(k+'='+v);
  }
+ if(piston(name)&&partial(props.extension)&&(name==='piston_head'||String(props.extended)==='true'))set.push('extension='+props.extension);
  return set.length?name+'['+set.join(',')+']':name;
 }
 function parse(material){
@@ -71,10 +85,14 @@ function parse(material){
  let manual=false;
  for(const raw of material.slice(cut+1,-1).split(',')){
   const i=raw.indexOf('='),k=raw.slice(0,i),v=raw.slice(i+1);
-  if(i<=0||seen.has(k)||!Object.hasOwn(schema,k)||!schema[k].includes(v))return null;
+  if(i<=0||seen.has(k))return null;
+  if(k==='extension'){
+   if(!piston(name)||!partial(v))return null;
+  }else if(!Object.hasOwn(schema,k)||!schema[k].includes(v))return null;
   if(links?.includes(k))manual=true;
   row[k]=v;seen.add(k);
  }
+ if(seen.has('extension')&&(carrier(name)?row.extended!=='true':row.short==='true'))return null;
  return hasShape(name,row)?{name,props:row,manual}:null;
 }
 function fromPalette(palette){
@@ -116,16 +134,16 @@ function mate(info){
   direction=horizontal[(horizontal.indexOf(p.facing)+1)%4];step=p.type==='left'?1:-1;
   q={...p,type:step===1?'right':'left'};
  }else return null;
+ if(piston(name)&&p.extension)q.extension=p.extension;
  return {offset:directions[direction].map(v=>v*step),value:encode(n,q),name:n,props:q};
 }
 function paired(other,expected){
  if(!other||!expected||other.name!==expected.name)return false;
- return ['facing','half','part','type','extended','hinge'].every(k=>other.props[k]===expected.props[k]);
+ return ['facing','half','part','type','extended','extension','hinge'].every(k=>other.props[k]===expected.props[k]);
 }
 const neighbor=(at,offset)=>[at[0]+offset[0],at[1]+offset[1],at[2]+offset[2]];
 const similar=(v,n)=>n.endsWith('_fence')?v.endsWith('_fence')&&(v==='nether_brick_fence')===(n==='nether_brick_fence'):
  n.endsWith('_wall')?v.endsWith('_wall'):/_(?:pane|bars)$/.test(v);
-const powered=/^(?:redstone_(?:wire|block|torch|wall_torch)|lever|daylight_detector|lightning_rod|target|tripwire_hook|trapped_chest|lectern|sculk_sensor|calibrated_sculk_sensor)$|_(?:button|pressure_plate)$/;
 function solid(k){
  return !!k&&!empty(k)&&!C.thinDetail(k)&&!C.plantModel('mc:'+k)&&
   !/(?:_gate|_pane|_fence|_bars|_door|_trapdoor|_carpet|_bed|_wall|_stairs|_slab|_sign|_head|_skull|_banner|_candle|_torch|_bush|_button|_plate|_lantern|_sapling|_rod|_chest)$/.test(k)&&
@@ -134,6 +152,7 @@ function solid(k){
 function connect(row,at,read){
  const {name,props:p,manual}=row;
  if(manual||!connectors(name))return p;
+ if(name==='redstone_wire')return C.redstone.route(row,at,read);
  const around=(k,y=0)=>{
   const pos=neighbor(at,directions[k]);pos[1]+=y;
   return read(pos);
@@ -158,17 +177,7 @@ function connect(row,at,read){
   if(t!==-1)copy.shape='ascending_'+horizontal[t];
   else if(e||w)copy.shape='east_west';
   if(name==='rail'&&n!==s&&e!==w)copy.shape=(n?'north':'south')+'_'+(e?'east':'west');
- }else if(name==='redstone_wire'){
-  const clear=!solid(base(around('up')));
-  for(const [i,k] of horizontal.entries()){
-   const v=names[i],q=parse(adjacent[i]);
-   const component=v==='repeater'||v==='comparator'||v==='observer';
-   if(powered.test(v)||component&&horizontal.indexOf(q?.props.facing)%2===i%2)copy[k]='side';
-   else if(solid(v)&&clear&&base(around(k,1))===name)copy[k]='up';
-   else if(!solid(v)&&base(around(k,-1))===name)copy[k]='side';
-  }
-  const active=horizontal.filter(k=>copy[k]!=='none');
-  if(active.length===1)copy[horizontal[(horizontal.indexOf(active[0])+2)%4]]='side';
+
  }else{
   const wall=name.endsWith('_wall');
   for(const [i,k] of horizontal.entries()){
@@ -181,5 +190,5 @@ function connect(row,at,read){
  return copy;
 }
 C.blockStates={available,ids,fields,base,standard,hasShape,parse,encode,material,descriptor,fromPalette,connect,connectors,technical,
- empty,carrier,invisible,mate,paired,neighbor,horizontal,directions};
+ empty,carrier,travel,setTravel,solid,invisible,mate,paired,neighbor,horizontal,directions};
 })();

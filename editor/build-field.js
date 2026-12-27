@@ -319,6 +319,13 @@ function propagate(w,roots,dirty){
  }
  return true;
 }
+function newTiles(prev,next,ids){
+ const from=prev.palette.length;
+ const delta={from,ids};
+ for(const k of ['palette','tex','geometry','regions','transforms','models','decals','transparent'])delta[k]=next[k].slice(from);
+ if(next.water)delta.water={tile:prev.water?null:next.water.tile,flow:next.water.flow,levels:next.water.levels.slice(from)};
+ return delta;
+}
 const tileKeys=['ids','palette','tex','geometry','regions','transforms','models','decals','transparent','environment','water'];
 async function applyCells(f,buffer,plan,changes,current){
  const data=buffer.view,prev=buffer.current,w=data.world,paint=painter(f);
@@ -332,6 +339,12 @@ async function applyCells(f,buffer,plan,changes,current){
   for(const dir of Object.values(S.directions)){
    const pt=S.neighbor(at,dir),value=f.editAt(pt);
    if(value&&f.within(pt)&&S.connectors(S.base(value)))targets.set(f.index(pt),pt);
+   // The other end of an uphill connection is diagonally adjacent, not
+   // among the six touching cells. Its arm must also be redrawn on erase.
+   if(!dir[1])for(const dy of [-1,1]){
+    const q=[pt[0],pt[1]+dy,pt[2]],m=f.editAt(q);
+    if(m&&f.within(q)&&/^(?:redstone_wire|(?:\w+_)?rail)(?:\[|$)/.test(m))targets.set(f.index(q),q);
+   }
   }
  }
  for(const [i,at] of targets){
@@ -341,21 +354,24 @@ async function applyCells(f,buffer,plan,changes,current){
   if(key==='air'||w.ids[key])write.set(i,w.ids[key]||0);
   else materials.set(i,key);
  }
- let model=null;
+ let model=null,added;
  if(materials.size){
+  added=Object.create(null);
   model={...w,packKey:null,ids:Object.assign(Object.create(null),w.ids),palette:w.palette.slice()};
   for(const [i,key] of materials){
    const id=C.volumeId(model,key);
    if(id!==model.ids[key])throw Error('Block palette full');
-   write.set(i,id);
+   write.set(i,id);added[key]=id;
   }
-  await C.prepareVolume(model,w,true);
+  if(w.missingRules)return;
+  await C.prepareVolume(model,w,true,added);
+  if(model.packKey!==prev.packKey||model.missingRules)return;
  }
  if(!current()||prev.packKey!==C.pack.key)return;
  let tiles;
  if(model){
-  tiles=Object.fromEntries(tileKeys.map(name=>[name,model[name]]));
-  Object.assign(w,tiles);
+  tiles=newTiles(w,model,added);
+  for(const k of tileKeys)w[k]=model[k];
  }
  for(const [i,newID] of write){
   if(i>=cells.length)return;

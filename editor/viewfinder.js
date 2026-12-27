@@ -175,7 +175,7 @@ function updateMap(){
  if(map.width!==w*scale||map.height!==h*scale){map.width=w*scale;map.height=h*scale}
  else{g.resetTransform();g.clearRect(0,0,map.width,map.height)}
  g.imageSmoothingEnabled=false;
- g.scale(scale,scale);g.translate(-x0,-z0);g.drawImage(d.map,0,0);
+ g.scale(scale,scale);g.translate(-x0,-z0);g.drawImage(d.map||=C.worldMap(d.data),0,0);
  const c=camera(d.opt),[x,,z]=d.opt.at,[u,,v]=c.pos,unit=Math.max(w,h)/130;
  const point=(x,z,fill,r=4)=>{
   g.beginPath();g.arc(x,z,r*unit,0,Math.PI*2);g.fillStyle=fill;g.fill();g.strokeStyle='#fff';g.lineWidth=unit;g.stroke();
@@ -607,7 +607,7 @@ async function showFinder(d,restore=null){
  if(intent.fresh&&intent.platformRatio)d.draft.platformRatio=intent.platformRatio;
  d.newIDs=intent.newIDs||[];
  if(intent.fresh)d.draft.name=d.scene?C.sceneById[d.id].name:d.data.title.slice(0,100);
- d.map=C.worldMap(d.data);d.seq=0;d.photos=0;d.presented=0;d.lastStill=0;d.area=mapArea(d.data);
+ d.map=null;d.seq=0;d.photos=0;d.presented=0;d.lastStill=0;d.area=mapArea(d.data);
  d.suggestions=d.scene?sceneInfo(d.scene):frameInfo(d.data,d.data.focus);
  d.maxDistance=Math.max(180,Math.ceil(Math.max(...d.suggestions.map(o=>o.distance))*2));d.extend=restore?.cam?.extend!==false;
  d.selected=restore?.selected??0;d.opt=structuredClone(restore?.opt||d.suggestions[0]);
@@ -712,7 +712,8 @@ async function showFinder(d,restore=null){
  d.blocks=C.attachBuildField(d,restore?.build,data=>{
   if(finder!==d)return;
   d.data=data;d.detailedWorld=null;if(d.scene)d.scene.world=data.world;
-  d.map=C.worldMap(data);d.presented=d.seq;d.photos++;d.shotsStale=true;
+  // Rebuild the overview lazily, only if its pane is actually opened.
+  d.map=null;d.presented=d.seq;d.photos++;d.shotsStale=true;
   if(!d.loading){
    d.render();updateModelDetail(d).catch(A.warn);
    if(d.pane==='camera')photos().catch(A.warn);

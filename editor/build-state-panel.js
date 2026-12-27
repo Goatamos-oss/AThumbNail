@@ -65,13 +65,39 @@ function label(k,v){
  return labels[v]||v.split('_').map(s=>props[s]||s).join(' · ');
 }
 const meta=/^(?:occupied|unstable|distance|persistent|triggered|instrument|note|natural|has_record|disarmed|enabled|signal_fire|drag|waterlogged|locked|bottom|can_summon)$/;
-function render(value,point){
+function travel(row){
+ const n=S.travel(row),title=t('伸缩度','Travel');
+ return '<div class="block-travel"><label class="build-range"><span>'+title+'</span>'+
+  '<input type="range" data-state="extension" min="0" max="100" step="1" value="'+n+'" aria-label="'+title+'" aria-valuetext="'+n+'%">'+
+  '<span class="travel-number"><input data-travel-number type="number" inputmode="numeric" min="0" max="100" value="'+n+'" aria-label="'+title+' (%)"><span>%</span></span></label>'+
+  '<div class="travel-ruler" aria-hidden="true" style="--travel:'+n+'%"><i></i></div></div>';
+}
+const turns={dot:'0000',line:'0101',elbow:'1100',tee:'1101',cross:'1111'};
+const titles={
+ dot:['点','Dot'],line:['直线','Straight'],elbow:['转角','Corner'],tee:['三通','Tee'],cross:['十字','Cross'],rotate:['顺时针旋转','Rotate clockwise']
+};
+function wireControls(p){
+ const rays=['M12 12V2','M12 12H22','M12 12V22','M12 12H2'];
+ const svg=(content,size=21)=>'<svg viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-linecap="square" stroke-width="2.5" aria-hidden="true">'+content+'</svg>';
+ const glyph=bits=>svg('<path d="'+rays.filter((r,i)=>bits[i]==='1').join(' ')+'"/><path fill="currentColor" d="M10 10h4v4h-4z"/>');
+ const shape=Object.keys(turns).find(k=>turns[k]===S.horizontal.map(k=>p[k]==='side'?'1':p[k]==='up'?'2':'0').join(''));
+ return '<div class="wire-shapes" role="group" aria-label="'+t('红石走线','Wire shape')+'">'+
+  Object.keys(titles).map(k=>'<button type="button" data-wire-shape="'+k+'" title="'+A.esc(t(...titles[k]))+'" aria-label="'+A.esc(t(...titles[k]))+'"'+
+   (k==='rotate'?'':' aria-pressed="'+(shape===k)+'"')+'>'+
+   (k==='rotate'?svg('<path d="M20 5v6h-6m6 0a8 8 0 1 0-2 7"/>'):glyph(turns[k]))+'</button>').join('')+'</div>';
+}
+function visible(value,point,read){
+ const row=S.parse(value);
+ return row&&point&&read&&S.connectors(row.name)?S.connect(row,point,read):row?.props;
+}
+function render(value,point,read,live=false){
  const row=S.parse(value);
  if(!row)return '';
  const {name,props:p,manual}=row,domain=S.fields(name),links=S.connectors(name);
  const fields=Object.keys(domain);
  const motionFree=S.invisible(name);
- if(!fields.length&&!motionFree)return '';
+ if(!fields.length&&!motionFree)return live?'<div class="build-group"><small>'+t('该方块没有可调属性，点击其他方块。','No adjustable properties. Pick another block.')+'</small></div>':'';
+ const current=visible(value,point,read);
  const pieces=[],more=[];
  const opt=(k,selected,vals)=>'<select data-state="'+k+'" aria-label="'+A.esc(fieldName(k))+'">'+
   vals.map(v=>'<option value="'+v+'"'+(v===selected?' selected':'')+'>'+A.esc(label(k,v))+'</option>').join('')+'</select>';
@@ -82,33 +108,55 @@ function render(value,point){
   if(links?.includes(k)&&!manual)continue;
   const values=domain[k],flag=values.length===2&&values.includes('true');
   const disabled=flag&&p[k]==='true'&&!S.hasShape(name,{...p,[k]:'false'});
-  const input=flag?'<input type="checkbox" role="switch" data-state="'+k+'" '+(p[k]==='true'?'checked':'')+(disabled?' disabled':'')+'>':
+  let input=flag?'<input type="checkbox" role="switch" data-state="'+k+'" '+(p[k]==='true'?'checked':'')+(disabled?' disabled':'')+'>':
    opt(k,p[k],name==='pitcher_crop'&&k==='half'&&+p.age<3?['lower']:values);
+  const numeric=!flag&&values.length>=4&&values.every(v=>/^\d+$/.test(v));
+  if(numeric){
+   const low=Math.min(...values),high=Math.max(...values);
+   if(values.length===high-low+1)input='<input data-state-scale="'+k+'" type="range" min="'+low+'" max="'+high+'" value="'+p[k]+'" aria-label="'+A.esc(fieldName(k))+'">'+input;
+  }
   const list=meta.test(k)&&fields.length>3||k==='half'&&domain[k].includes('lower')||k==='part'?more:pieces;
   list.push('<label class="build-attribute" title="'+k+'"><span>'+A.esc(fieldName(k))+'</span>'+input+'</label>');
+  if(k==='extended'&&S.carrier(name))pieces.push(travel(row));
  }
  if(links){
   const auto='<label class="build-attribute"><span>'+t('自动连接','Auto-connect')+'</span><input data-auto-link type="checkbox" role="switch" '+(manual?'':'checked')+'></label>';
-  pieces.splice(Math.max(0,pieces.length-(manual?links.length:0)),0,auto);
+  let extra='';
+  if(name==='redstone_wire'){
+   extra=wireControls(current);
+   if(!manual)extra+='<small>'+t('选线形可切换到手动走线。','Pick a shape to switch to manual routing.')+'</small>';
+  }
+  pieces.splice(Math.max(0,pieces.length-(manual?links.length:0)),0,auto+extra);
  }
  const info=S.mate(row)?t('占两格，放置时自动配对','Places two linked blocks'):
   motionFree?t('出图时隐形，中键可取样','Invisible in output. Middle-click to sample.'):
   name==='moving_piston'?t('静帧显示活塞头','Static piston head'):'';
- const apply=point?'<button id="build-revise" type="button" title="'+point.join(', ')+'">'+t('应用到取样位置','Update sampled block')+'</button>':'';
+ const signal=point&&C.redstone.component(name)?'<button type="button" id="wire-evaluate">'+t('按线路更新通电','Update signal along wires')+'</button>':'';
+ const apply=point&&!live?'<button id="build-revise" type="button" title="'+point.join(', ')+'">'+t('应用到取样位置','Update sampled block')+'</button>':'';
  return '<div class="build-group build-state"><div class="build-state-top"><b>'+t('方块状态','Block state')+'</b>'+
   (fields.length?'<button type="button" class="flat" data-state-reset>'+t('重置','Reset')+'</button>':'')+'</div>'+
   pieces.join('')+(more.length?'<details><summary>'+t('更多属性','Other properties')+'</summary>'+more.join('')+'</details>':'')+
-  (info?'<small>'+info+'</small>':'')+apply+'</div>';
+  (info?'<small>'+info+'</small>':'')+apply+signal+'</div>';
 }
-function change(value,el){
- const {name,props,manual}=S.parse(value);
+function change(value,el,point,read){
+ const row=S.parse(value),{name,props,manual}=row;
+ const shape=el.dataset.wireShape;
+ if(name==='redstone_wire'&&shape){
+  const orig=visible(value,point,read),p={...props};
+  S.horizontal.forEach((k,i)=>{
+   p[k]=shape==='rotate'?orig[S.horizontal[(i+3)%4]]:turns[shape][i]==='1'?'side':'none';
+  });
+  return S.encode(name,p,true);
+ }
+ if(S.carrier(name)&&(el.dataset.state==='extension'||el.hasAttribute('data-travel-number')))return S.setTravel(row,el.value);
+ if(S.carrier(name)&&el.dataset.state==='extended')return S.setTravel(row,el.checked?100:0);
  if(el.hasAttribute('data-state-reset'))return name;
  if(el.hasAttribute('data-auto-link')){
-  const p={...props};
+  const p={...visible(value,point,read)};
   if(el.checked)for(const k of S.connectors(name))p[k]=S.standard(name)[k];
   return S.encode(name,p,!el.checked);
  }
- const k=el.dataset.state,v=el.type==='checkbox'?String(el.checked):el.value;
+ const k=el.dataset.state||el.dataset.stateScale,v=el.type==='checkbox'?String(el.checked):el.value;
  const p={...props,[k]:v};
  return S.encode(name,p,manual);
 }
