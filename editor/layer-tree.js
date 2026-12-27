@@ -286,7 +286,7 @@ function row(k,level,n,selected,locks,filter){
  if(!v)return '';
  const text=g?g.name:name(v),hit=text.toLowerCase().includes(filter);
  let inner='',folded=collapsed.has(k)&&!filter;
- if(g&&!folded)inner=g.items.map(child=>row(child,level+1,n,selected,locks,hit?'':filter)).join('');
+ if(g&&!folded)inner=g.items.slice().sort((a,b)=>n.order(a)-n.order(b)).map(child=>row(child,level+1,n,selected,locks,hit?'':filter)).join('');
  if(filter&&!hit&&!inner)return '';
  const active=g?A.layerFolder===k&&A.right==='object':selected.has(k);
  const css=['lt-item',g?'folder':'',active?'active':'',g&&!active&&n.leaves(k).some(a=>selected.has(a))?'partial':''].join(' ');
@@ -312,6 +312,9 @@ function refreshRows(center=false){
  const roots=[...A.layerOrder.ordered().reverse(),...A.s.fx.filter(o=>n.parent.has(o.uid))].map(id);
  if(A.s.army.show||A.s.army.layerListed||A.selection==='army')roots.push('army');
  roots.push('bg');
+ // Keep membership independent from the order in which children render.
+ const positions=new Map(roots.map((k,i)=>[k,i]));
+ n.order=k=>positions.get(k)??Math.min(...n.leaves(k).map(v=>positions.get(v)??Infinity));
  const ids=new Set(roots.map(k=>n.parents(k).at(-1)||k));
  for(const g of folders())if(!n.parent.has(g.id)&&!ids.has(g.id))ids.add(g.id);
  const pos=list.scrollTop;
@@ -428,20 +431,35 @@ panel.addEventListener('dragstart',e=>{
 });
 function stopMove(){
  moving='';panel.classList.remove('lt-moving');
- for(const r of panel.querySelectorAll('.lt-insert'))r.classList.remove('lt-insert');
+ clearDrop();
+}
+function clearDrop(){
+ for(const r of panel.querySelectorAll('.lt-insert,.lt-above,.lt-below'))r.classList.remove('lt-insert','lt-above','lt-below');
+}
+function destination(e){
+ const el=e.target.closest('[data-layer-row],header'),k=el?.dataset.layerRow;
+ if(!moving||!el||k===moving)return;
+ if(!k||group(k))return {el,k};
+ const obj=find(moving),target=find(k);
+ if(!obj||!target||!A.layerOrder.movable(obj)||special(k)||A.s.fx.includes(target)||
+    index().parent.get(moving)!==index().parent.get(k)||obj.id==='platform'&&target.id!=='platform')return;
+ const r=el.getBoundingClientRect();
+ return {el,k,obj,target,above:e.clientY<r.top+r.height/2};
 }
 panel.addEventListener('dragover',e=>{
  if(!moving)return;
- const target=e.target.closest('.folder,header');
- if(!target||target.dataset.layerRow===moving)return;
+ clearDrop();
+ const dest=destination(e);if(!dest)return;
  e.preventDefault();e.dataTransfer.dropEffect='move';
- for(const r of panel.querySelectorAll('.lt-insert'))r.classList.remove('lt-insert');
- target.classList.add('lt-insert');
+ dest.el.classList.add(dest.obj?dest.above?'lt-above':'lt-below':'lt-insert');
 });
 panel.addEventListener('drop',e=>{
  if(!moving)return;
  e.preventDefault();e.stopPropagation();
- const el=e.target.closest('.folder,header'),dest=el?.dataset.layerRow;
+ const hit=destination(e);
+ if(!hit){stopMove();return}
+ if(hit.obj){stopMove();A.layerOrder.reorder(hit.obj,hit.target,hit.above);return}
+ const el=hit.el,dest=hit.k;
  const sources=A.chosen().includes(moving)&&A.many()?selectedRoots(A.chosen()):[moving];
  // A range can still include the target folder right after Ungroup.
  // Leave the target in place and move the dragged sibling into it.

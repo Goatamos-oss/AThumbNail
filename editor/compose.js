@@ -590,6 +590,27 @@ let lastFormation=null;
 // shadows. The async renderer must yield actors in this very same order.
 function stackOrder(jobs,overlays=[]){
  if(!overlays.length&&!jobs.some(job=>!job.a.sceneLens&&job.a.occlusion))return jobs;
+ // Interleave 2D labels at the actor's actual draw position. Keep the
+ // original job sequence intact for both synchronous and worker exports.
+ if(overlays.length){
+  const people=new Set(jobs.filter(j=>!j.a.sceneLens).map(j=>j.a.id));
+  const inserts=new Map(),rest=[];
+  for(const item of overlays){
+   const o=item.label?.occlusion;
+   if(o?.kind==='under'&&people.has(o.id)){
+    if(!inserts.has(o.id))inserts.set(o.id,[]);
+    inserts.get(o.id).push(item);
+   }else rest.push(item);
+  }
+  if(inserts.size){
+   const ordered=stackOrder(jobs,rest),result=[];
+   for(const item of ordered){
+    if(item.a&&inserts.has(item.a.id))result.push(...inserts.get(item.a.id));
+    result.push(item);
+   }
+   return result;
+  }
+ }
  const spatial=jobs.filter(job=>job.a.sceneLens);
  const index=new Map(spatial.map((job,i)=>[job.a.id,i]));
  const rank=job=>{

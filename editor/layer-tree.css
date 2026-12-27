@@ -132,3 +132,6 @@
  .joint-layers .jl-level span,.joint-layers .jl-cross span{font-size:12px}
  .joint-layers .jl-level{grid-template-columns:minmax(0,1fr) 25px 40px 25px}
 }
+
+#layer-tree .lt-item.lt-above{box-shadow:inset 0 2px var(--aqua)}
+#layer-tree .lt-item.lt-below{box-shadow:inset 0 -2px var(--aqua)}

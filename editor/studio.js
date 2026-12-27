@@ -576,10 +576,7 @@ function reset(){
   }
  },false);
 }
-const changeOrder=dir=>A.layerOrder.step(dir)||A.change(()=>{
- const items=A.s.labels,index=items.findIndex(e=>e.uid===A.selection),to=index+dir;
- if(index>=0&&to>=0&&to<items.length)[items[index],items[to]]=[items[to],items[index]];
-});
+const changeOrder=dir=>A.layerOrder.step(dir);
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
 const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
   ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,...A.planeActions,

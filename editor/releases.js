@@ -6,6 +6,14 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.23':{
+  date:'2026-12-27',title:['图层顺序修复','Layer order hotfix'],
+  items:[
+   ['选中文字、图片或其他 2D 元素，点「下移一层」可以移到人物后面。点「上移一层」可以移回前面。','Move text, images and other 2D elements behind a player or bring them forward one layer at a time.','diamond','逐层移动','Move one layer'],
+   ['图层列表和底部图层条跟随画面的前后关系更新，组内也会同步。','The layer list, including folder contents, and the bottom strip reflect the new stacking order.','grass','编组顺序','Folder order'],
+   ['向左拖动底部图层条中的 2D 元素可后移，向右拖动可前移。锁定图层和 3D 站位仍受保护。','Drag 2D elements left on the strip to move back or right to move forward. Locked layers and 3D positions stay protected.','sun','拖动排列','Drag to reorder']
+  ]
+ },
  '0.6.21':{
   date:'2026-12-27',title:['账号与游客模式','Accounts and guest access'],
   items:[
