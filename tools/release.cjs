@@ -17,6 +17,12 @@ function release(){
  if(!notes?.length||notes.length>700)throw Error('Add a short description in the second paragraph of the release notes');
  if(!Number.isInteger(revision)||revision<0||revision>65534)throw Error('Invalid Windows build revision');
  const info={project:'AThumbNail',version,notes,windows:{file,sha256,bytes,revision}};
+ const mac='AThumbNail-'+version+'-mac-universal.zip',zip=path.join(dist,mac);
+ if(fs.existsSync(zip)){
+  const blob=fs.readFileSync(zip),hash=crypto.createHash('sha256').update(blob).digest('hex');
+  if(blob.readUInt32LE()!==0x04034b50||blob.length>512*1024*1024||fs.readFileSync(zip+'.sha256','utf8').trim()!==hash+'  '+mac)throw Error('Invalid macOS archive or checksum');
+  info.macos={universal:{file:mac,sha256:hash,bytes:blob.length,revision}};
+ }
  fs.writeFileSync(path.join(dist,'release.json'),JSON.stringify(info,null,2)+'\n');
  return info;
 }

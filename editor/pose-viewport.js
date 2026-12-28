@@ -66,7 +66,7 @@ function paint(g,w,h,frame,ui){
  if(ui.guides){
   g.save();g.lineJoin='round';g.lineCap='round';
   for(const j of joints){
-   const active=j.id===ui.joint;
+   const active=j.id===ui.joint||ui.group?.has(j.id);
    if(active||ui.skeleton){
     const chain=[j.pivot,j.end];
     if(j.hinge)chain.splice(1,0,j.hinge);
@@ -75,7 +75,8 @@ function paint(g,w,h,frame,ui){
    }
   }
   const size=a.mob?C.clamp(67/unit,1,45):(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
-  if(ui.move){
+  const distalSelected=ui.hinge===selected.id&&selected.bone.hingeRing;
+  if(!distalSelected){
    const {pivot,bone}=selected,anchor=project(bone.anchor);
    if(sq(anchor,pivot)>3){
     g.setLineDash([4,4]);line(g,[anchor,pivot],'#fff5c4c9',1.5);g.setLineDash([]);
@@ -95,27 +96,30 @@ function paint(g,w,h,frame,ui){
     const x=p[0]+u*16,y=p[1]+vv*16;disk(g,[x,y],8,ink);g.fillStyle='#101824';g.fillText('XYZ'[axis],x,y);
    }
    disk(g,pivot,8,'#fff0ba','#271b0f',1.7);
-  }else for(let axis=0;axis<3;axis++){
+  }
+  for(let axis=0;axis<(distalSelected&&selected.id==='body'?1:3);axis++){
    const points=[];
    for(let i=0;i<=96;i++){
-    const t=i*Math.PI/48;points.push(project(selected.bone.ring(axis,t,size)));
+    const t=i*Math.PI/48;points.push(project(distalSelected?selected.bone.hingeRing(axis,t,size*.8):selected.bone.ring(axis,t,size)));
    }
-   rings.push({axis,points});
+   rings.push({axis,points,hinge:!!distalSelected});
    const hot=axis===ui.axis;
    g.globalAlpha=hot?1:.81;line(g,points,'#070a1d91',hot?5.4:4);
    line(g,points,palette[axis],hot?3:2);
    for(let i=0;i<96;i+=24)disk(g,points[i],hot?3.4:2.5,palette[axis],'#16243b');
    g.globalAlpha=1;
   }
-  if(selected.hinge&&!ui.move){
-   disk(g,selected.hinge,6,'#ffbd45','#17182b',2);
-   disk(g,selected.hinge,2,'#573108');
-  }
   for(const b of joints){
-   const on=b.id===ui.joint;
+   const on=b.id===ui.joint||ui.group?.has(b.id);
    disk(g,b.end,on?9:6.3,on?'#ffdc87':'#192840d6','#061325c9',3);
    disk(g,b.end,on?8:6,on?'#ffdc87':'#29446e',on?'#fff2c9':'#d1e2ff',1.9);
    if(on)disk(g,b.end,2.5,'#6a4621');
+  }
+  for(const b of joints){
+   if(!b.hinge||(!ui.skeleton&&b.id!==ui.joint))continue;
+   const active=b.id===ui.joint;
+   disk(g,b.hinge,active?8:6,'#ffbd45','#17182b',2);
+   disk(g,b.hinge,2,'#573108');
   }
   g.restore();
  }
@@ -146,26 +150,33 @@ function hitRing(point,points,start=null){
 }
 function pick(frame,p,state){
  if(!frame||!state.guides)return null;
- if(state.move){
-  const j=frame.selected;
-  if(sq(p,j.pivot)<11)return {kind:'move',...j};
-  for(const {axis,p:tip,pivot} of frame.arrows){
-   const v=diff(tip,pivot),n=sq(tip,pivot),r=diff(p,pivot),len=(v[0]*r[0]+v[1]*r[1])/n;
-   if(len>10&&len<n+25&&Math.abs(r[0]*v[1]-r[1]*v[0])/n<9)return {kind:'axis',axis,...j};
-  }
- }
- const ends=frame.joints.filter(j=>sq(j.end,p)<=12);
- if(ends.length)return {kind:state.move?'move':'limb',...ends.at(-1)};
- if(!state.move&&frame.selected.hinge&&sq(p,frame.selected.hinge)<8)return {kind:'bend',...frame.selected};
+ const active=frame.selected;
  const rings=frame.rings.map(r=>({...r,...hitRing(p,r.points)})).sort((a,b)=>a.d-b.d);
- if(rings[0]?.d<7)return {kind:'ring',...rings[0]};
+ if(rings[0]?.d<7)return {kind:rings[0].hinge?'bend-ring':'ring',...rings[0]};
+ const joints=frame.joints.filter(j=>j.hinge&&(state.skeleton||j.id===state.joint)&&sq(j.hinge,p)<=9);
+ joints.sort((a,b)=>sq(a.hinge,p)-sq(b.hinge,p));
+ if(joints.length)return {kind:'select-hinge',...joints[0]};
+ for(const {axis,p:tip,pivot} of frame.arrows){
+  const v=diff(tip,pivot),n=sq(tip,pivot),r=diff(p,pivot),len=(v[0]*r[0]+v[1]*r[1])/n;
+  if(len>12&&len<n+19&&Math.abs(r[0]*v[1]-r[1]*v[0])/n<7)return {kind:'axis',axis,...active};
+ }
+ if(state.move&&state.hinge!==active.id&&sq(p,active.pivot)<11)return {kind:'move',...active};
+ const ends=frame.joints.filter(j=>sq(j.end,p)<=12);
+ if(ends.length){
+  const j=ends.at(-1);
+  return {kind:j.hinge&&j.id!=='body'?'select-hinge':state.move?'move':'limb',...j};
+ }
  const distance=(a,b)=>{
   const v=diff(b,a),t=clamp(((p[0]-a[0])*v[0]+(p[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1),0,1);
   return sq(p,[a[0]+v[0]*t,a[1]+v[1]*t]);
  };
- const body=frame.joints.map(j=>({...j,kind:state.move?'move':'select',d:j.hinge?
-  Math.min(distance(j.pivot,j.hinge),distance(j.hinge,j.end)):distance(j.pivot,j.end)})).sort((a,b)=>a.d-b.d);
- return body[0].d<Math.max(10,frame.cam.unit*1.8)?body[0]:null;
+ const body=frame.joints.map(j=>{
+  const upper=distance(j.pivot,j.hinge||j.end);
+  const lower=j.hinge&&j.id!=='body'?distance(j.hinge,j.end):Infinity;
+  return {...j,kind:lower<upper?'select-hinge':state.move?'move':'select',d:Math.min(upper,lower)};
+ }).sort((a,b)=>a.d-b.d);
+ return body[0]?.d<Math.max(10,frame.cam.unit*1.8)?body[0]:null;
+
 }
 // Damped least-squares solve for a rigid limb. The two image coordinates
 // leave one free degree of rotation, so use the smallest angular correction.
@@ -199,10 +210,17 @@ function reach(a,key,cam,target){
 // Solve translation on a plane through the picked point at fixed depth.
  // Parent space is orthonormal even after a mirror or a body rotation.
  // For a single gizmo axis use the exact inverse of its projected line.
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a.reduce((t,n,i)=>t+n*b[i],0);
+function localDelta(basis,world){
+ const [a,b,c]=basis,rows=[cross(b,c),cross(c,a),cross(a,b)];
+ const det=dot(a,rows[0]);
+ return Math.abs(det)>1e-8?rows.map(row=>dot(row,world)/det):[0,0,0];
+}
 function displacement({cam,bone,axis,startOffset},dx,dy,snap){
  const depth=cam.F?Math.max(5,cam.F-bone.center[2]):0;
  const pixels=cam.unit*(depth?cam.F/depth:1);
- const change=bone.basis.map(([x,y,z])=>(x*dx-y*dy)/pixels);
+ const change=localDelta(bone.basis,[dx/pixels,-dy/pixels,0]);
  if(axis!=null){
   const vec=bone.basis[axis],at=bone.center;
   const screen0=cam.project(at),screen1=cam.project(at.map((k,i)=>k+vec[i]));
@@ -255,8 +273,23 @@ function create(canvas,ui,source,onChange,onError){
  on(canvas,'pointerdown',e=>{
   if(drag||!guides||![0,1,2].includes(e.button))return;
   canvas.focus({preventScroll:true});e.preventDefault();
-  const p=pos(e),hit=e.button===0&&pick(guides,p,ui);
-  if(hit?.kind==='select'){ui.joint=hit.id;onChange('joint');draw();return}
+  const p=pos(e);
+  if(ui.group&&e.shiftKey&&(e.button===0||e.button===2)){
+   const target=pick({...guides,arrows:[],rings:[]},p,{...ui,move:false});
+   if(target?.id){
+    if(!ui.group.size&&ui.joint!==target.id)ui.group.add(ui.joint);
+    if(ui.group.has(target.id))ui.group.delete(target.id);else ui.group.add(target.id);
+    ui.joint=ui.group.has(target.id)?target.id:[...ui.group].at(-1)||target.id;
+    ui.hinge=null;onChange('joint');draw();
+   }
+   return;
+  }
+  const hit=e.button===0&&pick(guides,p,ui);
+  if(hit?.id&&ui.group&&!ui.group.has(hit.id))ui.group.clear();
+  if(hit?.kind==='select'||hit?.kind==='select-hinge'){
+   ui.joint=hit.id;ui.hinge=hit.kind==='select-hinge'?hit.id:null;
+   onChange('joint');draw();return;
+  }
   if(hit?.id)ui.joint=hit.id;
   if(hit?.axis!=null)ui.axis=hit.axis;
   const kind=hit?.kind||(e.button===1?'pan':'view');
@@ -264,13 +297,19 @@ function create(canvas,ui,source,onChange,onError){
   if(a.mob&&!Object.hasOwn(C.poseRig(a).joints,ui.joint))return;
   drag={...hit,kind,start:p,prev:p,pointer:e.pointerId,cam:guides.cam,progress:0,at:hit?.index,
    move:[0,0],startOffset:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
-   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend'?C.flexOf(a)[ui.joint]||0:C.actorAngles(a)[ui.joint][ui.axis]};
+   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend-ring'?C.flexAngle(a,ui.joint,ui.axis):C.actorAngles(a)[ui.joint][ui.axis]};
+  if(ui.group?.size>1&&['move','axis'].includes(kind)){
+   // Head and arms already inherit the movement when the torso is selected.
+   drag.group=guides.joints.filter(j=>ui.group.has(j.id)&&
+    !(ui.group.has('body')&&['head','ra','la'].includes(j.id)))
+    .map(j=>[j.id,j.bone.basis,C.jointOffset(a,j.id).slice()]);
+  }
   if(kind!=='view'&&kind!=='pan')onChange('start');
   canvas.setPointerCapture(e.pointerId);draw();
  });
  on(canvas,'pointermove',e=>{
   const p=pos(e);
-  if(!drag){const hit=pick(guides,p,ui);canvas.style.cursor=hit?.kind==='bend'?'ew-resize':hit?'pointer':'grab';return}
+  if(!drag){const hit=pick(guides,p,ui);canvas.style.cursor=hit?'pointer':'grab';return}
   if(e.pointerId!==drag.pointer)return;
   const speed=e.shiftKey?.2:1,[dx,dy]=diff(p,drag.prev);
   drag.prev=p;
@@ -282,17 +321,21 @@ function create(canvas,ui,source,onChange,onError){
    ui.pan[0]=clamp(ui.pan[0]+dx,-w,w);ui.pan[1]=clamp(ui.pan[1]+dy,-h,h);draw();
   }else if(drag.kind==='move'||drag.kind==='axis'){
    drag.move[0]+=dx*speed;drag.move[1]+=dy*speed;
-   onChange('offset',displacement(drag,...drag.move,e.ctrlKey));render(true);
-  }else if(drag.kind==='bend'){
-   drag.progress+=dx*speed;
-   const value=drag.startAngle+drag.progress;
-   onChange('bend',e.ctrlKey?Math.round(value/15)*15:Math.round(value*10)/10);render(true);
-  }else if(drag.kind==='ring'){
+   const offset=displacement(drag,...drag.move,(e.ctrlKey||e.metaKey));
+   if(drag.group){
+    const world=[0,0,0];
+    drag.bone.basis.forEach((v,i)=>v.forEach((n,k)=>{world[k]+=n*(offset[i]-drag.startOffset[i])}));
+    onChange('group-offset',drag.group.map(([id,basis,start])=>[id,localDelta(basis,world).map((n,i)=>n+start[i])]));
+   }else onChange('offset',offset);
+   render(true);
+  }else if(drag.kind==='ring'||drag.kind==='bend-ring'){
    const i=hitRing(p,drag.points,drag.at).index;
    const dt=(i-drag.at+144)%96-48;
    drag.progress+=dt*3.75*speed;drag.at=i;
-   const value=drag.startAngle+drag.progress;
-   onChange('angle',turn(e.ctrlKey?Math.round(value/15)*15:value));render(true);
+   const bend=drag.kind==='bend-ring';
+   const value=drag.startAngle+drag.progress*(bend&&ui.axis===0&&ui.joint.endsWith('a')?-1:1);
+   const next=(e.ctrlKey||e.metaKey)?Math.round(value/15)*15:value;
+   onChange(bend?'bend':'angle',bend&&ui.axis===0?next:turn(next));render(true);
   }else if(drag.kind==='limb'){
    const a=source(),target=drag.end.slice(0,2);
    if(!drag.goal)drag.goal=target;

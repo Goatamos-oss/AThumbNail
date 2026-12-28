@@ -82,9 +82,9 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
  github=null;
  assert.equal((await check()).from,'website');
  site=manifest('0.0.1',false);
- await assert.rejects(check,/版本信息/);
+ await assert.rejects(check,/未找到可验证的更新/);
  site=null;
- await assert.rejects(check,/版本信息/);
+ await assert.rejects(check,/未找到可验证的更新/);
  assert.equal(count,5);
  // Keep the editor offline. Replay a stale mirror, anonymous rate limit
  // and the separate fixed release metadata path in the Windows host.
@@ -97,9 +97,9 @@ require('./editor-page.cjs')(async({p,open,origin})=>{
  assert.equal(count,6);assert.equal(await p.evaluate(()=>receivers()),size);
  site=manifest(newer,false);assert.equal((await check()).backup,true);
  site=manifest(newer,false,'f'.repeat(64));await assert.rejects(check,/校验值不一致/);
- site=null;versionTag='3.0.1';await assert.rejects(check,/版本信息/);
- versionTag=newer;record.project='different';await assert.rejects(check,/版本信息/);
- record=manifest(newer,false);record.notes='x'.repeat(32769);await assert.rejects(check,/版本信息/);
+ site=null;versionTag='3.0.1';await assert.rejects(check,/未找到可验证的更新/);
+ versionTag=newer;record.project='different';await assert.rejects(check,/未找到可验证的更新/);
+ record=manifest(newer,false);record.notes='x'.repeat(32769);await assert.rejects(check,/未找到可验证的更新/);
  record=manifest(newer,false);assert.equal((await check()).single,true);
  record=manifest('0.0.1',false);versionTag='0.0.1';site=record;await assert.rejects(check,/早于/);
  const before=records;

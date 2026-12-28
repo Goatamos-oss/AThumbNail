@@ -26,7 +26,7 @@ function studio(){
  }
  let draft=structuredClone(initial),swapped=false,pending=null,saved=[],applying=false;
  const beforeCamera=camera(draft);
- const ui={joint:Object.hasOwn(C.joints,A.joint)?A.joint:'ra',axis:0,move:false,zoom:1,pan:[0,0],view:camera(draft),gear:true,guides:true,floor:true,skeleton:true};
+ const ui={joint:Object.hasOwn(C.joints,A.joint)?A.joint:'ra',axis:0,move:false,group:new Set(),zoom:1,pan:[0,0],view:camera(draft),gear:true,guides:true,floor:true,skeleton:true};
  if(!scene&&!army&&C.placedStand(A.s.background,target)){
   const view=A.s.background.view;
   lighting=C.localStageLight(C.stageLamp(C.lightFor(A.s.light,target),view.cam),view,target.id);
@@ -58,6 +58,7 @@ function studio(){
    <div class="atelier-section">
     <div class="atelier-sub"><b>选择关节</b><span class="fill"></span><small id="rig-bone"></small></div>
     <div class="rig-parts">${parts}</div>
+    <div class="bar rig-mode" aria-label="动作模式"><button type="button" id="mode-atn" title="AThumbNail">ATN</button><button type="button" id="mode-bbs" title="Blockbuster Studio">BBS</button></div>
     <div class="bar rig-mode">${tool('rotate','旋转关节')}${tool('translate','自由移动','move')}</div>
     <div class="atelier-hint" id="rig-mode-hint"></div>
     <div class="rig-sliders">${sliders}
@@ -66,6 +67,14 @@ function studio(){
       <input type="range" min="0" max="${C.flexLimit}" step="1" id="rig-flex-range" aria-labelledby="rig-flex-name">
       <input type="number" min="0" max="${C.flexLimit}" step="0.1" id="rig-flex-number"></div>
     </div>
+    <details>
+     <summary>缩放 <small id="rig-scale-part"></small></summary>
+     ${C.poseScaleKeys.map((key,i)=>`<div class="rig-flex">
+      <label for="rig-scale-${key}">${['X 左右','Y 高度','Z 前后'][i]}</label>
+      <input type="range" min="50" max="160" step="1" id="rig-scale-${key}">
+      <output id="rig-scale-value-${key}"></output></div>`).join('')}
+     <button type="button" data-rig="scale-reset">还原缩放</button>
+    </details>
     <div id="rig-foreshorten" hidden>
      <div class="rig-flex">
       <label for="rig-size-number"><b>↗</b><span>手臂与手持</span></label>
@@ -93,7 +102,18 @@ function studio(){
  const action=k=>root.querySelector('[data-rig="'+k+'"]');
  const source=()=>Object.assign(structuredClone(draft),ui.view,{facing:'fixed'});
  const error=err=>{msg.textContent=err.message||'无法绘制人物，请尝试还原动作';msg.className='error'};
- const surface=C.poseViewport.create(canvas,ui,source,onViewport,error);
+
+ const pref='athumbnail.pose.mode';
+ let bbs=false;
+ try{bbs=localStorage.getItem(pref)==='bbs'}catch{}
+ const mount=()=>(bbs?C.poseViewport:C.poseATN).create(canvas,ui,source,onViewport,error);
+ let surface=mount();
+ for(const mode of ['atn','bbs'])$('mode-'+mode).onclick=()=>{
+  if(surface.active()||bbs===(mode==='bbs'))return;
+  surface.close();bbs=mode==='bbs';ui.hinge=null;ui.group.clear();
+  try{localStorage.setItem(pref,mode)}catch{}
+  surface=mount();sync();surface.render();canvas.focus({preventScroll:true});
+ };
  let previousPreset='';
  const record=()=>({draft:structuredClone(draft),swapped,preset:field.value,view:{...ui.view},adopt:$('rig-adopt')?.checked});
  const begin=()=>{pending??=record()};
@@ -115,9 +135,11 @@ function studio(){
   $('rig-view').textContent='环绕 '+Math.round(ui.view.yaw)+'°　俯仰 '+Math.round(ui.view.pitch)+'°';
   $('rig-zoom').textContent=Math.round(ui.zoom*100)+'%';
  }
- const values=()=>ui.move?C.jointOffset(draft,ui.joint):C.actorAngles(draft)[ui.joint];
+ const distal=()=>ui.hinge===ui.joint&&Object.hasOwn(C.flexJoints,ui.joint);
+ const scalePart=()=>ui.joint+(distal()?'Lower':'');
+ const values=()=>distal()?[0,1,2].map(i=>C.flexAngle(draft,ui.joint,i)):ui.move?C.jointOffset(draft,ui.joint):C.actorAngles(draft)[ui.joint];
  function sync(except){
-  const current=values(),off=ui.move;
+  const current=values(),lower=distal(),off=ui.move&&!lower;
   action('rotate').setAttribute('aria-pressed',!off);action('translate').setAttribute('aria-pressed',off);
   action('reset-joint').textContent=off?'肢体归位':'还原关节';
   action('straight').textContent=off?'全部归位':'角度归零';
@@ -135,30 +157,32 @@ function studio(){
    for(const el of [$('rig-size-range'),$('rig-size-number')])if(el!==except)el.value=size;
    $('rig-size-range').style.setProperty('--pct',(size-60)*100/130+'%');
   }
-  $('rig-flex').hidden=off||!bend;
+  $('rig-flex').hidden=lower||off||!bend;
   if(!off&&bend){
-   $('rig-mode-hint').textContent='拖白点摆姿势，左右拖橙点弯曲关节。';
+   $('rig-mode-hint').textContent='点小腿、前臂或橙色关节，再拖关节上的环弯曲。选中上段后可拖彩环旋转或拖箭头移动。';
    $('rig-flex-name').textContent=bend;
    const value=C.flexOf(draft)[ui.joint]||0;
    for(const input of [$('rig-flex-number'),$('rig-flex-range')])if(input!==except)input.value=value;
    $('rig-flex-range').style.setProperty('--pct',100*value/C.flexLimit+'%');
   }
-  $('rig-bone').textContent=C.joints[ui.joint];
-  $('rig-readout').textContent=C.joints[ui.joint]+' · '+'XYZ'[ui.axis]+'  '+ +current[ui.axis].toFixed(2)+(off?' 像素':'°');
+  $('rig-bone').textContent=lower?bend:C.joints[ui.joint];
+  $('rig-readout').textContent=(lower?bend:C.joints[ui.joint])+' · '+'XYZ'[ui.axis]+'  '+ +current[ui.axis].toFixed(2)+(off?' 像素':'°');
   for(let i=0;i<3;i++){
    const v=current[i],n=$('rig-deg-'+i),r=$('rig-range-'+i);
    const label=(off?['左右','上下','前后']:['前后','扭转','侧倾'])[i];
    r.parentElement.querySelector('label span').textContent=label;
    for(const input of [n,r]){
-    const max=off||input===r?lim:360;
-    if(+input.max!==max){
-     input.max=max;input.min=-max;input.step=off?(input===r?.1:.01):(input===r?1:.1);
+    const max=lower?(i===0?C.flexLimit:180):off||input===r?lim:360;
+    const min=lower&&i===0?0:-max;
+    input.disabled=lower&&ui.joint==='body'&&i!==0;
+    if(+input.max!==max||+input.min!==min){
+     input.max=max;input.min=min;input.step=off?(input===r?.1:.01):(input===r?1:.1);
     }
     input.setAttribute('aria-label',label+(off?'位移':'角度'));
    }
    if(except!==n)n.value=+v.toFixed(2);
    if(except!==r)r.value=v>180?v-360:v<-180?v+360:v;
-   r.style.setProperty('--pct',50*(+r.value/lim+1)+'%');
+   r.style.setProperty('--pct',100*(+r.value-r.min)/(r.max-r.min)+'%');
    r.parentElement.classList.toggle('is-axis',ui.axis===i);
   }
   action('undo').disabled=!undo.length;action('redo').disabled=!redo.length;
@@ -168,19 +192,32 @@ function studio(){
    b.setAttribute('aria-pressed',ui.joint===b.dataset.joint);
    b.classList.toggle('rig-shifted',!!draft.offsets?.[b.dataset.joint]);
   });
+  $('rig-scale-part').textContent=distal()?({body:'下躯干',ra:'右前臂',la:'左前臂',rl:'右小腿',ll:'左小腿'}[ui.joint]):({body:'上躯干',ra:'右上臂',la:'左上臂',rl:'右大腿',ll:'左大腿'}[ui.joint]||C.joints[ui.joint]);
+  for(const key of C.poseScaleKeys){
+   const value=C.poseScaleValue(draft,scalePart(),key);
+   if($('rig-scale-'+key)!==except)$('rig-scale-'+key).value=value;
+   $('rig-scale-value-'+key).textContent=value+'%';
+  }
+  $('mode-atn').setAttribute('aria-pressed',!bbs);
+  $('mode-bbs').setAttribute('aria-pressed',bbs);
+  if(!bbs&&!off)$('rig-mode-hint').textContent='拖白点摆姿势，拖彩环旋转，左右拖动关节点弯曲。';
+  if(bbs&&!lower)$('rig-mode-hint').textContent='点击骨骼，拖彩环旋转或拖箭头平移。Shift 点击多选。';
+  if(ui.group.size>1)$('rig-mode-hint').textContent='已选 '+ui.group.size+' 个关节 · 拖动箭头一起移动 · Shift 点击可增减选择。';
   view();
  }
- function setAxis(i,v){
+ function setAxis(i,v,move=ui.move){
   const k=ui.joint;
-  if(ui.move){const p=values().slice();p[i]=v;C.setJointOffset(draft,k,p);return}
+  if(distal()){C.setFlexAngle(draft,k,i,v);return}
+  if(move){const p=values().slice();p[i]=v;C.setJointOffset(draft,k,p);return}
   draft.angles[k]??=C.actorAngles(draft)[k].slice();draft.angles[k][i]=C.clamp(v,-360,360);
  }
  function onViewport(kind,data){
   if(kind==='view'){view();return}
   if(kind==='start')begin();
-  if(kind==='angle')setAxis(ui.axis,data);
-  if(kind==='bend')C.setFlex(draft,ui.joint,data);
+  if(kind==='angle')setAxis(ui.axis,data,false);
+  if(kind==='bend')bbs?C.setFlexAngle(draft,ui.joint,ui.axis,data):C.setFlex(draft,ui.joint,data);
   if(kind==='offset')C.setJointOffset(draft,ui.joint,data);
+  if(kind==='group-offset')for(const [joint,offset] of data)C.setJointOffset(draft,joint,offset);
   if(kind==='limb')draft.angles[ui.joint]=data.slice();
   if(kind==='end'||kind==='cancel')finish(kind==='cancel');
   sync();
@@ -248,6 +285,7 @@ function studio(){
  }
  function command(key){
   if(surface.active())return;
+  if(key==='scale-reset'){edit(()=>{for(const key of C.poseScaleKeys)C.setPoseScale(draft,scalePart(),key,100)});return}
   if(key==='browse'){
    finish();
    A.openPoseBrowser({actor:draft,army,view:{...ui.view},commit:(next,match)=>edit(()=>{
@@ -267,7 +305,7 @@ function studio(){
    return;
   }
   if(key==='translate'||key==='rotate'){
-   ui.move=key==='translate';ui.guides=true;$('rig-guides').checked=true;
+   ui.hinge=null;ui.move=key==='translate';ui.guides=true;$('rig-guides').checked=true;
    surface.draw();sync();canvas.focus({preventScroll:true});return;
   }
   if(key==='undo'||key==='redo'){
@@ -296,7 +334,7 @@ function studio(){
     if(ui.move)C.setJointOffset(draft,ui.joint,[0,0,0]);
     else{
      delete draft.angles[ui.joint];
-     C.setFlex(draft,ui.joint,C.poseById[draft.pose]?.flex?.[ui.joint]||0);
+     for(let axis=0;axis<3;axis++)C.setFlexAngle(draft,ui.joint,axis,C.flexAngle({pose:draft.pose},ui.joint,axis));
     }
    }
    if(key==='straight'){
@@ -325,6 +363,11 @@ function studio(){
   }
   ui.view=camera(draft);finish();surface.render();sync();
  });
+ for(const key of C.poseScaleKeys){
+  const input=$('rig-scale-'+key);
+  input.oninput=()=>{begin();C.setPoseScale(draft,scalePart(),key,+input.value);sync(input);surface.render(true)};
+  input.onchange=input.onblur=()=>{if(pending){finish();surface.render()}sync()};
+ }
  for(let i=0;i<3;i++)for(const id of ['rig-range-','rig-deg-']){
   const el=$(id+i);
   el.addEventListener('focus',()=>{ui.axis=i;surface.draw();sync(el)});
@@ -354,7 +397,7 @@ function studio(){
  };
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.joint){ui.joint=b.dataset.joint;sync();surface.draw();canvas.focus({preventScroll:true})}
+  if(b.dataset.joint){ui.joint=b.dataset.joint;ui.hinge=null;ui.group.clear();sync();surface.draw();canvas.focus({preventScroll:true})}
   if(b.dataset.depthCmd&&!army&&!surface.active()){
    const i=Number(b.dataset.part),cmd=b.dataset.depthCmd;
    edit(()=>C.jointLayers.setDepth(draft,i,cmd==='zero'?0:(draft.jointDepth?.[i]||0)+(cmd==='front'?1:-1)));

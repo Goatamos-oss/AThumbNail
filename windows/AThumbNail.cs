@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.25.0")]
-[assembly: AssemblyFileVersion("0.6.25.0")]
+[assembly: AssemblyVersion("0.6.25.1")]
+[assembly: AssemblyFileVersion("0.6.25.1")]
 
 internal static class Program {
     // A coarse, local RAM budget. Never send an inventory of the machine
@@ -438,6 +438,10 @@ internal sealed class Window : Form {
         }
     }
     void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
+        if (e.Request.Uri == Library.Origin + "/local/maps") {
+            WorldMaps.Serve((CoreWebView2)sender, e);
+            return;
+        }
         const string libraryPrefix = Library.Origin + "/local/library/";
         if (e.Request.Uri.StartsWith(libraryPrefix, StringComparison.Ordinal)) {
             ServeLibrary((CoreWebView2)sender,e,e.Request.Uri.Substring(libraryPrefix.Length));

@@ -37,3 +37,8 @@
  :is(#access-choice,#launch-update) section{padding:13px;margin:14px 0}
  :is(#access-choice,#launch-update) li{font-size:13px}
 }
+
+/* Reserve the row for the code field and fit the submit button to its label. */
+#access-choice #desktop-pass{flex:1 1 0;width:0;cursor:text;caret-color:#102f2c}
+#access-choice form button[type=submit]{flex:0 0 auto;width:auto;white-space:nowrap}
+#access-choice #desktop-pass:focus{outline:3px solid #2383d4;outline-offset:2px}

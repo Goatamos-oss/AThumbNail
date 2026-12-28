@@ -267,7 +267,7 @@ A.playerPanel=(a,tab,stage=null)=>{
   if(a.uniform||a.brim)html+=note('更换皮肤会显示新皮肤的衣服和帽子。纯色服装和帽檐可在「装备」中重新开启。');
   if(a.skin.startsWith('file-'))html+=`<button class="current-skin" data-action="preview-skin" title="预览不带装备的皮肤">${thumb('skinface',a.skin,48,48)}<span class="cut">${esc(a.player||'本机皮肤')}<small>${a.slim?'细手臂':'经典'} · 预览皮肤</small></span>${icon('next')}</button>`;
   if(a.armorOnly||stage)html+=toggle('隐身 · 只显示装备','a.armorOnly')+(a.armorOnly?note('关闭后显示玩家皮肤。'):'');
-  html+=toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer');
+  html+=toggle('细手臂模型','a.slim')+toggle(C.i18n.english?'Child model':'小孩模型','a.childModel')+toggle('显示皮肤外层','a.outer');
   if(a.outer&&!a.armorOnly){
    html+=select('头部外层','a.headOverlay',{skin:'跟随皮肤',none:'隐藏头部外层',...skinList()},'',a.headOverlay||'skin');
    if(a.headOverlay&&!['skin','none'].includes(a.headOverlay))html+=note('只借用该皮肤的头发或帽子，脸和衣服仍属于当前角色。');
@@ -712,7 +712,7 @@ A.objectPanel=()=>{
     const xy='<div class="desk-xy">'+field('X','x',-480,1760)+field('Y','y',-200,1600)+field('高度','size',55,1550)+field('旋转','rotation',-180,180,'°')+'</div>';
     const anchored=C.placedStand(s.background,a);
     html+=details('位置与大小',xy+lane,true,'move')+
-     details('皮肤与装饰',line(btn('skin','更换皮肤','user'),btn('capes','选择披风','sticker'))+toggle('细手臂模型','a.slim')+toggle('显示皮肤外层','a.outer')+
+     details('皮肤与装饰',line(btn('skin','更换皮肤','user'),btn('capes','选择披风','sticker'))+toggle('细手臂模型','a.slim')+toggle(C.i18n.english?'Child model':'小孩模型','a.childModel')+toggle('显示皮肤外层','a.outer')+
       slide('头部大小 (%)','a.headScale',60,180)+textField('名称','a.name',24)+line(btn('nameplate','加名牌','type'),btn('save-character','保存角色','save')),false,'user')+
      outlinePanel(a)+details('遮挡与透视',depth+layerOrder+masking+(anchored?'':standing),false,'layers')+
      details('特殊状态',damage,false,'hit')+duel;

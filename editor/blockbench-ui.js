@@ -5,16 +5,17 @@
 const C=window.CoverStudio,A=C.app,{$,btn,esc,icon}=A;
 const L=(zh,en)=>C.i18n.english?en:zh;
 function pick(where){
- A.pick('.bbmodel,.png,.jpg,.jpeg,.webp',files=>A.openBlockbench(files,where),{multiple:true});
+ A.pick('.bbmodel,.blend,.glb,.gltf,.fbx,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp',files=>A.openBlockbench(files,where),{multiple:true});
 }
 A.openBlockbench=async(files,where='label')=>{
- const list=Array.from(files),models=list.filter(f=>/\.bbmodel$/i.test(f.name));
- if(models.length!==1){A.warn('请选择一个 .bbmodel 文件，可同时选择贴图。');return}
+ const list=Array.from(files),models=list.filter(C.modelFile);
+ if(models.length!==1){A.warn(L('请选择一个模型，可同时选择材质、贴图和 BIN 文件。','Pick one model and any materials, textures or BIN files.'));return}
  const task=new AbortController(),scene=A.space;
- A.modal('导入模型',A.note('正在读取 Blockbench 工程…'),btn('close','取消'),415);
+ A.modal('导入模型',A.note(L('正在读取模型…','Reading model…')),btn('close','取消'),415);
  A.disposePanel=()=>task.abort();
  try{
-  const pack=await C.readBlockbench(models[0],list,task.signal);
+  const read=/\.bbmodel$/i.test(models[0].name)?C.readBlockbench:C.readMeshModel;
+  const pack=await read(models[0],list,task.signal);
   if(task.signal.aborted||scene!==A.space)return;
   browse({pack,where});
  }catch(e){if(!task.signal.aborted){A.close();A.warn(e)}}
@@ -43,14 +44,14 @@ function browse({pack,where,edit}){
   '<div id="bb-timeline" hidden><input aria-label="'+L('定格帧','Frame')+'" id="bb-time" type="range" min="0" value="0"><output id="bb-frame"></output></div>':'';
  const tools=edit?'':btn('bb-file','换模型','folder',use,'flat')+'<span class="fill"></span>'+
   '<select id="bb-use" aria-label="添加方式">'+A.option(choices,use)+'</select>';
- A.modal(edit?'编辑模型贴图':'Blockbench · '+pack.name,
+ A.modal(edit?'编辑模型贴图':(pack.format||'Blockbench')+' · '+pack.name,
   '<div id="bb-browser"><div class="bb-view">'+
   '<canvas width="660" height="510" id="bb-preview" aria-label="模型预览，左右拖动旋转"></canvas>'+
   '<div class="bb-angles"><span>'+L('拖动预览旋转','Drag to rotate')+'</span>'+
   '<button id="bb-front">'+L('正面','Front')+'</button><button id="bb-back">'+L('背面','Back')+'</button>'+
   '<button id="bb-reset">'+L('复位','Reset')+'</button></div></div>'+
   '<div class="bb-settings">'+combo+
-  (!edit?'<label class="bb-hidden"><input type="checkbox" id="bb-hidden">'+L('包含隐藏部件','Include hidden parts')+'</label>':'')+
+  (!edit&&!pack.meshFaces?'<label class="bb-hidden"><input type="checkbox" id="bb-hidden">'+L('包含隐藏部件','Include hidden parts')+'</label>':'')+
   '<div class="bb-top"><strong>'+L('贴图','Textures')+'</strong><small id="bb-info"></small></div>'+
   '<div id="bb-tiles" class="scroll"></div>'+
   '<div role="status" id="bb-state" class="caption"></div></div></div>',
@@ -89,7 +90,7 @@ function browse({pack,where,edit}){
     const index=Number(clip?.value??-1),take=pack.clips[index];
     const seconds=take?Math.min(take.duration,+time.value/take.fps):0;
     if(take)$('bb-frame').textContent=time.value+' / '+time.max+' · '+seconds.toFixed(2)+'s';
-    asset=C.blockbenchAsset(pack,{clip:index,time:seconds,includeHidden:hidden.checked});
+    asset=C.blockbenchAsset(pack,{clip:index,time:seconds,includeHidden:hidden?.checked});
    }
    C.images.set(tmp,asset.image);draw();
    info.textContent=asset.cuboids.blocks.length+L(' 方块',' cubes')+' · '+asset.cuboids.triangles.length+L(' 三角面',' tris');

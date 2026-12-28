@@ -293,7 +293,7 @@ A.unmountSpace=d=>{
  A.traceLayer.unmount(d);
  A.space=null;space.hidden=true;space.replaceChildren();document.body.classList.remove('in-space');
  A.thumbnailReview?.sync();
- document.title=A.s.name+' · AThumbNail（测试版）';
+ document.title=A.s.name+' · AThumbNail';
 };
 A.requestExitSpace=()=>{
  const d=A.space;if(!d||d.loading)return;

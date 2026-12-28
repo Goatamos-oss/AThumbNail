@@ -356,7 +356,7 @@ function vault(origin){
  root.addEventListener('keydown',e=>{
   if(e.isComposing)return;
   const keyName=e.key,edit=e.target.matches('input'),selected=e.target.closest('[data-asset-id]');
-  if(e.ctrlKey&&keyName.toLowerCase()==='f'){e.preventDefault();q.focus();q.select();return}
+  if((e.ctrlKey||e.metaKey)&&keyName.toLowerCase()==='f'){e.preventDefault();q.focus();q.select();return}
   if(keyName==='Enter'&&(edit||selected)&&!e.repeat){e.preventDefault();use();return}
   if(keyName==='ArrowDown'&&edit&&results.length){e.preventDefault();select(results[0].id,true);return}
   if(!selected||!/^Arrow(Left|Right|Up|Down)$/.test(keyName))return;

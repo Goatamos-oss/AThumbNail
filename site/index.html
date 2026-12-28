@@ -4,7 +4,7 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <title>AThumbNail · Minecraft 封面编辑器</title>
- <meta name="description" content="免费的 Minecraft 封面编辑器。下载 Windows 版或在线编辑，使用 100 套模板、3D 布景、Java 和基岩版存档取景。">
+ <meta name="description" content="免费的 Minecraft 封面编辑器。下载 Windows、macOS 或 Linux 版，也可在线编辑，使用 100 套模板、3D 布景、Java 和基岩版存档取景。">
  <meta name="theme-color" content="#081e31">
  <meta property="og:title" content="AThumbNail · Minecraft 封面编辑器">
  <meta property="og:description" content="100 个可编辑构图，支持 Java 版和基岩版存档取景、人物与军团、光影和分层导出。">
@@ -69,7 +69,7 @@
  <script src="gallery.js?v={{VERSION}}" defer></script>
  <script src="editor/theme-spec.js?v=1" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-solstice6" defer></script>
+ <script src="app.js?v={{VERSION}}-solstice6-r1" defer></script>
  <script src="playground.js?v={{VERSION}}-solstice5" defer></script>
 </head>
 <body data-release="{{VERSION}}">
@@ -404,11 +404,31 @@
    <img src="icon.svg" alt="" width="70" height="70">
    <div>
     <h2 id="download-title" data-en="Download AThumbNail">下载 AThumbNail</h2>
-    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
+    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}} R1</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
    </div>
    <div class="dl-actions">
     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/releases/latest"><svg><use href="#i-git"/></svg>GitHub</a>
+   </div>
+  </div>
+  <div class="linux-panel mac-panel">
+   <div class="linux-platform">
+    <svg class="px" aria-hidden="true" viewBox="0 0 62 55">
+     <rect x="5" y="3" width="52" height="37" rx="5" fill="#153b39"/>
+     <rect x="9" y="7" width="44" height="28" rx="2" fill="#85d9c1"/>
+     <path d="M9 35 22 19 31 27 39 16 53 35Z" fill="#247160"/>
+     <path d="M26 40h10v6h8v3H18v-3h8z" fill="#153b39"/>
+     <circle cx="18" cy="14" r="3" fill="#fff2b5"/>
+    </svg>
+    <div>
+     <h3 data-en="macOS Universal">macOS 通用版</h3>
+     <p class="meta" style="flex-wrap:wrap"><span>macOS 13+</span><b>·</b><span>Apple Silicon / Intel</span></p>
+     <p class="meta" data-en="Beta · Not notarized by Apple">测试版 · 未经 Apple 公证</p>
+    </div>
+   </div>
+   <div class="linux-actions">
+    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/AThumbNail-{{VERSION}}-mac-universal.zip"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .zip">下载 .zip</span></a>
+    <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}-r1/docs/MAC.md"><span data-en="Installation notes">安装说明</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
    </div>
   </div>
   <div class="linux-download linux-panel">
@@ -428,8 +448,8 @@
     </div>
    </div>
    <div class="linux-actions">
-    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-1_all.deb" aria-label="下载 Linux 版 (.deb)" data-label="Download for Linux (.deb)"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .deb">下载 .deb</span></a>
-    <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}/docs/LINUX.md"><span data-en="Installation notes">安装说明</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-2_all.deb" aria-label="下载 Linux 版 (.deb)" data-label="Download for Linux (.deb)"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .deb">下载 .deb</span></a>
+    <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}-r1/docs/LINUX.md"><span data-en="Installation notes">安装说明</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
    </div>
   </div>
   <div class="verify">

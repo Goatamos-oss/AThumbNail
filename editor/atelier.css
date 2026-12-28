@@ -117,3 +117,5 @@ label[for=pen-feather]{margin-top:15px;font-size:12px}
 .mob-editor #rig-mode-hint{min-height:0}
 .mob-editor #rig-result{min-height:20px}
 @media(max-height:760px){.mob-editor .rig-parts{max-height:94px}}
+#rig-editor [aria-label="动作模式"] button{flex:1;font-weight:700}
+#rig-editor [aria-label="动作模式"] button[aria-pressed=true]{background:#235bb5;color:white;border-color:#92bcff}

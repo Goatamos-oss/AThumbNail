@@ -7,8 +7,11 @@
  else window.CoverStudio.releases=records;
 })({
  '0.6.25':{
-  date:'2026-12-28',title:['100 套可编辑模板','100 editable templates'],
+  date:'2026-12-28',title:['R1 · macOS、动作编排与模型导入','R1 · macOS, poses and model imports'],
   items:[
+   ['2D 和 3D 都能打开动作编排。切换 BBS 可拖动骨骼旋转、平移。在右侧调整缩放。','Open Pose Studio in 2D or 3D. In BBS mode drag bones to rotate or move them. Scale on the right.','diamond','动作编排','Pose Studio'],
+   ['新增 Kid 小孩模型。Windows 与 macOS 可用个人 API 密钥查找 CurseForge 地图。Mac 支持 Command 快捷键。','Use the Kid model and Mac Command shortcuts. Search CurseForge maps with a personal key on Windows and macOS.','grass','桌面版','Desktop'],
+   ['导入静态 OBJ、FBX、GLB、glTF 和部分 Blender 网格。配套材质和贴图请一起选中。','Import static OBJ, FBX, GLB, glTF and supported Blender meshes. Select sidecar files and textures together.','diamond','模型','Models'],
    ['新增 49 套，更新原有 51 套。官网和编辑器都能按名称、作者或编号查找。','49 additions and 51 revisions. Search by name, creator or ID on the website or in the editor.','grass','模板库','Template library'],
    ['在模板库试试 T039 的双锤对决、J016 的开箱场景和 WU011 的成就布局。','Try T039 for a mace duel, J016 for a treasure chest or WU011 for an achievement layout.','diamond','动作和道具','Poses and props'],
    ['网页版按需加载工程。桌面版自带全部 100 份工程。','The web editor loads templates on demand. Desktop builds include all 100 projects.','grass','按需加载','On demand']

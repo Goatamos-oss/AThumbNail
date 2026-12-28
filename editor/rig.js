@@ -112,9 +112,9 @@ function liftedUp(a){
 }
 // The distal transform uses the original limb's local coordinates. Attaching
 // the item or the sole to it therefore preserves all existing offsets.
-function hinged(upper,delta,centre){
- if(!delta)return upper;
- const rotate=fn(delta);
+function hinged(upper,delta,centre,yaw=0,roll=0,split=false){
+ if(!delta&&!yaw&&!roll&&!split)return upper;
+ const rotate=fn(delta,yaw,roll);
  upper.fold={
   centre,slope:Math.tan(delta*DEG/2),depth:p=>p[2],
   lower:([x,y,z])=>{
@@ -130,13 +130,20 @@ function skeleton(a){
  const yaw=fn(0,a.yaw%360,0),view=fn(a.pitch,0,a.roll),rest=restRotation(a);
  const local=a.stagePose?poseBasis(a.stagePose):null;
  const world=v=>view(yaw(local?local(v):v));
+ const child=!!a.childModel&&!a.mob&&!a.viewHand;
  const root=v=>{
+  // Keep the soles on the original floor plane while shortening the body.
+  if(child)v=[v[0]*.72,(v[1]+12)*.66-12,v[2]*.72];
   if(rest)v=rest(v);
   return world(a.mirror?[-v[0],v[1],v[2]]:v);
  };
  const bone=(parent,key,p)=>part(parent,add(p,C.jointOffset(a,key)),angles[key]);
- const body=bone(root,'body',[0,0,0]);
- const neck=bone(body,'head',[0,12,0]),headScale=(a.headScale??100)*.01;
+ const pelvis=bone(root,'body',[0,0,0]);
+ const waist=!a.mob&&!a.viewHand?C.jointBend(a,'body'):0;
+ const split=k=>[k,k+'Lower'].some(q=>C.partScale(a,q).some(v=>v!==1));
+ const body=waist||!a.mob&&!a.viewHand&&split('body')
+  ?hinged(v=>pelvis(add(fn(waist)(add(v,[0,-6,0])),[0,6,0])),-waist,6,0,0,true):pelvis;
+ const neck=bone(body,'head',[0,12,0]),headScale=(a.headScale??100)*.01*(child?1.34:1);
  const head=headScale===1?neck:v=>neck(v.map(q=>q*headScale));
  // Scale the entire chain from the shoulder, before bending. Sleeve, elbow,
  // cuff, armor, grip, held mesh and tip anchors stay on a single skeleton.
@@ -149,7 +156,7 @@ function skeleton(a){
  const la=chain('la',4+arm/2);
  const rl=bone(root,'rl',[-2,0,0]),ll=bone(root,'ll',[2,0,0]);
  if(!a.mob&&!a.viewHand){
-  for(const [k,f] of Object.entries({ra,la,rl,ll}))hinged(f,C.jointBend(a,k),k.endsWith('a')?-4:-6);
+  for(const [k,f] of Object.entries({ra,la,rl,ll}))hinged(f,C.jointBend(a,k),k.endsWith('a')?-4:-6,C.flexAngle(a,k,1),C.flexAngle(a,k,2),split(k));
  }
  return {arm,angles,root,world,view,rest,body,head,ra,la,rl,ll};
 }
@@ -164,7 +171,7 @@ C.poseRig=(a,measure=false)=>{
   return probe;
  }
  for(const [key,tip] of Object.entries({body:[0,10,0],head:[0,4.1,3.5],ra:[0,-8.5,0],la:[0,-8.5,0],rl:[0,-11,0],ll:[0,-11,0]})){
-  const bone=s[key],center=bone([0,0,0]),parent=['head','ra','la'].includes(key)?s.body:s.root;
+  const bone=s[key],center=(key==='body'?distal(bone):bone)([0,0,0]),parent=['head','ra','la'].includes(key)?s.body:s.root;
   const origin=parent([0,0,0]),[,y,z]=s.angles[key],frames=[fn(0,y,z),fn(0,0,z),v=>v];
   const ring=(axis,rad,radius)=>{
    const v=[0,0,0];v[(axis+1)%3]=Math.cos(rad)*radius;v[(axis+2)%3]=Math.sin(rad)*radius;
@@ -175,7 +182,17 @@ C.poseRig=(a,measure=false)=>{
   const shift=vector(C.jointOffset(a,key));
   const anchor=center.map((x,i)=>x-shift[i]);
   joints[key]={center,tip:distal(bone)(tip),ring,basis,anchor};
-  if(Object.hasOwn(C.flexJoints,key))joints[key].hinge=bone([0,key.endsWith('a')?-4:-6,0]);
+  if(Object.hasOwn(C.flexJoints,key)){
+   const y=key==='body'?6:key.endsWith('a')?-4:-6;
+   joints[key].hinge=bone([0,y,0]);
+   const yaw=C.flexAngle(a,key,1),roll=C.flexAngle(a,key,2);
+   const frames=[fn(0,yaw,roll),fn(0,0,roll),v=>v];
+   joints[key].hingeRing=(axis,t,r)=>{
+    const v=[0,0,0];
+    v[(axis+1)%3]=Math.cos(t)*r;v[(axis+2)%3]=Math.sin(t)*r;
+    return bone(add(frames[axis](v),[0,y,0]));
+   };
+  }
  }
  return {joints,root:s.root,world:s.world};
 };
@@ -311,6 +328,19 @@ function geometry(a,mounted=false){
   return f;
  };
  const rightArm=sleeve(ra,a.hands.right),leftArm=sleeve(la,a.hands.left);
+ const partKeys=new Map([[body,'body'],[head,'head'],[rightArm,'ra'],[leftArm,'la'],[rl,'rl'],[ll,'ll']]);
+ const scaled=new Map();
+ function meshScale(f,lower=false){
+  const key=partKeys.get(f),transform=lower?distal(f):f;
+  if(!key||a.mob||a.viewHand)return transform;
+  const name=key+(lower?'Lower':'');
+  if(!scaled.has(name)){
+   const scale=C.partScale(a,name),y=f.fold?.centre??(key==='head'?4:0);
+   scaled.set(name,scale.every(v=>v===1)?transform:
+    p=>transform([p[0]*scale[0],y+(p[1]-y)*scale[1],p[2]*scale[2]]));
+  }
+  return scaled.get(name);
+ }
  // Use joint depth, not the screen side or the direction of the boot.
  // A mirrored rider exchanges sides. Boots and bent knees share the tag.
  const far=(r,l)=>r([0,0,0])[2]<l([0,0,0])[2]?r:l;
@@ -345,7 +375,9 @@ function geometry(a,mounted=false){
   // Miter the two halves on their shared angle bisector. The cut is
   // different for each atlas layer (skin, sleeve, trim, armor). At extreme
   // thickness a slight taper keeps the inside from folding through itself.
-  const fold=f.fold;
+  const hinge=f.fold;
+  const fold=hinge&&y<hinge.centre&&Y>hinge.centre?hinge:null;
+  const rigid=meshScale(f,!!hinge&&Y<=hinge.centre);
   let taper=1;
   if(fold){
    const depth=Math.max(Math.abs(fold.depth([X,0,z])),Math.abs(fold.depth([X,0,Z])));
@@ -362,13 +394,13 @@ function geometry(a,mounted=false){
    if(mounted&&(f===farLeg||f===farArm))meta.farLimb=true;
    if(numbered)meta.jointCode=jointCode(f);
    if(!fold||axis[1]){
-    addFace(axis[1]<0?distal(f):f,A,B,D,src,uv,axis,meta);
+    addFace(fold&&axis[1]<0?meshScale(f,true):rigid,A,B,D,src,uv,axis,meta);
     return;
    }
    const seam=(p,sign)=>[p[0]*taper,fold.centre+sign*fold.slope*fold.depth(p)*taper,p[2]*taper];
-   const [tu,tv,tw,th]=uv,half=th/2;
-   const strip=(bone,a,b,c,d,start)=>{
-    const tile=[tu,start,tw,half];
+   const [tu,tv,tw,th]=uv,half=th*(Y-fold.centre)/(Y-y);
+   const strip=(bone,a,b,c,d,start,span)=>{
+    const tile=[tu,start,tw,span];
     if(taper===1&&a[1]===b[1]&&c[1]===d[1]){
      addFace(bone,a,b,c,src,tile,axis,meta);return;
     }
@@ -376,10 +408,10 @@ function geometry(a,mounted=false){
     // triangle pair, reversing the UVs at the opposite corner.
     const tri={...meta,triangle:true};
     addFace(bone,a,b,c,src,tile,axis,tri);
-    addFace(bone,d,c,b,src,[tu+tw,start+half,-tw,-half],axis,tri);
+    addFace(bone,d,c,b,src,[tu+tw,start+span,-tw,-span],axis,tri);
    };
-   strip(f,A,B,seam(A,-1),seam(B,-1),tv);
-   strip(fold.lower,seam(A,1),seam(B,1),D,[B[0],D[1],B[2]],tv+half);
+   strip(meshScale(f),A,B,seam(A,-1),seam(B,-1),tv,half);
+   strip(meshScale(f,true),seam(A,1),seam(B,1),D,[B[0],D[1],B[2]],tv+half,th-half);
   };
   face('front',[x,Y,Z],[X,Y,Z],[x,y,Z],u+d,v+d,w,h,[0,0,1]);
   face('back',[X,Y,z],[x,Y,z],[X,y,z],u+d+w+d,v+d,w,h,[0,0,-1]);

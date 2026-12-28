@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,esc,btn,card,thumb,search,section,note,bar}=A;
-const desktop=location.origin==='https://editor.athumbnail.invalid'&&!!window.chrome?.webview;
+const desktop=location.origin==='https://editor.athumbnail.invalid'&&!!(window.aThumbDesktop||window.chrome?.webview);
 const nativeButton=()=>desktop?btn('model-cache','读取本机 Hoplite','box','','primary'):'';
 const fromFile=()=>btn('model-file','选择资源包','folder','',desktop?'':'primary');
 const imported=()=>btn('model-remove','移除本地包','trash','','flat');

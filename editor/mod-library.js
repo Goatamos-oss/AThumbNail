@@ -8,8 +8,9 @@ function intro(where){
  if(last)return browse(last.pack,last.row,where==='head'?'head':last.side);
  const target=['head','left','right'].includes(where)?where:'';
  A.modal('导入模型','<div class="bb-import">'+
-  btn('bb-file','Blockbench · .bbmodel','box',target,'primary wide')+
-  A.note('可同时选择外部贴图，或直接将工程和图片一起拖进编辑器。')+
+  btn('bb-file',C.i18n.english?'Choose 3D model':'选择 3D 模型','box',target,'primary wide')+
+  A.note('Blockbench · Blender · OBJ · FBX · GLB · glTF')+
+  A.note(C.i18n.english?'Static mesh. Pick the .mtl, .bin and textures together with your model.':'静态网格。外部的 .mtl、.bin 和贴图请与模型一起选择。')+
   btn('mod-file','选择模组 JAR','folder',target,'wide')+
   A.note('支持 Java 版模组的物品、方块和 GeckoLib 骨骼模型。只读取本地资源。')+
   '</div>',btn('close','取消')+btn('bb-example','试用显示器示例','screen',target),470);
@@ -37,7 +38,7 @@ function browse(pack,start,where){
  const scene=A.space,actor=scene?scene.draft.actors.find(a=>a.id===scene.staging.id()):A.actor();
  const choices={label:'作为独立元素',...(actor?{right:'放到右手',left:'放到左手',head:'佩戴在头部'}:{})};
  const catalog=last={pack,row:start,side:Object.hasOwn(choices,where)?where:'label'};
- const controls=btn('bb-file','Blockbench','box',where)+btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
+ const controls=btn('bb-file',C.i18n.english?'3D model':'3D 模型','box',where)+btn('mod-file','换一个 JAR','folder')+btn('mod-forget','关闭模组','trash','','flat')+
   '<span class="fill"></span><select id="mod-use" aria-label="添加方式">'+A.option(choices,catalog.side)+'</select>'+
   '<button id="mod-add" class="primary" disabled>'+(scene?'添加到布景':'添加到封面')+'</button>';
  A.modal('模组模型 · '+pack.title,`<div id="mod-library">

@@ -132,3 +132,8 @@ Studio 等工作区使用 [Lucide](https://lucide.dev/) 的部分图标，来自
 ## 联网范围
 
 首次加载、补齐缺失的玩家皮肤和切换未缓存的原版材质需要联网。通过校验的素材保存在本机缓存，之后可以离线编辑和导出。原图对照在本机没有对应文件时访问 YouTube 的缩略图服务器。按玩家名导入会将用户名或公开 UUID 发送给玩家资料及皮肤服务。检查更新由用户点击触发，并行查询 Amosgame 和 GitHub Releases。编辑不需要登录。打开创意工坊会从 AThumbNail 社区读取公开作品。投稿、点赞和举报使用 GitHub 授权登录，投稿经审核后公开。界面主题只分享设置值，不会附带本地字体。投稿不会自动附加本地工程、世界存档或模组 JAR。文件类投稿会公开选中的图像像素和相应模型参数，详见[工坊说明](docs/WORKSHOP.md)。
+
+## Static mesh imports and macOS distribution
+
+- [three.js r180](https://github.com/mrdoob/three.js/tree/r180), including OBJLoader, FBXLoader and GLTFLoader, [fzstd 0.1.1](https://github.com/101arrowz/fzstd), and fflate are distributed under MIT terms. See editor/vendor/mesh-codecs-LICENSE.txt. The bundle is built from tools/mesh-codecs with npm ci and node build.cjs. Its streaming decoder has a reduced memory window limit.
+- The community macOS port includes Electron, Chromium and two Java runtimes. See Contents/Resources/app/Electron-LICENSE, Electron-LICENSES.chromium.html and the legal directories in Contents/Resources/java. The macOS shell is distributed only in the macOS archive.

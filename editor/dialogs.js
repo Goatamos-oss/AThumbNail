@@ -314,6 +314,18 @@ A.openSavedScene=restore;
 const playerId=()=>A.space?'stage-player':'player';
 function skinFor(actor,key,player='',slim=C.detectSlim(C.images.get(key)),source=''){
  if(!A.pickPlayerSkin(actor,{skin:key,player,slim,outer:true},player)){C.discardImage(key);return}
+ if(!player){
+  const en=C.i18n.english;
+  A.modal(en?'Choose skin model':'选择皮肤模型',
+   '<p>'+(en?'Skin applied. Choose a model.':'皮肤已导入，请选择人物模型。')+'</p>',
+   ['Steve','Alex','Kid'].map((name,i)=>'<button type="button" data-skin-model="'+i+'" aria-pressed="'+(i===(actor.childModel?2:slim?1:0))+'">'+name+' · '+(en?['Classic','Slim','Child']:['标准','细手臂','小孩'])[i]+'</button>').join(''),460);
+  for(const b of $('modal-actions').querySelectorAll('[data-skin-model]'))b.onclick=()=>{
+   const model=+b.dataset.skinModel;
+   A.close();
+   A.editPlayer(actor,a=>{a.slim=model===2?slim:model===1;a.childModel=model===2});
+  };
+  return;
+ }
  const message='已将'+(player?' '+player+' ':'')+'皮肤套用到「'+actor.name+'」';
  A.toast(source?message+' · '+source:message);
  const status=$(playerId()+'-status');
@@ -413,7 +425,7 @@ document.addEventListener('drop',async e=>{
  if(!e.dataTransfer.types.includes('Files'))return;
  e.preventDefault();
  const files=Array.from(e.dataTransfer.files),first=files[0];
- if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&files.some(f=>/\.bbmodel$/i.test(f.name))){
+ if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&files.some(C.modelFile)){
   A.openBlockbench(files).catch(A.warn);return;
  }
  if(A.s&&!A.projectHome.visible&&!A.space?.loading&&$('busy').hidden&&!$('modal').open&&
@@ -537,7 +549,7 @@ A.dialogActions={
  },
  'preview-skin':()=>{
   const a=activePlayer();if(!a)return;
-  const raw={...C.blankActor(),skin:a.skin,slim:a.slim,outer:a.outer,pose:'calm',yaw:338};
+  const raw={...C.blankActor(),skin:a.skin,slim:a.slim,childModel:a.childModel,outer:a.outer,pose:'calm',yaw:338};
   A.modal((a.player||a.name)+' · 皮肤预览','<div class="skin-pair"><canvas id="see-skin" width="270" height="430" aria-label="正面"></canvas><canvas id="skin-back" width="270" height="430" aria-label="背面"></canvas></div>'+note('预览暂时隐藏装备。关闭后，封面里的盔甲、手持物和动作都会保留。'),btn('close','完成'));
   C.actorThumb($('see-skin').getContext('2d'),raw,428);
   C.actorThumb($('skin-back').getContext('2d'),{...raw,yaw:158},428);
@@ -553,7 +565,8 @@ A.dialogActions={
   const p=C.plateByRef[A.s.background.ref];if(!p)return;
   A.modal('选择脚底位置',note(p.hint)+`<div style="position:relative;margin-top:14px"><img src="${A.photoPath(p)}" style="width:100%;display:block;border-radius:7px" alt="${p.name}">${p.stands.map(([x,y],i)=>`<button class="primary" data-action="put" data-val="${i}" style="position:absolute;left:${x/12.8}%;top:${y/7.2}%;transform:translate(-50%,-84%);border-radius:50%;width:32px;height:32px">${i+1}</button>`).join('')}</div>`,btn('close','取消'),648);
  },
- help:()=>A.modal('AThumbNail · 免费测试版',
+ help:()=>A.modal('AThumbNail · 使用说明',
+  '<p>基于 Goatamos-oss 发布的 AThumbNail 修改的 macOS 移植版。<a href="https://github.com/Goatamos-oss/AThumbNail" target="_blank" rel="noopener">原项目</a></p>'+
   section('找功能 · Ctrl+K')+note('两个工作区都能搜索。试着输入「分离手臂」「半砖」或「换天」，按 ↑ ↓ 选择，回车打开。')+
   section('选模板')+note('在左侧按分类选封面，在底部点选要改的图层。点「原封面」可以对比参考图。')+
   section('换背景')+note('可导入图片，或在 3D 布景中打开内置场景、Java 或基岩版存档。先点方块放人物，再取景、调光和天空。回到 2D 后可以从「重新取景」继续改。')+

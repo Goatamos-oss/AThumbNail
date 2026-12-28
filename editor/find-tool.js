@@ -102,7 +102,7 @@ function shortcuts(d){
   if(d)A.focusSpaceTool('graphics');else A.openSpace('camera','','graphics');
  });
  add('布景','3D 光影与渲染','sun',d?'光影 · 原版、增强、光源方向':'3D 布景 → 光影','保存天气 光影方案 原版 光源 太阳高度 方向 打光 光线 阴影 逆光 渲染模式 增强 vanilla light guangying',pane('light'));
- add('素材','导入模组模型','box','导入模型 · Blockbench / JAR','blockbench bbmodel .bbmodel bb 工程 模型导入 导入模型 mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
+ add('素材','导入模组模型','box','导入模型 · Blockbench / Blender / OBJ / FBX / glTF / JAR','blockbench bbmodel .bbmodel bb blender .blend obj .obj fbx .fbx glb .glb gltf .gltf mtl 工程 模型导入 导入模型 mod model jar geckolib 物品模型 方块模型 自定义模型 模组 moxing','mod-library');
  add('编辑','选择与框选','cursor','按住 Shift 多选 · Ctrl+A 全选','选中 多选 选择模式 框选 批量',()=>d?document.querySelector('[data-stage-tool="select"]').click():A.run('canvas-select'));
  if(d)add('编辑','整格与自由摆放','magnet','自由放置 · N 切换','吸附 半格 非整格 坐标 网格 对齐',()=>{A.run('finder-pane','stage');$('stage-snap').click()});
  add('角色','关节图层','layers',d?'动作编排 → 关节图层':'姿势 → 关节图层','手臂 左腿 右腿 内部 排序 远近 关节 遮挡 坐骑 骑马 穿插 关节层级 joint layers rider order',()=>{

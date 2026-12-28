@@ -4,15 +4,16 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
 C.version='0.6.25';
-C.windowsRevision=0;
+C.windowsRevision=1;
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';
 const api='https://api.github.com/repos/Goatamos-oss/AThumbNail/releases/latest';
 const version=/^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/;
-const fileName=v=>'AThumbNail-'+v+'-win-x64.exe';
+const mac=!!window.aThumbDesktop;
+const fileName=v=>'AThumbNail-'+v+(mac?'-mac-universal.zip':'-win-x64.exe');
 const MiB=n=>(n/1048576).toFixed(1)+' MB';
-const maxSize=240*1024*1024;
+const maxSize=(mac?512:240)*1024*1024;
 function compare(a,b){
  if(typeof a!=='string'||typeof b!=='string'||!version.test(a)||!version.test(b))throw Error('版本信息不完整');
  const x=a.split('.'),y=b.split('.');
@@ -27,11 +28,11 @@ function manifest(info,from='website'){
  const gh=from==='github';
  if(gh?info?.draft||info?.prerelease||!String(info?.tag_name||'').startsWith('v'):info?.project!=='AThumbNail')throw Error('发布清单不属于此项目');
  const v=gh?info.tag_name.slice(1):info.version;
- const revision=gh?0:info.windows?.revision??0,newer=newerBuild(v,revision);
- const file=fileName(v),asset=gh?info.assets?.find(a=>a.name===file):info.windows;
+ const revision=gh?0:(mac?info.macos?.universal?.revision:info.windows?.revision)??0,newer=newerBuild(v,revision);
+ const file=fileName(v),asset=gh?info.assets?.find(a=>a.name===file):(mac?info.macos?.universal:info.windows);
  const bytes=gh?asset?.size:asset?.bytes;
  const sha256=(gh?String(asset?.digest||'').replace(/^sha256:/,''):String(asset?.sha256||'')).toLowerCase();
- if((!gh&&asset?.file!==file)||!Number.isSafeInteger(bytes)||bytes<1||bytes>maxSize||!/^[a-f0-9]{64}$/.test(sha256))throw Error('缺少有效的 Windows 版本或校验值');
+ if((!gh&&asset?.file!==file)||!Number.isSafeInteger(bytes)||bytes<1||bytes>maxSize||!/^[a-f0-9]{64}$/.test(sha256))throw Error('缺少有效的版本或校验值');
  let notes=String(gh?info.body||'':info.notes||'').trim();
  // GitHub returns the full Markdown changelog. Use the summary paragraph
  // in the compact dialog, just like the website's release.json.
@@ -58,14 +59,14 @@ async function read(url,signal,limit,onBytes,redirect='error'){
  return new Blob(parts);
 }
 function updateBridge(){
- return location.origin==='https://editor.athumbnail.invalid'&&window.chrome?.webview;
+ return location.origin==='https://editor.athumbnail.invalid'&&(window.aThumbDesktop||window.chrome?.webview);
 }
 // Public API calls can exhaust an anonymous network quota. The desktop
 // host can also read the release record attached to the latest public tag.
 // The host checks the redirect path and the editor verifies the tag again.
 async function githubRecord(signal){
  const bridge=updateBridge();
- if(!bridge?.postMessage)return null;
+ if(mac||!bridge?.postMessage)return null;
  const id=crypto.randomUUID().replaceAll('-','');
  const cancel=()=>bridge.postMessage('update:cancel:'+id);
  signal.throwIfAborted();
@@ -117,7 +118,7 @@ async function lookup(signal){
  }
  const info=site||gh;
  if(info&&compare(info.version,C.version)>=0)return {...info,single:true};
- throw Error('无法取得可信的新版本信息。检查网络连接后重试，也可以打开 GitHub 发布页。');
+ throw Error('未找到可验证的更新。可查看 GitHub 发布页。');
 }
 async function transfer(info,signal,onBytes,installFrom=''){
  const bridge=updateBridge();
@@ -164,7 +165,7 @@ async function binary(info,signal,onBytes){
  validate(info);
  signal.throwIfAborted();
  let blob;
- if(info.from==='github')blob=await transfer(info,signal,onBytes);
+ if(mac||info.from==='github')blob=await transfer(info,signal,onBytes);
  else{
   try{blob=await read(channel+'downloads/'+info.file,signal,info.bytes,onBytes)}
   catch(e){
@@ -184,8 +185,8 @@ async function binary(info,signal,onBytes){
 const link=(url,s)=>'<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(s)+' ↗</a>';
 const foot=()=>link(releases,'GitHub 发布页')+'<span class="fill"></span>'+btn('close','关闭');
 const preview=window.athPreviewBuild===1;
-const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+
- (preview?'　·　Windows x64　·　功能预览版':'　·　Windows x64　·　免费测试版')+'</p></div></div>';
+const head=()=>'<div class="update-lead"><img alt="" src="'+A.appIcon.path()+'"><div><b>AThumbNail</b><p>当前版本 v'+C.version+(C.windowsRevision?' R'+C.windowsRevision:'')+
+ (mac?'　·　macOS':preview?'　·　Windows x64　·　功能预览版':'　·　Windows x64')+'</p></div></div>';
 let available=null,installed=null;
 function start(...args){
  // The dialog element is reused. Its native close event can arrive during
@@ -217,7 +218,7 @@ async function update(){
   available=info;
   const managed=A.desktop?.managed();
   A.modal('发现 v'+info.version+(info.version===C.version?' 修订版':''),head()+section('更新内容')+'<p class="release-notes">'+esc(info.notes||'版本说明见 GitHub 发布页。')+'</p>'+
-   note('下载来源为'+(info.from==='github'?' GitHub':'官网')+'。'+(managed?
+   note('下载来源为'+(mac||info.from==='github'?' GitHub':'官网')+'。'+(managed?
     '校验通过后替换桌面快捷方式指向的旧版，工程和草稿保留。可以稍后重启。':'校验通过后选择保存位置，退出旧版再打开新文件。')),
    foot()+btn('download-update',(managed?'下载并更新':'下载新版')+' · '+MiB(info.bytes),'download','','primary'),522);
  }catch(e){
@@ -258,9 +259,9 @@ function credits(){
  const buildings=C.buildings.map(v=>'<li>'+link(v.url,v.name)+'　'+esc(v.author||v.source)+'</li>').join('');
  A.modal('关于与素材来源',head()+attribution+
   section('软件与图像')+note('AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。100 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。')+
-  '<p>'+link(repo,'项目源码')+'　'+link(repo+'/blob/main/LICENSE','软件许可')+'　'+link(repo+'/blob/main/docs/REFERENCES.md','50 张原封面索引')+'</p>'+
+  '<p>'+link(repo,'项目源码')+'　'+link(repo+'/blob/main/LICENSE','软件许可')+'　'+link(repo+'/blob/main/docs/REFERENCES.md','原封面索引')+'</p>'+
   section('建筑蓝图 · CC0')+'<ul class="credit-grid">'+buildings+'</ul>'+
-  section('基础材质、组件与隐私')+note('首次获取 Vanilla 贴图时从 Mojang 读取，已校验的材质与账号皮肤缓存在本机。内置 fflate 用于解压，Windows 版使用 Microsoft WebView2，Linux 版使用 WebKitGTK。导入的存档和皮肤文件在本机处理。按玩家名查找、看原封面和检查更新需要联网。')+
+  section('基础材质、组件与隐私')+note('首次获取 Vanilla 贴图时从 Mojang 读取，已校验的材质与账号皮肤缓存在本机。内置 fflate 用于解压，Windows 版使用 Microsoft WebView2，macOS 版使用 Electron，Linux 版使用 WebKitGTK。导入的存档和皮肤文件在本机处理。按玩家名查找、看原封面和检查更新需要联网。')+
   '<p>'+link(repo+'/blob/main/THIRD_PARTY.md','材质与组件许可')+'</p>'+note('非官方 Minecraft 项目，与 Mojang 或 Microsoft 无关联。'),
   link(channel,'Amosgame')+'<span class="fill"></span>'+btn('update','检查更新','redo')+btn('close','完成','','','primary'),595);
 }
@@ -285,7 +286,7 @@ async function onLaunch(){
   '<p>'+t('正在使用 v','Running v')+C.version+t('，现在下载新版吗？','. Download the new version?')+'</p>'+
   '<section><strong>'+t('更新内容','What’s new')+'</strong><p class="start-notes"></p></section>'+
   '<p class="access-status" role="status"></p>'+
-  (linux?'<a class="access-primary" target="_blank" rel="noopener noreferrer" href="'+repo+'/releases/download/v'+info.version+'/athumbnail_'+info.version+'-1_all.deb">'+t('下载 Linux 安装包','Download Linux package')+' · .deb</a>':
+  (linux?'<a class="access-primary" target="_blank" rel="noopener noreferrer" href="'+repo+'/releases/download/v'+info.version+'/athumbnail_'+info.version+'-'+(1+info.revision)+'_all.deb">'+t('下载 Linux 安装包','Download Linux package')+' · .deb</a>':
     '<button class="access-primary" type="button">'+t('立即下载','Download now')+' · '+MiB(info.bytes)+'</button>')+
   '<button type="button" class="access-guest" autofocus>'+t('稍后再说','Not now')+'</button>'+
   '<p class="access-note">'+(linux?t('在浏览器下载后，用系统安装器升级。','Open the downloaded package with your system installer.'):

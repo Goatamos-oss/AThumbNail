@@ -312,7 +312,11 @@ C.setupStaging=(d,restore,opts)=>{
   if(tool!=='select')selection=id?[id]:[];
   controls();showTrack();status(hint());view.focus({preventScroll:true});
  }
- on(tools,'click',e=>{const k=e.target.closest('[data-stage-tool]')?.dataset.stageTool;if(k)setTool(k)});
+ on(tools,'click',e=>{
+  const k=e.target.closest('[data-stage-tool]')?.dataset.stageTool;
+  if(k==='pose'&&subject()&&stand()){A.run('pose-studio');return}
+  if(k)setTool(k);
+ });
  on(grid,'click',()=>{
   if(!canEdit())return;
   snap=!snap;hover=null;

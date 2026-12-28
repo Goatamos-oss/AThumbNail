@@ -36,7 +36,9 @@
   try{
    const opts={signal:ctl.signal,credentials:desktop?'omit':'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'};
    if(body){opts.method='POST';opts.headers={'Content-Type':'text/plain'};opts.body=JSON.stringify(body)}
-   const response=await fetch(base+'api/community/'+path,opts);
+   const macRelay=desktop&&window.aThumbDesktop&&path==='desktop/read'&&opts.method==='POST';
+   if(macRelay)opts.headers['X-AThumbNail-Local']='desktop-community';
+   const response=await fetch(macRelay?'/local/community/desktop/read':base+'api/community/'+path,opts);
    if(!response.ok)throw Object.assign(Error('Community'),{status:response.status});
    return await response.json();
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
@@ -105,7 +107,10 @@
    }
    login.onclick=()=>{
     waiting=true;
-    if(desktop){form.hidden=false;status.textContent=''}
+    if(desktop){
+     form.hidden=false;status.textContent='';
+     $('#desktop-pass').focus();
+    }
     else status.textContent=t('请在新页面完成登录，回到这里继续。','Finish signing in in the new tab, then return here.');
    };
    form.onsubmit=async e=>{

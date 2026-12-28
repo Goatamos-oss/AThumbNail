@@ -18,7 +18,7 @@ function read(id){
    resolve(doc);
   };
   script.onerror=()=>{script.remove();fail()};
-  const remote=location.protocol==='https:'&&!window.chrome?.webview;
+  const remote=location.protocol==='https:'&&!window.chrome?.webview&&!window.aThumbDesktop;
   if(remote)script.integrity='sha256-'+btoa(String.fromCharCode(...digest.match(/../g).map(x=>parseInt(x,16))));
   script.src='assets/cover-'+id+'.js'+(remote?'?v='+digest.slice(0,16):'');
   document.head.append(script);

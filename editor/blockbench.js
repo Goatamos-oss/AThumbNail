@@ -313,7 +313,19 @@ function build(pack,{clip=-1,time=0,includeHidden=false}={}){
    else cube(e,f);
   }
  }
- branch(pack.root,p=>p);
+ if(pack.meshFaces){
+  // General meshes use world units. Fit before applying the editor's
+  // coordinate limits, keeping proportions and local UV seams intact.
+  const a=[Infinity,Infinity,Infinity],b=a.map(()=>-Infinity);
+  for(const t of pack.meshFaces)for(const p of t.xyz)for(let j=0;j<3;j++){
+   a[j]=Math.min(a[j],p[j]);b[j]=Math.max(b[j],p[j]);
+  }
+  const span=Math.max(...minus(b,a));check(span>0,'模型没有可见表面。');
+  for(const t of pack.meshFaces){
+   const points=t.xyz.map(p=>p.map((x,j)=>(x-a[j])*16/span));
+   triangle(...points,mat({texture:t.material.index},{},t.uv),[0,1,2]);
+  }
+ }else branch(pack.root,p=>p);
  const dim=Math.max(...minus(hi,lo));
  check(dim>.00001,'没有可显示的模型表面，请检查隐藏部件和贴图。');
  const center=halfway(lo,hi),fit=p=>p.map((x,i)=>round(8+(x-center[i])*16/dim));

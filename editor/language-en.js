@@ -35,7 +35,7 @@ C.englishLabels={
  "随模型朝向改变受光面。提高集中度可以收窄亮面。":"The lit side changes as the model turns. Increase focus for a narrower highlight.",
  "侧逆光参数无效":"Invalid accent light settings",
  "导入模型 · BB / JAR":"Import model · BB / JAR",
- "导入模型 · Blockbench / JAR":"Import model · Blockbench / JAR",
+ "导入模型 · Blockbench / Blender / OBJ / FBX / glTF / JAR":"Import model · Blockbench / Blender / OBJ / FBX / glTF / JAR",
  "可同时选择外部贴图，或直接将工程和图片一起拖进编辑器。":"Select external textures too, or drop a project and its images into the editor.",
  "支持 Java 版模组的物品、方块和 GeckoLib 骨骼模型。只读取本地资源。":"Read items, blocks and GeckoLib rigs from a local Java mod.",
  "试用显示器示例":"Try the monitor",

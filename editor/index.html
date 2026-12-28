@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com https://amosgame.com/athumbnail/api/community/posts/; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com https://amosgame.com/athumbnail/api/community/posts/ https://media.forgecdn.net https://mediafilez.forgecdn.net https://edge.forgecdn.net; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' blob: data: https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
 <link rel="stylesheet" href="editor-ui.css">
@@ -194,6 +194,7 @@
 <script defer src="day-cycle.js"></script>
 <script defer src="scene-tree.js"></script>
 <script defer src="java-upgrade-ui.js"></script>
+<script defer src="online-maps.js"></script>
 <script defer src="viewfinder.js"></script>
 <script defer src="dialogs.js"></script>
 <script defer src="picture-panel.js"></script>
@@ -213,7 +214,10 @@
 <script defer src="pose-library.js"></script>
 <script defer src="model-controls.js"></script>
 <script defer src="mod-import.js"></script>
+<script defer src="vendor/mesh-codecs.js"></script>
 <script defer src="blockbench.js"></script>
+<script defer src="blend.js"></script>
+<script defer src="mesh-import.js"></script>
 <script defer src="mod-library.js"></script>
 <script defer src="creator-desk.js"></script>
 <script defer src="blockbench-ui.js"></script>
@@ -227,6 +231,7 @@
 <script defer src="ideas.js"></script>
 <script defer src="pen.js"></script>
 <script defer src="advanced.js"></script>
+<script defer src="pose-atn.js"></script>
 <script defer src="pose-viewport.js"></script>
 <script defer src="mob-studio.js"></script>
 <script defer src="skin-canvas.js"></script>
@@ -291,7 +296,7 @@
  <span class="holiday-lights" aria-hidden="true"></span>
  <button type="button" class="brand" data-action="project-home" title="项目库" aria-label="项目库"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></button>
  <nav class="tabs" aria-label="工作区">
-  <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布<span class="beta">测试版</span></button>
+  <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布</button>
   <button data-action="space" title="在 3D 画布放置角色，调整镜头和光影"><i data-icon="box"></i>3D 布景</button>
   <button data-action="pose-studio" title="单独打开角色编排窗口"><i data-icon="user"></i>动作编排</button>
   <button data-action="pack"><i data-icon="paint"></i>材质包</button>

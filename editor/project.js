@@ -230,6 +230,7 @@ function validate(s){
   if(a.helmetBand!=null)check(typeof a.helmetBand==='boolean');
   if(a.headItem!=null)check(C.validHeadItem(a.headItem),'头部佩戴物品或微调参数无效');
   if(a.armorOnly!=null)check(typeof a.armorOnly==='boolean');
+  if(a.childModel!=null)check(typeof a.childModel==='boolean');
   if(a.uniform!=null)check(typeof a.uniform==='boolean');
   if(a.cape!=null)check(safeID(a.cape)&&(a.cape==='none'||a.cape==='solid'||a.cape==='number'||a.cape.startsWith('file-')||Object.hasOwn(C.vanilla.capes,a.cape)));
   if(a.capeText!=null)check(typeof a.capeText==='string'&&a.capeText.length<=2);

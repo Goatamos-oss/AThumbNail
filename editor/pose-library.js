@@ -56,7 +56,14 @@ C.applyPose=(target,pose,{part='all',camera=false,grip=false,army=false}={})=>{
   target.angles[joint]=data.angles[joint];
   if(!army&&['ra','la'].includes(joint))target[joint+'Scale']=data[joint+'Scale']??100;
   if(data.offsets[joint])target.offsets[joint]=data.offsets[joint];else delete target.offsets[joint];
-  if((target.flex||Object.keys(flex).length)&&Object.hasOwn(C.flexJoints,joint))C.setFlex(target,joint,flex[joint]||0);
+  if((target.flex||Object.keys(flex).length)&&Object.hasOwn(C.flexJoints,joint)){
+   for(let axis=0;axis<3;axis++)C.setFlexAngle(target,joint,axis,C.flexAngle(data,joint,axis));
+  }
+ }
+ for(const joint of keys){
+  for(const partName of joint==='head'?[joint]:[joint,joint+'Lower']){
+   for(const axis of C.poseScaleKeys)C.setPoseScale(target,partName,axis,C.poseScaleValue(data,partName,axis));
+  }
  }
  if(part==='all'&&!data.flex)delete target.flex;
  if(army){target.show=true;return}

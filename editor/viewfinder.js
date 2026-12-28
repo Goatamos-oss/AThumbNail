@@ -55,6 +55,25 @@ A.worldIntro=(resume=null,intent={})=>{
    <button type="button" class="zip-target" data-action="world-file">
     ${icon('folder')}<b>选择或拖入存档</b><span>Java .zip　·　基岩版 .mcworld / .zip</span>
    </button>
+   ${retry||!(window.aThumbDesktop||window.chrome?.webview)?'':`<section id="world-online-maps">
+    <button type="button" data-map-enable>${C.i18n.english?'Online maps':'在线地图'} · CurseForge</button>
+    <div data-map-panel hidden>
+     <header class="map-browser-top"><h2>${C.i18n.english?'Browse Java maps':'浏览 Java 地图'}</h2>
+      <button type="button" data-map-back>${C.i18n.english?'Back to local import':'返回本地导入'}</button></header>
+     <div class="map-search-row"><input type="search" data-map-query aria-label="${C.i18n.english?'Map name or theme':'地图名或主题'}" placeholder="${C.i18n.english?'Search a name or theme, e.g. Christmas':'搜地图名或主题，例如：圣诞、城堡'}" maxlength="100">
+      <button type="button" data-map-search>${C.i18n.english?'Search':'搜索'}</button>
+      <button type="button" data-map-cancel hidden>${C.i18n.english?'Cancel':'取消请求'}</button></div>
+     <details data-map-settings><summary>${C.i18n.english?'CurseForge connection':'CurseForge 连接设置'}</summary>
+      <div class="map-settings-row"><input type="password" data-map-key autocomplete="off" aria-label="CurseForge API key" placeholder="CurseForge API key">
+      <button type="button" data-map-key-apply>${C.i18n.english?'Remember key':'保存密钥'}</button>
+      <button type="button" data-map-key-clear>${C.i18n.english?'Forget':'清除'}</button></div>
+      <a href="https://console.curseforge.com/" target="_blank" rel="noopener noreferrer">${C.i18n.english?'Developer console ↗':'打开开发者控制台 ↗'}</a>
+     </details>
+     <p class="caption" data-map-status role="status"></p>
+     <a data-map-external hidden target="_blank" rel="noopener noreferrer">${C.i18n.english?'Search on CurseForge ↗':'在 CurseForge 官网上搜索 ↗'}</a>
+     <div class="map-browser-body"><div data-map-results></div><aside data-map-preview></aside></div>
+    </div>
+   </section>`}
    <div class="zip-guide">
     <div class="zip-sample"><b>Java 版</b>
      <p>退出世界后，点「编辑 → 打开世界文件夹」。返回上一级，把整个世界文件夹压缩成 ZIP。</p>
@@ -70,6 +89,7 @@ A.worldIntro=(resume=null,intent={})=>{
    ${btn('java-upgrade','另存为新版世界','download')}
   </div>`,btn('close','取消'),594);
  $('world-load-size').resumeView=retry;$('world-load-size').intent=intent;
+ const maps=$('world-online-maps');if(maps)A.mountMapSearch(maps);
 };
 let finder=null;
 const deg=Math.PI/180,turn=n=>((n%360)+540)%360-180;

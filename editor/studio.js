@@ -33,7 +33,7 @@ page.dataset.fold='library';
 function title(){
  $('cover-lens').classList.toggle('lens-on',C.lensActive(A.s.lensFX));
   $('cover-weather').classList.toggle('weather-on',!!A.s.weather2D?.enabled);
- $('title').textContent=A.s.name;document.title=A.s.name+' · AThumbNail（测试版）';
+ $('title').textContent=A.s.name;document.title=A.s.name+' · AThumbNail';
  $('pack-name').textContent=C.pack.custom?C.pack.custom.name.slice(0,22):C.pack.version?'Vanilla '+C.pack.version:'选择材质包';
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
  const ref=C.referenceFor(A.s);

@@ -102,6 +102,7 @@ def member(name, data, stamp):
 
 def build(folder):
     version = json.loads(text(ROOT / 'package.json'))['version']
+    debian_revision = 1 + json.loads(text(ROOT / 'package.json')).get('windowsRevision', 0)
     if not re.fullmatch(r'\d+\.\d+\.\d+', version) or f"C.version='{version}'" not in text(EDITOR / 'updater.js'):
         raise ValueError('Check version')
     date = re.search(re.escape(f"'{version}':") + r"\{\s*date:'(\d{4}-\d{2}-\d{2})'", text(EDITOR / 'releases.js'))
@@ -112,7 +113,7 @@ def build(folder):
     files = payload()
     size = sum((len(data) + 1023) // 1024 for data in files.values())
     control = f"""Package: athumbnail
-Version: {version}-1
+Version: {version}-{debian_revision}
 Architecture: all
 Section: graphics
 Priority: optional
@@ -128,7 +129,7 @@ Description: Layered thumbnail editor with a voxel scene composer
 """
     meta = gzip.compress(archive({'control': control.encode()}, stamp), mtime=stamp)
     body = lzma.compress(archive(files, stamp), preset=3)
-    dest = folder / f'athumbnail_{version}-1_all.deb'
+    dest = folder / f'athumbnail_{version}-{debian_revision}_all.deb'
     dest.parent.mkdir(parents=True, exist_ok=True)
     data = b'!<arch>\n' + member('debian-binary', b'2.0\n', stamp)
     data += member('control.tar.gz', meta, stamp) + member('data.tar.xz', body, stamp)

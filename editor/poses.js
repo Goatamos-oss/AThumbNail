@@ -54,12 +54,35 @@ C.validOffsets=values=>values===undefined||!!values&&typeof values==='object'&&!
 C.jointOffset=(a,key)=>a.offsets?.[key]||[0,0,0];
 // Positive input always means flexion. The model's X axis points the
 // other way at an elbow than at a knee. Old rigid poses have no flex map.
-C.flexJoints={ra:'右肘',la:'左肘',rl:'右膝',ll:'左膝'};
+C.flexJoints={body:'腰部',ra:'右肘',la:'左肘',rl:'右膝',ll:'左膝'};
 C.flexLimit=120;
+const scaleKeys=['size','sizeX','sizeY','sizeZ'];
+const partScaleKey=/^scale-(body|head|ra|la|rl|ll|bodyLower|raLower|laLower|rlLower|llLower)-[XYZ]$/;
+C.poseScaleKeys=Object.freeze(['X','Y','Z']);
+const scaleKey=(part,axis)=>'scale-'+part+'-'+axis;
+const distalAxis=/^(ra|la|rl|ll)[YZ]$/;
+const flexKey=(joint,axis)=>axis===0?joint:joint+'XYZ'[axis];
 C.validFlex=values=>values===undefined||!!values&&typeof values==='object'&&!Array.isArray(values)&&
- Object.entries(values).every(([k,n])=>Object.hasOwn(C.flexJoints,k)&&Number.isFinite(n)&&n>=0&&n<=C.flexLimit);
+ Object.entries(values).every(([k,n])=>Number.isFinite(n)&&((scaleKeys.includes(k)||partScaleKey.test(k))?n>=50&&n<=160:distalAxis.test(k)?Math.abs(n)<=180:Object.hasOwn(C.flexJoints,k)&&n>=0&&n<=C.flexLimit));
 C.flexOf=a=>a.flex??C.poseById[a.pose]?.flex??{};
 C.jointBend=(a,k)=>(C.flexOf(a)[k]||0)*(k.endsWith('a')?-1:1);
+C.poseScaleValue=(a,part,axis)=>C.flexOf(a)[scaleKey(part,axis)]??100;
+C.partScale=(a,part)=>C.poseScaleKeys.map(axis=>C.poseScaleValue(a,part,axis)/100);
+C.setPoseScale=(a,part,axis,n)=>{
+ const key=scaleKey(part,axis);
+ if(!partScaleKey.test(key)||!Number.isFinite(n))return;
+ a.flex={...C.flexOf(a)};
+ const value=C.clamp(n,50,160);
+ if(value===100)delete a.flex[key];else a.flex[key]=value;
+};
+C.flexAngle=(a,joint,axis)=>C.flexOf(a)[flexKey(joint,axis)]||0;
+C.setFlexAngle=(a,joint,axis,value)=>{
+ if(axis===0){C.setFlex(a,joint,value);return}
+ const key=flexKey(joint,axis);
+ if(!distalAxis.test(key)||!Number.isFinite(value))return;
+ a.flex={...C.flexOf(a)};
+ if(value)a.flex[key]=C.clamp(value,-180,180);else delete a.flex[key];
+};
 C.setFlex=(a,k,value)=>{
  if(!Object.hasOwn(C.flexJoints,k)||!Number.isFinite(value))return;
  a.flex={...C.flexOf(a)};
@@ -129,7 +152,7 @@ C.mirrorActor=a=>{
 C.plantFeet=a=>{
  if(C.poseById[a.pose]?.recumbent)C.changePose(a,'calm',true);
  if(a.offsets){delete a.offsets.rl;delete a.offsets.ll}
- if(a.flex){delete a.flex.rl;delete a.flex.ll}
+ if(a.flex)for(const key of ['rl','ll','rlY','rlZ','llY','llZ'])delete a.flex[key];
  a.angles.rl=[0,0,0];a.angles.ll=[0,0,0];
  a.angles.body=[0,C.actorAngles(a).body[1],0];a.roll=0;
 };
