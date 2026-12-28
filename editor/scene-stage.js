@@ -528,7 +528,9 @@ function renderProxy(d,q){
  const [yaw,pitch]=orient(d);
  Object.assign(a,q,{id:d.uid,stageLabel:true,stageAlpha:d.opacity,visible:d.visible,lane:d.lane,rotation:d.angle||0,mirror:!!d.flip,
   mask:d.mask,depthBlur:d.depthBlur||0,exposure:d.exposure??100,pose:'calm',rim:10,yaw:d[yaw]??q.yaw,pitch:d[pitch]??q.pitch});
- if(C.isParticle(d)){
+ if(C.isSetProp?.(d)){
+  Object.assign(a,{setPiece:C.propShape(d),roll:d.modelRoll,rim:0,outline:0,glint:false});
+ }else if(C.isParticle(d)){
   Object.assign(a,{motes:d,shadow:0,roll:d.modelRoll,rim:0,outline:0,glint:false});
  }else if(C.isScenePanel(d)){
   const {id,file,picture,gui,floatPanel}=d;
@@ -549,8 +551,9 @@ function renderProxy(d,q){
  return a;
 }
 C.navigationSubject=(d,p)=>C.worldRig(d.uid?renderProxy(d,{}):d,p);
-C.solidResourceImage=(d,width,light=C.defaultLight)=>{
+C.solidResourceImage=(d,width,light=C.defaultLight,gunwales=false)=>{
  const a=renderProxy(d,{yaw:d.modelYaw??328,pitch:d.modelPitch??17});
+ if(gunwales&&d.id==='row-boat')a.setPiece.gunwales=true;
  if(!a)return C.resourceIcon(d.resource);
  a.unit=true;a.roll=d.modelRoll||0;
  return C.actorRender(a,C.clamp(width*2,100,1580),{...light,skipProjection:true}).img;

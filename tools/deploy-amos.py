@@ -192,7 +192,7 @@ def web_assets(payload, version):
     require(info['version'] == version and required <= files.keys() and 78 <= len(files) <= 500,
             'Wrong or incomplete editor')
     for name, expected in files.items():
-        require(name in required or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
+        require(name in required or re.fullmatch(r'assets/cover-[A-Z]{1,2}\d{3}\.js', name) or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
                 'Unknown editor file')
         with (prefix / name).open('rb') as stream:
             length, actual = hash_stream(stream, 24 * 1024 * 1024)

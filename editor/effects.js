@@ -50,6 +50,8 @@ list.push({id:'spotlight',family:'glow',index:27,category:'光源与辉光',name
  color:'#ffdb99',width:896,ratio:WIDE,opacity:100,under:true});
 list.push({id:'orb',family:'glow',index:28,category:'光源与辉光',name:'掌心光球',keywords:'魔法 法术 光团 紫光 发光 能量球 手心 光球 magic orb hand spell glow energy',refs:[],
  color:'#a434ff',width:410,ratio:1,opacity:100,under:false});
+list.push({id:'light-trail',family:'motion',index:20,category:'动感与冲击',name:'挥击光轨',keywords:'速度 拖尾 刀光 剑气 冲刺 突刺 电光 闪电 电弧 雷电 lightning bolt 连接 光束 弧线 划痕 特效 slash beam speed trail',
+ color:'#ff990a',width:760,ratio:1.43,opacity:100,under:false,refs:['MP003','MP007','MP005']});
 list.push({id:'blade-glint',family:'glow',index:29,category:'光源与辉光',name:'刃口反光',keywords:'高光 边缘 锐光 光芒 反射 斧头 剑 尖端 金属 streak lens flare glint specular',refs:[],
  color:'#98b4ff',width:580,ratio:1,opacity:100,under:false});
 list.push({id:'mist-bank',family:'air',category:'氛围',name:'层叠迷雾',keywords:'浓雾 雾气 空气 烟雾 烟尘 灰色 前景 阴影 horror fog mist smoke clouds',refs:[],

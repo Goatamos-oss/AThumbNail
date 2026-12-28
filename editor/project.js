@@ -204,7 +204,7 @@ function validate(s){
   }
  }
  for(const a of s.actors){
-  id(a.id);check(a.sceneLens==null&&a.stagePose==null&&a.mob==null&&a.modelOnly==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null&&a.motes==null&&a.viewHand==null);
+  id(a.id);check(a.sceneLens==null&&a.stagePose==null&&a.mob==null&&a.modelOnly==null&&a.titleBody==null&&a.inFlight==null&&a.crystalOnly==null&&a.stageBlock==null&&a.stageLabel==null&&a.motes==null&&a.viewHand==null);
   for(const key of [a.left,a.right])if(C.isLocalModel(key))check(C.validLocalModel(key));
   if(a.lane)check(C.splitSideValid(s.duel,a.lane));check(rect(a)&&range(a.size,1,2400)&&range(a.itemScale,20,300)&&range(a.outline,0,32));
   check(typeof a.name==='string'&&typeof a.skin==='string'&&typeof a.left==='string'&&typeof a.right==='string'&&color(a.metal)&&Object.hasOwn(C.poseById,a.pose));
@@ -339,6 +339,11 @@ function validate(s){
     limits(l,{modelYaw:[0,360],modelPitch:[-90,90],modelRoll:[-180,180]});
    }
    if(l.id==='resource-icon')check(typeof l.resource==='string'&&C.resourcePattern.test(l.resource),'无效的物品图标');
+   if(l.iconAura!=null)check(typeof l.iconAura==='boolean');
+   if(l.iconLight!=null)check(color(l.iconLight));
+   if(l.iconNeon!=null)check(color(l.iconNeon));
+   limits(l,{iconStroke:[0,32],iconBloom:[0,130],iconShine:[0,100]});
+   if(l.iconGrade!=null||l.iconBase!=null||l.iconEnd!=null)check(C.validIconGrade(l,color),'图标着色参数无效');
    if(l.id==='first-person')check(C.validPov(l),'第一人称动作、皮肤或手持物参数无效');
    if(l.id==='platform'){
     check(C.platformBlocks.includes(l.block)&&typeof l.bind==='string');
@@ -346,6 +351,12 @@ function validate(s){
     for(const [k,n] of Object.entries(C.platformLimits))check(Number.isInteger(l[k])&&range(l[k],1,n));
     limits(l,{standU:[0,1],standV:[0,1],blockScale:[.001,5000]});
     check(range(l.azimuth,0,89)&&range(l.tilt,-65,75)&&range(l.convergence,0,70)&&range(l.brightness,20,190));
+   }
+   if(C.isSetProp?.(l)){
+    check(range(l.modelYaw,0,360)&&range(l.modelPitch,-90,90)&&range(l.modelRoll,-180,180)&&range(l.exposure,20,200));
+    if(l.id==='vault-core')check(color(l.coreTint)&&typeof l.coreVines==='boolean'&&range(l.coreSize,15,180)&&range(l.corePhase,0,360)&&range(l.corePower,5,180));
+    else if(l.id==='hinged-chest')check(typeof l.chestKind==='string'&&Object.hasOwn(C.chestKinds,l.chestKind)&&range(l.lidOpen,0,105));
+    else check(typeof l.boatWood==='string'&&Object.hasOwn(C.boatWoods,l.boatWood)&&range(l.paddleAngle,-35,75)&&range(l.paddleSpread,0,130));
    }
    if(l.id==='floating-crystal')limits(l,{crystalYaw:[0,360],crystalPitch:[-90,90],crystalPhase:[0,360],exposure:[20,200]});
    if(l.behindCrowd!=null)check(typeof l.behindCrowd==='boolean');
@@ -427,9 +438,13 @@ function validate(s){
  check(color(s.light.tint));
  check(C.validKick(s.light),'侧逆光参数无效');
 }
-C.restore=async data=>{
+C.restore=async (data,{keepPack=false}={})=>{
  check(['athumbnail','cutecube-cover'].includes(data?.format)&&data.version===1&&data.project,'请选择 AThumbNail 工程文件 .athumb');
  const s=structuredClone(data.project);
+ if(Array.isArray(s.fx))for(const f of s.fx)if(f?.id==='light-trail'){
+  if(f.trailBolt===undefined)f.trailBolt=0;
+  if(f.trailSeed===undefined)f.trailSeed=17;
+ }
  // Early particle drafts stored a manual tint only. Leave all modified palettes intact.
  if(Array.isArray(s.labels))for(const l of s.labels)if(l&&C.isParticle(l)){
   if(l.particleTone===undefined)l.particleTone=l.particleColor==='#ffffff'&&l.particleEnd==='#ffffff'?'vanilla':'custom';
@@ -493,7 +508,9 @@ C.restore=async data=>{
  if(s.army.shape==='grid')s.army.shape='ranks';
  s.army.skin=C.vanilla.restoreId(s.army.skin);
  if(!s.army.skins)s.army.skins=[s.army.skin];
- s.army.skins=[...new Set(s.army.skins.map(C.vanilla.restoreId))];
+ // Crowd sampling indexes this array with the saved seed. Repeated skins
+ // are weights. Removing a duplicate also changes the index of later skins.
+ s.army.skins=s.army.skins.map(C.vanilla.restoreId);
  if(s.army.customSkins)s.army.customSkins=s.army.customSkins.map(C.vanilla.restoreId);
  s.army={...C.newCrowd(),...s.army,direction:C.turn(s.army.direction||0)};
  s.renderVersion=4;
@@ -523,7 +540,7 @@ C.restore=async data=>{
    const {assets,name}=data.custom;check(typeof name==='string'&&name.length<260&&Object.keys(assets).length<5801);
    for(const [k,v] of Object.entries(assets))check(/^[a-z0-9_]+(?:\/[a-z0-9_]+)+$/.test(k)&&v.length<5800000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v));
   }
-  if(version!==C.pack.version||data.custom||C.pack.custom)await C.selectPack(version,data.custom||null);
+  if(!keepPack&&(version!==C.pack.version||data.custom||C.pack.custom))await C.selectPack(version,data.custom||null);
   await C.prepareActors(s);return s;
  }catch(e){for(const id of remap.values())C.discardImage(id);throw e}
 };

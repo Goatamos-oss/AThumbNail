@@ -839,8 +839,8 @@ function createActor(a,i){
 C.templateOptions=C.references.map(t=>{
  if(t.id==='CS001')return {...t,plate:t.id,keywords:[t.title,t.videoId,t.reason,'雪地骑战 骑马 雪林 仰拍 战马 扬蹄 重锤 下雪 Snow Rider horse mace'].join(' ')};
  const def=shots.get(t.id),plate=def?.plate||(t.id==='J004'?'J005':t.id);
- if(!def&&!C.coverSetups[plate])throw Error('缺少构图 '+t.id);
- const keywords=[t.title,t.videoId,t.reason,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
+ if(!def&&!C.coverSetups[plate])return {...t,keywords:[t.en,t.title,t.videoId,t.reason,t.tools].join(' ')};
+ const keywords=[t.title,t.videoId,t.reason,t.en,t.tools,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
  return {...t,plate,keywords};
 });
 C.templateById=Object.fromEntries([...C.templateOptions,...C.splitStudies].map(r=>[r.id,r]));

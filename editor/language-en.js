@@ -5139,7 +5139,7 @@ C.englishLabels={
  "当前模板 ·":"Current template ·",
  "关于与素材来源":"About & sources",
  "软件与图像":"Software and images",
- "AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。51 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。":"AThumbNail is published by Goatamos-oss. Derivatives must give credit and offer the software and its features free of charge. You may sell thumbnails without software credits. Built-in players use Vanilla skins and verified Java profile snapshots. You can replace them by username or PNG. Project documentation lists all 51 reference layouts. Some backgrounds use generative removal and reconstruction. Creators keep their rights. Check the licenses before commercial use.",
+ "AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。100 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。":"AThumbNail is published by Goatamos-oss. Derivatives must give credit and offer the software and its features free of charge. You may sell thumbnails without software credits. Built-in players use Vanilla skins and verified Java profile snapshots. You can replace them by username or PNG. Project documentation lists all 100 reference layouts. Some backgrounds use generative removal and reconstruction. Creators keep their rights. Check the licenses before commercial use.",
  "项目源码":"Source code",
  "50 张原封面索引":"50 original thumbnails",
  "建筑蓝图 · CC0":"Blueprints · CC0",

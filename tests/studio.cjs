@@ -8,7 +8,7 @@ const {createHash}=require('node:crypto');
 const root=path.resolve(__dirname,'..'),pkg=require('../package.json');
 const digest=data=>createHash('sha256').update(data).digest('hex');
 const html=path.join(root,'editor/index.html');
-const ids=require('node:fs').readFileSync(path.join(root,'docs/REFERENCES.md'),'utf8').match(/(?<=\*\*)[A-Z]{1,3}\d{3}(?= ·)/g);
+const ids=require('node:fs').readFileSync(path.join(root,'docs/TEMPLATES.md'),'utf8').match(/(?<=\|\[)[A-Z]{1,2}\d{3}(?=\])/g);
 async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
  try{
@@ -347,25 +347,25 @@ async function main(){
   const host=fs.readFileSync(path.join(root,'windows/AThumbNail.cs'),'utf8');
   assert.equal(await get(()=>C.windowsRevision),pkg.windowsRevision);
   assert.ok(host.includes('AssemblyFileVersion("'+pkg.version+'.'+pkg.windowsRevision+'")'));
-  assert.equal(await get(()=>C.references.length),51);
-  assert.equal(await get(()=>new Set(C.references.map(r=>r.videoId)).size),51);
+  assert.equal(await get(()=>C.references.length),100);
+  assert.equal(await get(()=>new Set(C.references.map(r=>r.videoId)).size),100);
   assert.deepEqual(await get(()=>C.templateOptions.map(d=>d.id)),ids);
-  assert.equal(await get(()=>Object.keys(C.local.cards).length),51);
+  assert.equal(await get(()=>Object.keys(C.local.cards).length),100);
   assert.equal(await get(()=>C.local.plates.length),70);
   assert.equal(await get(()=>C.buildings.length),16);
   assert.ok((await get(()=>C.fx.length))>80);
   assert.ok((await get(()=>C.labels.length))>125);
   assert.equal((await get(()=>C.labels.some(v=>C.fxById[v.id]))),false);
   for(const group of await get(()=>C.templateGroups)){
-   await click('template-group',group);assert.equal(await page.locator('.template-card').count(),group==='PVP 对决'?11:10);
+   await click('template-group',group);assert.equal(await page.locator('.template-card').count(),({'PVP 对决':24,'军团阵列':10,'建筑探索':16,'人物剧情':23,'挑战对比':27})[group]);
   }
   await page.locator('.template-filter button').first().click();
   await page.locator('#query').fill('Jaden-MAN');
-  assert.equal(await page.locator('.template-card').count(),6);
+  assert.equal(await page.locator('.template-card').count(),10);
   await page.locator('#query').fill('F056');
   assert.equal(await page.locator('.template-card').count(),1);
   await page.locator('#query').fill('');
-  assert.equal(await page.locator('.template-card').count(),51);
+  assert.equal(await page.locator('.template-card').count(),100);
   await click('favorite','P048');await click('favorites-only');
   assert.equal(await page.locator('.template-card').count(),1);
   await click('apply-template','P048');await click('all-templates');
@@ -486,25 +486,26 @@ async function main(){
    for(const meta of C.templateOptions){
     const ref=meta.id;
     try{
-     const s=C.template(ref);await C.prepareActors(s);
-     if(s.ref!==ref||C.referenceFor(s).videoId!==meta.videoId||!C.local.photos[s.background.ref])throw Error('source');
+     const s=await C.openTemplate(ref);
+     if(s.ref!==ref||C.referenceFor(s).videoId!==meta.videoId||!await C.loadBackdrop(s))throw Error('source');
      const [restored,img]=await Promise.all([C.restore(JSON.parse(JSON.stringify(C.serialise(s,true)))),C.loadImage(C.local.cards[ref])]);
-     if(restored.ref!==ref||img.width!==640||img.height!==360)throw Error('reload or preview');
+     if(restored.ref!==ref||img.width!==512||img.height!==288)throw Error('reload or preview');
      if(!s.actors.length&&!s.labels.length)throw Error('flat project');
      for(const d of s.labels)if(!C.labelImage(d,180))throw Error('missing '+d.id);
      for(const a of s.actors){
       const pose=C.capturePose(a,'角色');
       if(JSON.stringify(pose)!==JSON.stringify(C.readPose(pose))||pose.skin||pose.armor||pose.right||pose.x)throw Error('pose captured project state');
-      if(a.slim!==C.skinSlim(a.skin)||!C.presetSkin(a.skin,a.slim))throw Error('missing actor '+a.skin);
-      for(const key of [a.left,a.right])if(key!=='none'&&key!=='item/shield'&&!C.tex(key)&&!C.handBlock(key))throw Error('missing item '+key);
+      if(a.skin.startsWith('file-')?!C.images.has(a.skin):!C.presetSkin(a.skin,a.slim))throw Error('missing actor '+a.skin);
+      for(const key of [a.left,a.right])if(key!=='none'&&key!=='item/shield'&&!C.images.has(key)&&!C.tex(key)&&!C.handBlock(key))throw Error('missing item '+key);
      }
      if(s.army.show)for(const key of s.army.skins)if(!C.skinInfo(key))throw Error('missing army skin '+key);
+     C.releaseDetached(s);C.releaseDetached(restored);
     }catch(error){bad.push([ref,error.message])}
    }
    return bad;
   });
   assert.deepEqual(valid,[]);
-  console.log('51 references, previews, presets and project round trips passed');
+  console.log('100 references, previews, presets and project round trips passed');
   const refs=await get(()=>C.references);
   const hashes=await get(()=>C.originalHashes);
   const docs=fs.readFileSync(path.join(root,'docs/REFERENCES.md'),'utf8');

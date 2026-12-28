@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.6.24';
+C.version='0.6.25';
 C.windowsRevision=0;
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
@@ -257,7 +257,7 @@ function credits(){
  const attribution=data?section('当前模板 · '+data.id)+'<p>'+link(data.url,data.creator+' · '+data.title)+'</p>'+note(data.reason):'';
  const buildings=C.buildings.map(v=>'<li>'+link(v.url,v.name)+'　'+esc(v.author||v.source)+'</li>').join('');
  A.modal('关于与素材来源',head()+attribution+
-  section('软件与图像')+note('AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。51 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。')+
+  section('软件与图像')+note('AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。100 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。')+
   '<p>'+link(repo,'项目源码')+'　'+link(repo+'/blob/main/LICENSE','软件许可')+'　'+link(repo+'/blob/main/docs/REFERENCES.md','50 张原封面索引')+'</p>'+
   section('建筑蓝图 · CC0')+'<ul class="credit-grid">'+buildings+'</ul>'+
   section('基础材质、组件与隐私')+note('首次获取 Vanilla 贴图时从 Mojang 读取，已校验的材质与账号皮肤缓存在本机。内置 fflate 用于解压，Windows 版使用 Microsoft WebView2，Linux 版使用 WebKitGTK。导入的存档和皮肤文件在本机处理。按玩家名查找、看原封面和检查更新需要联网。')+

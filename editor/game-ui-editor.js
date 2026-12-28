@@ -208,13 +208,18 @@ A.editGameUI=(scene=null,target=null)=>{
   if(craft){
    common.innerHTML=row(field('标题','title',u),field('标题色','header',u,'color'),field('字号 %','size',u,'number',[50,180]))+
     row(field('显示背包','bag',u,'checkbox'),field('配方书按钮','recipeButton',u,'checkbox'),
-     u.bag?field('背包标题','caption',u):'');
+     u.bag?field('背包标题','caption',u):'')+
+    row(field('成品图标尺寸','resultSize',{resultSize:u.resultSize??16},'number',[8,24]));
    return;
   }
   let tmpl=section('界面设置');
   if(hot)tmpl+=field('选中槽位','progress',u,'number',[1,9]);
   if(!hot&&!button)tmpl+=row(field('标题','title',u),field('标题色','header',u,'color'));
-  if(isSlot&&!hot){
+  if(s.kind==='award'){
+   tmpl+=field('副标题','caption',u)+row(field('界面宽度','barWidth',u,'number',[64,340]),field('行间距','gap',u,'number',[0,18]))+
+    row(field('文字对齐','align',u,'select',align),field('显示奖杯','trophy',u,'checkbox'));
+  }
+  if(isSlot&&!hot&&s.kind!=='award'){
    tmpl+=row(field('显示下方背包','bag',u,'checkbox'),field('背包标题','caption',u));
    if(obj.id==='gui-anvil')tmpl+=row(field('重命名','rename',u),field('费用','cost',u));
    if(['anvil','grindstone','smithing'].includes(s.tex))tmpl+=field('显示失败标记','error',u,'checkbox');
@@ -242,8 +247,10 @@ A.editGameUI=(scene=null,target=null)=>{
     (board?row(field('形状','frame',t,'select',G.badgeShapes),field('已达成','obtained',t,'checkbox')):'')+
     row(board?act('style','统一边框'):field('数量','count',t,'number',[1,99]),field('附魔光效','glint',t,'checkbox'),
      t.resource.startsWith('item/')?field('立体','solid',t,'checkbox'):'')+
+    (t.resource?field('图标着色','iconGrade',{...t,iconGrade:t.iconGrade||'plain'},'select',C.iconGrades):'')+
+    (t.iconGrade==='custom'?row(field('渐变起色','iconBase',{iconBase:t.iconBase||'#1088ff'},'color'),field('渐变止色','iconEnd',{iconEnd:t.iconEnd||'#ff2df1'},'color')):'')+
     row(act('clear','清空本格'),act('copy','复制'),act('paste','粘贴'))+
-    (craft&&active===9?'':batchActions);
+    (s.kind==='award'||craft&&active===9?'':batchActions);
    right.querySelector('[data-gdo=paste]').disabled=!clip;
    const fill=right.querySelector('[data-gdo=fill]');if(fill)fill.disabled=!t.resource;
    for(const el of list.querySelectorAll('[data-gitem]'))el.setAttribute('aria-pressed',String(t.resource===el.dataset.gitem));
@@ -317,6 +324,7 @@ A.editGameUI=(scene=null,target=null)=>{
    const next=C.clamp(active+(cmd==='up'?-1:1),0,values.length-1);
    [values[active],values[next]]=[values[next],values[active]];active=next;
   }
+  if(s.kind==='award'&&['clear','paste'].includes(cmd))u.trophy=false;
   if(['clear','paste','fill','clear-all'].includes(cmd))updateResult(active);
   refresh();
  }
@@ -353,7 +361,7 @@ A.editGameUI=(scene=null,target=null)=>{
   target[key]=value;
   if(craft&&key==='bag')settings();
   if(craft&&target===u.slots[9]){++changeId;updateResult(9)}
-  const previous=active;render();if(previous!==active||key==='slider')choices();
+  const previous=active;render();if(previous!==active||key==='slider'||key==='iconGrade')choices();
  };
  root.onchange=e=>{
   const el=e.target;
@@ -372,6 +380,7 @@ A.editGameUI=(scene=null,target=null)=>{
     if(dead||n!==changeId)return;
     if(!C.inventoryIcons.icon(value))throw Error('当前材质包没有该贴图');
     remember();slot.resource=value;
+    if(s.kind==='award'&&u.trophy){u.trophy=false;settings()}
     if(!value.startsWith('item/'))delete slot.solid;
     updateResult(pos);
     render();choices();

@@ -97,10 +97,14 @@ A.duelActions={
    }
   });
  },
- 'duel-reset':()=>A.change(()=>{
-  current=0;
-  A.s.duel=structuredClone((C.templateById[A.s.ref]?C.template(A.s.ref).duel:null)||initialSplit(A.s));
-  remap(A.s,side=>C.splitSideValid(A.s.duel,side)?side:'');
- })
+ 'duel-reset':async()=>{
+  const s=A.s,base=C.templateById[s.ref]?await C.templateSettings(s.ref):null;
+  if(A.s!==s)return;
+  A.change(()=>{
+   current=0;
+   s.duel=structuredClone(base?.duel||initialSplit(s));
+   remap(s,side=>C.splitSideValid(s.duel,side)?side:'');
+  });
+ }
 };
 })();

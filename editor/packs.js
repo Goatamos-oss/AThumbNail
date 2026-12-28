@@ -398,7 +398,7 @@ C.selectPack=async(version=L.defaultVersion,custom=null)=>{
  refreshStyles();
  const candidate=selectPack(version,custom);
  const always=candidate.names.filter(n=>/^block\/destroy_stage_[0-9]$/.test(n)||C.mobTiles?.has(n)||n.startsWith(hud)||n.startsWith('trims/')||n.startsWith(equip)||n.startsWith('entity/shield/')||n==='entity/end_crystal/end_crystal'||n.startsWith('entity/trident/')||n.startsWith('entity/player/')||n.startsWith('player/')||n.startsWith('misc/enchanted_glint_')||n==='font/ascii'||n.startsWith('mob_effect/')||n.startsWith('particle/'));
- await Promise.all([...always,'environment/snow','environment/rain','item/goat_horn','item/potion','item/brush',...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
+ await Promise.all([...always,...(C.propTextures||[]),'environment/snow','environment/rain','item/goat_horn','item/potion','item/brush',...(C.particleAssets||[]),...candidate.names.filter(n=>C.gameTexture?.(n)),...(C.gameItems||[]),'entity/equipment/wings/elytra','block/grass_block_top','block/red_mushroom','block/brown_mushroom','item/spyglass_model','block/lantern',...Object.values(aliases),...C.defaultItems.map(n=>'item/'+n)].map(key=>candidate.load(key)));
  if(candidate.key!==serial||attempt!==generation)return false;
  active=C.pack=candidate;
  C.addStatusIcons?.(candidate.names);
@@ -448,7 +448,7 @@ function shieldArt(ctx,style,color){
 C.shieldTexture=a=>{
  const path='entity/shield/',basic=C.tex(path+'shield_base_nopattern');
  if(!basic||a.shieldPattern==='vanilla'||(!a.shield&&!a.shieldPattern))return basic;
- const key=['shield',a.shield,a.shieldInk,a.shieldPattern,a.shieldText].join('/');
+ const key=['shield',a.shield,a.shieldInk,a.shieldPattern,a.shieldText,a.shieldPattern==='text'&&!!a.mirror].join('/');
  if(overlaid.has(key))return overlaid.get(key);
  // Tint only the planks on the unpatterned atlas. Preserve the metal rim,
  // grain and handle, including custom packs with higher UV resolutions.
@@ -490,6 +490,8 @@ C.shieldTexture=a=>{
   const text=String(a.shieldText??'MC').trim().toUpperCase().slice(0,3),font=C.tex('font/ascii');
   const scale=size/64;
   g.save();g.scale(scale,scale);g.translate(7,12);g.rotate(Math.PI/2);
+  // Reflect the lettering along its baseline before the armature is mirrored.
+  if(a.mirror)g.scale(-1,1);
   g.fillStyle=a.shieldInk||'#ffffff';
   const cell=Math.min(7,18/Math.max(1,text.length));
   for(let j=0;j<text.length;j++){

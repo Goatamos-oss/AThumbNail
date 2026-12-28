@@ -60,9 +60,9 @@ require('./editor-page.cjs')(async({p,open,click,shot,assert})=>{
  await key('x');assert.equal((await get()).right,'none');assert.equal((await get()).left,'item/diamond_sword');
  await p.evaluate(()=>A.editPlayer(A.currentPlayer(),a=>C.equipHand(a,'left','none')));
  assert.ok(await p.locator('[data-action=swap-hands]:visible').first().isDisabled());
- const check=await p.evaluate(()=>{
+ const check=await p.evaluate(async()=>{
   const issues=[];let players=0;
-  for(const {id} of C.templateOptions)for(const a of C.template(id).actors){
+  for(const {id} of C.templateOptions)for(const a of (await C.templateSettings(id)).actors){
    const old=structuredClone(a);C.swapHands(a);C.swapHands(a);players++;
    for(const side of ['left','right']){
     const h=a.hands[side],pre=old.hands[side];

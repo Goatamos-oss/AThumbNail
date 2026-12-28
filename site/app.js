@@ -5,13 +5,8 @@
  const catalogue=window.athGallery;
  $('library-title').querySelector('small').textContent=String(catalogue.length);
  const key='athumbnail.site.language';
- const titles=['Flame vs Clown','Snow Rider','Ice and Fire','Crimson vs Azure','Storm Duel','War of Worlds','Grassland Chase','Over the Void','Aerial Clash','The Final Duel','Sky Arena',
- 'Inferno Fortress','Through the Cave','A Sunset Army','Three Against All','Frozen Front','On the Run','Cold War','The Underground','The Citadel','Three Defenders',
- 'Sky City','Twin Peaks','Prison in Red','Temple in the Mist','Hollow Castle','The Other Palace','Diamond Pyramid','Into the Abyss','Missing Friends','Floating City',
- 'At the Gate','Forest Standoff','Tidal Wave','Cherry Squad','On the Ledge','Top of the Valley','The Five Rivals','Inside the Circle','The Last Stand','First Place',
- 'Twenty Hearts','Game 4 to Game 39','Two Rounds','Immortal','A Full Inventory','One Heart Left','Trident of Gold','Lucky Hearts','Full Health','Island Survival'];
- const featured=['F056','CS001','F001','W034','T024','J007','P001','T046'];
- const lookup=new Map(catalogue.map((item,i)=>[item.id,{...item,en:titles[i]}]));
+ const featured=['F056','CS001','F009','T039','P001','WU011','W033','J016'];
+ const lookup=new Map(catalogue.map(item=>[item.id,item]));
  const order=[...featured,...catalogue.map(x=>x.id).filter(id=>!featured.includes(id))].map(id=>lookup.get(id));
  const translations=[];
  for(const [field,attribute] of [['en','textContent'],['label','aria-label'],['alt','alt']]){
@@ -46,7 +41,7 @@
   results=order.filter(item=>{
    if(filter!=='all'&&String(item.category)!==filter||favorites&&!liked.has(item.id))return false;
    const extra=item.id==='CS001'?'雪地骑战 骑马 战马 重锤 风雪 horse mace snow':(['T046','T085','T094'].includes(item.id)?'Hoplite':'');
-   return !query||[item.name,item.en,item.id,item.creator,item.title,extra].some(key=>simplify(key).includes(query));
+   return !query||[item.name,item.en,item.id,item.creator,item.title,item.tools||"",extra].some(key=>simplify(key).includes(query));
   });
   const compact=filter==='all'&&!query&&!favorites;
   const showing=compact&&!expanded?results.slice(0,8):results;

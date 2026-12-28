@@ -1,0 +1,37 @@
+// Template payloads are separate local scripts so the unpacked editor also
+// works from file: without a server or permission to read arbitrary files.
+(()=>{
+'use strict';
+const C=window.CoverStudio;
+const loading=new Map(),receivers=new WeakMap();
+C.receiveCover=data=>receivers.get(document.currentScript)?.(data);
+function read(id){
+ if(loading.has(id))return loading.get(id);
+ const pending=new Promise((resolve,reject)=>{
+  const script=document.createElement('script'),digest=C.refIndex[id].digest;
+  let doc;
+  const fail=()=>reject(Error(C.i18n?.english?'Could not open template '+id:'无法打开模板 '+id+'，请重试'));
+  receivers.set(script,data=>{doc=data});
+  script.onload=()=>{
+   script.remove();
+   if(doc?.format!=='athumbnail'||doc.project?.ref!==id||doc.project.trace||doc.custom)return fail();
+   resolve(doc);
+  };
+  script.onerror=()=>{script.remove();fail()};
+  const remote=location.protocol==='https:'&&!window.chrome?.webview;
+  if(remote)script.integrity='sha256-'+btoa(String.fromCharCode(...digest.match(/../g).map(x=>parseInt(x,16))));
+  script.src='assets/cover-'+id+'.js'+(remote?'?v='+digest.slice(0,16):'');
+  document.head.append(script);
+ }).finally(()=>loading.delete(id));
+ loading.set(id,pending);
+ return pending;
+}
+// Restore generates fresh asset IDs on each application, including repeats.
+// The user's current material pack stays in effect when applying a template.
+C.openTemplate=async request=>{
+ const id=request||C.templateOptions[0].id;
+ if(!Object.hasOwn(C.refIndex,id))return C.template(id);
+ return C.restore(await read(id),{keepPack:true});
+};
+C.templateSettings=async id=>Object.hasOwn(C.refIndex,id)?(await read(id)).project:C.template(id);
+})();

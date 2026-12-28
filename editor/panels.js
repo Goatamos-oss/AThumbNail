@@ -850,9 +850,27 @@ A.objectPanel=()=>{
   if(editable==='title'||editable==='name')prop+=graphicShadow(d,'o');
   if(d.bracket)prop+=color('方括号','o.bracket');
   if(d.id==='resource-icon')prop+=toggle('立体模型','o.solid');
+  if(['heart','bar','sample','sprite'].includes(editable)||d.id==='resource-icon'&&!d.solid){
+   prop+=select('图标着色','o.iconGrade',C.iconGrades,'plain');
+   if(d.iconGrade==='custom')prop+=color('渐变起色','o.iconBase','#1088ff')+color('渐变止色','o.iconEnd','#ff2df1');
+  }
+  if(C.iconSilhouette(d))prop+=toggle('发光描边','o.iconAura')+(d.iconAura?
+   color('描边颜色','o.iconNeon','#fff6ff')+range('描边宽度','o.iconStroke',0,32,d.iconStroke??4)+
+   color('外发光颜色','o.iconLight','#9475ff')+range('外发光范围','o.iconBloom',0,130,d.iconBloom??27)+
+   range('外发光强度 (%)','o.iconShine',0,100,d.iconShine??78):'')+graphicShadow(d,'o');
   if(d.solid&&C.isStageBlock(d))prop+=select('方块形状','o.blockCut',C.blockCuts,'full');
   if(d.id==='atlas-model'&&d.cuboids?.bb)prop+=btn('bb-materials','编辑模型贴图','paint','','wide');
-  if(d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
+  if(d.id==='vault-core')prop+=color('能量颜色','o.coreTint','#9b32ff')+slide('能量核心 (%)','o.coreSize',15,180)+
+   slide('核心角度 (°)','o.corePhase',0,360)+slide('核心发光 (%)','o.corePower',5,180)+toggle('蔓生藤条','o.coreVines');
+  if(d.id==='hinged-chest')prop+=select('箱子外观','o.chestKind',C.chestKinds,'normal')+slide('箱盖开启 (°)','o.lidOpen',0,105);
+  if(d.id==='row-boat')prop+=select('船体材质','o.boatWood',C.boatWoods,'oak')+slide('船桨入水 (°)','o.paddleAngle',-35,75)+slide('双桨张角 (°)','o.paddleSpread',0,130);
+  if(d.id==='row-boat'&&!A.pinned(d.uid)&&!d.bind){
+   const riders=s.actors.filter(a=>!A.pinned(a.id));
+   if(riders.length||d.mobRider)prop+=select('坐入船舱','o.mobRider',{'':'无',...Object.fromEntries(riders.map(a=>[a.id,a.name]))});
+   if(d.mobRider)prop+=btn('joint-from-mount','调整关节图层','layers',d.uid,'wide');
+  }
+  if(C.isSetProp(d))prop+=slide('道具亮度 (%)','o.exposure',20,200);
+  if(C.isSetProp(d)||d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
    prop+=slide('模型朝向 (°)','o.modelYaw',0,360)+slide('模型俯仰 (°)','o.modelPitch',-90,90)+slide('模型侧倾 (°)','o.modelRoll',-180,180);
   }
   if(d.id==='floating-crystal'){
@@ -876,7 +894,7 @@ A.objectPanel=()=>{
      else prop+=select('护目镜','o.goggles',{raised:'抬起',lowered:'放下'});
     }
    }
-   if(Object.hasOwn(C.eyeLayers,d.id))prop+=slide('眼睛发光 (%)','o.eyeLight',0,180);
+   if(C.usesEyeLight(d))prop+=slide('眼睛发光 (%)','o.eyeLight',0,180);
    prop+=select('生物状态','o.mobState',C.mobStates(d.id));
    if(d.mobState!=='idle')prop+=slide(d.mobState==='flash'?'闪白强度 (%)':'受伤泛红 (%)','o.mobTint',0,100);
    const moves=C.mobMoves(d.id);
@@ -991,7 +1009,14 @@ A.lookPanel=()=>{
    layer?line(...[['flip','左右镜像'],['flipY','上下镜像']].map(([key,name])=>`<button type="button" data-action="mirror-fx" data-val="${key}" aria-pressed="${!!layer[key]}" title="${name}${key==='flip'?' (M)':''}">${icon('mirror')}${name}</button>`))+
    (s.duel?.enabled?select('分屏显示','f.lane',{'':'整幅',...laneOptions(s.duel)},''):'')+
    (layer.id==='mist-bank'?'':A.layerOrder.panel(layer,'f'))+color('效果颜色','f.color')+slide('强度','f.opacity',0,100)+
-   (layer.id==='blade-glint'?
+   (layer.id==='light-trail'?
+    line(btn('trail-style','挥斩','','sweep'),btn('trail-style','疾行','','sprint'),btn('trail-style','反弧','','flash'))+
+    line(btn('trail-style','光束','','beam'),btn('trail-style','电弧','','bolt'))+
+    slide('弧度','f.trailBend',-100,100)+slide('轨迹粗细','f.trailWidth',0,100)+slide('前细后粗','f.trailTip',0,100)+
+    slide('光轨分叉','f.trailFan',0,100)+slide('光轨碎屑','f.trailFlares',0,100)+slide('辉光亮度','f.trailGlow',0,100)+
+    slide('电弧曲折','f.trailBolt',0,100)+slide('电弧种子','f.trailSeed',0,999)+
+    (layer.pair&&layer.align?note('按两点距离伸缩，范围 760 时两端对齐。'):''):
+    layer.id==='blade-glint'?
     slide('反光晕','f.glare',0,100)+slide('光线宽度','f.streak',0,100)+slide('交叉星芒','f.spikes',0,100)+slide('镜片反射','f.refraction',0,100):
     layer.id==='mist-bank'?slide('前景雾占比 (%)','f.mistDepth',0,100)+slide('雾团大小 (%)','f.mistScale',30,230)+
     slide('雾中暗部','f.mistShade',0,100)+slide('留清晰区','f.mistFocus',0,100)+
@@ -1002,7 +1027,7 @@ A.lookPanel=()=>{
      layer.id==='dust-25'?slide('粒子数量','f.amount',0,420):'')+slide('范围','f.width',40,2800)+
     fxFollow+slide(layer.bind?'水平偏移':'水平位置','f.x',layer.bind?-1500:-500,1750)+slide(layer.bind?'垂直偏移':'垂直位置','f.y',layer.bind?-1200:-400,1250)+slide('旋转 (°)','f.angle',-180,180)+(layer.id==='mist-bank'||A.layerOrder.applies(layer)?'':toggle('放在人物身后','f.behind')):note('挑一种效果叠加。可以单独调整强度、位置和颜色。'))+
    bar('fx-set',[['glow','辉光'],['mc','原版粒子'],['dust','飘散'],['air','氛围'],['motion','动感'],['studio','封面']],A.effectType)+
-   groupTiles(C.fx.filter(f=>f.family===A.effectType&&!C.lightElement(f.id)&&!C.isSpot(f)&&!C.cinemaDefaults(f.id)).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
+   groupTiles(C.fx.filter(f=>f.family===A.effectType&&!C.lightElement(f.id)&&!C.isSpot(f)&&(!C.cinemaDefaults(f.id)||f.id==='light-trail')).map(f=>card('fx',f.id,thumb('fx',f.id,155,93),f.name,layer?.id===f.id)),true),true,'layers');
  return html;
 };
 // Store disclosure choices on this editor session only. Undo, a different

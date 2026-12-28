@@ -1,19 +1,19 @@
 'use strict';
 require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('F001');
- const issues=await p.evaluate(()=>{
+ const issues=await p.evaluate(async()=>{
   const W=C.workshop,bad=[],working=[];
   for(const o of C.templateOptions){
-   const s=C.template(o.id);
+   const s=await C.openTemplate(o.id);
    if(s.actors[0])s.actors[0].player='LOCAL-LOOKUP';
    s.background.view={folder:'LOCAL-PATH'};
    if(s.actors[0])s.actors[0].name='PRIVATE-ACTOR';
    const q=W.create('template',s.name,'',s);
    const clone=W.decode(W.encode(q)),json=JSON.stringify(clone);
    if(clone.data.actors.length!==s.actors.length||/PRIVATE-ACTOR|LOCAL-LOOKUP|LOCAL-PATH/.test(json))bad.push(o.id);
-   working.push(o.id);
+   working.push(o.id);C.releaseDetached(s);
   }
-  if(working.length<50||bad.length)throw Error('Recipe mismatch '+bad);
+  if(working.length!==100||bad.length)throw Error('Recipe mismatch '+bad);
   for(const d of C.labels.filter(d=>['title','name'].includes(d.type))){
    const q=W.create('text','Example','',C.labelLayer(d.id));
    if(W.decode(W.encode(q)).data.id!==d.id)throw Error('Missing text style '+d.id);

@@ -66,11 +66,17 @@ module.exports=function bundle(write,info){
  });
  html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name)=>{styles.push(take(name));return ''});
  if(!imports.has('studio.js')||!imports.has('updater.js')||!imports.has('studio.css')||
-    Object.keys(photos.CoverLocal.cards).length<51||Object.keys(photos.CoverLocal.photos).length<70||
+    Object.keys(photos.CoverLocal.cards).length!==100||Object.keys(photos.CoverLocal.photos).length<70||
     !source.some(s=>s.includes("C.version='"+v+"'")))throw Error('Incomplete web editor');
  source.push('\n;/* Browser shelf */\n'+read('../site/web-editor.js'));
  const script='/*! AThumbNail '+v+' | see LICENSES.txt */\n'+source.join('\n');
  new vm.Script(script,{filename:'editor/app.js'});
+ // Keep every document lazy. Only the selected cover is requested.
+ for(const id of Object.keys(photos.CoverLocal.cards)){
+  if(!/^[A-Z]{1,2}\d{3}$/.test(id))throw Error('Invalid cover ID');
+  const asset='assets/cover-'+id+'.js';
+  put(asset,read(asset));
+ }
  const app=tagged('app.js',script);
  styles.push(read('../site/web-editor.css'));
  const css=tagged('app.css',styles.join('\n'));

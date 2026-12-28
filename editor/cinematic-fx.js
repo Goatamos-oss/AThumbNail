@@ -3,16 +3,141 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
+// One editable light trail. Both ends lie on the horizontal midline at
+// 5% and 95%, so a two-anchor trail can follow moving weapons exactly.
+// All off-axis bands use the local normal, including at the ends.
+C.trailRecipes={
+ sweep:{trailBend:-60,trailTip:68,trailWidth:41,trailFan:57,trailFlares:48,trailGlow:76},
+ sprint:{trailBend:10,trailTip:74,trailWidth:29,trailFan:91,trailFlares:16,trailGlow:66},
+ beam:{trailBend:0,trailTip:5,trailWidth:32,trailFan:0,trailFlares:0,trailGlow:94},
+ bolt:{trailBend:-9,trailTip:19,trailWidth:12,trailFan:51,trailFlares:9,trailGlow:88,trailBolt:75},
+ flash:{trailBend:73,trailTip:8,trailWidth:18,trailFan:30,trailFlares:75,trailGlow:57}
+};
+for(const t of Object.values(C.trailRecipes)){t.trailBolt??=0;t.trailSeed=17}
+function ribbon(g,f){
+ const arc=f.trailBend/100*227,half=1+f.trailWidth*.47,glow=f.trailGlow/100,taper=f.trailTip/100;
+ const h=1000/C.fxById[f.id].ratio,tint=f.color,fan=f.trailFan/100,ice='#fffefd';
+ const white=tint.replace(/[0-9a-f]{2}/gi,v=>Math.round(parseInt(v,16)*.24+193).toString(16));
+ const hot=(c,a)=>c+Math.round(C.clamp(a,0,1)*255).toString(16).padStart(2,'0');
+ // Deterministic filaments. Repainting or re-opening a project cannot
+ // advance a simulation or change the spark pattern.
+ let seed=184574;
+ const roll=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+ const at=(t,d=0)=>{
+  const rise=(1-2*t)*4*arc,n=d/Math.hypot(900,rise);
+  return [50+t*900-rise*n,h/2+4*arc*t*(1-t)+900*n];
+ };
+ const fade=(t,p)=>Math.pow(Math.max(0,Math.sin(t*Math.PI)),p);
+ function stroke(u,v,thick,offset,spread,tone,alpha,soft=.5,thin=taper){
+  if(alpha<.004||thick<.034)return;
+  const segments=64;
+  g.beginPath();
+  for(let side=1;side>=-1;side-=2)for(let i=0;i<=segments;i++){
+   const phase=side===1?i/segments:1-i/segments,t=u+(v-u)*phase;
+   const w=thick*fade(phase,soft)*(1-thin*(1-phase**.58));
+   const d=offset*fade(phase,.75)+spread*(1-t)**1.4*fade(phase,.34);
+   const [x,y]=at(t,d+side*w);
+   if(side===1&&!i)g.moveTo(x,y);else g.lineTo(x,y);
+  }
+  g.closePath();
+  const light=g.createLinearGradient(50+u*900,0,50+v*900,0);
+  light.addColorStop(0,hot(tone,(1-thin)*.48*alpha));
+  light.addColorStop(.26,hot(tone,alpha*(1-thin*.67)));
+  light.addColorStop(.75,hot(tone,alpha));
+  light.addColorStop(1,hot(tone,.7*alpha));
+  g.fillStyle=light;g.fill();
+ }
+ // Displace along the curve normal instead of jittering screen pixels.
+ // Root and end are invariant in both hand-held and two-point modes.
+ function electric(){
+  const wobble=f.trailBolt/100;
+  seed=184574+Math.round((f.trailSeed??17)*65537);
+  function branch(p,q,n,size){
+   const out=[p];
+   function split(a,b,level,noise){
+    if(!level){out.push(b);return}
+    const t=.34+.32*roll();
+    const v=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+noise*(2*roll()-1)];
+    split(a,v,level-1,noise*.6);split(v,b,level-1,noise*.6);
+   }
+   split(p,q,n,size*wobble);return out;
+  }
+  function spark(points,strength,opacity,isFork){
+   const xy=points.map(([t,d])=>at(t,d));
+   const path=new Path2D();
+   for(let side=1;side>=-1;side-=2)for(let i=0;i<xy.length;i++){
+    const j=side===1?i:xy.length-i-1,t=j/(xy.length-1);
+    const a=xy[Math.max(j-1,0)],b=xy[Math.min(j+1,xy.length-1)],dx=b[0]-a[0],dy=b[1]-a[1];
+    const w=strength*(isFork?1-.96*t:1-taper*(1-t))*(1+.12*Math.sin(j*19));
+    const r=side*w/Math.max(1,Math.hypot(dx,dy)),[x,y]=xy[j];
+    if(!i&&side===1)path.moveTo(x-r*dy,y+r*dx);else path.lineTo(x-r*dy,y+r*dx);
+   }
+   path.closePath();g.lineCap='round';g.lineJoin='round';
+   for(let i=8;i>=1&&glow;i--){
+    g.lineWidth=(strength*1.35+2)*i;
+    g.strokeStyle=hot(tint,glow*opacity*.28/(i+.14));
+    g.stroke(path);
+   }
+   g.lineWidth=strength*.8;g.strokeStyle=hot(tint,opacity*.8);g.stroke(path);
+   g.fillStyle=hot(white,opacity);g.fill(path);
+  }
+  const main=branch([0,0],[1,0],6,93);
+  for(let i=0;i<12;i++){
+   const idx=4+Math.floor(roll()*48),a=main[idx],sign=i%2?1:-1;
+   const b=[Math.min(.986,a[0]+.05+roll()*.2),a[1]+sign*(44+roll()*103)*wobble];
+   const fork=branch(a,b,4,26),thin=.12+.22*roll();
+   const sub=branch(fork[8],[(fork[8][0]+b[0])*.5,b[1]-sign*(42+roll()*52)*wobble],3,17);
+   const alpha=C.clamp(fan*12-i,0,1);
+   if(alpha>0){
+    spark(fork,Math.max(1,half*thin),alpha*.8,true);
+    spark(sub,Math.max(.72,half*thin*.61),alpha*.54,true);
+   }
+  }
+  spark(main,Math.max(1.5,half*.71),1,false);
+ }
+ const dots=f.trailFlares;
+ g.save();g.globalCompositeOperation='lighter';
+ if(f.trailBolt>0)electric();else{
+  for(let i=15;i>0;i--)stroke(0,1,half*(1+.107*i)+2.7*i,0,0,tint,glow*.096/(.75+i*.08),.62);
+  stroke(0,1,half*1.3,0,0,tint,.57,.5);
+  stroke(0,1,half,0,0,tint,.94,.54);
+  stroke(.014,.999,half*.61,0,0,white,.78,.51);
+  stroke(.037,.995,half*.31,0,0,ice,.97,.5);
+  if(fan>0)for(let i=0;i<10;i++){
+   const dir=i%2===0?1:-1,spread=(22+roll()*109)*fan*dir,d=dir*(half*1.23+12*fan*roll());
+   const left=roll()*.28,right=.66+roll()*.34,width=(1.5+roll()*5)*fan;
+   stroke(left,right,width*2,d,spread,tint,glow*.14);
+   stroke(left,right,width,d,spread,tint,.4+.42*roll());
+   stroke(left,right,width*.34,d,spread,white,.6);
+  }
+ }
+ for(let i=0;i<Math.round(dots*1.22);i++){
+  const phase=.074+.85*roll(),size=(.5+roll()**3*4.5),direction=roll()>.5?1:-1;
+  const d=direction*(half+11+roll()**1.5*87)*(.82+fan*.24);
+  const [x,y]=at(phase,d),shiny=roll();
+  g.save();g.translate(x,y);g.rotate(Math.atan2((1-2*phase)*4*arc,900));
+  g.globalAlpha=.33+.67*roll();g.fillStyle=shiny>.77?white:tint;
+  if(shiny<.75)g.fillRect(-size,-size*.44,size*(1+roll()*3),size*.88);
+  else{
+   g.beginPath();g.moveTo(-size*3,0);g.lineTo(0,-size);g.lineTo(size*3,0);g.lineTo(0,size);g.fill();
+   g.fillRect(-size*.43,-size*2,size*.86,size*4);
+  }
+  g.restore();
+ }
+ g.restore();
+}
 const defaults={
+ 'light-trail':C.trailRecipes.sweep,
  'blade-glint':{angle:32,glare:72,streak:54,spikes:27,refraction:22},
  'mist-bank':{mistScale:98,mistDepth:58,mistFocus:32,mistX:46,mistY:39,mistShade:57,mistSeed:284}
 };
-const range={angle:[-360,360],mistScale:[30,230],mistSeed:[1,65535]};
+const range={trailSeed:[0,999],trailBend:[-100,100],angle:[-360,360],mistScale:[30,230],mistSeed:[1,65535]};
 C.cinemaDefaults=id=>Object.hasOwn(defaults,id)?defaults[id]:null;
 C.cinemaKey=l=>Object.keys(defaults[l.id]).map(n=>l[n]);
 C.validCinemaFX=l=>!C.cinemaDefaults(l.id)||Object.keys(defaults[l.id]).every(k=>{
+ if(l.id==='light-trail'&&(k==='trailBolt'||k==='trailSeed')&&l[k]===undefined)return true;
  const [min,max]=range[k]||[0,100];
- return Number.isFinite(l[k])&&l[k]>=min&&l[k]<=max&&(k!=='mistSeed'||Number.isInteger(l[k]));
+ return Number.isFinite(l[k])&&l[k]>=min&&l[k]<=max&&(!['mistSeed','trailSeed'].includes(k)||Number.isInteger(l[k]));
 });
 C.cinemaFX=(id,actor,frame,s)=>{
  if(id==='mist-bank')return C.fxLayer(id);
@@ -22,6 +147,10 @@ C.cinemaFX=(id,actor,frame,s)=>{
  const choice=['right','left'].find(side=>actor[side]&&actor[side]!=='none'&&points?.[side+'Tip']);
  if(!choice)return f;
  const anchor=choice+'Tip',a=points[choice],b=points[anchor];
+ if(id==='light-trail'){
+  const angle=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+  return Object.assign(f,{bind:actor.id,anchor,x:0,y:0,width:Math.round(C.clamp(actor.size*.91,285,880)),angle:Math.round(angle)});
+ }
  const angle=90+Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
  return Object.assign(f,{bind:actor.id,anchor,x:0,y:0,width:Math.round(C.clamp(actor.size*.86,335,838)),angle:Math.round((angle+270)%180-90)});
 };
@@ -107,7 +236,7 @@ function mist(g,f,front){
  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  g.drawImage(c,0,0,1000,562.5);g.restore();
 }
-C.paintCinemaFX=(g,f)=>f.id==='blade-glint'?gleam(g,f):mist(g,f,!!f.frontPass);
+C.paintCinemaFX=(g,f)=>f.id==='light-trail'?ribbon(g,f):f.id==='blade-glint'?gleam(g,f):mist(g,f,!!f.frontPass);
 C.mistLayer=(f,behind)=>{
  const v=behind?(100-f.mistDepth)*.018:f.mistDepth*.014;
  return {...f,frontPass:!behind,opacity:f.opacity*Math.min(1,v)};

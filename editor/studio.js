@@ -547,10 +547,12 @@ function deleteObject(){
   if(kept.length)A.setPicks(kept);else select(A.actor()?.id||'bg',false);
  },false);
 }
-function reset(){
+async function reset(){
  if(A.many()){A.toast('请单独选择需要重置的对象');return}
+ const s=A.s,{kind,obj}=A.selected(),panel=A.right;
+ const base=await C.openTemplate(s.variant||s.ref);
+ if(A.s!==s||A.selected().obj!==obj||panel!==A.right){C.releaseDetached(base);return}
  A.change(()=>{
-  const s=A.s,{kind,obj}=A.selected(),base=C.template(s.variant||s.ref);
   if(A.right!=='look')delete obj.mask;
   if(A.right==='look'){s.light=base.light;s.fx=base.fx;A.fxActive=false;A.fx=s.fx[0]?.uid||''}
   else if(kind==='actor'){
@@ -664,7 +666,7 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
   A.busy('套用模板…');
   const {category,query}=A,scroll=$('choices').scrollTop,keep=A.step==='templates';
   try{
-   const next=C.template(ref),kept=A.retainSkin(next);
+   const next=await C.openTemplate(ref),kept=A.retainSkin(next);
    for(const key of ['platformRatio','cropPosition','renderWidth'])if(A.s[key]!=null)next[key]=A.s[key];
    await C.preferLocalModels(next);
    const mode=A.templateMode;
@@ -854,14 +856,22 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
  'land-shadows':()=>A.change(()=>{
   for(const d of A.s.labels)if(A.canGroundMob(d))d.mobGround=true;
  }),
- 'light-home':()=>A.change(()=>{
-   const {source,angle,elevation,lightX,lightY,lightZ}=C.template(A.s.variant||A.s.ref).light;
+ 'light-home':async()=>{
+  const s=A.s,base=await C.templateSettings(s.variant||s.ref);
+  if(A.s!==s)return;
+  A.change(()=>{
+   const {source,angle,elevation,lightX,lightY,lightZ}=base.light;
    Object.assign(A.s.light,{source,angle,elevation,lightX,lightY,lightZ});A.showGuides=true;A.fxActive=false;
- }),
+  });
+ },
  'light-flip':()=>A.change(()=>{
   const [x,y,z]=A.lightPin();A.placeLight(x,y,z?-z:-320);A.showGuides=true;A.fxActive=false;
  }),
  lighting:id=>A.change(()=>{Object.assign(A.s.light,C.lightPresets.find(p=>p.id===id),{source:'sun'});A.showGuides=true;A.fxActive=false}),
+ 'trail-style':id=>A.change(()=>{
+  const layer=A.s.fx.find(f=>f.uid===A.fx);
+  if(layer?.id==='light-trail'&&!A.locked(A.fx)&&Object.hasOwn(C.trailRecipes,id))Object.assign(layer,C.trailRecipes[id]);
+ },true),
  'fx-set':id=>{A.effectType=id;A.inspector(true)},
  'orb-color':v=>{
   const orb=A.s.fx.find(f=>f.uid===A.fx&&C.isOrb(f));
@@ -972,6 +982,7 @@ function field(el,finishing=false){
   }else C.releaseFx(obj,A.frame?.anchors);
  }
  if(key==='f.pair'&&obj.pair!==v){
+  if(v&&obj.id==='light-trail'){obj.width=760;obj.angle=0;obj.align=true}
   obj.pairAnchor=v===obj.bind?(obj.anchor==='rightTip'?'right':'rightTip'):obj.anchor;obj.x=0;obj.y=0;
   if(!v){delete obj.align;delete obj.pairAnchor}
  }
@@ -1375,7 +1386,7 @@ async function start(version=C.local.defaultVersion){
     saved(card?.link&&!card.dirty?'文件已保存':'已恢复草稿');
    }catch{A.toast('无法恢复草稿，可以从工程文件继续',true)}
   }
-  if(!A.s){initial=!requested&&!query.has('embedded');const next=C.template(requested);await C.preferLocalModels(next);await A.replace(next);saved('本地编辑')}
+  if(!A.s){initial=!requested&&!query.has('embedded');const next=await C.openTemplate(requested);await C.preferLocalModels(next);await A.replace(next);saved('本地编辑')}
   try{await A.projects.resume(draft,card,restored,externalFile)}catch(e){A.warn(e)}
   // Keep the file/draft intact. The start screen and 3D reconnect prompt
   // use the same dialog, so wait for dismissal before continuing to them.

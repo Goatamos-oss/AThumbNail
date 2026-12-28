@@ -12,8 +12,8 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    const pt=C.planMarks(a)[name];
    expect(pt&&Math.hypot(pt[0]-x,pt[1]-y)<=tolerance,a.name+' '+name+' '+pt+' ≈ '+[x,y]);
   }
-  async function scene(id){
-   const s=C.template(id);
+  async function scene(id,reviewed=false){
+   const s=reviewed?await C.openTemplate(id):C.template(id);
    await C.prepareActors(s);
    const r=await C.restore(C.serialise(s,true));
    expect(r.ref===id,id+' reference key');
@@ -249,7 +249,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    expect(b.shadowDrop>150&&a.shadowDrop===0&&b.left==='item/golden_apple','T034 grounded and airborne poses');
   }
   // Catch migrations affecting any of the remaining templates as well.
-  for(const {id} of C.templateOptions)if(!checked.includes(id))await scene(id);
+  for(const {id} of C.templateOptions)if(!checked.includes(id))await scene(id,true);
   expect(checked.length===C.templateOptions.length+C.splitStudies.length,'all editable templates and reference studies checked');
   return {checked,errors};
  });

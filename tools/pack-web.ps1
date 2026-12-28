@@ -53,7 +53,7 @@ foreach ($key in @('index.html','app.js','app.css','worker.js','artwork.js','the
     if (!$manifest.files.ContainsKey($key)) { throw "Missing online editor file $key" }
 }
 foreach ($key in $manifest.files.Keys) {
-    if ($key -cnotmatch '^(index\.html|app\.(css|js)|(artwork|theme-spec|worker)\.js|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
+    if ($key -cnotmatch '^(index\.html|app\.(css|js)|(artwork|theme-spec|worker)\.js|icon\.svg|LICENSES\.txt|assets/(ember-ridge|void-crossing)\.webp|assets/cover-[A-Z]{1,2}\d{3}\.js|photos/[a-zA-Z0-9_-]{1,64}\.webp)$' -or
         (Get-FileHash -LiteralPath (Join-Path $site "editor/$key")).Hash.ToLowerInvariant() -cne $manifest.files[$key]) {
         throw "Unknown or modified web asset $key"
     }

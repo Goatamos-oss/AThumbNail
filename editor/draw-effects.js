@@ -449,13 +449,14 @@ C.effectImage=(layer,width=720)=>{
  if(w*h<=5600000){cache.set(key,img);area+=w*h}
  return img;
 };
+C.screenEffect=asset=>asset?.id==='light-trail'||asset?.family==='glow'&&asset.index>=24||asset?.family==='studio'&&[0,1,2,3,5].includes(asset.index);
 C.renderLayer=(g,layer,x,y,scale=1)=>{
  if(layer.id==='spotlight'){C.paintSpot(g,{...layer,x,y});return}
  const asset=C.fxById[layer.id],img=asset?C.effectImage(layer,layer.width*scale):C.images.get(layer.file);
  if(!img)return;
  const w=layer.width,h=w/(asset?.ratio||img.width/img.height);
  g.save();g.globalAlpha=layer.opacity/100;
- if(asset?.family==='glow'&&asset.index>=24||asset?.family==='studio'&&[0,1,2,3,5].includes(asset.index))g.globalCompositeOperation='screen';
+ if(C.screenEffect(asset))g.globalCompositeOperation='screen';
  g.translate(x,y);g.rotate(layer.angle*Math.PI/180);if(layer.flip||layer.flipY)g.scale(layer.flip?-1:1,layer.flipY?-1:1);
  g.imageSmoothingEnabled=!layer.pixel;
  g.drawImage(img,-w/2,-h/2,w,h);g.restore();

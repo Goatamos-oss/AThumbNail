@@ -6,6 +6,15 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.25':{
+  date:'2026-12-28',title:['100 套可编辑模板','100 editable templates'],
+  items:[
+   ['新增 49 套，更新原有 51 套。官网和编辑器都能按名称、作者或编号查找。','49 additions and 51 revisions. Search by name, creator or ID on the website or in the editor.','grass','模板库','Template library'],
+   ['在模板库试试 T039 的双锤对决、J016 的开箱场景和 WU011 的成就布局。','Try T039 for a mace duel, J016 for a treasure chest or WU011 for an achievement layout.','diamond','动作和道具','Poses and props'],
+   ['网页版按需加载工程。桌面版自带全部 100 份工程。','The web editor loads templates on demand. Desktop builds include all 100 projects.','grass','按需加载','On demand']
+  ],
+  details:[['部分模板仍在打磨，当前预览不代表最终成品质量。','Some templates are still being refined. These previews do not represent the final quality.']]
+ },
  '0.6.24':{
   date:'2026-12-28',title:['红石布景与经典材质','Redstone scenes and classic textures'],
   items:[

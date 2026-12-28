@@ -50,6 +50,7 @@ def payload():
     if len(icons) != 12:
         raise ValueError('Expected 12 app icons')
     assets.update(icons)
+    assets.update("assets/"+f.name for f in (EDITOR / "assets").glob("cover-*.js"))
     assets.update(['assets/ember-ridge.webp', 'assets/void-crossing.webp', 'buildings/sources.json'])
     data = {f'{APP}/editor/{name}': source(EDITOR / name) for name in assets - {'desktop.js'}}
     data[f'{APP}/editor/index.html'] = html.encode()

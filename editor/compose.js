@@ -383,12 +383,20 @@ C.resolvedFx=(f,anchors)=>{
  };
  const a=point(f.bind,f.anchor),b=f.pair?point(f.pair,f.pairAnchor):a;
  if(!a||!b)return null;
+ if(f.id==='light-trail'){
+  if(f.pair&&f.align)f={...f,width:C.clamp(Math.hypot(b[1]-a[1],b[0]-a[0])*f.width/(.9*760),1,3600)};
+  if(!f.pair){
+   const t=f.angle*Math.PI/180,r=f.width*.45*(f.flip?-1:1);
+   return {...f,x:f.x+a[0]-r*Math.cos(t),y:f.y+a[1]-r*Math.sin(t)};
+  }
+ }
  const angle=f.angle+(f.pair&&f.align?Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI:0);
  return {...f,x:f.x+(a[0]+b[0])*.5,y:f.y+(a[1]+b[1])*.5,angle};
 };
 C.releaseFx=(f,points)=>{
  const pos=C.resolvedFx(f,points);
  Object.assign(f,{anchor:'free',bind:'',x:clampFx(pos?.x??640),y:clampFx(pos?.y??360)});
+ if(pos&&f.id==='light-trail')f.width=Math.round(pos.width);
  if(pos)f.angle=Math.round(((pos.angle+540)%360)-180);
  delete f.pair;delete f.pairAnchor;delete f.align;
 };
@@ -398,12 +406,15 @@ function drawEffect(g,pos,k,duel){
  if(side){g.save();C.clipLane(g,duel,side)}
  try{C.renderLayer(g,pos,pos.x,pos.y,k)}finally{if(side)g.restore()}
 }
-function effects(g,layers,behind,k,anchors,duel){
+function* effects(g,layers,behind,k,anchors,duel,bands){
  for(const layer of layers)if(layer.visible&&!layer.occlusion&&(layer.behind===behind||layer.id==='mist-bank')&&!C.isSpot(layer)){
   const fx=layer.id==='mist-bank'?C.mistLayer(layer,behind):layer;
   if(!fx.opacity)continue;
   const pos=C.resolvedFx(fx,anchors);
-  if(pos)drawEffect(g,pos,k,duel);
+  if(pos){
+   drawEffect(g,pos,k,duel);
+   if(bands)yield {band:'effect',item:pos,behind};
+  }
  }
 }
 C.resolvedLabel=(layer,actors)=>{

@@ -133,6 +133,9 @@ for(const key of Object.keys(C.local.packs[C.local.defaultVersion]||{}).filter(n
  const name=C.resourceName(key.replace('mob_effect/','effect/'));
  entry(status,'sprite','icon-'+key.split('/')[1],name,'',{path:key,width:123});
 }
+entry('场景道具','set-prop','vault-core','遗迹秘匣','F004',{...C.propDefaults,width:460,coreSize:85,corePhase:36,corePower:102,coreTint:'#9b32ff',coreVines:true});
+entry('场景道具','set-prop','hinged-chest','可开合宝箱','J016',{...C.propDefaults,width:329,lidOpen:52,chestKind:'normal'});
+entry('场景道具','set-prop','row-boat','双桨木船','PL004',{...C.propDefaults,width:562,modelPitch:24,modelYaw:37,boatWood:'oak',paddleAngle:31,paddleSpread:61});
 entry('场景道具','platform','platform','站脚平台','',C.platformDefaults);
 entry(hud,'inventory','inventory-grid','物品背包','',{inventory:'wealth',text:'Inventory',amount:64,rows:8,cols:9,width:861});
 entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',slot:1,width:990,amount:64});
@@ -154,7 +157,7 @@ C.resourceIcon=key=>{
  }
  return (C.handBlock(key)?.[0]||C.tex(key))?.image;
 };
-C.elementName=d=>d.id==='file'?(d.pixelArt?d.name||'像素画':'图片'):d.id==='resource-icon'?C.resourceName(d.resource):
+C.elementName=d=>d.title3d?'3D · '+(d.text||'Title').slice(0,48):d.id==='file'?(d.pixelArt?d.name||'像素画':'图片'):d.id==='resource-icon'?C.resourceName(d.resource):
  d.id==='atlas-model'&&typeof d.name==='string'&&d.name?d.name.slice(0,64):C.byLabel[d.id]?.name;
 C.labelGroups=[...new Set(list.map(d=>d.group))];
 C.addStatusIcons=names=>{
@@ -442,15 +445,17 @@ C.labelImage=(d,width=384,light)=>{
  if(d.id==='first-person')return C.povPNG({...d,angle:0,flip:false,opacity:100},width);
  if(f.type==='game-ui')return C.gameUI.image(d);
  if(d.id==='atlas-model')return C.atlasImage(d,width,light);
- if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.resourceIcon(d.resource);
+ if(d.id==='resource-icon')return d.solid?C.solidResourceImage(d,width,light):C.tintIcon(C.resourceIcon(d.resource),d);
+ if(C.isSetProp?.(d))return C.solidResourceImage(d,width,light);
  if(d.id==='platform')return C.platformImage(d,width);
  if(d.id==='floating-crystal')return C.crystalImage(d,width,light);
  if(f.type==='particle')return C.particleImage(d,width);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.title3d,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.iconGrade,d.iconBase,d.iconEnd,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.title3d,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
- const img=asset(d,f,sz);if(!img)return null;
+ const raw=asset(d,f,sz);if(!raw)return null;
+ const img=['heart','bar','sample','sprite'].includes(f.type)?C.tintIcon(raw,d):raw;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
 };
@@ -466,9 +471,60 @@ C.drawCutout=(g,layer,scale,...args)=>{
  g.shadowOffsetY=(layer.inkY??16)*scale;
  g.drawImage(...args);g.restore();
 };
+// A silhouette stays separate from its halo. Selection, hand contact,
+// occlusion and transforms always use the original unpadded sprite.
+C.iconSilhouette=d=>!d.floatPanel&&(C.isSetProp?.(d)||['resource-icon','atlas-model','floating-crystal'].includes(d.id)||
+ ['heart','bar','sample','sprite'].includes(C.byLabel[d.id]?.type));
+const contourCache=new Map();
+const outerPad=d=>(d.iconStroke??4)+(d.iconBloom??27)+2;
+function outerGlow(g,d,img,w,h,k){
+ const stroke=d.iconStroke??4,halo=d.iconBloom??27,intensity=(d.iconShine??78)/100;
+ if(!(stroke||halo&&intensity)||!(w>0&&h>0))return;
+ const margin=outerPad(d),W=w+margin*2,H=h+margin*2;
+ // A padded, bounded alpha copy saves a full-canvas blur per mesh and
+ // keeps maliciously wide icons from allocating unbounded scratch space.
+ const ratio=Math.min(k,2048/Math.max(W,H),Math.sqrt(1500000/(W*H)));
+ const sw=Math.max(1,Math.ceil(W*ratio)),sh=Math.max(1,Math.ceil(H*ratio));
+ const edge=d.iconNeon||'#fff6ff',bloom=d.iconLight||'#9475ff';
+ const key=[sw,sh,w,h,k,edge,bloom,stroke,halo,intensity].join('/');
+ let out=contourCache.get(img);
+ if(!out||out.key!==key){
+  const c=C.canvas(sw,sh),ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(img,margin*ratio,margin*ratio,w*ratio,h*ratio);
+  const frame=ctx.getImageData(0,0,sw,sh),p=frame.data;
+  // Two sweeps of the alpha distance field give even diagonal strokes,
+  // including the gaps between the parts of a blade or a heart.
+  const dist=new Float32Array(sw*sh),big=4096,diag=Math.SQRT2;
+  for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){
+   const n=i+j*sw;
+   dist[n]=p[4*n+3]>28?0:Math.min(i?dist[n-1]+1:big,j?dist[n-sw]+1:big,
+    i&&j?dist[n-sw-1]+diag:big,j&&i<sw-1?dist[n-sw+1]+diag:big);
+  }
+  const rgb=c=>[1,3,5].map(n=>parseInt(c.slice(n,n+2),16)),tint=rgb(edge),fog=rgb(bloom);
+  for(let j=sh-1;j>=0;j--)for(let i=sw-1;i>=0;i--){
+   const n=i+j*sw,u=n*4;
+   const r=dist[n]=Math.min(dist[n],i<sw-1?dist[n+1]+1:big,j<sh-1?dist[n+sw]+1:big,
+    i<sw-1&&j<sh-1?dist[n+sw+1]+diag:big,j<sh-1&&i?dist[n+sw-1]+diag:big);
+   p[u+3]=0;
+   if(!r||r>margin*ratio+1)continue;
+   const line=stroke?C.clamp(stroke*ratio+1-r,0,1):0;
+   const light=halo?intensity*C.clamp(1-(r/ratio-stroke)/halo,0,1)**2:0;
+   const a=line+(1-line)*light;
+   if(!(a>0))continue;
+   for(let z=0;z<3;z++)p[u+z]=(tint[z]*line+fog[z]*(1-line)*light)/a;
+   p[u+3]=a*255;
+  }
+  ctx.putImageData(frame,0,0);out={key,c};
+  if(contourCache.size>=7)contourCache.delete(contourCache.keys().next().value);
+  contourCache.set(img,out);
+ }
+ g.save();g.imageSmoothingEnabled=true;
+ g.drawImage(out.c,-W/2,-H/2,sw/ratio,sh/ratio);g.restore();
+}
 C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null,weave=null)=>{
  if(d.id==='first-person')return C.paintPov(g,d,scale,lamp,interactive);
- const light=lamp&&(d.solid||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
+ const light=lamp&&(d.solid||C.isSetProp?.(d)||C.byLabel[d.id]?.type==='mob'||d.id==='floating-crystal'||d.id==='atlas-model')?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):undefined;
  const mob=C.byLabel[d.id]?.type==='mob';
  const mode=drawFloor&&d.mobGround&&d.opacity&&mob&&lamp?.shadowMode!=='none'?
   (lamp?.shadowMode||'cast'):'';
@@ -486,22 +542,24 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null,we
   if(d.flip)g.scale(-1,1);
   if(d.slant)g.transform(1,d.slant,0,1,0,0);
   g.globalAlpha=d.opacity/100;
-  g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+  g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||C.isSetProp?.(d)||d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
   const soft=(d.depthBlur||0)*scale;
   if(C.byLabel[d.id]?.type==='mob'){
    if(d.softShadow){
     g.shadowBlur=21*scale;g.shadowColor='rgba(11,9,35,'+(d.softShadow*.01)+')';g.shadowOffsetY=5*scale;
    }
   }
+  if(d.iconAura&&C.iconSilhouette(d))outerGlow(g,d,t,w,h,scale);
   if(d.floatPanel)plane=C.floatPlanes.paint(g,d,t,w,h,scale,interactive);
   else if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
-  else if(d.layerShadow&&['title','name'].includes(C.byLabel[d.id]?.type))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
+  else if(d.layerShadow&&(C.iconSilhouette(d)||['title','name'].includes(C.byLabel[d.id]?.type)))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
   else if(soft)C.drawFiltered(g,'blur('+soft+'px)',t,-w/2,-h/2,w,h);
   else g.drawImage(t,-w/2,-h/2,w,h);
   g.restore();
  });
  return {x:d.x,y:d.y,w,h,angle:d.angle,flip:d.flip,slant:d.slant,uid:d.uid,kind:'label',mask:d.mask,
   ...((d.mobRider||d.jointParts)&&d.behind&&d.opacity?{mountImage:t}:{}),
+  ...(d.id==='row-boat'&&d.mobRider&&d.behind&&d.opacity?{gunwales:C.solidResourceImage(d,d.width*scale,light,true)}:{}),
   ...(C.isParticle(d)||d.id==='aim-ring'||wrap||weave&&t.getContext||d.id==='file'&&d.picture&&t.getContext?{cutout:t}:{}),...plane};
 };
 C.labelPNG=(d,width=1080,scene=null)=>{
@@ -512,7 +570,9 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  const w=box2.w,h=box2.h+Math.abs(d.slant||0)*w,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
  const aura=d.floatPanel?Math.ceil(Math.min(width,natural)*.01*(d.floatPanel.glow?7+d.floatPanel.glow*.2:d.floatPanel.rim*.05)):0;
- const pad=d.floatPanel||d.id==='file'?aura+C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):
+ const pad=d.iconAura&&C.iconSilhouette(d)?
+  (outerPad(d)+(d.layerShadow?Math.max(Math.abs(d.inkX??8),Math.abs(d.inkY??16))+2*(d.inkBlur??26):0))*width/d.width:
+  d.floatPanel||d.id==='file'?aura+C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):
   d.layerShadow?(Math.max(Math.abs(d.inkX??8),Math.abs(d.inkY??16))+2*(d.inkBlur??26))*width/d.width:0;
  const scale=Math.min(1,4050/(Math.max(x,y)+2*pad)),c=C.canvas(Math.ceil((x+2*pad)*scale),Math.ceil((y+2*pad)*scale));
  // Thumbnails show the reusable asset. The standalone export instead

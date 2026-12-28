@@ -41,7 +41,36 @@ const looks={
  'mob-ghast':{fire:['张嘴','ghast/ghast_shooting']},
  'mob-evoker':{vindicator:['卫道士','illager/vindicator'],pillager:['掠夺者','illager/pillager']}
 };
-C.rideable=d=>/^mob-(?:(?:zombie-|skeleton-)?horse|donkey|mule|camel|pig|strider|(?:trader-)?llama)$/.test(d.id);
+// Gradient-map the user's current atlas into a separate surface. A pack
+// switch, local paint or a second actor never mutates the source pixels.
+const spectres={
+ hydra:['七首幽林','#00121f','#05695e','#31f5c9','#ff0049'],
+ grove:['幽林守卫','#03101c','#0f7772','#47f2ca','#ff1059'],
+ ember:['熔岩骸骨','#1b0717','#932113','#ffa23e','#fff69c'],
+ eclipse:['月蚀之影','#090928','#3a219a','#ac65ff','#a5fdff']
+};
+looks['mob-wither']={...looks['mob-wither'],...Object.fromEntries(Object.entries(spectres).map(([id,[title]])=>[id,[title,'wither/wither']]))};
+const spectrePaint=new WeakMap();
+function spectre(src,key){
+ let copies=spectrePaint.get(src);if(!copies)spectrePaint.set(src,copies=new Map());
+ if(copies.has(key))return copies.get(key);
+ const {width:w,height:h}=src,out=C.readPixels(src.image),data=out.p;
+ const [black,mid,light,eye]=spectres[key].slice(1).map(C.rgb);
+ for(let j=0;j<data.length;j+=4){
+  if(data[j+3]===0)continue;
+  const u=Math.floor(j/4%w*64/w),v=Math.floor(j/4/w*64/h);
+  const head=v<16&&(u<32||v<12);
+  const mask=u>=8&&u<16&&v>=8&&v<16||u>=38&&u<44&&v>=6&&v<12;
+  const value=(.3*data[j]+.59*data[j+1]+.11*data[j+2]);
+  const row=v-(u<32?8:6),lit=mask&&row<=4&&value>136;
+  const t=C.clamp(value/121+(head&&(v<(u<32?8:6))?.23:0)-.15*Number(mask));
+  for(let i=0;i<3;i++)data[j+i]=lit?eye[i]:mask&&row>=5&&value>136?mid[i]*.2:t<.5?
+   black[i]+(mid[i]-black[i])*2*t:mid[i]+(light[i]-mid[i])*(t-.5)*2;
+ }
+ out.image.getContext('2d').putImageData(new ImageData(data,w,h),0,0);
+ copies.set(key,out);return out;
+}
+C.rideable=d=>d.id==='row-boat'||/^mob-(?:(?:zombie-|skeleton-)?horse|donkey|mule|camel|pig|strider|(?:trader-)?llama)$/.test(d.id);
 C.mobLooks=id=>({classic:'原版',...Object.fromEntries(Object.entries(looks[id]||{}).map(([k,[name]])=>[k,name]))});
 C.harnessColors={blue:'蓝色',light_blue:'淡蓝色',cyan:'青色',purple:'紫色',magenta:'品红色',pink:'粉色',red:'红色',orange:'橙色',yellow:'黄色',green:'绿色',lime:'黄绿色',brown:'棕色',black:'黑色',gray:'灰色',light_gray:'淡灰色',white:'白色'};
 const details=['phantom/phantom_eyes',...Object.keys(C.harnessColors).map(d=>'equipment/happy_ghast_body/'+d+'_harness'),'enderman/enderman_eyes','spider/spider_eyes','villager/type/plains','sheep/sheep_wool','zombie/drowned_outer_layer','warden/warden_heart'];
@@ -63,7 +92,8 @@ C.mobMoves=id=>{
  return C.mobPoses;
 };
 C.mobStates=id=>id==='cave-mob'?{idle:'正常',hurt:'受伤',flash:'爆炸前闪白'}:{idle:'正常',hurt:'受伤'};
-C.eyeLayers={'mob-enderman':80,'mob-ender-dragon':90,'mob-spider':80,'mob-breeze':80,'mob-phantom':90};
+C.usesEyeLight=d=>Object.hasOwn(C.eyeLayers,d.id)&&(d.id!=='mob-wither'||d.mobLook==='hydra');
+C.eyeLayers={'mob-wither':110,'mob-enderman':80,'mob-ender-dragon':90,'mob-spider':80,'mob-breeze':80,'mob-phantom':90};
 C.flightDefaults={
  ...Object.fromEntries(Object.entries(C.eyeLayers).map(([id,eyeLight])=>[id,{eyeLight}])),
  'mob-happy-ghast':{harness:'blue',goggles:'lowered',riders:0,riderSkin:'steve',riderArmor:'diamond',riderScale:58,mobPitch:2,mobYaw:346},
@@ -144,6 +174,7 @@ C.mobReaction=(a,rgba)=>{
 const tackCache=new WeakMap();
 C.mobTexture=(key,look)=>{
  const src=C.tex('entity/'+(looks[key]?.[look]?.[1]||C.mobs[key][1]))||C.tex('entity/'+C.mobs[key][1]);
+ if(key==='mob-wither'&&src&&Object.hasOwn(spectres,look))return spectre(src,look);
  if(key==='mob-horse'&&look==='frostbound'&&src){
   const trim=C.tex('entity/horse/frostbound_tack');
   if(trim){
@@ -169,7 +200,7 @@ C.mobGeometry=(a,view,part,emitBox,passengers,anchors={},probe)=>{
   const base=view,h=1+Math.sin(clock)*.3,r=1/Math.sqrt(h);
   view=([x,y,z])=>base([x*r,y*h,z*r]);
  }
- const {root,joint,branch,place:box,side,legKey}=C.mobSkeleton(a,view,part,emitBox,anchors,probe);
+ const {root,joint,branch,place:box,side,legKey,resize}=C.mobSkeleton(a,view,part,emitBox,anchors,probe);
  const cube=(bone,mid,sz,u,v,option={})=>box(bone,mid,sz,src,u,v,option);
  function limb(at,angle,size,u,v,mirror=false,name=legKey(at[0],at[2])){
   cube(joint(at,[angle,0,0],name),[0,-size[1]/2,0],size,u,v,{mirror});
@@ -214,6 +245,37 @@ C.mobGeometry=(a,view,part,emitBox,passengers,anchors={},probe)=>{
   cube(body,[2,1,2.78],[2,2,2],32,4);
   cube(body,[0,-1.5,3.2],[1,1,1],32,8);
   cube(body,[0,0,0],[8,8,8],0,0);
+ }else if(id==='mob-wither'&&a.mobLook==='hydra'){
+  // A branching rig for a wide still. Each head swivels about its own
+  // collar, including when a whole neck is moved or mirrored.
+  const base=joint([0,8,0],[0,swing*.16,0],'spine');
+  const solid=(bone,at,size,col,power=0)=>box(bone,at,size,C.swatch(col),0,0,{repeat:true,luminous:power});
+  solid(base,[0,4,0],[15,17,11],'#08373c');
+  solid(base,[0,11,-1],[24,10,8],'#0f5553');
+  const branchHead=(sign,i,x,y,z,reach,lean,tilt)=>{
+   const start=i===3?7:i===2?13:15,dx=x*sign,dy=y-start;
+   const len=Math.hypot(dx,dy),roll=-Math.atan2(dx,dy)*180/Math.PI;
+   const neck=branch(base,[0,start,z],[0,0,roll],sign?side(sign,'Neck',i):'neck');
+   const count=Math.ceil(len/4);
+   for(let j=0;j<count;j++){
+    const w=6.2-1.9*j/count,section=len/count;
+    solid(neck,[0,section*(j+.5),0],[w,section+.12,w],j%2?'#075a55':'#0b4243');
+    solid(neck,[0,section*(j+.74),-.2],[w+.4,section*.21,w+.25],'#176962');
+   }
+   const nod=gaze[0]+lean+Math.sin(clock+sign*i)*swing*.19;
+   const skull=branch(neck,[0,len,0],[nod,gaze[1]-sign*12,-roll+tilt*sign],sign?side(sign,'HeadSide',i):'head');
+   const frame=resize(skull,reach);
+   cube(frame,[0,4,0],[8,8,8],0,0);
+   solid(frame,[0,2.94,4.05],[8.17,4.1,.45],'#061931');
+   solid(frame,[0,1.21,3.8],[8.48,1.05,2.34],'#047573');
+   for(const s of [-1,1])solid(frame,[s*1.9,3.41,4.41],[1.65,.97,.25],'#ff0646',a.eyeLight??110);
+  };
+  branchHead(0,0,0,31,0,.98,8,0);
+  for(const sign of [-1,1]){
+   branchHead(sign,1,11,25.6,-1,.93,9,7);
+   branchHead(sign,2,21,17.8,2,1.18,6,12);
+   branchHead(sign,3,22,6.6,4,.83,1,4);
+  }
  }else if(id==='mob-wither'){
   cube(root,[0,20,0],[20,3,3],0,16);
   const trunk=joint([0,19,0],[run?-22+Math.sin(clock)*9:16+Math.sin(clock)*12,swing,0],'spine');

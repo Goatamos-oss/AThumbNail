@@ -8,6 +8,7 @@ const shortcut=s=>s.replace(/Ctrl[ +]Y\b/g,'⇧⌘Z').replace(/Ctrl[ +]([A-Z])\b
 const picker=document.getElementById('editor-language'),remember=document.getElementById('remember-editor-language');
 const key='athumbnail.editor.language',han=/[\u3400-\u9fff]/;
 const terms=new Map(Object.entries(C.englishLabels));
+for(const t of C.references)if(!terms.has(t.name))terms.set(t.name,t.en);
 for(const pose of C.poseCatalog)if(pose.en)terms.set(pose.name,pose.en);
 const cache=new Map();
 const human=id=>id.split('/').at(-1).replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());

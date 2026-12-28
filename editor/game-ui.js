@@ -80,6 +80,38 @@ const board={links:'none',sparse:false,gap:9};
 add('advancement','成就徽章','advancements',186,{...board,columns:1,lines:1,slots:[G.badge('item/diamond','task',true)]});
 add('advancements','成就墙','advancements',1130,{...board,columns:7,lines:3,slots:medals.map((k,i)=>
  G.badge(k,[2,9,19].includes(i)?'challenge':[0,4,8,11,16].includes(i)?'goal':'task',[0,4,6,9,15,19].includes(i)))});
+add('award','成就提示','award',759,{title:'达成新成就！',caption:'第一次冒险',header:'#ffdd4c',barWidth:168,
+ align:'left',gap:3,shadow:true,slots:[stack('item/golden_apple')]},{count:1,coords:[[7,8]]});
+// Keep the local item intact. The same two-colour ramp can be used for
+// an inventory slot, a heart or an isolated icon. Reuse the decoded canvas.
+C.iconGrades={plain:'原色',fusion:'翡翠渐变',plasma:'紫电渐变',ember:'熔火渐变',aqua:'深海渐变',sun:'曜金渐变',ink:'黑曜渐变',custom:'自选双色'};
+const ramps={fusion:['#1355ef','#62fe07'],plasma:['#00d2ff','#d726ff'],ember:['#e10800','#ffcf23'],aqua:['#004ab8','#28fff6'],sun:['#a02700','#ffdd15'],ink:['#1e122e','#9553bc']};
+const pigment=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const grades=new WeakMap();
+C.validIconGrade=(d,color)=>(d.iconGrade==null||typeof d.iconGrade==='string'&&Object.hasOwn(C.iconGrades,d.iconGrade))&&
+ (d.iconBase==null||color(d.iconBase))&&(d.iconEnd==null||color(d.iconEnd));
+C.tintIcon=(img,d)=>{
+ if(!img||!d.iconGrade||d.iconGrade==='plain'||!Object.hasOwn(C.iconGrades,d.iconGrade))return img;
+ const [lo,hi]=ramps[d.iconGrade]||[d.iconBase||'#1088ff',d.iconEnd||'#ff2df1'];
+ const {width:w,height:h}=img;if(!w||!h||w*h>1600000)return img;
+ const key=lo+hi,cached=grades.get(img);
+ if(cached?.has(key))return cached.get(key);
+ const from=pigment(lo),to=pigment(hi);
+ const out=C.canvas(w,h),ctx=out.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(img,0,0);const frame=ctx.getImageData(0,0,w,h),p=frame.data;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4;
+  if(!p[i+3])continue;
+  const mx=Math.max(p[i],p[i+1],p[i+2]),mn=Math.min(p[i],p[i+1],p[i+2]);
+  if(mx<30)continue;
+  const t=C.clamp(1.46*((x+.5)/w+1-(y+.5)/h)*.5-.23,0,1);
+  const light=Math.pow(mx/255,.83),shine=mn>95?(mn-95)/160*.95:0;
+  for(let j=0;j<3;j++)p[i+j]=light*((from[j]+(to[j]-from[j])*t)*(1-shine)+255*shine);
+ }
+ ctx.putImageData(frame,0,0);const variants=cached||new Map();
+  if(variants.size>=8)variants.delete(variants.keys().next().value);
+  variants.set(key,out);grades.set(img,variants);return out;
+};
 const specs=Object.values(G.specs);
 C.gameItems=[...new Set(specs.flatMap(t=>t.gui.slots.map(s=>s.resource)).filter(Boolean))];
 G.items=labels=>labels.flatMap(l=>l.gui?.slots?.map(s=>s.resource).filter(Boolean)||[]);
@@ -101,6 +133,8 @@ G.check=(d,ok,range,color)=>{
  const number=(v,a,b)=>Number.isInteger(v)&&range(v,a,b);
  ok(f&&u&&typeof u==='object'&&['title','caption','rename','cost'].every(k=>str(u[k]))&&color(u.header),'界面文字无效');
  ok(['left','center','right'].includes(u.align)&&['shadow','bag','error'].every(k=>typeof u[k]==='boolean'),'界面选项无效');
+ ok(u.resultSize===undefined||d.id==='gui-craft'&&number(u.resultSize,8,24),'成品图标尺寸无效');
+ ok(u.trophy===undefined||d.id==='gui-award'&&typeof u.trophy==='boolean','奖杯图标选项无效');
  ok(u.recipeButton===undefined||d.id==='gui-craft'&&typeof u.recipeButton==='boolean','配方书选项无效');
  ok(number(u.size,50,180)&&number(u.barWidth,64,340)&&number(u.gap,0,18)&&number(u.fuel,0,100)&&number(u.progress,f.kind==='hotbar'?1:0,f.kind==='hotbar'?9:100),'界面数值超限');
  const board=G.isBoard(d.id);
@@ -115,7 +149,7 @@ G.check=(d,ok,range,color)=>{
   ok(r&&str(r.text)&&str(r.em)&&color(r.ink)&&color(r.accent)&&Object.hasOwn(G.buttons,r.state)&&Object.hasOwn(G.locks,r.lock),'按钮格式有误');
   ok(typeof r.half==='boolean'&&typeof r.slider==='boolean'&&number(r.value,0,100));
  }
- for(const s of u.slots)ok(s&&typeof s.resource==='string'&&(!s.resource||C.resourcePattern.test(s.resource))&&number(s.count,1,99)&&typeof s.glint==='boolean'&&(s.solid===undefined||typeof s.solid==='boolean'),'物品槽数据无效');
+ for(const s of u.slots)ok(s&&C.validIconGrade(s,color)&&typeof s.resource==='string'&&(!s.resource||C.resourcePattern.test(s.resource))&&number(s.count,1,99)&&typeof s.glint==='boolean'&&(s.solid===undefined||typeof s.solid==='boolean'),'物品槽数据无效');
 };
 const palette=['000000','0000aa','00aa00','00aaaa','aa0000','aa00aa','ffaa00','aaaaaa','555555','5555ff','55ff55','55ffff','ff5555','ff55ff','ffff55','ffffff'];
 const letters=new Map();
@@ -230,7 +264,7 @@ function foil(g,x,y,w,im){
 }
 G.icon=(g,q,x,y,w=16)=>{
  if(!q?.resource)return;
- const im=C.inventoryIcons.icon(q.resource,q.solid);if(!im)return;
+ const im=C.tintIcon(C.inventoryIcons.icon(q.resource,q.solid),q);if(!im)return;
  const k=w/Math.max(im.width,im.height),iw=im.width*k,ih=im.height*k;
  if(!q.glint||!foil(g,x,y,w,im))g.drawImage(im,x+(w-iw)/2,y+(w-ih)/2,iw,ih);
  // Java's count anchor is (slot + 17, slot + 9). print takes the
@@ -281,7 +315,10 @@ function containerImage(d,u,s){
   }
  }
  const coords=s.coords.slice(0,u.bag?s.coords.length:s.count);
- for(const [i,[x,y]] of coords.entries())G.icon(g,u.slots[i],x,y);
+ for(const [i,[x,y]] of coords.entries()){
+  const w=s.head==='craft'&&i===9?u.resultSize||16:16;
+  G.icon(g,u.slots[i],x+8-w/2,y+8-w/2,w);
+ }
  return {c,regions:coords.map(([x,y],i)=>s.head==='craft'&&i===9?[x-5,y-5,26,26]:[x-1,y-1,18,18])};
 }
 function advancements(u){
@@ -306,9 +343,39 @@ function advancements(u){
  }
  return {c,regions};
 }
+function cup(g){
+ const pixels=['  bbbbbbbbbbbb  ','aabccbbbbbbbaaaa','a abccbbbbbaaa a','a abccbbbbbaaa a','a abbbbbbbbaaa a',' a abbbbbbaaa a ','  aabbbbbbaaaa  ','    aabbbbaa    ','     aaaaab     ','       bb       ','       cb       ','      abba      ','     aaaaaa     ','    ccbbbbba    ','   abbbbbbaaa   ','   aaaaaaaaaa   '];
+ for(const [y,row] of pixels.entries())for(const [x,ch] of [...row].entries())if(ch!==' '){
+  g.fillStyle=ch==='a'?'#ee8c03':ch==='b'?'#ffbd0c':'#ffef76';
+  g.fillRect(x,y,1,1);
+ }
+}
+function award(u){
+ const w=u.barWidth,k=u.size/100,gap=u.gap,h=Math.max(32,Math.ceil(k*16+gap+12));
+ const {c,g}=surface(w,h);
+ // Draw the frame at integer texel boundaries even at 4× export scale.
+ function frame(m,tone){
+  g.fillStyle=tone;
+  g.fillRect(m+2,m,w-m*2-4,h-m*2);
+  g.fillRect(m,m+2,w-m*2,h-m*2-4);
+  g.fillRect(m+1,m+1,w-m*2-2,h-m*2-2);
+ }
+ frame(0,'#101012');frame(1,'#eeeeee');frame(2,'#77767c');frame(3,'#201e21');
+ const iconSize=u.trophy?Math.min(h-12,27):16,top=Math.floor((h-iconSize)/2);
+ const has=u.trophy||!!u.slots[0].resource,x=has?iconSize+12:7,mid=h/2;
+ if(has){
+  g.save();g.translate(7,top);g.scale(iconSize/16,iconSize/16);
+  if(u.trophy)cup(g);else G.icon(g,u.slots[0],0,0);g.restore();
+ }
+ const lines=u.caption&&u.title?4*k+gap*.5:0;
+ if(u.title)print(g,u.title,x,mid-lines,w-7-x,u.header,k,u.align,u.shadow);
+ if(u.caption)print(g,u.caption,x,mid+lines,w-7-x,'#ffffff',k,u.align,u.shadow);
+ return {c,regions:[[6,top-1,iconSize+2,iconSize+2]]};
+}
 G.draw=d=>{
  const s=G.specs[d.id],u=d.gui||s.gui;
  if(G.isBoard(d.id))return advancements(u);
+ if(s.kind==='award')return award(u);
  return s.coords?containerImage(d,u,s):menu(d,u);
 };
 const images=new Map();

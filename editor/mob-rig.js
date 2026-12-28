@@ -126,7 +126,13 @@ C.mobSkeleton=(a,view,part,box,anchors,probe)=>{
   if(a.paintScan&&marker)rest[3]={...rest[3],jointKey:marker.key};
   box(node,mid,size,...rest);
  }:box;
- return {root,joint,branch,place,side,legKey};
+ // Preserve joint picking and paint attribution on scaled source geometry.
+ const resize=(bone,scale)=>{
+  const frame=p=>bone(p.map(t=>t*scale));
+  if(markers?.has(bone))markers.set(frame,markers.get(bone));
+  return frame;
+ };
+ return {root,joint,branch,place,side,legKey,resize};
 };
 C.mobViewFrame=actor=>{
  const sample=C.poseRig({...actor,pitch:0,yaw:0,roll:0},true),[lo,hi]=sample.box;

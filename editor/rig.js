@@ -274,6 +274,10 @@ C.mobPoseOrigin=(a,bottom,root,view=v=>v)=>{
 // Sample the swept envelope in model space, without rasterising extra poses.
 const envelopes=new Map();
 function motionEnvelope(a){
+ if(a.setPiece&&a.unit&&!a.sceneLens){
+  const {root}=skeleton(a);
+  return C.propEnvelope(a.setPiece,root);
+ }
  if(!a.mob||a.sceneLens||a.perspective||a.riders||a.mobPose==='idle'||!suspendedRest(a))return;
  const key=JSON.stringify([a.mob,a.mobPose,a.mobLook,a.mobState,a.yaw,a.pitch,a.roll,a.mirror,
   a.headTurn,a.headNod,a.mobBones,a.mobShape,...Object.keys(C.mobFields).map(k=>a[k])]);
@@ -424,7 +428,7 @@ function geometry(a,mounted=false){
    // A Blockbench asset is already centred in its local space. Taking
    // the centre of a rotated bounding box again would slide asymmetric
    // shapes (e.g. a keyboard in front of a monitor) as the camera orbits.
-   sole=view(a.modelOnly&&a.hands?.right?.cuboids?.bb?[0,y,0]:[centre(0),y,centre(2)]);
+   sole=a.setPiece?root([0,0,0]):view(a.modelOnly&&a.hands?.right?.cuboids?.bb?[0,y,0]:[centre(0),y,centre(2)]);
   }
   // Size the receiver from the low part of the posed mesh. Large horns,
   // raised wings and outstretched arms should not inflate a foot shadow.
@@ -448,6 +452,10 @@ function geometry(a,mounted=false){
    {atlas:src.width,luminous:80,panel:true,twoSided:true});
   const center=root([0,0,0]);
   return {...subjectMesh({center,head:root([0,y,0]),feet:root([0,-y,0])}),soles:[[center]]};
+ }
+ if(a.setPiece){
+  C.emitSetProp({shape:a.setPiece,root,box,fn});
+  return subjectMesh();
  }
  if(a.stageBlock){
   const tiles=C.handBlock(a.stageBlock),main=C.tex(a.stageBlock);

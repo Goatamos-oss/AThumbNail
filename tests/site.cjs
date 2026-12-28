@@ -158,9 +158,9 @@ async function preview(page){
  // Coalesce fast changes without allowing a slow image to replace the latest one.
  await page.evaluate(()=>{for(const key of [1,2,4])document.querySelector('button[data-mask="'+key+'"]').click()});
  await page.waitForFunction(()=>document.getElementById('scene').dataset.mask==='0');
- await click('#more');assert.equal(await count(),51);
+ await click('#more');assert.equal(await count(),100);
  const ids=await page.locator('.tile').evaluateAll(l=>l.map(el=>el.dataset.id));
- assert.equal(new Set(ids).size,51);
+ assert.equal(new Set(ids).size,100);
  assert.equal(ids[1],'CS001');
  const loaded=await page.evaluate(async()=>Promise.all([...document.querySelectorAll('.thumb img')].map(async img=>{
   img.loading='eager';await img.decode();return img.naturalWidth>320&&img.naturalWidth*9===img.naturalHeight*16;
@@ -177,7 +177,7 @@ async function preview(page){
  await page.keyboard.press('Escape');
  for(let i=0;i<5;i++){
   await click('[data-filter="'+i+'"]');
-  assert.equal(await count(),i===0?11:10);
+  assert.equal(await count(),[24,10,16,23,27][i]);
   assert.ok(await page.locator('#more').isHidden());
  }
  assert.equal(await page.locator('[data-look]').count(),9);
@@ -210,7 +210,7 @@ async function preview(page){
  assert.ok((await page.locator('#full img').getAttribute('src')).endsWith('/guide/scene.png'));
  assert.ok(await page.locator('#full img').evaluate(async img=>{await img.decode();return img.naturalWidth===1512&&img.naturalHeight===932}));
  await click('#full .close');
- await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),10);
+ await click('#lang');assert.equal(await locale(),'en');assert.equal(await count(),27);
  assert.match(await page.locator('#guideHint').innerText(),/camera/);
  assert.equal(await page.locator('.winter-films').getAttribute('aria-label'),'Videos by Amows on Bilibili');
  assert.equal(await page.locator('.film strong').first().innerText(),'Meet AThumbNail');
@@ -236,7 +236,7 @@ async function preview(page){
   }
   if(lang==='en')await click('#lang');
  }
- console.log('8 layer combinations, 51 thumbnails, 5 filters, dialogs, keyboard and 44 viewport/language combinations passed');
+ console.log('8 layer combinations, 100 thumbnails, 5 filters, dialogs, keyboard and 44 viewport/language combinations passed');
 }
 async function checkRealms(browser,url){
  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});

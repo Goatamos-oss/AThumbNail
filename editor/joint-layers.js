@@ -12,6 +12,7 @@ const candidates=a=>A.pinned(a.id)?[]:A.s.labels.filter(d=>J.jointTarget(d)&&!A.
 const current=(a,items)=>owner===a.id&&items.find(d=>d.uid===other);
 function defaults(d,a){
  if(d.mobRider===a.id){
+  if(d.id==='row-boat')return 48;
   const pose=C.poseRig(a).joints;
   const far=(r,l)=>pose[r].center[2]<pose[l].center[2]?r:l;
   return (1<<J.joints.indexOf(far('ra','la')))|(1<<J.joints.indexOf(far('rl','ll')));
@@ -48,7 +49,7 @@ function render(a){
     ctrl('above',i,name(i)+L('在前面',' in front'),L('前面','Front'),!back)+
     ctrl('below',i,name(i)+L('在后面',' behind'),L('后面','Back'),back)+'</div>';
   }).join('')+'</div><div class="jl-foot">'+
-  (C.rideable(d)?ctrl('ride',0,L('自动骑乘','Auto riding'),L('自动骑乘','Auto ride'),automatic):'')+reset+'</div>');
+  (C.rideable(d)?ctrl('ride',0,d.id==='row-boat'?L('坐入船舱','Seat in boat'):L('自动骑乘','Auto riding'),d.id==='row-boat'?L('坐入船舱','Seat in boat'):L('自动骑乘','Auto ride'),automatic):'')+reset+'</div>');
 }
 function setOwner(id,uid=''){owner=id;other=uid}
 function clicked(e){
