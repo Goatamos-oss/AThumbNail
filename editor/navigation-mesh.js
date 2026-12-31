@@ -112,7 +112,7 @@ function atlasBuilder(previous,reuse){
   const hurt=a.mob&&(flash||a.mobState==='hurt')?C.clamp((a.mobTint??58)/100):C.hurtMix(a,f);
   const type=(a.stageBlock?2:f.luminous?3:f.slot==='helmet'?4:f.metal?1:0)+hurt*.25+(flash?8:0);
   const corner=(p,u,v)=>{
-   vertices.push(p[0],p[1],p[2],...f.n,x+u*w,y+v*h,type);
+   vertices.push(p[0],p[1],p[2],...(f.bendStrip||f.n),x+u*w,y+v*h,type);
   };
   corner(f.p,0,0);corner(f.p1,1,0);corner(f.p2,0,1);
   if(!f.triangle){corner(f.p2,0,1);corner(f.p1,1,0);corner(f.p3,1,1)}

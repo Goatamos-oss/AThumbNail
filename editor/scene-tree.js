@@ -262,6 +262,53 @@ A.mountOutliner=(d,controls)=>{
    d.render();sync(true);
   }else if(['editor','output','shot','keep','locked'].includes(act))patch(act,targets);
  };
+ // Visibility in this menu affects the editor only. Camera exclusions
+ // and the output switch belong to the shot and must survive isolation.
+ const saved=new Map(),track=$('space-track');
+ function context(e){
+  const item=e.target.closest('[data-tree-id],[data-entry],[data-team-track]')?.dataset;
+  const key=item&&(item.treeId||item.entry||item.teamTrack);
+  if(!key||d.loading)return;
+  const entries=rows(),row=entries.find(x=>x.key===key);if(!row)return;
+  const selected=new Set(batch.length?batch:current());
+  const targets=selected.has(key)?entries.filter(x=>selected.has(x.key)):[row];
+  const keys=targets.map(x=>x.key),keep=new Set(keys),token=JSON.stringify(keys);
+  const flags=k=>entries.map(x=>[x.key,!!checked(x,k)]);
+  const snapshot=k=>JSON.stringify(flags(k));
+  const prior=k=>{
+   const last=saved.get(k);
+   return last&&last.after===snapshot(k)?last:null;
+  };
+  const restore=k=>prior(k)?.token===token;
+  function set(k,all=false){
+   const last=prior(k),visible=k==='editor',back=!all&&restore(k);
+   const before=last?.before||new Map(flags(k));
+   apply(()=>{
+    if(visible)d.solo.clear();
+    for(const x of entries){
+     const value=back?before.get(x.key):visible===(all||keep.has(x.key));
+     if(!!checked(x,k)===value)continue;
+     if(x.team&&!visible)x.team.locked=value;
+     else mutable(x.key)[k]=value;
+    }
+    if(!visible)d.staging.stopTransform();
+    if(all||back)saved.delete(k);
+    else saved.set(k,{token,before,after:snapshot(k)});
+   });
+  }
+  const on=targets.every(x=>checked(x,'editor')),lock=targets.every(x=>checked(x,'locked'));
+  const L=(cn,en)=>C.i18n.english?en:cn;
+  A.layerMenu(e,keys.length===1?row.name:keys.length+L(' 个场景对象',' objects'),[
+   ['eye',on?L('隐藏对象','Hide object'):L('显示对象','Show object'),on?'hide':'eye',()=>patch('editor',keys)],
+   ['hide-others',restore('editor')?L('恢复之前的显示','Restore visibility'):L('隐藏其他所有图层','Hide other layers'),'eye',()=>set('editor')],
+   ['show-all',L('显示所有图层','Show all layers'),'layers',()=>set('editor',true)],
+   ['lock',lock?L('解除锁定','Unlock object'):L('锁定对象','Lock object'),lock?'unlock':'lock',()=>patch('locked',keys)],
+   ['lock-others',restore('locked')?L('恢复之前的锁定','Restore locks'):L('锁定其他所有图层','Lock other layers'),'lock',()=>set('locked')],
+   ['unlock-all',L('全部解除锁定','Unlock all layers'),'unlock',()=>set('locked',true)]
+  ]);
+ }
+ root.oncontextmenu=context;
+ track.addEventListener('contextmenu',context);
  filter.oninput=()=>sync();
  function open(output=false){
   if(!['stage','camera'].includes(d.pane)){d.pane='stage';controls()}
@@ -269,6 +316,6 @@ A.mountOutliner=(d,controls)=>{
   if(output)status('点「输出」控制全部机位，点「机位」只改当前输出。');
  }
  sync();
- return {open,sync,locate,close:()=>viewport.disconnect()};
+ return {open,sync,locate,close(){track.removeEventListener('contextmenu',context);A.closeLayerMenu();viewport.disconnect()}};
 };
 })();

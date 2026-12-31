@@ -41,6 +41,10 @@ C.pickModelBone=(a,p,cam,offset,[x,y])=>{
  const basis=C.stageBasis(p,cam.java),local=v=>basis.map(axis=>dot(v,axis)*32/p.height);
  const eye=local(sub(cam.pos,at)).map((n,i)=>n+origin[i]);
  const ray=local(sub(C.unprojectPoint(cam,x,y,1),cam.pos));
+ const hit=rayPart(faces,eye,ray,mob);
+ return mob||a.cuboids.rig.bones[hit]?hit:-1;
+};
+function rayPart(faces,eye,ray,mob=false){
  let best=Infinity,hit=-1;
  for(const f of faces){
   const denom=dot(f.n,ray);
@@ -58,7 +62,229 @@ C.pickModelBone=(a,p,cam,offset,[x,y])=>{
   if(ix<0||iy<0||ix>=src.width||iy>=src.height||src.p[(iy*src.width+ix)*4+3]<12)continue;
   best=t;hit=mob?f.jointKey??-1:influence(f,u,v);
  }
- return mob||a.cuboids.rig.bones[hit]?hit:-1;
+ return hit;
+}
+function planesFor([X,Y,Z],angles){
+ const [,yaw,roll]=angles.map(v=>v*rad);
+ const U=X.map((q,i)=>q*Math.cos(roll)-Y[i]*Math.sin(roll));
+ const V=X.map((q,i)=>q*Math.sin(roll)+Y[i]*Math.cos(roll));
+ return [[V,Z.map((q,i)=>q*Math.cos(yaw)+U[i]*Math.sin(yaw))],[Z,U],[X,Y.map(n=>-n)]];
+}
+// A studio view is orthographic. Use the same hierarchy and textured
+// triangles as a stand, including pivots, mirror and weighted meshes.
+const studioModel={
+ rig(a){
+  const {world,root}=C.poseRig(a),{cuboids,scale}=a.hands.right,rig=cuboids.rig;
+  const frames=C.modelFrames(rig),joints={},s=C.clamp(scale/100,.2,2.6);
+  frames.forEach(({point:[x,y,z],world:axes},i)=>{
+   const b=rig.bones[i],tip=root([(x-8)*s,(y-8-rig.base)*s,(z-8)*s]);
+   const ringAxes=planesFor(axes.map(root),b.angles);
+   joints[i]={tip,center:joints[b.parent]?.tip||tip,ring(axis,t,r){
+    const [u,v]=ringAxes[axis];
+    return tip.map((p,k)=>p+r*(u[k]*Math.cos(t)+v[k]*Math.sin(t)));
+   }};
+  });
+  return {world,joints};
+ },
+ pick({a,cam,rig},[x,y]){
+  const basis=[[1,0,0],[0,1,0],[0,0,1]].map(a.stagePose?C.poseRig({...a,stagePose:null}).world:rig.world);
+  const eye=[(x-cam.origin[0])/cam.unit,(cam.origin[1]-y)/cam.unit,4096];
+  const hit=rayPart(C.navigationModel(a).faces,basis.map(v=>dot(v,eye)),basis.map(v=>-v[2]));
+  return rig.joints[hit]?hit:-1;
+ }
+};
+// Only the rotations are drafts. Do not duplicate imported meshes, textures
+// or the world for each undo step, or accidentally mutate the placed copy.
+A.modelStudio=(target,scene,point)=>{
+ const {esc,icon,btn}=A,rig=target.cuboids?.rig,bones=rig?.bones;
+ if(!bones?.length)return A.toast(L('模型没有可编辑的骨骼','This model has no editable bones'));
+ if(scene&&(scene.loading||!scene.frame||scene.staging.busy()))return;
+ const locked=()=>scene?C.objectRule(scene,target.uid).locked:A.locked(target.uid);
+ if(locked())return A.toast(L('请先解锁这个模型','Unlock the model first'));
+ const base=C.navigationSubject(target,point||{tilt:target.modelPitch||0});
+ const initial=bones.map(b=>b.angles.slice()),copy=v=>v.map(r=>r.slice());
+ let values=copy(initial),pending=null;
+ const undo=[],redo=[],ctrl=new AbortController();
+ const first=scene?.staging.modelBone(),camera={yaw:target.modelYaw||0,pitch:0,stagePose:base.stagePose};
+ if(scene){
+  scene.history.flush();scene.nav.release();
+  if(point){
+   const {cam,light}=scene.frame,view=C.sceneDraft(scene,cam,light);
+   const q=C.stageProjection({...C.backdropDefaults(),view},point);
+   if(!q.hidden)Object.assign(camera,{yaw:q.yaw,pitch:cam.pitch});
+  }
+ }
+ const ui={model:studioModel,joint:String(bones[first]?first:0),axis:0,gear:true,guides:true,skeleton:true,floor:true,
+  zoom:1,pan:[0,0],view:{...camera}};
+ const model=()=>({...target.cuboids,rig:{...rig,bones:bones.map((b,i)=>({...b,angles:values[i].slice()}))}});
+ // Fit once, so changing the lowest or outermost bone never pans the model.
+ const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
+ for(const f of C.navigationModel({...base,stagePose:null}).faces)for(const v of [f.p,f.p1,f.p2,f.p3]){
+  for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
+ }
+ const span=hi.map((n,i)=>n-lo[i]),size=Math.max(1,...span);
+ const mobFrame={center:lo.map((n,i)=>n+span[i]/2),width:size,height:size,floor:0};
+ const source=()=>({...base,...ui.view,rotation:0,perspective:0,lensShift:0,mobFrame,
+  hands:{...base.hands,right:{...base.hands.right,cuboids:model()}}});
+ const tool=(k,label,i='')=>`<button type="button" data-rig="${k}">${icon(i)}${label}</button>`;
+ const tick=(k,label)=>`<label class="atelier-check"><input type="checkbox" id="rig-${k}" checked>${label}</label>`;
+ const axes=axisNames().map((label,i)=>`<div class="rig-axis" data-axis="${i}">
+  <label for="rig-deg-${i}"><b>${'XYZ'[i]}</b>${label}</label>
+  <input type="range" aria-label="${label}" id="rig-range-${i}" min="-180" max="180" step=".1">
+  <input type="number" id="rig-deg-${i}" min="-180" max="180" step=".1"></div>`).join('');
+ A.modal(L('3D 动作编排 · ','3D Pose studio · ')+(target.layerName||C.elementName(target)),`<div class="atelier rig-editor mob-editor" id="rig-editor">
+  <section class="atelier-main">
+   <div class="atelier-tools">${tool('front','正面')}${tool('side','侧面')}${tool('back','背面')}${tool('camera','封面视角','camera')}
+    <span class="fill"></span>${tool('undo','撤销','undo')}${tool('redo','重做','redo')}</div>
+   <div class="atelier-stage" id="rig-stage">
+    <canvas id="rig-canvas" tabindex="0" aria-label="点模型选骨骼，拖动彩环旋转"></canvas>
+    <div class="rig-readout"><b id="rig-readout"></b><span id="rig-view"></span></div>
+   </div>
+   <div class="atelier-tools lower">${tool('fit','居中','maximize')}<output id="rig-zoom"></output><span class="fill"></span>
+    ${tick('guides','控制器')}${tick('skeleton','骨架')}${tick('floor','地面')}</div>
+  </section>
+  <aside class="atelier-inspector scroll">
+   <label class="atelier-label">起始动作<select id="rig-presets"></select></label>
+   <div class="atelier-section">
+    <div class="atelier-sub"><b>选择骨骼</b><span class="fill"></span><small>${bones.length} 个</small></div>
+    <input type="search" id="rig-filter" placeholder="搜索骨骼名称" aria-label="搜索骨骼名称">
+    <div class="rig-parts scroll">${bones.map((b,i)=>`<button type="button" data-joint="${i}" title="${esc(b.name)}"><span class="cut">${esc(b.name)}</span></button>`).join('')}</div>
+    <div class="atelier-sub"><b id="rig-bone" class="cut"></b><span class="fill"></span>${tool('zero','关节归零')}</div>
+    <div class="rig-sliders">${axes}</div>
+    <div class="atelier-actions">${tool('clear','骨架归零')}${tool('reset','恢复初始','undo')}</div>
+   </div>
+   <div class="atelier-section">
+    <label class="atelier-label mob-naming">我的动作<div><input type="text" id="rig-name" placeholder="给动作命名" maxlength="30">
+      ${tool('save','保存','save')}${tool('forget','移除','trash')}</div></label>
+    <div id="rig-result" class="atelier-hint" role="status">预设保存在本机，可用于同一套骨架。应用动作不会改变模型在场景中的位置与朝向。</div>
+   </div>
+  </aside>
+ </div>`,`<span class="atelier-help">点肢体选骨骼 · 拖彩环旋转 · Shift 微调 · Ctrl 吸附 · 右键环绕 · 滚轮缩放</span><span class="fill"></span>${btn('close','取消')}<button class="primary" id="rig-apply">${icon('check')}应用动作</button>`,1250);
+ const root=$('rig-editor'),canvas=$('rig-canvas'),list=$('rig-presets'),name=$('rig-name'),filter=$('rig-filter');
+ const nodes=[...root.querySelectorAll('[data-joint]')],axesUI=[...root.querySelectorAll('[data-axis]')];
+ const action=k=>root.querySelector('[data-rig="'+k+'"]');
+ const status=s=>$('rig-result').textContent=s;
+ const surface=C.poseViewport.create(canvas,ui,source,changed,e=>status(e.message||'无法预览模型'));
+ const key='athumbnail.model.pose.1.'+JSON.stringify(bones.map(b=>[b.name,b.parent,b.bind,b.pivot]));
+ let presets=[];
+ try{
+  const data=JSON.parse(localStorage.getItem(key)||'[]');
+  if(Array.isArray(data))presets=data.filter(v=>v&&typeof v.name==='string'&&v.name.length<=30&&
+    Array.isArray(v.pose)&&v.pose.length===bones.length&&v.pose.every(r=>Array.isArray(r)&&r.length===3&&r.every(n=>Number.isFinite(n)&&Math.abs(n)<=180)));
+ }catch{}
+ function library(index=-1){
+  list.replaceChildren(new Option('当前动作',''),new Option('初始动作','initial'),new Option('骨架归零','zero'));
+  presets.forEach((v,i)=>list.add(new Option(v.name,String(i))));
+  if(index>=0)list.value=String(index);
+  action('forget').disabled=index<0;
+ }
+ function write(remove){
+  const label=name.value.trim(),next=presets.slice(),idx=remove?list.selectedIndex-3:next.findIndex(v=>v.name===label);
+  if(remove){if(idx<0)return;next.splice(idx,1)}
+  else{
+   if(!label){status('请给动作命名');name.focus();return}
+   if(idx>=0&&list.value!==String(idx)){status('名称已使用，请换一个名称。');return}
+   next[idx<0?next.length:idx]={name:label,pose:copy(values)};
+  }
+  try{localStorage.setItem(key,JSON.stringify(next))}catch{status('本机存储不可用，未保存');return}
+  presets=next;library(remove?-1:idx<0?next.length-1:idx);
+  if(remove)name.value='';
+  status(remove?'已移除本机预设':'动作已保存到本机');
+ }
+ function controls(){
+  const v=values[ui.joint];
+  $('rig-readout').textContent=bones[ui.joint].name+' · '+'XYZ'[ui.axis]+' '+v[ui.axis]+'°';
+  $('rig-view').textContent=round(ui.view.yaw)+'° / '+round(ui.view.pitch)+'°';
+  $('rig-zoom').textContent=Math.round(ui.zoom*100)+'%';
+  axesUI.forEach((row,i)=>{
+   row.classList.toggle('is-axis',i===ui.axis);
+   const range=$('rig-range-'+i),input=$('rig-deg-'+i);
+   range.value=v[i];range.style.setProperty('--pct',(v[i]+180)/3.6+'%');
+   if(input!==document.activeElement)input.value=v[i];
+  });
+  action('undo').disabled=!undo.length;action('redo').disabled=!redo.length;
+ }
+ function select(){
+  $('rig-bone').textContent=bones[ui.joint].name;
+  nodes.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===+ui.joint)));
+  if(nodes[ui.joint].hidden){filter.value='';filter.oninput()}
+  nodes[ui.joint].scrollIntoView({block:'nearest'});
+  controls();surface.draw();
+ }
+ function begin(){pending??=copy(values)}
+ function finish(cancel=false){
+  if(!pending)return;
+  if(cancel)values=pending;
+  else if(pending.some((r,i)=>r.some((v,j)=>v!==values[i][j]))){
+   undo.push(pending);if(undo.length>60)undo.shift();redo.length=0;
+   list.value='';action('forget').disabled=true;
+  }
+  pending=null;controls();
+ }
+ function changed(kind,value){
+  if(kind==='joint')return select();
+  if(kind==='start')begin();
+  if(kind==='angle')values[ui.joint][ui.axis]=value;
+  if(kind==='end'||kind==='cancel')finish(kind==='cancel');
+  controls();
+ }
+ function command(k){
+  if(surface.active())return;
+  finish();
+  if(k==='save'||k==='forget')return write(k==='forget');
+  if(k==='undo'||k==='redo'){
+   const from=k==='undo'?undo:redo;
+   if(!from.length)return;
+   (from===undo?redo:undo).push(values);values=from.pop();list.value='';action('forget').disabled=true;
+  }else if(['zero','reset','clear','preset'].includes(k)){
+   const index=list.selectedIndex-3;
+   begin();
+   if(k==='zero')values[ui.joint]=[0,0,0];
+   else if(k==='preset'&&index>=0){values=copy(presets[index].pose);name.value=presets[index].name}
+   else values=k==='clear'||k==='preset'&&list.value==='zero'?bones.map(()=>[0,0,0]):copy(initial);
+   finish();
+   if(k==='preset'&&index>=0){list.value=String(index);action('forget').disabled=false}
+  }else{
+   if(k!=='fit')ui.view=k==='camera'?{...camera}:{yaw:{front:0,side:90,back:180}[k],pitch:0,stagePose:null};
+   ui.zoom=1;ui.pan=[0,0];
+  }
+  controls();surface.render();
+ }
+ list.onchange=()=>{if(list.value)command('preset')};
+ filter.oninput=()=>nodes.forEach((el,i)=>el.hidden=!bones[i].name.toLowerCase().includes(filter.value.trim().toLowerCase()));
+ root.onclick=e=>{
+  const el=e.target.closest('button');if(!el)return;
+  if(el.dataset.joint!=null){ui.joint=el.dataset.joint;select()}
+  else if(el.dataset.rig)command(el.dataset.rig);
+ };
+ for(const k of ['floor','skeleton','guides'])$('rig-'+k).onchange=e=>{ui[k]=e.target.checked;surface.draw()};
+ axesUI.forEach((row,i)=>{
+  const input=$('rig-deg-'+i);
+  row.oninput=e=>{
+   if(!Number.isFinite(e.target.valueAsNumber))return;
+   begin();ui.axis=i;values[ui.joint][i]=round(C.clamp(e.target.valueAsNumber,-180,180));controls();surface.render(true);
+  };
+  row.onchange=()=>{finish();input.value=values[ui.joint][i];surface.render()};
+  input.onblur=()=>{input.value=values[ui.joint][i]};
+ });
+ $('rig-apply').onclick=()=>{
+  if(surface.active()||locked())return;
+  const store=()=>{target.cuboids=model()};
+  if(scene){
+   if(A.space!==scene||!scene.draft.labels.includes(target)||scene.loading)return;
+   store();A.close();scene.staging.update();scene.history.flush();
+  }else if(A.s.labels.includes(target)){A.change(store);A.close()}
+ };
+ A.draftKeys(ctrl.signal,e=>{
+  if(surface.active())return;
+  const history=A.historyCommand(e);
+  if(history){e.preventDefault();e.stopPropagation();command(history);return}
+  if(e.target.matches('input,select,textarea'))return;
+  const axis='xyz'.indexOf(e.key.toLowerCase());
+  if(axis>=0){e.preventDefault();e.stopPropagation();ui.axis=axis;controls();surface.draw()}
+ });
+ A.disposePanel=()=>{ctrl.abort();surface.close()};
+ library();select();surface.render();canvas.focus({preventScroll:true});
 };
 C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openOrientation})=>{
  const lens=$('lens');
@@ -182,10 +408,7 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
    center=origin(frames[bone].point);
    const [X,Y,Z]=frames[bone].world.map(rotate);
    axes=[X,Y,Z];
-   const [,yaw,roll]=joint(a).angles.map(v=>v*rad);
-   const U=X.map((q,i)=>q*Math.cos(roll)-Y[i]*Math.sin(roll));
-   const V=X.map((q,i)=>q*Math.sin(roll)+Y[i]*Math.cos(roll));
-   planes=[[V,Z.map((q,i)=>q*Math.cos(yaw)+U[i]*Math.sin(yaw))],[Z,U],[X,Y.map(n=>-n)]];
+   planes=planesFor(axes,joint(a).angles);
    g.save();g.lineWidth=1.35*px;
    for(let i=0;i<frames.length;i++){
     const pos=project(origin(frames[i].point),cam),parent=nodes[rig.bones[i].parent];

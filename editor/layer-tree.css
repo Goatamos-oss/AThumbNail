@@ -1,3 +1,14 @@
+.layer-menu{
+ position:fixed;inset:auto;z-index:20000;margin:0;box-sizing:border-box;width:218px;max-width:calc(100vw - 12px);
+ max-height:calc(100vh - 12px);overflow:auto;padding:5px;border:1px solid var(--line-hi);border-radius:9px;
+ background:var(--card);color:var(--text);box-shadow:0 8px 32px #0006
+}
+.layer-menu>strong{display:block;color:var(--muted);padding:6px 10px 8px;font-size:12px}
+.layer-menu>button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:32px;
+ background:none;color:inherit;border:0;border-radius:5px;box-shadow:none;padding:6px 10px;font-size:13px;white-space:normal;text-align:left}
+.layer-menu>button:is(:hover,:focus-visible):enabled{background:var(--hover);color:var(--on-text,var(--aqua))}
+.layer-menu>button[data-layer-command=lock]{margin-top:7px;box-shadow:0 -4px var(--card),0 -5px var(--line)}
+.layer-menu>button svg{width:16px;height:16px;flex:none}
 /* The expanded list occupies the existing asset column. The stage never
    moves, and the horizontal strip stays available to compact layouts. */
 #editor #layers #layer-open{

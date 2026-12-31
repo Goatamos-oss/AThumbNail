@@ -45,6 +45,21 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
     }
     samples++;
    }
+   for(const slim of [false,true])for(const mirror of [false,true]){
+    for(const [x,y,z] of [[0,30,-40],[0,0,-40],[0,50,0],[65,38,-30],[90,0,65],[120,120,50],[30,180,0]]){
+     const a=C.blankActor('b','test',slim?'alex':'steve');
+     Object.assign(a,{slim,mirror,outer:true,pose:'calm',armor:C.armorSet('diamond')});
+     for(const key of ['ra','la','ll','rl']){
+      [x,y,z].forEach((v,i)=>C.setFlexAngle(a,key,i,v));
+      if(mirror)C.setPoseScale(a,key+'Lower','X',125);
+     }
+     const m=C.navigationModel(a);
+     ok(m.faces.some(f=>f.bendStrip),'missing joint strips');
+     for(const part of [f=>f.base,f=>f.slot==='chest',f=>f.slot==='legs',f=>f.slot==='boots'])
+      ok(closed(m.faces.filter(part)),'open compound seam at '+[slim,mirror,x,y,z]);
+     samples++;
+    }
+   }
   }finally{lane.close()}
   const src=C.blankActor(),dst=C.blankActor();
   C.setFlex(src,'ra',75);C.setFlex(src,'ll',68);C.setFlex(dst,'rl',114);C.setFlex(dst,'la',26);

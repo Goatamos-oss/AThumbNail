@@ -20,6 +20,15 @@ await p.click('#scene-tree [data-tree-action=manage]');await p.click('#scene-tre
  const both=['hero',pig].sort();
  const entry=id=>button('pick',id);
  const click=async(k,id)=>{await button(k,id).click();await ready()};
+ const context=async(el,key)=>{
+  await el.click({button:'right'});await p.click('[data-layer-command="'+key+'"]');await ready();
+ };
+ await context(entry('hero'),'hide-others');assert.deepEqual(await hit(),['hero']);
+ assert.notEqual(await p.evaluate(k=>f.objects[k].output,pig),false);
+ await context(entry('hero'),'hide-others');assert.deepEqual(await hit(),both);
+ await context(p.locator('#space-track [data-entry=hero]'),'lock-others');
+ assert(await p.evaluate(k=>f.objects[k].locked,pig));
+ await context(entry('hero'),'unlock-all');assert(!await p.evaluate(k=>f.objects[k].locked,pig));
  assert.deepEqual(await hit(),both);
  await entry('hero').click({modifiers:['Shift']});assert.deepEqual(await p.evaluate(()=>f.staging.ids().sort()),both);
  await button('manage').click();await button('group').click();await p.fill('.tree-edit input','前排');await p.keyboard.press('Enter');await ready();

@@ -870,6 +870,7 @@ A.objectPanel=()=>{
    if(d.mobRider)prop+=btn('joint-from-mount','调整关节图层','layers',d.uid,'wide');
   }
   if(C.isSetProp(d))prop+=slide('道具亮度 (%)','o.exposure',20,200);
+  if(d.id==='atlas-model'&&d.cuboids?.rig?.bones.length)html+=btn('pose-studio',C.i18n.english?'3D Pose studio':'3D 动作编排','bone','','wide rig-open');
   if(C.isSetProp(d)||d.id==='atlas-model'||d.id==='resource-icon'&&d.solid){
    prop+=slide('模型朝向 (°)','o.modelYaw',0,360)+slide('模型俯仰 (°)','o.modelPitch',-90,90)+slide('模型侧倾 (°)','o.modelRoll',-180,180);
   }

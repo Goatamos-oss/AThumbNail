@@ -1232,7 +1232,7 @@ C.setupStaging=(d,restore,opts)=>{
   busy:()=>!!grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   openBuild,chooseBlock,buildWheel:builder.wheel,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
-  choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
+  choose:changeSelection,poseCreature:()=>setTool('pose',true),modelBone:modelTurn.bone,refreshTree:showTrack,frame:()=>frame(0,'full'),
   followHand(){
    // keepDesk captures open sections synchronously before rebuilding the
    // inspector. Follow the held item there as well as in the stored folds.
@@ -1294,6 +1294,7 @@ C.setupStaging=(d,restore,opts)=>{
     ${objectBar(a,p,options)}
     <div id="stand-point"></div>
     ${outfit(a)}
+    ${imported&&a.cuboids?.rig?.bones.length?'<button type="button" class="wide rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+(C.i18n.english?' Pose studio':' 动作编排')+'</button>':''}
     ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.quickPoses(a.pose)),a.pose)+
      '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>'+
      '<div class="line stage-actions">'+A.btn('pose-browser','浏览动作库','maximize')+A.btn('motion-picker','原版动作定格','play','','mf-open')+'</div>':''}
@@ -1385,6 +1386,7 @@ C.setupStaging=(d,restore,opts)=>{
    click('stand-back',()=>{d.opt=prior;prior=null;third=0;crop='full';refresh()});
    click('stand-detach',remove);
    if(locked(id)){
+    if(imported&&$('stand-pose'))$('stand-pose').disabled=true;
     for(const node of $('lens').querySelectorAll('[data-section=orientation] :is(input,button),[data-section=transform] :is(input,button),#stand-face,#stand-flip,#stand-detach'))node.disabled=true;
     $('stand-point').insertAdjacentHTML('beforebegin','<small class="pin-note">变换已锁定</small>');
    }

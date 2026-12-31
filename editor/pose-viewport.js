@@ -50,7 +50,7 @@ function floorGrid(g,rig,cam){
 function paint(g,w,h,frame,ui){
  g.clearRect(0,0,w,h);
  if(!frame)return null;
- const {a,sprite}=frame,rig=C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan,rig,ui.bounds);
+ const {a,sprite}=frame,rig=ui.model?ui.model.rig(a):C.poseRig(a),cam=screen(a,sprite,w,h,ui.zoom,ui.pan,rig,ui.bounds);
  const {project,unit,x,y}=cam,k=unit/sprite.sc;
  if(ui.floor)floorGrid(g,rig,cam);
  g.save();g.imageSmoothingEnabled=k<1.05;
@@ -74,9 +74,9 @@ function paint(g,w,h,frame,ui){
     disk(g,j.pivot,3,active?'#ffe3a1':'#eff4ff','#162840',1.4);
    }
   }
-  const size=a.mob?C.clamp(67/unit,1,45):(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
+  const size=a.mob||ui.model?C.clamp(67/unit,1,45):(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
   const distalSelected=ui.hinge===selected.id&&selected.bone.hingeRing;
-  if(!distalSelected){
+  if(!distalSelected&&!ui.model){
    const {pivot,bone}=selected,anchor=project(bone.anchor);
    if(sq(anchor,pivot)>3){
     g.setLineDash([4,4]);line(g,[anchor,pivot],'#fff5c4c9',1.5);g.setLineDash([]);
@@ -153,6 +153,10 @@ function pick(frame,p,state){
  const active=frame.selected;
  const rings=frame.rings.map(r=>({...r,...hitRing(p,r.points)})).sort((a,b)=>a.d-b.d);
  if(rings[0]?.d<7)return {kind:rings[0].hinge?'bend-ring':'ring',...rings[0]};
+ if(state.model){
+  const node=frame.joints.filter(j=>sq(j.end,p)<=10).at(-1);
+  return node?{kind:'select',id:node.id}:null;
+ }
  const joints=frame.joints.filter(j=>j.hinge&&(state.skeleton||j.id===state.joint)&&sq(j.hinge,p)<=9);
  joints.sort((a,b)=>sq(a.hinge,p)-sq(b.hinge,p));
  if(joints.length)return {kind:'select-hinge',...joints[0]};
@@ -284,7 +288,11 @@ function create(canvas,ui,source,onChange,onError){
    }
    return;
   }
-  const hit=e.button===0&&pick(guides,p,ui);
+  let hit=e.button===0&&pick(guides,p,ui);
+  if(ui.model&&ui.guides&&e.button===0&&!hit){
+   const bone=ui.model.pick(guides,p);
+   if(bone>=0)hit={kind:'select',id:String(bone)};
+  }
   if(hit?.id&&ui.group&&!ui.group.has(hit.id))ui.group.clear();
   if(hit?.kind==='select'||hit?.kind==='select-hinge'){
    ui.joint=hit.id;ui.hinge=hit.kind==='select-hinge'?hit.id:null;
@@ -296,8 +304,9 @@ function create(canvas,ui,source,onChange,onError){
   const a=source();
   if(a.mob&&!Object.hasOwn(C.poseRig(a).joints,ui.joint))return;
   drag={...hit,kind,start:p,prev:p,pointer:e.pointerId,cam:guides.cam,progress:0,at:hit?.index,
-   move:[0,0],startOffset:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
-   startAngle:a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend-ring'?C.flexAngle(a,ui.joint,ui.axis):C.actorAngles(a)[ui.joint][ui.axis]};
+   move:[0,0],startOffset:ui.model?null:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
+   startAngle:ui.model?a.hands.right.cuboids.rig.bones[ui.joint].angles[ui.axis]:
+    a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend-ring'?C.flexAngle(a,ui.joint,ui.axis):C.actorAngles(a)[ui.joint][ui.axis]};
   if(ui.group?.size>1&&['move','axis'].includes(kind)){
    // Head and arms already inherit the movement when the torso is selected.
    drag.group=guides.joints.filter(j=>ui.group.has(j.id)&&

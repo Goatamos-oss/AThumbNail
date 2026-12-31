@@ -149,7 +149,7 @@ C.resolveRigEdges=(buf,z,w,h)=>{
  for(let i=0;i<n;i+=2)pixels[pending[i]]=pending[i+1];
 };
 function lightSurface(q,light,actor){
- const {dir,tint,fill}=light,n=q.n,ld=dot(n,dir);
+ const {dir,tint,fill}=light,n=q.bendStrip||q.n,ld=dot(n,dir);
  if(light.voxelAxes&&!q.interior&&!actor.motes&&!actor.sheet&&!actor.stageBlock){
   const [left,right]=light.voxelAxes;
   const diffuse=Math.min(1,.4+.6*(Math.max(0,dot(n,left))+Math.max(0,dot(n,right))));

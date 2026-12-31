@@ -24,6 +24,17 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const bounds=await canvas();
  const orig=await pixels();
  await p.click('#layer-open');
+ const menu=async(s,k)=>{await p.click(s,{button:'right'});await p.click('[data-layer-command="'+k+'"]')};
+ await menu(row('hero'),'hide-others');
+ assert.deepEqual(await get(()=>[A.s.actors[0].visible,A.s.actors[1].visible,A.s.background.layerHidden]),[true,false,true]);
+ await menu(row('hero'),'hide-others');
+ assert.equal(await pixels(),orig);
+ await menu('#track [data-action=select][data-val=hero]','lock-others');
+ assert.deepEqual(await get(()=>['hero','second','lamp','crit','bg'].map(k=>A.locked(k))),[false,true,true,true,true]);
+ await menu(row('second'),'unlock-all');
+ assert.equal(await get(()=>A.locked('second')),false);
+ await p.click(row('hero'),{button:'right'});await key('Escape');
+ assert.equal(await p.locator('.layer-menu').count(),0);
  assert.deepEqual(await canvas(),bounds,'tree should not move main canvas');
  await selectMany('hero','second');
  assert.equal(await get(()=>A.chosen().length),2);

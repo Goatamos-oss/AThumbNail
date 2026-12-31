@@ -7,6 +7,8 @@ const camera=a=>({yaw:C.turn(a.yaw),pitch:a.pitch,roll:a.roll,perspective:a.pers
 function studio(){
  if(A.mobTarget?.())return A.mobStudio();
  const scene=A.space,id=scene?.staging.id(),point=scene?.stands.find(p=>p.id===id);
+ const selected=scene?scene.draft.labels.find(d=>d.uid===id):A.selected().obj;
+ if(selected?.id==='atlas-model')return A.modelStudio(selected,scene,point);
  const army=!scene&&A.selection==='army',target=scene?scene.draft.actors.find(a=>a.id===id):army?A.s.army:A.actor();
  if(!target){A.toast('先添加一个人物。');return}
  const initial=structuredClone(army?C.guardActor({...target,lookUp:0}):target);

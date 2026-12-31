@@ -25,6 +25,7 @@ const collapsed=new Set();
 const isolated=new Map();
 let multi=false,effectsOpen=false,anchor='',query='',moving='',brushing=null,edit='',activeRow='';
 function reset(){
+ closeMenu();
  isolated.clear();
  effectsOpen=multi=false;collapsed.clear();anchor=query=moving=edit=activeRow=A.layerFolder='';brushing=null;
 }
@@ -173,6 +174,69 @@ function isolate(k,prop){
  });
  isolated.set(prop,{key:k,before,after:JSON.stringify(flagSnapshot(prop))});
 }
+// Both strips and both trees use the row under the pointer. In particular
+// a locked or hidden row need not be selectable on the canvas.
+let closeMenu=()=>{};
+A.layerMenu=(e,title,actions)=>{
+ e.preventDefault();e.stopPropagation();closeMenu();
+ const origin=e.target.closest('button')||document.activeElement;
+ const node=document.createElement('div'),ctrl=new AbortController(),{signal}=ctrl;
+ node.className='layer-menu';node.setAttribute('role','menu');node.setAttribute('aria-label',title);
+ node.setAttribute('translate','no');
+ node.innerHTML='<strong class="cut">'+esc(title)+'</strong>'+actions.map(([key,text,glyph,,off])=>
+  '<button type="button" role="menuitem" data-layer-command="'+key+'" '+(off?'disabled':'')+'>'+icon(glyph)+esc(text)+'</button>').join('');
+ (e.target.closest('dialog[open]')||document.body).append(node);
+ if(node.showPopover){node.popover='manual';node.showPopover()}
+ const rect=origin?.getBoundingClientRect(),keyboard=!e.clientX&&!e.clientY;
+ const x=keyboard&&rect?rect.left:e.clientX,y=keyboard&&rect?rect.bottom:e.clientY;
+ node.style.left=Math.max(6,Math.min(x,innerWidth-node.offsetWidth-6))+'px';
+ node.style.top=Math.max(6,Math.min(y,innerHeight-node.offsetHeight-6))+'px';
+ const options={capture:true,signal};
+ const close=()=>{ctrl.abort();node.remove();closeMenu=()=>{}};
+ closeMenu=close;
+ const buttons=[...node.querySelectorAll('button:enabled')];
+ node.onclick=ev=>{
+  const key=ev.target.closest('button')?.dataset.layerCommand;
+  if(!key)return;
+  ev.stopPropagation();close();origin?.focus({preventScroll:true});
+  actions.find(a=>a[0]===key)[3]();
+ };
+ window.addEventListener('keydown',ev=>{
+  ev.stopImmediatePropagation();
+  if(ev.key==='Escape'||ev.key==='Tab'){ev.preventDefault();close();origin?.focus({preventScroll:true});return}
+  const i=buttons.indexOf(document.activeElement),n=buttons.length;
+  const j={ArrowUp:(i+n-1)%n,ArrowDown:(i+1)%n,Home:0,End:n-1}[ev.key];
+  if(Number.isInteger(j)){ev.preventDefault();buttons[j]?.focus()}
+ },options);
+ const outside=ev=>{if(!node.contains(ev.target))close()};
+ window.addEventListener('pointerdown',outside,options);
+ window.addEventListener('focusin',outside,options);
+ window.addEventListener('scroll',outside,options);
+ window.addEventListener('resize',close,{signal});window.addEventListener('blur',close,{signal});
+ buttons[0]?.focus({preventScroll:true});
+};
+A.closeLayerMenu=()=>closeMenu();
+function context(e){
+ if(A.space||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ const k=e.target.closest('[data-layer-row]')?.dataset.layerRow||
+  e.target.closest('.chip')?.querySelector('[data-action=select],[data-action=layer-select-group]')?.dataset.val;
+ const v=k&&(group(k)||find(k));if(!v)return;
+ const r=view(k),restoring=prop=>{
+  const saved=isolated.get(prop);
+  return saved?.key===k&&saved.after===JSON.stringify(flagSnapshot(prop));
+ };
+ const clear=prop=>{isolated.delete(prop);modes(allKeys(),prop,false)};
+ A.layerMenu(e,group(k)?v.name:name(v),[
+  ['eye',r.hidden?L('显示图层','Show layer'):L('隐藏图层','Hide layer'),r.hidden?'eye':'hide',()=>toggle(k,'hidden'),r.hiddenBy],
+  ['hide-others',restoring('hidden')?L('恢复之前的显示','Restore visibility'):L('隐藏其他所有图层','Hide other layers'),'eye',()=>isolate(k,'hidden')],
+  ['show-all',L('显示所有图层','Show all layers'),'layers',()=>clear('hidden')],
+  ['lock',r.locked?L('解除锁定','Unlock layer'):L('锁定图层','Lock layer'),r.locked?'unlock':'lock',()=>toggle(k,'locked'),r.lockedBy],
+  ['lock-others',restoring('locked')?L('恢复之前的锁定','Restore locks'):L('锁定其他所有图层','Lock other layers'),'lock',()=>isolate(k,'locked')],
+  ['unlock-all',L('全部解除锁定','Unlock all layers'),'unlock',()=>clear('locked')]
+ ]);
+}
+panel.addEventListener('contextmenu',context);
+$('track').addEventListener('contextmenu',context);
 // Reduce a multi-selection to a forest of complete roots before moving
 // anything. A nested folder must never become its own ancestor.
 function selectedRoots(keys,n=index()){

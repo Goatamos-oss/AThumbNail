@@ -114,13 +114,17 @@ function liftedUp(a){
 // the item or the sole to it therefore preserves all existing offsets.
 function hinged(upper,delta,centre,yaw=0,roll=0,split=false){
  if(!delta&&!yaw&&!roll&&!split)return upper;
- const rotate=fn(delta,yaw,roll);
- upper.fold={
-  centre,slope:Math.tan(delta*DEG/2),depth:p=>p[2],
-  lower:([x,y,z])=>{
+ const turn=t=>{
+  const rotate=fn(delta*t,yaw*t,roll*t);
+  return ([x,y,z])=>{
    const q=rotate([x,y-centre,z]);
    return upper([q[0],q[1]+centre,q[2]]);
-  }
+  };
+ };
+ upper.fold={
+  centre,slope:Math.tan(delta*DEG/2),depth:p=>p[2],
+  lower:turn(1),turn,
+  twistSpan:Math.abs(yaw)/75,steps:yaw||roll||split?2*Math.max(1,Math.ceil(Math.hypot(delta,yaw,roll)/65)):0
  };
  return upper;
 }
@@ -142,7 +146,7 @@ function skeleton(a){
  const waist=!a.mob&&!a.viewHand?C.jointBend(a,'body'):0;
  const split=k=>[k,k+'Lower'].some(q=>C.partScale(a,q).some(v=>v!==1));
  const body=waist||!a.mob&&!a.viewHand&&split('body')
-  ?hinged(v=>pelvis(add(fn(waist)(add(v,[0,-6,0])),[0,6,0])),-waist,6,0,0,true):pelvis;
+  ?hinged(v=>pelvis(add(fn(waist)(add(v,[0,-6,0])),[0,6,0])),-waist,6,0,0,split('body')):pelvis;
  const neck=bone(body,'head',[0,12,0]),headScale=(a.headScale??100)*.01*(child?1.34:1);
  const head=headScale===1?neck:v=>neck(v.map(q=>q*headScale));
  // Scale the entire chain from the shoulder, before bending. Sleeve, elbow,
@@ -324,7 +328,8 @@ function geometry(a,mounted=false){
   const twist=fn(0,hand.twist||0,0);
   const shape=([x,y,z])=>twist([x*width,y,z*width]);
   const f=p=>bone(shape(p));
-  if(bone.fold)f.fold={...bone.fold,lower:p=>bone.fold.lower(shape(p)),depth:p=>shape(p)[2]};
+  if(bone.fold)f.fold={...bone.fold,lower:p=>bone.fold.lower(shape(p)),depth:p=>shape(p)[2],
+   turn:t=>{const transform=bone.fold.turn(t);return p=>transform(shape(p))}};
   return f;
  };
  const rightArm=sleeve(ra,a.hands.right),leftArm=sleeve(la,a.hands.left);
@@ -352,12 +357,12 @@ function geometry(a,mounted=false){
   const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
-  if(options.side||options.cloth||a.mobShape){
+  if(options.side||options.cloth||a.mobShape||options.bendStrip){
    // Compression across the diagonal makes the basis non-orthogonal.
    // Use the actual plane normal for lighting and backface culling.
    const u=p1.map((x,i)=>x-p[i]),v=p2.map((x,i)=>x-p[i]);
    const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-   const dir=cross[0]*n[0]+cross[1]*n[1]+cross[2]*n[2]<0?-1:1;
+   const dir=options.bendStrip?(a.mirror?1:-1):cross[0]*n[0]+cross[1]*n[1]+cross[2]*n[2]<0?-1:1;
    for(let i=0;i<3;i++)n[i]=cross[i]*dir;
   }
   const len=Math.hypot(...n);if(!len)return;
@@ -379,7 +384,21 @@ function geometry(a,mounted=false){
   const fold=hinge&&y<hinge.centre&&Y>hinge.centre?hinge:null;
   const rigid=meshScale(f,!!hinge&&Y<=hinge.centre);
   let taper=1;
-  if(fold){
+  let band;
+  if(fold?.steps){
+   // A single miter only meets its other half for a pure X bend. Sweep
+   // a narrow band of texels at the joint through the full rotation.
+   // Each section is shared by both adjacent panels, including at a
+   // twisted sleeve or a change of thickness. Wrists and soles stay rigid.
+   const {centre,steps}=fold,key=partKeys.get(f),top=C.partScale(a,key),bottom=C.partScale(a,key+'Lower');
+   const radius=Math.min(1+fold.twistSpan,(Y-centre)*.8,(centre-y)*.8);
+   band=Array.from({length:steps+1},(_,i)=>{
+    const t=i/steps,level=centre+radius*(1-2*t);
+    if(!i||i===steps)return {level,map:meshScale(f,!!i)};
+    const scale=top.map((v,j)=>v+(bottom[j]-v)*t),turn=fold.turn(t);
+    return {level,map:p=>turn([p[0]*scale[0],centre+(p[1]-centre)*scale[1],p[2]*scale[2]])};
+   });
+  }else if(fold){
    const depth=Math.max(Math.abs(fold.depth([X,0,z])),Math.abs(fold.depth([X,0,Z])));
    taper=Math.min(1,(h/2-.2)/(Math.abs(fold.slope)*depth||1));
   }
@@ -399,6 +418,27 @@ function geometry(a,mounted=false){
    }
    const seam=(p,sign)=>[p[0]*taper,fold.centre+sign*fold.slope*fold.depth(p)*taper,p[2]*taper];
    const [tu,tv,tw,th]=uv,half=th*(Y-fold.centre)/(Y-y);
+   if(band){
+    const row=level=>tv+(Y-level)*th/(Y-y);
+    const start=band[0],end=band.at(-1),tile={...meta,triangle:true};
+    const edge=(p,r)=>[p[0],r.level,p[2]];
+    addFace(start.map,A,B,edge(A,start),src,[tu,tv,tw,row(start.level)-tv],axis,meta);
+    let a=start.map(edge(A,start)),b=start.map(edge(B,start)),v0=row(start.level);
+    const identity=p=>p;
+    for(let i=1;i<band.length;i++){
+     const r=band[i],c=r.map(edge(A,r)),d=r.map(edge(B,r)),v1=row(r.level);
+     // Both triangles shade as one strip. Keep their actual normals for
+     // occlusion, picking and shadows, even on the inside of a sharp bend.
+     const mid=fold.turn((i-.5)/fold.steps),origin=mid([0,0,0]);
+     const normal=mid(axis).map((v,j)=>v-origin[j]),len=Math.hypot(...normal);
+     tile.bendStrip=normal.map(n=>n/len);
+     addFace(identity,a,b,c,src,[tu,v0,tw,v1-v0],axis,tile);
+     addFace(identity,d,c,b,src,[tu+tw,v1,-tw,v0-v1],axis,tile);
+     a=c;b=d;v0=v1;
+    }
+    addFace(end.map,edge(A,end),edge(B,end),D,src,[tu,v0,tw,tv+th-v0],axis,meta);
+    return;
+   }
    const strip=(bone,a,b,c,d,start,span)=>{
     const tile=[tu,start,tw,span];
     if(taper===1&&a[1]===b[1]&&c[1]===d[1]){

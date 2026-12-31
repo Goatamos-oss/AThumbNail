@@ -12,7 +12,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  };
  const state=()=>p.evaluate(()=>{
   const a=f.draft.labels.find(l=>l.id==='atlas-model'),s=f.stands.find(s=>s.id===a.uid);
-  return JSON.parse(JSON.stringify({tilt:s.tilt,heading:s.heading,roll:a.modelRoll,at:s.at,bones:a.cuboids.rig?.bones,points:a.cuboids.rig&&C.modelFrames(a.cuboids.rig).map(b=>b.point)}));
+  return JSON.parse(JSON.stringify({tilt:s.tilt??0,heading:s.heading,roll:a.modelRoll,at:s.at,bones:a.cuboids.rig?.bones,points:a.cuboids.rig&&C.modelFrames(a.cuboids.rig).map(b=>b.point)}));
  });
  p.on('pageerror',e=>console.error(e.stack));
  await open('');
@@ -80,6 +80,35 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
   assert.equal(+(await p.locator('.model-joint[aria-pressed=true]').getAttribute('data-joint',{timeout:2000})),goal);
   if(goal===1)await shot(p,'grid-tap');
  }
+ assert.deepEqual(await state(),base);
+ await p.mouse.click(b.x+taps[0].x*b.width/1280,b.y+taps[0].y*b.height/720);
+ const studioReady=()=>p.waitForSelector('#rig-canvas[data-ready=yes]',{timeout:8000});
+ const openStudio=async()=>{await p.click('#stand-pose');await studioReady()};
+ await openStudio();
+ assert.equal(await p.locator('#rig-bone').textContent(),base.bones[taps[0].goal].name);
+ await p.click('[data-rig=front]');await studioReady();
+ const preview=()=>p.evaluate(()=>document.querySelector('#rig-canvas').toDataURL());
+ const v=await p.locator('#rig-canvas').boundingBox();
+ await p.mouse.click(v.x+v.width*.5,v.y+v.height*.22);
+ assert.equal(await p.locator('#rig-bone').textContent(),'头颈');
+ await p.mouse.click(v.x+v.width*.645,v.y+v.height*.72);
+ assert.equal(await p.locator('#rig-bone').textContent(),'手爪');
+ const beforePreview=await preview();
+ await p.fill('#rig-deg-2','-62');await p.keyboard.press('Tab');await studioReady();
+ assert.notEqual(await preview(),beforePreview);
+ assert.deepEqual(await state(),base);
+ await p.fill('#rig-name','挥手');await p.click('[data-rig=save]');
+ await shot(p,'grid-model-studio');
+ await p.click('[data-rig=undo]');await studioReady();
+ assert.equal(await p.inputValue('#rig-deg-2'),'0');
+ await p.click('[data-rig=redo]');await studioReady();
+ assert.equal(await p.inputValue('#rig-deg-2'),'-62');
+ await p.keyboard.press('Escape');await p.waitForSelector('#rig-editor',{state:'hidden'});
+ assert.deepEqual(await state(),base);
+ await openStudio();await p.selectOption('#rig-presets',{label:'挥手'});await studioReady();
+ await p.click('#rig-apply');await ready();
+ assert.equal(await p.evaluate(()=>f.draft.labels.find(l=>l.id==='atlas-model').cuboids.rig.bones[2].angles[2]),-62);
+ await p.keyboard.press('Control+z');await ready();
  assert.deepEqual(await state(),base);
  await p.mouse.click(b.x+taps[0].x*b.width/1280,b.y+taps[0].y*b.height/720);
  // The folded claw sits inside the torso. Its projected centre must
