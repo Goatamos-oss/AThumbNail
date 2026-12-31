@@ -354,6 +354,10 @@ function materialFor(src){
 }
 C.worldMaterial=materialFor;
 function paletteMaterial(src){
+ // Java 26.4 wraps bare block names as {"": "minecraft:..."} when
+ // mixing strings and state compounds in the same NBT palette list.
+ // Unwrap only that singleton, before resolving both texture and model.
+ if(typeof src?.['']==='string'&&Object.keys(src).length===1)src=src[''];
  const base=C.modelMaterial(src,materialFor(src));
  // Keep fluid apart from the solid sub-boxes. Upper and lower slabs can
  // have identical textures and very different visible water surfaces.

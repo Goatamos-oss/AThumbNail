@@ -39,6 +39,32 @@ async function main(){
   });
   const count=external.length;
   const expected=['player',248,248,144,16,64,64,-35,true];
+  // Java 26.4 uses NBT's empty-key wrapper for bare names in a list
+  // that also contains stateful compounds. Keep ground and trunk below
+  // the leaves, preserve real air, and exercise both cold and cached reads.
+  const mixed=await p.evaluate(async()=>{
+   const str=s=>[0,s.length,...new TextEncoder().encode(s)];
+   const bare=name=>[8,...str(''),...str('minecraft:'+name),0];
+   const data=new Uint8Array(2048);data[7]=0x10;data[6]=0x32;
+   const tag=Uint8Array.from([10,0,0,9,...str('sections'),10,0,0,0,1,1,...str('Y'),4,
+    10,...str('block_states'),9,...str('palette'),10,0,0,0,4,
+    ...bare('grass_block'),...bare('spruce_log'),...bare('air'),
+    8,...str('id'),...str('minecraft:spruce_leaves'),10,...str('properties'),
+    8,...str('distance'),...str('1'),0,0,12,...str('data'),0,0,1,0,...data,0,0,0]);
+   const chunk=fflate.zlibSync(tag),buf=new Uint8Array(12288),v=new DataView(buf.buffer);
+   v.setUint32(0,513);v.setUint32(8192,chunk.length+1);buf[8196]=2;buf.set(chunk,8197);
+   const file=new File([fflate.zipSync({'Test/dimensions/minecraft/overworld/region/r.0.0.mca':buf})],'Test.zip');
+   const save=await C.openWorld([file]);
+   const at=d=>{
+    const {world:w,origin:[x,,z]}=d;
+    const keys=['minecraft:grass_block','minecraft:spruce_log','minecraft:air',{id:'minecraft:spruce_leaves',properties:{distance:'1'}}];
+    return keys.map((src,i)=>w.cells[i-x-z*w.width]===(i===2?0:w.ids[C.paletteMaterial(src)]));
+   };
+   const a=await save.sample(),b=await save.sample();
+   return [a.failed,b.reused,at(a),at(b)];
+  });
+  assert.deepEqual(mixed,[0,1,[true,true,true,true],[true,true,true,true]],'Mixed NBT block palette');
+
   const stored=await p.evaluate(async()=>{
    const f=fixture.zip(0);let bytes=0;
    const wrapped={name:f.name,size:f.size,slice:(a,b)=>{bytes+=b-a;return f.slice(a,b)}};
