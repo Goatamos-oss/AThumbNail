@@ -96,6 +96,8 @@
 .direct-pose svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #0008)}
 .direct-tools{position:absolute;z-index:4;left:50%;top:9px;transform:translateX(-50%);border-radius:9px;padding:4px;display:flex;align-items:center;gap:3px;background:#0c1321eb;box-shadow:0 3px 16px #0005;border:1px solid #49607b}
 .direct-tools select{width:auto;min-width:68px;background:#1c2636;font-size:12px;padding:4px}
+.direct-tools.studio-tools{left:10px;transform:none}
+@media(max-width:1080px){.direct-tools.studio-tools{top:auto;bottom:8px}}
 .direct-tools button[data-tool=done]{background:#225555;color:#a2ffe6;padding:3px 6px}
 .direct-tools button[data-tool=reset]{padding:4px 5px}
 .direct-tools button svg{width:15px;height:15px}

@@ -498,6 +498,22 @@ function raycast(V,cam,w,h,lighting={},surface=null,left=0,span=w){
     }
     }
    }
+   if(lighting.studioGrid&&(!id||id===lighting.studioGrid)){
+    // Filter lines in world units, accounting for the footprint of a
+    // pixel at grazing angles. Preserve the real floor and its depth.
+    const grad=clamp(py/580),base=27+grad*16;
+    r=base;g=base+12+grad*5;b=base+28+grad*11;shine=0;
+    if(id&&axis===1){
+     const X=ox+t*dx,Z=oz+t*dz,foot=Math.max(.0001,t*texelScale);
+     const wx=foot*Math.hypot(1,dx/dy),wz=foot*Math.hypot(1,dz/dy);
+     const minor=Math.min(Math.abs(X*3-Math.round(X*3))/wx,Math.abs(Z*3-Math.round(Z*3))/wz)/3;
+     const major=Math.min(Math.abs(X-Math.round(X))/wx,Math.abs(Z-Math.round(Z))/wz);
+     const ink=clamp(1-minor*1.3)*.58*clamp(1-5*foot)+clamp(1-major)*.58;
+     const fade=clamp((13-t)/4.5)*clamp(Math.min(X,Z,64-X,64-Z)*.4);
+     const tone=(ink*24-19)*fade;
+     r+=tone;g+=tone*1.25;b+=tone*1.47;
+    }
+   }
    if(transmission<1){
     r=glassR+r*transmission;g=glassG+g*transmission;b=glassB+b*transmission;shine*=transmission;
    }

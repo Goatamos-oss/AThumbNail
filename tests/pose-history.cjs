@@ -38,7 +38,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   await readyRig();
   await p.click('[data-joint="'+key+'"]');await tool('translate');
   const local=()=>p.evaluate(()=>[document.querySelector('[data-joint][aria-pressed=true]').dataset.joint,
-   document.querySelector('.rig-mode [aria-pressed=true]').dataset.rig,
+   document.querySelector('.rig-mode [data-rig][aria-pressed=true]').dataset.rig,
    document.querySelector('.atelier-inspector').scrollTop,document.getElementById('rig-view').textContent]);
   await p.focus(range);
   const prev=+await p.inputValue(current),desk=await local();

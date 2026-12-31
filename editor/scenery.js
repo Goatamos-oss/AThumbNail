@@ -10,7 +10,16 @@ C.scenes=[
  ['spring','向日葵田','自然','meadow',249]
 ].map(([id,name,group,kind,seed])=>({id,name,group,kind,seed}));
 C.sceneById=Object.fromEntries(C.scenes.map(s=>[s.id,s]));
+C.sceneById['pose-grid']={id:'pose-grid',name:'网格摄影棚'};
 C.sceneBuilder=id=>{
+ if(id==='pose-grid'){
+  const {data,box}=C.makeVolume(64,64,48);
+  box(0,0,0,64,1,64,'#172332');
+  const focus=[32.5,1.92,32.5];
+  return {world:data,focus,cam:C.orbitCamera({at:focus,angle:36,elevation:12,distance:8.5,f:2690,shiftY:366}),
+   light:{sky:[28,40,56],air:[44,62,82],cloud:false,noDisc:true,base:.69,light:[1,.98,.96],
+    haze:0,sun:[-.52,.72,-.46],studioGrid:data.ids['#172332']}};
+ }
  const {kind,seed}=C.sceneById[id],rand=C.random(seed),pick=items=>items[Math.floor(rand()*items.length)];
  const volume=C.makeVolume(256,256,122),{data,box,put,get}=volume;
  const wr=(x,y,z,w,h,d,key)=>box(x+128,y,z,w,h,d,key);

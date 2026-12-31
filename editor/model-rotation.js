@@ -11,12 +11,70 @@ const round=n=>+n.toFixed(1);
 const boneKeys=['stand-bone-x','stand-bone-y','stand-bone-z'];
 const axisNames=()=>[L('俯仰','Pitch'),L('朝向','Heading'),L('侧倾','Roll')];
 const help=()=>L('左右拖动数值，单击输入。Shift 微调，Ctrl 吸附 15°，Esc 取消拖动。','Drag a value or click to type. Shift for fine control, Ctrl for 15° steps, Esc to cancel a drag.');
-C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
+// Use the same posed faces as the viewport. Only do this work on a tap,
+// never on mousemove. An unbound front face also occludes bones behind it.
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+function influence(face,u,v){
+ const weights=face.rigWeights;
+ if(!weights)return face.rigBone??-1;
+ const sum=new Map(),blend=[1-u-v,u,v];
+ for(let j=0;j<3;j++){
+  const w=weights[j];
+  for(let k=0;k<w.length;k+=2)sum.set(w[k],(sum.get(w[k])||0)+w[k+1]*blend[j]);
+ }
+ let max=0,index=face.rigBone??-1;
+ for(const [i,t] of sum)if(t>max){max=t;index=i}
+ return index;
+}
+C.pickModelBone=(a,p,cam,offset,[x,y])=>{
+ const mob=a&&Object.hasOwn(C.mobs,a.id);
+ if(!mob&&!a?.cuboids?.rig||!p||!cam)return -1;
+ const at=sub(p.at,offset);at[1]+=p.raise||0;
+ if(a.angle){
+  const q=C.projectPoint(cam,at),dx=x-q.x,dy=y-q.y,r=a.angle*rad;
+  x=q.x+dx*Math.cos(r)+dy*Math.sin(r);y=q.y+dy*Math.cos(r)-dx*Math.sin(r);
+ }
+ const subject=C.navigationSubject(a,p);
+ if(!subject)return -1;
+ const {faces,origin}=C.navigationModel(mob?{...subject,paintScan:true}:subject);
+ const basis=C.stageBasis(p,cam.java),local=v=>basis.map(axis=>dot(v,axis)*32/p.height);
+ const eye=local(sub(cam.pos,at)).map((n,i)=>n+origin[i]);
+ const ray=local(sub(C.unprojectPoint(cam,x,y,1),cam.pos));
+ let best=Infinity,hit=-1;
+ for(const f of faces){
+  const denom=dot(f.n,ray);
+  if(denom>=-1e-9)continue;
+  const delta=sub(eye,f.p),t=-dot(f.n,delta)/denom;
+  if(t<.04||t>=best)continue;
+  const h=delta.map((n,i)=>n+t*ray[i]),s=sub(f.p1,f.p),r=sub(f.p2,f.p);
+  const A=dot(s,s),B=dot(r,r),D=dot(s,r),det=A*B-D*D;
+  if(det<1e-12)continue;
+  const U=dot(s,h),V=dot(r,h),u=(B*U-D*V)/det,v=(A*V-D*U)/det;
+  if(u<0||u>1||v<0||v>1||f.triangle&&u+v>1)continue;
+  const {src,triUV:m,uv}=f,k=f.repeat?1:src.width/(f.atlas||64);
+  const ix=Math.floor(k*(m?m[0]+u*m[2]+v*m[4]:uv[0]+uv[2]*C.clamp(u,.000001,.999999)));
+  const iy=Math.floor(k*(m?m[1]+u*m[3]+v*m[5]:uv[1]+uv[3]*C.clamp(v,.000001,.999999)));
+  if(ix<0||iy<0||ix>=src.width||iy>=src.height||src.p[(iy*src.width+ix)*4+3]<12)continue;
+  best=t;hit=mob?f.jointKey??-1:influence(f,u,v);
+ }
+ return mob||a.cuboids.rig.bones[hit]?hit:-1;
+};
+C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openOrientation})=>{
  const lens=$('lens');
  let segments=[],nodes=[],drag=null,rings=true,hot=-1,owner='',bone=-1,query='';
  const joint=a=>a.cuboids?.rig?.bones[bone];
  const slots=a=>joint(a)?boneKeys:keys;
  const angles=(p,a)=>joint(a)?.angles||[p.tilt||0,signed(p.heading),-a.modelRoll||0].map(round);
+ function pick(xy){
+  const pair=active();
+  if(!pair||!xy)return false;
+  const i=C.pickModelBone(pair.a,pair.p,d.frame?.cam,d.data.origin,xy);
+  if(i<0)return false;
+  openOrientation();choose(i);
+  status(L('骨骼 · ','Bone · ')+joint(pair.a).name+L('   拖动彩环旋转 · Esc 返回整个模型','   Drag rings to rotate · Esc for object'));
+  return true;
+ }
  function choose(i){
   if(!active()||drag)return;
   d.history.flush();bone=i;query='';hot=-1;rings=true;
@@ -87,7 +145,9 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
     return '<div class="slide" data-axis="'+i+'" style="--axis:'+colors[i]+'"><div class="row"><span>'+'XYZ'[i]+'</span>'+
      '<input type="number" min="'+(i===1&&bone<0?-360:-180)+'" max="'+(i===1&&bone<0?360:180)+'"'+attr+'></div>'+
      '<input type="range" min="-180" max="180"'+attr+' style="--pct:'+A.pct(n,-180,180)+'"><small>'+names[i]+'</small></div>';
-   }).join('')+'</div><small class="model-turn-help">'+L('拖数值或彩环旋转 · Shift 微调','Drag values or rings · Shift for precision')+'</small></div>';
+   }).join('')+'</div><small class="model-turn-help">'+(a.cuboids.rig?
+    L('点肢体选骨骼 · 拖彩环旋转 · Esc 选回整体','Pick a limb · Drag rings to rotate · Esc for object'):
+    L('拖数值或彩环旋转 · Shift 微调','Drag values or rings · Shift for precision'))+'</small></div>';
  };
  const setHot=i=>{
   if(i===hot)return;
@@ -107,8 +167,9 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
   const [x,y,z]=C.stageBasis(p,cam.java),r=(a.modelRoll||0)*rad;
   const bankY=y.map((v,i)=>v*Math.cos(r)-x[i]*Math.sin(r));
   let planes=[[bankY,z],[z,x.map(v=>v*(cam.java?1:-1))],[x,[0,-1,0]]];
-  const px=1280/Math.max(1,view.clientWidth),size=Math.min(74,48*px);
-  let center=at;
+  const px=1280/Math.max(1,view.clientWidth),studio=d.id==='pose-grid';
+  const size=joint(a)&&studio?Math.min(112,66*px):Math.min(74,48*px);
+  let center=at,axes;
   if(joint(a)){
    const rig=a.cuboids.rig,frames=C.modelFrames(rig),t=(p.tilt||0)*rad;
    const rotate=([u,v,w])=>{
@@ -120,6 +181,7 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
    const origin=([u,v,w])=>rotate([u-8,v-8-rig.base,w-8]).map((n,i)=>at[i]+n*p.height/32);
    center=origin(frames[bone].point);
    const [X,Y,Z]=frames[bone].world.map(rotate);
+   axes=[X,Y,Z];
    const [,yaw,roll]=joint(a).angles.map(v=>v*rad);
    const U=X.map((q,i)=>q*Math.cos(roll)-Y[i]*Math.sin(roll));
    const V=X.map((q,i)=>q*Math.sin(roll)+Y[i]*Math.cos(roll));
@@ -130,12 +192,13 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
     nodes.push({...pos,i,px});
     if(pos.forward<=.04)continue;
     if(parent?.forward>.04){
-     g.strokeStyle=bone===i?'#ffd284':'#ffffff86';
-     g.beginPath();g.moveTo(parent.x,parent.y);g.lineTo(pos.x,pos.y);g.stroke();
+     g.beginPath();g.moveTo(parent.x,parent.y);g.lineTo(pos.x,pos.y);
+     g.strokeStyle='#071625a0';g.lineWidth=2.7*px;g.stroke();
+     g.strokeStyle=bone===i?'#ffd284':'#ffffffbc';g.lineWidth=1.15*px;g.stroke();
     }
    }
    for(const pos of nodes)if(pos.forward>.04&&pos.i!==bone){
-    g.beginPath();g.arc(pos.x,pos.y,3.6*px,0,2*Math.PI);g.fillStyle='#edf5ff';g.fill();g.strokeStyle='#172831';g.stroke();
+    g.beginPath();g.arc(pos.x,pos.y,3.6*px,0,2*Math.PI);g.fillStyle='#182d48';g.fill();g.strokeStyle='#eef6ff';g.stroke();
    }
    g.restore();
   }
@@ -160,8 +223,25 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
    g.globalAlpha=front?.98:.45;g.lineWidth=width+2*px;g.strokeStyle='#0a111d';g.stroke();
    g.lineWidth=width;g.strokeStyle=colors[i];g.stroke();
   }
-  g.globalAlpha=1;g.beginPath();g.arc(q.x,q.y,3.1*px,0,Math.PI*2);
-  g.lineWidth=1.6*px;g.strokeStyle='#101925';g.stroke();g.fillStyle='#fff';g.fill();g.restore();
+  g.globalAlpha=1;
+  if(axes){
+   g.font='bold '+9*px+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+   for(const [i,axis] of axes.entries()){
+    const end=project(center.map((n,j)=>n+scale*.68*axis[j]),cam),dx=end.x-q.x,dy=end.y-q.y;
+    const dist=Math.hypot(dx,dy);
+    if(end.forward<.04||dist<15*px)continue;
+    g.save();g.translate(q.x,q.y);g.rotate(Math.atan2(dy,dx));
+    g.beginPath();g.moveTo(0,0);g.lineTo(dist-9*px,0);
+    g.lineWidth=3.5*px;g.strokeStyle='#101925cc';g.stroke();
+    g.lineWidth=1.9*px;g.strokeStyle=colors[i];g.stroke();
+    g.beginPath();g.moveTo(dist-6*px,0);g.lineTo(dist-13*px,3*px);g.lineTo(dist-13*px,-3*px);
+    g.fillStyle=colors[i];g.fill();g.restore();
+    g.beginPath();g.arc(end.x,end.y,6*px,0,Math.PI*2);
+    g.fillStyle=colors[i];g.fill();g.fillStyle='#101925';g.fillText('XYZ'[i],end.x,end.y);
+   }
+  }
+  g.beginPath();g.arc(q.x,q.y,4*px,0,Math.PI*2);
+  g.lineWidth=1.4*px;g.strokeStyle='#101925';g.stroke();g.fillStyle='#ffe3a0';g.fill();g.restore();
  }
  function hit([x,y]){
   let best=6,out=null;
@@ -216,6 +296,7 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
   if(s.target.hasPointerCapture(s.pointer))s.target.releasePointerCapture(s.pointer);
   if(!s.moving){
    if(!cancel&&!s.segment){s.el.focus({preventScroll:true});s.el.select()}
+   if(!cancel&&s.segment?.tap)pick(s.segment.tap);
    return;
   }
   if(cancel){
@@ -245,7 +326,7 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift})=>{
   const pair=active(),i=pair?slots(pair.a).indexOf(el.dataset.camera):-1;
   if(pair&&i>=0)sync(el,angles(pair.p,pair.a)[i]);
  });
- return {panel,paint,hit,filter,choose,down(e,s){if(s.node!=null)choose(s.node);else start(e,field(s.i),s)},hover(s){setHot(s?.i??-1)},
+ return {panel,paint,hit,filter,choose,pick,down(e,s,tap){if(s.node!=null)choose(s.node);else start(e,field(s.i),{...s,tap})},hover(s){setHot(s?.i??-1)},
   bone:()=>bone,reset(p,a){if(joint(a))joint(a).angles=[0,0,0];else{p.heading=0;p.tilt=0;a.modelRoll=0}},
   set(k,v){
    const a=active()?.a,index=boneKeys.indexOf(k);if(!a||!joint(a)||index<0)return;

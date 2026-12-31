@@ -336,10 +336,13 @@ function pickMesh(data,mesh,eye,ray,limit,axes){
   return pickMesh({vertices:arr,w:data.w,pixels:data.pixels},{start:0,count:mesh.count},eye,ray,limit);
  }
  const v=data.vertices;
- // Each face is two triangles of the same affine UV quad. Project the
- // hit onto the two spanning edges, respecting cutout skin/leaf pixels.
+ // Imported meshes can mix single triangles and pairs forming quads.
+ // Follow the original face spans, also after an atlas repack.
  let best=limit;
- for(let k=mesh.start*9,end=k+mesh.count*9;k<end;k+=54){
+ for(let k=mesh.start*9,end=k+mesh.count*9,n=0,step=54;k<end;k+=step,n++){
+  const face=mesh.tiles?.[n];
+  step=face?face.end-face.offset:54;
+  if(step<27)break;
   const dx=eye[0]-v[k],dy=eye[1]-v[k+1],dz=eye[2]-v[k+2];
   const dot=(x,y,z)=>v[k+3]*x+v[k+4]*y+v[k+5]*z;
   const f=dot(...ray);
@@ -353,8 +356,9 @@ function pickMesh(data,mesh,eye,ray,limit,axes){
   if(det<1e-9)continue;
   const U=a*x+b*y+c*z,V=i*x+j*y+l*z;
   const u=(B*U-D*V)/det,q=(A*V-D*U)/det;
-  if(u<0||u>=1||q<0||q>=1)continue;
-  const col=Math.floor(v[k+6]+u*(v[k+15]-v[k+6])),row=Math.floor(v[k+7]+q*(v[k+25]-v[k+7]));
+  if(u<0||u>=1||q<0||q>=1||step===27&&u+q>1)continue;
+  const col=Math.floor(v[k+6]+u*(v[k+15]-v[k+6])+q*(v[k+24]-v[k+6]));
+  const row=Math.floor(v[k+7]+u*(v[k+16]-v[k+7])+q*(v[k+25]-v[k+7]));
   if(data.pixels[(row*data.w+col)*4+3]>11)best=t;
  }
  return best;

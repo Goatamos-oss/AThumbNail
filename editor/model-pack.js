@@ -468,11 +468,15 @@ C.emitElementFaces=(model,mount,fn,addFace,style,rig)=>{
    return mount(joint?joint(local):local);
   };
   for(const {points,normal,src,uv,lit} of part.sides){
-   addFace(transform,...points,src,uv,normal,surface(lit));
+   const options=surface(lit);
+   if(rig)options.rigBone=rig.boxes[part.partIndex];
+   addFace(transform,...points,src,uv,normal,options);
   }
  }
  for(const [i,{a,b,c,normal,src,triUV,lit}] of (model.mesh||[]).entries()){
-  const weights=posed&&rig.weights?.[i];
+  const options={...surface(lit),triangle:true,triUV,twoSided:true};
+  if(rig){options.rigBone=rig.tris[i];options.rigWeights=rig.weights?.[i]}
+  const weights=posed&&options.rigWeights;
   if(weights){
    const [p,q,r]=[a,b,c].map((v,j)=>{
     const pairs=weights[j],out=v.slice();
@@ -484,11 +488,11 @@ C.emitElementFaces=(model,mount,fn,addFace,style,rig)=>{
    });
    const [x,y,z]=q.map((v,k)=>v-p[k]),[X,Y,Z]=r.map((v,k)=>v-p[k]);
    const n=[y*Z-z*Y,z*X-x*Z,x*Y-y*X];
-   addFace(mount,p,q,r,src,[0,0,src.width,src.height],n,{...surface(lit),triangle:true,triUV,twoSided:true});
+   addFace(mount,p,q,r,src,[0,0,src.width,src.height],n,options);
    continue;
   }
   const joint=posed&&attach(rig.tris[i]);
-  addFace(joint?p=>mount(joint(p)):mount,a,b,c,src,[0,0,src.width,src.height],normal,{...surface(lit),triangle:true,triUV,twoSided:true});
+  addFace(joint?p=>mount(joint(p)):mount,a,b,c,src,[0,0,src.width,src.height],normal,options);
  }
 };
 C.modelPreview=async id=>{

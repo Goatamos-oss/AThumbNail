@@ -76,6 +76,12 @@ function standState(d,pic,cam,light,personLight,live){
  const placed=list=>list.filter(a=>shown.has(getID(a))&&a.visible).map(a=>({...C.sampleActor(d,a)}));
  const s={background:b,look:d.draft.look,lensFX:d.lensFX,actors:placed(d.draft.actors),army:{show:false},light:l,
   fx:(d.draft.fx||[]).filter(f=>C.isSpot(f)&&f.visible),labels:placed(d.draft.labels)};
+ // Number only the selected player's preview pixels. No extra render
+ // targets for crowds, and no editor state in the saved layer.
+ if(d.pane==='stage'&&d.staging?.mode()==='pose'){
+  const player=s.actors.find(a=>a.id===d.staging.id());
+  if(player)player.pickJoints=true;
+ }
  C.applyStands(s);
  return s;
 }
@@ -260,6 +266,7 @@ C.setupStaging=(d,restore,opts)=>{
  const addKeys=e=>e.ctrlKey||e.metaKey||e.shiftKey;
  const dim=()=>C.sceneDimension(d.data);
  const modelTurn=C.modelRotation(d,{on,view,project,live:opts.live,draw,controls,status,shift,
+  openOrientation:()=>modelFolds.delete('orientation'),
   active(){
    if(d.pane!=='stage'||mode!=='select'||selection.length!==1||d.loading)return;
    const a=subject(),p=stand();
@@ -270,14 +277,24 @@ C.setupStaging=(d,restore,opts)=>{
  // the pose tool. Only losing its target should end a pose on undo.
  const poseModel=a=>a?.id==='atlas-model'&&a.cuboids?.rig&&stand()&&selection.length===1&&!locked(id)&&isShown(id);
  const canPoseSubject=a=>a&&(a.uid?Object.hasOwn(C.mobs,a.id):!!stand());
- const posed=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()&&!subject().uid;
+ const posed=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()&&!subject().uid&&!locked(id);
+ let directId='';
+ const mobLayer=()=>directId===id&&mode==='pose'&&d.pane==='stage'&&stand()&&isShown(id)&&!locked(id)&&Object.hasOwn(C.mobs,subject()?.id)?subject():null;
+ function previewMob(a=mobLayer()){
+  if(!a?.gazeTarget)return a;
+  const v={origin:d.data.origin,cam:d.frame.cam,stage:d.stands,dimension:dim(),targets:d.cameras?.list()};
+  return C.lookMob(a,v,stand());
+ }
+ const mobPick=xy=>C.pickModelBone(previewMob(subject()),stand(),d.frame.cam,d.data.origin,xy);
  const pose=A.directPose.create({
-  root:view.parentElement,view,actor:()=>posed()?subject():null,
+  root:view.parentElement,view,actor:()=>posed()?subject():mobLayer()?C.navigationSubject(previewMob(),stand()):null,
+  mobPick,mobLayer,
+  visible:(x,y)=>C.pickAt(d.hitBoxes||[],x,y)?.uid===id,studio:d.id==='pose-grid',
   box:()=>d.hitBoxes?.find(v=>v.uid===id),start:()=>{d.nav.release();d.history.flush()},
   live:()=>opts.live(),done:()=>{controls();draw();d.history.flush()},
   exit:()=>setTool('select')
  });
- const creature=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)?{a:subject(),p:stand()}:null;
+ const creature=()=>directId!==id&&d.pane==='stage'&&mode==='pose'&&stand()&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)?{a:subject(),p:stand()}:null;
  const handles=C.creatureHandles(d,{view,active:creature,locked:()=>locked(id),live:opts.live,
   done:()=>{controls();draw();d.history.flush()},exit:()=>setTool('select')});
  const hint=()=>mode==='build'?builder.hint():creature()?'拖动关节圆点或画面下方的按钮 · Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'拖白点摆姿势 · 拖彩环旋转 · G 移动关节 · Esc 完成':
@@ -304,10 +321,12 @@ C.setupStaging=(d,restore,opts)=>{
   grid.querySelector('span').textContent=snap?'整格':'自由';
   view.classList.toggle('placing',active&&(mode==='place'||mode==='build'));
   view.classList.toggle('selecting',active&&mode==='select');
-  if(active)$('space-instruction').textContent=mode==='build'?'R 悬空 · 中键取样':mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
+  if(active)$('space-instruction').textContent=mode==='build'?'R 悬空 · 中键取样':mode==='pose'||editing?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):canPose||rig?'点肢体选骨骼':'Shift 多选';
  }
- function setTool(tool,direct=false){
+ function setTool(tool,direct=false,picked=''){
   if(!canEdit()||grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
+  if(tool==='pose'&&blocked()){explain();return}
+  directId=picked?id:'';
   if(tool==='build'){openBuild();return}
   if(tool==='team'){openTeams();return}
   if(tool==='place'&&blocked()){explain();return}
@@ -328,10 +347,22 @@ C.setupStaging=(d,restore,opts)=>{
   closeBuild();d.nav.release();mode=tool;hover=null;last='';d.pane='stage';
   if(tool!=='select')selection=id?[id]:[];
   controls();showTrack();status(hint());view.focus({preventScroll:true});
+  if(posed()||picked)draw();
+  if(picked)pose.select(picked);
+ }
+ function selectLimb(xy){
+  if(blocked()||selection.length!==1||!stand())return;
+  if(poseModel(subject())){modelTurn.pick(xy);return}
+  const a=subject();if(!a)return;
+  if(!a.uid){setTool('pose',true);pose.selectAt(xy)}
+  else if(Object.hasOwn(C.mobs,a.id)){
+   const key=mobPick(xy);
+   if(typeof key==='string')setTool('pose',true,key);
+  }
  }
  on(tools,'click',e=>{
   const k=e.target.closest('[data-stage-tool]')?.dataset.stageTool;
-  if(k==='pose'&&subject()&&stand()&&!poseModel(subject())){A.run('pose-studio');return}
+  if(k==='pose'&&subject()?.uid&&stand()&&!poseModel(subject())){A.run('pose-studio');return}
   if(k)setTool(k);
  });
  on(grid,'click',()=>{
@@ -499,9 +530,11 @@ C.setupStaging=(d,restore,opts)=>{
   if(last===key)return;last=key;
   ink.setTransform(markers.width/1280,0,0,markers.height/720,0,0);
   ink.clearRect(0,0,1280,720);
-  for(const point of points)marker(point,c,selection.includes(point.id));
+  const posing=mode==='select'&&poseModel(subject())&&modelTurn.bone()>=0;
+  for(const point of points)if(!posing||point.id!==id)marker(point,c,selection.includes(point.id));
   if(hover)marker(hover,c,false,true);
   for(const b of boxes){
+   if(posing&&b.uid===id)continue;
    ink.save();ink.translate(b.x,b.y);ink.rotate((b.angle||0)*Math.PI/180);
    ink.strokeStyle=b.uid===id?'#ffe2a2':'#75ebd7';ink.lineWidth=1.65;ink.globalAlpha=.9;
    ink.beginPath();ink.roundRect(-b.w/2-5,-b.h/2-5,b.w+10,b.h+10,4);ink.stroke();ink.restore();
@@ -592,6 +625,7 @@ C.setupStaging=(d,restore,opts)=>{
   return verify(C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...xy,height,free));
  };
  function changeSelection(key,keys=key?[key]:[],tool=''){
+  directId='';
   closeBuild();closeTeams();
   if(key!==id){A.cancelPlayer?.();expanded.clear();lookSections.clear();d.appearanceTab='skin';d.trimPart='all';d.particleFolds={};const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
@@ -684,8 +718,13 @@ C.setupStaging=(d,restore,opts)=>{
  }
  function seed(){
   if(d.stands.length||!d.frame)return;
-  const hit=C.sceneSupport(d.frame.pic,d.frame.cam,d.data,623,573);
+  const studio=d.id==='pose-grid';
+  const hit=studio?{dim:dim(),at:[32.5,1,32.5]}:C.sceneSupport(d.frame.pic,d.frame.cam,d.data,623,573);
   if(hit&&add()&&place(hit)){
+   if(studio){
+    stand().heading=C.turn(stand().heading-32);prior=null;
+    setTool('pose',true);refresh();return;
+   }
    stand().heading=C.turn(stand().heading+19);mode='select';frame(0);prior=null;controls();
   }else refresh();
  }
@@ -907,10 +946,14 @@ C.setupStaging=(d,restore,opts)=>{
   d.nav.release();d.history?.flush();
   const xy=coords(e),found=C.pickAt(d.hitBoxes||[],...xy);
   const ring=mode==='select'&&modelTurn.hit(xy);
-  if(ring){modelTurn.down(e,ring);return}
+  if(ring&&!e.altKey&&(!found||found.uid===id)){modelTurn.down(e,ring,found?xy:null);return}
   if(mode==='pose'){
+   if(found&&found.uid!==id&&addKeys(e)){toggle(found.uid);return}
+   if(found&&found.uid!==id){
+    changeSelection(found.uid);selectLimb(xy);return;
+   }
    if(pose.down(e))return;
-   if(found&&d.draft.actors.some(a=>a.id===found.uid))changeSelection(found.uid,[found.uid],'pose');
+   if(found&&creature())selectLimb(xy);
    return;
   }
   if(mode==='place'){
@@ -928,7 +971,8 @@ C.setupStaging=(d,restore,opts)=>{
    const anchor=stand(),p=project(anchor.at,d.frame.cam);
    const floating=!!anchor.raise||p.forward<.025||p.x<0||p.x>=1280||p.y<0||p.y>=720;
    const air=floating||e.altKey?airPlane(anchor,xy,d.frame.cam,e.altKey):null;
-   grab={dx:p.x-xy[0],dy:p.y-xy[1],stands:structuredClone(d.stands),air,start:xy};
+   grab={dx:p.x-xy[0],dy:p.y-xy[1],stands:structuredClone(d.stands),air,start:xy,
+    limb:!e.altKey&&selection.length===1&&(poseModel(subject())||canPoseSubject(subject()))?id:null};
    view.style.cursor='grabbing';status(air?(air.screen?'沿画面移动 · Esc 取消':'保持高度移动 · Alt 拖动可上下调整'):'已选中 '+(selection.length>1?selection.length+' 项':'「'+title(subject())+'」')+' · 拖动换位');
   }else grab={marquee:A.marquee(view.parentElement,xy),original:addKeys(e)?[...selection]:[]};
   Object.assign(grab,{pointer:e.pointerId,x:e.clientX,y:e.clientY});
@@ -952,7 +996,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(start.moving){
    if(cancel)d.stands=start.stands;
    controls();draw();d.history.flush();status(cancel?'已取消移动':'已移动 · '+label(stand()));
-  }
+  }else if(!cancel&&e?.type==='pointerup'&&start.limb===id)selectLimb(start.start);
  }
  for(const key of ['pointerup','pointercancel','lostpointercapture'])on(view,key,e=>finishGrab(e,key==='pointercancel'));
  on(view,'dblclick',e=>{

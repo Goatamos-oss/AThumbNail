@@ -30,6 +30,22 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
     return out;
    };
    const before=faces();
+   // On a skinned triangle the dominant bone changes across its surface.
+   // Pick through a banked camera in a Java world with a nonzero origin.
+   const actor=C.labelLayer('atlas-model',{file:right,cuboids,name:'Weighted'});
+   const stand={at:[700,65,1200],height:3,raise:.25,heading:180,tilt:0};
+   const origin=[700,64,1200],cam={pos:[0,2,-7],f:1200,yaw:0,pitch:0,bank:21,shift:[640,360],java:true};
+   const sample=(u,v)=>{
+    const [a,b,c]=before[1];
+    const point=a.map((n,i)=>stand.at[i]-origin[i]+(i===1?stand.raise:0)+
+     (n+(b[i]-n)*u+(c[i]-n)*v-8-(i===1?rig.base:0))*stand.height/32*(i===1?1:-1));
+    const {x,y}=C.projectPoint(cam,point);
+    return C.pickModelBone(actor,stand,cam,origin,[x,y]);
+   };
+   const weights=rig.weights[1];
+   rig.weights[1]=[[1,1],[0,1],[0,.5,1,.5]];
+   const picks=[sample(.05,.05),sample(.8,.08),sample(.85,.9)];
+   rig.weights[1]=weights;
    rig.bones[1].angles[2]=90;
    const after=faces();
    const invalid=[];
@@ -37,7 +53,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
     const c=structuredClone(cuboids);bad(c);
     try{C.checkGeometry(c);invalid.push(false)}catch{invalid.push(true)}
    }
-   return {before,after,names:rig.bones.map(x=>[x.name,x.parent]),invalid};
+   return {before,after,names:rig.bones.map(x=>[x.name,x.parent]),picks,invalid};
   };
   const embedded=await parse(new File([JSON.stringify(data)],'weighted.gltf'));
   delete data.buffers[0].uri;
@@ -48,6 +64,7 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
  });
  const [gltf,glb]=results;assert.deepEqual(gltf,glb);
  const {before,after,names,invalid}=glb;
+ assert.deepEqual(glb.picks,[1,0,-1]);
  assert.deepEqual(names,[['Torso',-1],['Neck',0]]);
  assert.deepEqual(before[0],after[0]);
  assert.deepEqual(before[1][0],after[1][0]);

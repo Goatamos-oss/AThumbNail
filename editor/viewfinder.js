@@ -119,8 +119,12 @@ function sceneLight(d,live=false,cam=camera(d.opt,d)){
  // A manually moved light or a framed sun should remain visible even
  // when the automatic orbit is just crossing the horizon.
  if(cycle&&(cycle.altitude!==altitude||cycle.azimuth!==azimuth))cycle.directFade=1;
- return C.renderLight(d,C.terrainFinish(d,{...(outdoor?d.lights[d.weather]:{light:[1,1,1],base:.57}),...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
+ const lighting=C.renderLight(d,C.terrainFinish(d,{...(outdoor?d.lights[d.weather]:{light:[1,1,1],base:.57}),...cycle,sun:[Math.sin(x)*cos,Math.sin(h),Math.cos(x)*cos],haze:fog/100,
   shadow:shadows/100*(cycle?.directFade??1),exposure:power/100,worldSun:true,soft:true}),live,cam);
+ const studio=d.scene?.light;
+ if(studio?.studioGrid&&d.weather==='default')Object.assign(lighting,{studioGrid:studio.studioGrid,
+  sky:studio.sky,air:studio.air,cloud:false,noDisc:true,night:false,atmosphere:null,glow:null,haze:0,shafts:0});
+ return lighting;
 }
 // Convert a world-space light into the right/up/towards-viewer axes used
 // by the character renderer. Only apply it when the user enables sync.

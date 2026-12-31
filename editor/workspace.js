@@ -155,7 +155,10 @@ function chooseScene(fresh=false,pane='stage',focus='',tool=''){
     `<img loading="lazy" src="${C.local.photos[s.id]}" alt="">`:thumb('scene',s.id,308,173)}
    <span>${esc(s.name)}</span></button>`).join('')}</div>`;
  A.modal('3D 布景 · 选择世界',
-  `<div id="world-source"><button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入世界存档 <small>Java · 基岩版</small>${icon('next')}</button>
+  `<div id="world-source"><div class="source-start">
+   <button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入世界存档 <small>Java · 基岩版</small>${icon('next')}</button>
+   <button class="source-zip source-studio" data-action="choose-world" data-val="pose-grid">${icon('bone')} 网格摄影棚 <small>摆姿 · 模型展示</small>${icon('next')}</button>
+   </div>
    ${carry?'<p class="caption">在新地形中重新放置已有角色。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
    <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box'],['examples','维度示例','sun']],initial)}</div>
    ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}
@@ -190,7 +193,7 @@ A.layoutActions={
  },
  'choose-world':id=>{
   const {fresh,pane,focus,tool}=$('world-source').intent;
-  const intent={fresh,pane,focus,tool,platformRatio:$('world-source').intent.platformRatio,seed:fresh&&id==='orchard'};
+  const intent={fresh,pane,focus,tool,platformRatio:$('world-source').intent.platformRatio,seed:fresh&&(id==='orchard'||id==='pose-grid')};
   if(id==='zip')return A.worldIntro(null,intent);
   return A.viewActions['scene-view'](id,null,intent);
  },

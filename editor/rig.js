@@ -345,7 +345,7 @@ function geometry(a,mounted=false){
  // A mirrored rider exchanges sides. Boots and bent knees share the tag.
  const far=(r,l)=>r([0,0,0])[2]<l([0,0,0])[2]?r:l;
  const farLeg=mounted&&far(rl,ll),farArm=mounted&&far(rightArm,leftArm);
- const numbered=mounted||a.jointDepth;
+ const numbered=mounted||a.jointDepth||a.pickJoints;
  const jointCode=f=>f===head?2:f===rightArm?3:f===leftArm?4:f===rl?5:f===ll?6:1;
  const faces=[],contacts=[{bottom:0},{bottom:0}];
  const addFace=(f,A,B,D,src,uv,normal,options)=>{
@@ -881,8 +881,8 @@ function raster(C,params,data,lens){
  const buf=new Uint8ClampedArray(w*h*4),emission=lit?new Uint8Array(w*h):null;
  const zBuf=new Float32Array(w*h);zBuf.fill(-Infinity);
  const proj=p=>{const [x,y,z]=lens.project(p);return [x*sc-l,-y*sc-u,z]};
- if(light.titleParts||light.mountParts||a.jointDepth)proj.parts=new Uint8Array(w*h);
- if(light.mountParts||a.jointDepth)proj.joints=true;
+ if(light.titleParts||light.mountParts||a.jointDepth||a.pickJoints)proj.parts=new Uint8Array(w*h);
+ if(light.mountParts||a.jointDepth||a.pickJoints)proj.joints=true;
  if(a.jointDepth)proj.ranks=[-128,...a.jointDepth];
  if(light.orbs?.length){
   // Intersect the screen ray with the plane of the bound hand, in the
