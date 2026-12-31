@@ -91,7 +91,7 @@ function geoParts(json,tex){
  check(Array.isArray(bones)&&bones.length>0&&bones.length<=512,'需要 GeckoLib 方块骨骼模型，不支持自定义网格着色器。');
  const W=data.description?.texture_width||64,H=data.description?.texture_height||64;
  check([W,H].every(v=>Number.isFinite(v)&&v>0&&v<=4096));
- const lookup=new Map(),cache=new Map(),list=[];
+ const lookup=new Map(),cache=new Map(),list=[],joints=[],indices=new Map();
  for(const bone of bones){
   check(typeof bone?.name==='string'&&!lookup.has(bone.name));lookup.set(bone.name,bone);
  }
@@ -101,7 +101,11 @@ function geoParts(json,tex){
   const parent=b.parent?pose(lookup.get(b.parent),depth+1):identity;
   check(array(b.pivot||zero));
   const rot=rotation(flip(b.pivot||zero),b.rotation);
-  const result=p=>parent(rot(p));cache.set(b,result);return result;
+  const result=p=>parent(rot(p));cache.set(b,result);
+  indices.set(b.name,joints.length);
+  joints.push({name:b.name.slice(0,64)||'Bone '+joints.length,parent:b.parent?indices.get(b.parent):-1,
+   pivot:result(flip(b.pivot||zero)),bind:angles(result),angles:[0,0,0]});
+  return result;
  }
  for(const b of bones){
   const parent=pose(b);
@@ -133,11 +137,11 @@ function geoParts(json,tex){
     check(array(face.uv,2,4096)&&array(wh,2,4096));
     map(name,...face.uv,...wh);
    }
-   if(Object.keys(mat).length)list.push({from:sub(center,half),to:add(center,half),rot:angles(move),pivot:center,mat});
+   if(Object.keys(mat).length)list.push({from:sub(center,half),to:add(center,half),rot:angles(move),pivot:center,mat,bone:indices.get(b.name)});
    check(list.length<=192,'此骨骼网格超过 192 个方块，试试较简单的模型。');
   }
  }
- return list;
+ return {list,joints};
 }
 const cube=(materials,from=[0,0,0],to=[16,16,16])=>({from,to,faces:Object.fromEntries(sides.map((k,i)=>[k,{texture:'#'+materials[i]}]))});
 function fallback(m){
@@ -222,10 +226,10 @@ async function resolveTex(pack,key){
 C.modAsset=async(pack,row,texture='')=>{
  check(!texture||safe(texture)&&pack.index.has('tex/'+texture));
  const geo=row.type==='geo';
- let shapes,display={},matched=texture;
+ let shapes,joints,display={},matched=texture;
  if(geo){
   matched||=textureMatch(pack,row);check(matched,'没有找到同名贴图，请从右侧选择。');
-  shapes=geoParts(await read(pack.index.get(row.id)),matched);
+  ({list:shapes,joints}=geoParts(await read(pack.index.get(row.id)),matched));
  }else{
   const model=await javaParts(pack,row,texture);
   if(model.sprite)return {image:await resolveTex(pack,model.sprite),matched:model.sprite,head:model.head};
@@ -251,6 +255,17 @@ C.modAsset=async(pack,row,texture='')=>{
  const hand=d=>[d?.rotation||zero,d?.translation||zero,d?.scale||[1,1,1]];
  const right=hand(display.thirdperson_righthand),left=display.thirdperson_lefthand?hand(display.thirdperson_lefthand):right;
  const head=C.modelIO.headDisplay(display.head);
- return {image,cuboids:C.checkGeometry({blocks,right,left,...(head?{head:hand(head)}:{})}),matched:matched||names.join('、')};
+ const bones=joints?.map(b=>({...b,pivot:fit(b.pivot)}));
+ // Derive the neutral bottom from all eight rotated corners. Limbs
+ // rotated later never redefine the stand's origin.
+ const bottom=([a,b,rot,pivot])=>{
+  const move=rotation(pivot,[-rot[0],-rot[1],rot[2]]);
+  let low=Infinity;
+  for(let k=0;k<8;k++)low=Math.min(low,move(a.map((v,i)=>k&(1<<i)?b[i]:v))[1]);
+  return low;
+ };
+ const rig=bones?.every(b=>b.pivot.every(n=>Math.abs(n)<=1024))?
+  {bones,boxes:shapes.map(s=>s.bone),tris:[],base:Math.min(...blocks.map(bottom))-8}:undefined;
+ return {image,cuboids:C.checkGeometry({blocks,right,left,rig,...(head?{head:hand(head)}:{})}),matched:matched||names.join('、')};
 };
 })();

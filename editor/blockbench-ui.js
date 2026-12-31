@@ -94,6 +94,7 @@ function browse({pack,where,edit}){
    }
    C.images.set(tmp,asset.image);draw();
    info.textContent=asset.cuboids.blocks.length+L(' 方块',' cubes')+' · '+asset.cuboids.triangles.length+L(' 三角面',' tris');
+   if(asset.cuboids.rig)info.textContent+=' · '+asset.cuboids.rig.bones.length+L(' 骨骼',' bones');
    const missing=slots.filter(s=>s.missing).length;
    status(missing?L('未找到的贴图暂以纯色显示。点击色块补图。','Missing textures use solid colors. Select a swatch to replace it.'):
     pack?.warnings.size?[...pack.warnings].join(' '):L('点击缩略图替换贴图。屏幕可开启自发光。','Select a texture to replace it. Enable emission for screens.'));

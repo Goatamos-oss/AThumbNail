@@ -213,17 +213,20 @@ function build(previous,cast,view,reuse){
   const p=view.stage.find(p=>p.id===C.subjectId(input));
   if(!p||p.dim!==view.dimension||!input.visible)continue;
   const a=C.navigationSubject(input,p);if(!a)continue;
-  const tilt=a.stagePose?0:p.tilt||0;
-  const mesh=atlas.model(a,reuse?.subjects[subjects.length]?.mesh);
+  // Keep the imported mesh and its texture atlas resident while scrubbing.
+  // Shared instance fields carry the two local rotations. A foot radius of
+  // -2 distinguishes them from screen-space sprite rotations (-1).
+  const local=a.modelPivot,tilt=local?a.stagePose[0]:a.stagePose?0:p.tilt||0,roll=local?a.stagePose[1]:a.roll||0;
+  const mesh=atlas.model(local?{...a,stagePose:null}:a,reuse?.subjects[subjects.length]?.mesh);
   if(!mesh.count)continue;
   const pos=world(p.at);
   pos[1]+=(p.raise||0)+(p.cut==='upper'?p.height*.25:0);
   const [sky,block]=p.brightness||[15,0];
-  group(mesh,pos,p.height,p.heading,tilt,a.roll||0,a.rotation||0,false,
-   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,a.stageBlock||a.modelOnly||a.motes||a.sheet?-1:mesh.groundRadius||7.8);
+  group(mesh,pos,p.height,p.heading,tilt,roll,a.rotation||0,false,
+   (a.stageAlpha??100)/100,(a.shadow??100)/100,sky,block,p.daylight??1,p.raise||0,local?-2:a.stageBlock||a.modelOnly||a.motes||a.sheet?-1:mesh.groundRadius||7.8);
   if(view.match!==false&&view.render?.environment!==false)mesh.rows.at(-1).grid=p.grid;
   subjects.push({mesh,pos,p,kind:a.stageLabel?'label':'actor',rotation:a.rotation||0,scale:p.height/32,
-   heading:p.heading,tilt,roll:a.roll||0,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
+   heading:p.heading,tilt,roll,local,follow:false,radius:mesh.radius*p.height/32,hit:{uid:p.id}});
  }
  for(const t of view.teams||[]){
   if(!t.visible||t.dim!==view.dimension||!t.points.length||!C.sceneVisible(view,t.id))continue;
@@ -279,6 +282,15 @@ function cameraBasis(cam){
   const heading=o.follow!==false&&x*x+z*z>1e-6?o.heading-o.follow+Math.atan2(-x,-z)/rad:o.heading;
   const yaw=sign*(180+cam.yaw-heading)*rad,tilt=p+o.tilt*rad,roll=o.roll*rad;
   const u=Math.cos(yaw),v=Math.sin(yaw),j=Math.cos(tilt),k=Math.sin(tilt),l=Math.cos(roll),m=Math.sin(roll);
+  if(o.local){
+   // The hit test and selection rectangle use exactly the shader's axes.
+   const a=Math.cos(o.tilt*rad),b=Math.sin(o.tilt*rad);
+   const turn=(x,y,z)=>{
+    const h=x*u+z*v,d=z*u-x*v;
+    return [h,cp*y-sp*d,sp*y+cp*d];
+   };
+   return [turn(l,m,0),turn(-m*a,l*a,b),turn(m*b,-l*b,a)];
+  }
   // Columns of the worker's turn() matrix (right, up, towards the camera).
   return [[l*u-m*k*v,m*u+l*k*v,-j*v],[-m*j,l*j,k],[l*v+m*k*u,m*v-l*k*u,j*u]];
  }

@@ -1,6 +1,6 @@
 /* Read Blockbench projects locally. Keep the source, paths, animation
    expressions and plugin data out of saved covers. The only result is a
-   bounded set of textured faces and a single raster texture atlas. */
+   bounded set of textured faces, editable joints and a raster texture atlas. */
 (()=>{
 'use strict';
 const C=window.CoverStudio,MB=1024*1024;
@@ -221,6 +221,25 @@ const affine=(parent,node,clip,time)=>{
  const o=f(zero),[x,y,z]=axes.map(a=>minus(f(a),o));
  return q=>o.map((v,i)=>v+x[i]*q[0]+y[i]*q[1]+z[i]*q[2]);
 };
+// Geometry is stored in the imported frame, including any clip sampled
+// at import. Conjugate each edit into those axes, then apply the parent's
+// transform once. Returning affine maps keeps vertex cost depth-independent.
+C.modelFrames=rig=>{
+ const frames=[],linear=(cols,v)=>[0,1,2].map(j=>cols[0][j]*v[0]+cols[1][j]*v[1]+cols[2][j]*v[2]);
+ for(const b of rig.bones){
+  const parent=frames[b.parent],basis=axes.map(rotate(b.bind));
+  const point=parent?.transform?parent.transform(b.pivot):b.pivot;
+  const world=basis.map(v=>parent?.matrix?linear(parent.matrix,v):v);
+  let matrix=parent?.matrix;
+  if(b.angles.some(Boolean)){
+   const [x,y,z]=b.angles,turn=rotate([x,y,-z]);
+   matrix=axes.map(v=>linear(world,turn(basis.map(axis=>dot(axis,v)))));
+  }
+  const transform=matrix?v=>plus(point,linear(matrix,minus(v,b.pivot))):null;
+  frames.push({point,world,matrix,transform});
+ }
+ return frames;
+};
 function boxUV(e){
  const [w,h,d]=minus(e.to,e.from).map(Math.abs);
  const offset=vec(e.uv_offset||[0,0],2);
@@ -233,6 +252,7 @@ function boxUV(e){
 }
 function build(pack,{clip=-1,time=0,includeHidden=false}={}){
  const blocks=[],triangles=[],materials=new Map(),lo=zero.map(()=>Infinity),hi=zero.map(()=>-Infinity);
+ const bones=[],boxes=[],tris=[],weights=[];
  const bounds=p=>vec(p).forEach((n,i)=>{lo[i]=Math.min(lo[i],n);hi[i]=Math.max(hi[i],n)});
  const mat=(f,e,points)=>{
   const slot=pack.texture(f?.texture,e.color);
@@ -300,7 +320,7 @@ function build(pack,{clip=-1,time=0,includeHidden=false}={}){
   check(blocks.length<1024,'模型超过 1024 个方块，请先在 Blockbench 简化模型。');
   blocks.push({from:minus(pivot,size),to:plus(pivot,size),angles,pivot,uv});
  }
- function branch(nodes,parent){
+ function branch(nodes,parent,owner=-1){
   for(const {e,g,children} of nodes){
    const node=e||g;
    if(!includeHidden&&(node.visibility===false||node.export===false))continue;
@@ -308,9 +328,21 @@ function build(pack,{clip=-1,time=0,includeHidden=false}={}){
     pack.warnings.add('已跳过定位点、相机等非几何部件。');continue;
    }
    const f=affine(parent,node,pack.clips[clip],time);
-   if(g)branch(children,f);
-   else if(e.type==='mesh')mesh(e,f);
-   else cube(e,f);
+   if(g){
+    const start=blocks.length+triangles.length,index=bones.length;
+    const origin=f(zero),dirs=axes.map(axis=>minus(f(axis),origin));
+    // Derive the local axes at the sampled animation frame. Keep scale
+    // baked into the vertices so an edit never scales a child twice.
+    const unit=dirs.map(v=>v.map(x=>x/(Math.hypot(...v)||1)));
+    const bind=C.modelIO.angles(p=>axes.map((_,i)=>dot(p,unit.map(v=>v[i]))));
+    bones.push({name:clean(g.name)||'Bone '+(index+1),parent:owner,pivot:f(vec(g.origin??zero)),bind,angles:[0,0,0]});
+    branch(children,f,index);
+    if(blocks.length+triangles.length===start)bones.pop();
+   }else{
+    if(e.type==='mesh')mesh(e,f);else cube(e,f);
+    while(boxes.length<blocks.length)boxes.push(owner);
+    while(tris.length<triangles.length)tris.push(owner);
+   }
   }
  }
  if(pack.meshFaces){
@@ -321,15 +353,29 @@ function build(pack,{clip=-1,time=0,includeHidden=false}={}){
    a[j]=Math.min(a[j],p[j]);b[j]=Math.max(b[j],p[j]);
   }
   const span=Math.max(...minus(b,a));check(span>0,'模型没有可见表面。');
+  const scaled=p=>p.map((x,j)=>(x-a[j])*16/span);
+  for(const bone of pack.joints||[])bones.push({...bone,pivot:scaled(bone.pivot)});
   for(const t of pack.meshFaces){
-   const points=t.xyz.map(p=>p.map((x,j)=>(x-a[j])*16/span));
+   const points=t.xyz.map(scaled);
    triangle(...points,mat({texture:t.material.index},{},t.uv),[0,1,2]);
+   if(bones.length&&triangles.length>tris.length){
+    const common=t.skin?.[0]?.[0],rigid=t.skin?.every(v=>v.length===2&&v[0]===common);
+    tris.push(rigid?common:-1);
+    weights.push(rigid||!t.skin?null:t.skin);
+   }
   }
  }else branch(pack.root,p=>p);
  const dim=Math.max(...minus(hi,lo));
  check(dim>.00001,'没有可显示的模型表面，请检查隐藏部件和贴图。');
  const center=halfway(lo,hi),fit=p=>p.map((x,i)=>round(8+(x-center[i])*16/dim));
- return {blocks,triangles,materials:[...materials.values()],fit};
+ let rig;
+ if(bones.length){
+  const fitted=bones.map(b=>({...b,pivot:fit(b.pivot)}));
+  if(fitted.length<=4096&&fitted.every(b=>b.pivot.every(v=>Number.isFinite(v)&&Math.abs(v)<=1024)))
+   rig={bones:fitted,boxes,tris,base:fit(lo)[1]-8,...(weights.some(Boolean)?{weights}:{})};
+  else pack.warnings.add('骨骼数量或轴心偏移过大，仅导入当前姿势。');
+ }
+ return {blocks,triangles,materials:[...materials.values()],fit,rig};
 }
 // Pack used textures only. If a model intentionally tiles a UV outside
 // 0..1, repeat that material in its own rectangle instead of sampling its
@@ -370,7 +416,7 @@ C.retextureModel=(geometry,base,slot,img)=>{
  paint(canvas,surface,img);return canvas;
 };
 C.blockbenchAsset=(pack,options={})=>{
- const {materials,blocks,triangles,fit}=build(pack,options);
+ const {materials,blocks,triangles,fit,rig}=build(pack,options);
  const image=layout(materials,pack.warnings);
  const surfaces=materials.map(m=>{
   const {slot,rect,repeat}=m,surface={name:slot.name,rect,lit:slot.lit};
@@ -389,7 +435,7 @@ C.blockbenchAsset=(pack,options={})=>{
   return [d.rotation,d.translation.map(x=>C.clamp(x,-limit,limit)),d.scale.map(x=>C.clamp(x,-2,2))];
  };
  const {thirdperson_righthand:r,thirdperson_lefthand:l,head}=pack.display;
- const cuboids=C.checkGeometry({bb:1,surfaces,front:pack.front,
+ const cuboids=C.checkGeometry({bb:1,surfaces,front:pack.front,rig,
   right:hand(r),left:hand(l||r),...(head?{head:hand(head,80)}:{}),
   blocks:blocks.map(b=>[fit(b.from),fit(b.to),b.angles,fit(b.pivot),false,
    ...b.uv.map(f=>f?[...map(f),f.rot,f.m.i]:null)]),

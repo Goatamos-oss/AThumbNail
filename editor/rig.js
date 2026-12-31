@@ -499,6 +499,30 @@ function geometry(a,mounted=false){
   return subjectMesh();
  }
  if(a.modelOnly||a.crystalOnly){
+  if(a.modelPivot){
+   // Measure the unposed model once in object space. The same base point
+   // must stay on the stand when a claw or a wing becomes the lowest point.
+   C.heldModel({a,side:'right',arm:v=>v,sign:-1,box,addFace,fn,add});
+   if(!faces.length)throw Error('无法预览此模型');
+   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
+   for(const f of faces)for(const v of [f.p,f.p1,f.p2,f.p3])for(let i=0;i<3;i++){
+    lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i]);
+   }
+   const {cuboids,scale}=a.hands.right;
+   const pivot=cuboids.rig?[0,cuboids.rig.base*clamp(scale/100,.2,2.6),0]:
+    cuboids.bb?[0,lo[1],0]:[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2];
+   const point=v=>root([v[0]-pivot[0],v[1]-pivot[1],v[2]-pivot[2]]);
+   const all=[],feet=[0,0,0];
+   let low=Infinity;
+   for(const f of faces){
+    f.n=root(f.n);
+    for(const k of ['p','p1','p2','p3']){
+     const v=f[k]=point(f[k]);all.push(v);low=Math.min(low,v[1]);
+    }
+   }
+   return {view,unview,contacts,faces,all,low,soles:[[feet]],motionOrigin:feet,axes:{},
+    anchors:{feet,center:point(lo.map((v,i)=>(v+hi[i])/2))}};
+  }
   if(a.crystalOnly)C.emitCrystal({at:root,box,fn,phase:a.crystalPhase});
   else if(a.headItem)C.emitHeadItem({a,model:C.headModel(a.headItem),head:root,box,addFace,fn,add,preview:true});
   else C.heldModel({a,side:'right',arm:root,sign:-1,box,addFace,fn,add});

@@ -73,7 +73,25 @@ async function loadTree(file,bytes,assets,emit,warnings,signal){
   }
   signal?.throwIfAborted();
   assert(tree,'找不到模型场景');tree.updateMatrixWorld(true);
-  const materials=new Map();
+  const materials=new Map(),joints=[],seen=new Map();
+  // Preserve the bind pose sampled by getVertexPosition. Bone transforms
+  // act on that pose in the same world space as the imported vertices.
+  const joint=(node,depth=0)=>{
+   if(seen.has(node))return seen.get(node);
+   if(!node||depth>=48||joints.length>=4096)return -1;
+   let ancestor=node.parent;
+   while(ancestor&&!ancestor.isBone)ancestor=ancestor.parent;
+   const parent=ancestor?joint(ancestor,depth+1):-1;
+   if(joints.length>=4096)return -1;
+   const m=node.matrixWorld.elements,id=joints.length;
+   const columns=[0,4,8].map(i=>{
+    const n=Math.hypot(m[i],m[i+1],m[i+2])||1;
+    return [m[i]/n,m[i+1]/n,m[i+2]/n];
+   });
+   const bind=C.modelIO.angles(([x,y,z])=>columns[0].map((v,i)=>x*v+y*columns[1][i]+z*columns[2][i]));
+   joints.push({name:String(node.name||'Bone '+(id+1)).slice(0,64),parent,pivot:[m[12],m[13],m[14]],bind,angles:[0,0,0]});
+   seen.set(node,id);return id;
+  };
   tree.traverseVisible(mesh=>{
    if(!mesh.isMesh)return;
    const g=mesh.geometry,index=g.index,uv=g.getAttribute('uv'),pos=g.getAttribute('position');
@@ -81,7 +99,18 @@ async function loadTree(file,bytes,assets,emit,warnings,signal){
    const groups=Array.isArray(mesh.material)?g.groups:[{start:0,count:index?.count??pos.count,materialIndex:0}];
    const instances=mesh.isInstancedMesh?mesh.count:1;
    assert(instances<=4096,'实例过多，请先合并模型');
+   const ids=g.getAttribute('skinIndex'),weights=g.getAttribute('skinWeight');
+   const order=mesh.isSkinnedMesh&&ids&&weights?mesh.skeleton.bones.map(node=>joint(node)):null;
    if(mesh.isSkinnedMesh)mesh.skeleton.update();
+   const influences=k=>{
+    const pairs=[];let sum=0;
+    for(const field of ['getX','getY','getZ','getW']){
+     const id=order[ids[field](k)],value=weights[field](k);
+     if(id>=0&&value>0&&Number.isFinite(value)){pairs.push(id,value);sum+=value}
+    }
+    for(let i=1;i<pairs.length;i+=2)pairs[i]/=sum;
+    return pairs;
+   };
    for(let j=0;j<instances;j++){
     const transform=mesh.matrixWorld.clone();
     if(mesh.isInstancedMesh){const m=new T.Matrix4();mesh.getMatrixAt(j,m);transform.multiply(m)}
@@ -100,20 +129,22 @@ async function loadTree(file,bytes,assets,emit,warnings,signal){
      const mat=materials.get(source);
      const last=Math.min(group.start+group.count,index?.count??pos.count);
      for(let i=group.start;i+2<last;i+=3){
-      const xyz=[],tex=[];
+      const xyz=[],tex=[],skin=order?[]:null;
       for(let a=i;a<i+3;a++){
        const k=index?index.getX(a):a;
        assert(k>=0&&k<pos.count);
        xyz.push(mesh.getVertexPosition(k,new T.Vector3()).applyMatrix4(transform).toArray());
+       if(order)skin.push(influences(k));
        const v=uv?new T.Vector2().fromBufferAttribute(uv,k):new T.Vector2(.5,.5);
        if(map)v.applyMatrix3(map.matrix);
        tex.push([v.x,map?.flipY===false?v.y:1-v.y]);
       }
-      emit(mat,xyz,tex);
+      emit(mat,xyz,tex,skin);
      }
     }
    }
   });
+  if(joints.length)return joints;
  }finally{for(const url of owned)URL.revokeObjectURL(url)}
 }
 function decimate(input,warnings){
@@ -134,10 +165,12 @@ function decimate(input,warnings){
    const id=face.material.index+':'+[a,b,c].sort((x,y)=>x-y).join('/');
    if(seen.has(id))continue;
    seen.add(id);
-   out.push({...face,xyz:[a,b,c].map((k,j)=>{
-    if(!cells.has(k))cells.set(k,face.xyz[j]);
+   // Collapsed vertices must share their weights as well as their position.
+   const verts=[a,b,c].map((k,j)=>{
+    if(!cells.has(k))cells.set(k,{p:face.xyz[j],skin:face.skin?.[j]||[]});
     return cells.get(k);
-   })});
+   });
+   out.push({...face,xyz:verts.map(v=>v.p),skin:face.skin?verts.map(v=>v.skin):null});
    if(out.length>4096)break;
   }
   if(out.length&&out.length<=4096){
@@ -176,16 +209,17 @@ C.readMeshModel=async(file,companions=[],signal)=>{
   assert(bytes<=144*MB&&files.size<128&&!files.has(key),'附件过多或文件名重复，请检查所选文件');
   files.set(key,f);
  }
- const emit=(material,xyz,uv)=>{
+ const emit=(material,xyz,uv,skin)=>{
   assert(faces.length<250000,'模型超过 25 万个三角面，请先简化');
   assert(xyz.every(p=>p.every(n=>Number.isFinite(n)&&Math.abs(n)<1e10))&&uv.every(p=>p.every(Number.isFinite)));
   if(!materials.has(material)){material.index=materials.size;materials.set(material,material.index)}
   assert(materials.size<=32,'单个模型最多支持 32 个材质，请先合并材质');
-  faces.push({material,xyz,uv});
+  faces.push({material,xyz,uv,skin});
  };
  const input=await file.arrayBuffer();signal?.throwIfAborted();
+ let joints;
  if(/\.blend$/i.test(file.name))C.readBlendMeshes(input,emit,warnings);
- else await loadTree(file,input,files,emit,warnings,signal);
+ else joints=await loadTree(file,input,files,emit,warnings,signal);
  assert(faces.length,'未找到可显示的静态三角面');
  const meshFaces=decimate(faces,warnings);
  const slots=[];
@@ -193,6 +227,6 @@ C.readMeshModel=async(file,companions=[],signal)=>{
   signal?.throwIfAborted();slots.push(await swatch(material,files));
  }
  return {name:file.name.replace(/\.[^.]+$/,'').slice(0,72),format:file.name.split('.').pop().toUpperCase(),
-  meshFaces,slots,texture:i=>slots[i],warnings,front:0,clips:[],display:{}};
+  meshFaces,joints,slots,texture:i=>slots[i],warnings,front:0,clips:[],display:{}};
 };
 })();

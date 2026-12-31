@@ -259,8 +259,16 @@ C.setupStaging=(d,restore,opts)=>{
  const tools=$('stage-tools'),grid=$('stage-snap');
  const addKeys=e=>e.ctrlKey||e.metaKey||e.shiftKey;
  const dim=()=>C.sceneDimension(d.data);
+ const modelTurn=C.modelRotation(d,{on,view,project,live:opts.live,draw,controls,status,shift,
+  active(){
+   if(d.pane!=='stage'||mode!=='select'||selection.length!==1||d.loading)return;
+   const a=subject(),p=stand();
+   if(a?.id==='atlas-model'&&p&&p.dim===dim()&&isShown(id)&&!locked(id))return {a,p};
+  }
+ });
  // A different inspector pane hides the handles, but doesn't deselect
  // the pose tool. Only losing its target should end a pose on undo.
+ const poseModel=a=>a?.id==='atlas-model'&&a.cuboids?.rig&&stand()&&selection.length===1&&!locked(id)&&isShown(id);
  const canPoseSubject=a=>a&&(a.uid?Object.hasOwn(C.mobs,a.id):!!stand());
  const posed=()=>d.pane==='stage'&&mode==='pose'&&stand()&&subject()&&!subject().uid;
  const pose=A.directPose.create({
@@ -281,13 +289,14 @@ C.setupStaging=(d,restore,opts)=>{
   const active=d.pane==='stage';
   const actor=subject(),canPose=canPoseSubject(actor);
   if(!canPose&&mode==='pose')mode='select';
-  const next=[active,mode,!!canPose,!!actor?.uid,snap,C.isStageBlock(actor)].join('|');
+  const rig=!!poseModel(actor),editing=rig&&mode==='select'&&modelTurn.bone()>=0;
+  const next=[active,mode,!!canPose,!!actor?.uid,snap,C.isStageBlock(actor),rig,editing].join('|');
   if(next===previousToolbar)return;
   previousToolbar=next;
   for(const b of tools.querySelectorAll('button')){
-   b.setAttribute('aria-pressed',String(active&&b.dataset.stageTool===mode));
+   b.setAttribute('aria-pressed',String(active&&b.dataset.stageTool===(editing?'pose':mode)));
    if(b.dataset.stageTool==='pose'){
-    b.disabled=!canPose;b.title=canPose?(actor.uid?'编排生物动作 (P)':'预览中调整动作 (P)'):'先选中人物或生物';
+    b.disabled=!canPose&&!rig;b.title=rig?(C.i18n.english?'Pose model bones (P)':'调整模型骨骼 (P)'):canPose?(actor.uid?'编排生物动作 (P)':'预览中调整动作 (P)'):'先选中人物或生物';
    }
   }
   grid.hidden=!active||mode==='pose'||mode==='build';
@@ -298,11 +307,19 @@ C.setupStaging=(d,restore,opts)=>{
   if(active)$('space-instruction').textContent=mode==='build'?'R 悬空 · 中键取样':mode==='pose'?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):'Shift 多选';
  }
  function setTool(tool,direct=false){
-  if(!canEdit()||grab||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
+  if(!canEdit()||grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
   if(tool==='build'){openBuild();return}
   if(tool==='team'){openTeams();return}
   if(tool==='place'&&blocked()){explain();return}
   closeTeams();
+  if(poseModel(subject())&&(tool==='pose'||tool==='select'&&modelTurn.bone()>=0)){
+   closeBuild();d.nav.release();mode='select';hover=null;last='';d.pane='stage';
+   modelFolds.delete('orientation');
+   modelTurn.choose(tool==='pose'?Math.max(0,modelTurn.bone()):-1);
+   toolbar();paint();view.focus({preventScroll:true});
+   $('lens').querySelector('.model-axes')?.scrollIntoView({block:'nearest'});
+   return;
+  }
   if(tool==='pose'&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)){if(!direct||!stand()){A.run('pose-studio');return}}
   if(tool==='pose'&&(!subject()||subject().uid&&!direct||!stand())){status('先选择已放置的人物');return}
   if(tool==='select'&&mode==='place'&&!stand()&&d.newIDs.includes(id)){
@@ -314,7 +331,7 @@ C.setupStaging=(d,restore,opts)=>{
  }
  on(tools,'click',e=>{
   const k=e.target.closest('[data-stage-tool]')?.dataset.stageTool;
-  if(k==='pose'&&subject()&&stand()){A.run('pose-studio');return}
+  if(k==='pose'&&subject()&&stand()&&!poseModel(subject())){A.run('pose-studio');return}
   if(k)setTool(k);
  });
  on(grid,'click',()=>{
@@ -392,6 +409,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(teams.active())return teams.key(e);
   if(e.altKey&&!hot||d.pane!=='stage')return false;
   const handled=()=>{e.preventDefault();return true};
+  if(modelTurn.busy())return handled();
   if(grab||pose.busy()||handles.busy()){
    if(key==='escape'){pose.cancel();handles.cancel();finishGrab(null,true)}
    return handled();
@@ -412,7 +430,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(!e.repeat)A.run('swap-hands');
    return handled();
   }
-  if(key==='escape'&&mode!=='select'){setTool('select');return handled()}
+  if(key==='escape'&&(mode!=='select'||poseModel(subject())&&modelTurn.bone()>=0)){setTool('select');return handled()}
   if(key==='escape'&&selection.length>1){changeSelection('');return handled()}
   if(['select','stand','pose','snap'].includes(hot)){
    if(!e.repeat){
@@ -476,7 +494,8 @@ C.setupStaging=(d,restore,opts)=>{
   const emitters=new Set(d.draft.labels.filter(a=>C.isParticle(a)).map(a=>a.uid));
   const points=d.stands.filter(p=>(!emitters.has(p.id)||selection.includes(p.id))&&isShown(p.id));
   const boxes=d.hitBoxes?.filter(b=>selection.includes(b.uid))||[];
-  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,markers.width,points.map(p=>[p.id,p.at,p.raise,p.height,p.dim]),hover?.at,boxes.map(b=>[b.uid,b.x,b.y,b.w,b.h,b.angle])]);
+  const turn=subject()?.id==='atlas-model'?[...modelTurn.key(subject()),stand()?.heading,stand()?.tilt,subject().modelRoll,locked(id)]:null;
+  const c=d.frame?.cam||cam(),key=JSON.stringify([c,id,selection,mode,turn,markers.width,points.map(p=>[p.id,p.at,p.raise,p.height,p.dim]),hover?.at,boxes.map(b=>[b.uid,b.x,b.y,b.w,b.h,b.angle])]);
   if(last===key)return;last=key;
   ink.setTransform(markers.width/1280,0,0,markers.height/720,0,0);
   ink.clearRect(0,0,1280,720);
@@ -487,6 +506,7 @@ C.setupStaging=(d,restore,opts)=>{
    ink.strokeStyle=b.uid===id?'#ffe2a2':'#75ebd7';ink.lineWidth=1.65;ink.globalAlpha=.9;
    ink.beginPath();ink.roundRect(-b.w/2-5,-b.h/2-5,b.w+10,b.h+10,4);ink.stroke();ink.restore();
   }
+  modelTurn.paint(ink,c);
   const el=$('stand-point'),p=stand();
   if(el){
    const q=p?project(p.at,c):null;
@@ -868,11 +888,13 @@ C.setupStaging=(d,restore,opts)=>{
   }
   if(e.buttons)return;
   hover=mode==='place'?target(e):null;
-  if(mode==='select')view.style.cursor=C.pickAt(d.hitBoxes||[],...coords(e))?'grab':'default';
+  const ring=mode==='select'&&modelTurn.hit(coords(e));
+  modelTurn.hover(ring);
+  if(mode==='select')view.style.cursor=ring?'crosshair':C.pickAt(d.hitBoxes||[],...coords(e))?'grab':'default';
   else if(mode!=='pose')view.style.cursor='';
   paint();
  });
- on(view,'pointerleave',()=>{hover=null;paint()});
+ on(view,'pointerleave',()=>{if(!modelTurn.busy())modelTurn.hover(null);hover=null;paint()});
  on(view,'pointerdown',e=>{
   if(d.picking&&d.pane==='camera'&&e.button===0&&e.isPrimary&&!d.loading){
    e.preventDefault();e.stopImmediatePropagation();view.focus({preventScroll:true});d.history?.flush();
@@ -884,6 +906,8 @@ C.setupStaging=(d,restore,opts)=>{
   e.preventDefault();e.stopImmediatePropagation();view.focus({preventScroll:true});
   d.nav.release();d.history?.flush();
   const xy=coords(e),found=C.pickAt(d.hitBoxes||[],...xy);
+  const ring=mode==='select'&&modelTurn.hit(xy);
+  if(ring){modelTurn.down(e,ring);return}
   if(mode==='pose'){
    if(pose.down(e))return;
    if(found&&d.draft.actors.some(a=>a.id===found.uid))changeSelection(found.uid,[found.uid],'pose');
@@ -936,7 +960,7 @@ C.setupStaging=(d,restore,opts)=>{
   const hit=C.pickAt(d.hitBoxes||[],...coords(e));
   const screen=hit&&d.draft.labels.find(v=>v.uid===hit.uid&&v.gui);
   if(screen){changeSelection(screen.uid);A.editGameUI(d,screen);return}
-  if(hit?.kind==='actor'||d.draft.labels.some(v=>hit&&v.uid===hit.uid&&Object.hasOwn(C.mobs,v.id))){changeSelection(hit.uid);setTool('pose')}
+  if(hit?.kind==='actor'||d.draft.labels.some(v=>hit&&v.uid===hit.uid&&(Object.hasOwn(C.mobs,v.id)||v.id==='atlas-model'&&v.cuboids?.rig))){changeSelection(hit.uid);setTool('pose')}
  });
  on($('lens'),'change',e=>{
   if(e.target.dataset.coord===undefined||!stand()||!canEdit())return;
@@ -957,7 +981,7 @@ C.setupStaging=(d,restore,opts)=>{
   }).join(A.swapButton(a,true));
   return '<div class="stage-hands">'+hands+'</div>';
  }
- const expanded=new Set();
+ const expanded=new Set(),modelFolds=new Set();
  function group(key,name,content){
   return `<details class="stage-group" data-section="${key}" ${expanded.has(key)?'open':''}><summary>${name}</summary>${content}</details>`;
  }
@@ -1160,8 +1184,8 @@ C.setupStaging=(d,restore,opts)=>{
  browse();showTrack();
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
-  cancelTouch:()=>finishGrab(null,true),
-  busy:()=>!!grab||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
+  cancelTouch(){modelTurn.cancel();finishGrab(null,true)},turning:modelTurn.busy,
+  busy:()=>!!grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   openBuild,chooseBlock,buildWheel:builder.wheel,
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),refreshTree:showTrack,frame:()=>frame(0,'full'),
@@ -1209,6 +1233,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(builder.active()){builder.show();return}
    if(teams.active()){teams.show();return}
    const options=visible(d),p=stand(),a=subject(),mob=a?.uid;
+   const imported=a?.id==='atlas-model';
    const particle=C.isParticle(a),character=a&&(!mob||Object.hasOwn(C.mobs,a.id)),screen=C.isScenePanel(a);
    const facing=character||screen?'<div class="line"><button id="stand-face">面向镜头</button><button id="stand-flip">转身 180°</button></div>':'';
    if(selection.length>1){
@@ -1231,7 +1256,10 @@ C.setupStaging=(d,restore,opts)=>{
     ${particle?styling(a,maker):''}
     ${a&&!mob?wardrobe(a):''}
     ${p&&character?framing():''}
-    ${p&&!(particle&&a.particleTo)?group('orientation',particle?'发射方向':'朝向与倾斜',facing+
+    ${p&&imported?group('orientation',C.i18n.english?'Orientation':'朝向与倾斜',modelTurn.panel(p,a)+
+      '<div class="line">'+(C.i18n.english?['Front','Right','Back','Left']:['正面','右侧','背面','左侧']).map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
+      '<div class="line"><button id="stand-face">'+(C.i18n.english?'Face camera':'面向镜头')+'</button><button id="stand-flip">'+(C.i18n.english?'Turn 180°':'转身 180°')+'</button></div>'):
+      p&&!(particle&&a.particleTo)?group('orientation',particle?'发射方向':'朝向与倾斜',facing+
       maker('世界朝向 (°)','stand-heading',0,360,p.heading,.1)+
       '<div class="line">'+['正面','右侧','背面','左侧'].map((n,i)=>'<button id="stand-turn-'+i+'">'+n+'</button>').join('')+'</div>'+
       (mob&&Object.hasOwn(C.mobs,a.id)?Object.entries(C.creatureDials).map(([k,[title,lo,hi]])=>maker(title,'stand-mob-'+k,lo,hi,a[k]||0)).join(''):
@@ -1261,6 +1289,15 @@ C.setupStaging=(d,restore,opts)=>{
        '<button id="stand-normal" class="wide">恢复标准比例</button>')):''}
     <p class="caption">${p?.on?'已站在方块上。拖动到地面可分开。':''}${hint()}</p>
    </section>`;
+   if(imported&&p){
+    for(const section of $('lens').querySelectorAll('[data-section=orientation],[data-section=transform]')){
+     section.open=!modelFolds.has(section.dataset.section);
+    }
+    modelTurn.filter();
+    click('model-zero',()=>modelTurn.reset(p,a));
+    click('bones-reset',()=>{for(const b of a.cuboids.rig.bones)b.angles=[0,0,0]});
+    click('model-rings',()=>modelTurn.toggle());
+   }
    for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{
     if(section.isConnected){
      if(section.dataset.section==='appearance'){
@@ -1272,6 +1309,9 @@ C.setupStaging=(d,restore,opts)=>{
      if(hand){
       if(!section.open)hand.replaceChildren();
       else if(!hand.firstChild)hand.innerHTML=A.handControls(a,hand.dataset.handSettings,d);
+     }
+     if(imported&&['orientation','transform'].includes(section.dataset.section)){
+      modelFolds[section.open?'delete':'add'](section.dataset.section);return;
      }
      if(section.classList.contains('particle-group'))(d.particleFolds??={})[section.dataset.section]=section.open;
      else expanded[section.open?'add':'delete'](section.dataset.section);
@@ -1308,7 +1348,9 @@ C.setupStaging=(d,restore,opts)=>{
   },
   set(k,v){
    const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise|ground-shadow|ui-angle)$/.test(k))return;
-   if(k==='stand-heading')p.heading=v;
+   if(k.startsWith('stand-bone-')){modelTurn.set(k,v);return}
+   if(k==='stand-heading')p.heading=C.turn(v);
+   if(k==='stand-model-roll'&&subject()?.id==='atlas-model'&&!locked(id))subject().modelRoll=-v;
    if(k==='stand-pitch'){p.tilt=v;if(!subject()?.uid)p.poseAxes??=[0,0]}
    const a=subject();
    if(k.startsWith('stand-ui-')&&C.isScenePanel(a)){

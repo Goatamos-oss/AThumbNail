@@ -44,6 +44,13 @@ vec3 view(vec3 p){
  return v;
 }
 vec3 turn(vec3 p,float a){
+ if(brightness.w < -1.5){
+  p.yz=rot(p.yz,angles.y);
+  p.xy=rot(p.xy,angles.z);
+  p.xz=rot(p.xz,-a);
+  p.yz=rot(p.yz,camera.z);
+  return p;
+ }
  p.xz=rot(p.xz,-a);
  p.yz=rot(p.yz,camera.z+angles.y);
  p.xy=rot(p.xy,angles.z);

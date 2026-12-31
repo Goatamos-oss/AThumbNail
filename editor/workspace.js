@@ -348,7 +348,7 @@ A.spaceHistory=(d,capture,restore)=>{
   if(locked||d.loading)return;
   clearTimeout(timeout);
   timeout=setTimeout(()=>{
-   if(space.querySelector('input[type=range]:active'))schedule();
+   if(d.staging?.turning?.()||space.querySelector('input[type=range]:active'))schedule();
    else flush();
   },250);
  };

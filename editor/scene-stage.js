@@ -168,6 +168,10 @@ C.worldRig=(a,p)=>{
  // This override belongs to the stand. A flat cutout may have been
  // intentionally shadowless against a painted backdrop.
  if(a&&p?.groundShadow!=null)a={...a,shadow:p.groundShadow};
+ // Imported props have a stand, not a wrist. Resolve their tilt and bank
+ // before applying the world heading and the independent camera pitch.
+ if(p&&a?.modelOnly&&a.stageLabel&&a.hands.right.cuboids)
+  return {...a,modelPivot:true,stagePose:[p.tilt||0,a.roll||0,0,0,0],roll:0};
  if(!p||!a||a.motes||a.stageBlock||a.modelOnly||a.crystalOnly)return a;
  const tilt=p.tilt||0,roll=a.roll||0,spin=a.rotation||0;
  if(!tilt&&!roll&&!spin)return a;
@@ -186,8 +190,10 @@ function radiusOf(a,p){
   return 1+line+2*(a.particleSize+a.particleSpread)+Math.abs(a.particlePath)+Math.abs(a.particleLift)+Math.abs(a.particleGravity);
  }
  if(!a.uid&&!a.angles&&!a.hands)return 2;
- const model=C.navigationSubject(a,p);
+ let model=C.navigationSubject(a,p);
  if(!model)return 3;
+ // Rotating around the stand preserves a model's bounding sphere.
+ if(model.modelPivot)model={...model,stagePose:null};
  const key=C.rigGeneration()+'|'+C.actorKey({...model,yaw:0,pitch:0,roll:0,sceneLens:null},32,null);
  if(radii.has(key))return radii.get(key);
  const {origin,faces}=C.navigationModel(model);

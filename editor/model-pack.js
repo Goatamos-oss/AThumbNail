@@ -167,7 +167,7 @@ async function compile(pack,id){
 }
 function buildElements(m,id,lookup,allowMesh=false){
  const parts=[];
- for(const e of m.elements){
+ for(const [partIndex,e] of m.elements.entries()){
   check(vec(e.from)&&vec(e.to)&&e.faces);
   const [x,y,z]=e.from,[X,Y,Z]=e.to;
   const r=e.rotation??{},rot=[0,0,0],o=r.origin??[8,8,8];
@@ -196,7 +196,7 @@ function buildElements(m,id,lookup,allowMesh=false){
    const coords=[uv[0]*s,uv[1]*t,(uv[2]-uv[0])*s,(uv[3]-uv[1])*t];
    sides.push({points:[corners[n],corners[(n+1)%4],corners[(n+3)%4]],normal:norm[i],src,uv:coords,lit:face.lit});
   }
-  if(sides.length)parts.push({rot,origin:o,rescale:!!r.rescale,sides});
+  if(sides.length)parts.push({rot,origin:o,rescale:!!r.rescale,sides,partIndex});
  }
  check(parts.length||allowMesh);
  const right=display(m.display.thirdperson_righthand),left=m.display.thirdperson_lefthand?display(m.display.thirdperson_lefthand):right;
@@ -266,6 +266,32 @@ C.checkGeometry=data=>{
   }
  }
  check(count>0,'模型至少要有一个可见面。');
+ if(data.rig!=null){
+  const {bones,boxes,tris,base}=data.rig,depth=[];
+  check(Array.isArray(bones)&&bones.length>0&&bones.length<=4096&&Number.isFinite(base)&&Math.abs(base)<=32,'无效的骨骼数据');
+  for(const [i,b] of bones.entries()){
+   check(typeof b?.name==='string'&&b.name.length<=64&&Number.isInteger(b.parent)&&b.parent>=-1&&b.parent<i&&
+    vec(b.pivot,3,1024)&&vec(b.bind,3,360)&&vec(b.angles,3,180),'无效的骨骼或旋转角度');
+   depth[i]=b.parent<0?1:depth[b.parent]+1;check(depth[i]<=48,'骨骼层级过深');
+  }
+  const owners=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(i=>Number.isInteger(i)&&i>=-1&&i<bones.length);
+  check(owners(boxes,data.blocks.length)&&owners(tris,meta.triangles?.length||0),'骨骼与模型表面不匹配');
+  meta.rig={bones,boxes,tris,base};
+  if(data.rig.weights!=null){
+   const {weights}=data.rig;
+   const valid=w=>{
+    if(!Array.isArray(w)||w.length>8||w.length%2)return false;
+    let sum=0;
+    for(let i=0;i<w.length;i+=2){
+     if(!Number.isInteger(w[i])||w[i]<0||w[i]>=bones.length||!Number.isFinite(w[i+1])||w[i+1]<0)return false;
+     sum+=w[i+1];
+    }
+    return !w.length||Math.abs(sum-1)<.00001;
+   };
+   check(Array.isArray(weights)&&weights.length===tris.length&&weights.every(w=>w===null||Array.isArray(w)&&w.length===3&&w.every(valid)),'无效的骨骼权重');
+   meta.rig.weights=weights;
+  }
+ }
  for(const t of [data.right,data.left]){
   check(Array.isArray(t)&&t.length===3&&vec(t[0],3,360)&&vec(t[1],3,16)&&vec(t[2],3,2));
  }
@@ -279,7 +305,9 @@ C.atlasModel=(geometry,file)=>{
  const img=C.images.get(file);
  if(geometry?.bb===1)check(img&&img.width<=1024&&img.height<=1024,'模型贴图尺寸无效');
  else check(img&&img.width<=512&&img.height<=512,'模型需要 512 像素以内的单张图集。');
- const hash=JSON.stringify(geometry),cached=meshCache.get(img);
+ // Pose offsets are applied after decoding; changing a joint must not
+ // parse the texture or rebuild the neutral geometry for each pointer move.
+ const hash=JSON.stringify(geometry.rig?{...geometry,rig:undefined}:geometry),cached=meshCache.get(img);
  if(cached?.hash===hash)return cached.model;
  const {blocks,right,left,head,triangles,surfaces}=C.checkGeometry(geometry),src=C.atlasPixels(img);
  for(const {rect:[x,y,w,h]} of surfaces||[])check(x+w<=img.width&&y+h<=img.height,'模型贴图尺寸无效');
@@ -406,7 +434,7 @@ C.preferLocalModels=async state=>{
 // Build in Java model space first. Each normalized UV rectangle follows
 // its own face, including flipped UVs and quarter turns. GUI transforms
 // are used only for the library. The actor uses the wrist transform.
-C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1})=>{
+C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1,rig})=>{
  const left=side==='left';
  if(model.sprite){
   const orient=fn(model.handheld?55:88,left?24:-24,0);
@@ -425,23 +453,42 @@ C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1})=>{
   const q=v.map((n,i)=>(n+translation[i]*(i===0?sign:1))*s);
   return at(icon?q:lift(q));
  };
- C.emitElementFaces(model,mount,fn,addFace,style);
+ C.emitElementFaces(model,mount,fn,addFace,style,rig);
 };
-C.emitElementFaces=(model,mount,fn,addFace,style)=>{
+C.emitElementFaces=(model,mount,fn,addFace,style,rig)=>{
+ const posed=rig?.bones.some(b=>b.angles.some(Boolean))?C.modelFrames(rig):null;
+ const attach=index=>posed?.[index]?.transform;
  const surface=lit=>model.bb?{...style,model:true,bb:true,repeat:true,luminous:lit?80:0}:{...style,model:true};
  for(const part of model.parts){
-  const {rot,origin,rescale}=part,rotate=fn(...rot);
+  const {rot,origin,rescale}=part,rotate=fn(...rot),joint=posed&&attach(rig.boxes[part.partIndex]);
   const factor=rescale?Math.min(2,1/Math.max(.5,Math.cos(Math.hypot(...rot)*Math.PI/180))):1;
   const transform=p=>{
    const v=rotate(p.map((x,i)=>x-origin[i]));
-   return mount(v.map((x,i)=>x*(rot[i]?1:factor)+origin[i]));
+   const local=v.map((x,i)=>x*(rot[i]?1:factor)+origin[i]);
+   return mount(joint?joint(local):local);
   };
   for(const {points,normal,src,uv,lit} of part.sides){
    addFace(transform,...points,src,uv,normal,surface(lit));
   }
  }
- for(const {a,b,c,normal,src,triUV,lit} of model.mesh||[]){
-  addFace(mount,a,b,c,src,[0,0,src.width,src.height],normal,{...surface(lit),triangle:true,triUV,twoSided:true});
+ for(const [i,{a,b,c,normal,src,triUV,lit}] of (model.mesh||[]).entries()){
+  const weights=posed&&rig.weights?.[i];
+  if(weights){
+   const [p,q,r]=[a,b,c].map((v,j)=>{
+    const pairs=weights[j],out=v.slice();
+    for(let k=0;k<pairs.length;k+=2){
+     const moved=attach(pairs[k])?.(v);
+     if(moved)for(let n=0;n<3;n++)out[n]+=(moved[n]-v[n])*pairs[k+1];
+    }
+    return out;
+   });
+   const [x,y,z]=q.map((v,k)=>v-p[k]),[X,Y,Z]=r.map((v,k)=>v-p[k]);
+   const n=[y*Z-z*Y,z*X-x*Z,x*Y-y*X];
+   addFace(mount,p,q,r,src,[0,0,src.width,src.height],n,{...surface(lit),triangle:true,triUV,twoSided:true});
+   continue;
+  }
+  const joint=posed&&attach(rig.tris[i]);
+  addFace(joint?p=>mount(joint(p)):mount,a,b,c,src,[0,0,src.width,src.height],normal,{...surface(lit),triangle:true,triUV,twoSided:true});
  }
 };
 C.modelPreview=async id=>{

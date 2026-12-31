@@ -305,7 +305,7 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  if(!gear.cuboids&&key.startsWith('block/')&&C.blockItems?.held?.({key,side,style,at,add,box,fn,addFace,s,handed}))return grip;
  if(C.isLocalModel?.(key)||gear.cuboids){
   const model=gear.cuboids?C.atlasModel(gear.cuboids,key):C.modelData(key);
-  if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3)});
+  if(model)C.emitLocalModel({model,side,at:a.modelOnly?arm:at,fn,addFace,extrude,style,s,icon:!!a.modelOnly,depth:C.clamp((gear.depth??100)*.01,.3,3),rig:gear.cuboids?.rig});
   return grip;
  }
  if(key==='item/mace'&&gear.amethyst3d){

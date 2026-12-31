@@ -100,6 +100,39 @@
 .direct-tools button[data-tool=reset]{padding:4px 5px}
 .direct-tools button svg{width:15px;height:15px}
 .stage-coords{display:flex;gap:4px;margin-top:8px}
+/* Model controls share the position row's axis order. Both the large
+   numeric field and the fine range below it accept horizontal drags. */
+#space-editor .model-target,#space-editor .bone-filter{display:flex;gap:5px;margin:0 0 7px}
+#space-editor .model-target button{flex:1;font-size:12px}
+#space-editor .bone-filter input{flex:1;min-width:0;font-size:12px;padding:4px 7px}
+#space-editor .bone-filter button{font-size:11px;padding:4px 7px}
+#space-editor .model-bone-list{position:relative;max-height:114px;overflow:auto;padding:3px 2px;border-radius:6px;background:#050b161f;margin-bottom:9px}
+#space-editor .model-joint{display:flex;gap:5px;align-items:center;font-size:12px;line-height:1.4;width:100%;min-height:25px;padding:3px 5px 3px calc(6px + var(--level)*10px);background:none;border:0;justify-content:flex-start}
+#space-editor .model-joint[hidden]{display:none}
+#space-editor .model-joint:hover{background:#768ea223}
+#space-editor .model-joint.adjusted:after{content:"";height:5px;width:5px;margin-left:auto;background:#ffca61;border-radius:50%;flex-shrink:0}
+#space-editor .model-turn button[aria-pressed=true]{background:#43cd9129;color:var(--primary,#72e7b1);box-shadow:inset 0 0 0 1px #5fdbab59}
+#space-editor [data-section=orientation]:has(.model-bone-list) .line:has(#stand-turn-0),#space-editor [data-section=orientation]:has(.model-bone-list) .line:has(#stand-face){display:none}
+#space-editor #model-relink{font-size:12px;margin-bottom:7px}
+#space-editor .model-turn-head button{white-space:nowrap}
+#space-editor .model-turn-head{display:flex;align-items:center;gap:5px;margin:2px 0 8px}
+#space-editor .model-turn-head strong{margin-right:auto;font-size:12px;font-weight:550}
+#space-editor .model-turn-head button{padding:3px 8px;font-size:12px;min-height:25px}
+#space-editor #model-rings[aria-pressed=true]{color:var(--accent,#77efc1);background:color-mix(in srgb,currentColor 12%,transparent);border-color:color-mix(in srgb,currentColor 34%,transparent)}
+#space-editor .model-axes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#space-editor .model-axes .slide{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;margin:0;gap:0}
+#space-editor .model-axes .row{display:flex;align-items:center;gap:0;min-width:0;overflow:hidden;border-radius:6px;border:1px solid color-mix(in srgb,var(--axis) 28%,transparent);background:color-mix(in srgb,var(--axis) 7%,var(--field-bg,#111620))}
+#space-editor .model-axes .row span{font:600 12px system-ui;color:var(--axis);padding-left:6px;flex:none}
+#space-editor .model-axes .slide .row input[type=number]{width:100%;height:28px;padding:0 2px;min-width:0;box-shadow:none;border:none;background:transparent;font-size:13px;text-align:center;font-variant-numeric:tabular-nums;color:inherit}
+#space-editor .model-axes .row:is(:focus-within,:hover),#space-editor .model-axes .turning .row{border-color:var(--axis);background:color-mix(in srgb,var(--axis) 15%,transparent)}
+#space-editor .stand-pane:has(.model-turn) :is(.stage-coords label,.slide .row,.slide .row span,input[type=number]:not(:focus)){cursor:ew-resize;touch-action:none;user-select:none}
+#space-editor #lens .model-axes .slide input[type=range]{margin:1px 0;width:100%;height:19px;accent-color:var(--axis);--active-line:var(--axis);--track:linear-gradient(to right,transparent min(50%,var(--pct)),var(--axis) min(50%,var(--pct)) max(50%,var(--pct)),transparent max(50%,var(--pct))),color-mix(in srgb,var(--axis) 20%,transparent)}
+#space-editor .model-axes .slide input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,transparent min(50%,var(--pct)),var(--axis) min(50%,var(--pct)) max(50%,var(--pct)),transparent max(50%,var(--pct))),color-mix(in srgb,var(--axis) 20%,transparent)}
+#space-editor .model-axes .slide input[type=range]::-webkit-slider-thumb{width:10px;height:10px;margin-top:-3.5px;background:var(--axis);box-shadow:0 0 0 1px #151923;border:0}
+#space-editor .model-axes small{color:var(--muted,#a0aec2);text-align:center;font-size:11px}
+#space-editor .model-turn-help{display:block;margin:7px 0 9px;color:var(--muted,#a0aec2);font-size:11px}
+html[data-tone=light] #space-editor .model-axes .row{background:color-mix(in srgb,var(--axis) 12%,white)}
+html[data-tone=light] #space-editor .model-axes .row span{color:color-mix(in srgb,var(--axis) 52%,black)}
 .stage-coords label{display:flex;min-width:0;flex:auto;align-items:center;background:#111824;border:1px solid #364459;border-radius:6px;font-size:12px}
 .stage-coords label:focus-within{border-color:#86a5ff}
 .stage-coords label b{padding-left:7px;color:#ff98a1}
