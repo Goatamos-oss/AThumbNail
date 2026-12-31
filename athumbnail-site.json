@@ -1,6 +1,6 @@
 {
   "version": "0.6.25",
-  "revision": 7,
-  "previous": "dcc75cd1c4dcac5b1f1e96159e850dec8383d6eec46b53590107dc3f990912b7",
-  "sha256": "2e3744e5b47b8c3905a385897dec00ed2e1cfd6bb1537c0ea822103a3b87549b"
+  "revision": 8,
+  "previous": "2e3744e5b47b8c3905a385897dec00ed2e1cfd6bb1537c0ea822103a3b87549b",
+  "sha256": "17dd24e341aa502244d0806da3289fa2eaa837c5c72493f99103d9f11613b8f5"
 }
