@@ -97,7 +97,10 @@ async function build(){
   out(name,fs.readFileSync(path.join(repo,'docs',name)));
  for(const name of ['aim-compare','end-build','ice-rush',...previews])
   out('guide/'+name+'.png',fs.readFileSync(path.join(repo,'docs/guide',name+'.png')));
- const data={...require('./site-releases.cjs')(version),PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
+ const meta=require('../package.json');
+ const revision=meta.debianRevision??(1+(meta.windowsRevision||0));
+ if(!Number.isSafeInteger(revision)||revision<1)throw Error('Check Debian package revision');
+ const data={...require('./site-releases.cjs')(version),DEBIAN_REVISION:revision,PIXELS:read('site/art/pixels.svg'),VERSION:version,FILE:file,SIZE:(bytes/1048576).toFixed(1),SHA:sha256};
  const html=read('site/index.html').replace(/\{\{(\w+)\}\}/g,(_,s)=>{
   if(!(s in data))throw Error('Missing token '+s);return data[s];
  });

@@ -6,11 +6,11 @@
 
 ## 安装
 
-在 Debian 13 桌面上，下载同一版本的 `.deb` 和 `.deb.sha256` 到同一文件夹。打开该文件夹下的终端，核对摘要后安装。下面以 0.6.27 为例。
+在 Debian 13 桌面上，下载同一版本的 `.deb` 和 `.deb.sha256` 到同一文件夹。打开该文件夹下的终端，核对摘要后安装。0.6.27 请选 `-2_all.deb`，已补齐 6 张扮演示例预览。
 
 ```sh
-sha256sum -c athumbnail_0.6.27-1_all.deb.sha256 &&
-sudo apt install ./athumbnail_0.6.27-1_all.deb
+sha256sum -c athumbnail_0.6.27-2_all.deb.sha256 &&
+sudo apt install ./athumbnail_0.6.27-2_all.deb
 ```
 
 在应用菜单里搜索 AThumbNail。也可以用普通用户运行 `athumbnail` 或 `athumbnail "我的封面.athumb"`。程序运行时不需要管理员权限。首次使用原版素材时保持联网，或按编辑器提示选择本地客户端资源。
@@ -29,7 +29,7 @@ sudo apt install ./athumbnail_0.6.27-1_all.deb
 
 ## English
 
-Download the matching `.deb` and `.deb.sha256` from the [latest release](https://github.com/Goatamos-oss/AThumbNail/releases/latest). On a Debian 13 desktop run the two commands above in the download folder, replacing the version when needed. Launch AThumbNail from the applications menu or run `athumbnail "My cover.athumb"` as your regular user. The first use of vanilla assets requires a connection or locally supplied resources.
+For 0.6.27, use `-2_all.deb` to get all six Act preview images. Download the matching `.deb` and `.deb.sha256` from the [latest release](https://github.com/Goatamos-oss/AThumbNail/releases/latest). On a Debian 13 desktop run the two commands above in the download folder, replacing the version when needed. Launch AThumbNail from the applications menu or run `athumbnail "My cover.athumb"` as your regular user. The first use of vanilla assets requires a connection or locally supplied resources.
 
 Choose a local Projects folder. The app stores library projects under `AThumbNail Projects`. `Ctrl+S` writes an opened file back to its original location. `Ctrl+Shift+S` lets you choose a different file. Use a local filesystem with hard links. Install newer packages with APT after closing the app. `sudo apt remove athumbnail` keeps personal data.
 

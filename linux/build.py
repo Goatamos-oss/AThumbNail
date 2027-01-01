@@ -54,6 +54,8 @@ def payload():
         assets.update(('assets/ath-sfx-index.js','assets/ath-sfx-groups.js'))
     assets.update("assets/"+f.name for f in (EDITOR / "assets").glob("cover-*.js"))
     assets.update(['assets/ember-ridge.webp', 'assets/void-crossing.webp', 'buildings/sources.json'])
+    if 'perform-takes.js' in assets:
+        assets.update(f'assets/take-{key}.webp' for key in ('split', 'frost', 'pulse', 'flare', 'shade', 'flank'))
     data = {f'{APP}/editor/{name}': source(EDITOR / name) for name in assets - {'desktop.js'}}
     data[f'{APP}/editor/index.html'] = html.encode()
     data[f'{APP}/editor/desktop.js'] = source(ROOT / 'linux/desktop.js')
@@ -104,8 +106,11 @@ def member(name, data, stamp):
 
 
 def build(folder):
-    version = json.loads(text(ROOT / 'package.json'))['version']
-    debian_revision = 1 + json.loads(text(ROOT / 'package.json')).get('windowsRevision', 0)
+    meta = json.loads(text(ROOT / 'package.json'))
+    version = meta['version']
+    debian_revision = meta.get('debianRevision', 1 + meta.get('windowsRevision', 0))
+    if type(debian_revision) is not int or debian_revision < 1:
+        raise ValueError('Check Debian package revision')
     if not re.fullmatch(r'\d+\.\d+\.\d+', version) or f"C.version='{version}'" not in text(EDITOR / 'updater.js'):
         raise ValueError('Check version')
     date = re.search(re.escape(f"'{version}':") + r"\{\s*date:'(\d{4}-\d{2}-\d{2})'", text(EDITOR / 'releases.js'))

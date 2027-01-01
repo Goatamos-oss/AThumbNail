@@ -120,6 +120,10 @@ class Package(unittest.TestCase):
     def test_data(self):
         with tempfile.TemporaryDirectory() as dest:
             file = build.build(Path(dest))
+            info = json.loads((ROOT / 'package.json').read_bytes())
+            revision = info.get('debianRevision', 1 + info.get('windowsRevision', 0))
+            package_version = f"{info['version']}-{revision}"
+            self.assertEqual(file.name, f'athumbnail_{package_version}_all.deb')
             data = file.read_bytes()
             sha = hashlib.sha256(data).hexdigest()
             self.assertEqual(Path(str(file) + '.sha256').read_text(), f'{sha}  {file.name}\n')
@@ -135,6 +139,7 @@ class Package(unittest.TestCase):
             self.assertEqual(parts['debian-binary'], b'2.0\n')
             with tarfile.open(fileobj=io.BytesIO(parts['control.tar.gz'])) as control:
                 fields = control.extractfile('./control').read().decode()
+                self.assertIn(f'Version: {package_version}\n', fields)
                 self.assertIn('Architecture: all\n', fields)
                 self.assertIn('gir1.2-webkit2-4.1', fields)
                 self.assertEqual(control.getnames(), ['.', './control'])
@@ -148,6 +153,12 @@ class Package(unittest.TestCase):
                 editor = './usr/share/athumbnail/editor/'
                 self.assertIn(editor + 'blockbench.js', paths)
                 self.assertIn(editor + 'assets/solstice.webp', paths)
+                self.assertIn(editor + 'perform-takes.js', paths)
+                for key in ('split', 'frost', 'pulse', 'flare', 'shade', 'flank'):
+                    name = f'assets/take-{key}.webp'
+                    image = payload.extractfile(editor + name).read()
+                    self.assertEqual(image[8:12], b'WEBP', name)
+                    self.assertEqual(image, (ROOT / 'editor' / name).read_bytes(), name)
                 self.assertNotIn('reference-previews', ' '.join(paths))
                 self.assertIn(b'athumbnail://editor', payload.extractfile(editor + 'desktop.js').read())
                 self.assertNotIn(b' file:', payload.extractfile(editor + 'index.html').read())

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {spawn}=require('node:child_process');
 const {chromium}=require('playwright-core');
 const dir=path.resolve(__dirname,'..');
-const {version}=require('../package.json');
+const {version,windowsRevision=0,debianRevision=1+windowsRevision}=require('../package.json');
 let server;
 function start(){
  if(process.env.ATHUMBNAIL_SITE)return new URL(process.env.ATHUMBNAIL_SITE);
@@ -19,16 +19,18 @@ async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'msedge'});
  try{
  for(const lang of ['zh-CN','en']){
-  const p=await b.newPage({viewport:{width:1280,height:920},reducedMotion:'reduce',isMobile:false});
+  const p=await b.newPage({locale:lang,viewport:{width:1280,height:920},reducedMotion:'reduce',isMobile:false});
   p.setDefaultTimeout(13000);
   await p.route('**/api/**',r=>r.fulfill({json:{users:null,items:[]}}));
-  await p.goto(url.href,{waitUntil:'domcontentloaded'});
-  const box=p.locator('.linux-panel');
-  await p.locator('#site-language [data-language="'+lang+'"]').click();
+  await p.goto(new URL('#download',url).href,{waitUntil:'domcontentloaded'});
+  const box=p.locator('.linux-download');
+  const pick=p.locator('#site-language[open] [data-language="'+lang+'"]');
+  if(await pick.isVisible())await pick.click();
+  assert.equal(await p.locator('html').getAttribute('lang'),lang);
   await box.waitFor();await p.evaluate(()=>document.fonts.ready);
   const deb=box.locator('a').first(),notes=box.locator('a').last(),prefix='https://github.com/Goatamos-oss/AThumbNail/';
-  assert.equal(await deb.getAttribute('href'),prefix+'releases/download/v'+version+'/athumbnail_'+version+'-1_all.deb');
-  assert.equal(await notes.getAttribute('href'),prefix+'blob/v'+version+'/docs/LINUX.md');
+  assert.equal(await deb.getAttribute('href'),prefix+'releases/download/v'+version+'/athumbnail_'+version+'-'+debianRevision+'_all.deb');
+  assert.equal(await notes.getAttribute('href'),prefix+'blob/'+(process.env.ATHUMBNAIL_DOC_REF||'v'+version)+'/docs/LINUX.md');
   console.log(lang,await deb.getAttribute('aria-label'),await notes.textContent());
   for(const width of [1280,960,768,720,620,490,414,390,375,360,320,300]){
    await p.setViewportSize({width,height:920});
