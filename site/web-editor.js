@@ -16,13 +16,8 @@ steps.addEventListener('click',()=>show(false));
 // Scope offline recovery to the online editor. The portable kit and Windows
 // package use their own local assets and do not need a service worker.
 if(window.isSecureContext&&/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator){
- const notice=()=>{
-  const C=window.CoverStudio;
-  C?.app?.toast?.(C.i18n.english?'Offline. Only saved projects and cached assets are available.':'当前离线，可继续使用本机工程和已缓存的素材。');
- };
- window.addEventListener('offline',notice);
+ // The authentication dialog and the interruption banner own offline notices.
  window.addEventListener('load',async()=>{
-  if(!navigator.onLine)notice();
   try{
    const sw=navigator.serviceWorker,cold=!sw.controller;
    await sw.register('./worker.js',{scope:'./',updateViaCache:'none'});

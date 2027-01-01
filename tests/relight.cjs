@@ -2,6 +2,9 @@
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  p.setDefaultTimeout(59000);
  await open('W034');
+ // Reviewed W034 already includes brush strokes. Begin this brush-undo
+ // exercise from a blank layer, without touching the saved template.
+ await p.evaluate(()=>A.change(()=>{delete A.actor().relight}));
  const core=await p.evaluate(()=>{
   const brush={mode:'light',color:'#e8bcff',size:6,power:92,soft:50,points:[-3,-24,3,-8]};
   const invalid=Object.entries({mode:'bad',color:'red',size:30,power:-.1,soft:300,extra:1}).filter(([k,v])=>C.relight.valid([{...brush,[k]:v}]));

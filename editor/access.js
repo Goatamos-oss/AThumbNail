@@ -1,34 +1,33 @@
-/* One choice per browser session or app launch. Guest state is presentation
-   only. The community service authorizes every protected resource. */
+/* Every editing session starts with a fresh server response. The desktop
+   credential grants read-only workshop access. Public pages need no ticket. */
 (()=>{
  'use strict';
+ const tools=!!document.getElementById('tools-root');
  const editor=!!document.getElementById('editor-language');
- const desktop=editor&&['https://editor.athumbnail.invalid','athumbnail://editor'].includes(location.origin);
- const packaged=desktop||!!document.querySelector('a.web-install');
- const hosted=/^https?:$/.test(location.protocol)&&location.pathname.startsWith('/athumbnail/');
- if(editor&&!packaged||!editor&&!hosted)return;
- const base=desktop?'https://amosgame.com/athumbnail/':location.origin+'/athumbnail/';
- const storage='athumbnail.desktop.workshop',guestKey='athumbnail.guest';
- const tr=(zh,en)=>document.documentElement.lang==='en'?en:zh;
- let key='',guest=false,member='',opening=null;
+ if(!editor&&!tools)return;
+ const root=document.documentElement;
+ const desktop=editor&&((location.protocol==='https:'&&location.host==='editor.athumbnail.invalid')||
+   (location.protocol==='athumbnail:'&&location.hostname==='editor'));
+ const base=desktop?'https://amosgame.com/athumbnail/':new URL('../',location.href).href;
+ const storage='athumbnail.desktop.workshop';
+ const tr=(zh,en)=>root.lang==='en'?en:zh;
+ const maxInterruption=10*60*1000;
+ let key='',user=null,expires=0,offlineUntil=0,locked=true,started=false,checking=null,opening=null;
+ let changed=0,refreshTime=0,alarm,offlineTimer,channel,previous='';
+ const invalid=e=>e?.status===401||e?.status===403;
+ const tag=p=>p?(desktop?p.name:String(p.id)):'';
+ const allowed=()=>!!user&&!locked;
+ const ready=new Promise(resolve=>window.addEventListener('ath-access-approved',()=>resolve(true),{once:true}));
  if(desktop)try{key=localStorage.getItem(storage)||''}catch{}
+ else try{
+  sessionStorage.removeItem('athumbnail.guest');
+  if(document.cookie.includes('ath_visit='))document.cookie='ath_visit=; Max-Age=0; Path=/athumbnail/; SameSite=Lax';
+ }catch{}
  function setKey(value){
-  key=value;
+  key=value;changed++;
   try{if(key)localStorage.setItem(storage,key);else localStorage.removeItem(storage)}catch{}
  }
- function visiting(){
-  if(!desktop)try{
-   return guest||document.cookie.split(';').some(s=>s.trim()==='ath_visit=guest')||sessionStorage.getItem(guestKey)==='1';
-  }catch{}
-  return guest;
- }
- function remember(value){
-  guest=value;
-  if(desktop)return;
-  try{document.cookie='ath_visit='+(value?'guest':'; Max-Age=0')+'; Path=/athumbnail/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch{}
-  try{if(value)sessionStorage.setItem(guestKey,'1');else sessionStorage.removeItem(guestKey)}catch{}
- }
- async function request(path,{body,signal,timeout=5000}={}){
+ async function request(path,{body,signal,timeout=8500}={}){
   const ctl=new AbortController(),cancel=()=>ctl.abort();
   if(signal?.aborted)cancel();
   signal?.addEventListener('abort',cancel,{once:true});
@@ -38,131 +37,226 @@
    if(body){opts.method='POST';opts.headers={'Content-Type':'text/plain'};opts.body=JSON.stringify(body)}
    const macRelay=desktop&&window.aThumbDesktop&&path==='desktop/read'&&opts.method==='POST';
    if(macRelay)opts.headers['X-AThumbNail-Local']='desktop-community';
-   const response=await fetch(macRelay?'/local/community/desktop/read':base+'api/community/'+path,opts);
-   if(!response.ok)throw Object.assign(Error('Community'),{status:response.status});
-   return await response.json();
+   const res=await fetch(macRelay?'/local/community/desktop/read':base+'api/community/'+path,opts);
+   if(!res.ok)throw Object.assign(Error('Community'),{status:res.status});
+   return await res.json();
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
  }
  async function device(action,extra={},signal){
   const token=key;
   try{return await request('desktop/read',{body:{action,token,...extra},signal})}
   catch(e){
-   if(token===key&&e.status===401&&action!=='redeem'){setKey('');member=''}
+   if(token===key&&invalid(e)&&action!=='redeem'&&action!=='logout'){
+    setKey('');if(started)lock('expired');
+   }
    throw e;
   }
  }
+ function active(p){
+  if(!p||p.blocked||typeof p.name!=='string'||!p.name.trim())return false;
+  return desktop?Number.isSafeInteger(p.expires)&&p.expires*1000>Date.now():
+   Number.isSafeInteger(p.id)&&p.id!==0;
+ }
+ function decide(p){
+  if(!active(p)){if(started)lock(p?.blocked?'blocked':'expired');return false}
+  if(started&&previous&&tag(p)!==previous){lock('changed');return false}
+  user={name:p.name,id:desktop?null:p.id,color:p.color,unread:p.unread||0,
+   supporter:p.supporter===true,decoration:window.athInterface?.accept(p)};
+  previous=tag(user);refreshTime=Date.now();expires=desktop?p.expires*1000:0;
+  clearTimeout(offlineTimer);offlineUntil=0;
+  document.getElementById('access-interrupted')?.remove();
+  locked=false;root.removeAttribute('data-access-pending');
+  window.dispatchEvent(new Event('ath-appearance-session'));
+  if(started)window.dispatchEvent(new Event('ath-access-refreshed'));
+  if(started)schedule();
+  return true;
+ }
  async function check(){
-  if(desktop&&!key){member='';return false}
-  const user=desktop?await device('status'):(await request('session',{timeout:3500})).user;
-  member=user&&!user.blocked?user.name:'';
-  if(member)remember(false);
-  return !!member;
+  if(checking)return checking;
+  const epoch=changed;
+  const p=(async()=>{
+   if(desktop&&!key)return false;
+   try{
+    const profile=desktop?await device('status'):(await request('session')).user;
+    return epoch===changed&&decide(profile);
+   }catch(e){
+    if(invalid(e)){if(started)lock('expired');return false}
+    throw e;
+   }
+  })();
+  checking=p;
+  try{return await p}finally{if(checking===p)checking=null}
+ }
+ function schedule(){
+  clearTimeout(alarm);
+  if(!allowed()||!started)return;
+  const due=offlineUntil?30000:120000;
+  alarm=setTimeout(()=>refresh(true),Math.max(100,Math.min(due,expires?expires-Date.now():due)));
+ }
+ function interrupt(){
+  if(!started||!allowed())return;
+  if(expires&&expires<=Date.now()){lock('expired');return}
+  if(!offlineUntil){
+   offlineUntil=Date.now()+maxInterruption;
+   offlineTimer=setTimeout(()=>{if(offlineUntil)lock('offline')},maxInterruption);
+   const note=document.createElement('div');note.id='access-interrupted';note.setAttribute('role','status');
+   note.textContent=tr('连接中断，当前工作可继续 10 分钟。正在重连…','Reconnecting. Continue working for up to 10 minutes.');
+   document.body.append(note);
+  }
+  if(offlineUntil<=Date.now())lock('offline');else schedule();
+ }
+ async function refresh(force){
+  if(!started||locked)return;
+  if(expires&&Date.now()>=expires){lock('expired');return}
+  if(offlineUntil&&offlineUntil<=Date.now()){lock('offline');return}
+  if(!force&&Date.now()-refreshTime<10000&&!offlineUntil)return;
+  try{if(!await check()&&allowed())lock('expired')}catch{interrupt()}
+ }
+ function lock(reason){
+  if(!started)return;
+  if(!locked)window.dispatchEvent(new Event('ath-access-paused'));
+  locked=true;user=null;changed++;clearTimeout(alarm);clearTimeout(offlineTimer);offlineUntil=0;
+  document.getElementById('access-interrupted')?.remove();
+  root.setAttribute('data-access-pending','');
+  if(document.pointerLockElement)try{document.exitPointerLock()}catch{}
+  if(!opening)promptLogin(reason);
  }
  async function disconnect(){
-  if(desktop&&key){
-   const task=device('logout').catch(()=>{});
-   setKey('');member='';remember(true);await task;
-  }
+  if(!desktop||!key)return;
+  const task=device('logout').catch(()=>{});
+  setKey('');lock('expired');await task;
  }
- function show(purpose,offline){
-  return new Promise(resolve=>{
-   const required=purpose==='resources',download=purpose==='download';
-   const d=document.createElement('dialog');
+ function capture(e){
+  if(!locked)return;
+  // The verified updater creates a temporary download link on document.body.
+  if(!started&&e.type==='click'&&e.target instanceof HTMLAnchorElement&&e.target.download&&
+    e.target.protocol==='blob:'&&document.getElementById('launch-update')?.open)return;
+  const inDialog=e.composedPath().some(el=>el.id==='access-choice'||el.id==='launch-update'||
+   (!started&&el.id==='editor-language'&&el.open&&root.hasAttribute('data-language-pending')));
+  if(!inDialog){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}
+ }
+ for(const type of ['keydown','keyup','keypress','pointerdown','pointerup','wheel','click','dblclick','contextmenu','paste','drop','dragover'])
+  window.addEventListener(type,capture,{capture:true,passive:false});
+ function listen(){
+  if(started)return;
+  started=true;schedule();
+  window.addEventListener('online',()=>refresh(true));
+  window.addEventListener('offline',interrupt);
+  window.addEventListener('focus',()=>refresh(false));
+  window.addEventListener('pageshow',e=>{if(e.persisted)refresh(true)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});
+  if(!desktop)try{
+   channel=new BroadcastChannel('ath-community-access');
+   channel.onmessage=evt=>{
+    if(evt.data==='signed-out'){if(!locked)lock('expired')}
+    else if(evt.data==='signed-in'&&!locked)refresh(true);
+   };
+  }catch{}
+  if(desktop)window.addEventListener('storage',e=>{
+   if(e.key!==storage&&e.key!==null)return;
+   if(e.newValue!==key){key=e.newValue||'';changed++;if(!key)lock('expired');else refresh(true)}
+  });
+  window.dispatchEvent(new Event('ath-access-approved'));
+ }
+ function promptLogin(reason=''){
+  if(opening)return opening;
+  window.athLaunch?.finish();
+  opening=new Promise(resolve=>{
+   const t=tr,d=document.createElement('dialog');
    d.id='access-choice';d.setAttribute('translate','no');d.setAttribute('aria-labelledby','access-title');
-   const t=tr;
-   const glyph=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+path+'"/></svg>';
-   const feature=(path,zh,en)=>'<li>'+glyph(path)+'<span>'+t(zh,en)+'</span></li>';
-   const title=required?t('登录后使用社区资源','Sign in to use shared resources'):download?t('下载 AThumbNail','Download AThumbNail'):t('开始创作','Start creating');
-   d.innerHTML='<div class="access-panel"><div class="access-top"><img alt="" width="32" height="32"><b>AThumbNail</b>'+
-    '<button type="button" class="access-close" aria-label="'+t('取消','Cancel')+'">'+glyph('M6 6l12 12M18 6 6 18')+'</button></div>'+
-    '<h2 id="access-title">'+title+'</h2>'+
-    '<p class="access-intro">'+t('已有账号可直接登录，首次验证会自动注册。','Sign in with your email or GitHub. New here? Your first sign-in creates a free account.')+'</p>'+
-    '<section><strong>'+t('免费账号特权','With a free account')+'</strong><ul>'+
-    feature('M3 6l9-4 9 4-9 4zM3 11l9 4 9-4M3 16l9 4 9-4','打开他人的共享工程，下载并套用工坊资源','Open shared projects and download workshop resources')+
-    feature('M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5','发布作品，收藏、评论和点赞','Publish your work, save favorites, comment and like')+
-    feature('M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20q2 3 4 0','接收评论、点赞、审核和精选通知','Get notified of activity, reviews and featured work')+
-    '</ul></section><a class="access-primary" target="_blank" rel="noopener noreferrer">'+t('登录 / 免费注册','Sign in / Register free')+glyph('M5 12h14m-6-6 6 6-6 6')+'</a>'+
-    '<form hidden><label for="desktop-pass">'+t('复制官网生成的桌面登录码，粘贴到这里。','Generate a desktop code in your browser and paste it here.')+'</label>'+
+   const heading=started?t('重新登录，继续创作','Sign in again to continue'):tools?t('登录使用工具箱','Sign in to use the tools'):t('登录 AThumbNail','Sign in to AThumbNail');
+   const hint=started?t('工程已保留，请用原账号登录。','Your project is open. Sign in with the same account.'):
+    t('使用邮箱或 GitHub 登录。首次登录自动注册，创作和导出均免费。','Use email or GitHub. Your first sign-in creates a free account. Editing and exports are free.');
+   const info=desktop?t('在官网生成一次性登录码，5 分钟内粘贴到下方。','Generate a one-time code on the website and paste it below within 5 minutes.'):
+    t('登录后返回本页。','Return here after signing in.');
+   d.innerHTML='<div class="access-panel"><div class="access-top"><img alt="" width="32" height="32"><b>AThumbNail</b></div>'+
+    '<h2 id="access-title">'+heading+'</h2><p class="access-intro">'+hint+'</p>'+
+    '<a class="access-primary" target="_blank" rel="noopener noreferrer">'+(desktop?t('去官网获取登录码','Get a desktop code'):t('登录 / 免费注册','Sign in / Register free'))+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>'+
+    '<p class="access-how">'+info+'</p>'+
+    '<form'+(desktop?'':' hidden')+'><label for="desktop-pass">'+t('桌面登录码','Desktop code')+'</label>'+
     '<div><input id="desktop-pass" type="password" maxlength="64" placeholder="ATH-…" autocomplete="off" spellcheck="false" required>'+
     '<button type="submit">'+t('登录','Sign in')+'</button></div></form>'+
-    '<p class="access-status" role="status"></p>'+
-    '<button type="button" class="access-guest">'+(required?t('返回预览','Back to preview'):t('使用游客登录','Continue as guest'))+'</button>'+
-    '<p class="access-note">'+t('游客可免费下载软件、使用官方示例、编辑并导出自己的工程。','Guests can download the app, try built-in examples, edit local projects and export for free.')+'</p></div>';
-   const $=s=>d.querySelector(s),status=$('.access-status'),form=$('form'),login=$('a');
-   $('img').src='icon.svg';
+    '<p class="access-status" role="status" aria-live="polite"></p>'+
+    '<button type="button" class="access-retry">'+t('重新验证','Check again')+'</button>'+
+    '<a class="access-back" rel="noopener noreferrer">'+t('浏览社区作品','Browse community work')+'</a></div>';
+   const $=s=>d.querySelector(s),status=$('.access-status'),form=$('form'),login=$('a'),retry=$('.access-retry'),back=$('.access-back');
+   $('img').src=tools?'../icon.svg':'icon.svg';
    login.href=base+'community/#'+(desktop?'desktop':'continue');
-   $('.access-close').hidden=purpose==='start';
-   const unavailable=t('暂时无法连接官网，请稍后重试。','Cannot reach the website. Please try again later.');
-   if(offline)status.textContent=unavailable;
-   let channel,checking=false,waiting=false,closed=false;
-   const done=ok=>{
-    if(closed)return;
-    closed=true;channel?.close();window.removeEventListener('focus',resume);
-    document.removeEventListener('visibilitychange',resume);d.close();d.remove();resolve(ok);
+   back.href=base;
+   if(desktop||started)back.target='_blank';
+   const messages={
+    blocked:t('此账号暂时不可用，请联系管理员。','This account is unavailable. Contact an administrator.'),
+    changed:t('登录账号已变更。请切回原账号，或保存工作后重启应用切换。','The account changed. Sign in with the original account or restart to switch.'),
+    offline:t('连接官网失败，请检查网络后重新验证。','Unable to connect. Check your network and try again.'),
+    expired:t('登录已失效，请重新登录。','Your session ended. Please sign in again.'),
+    waiting:t('还没有检测到登录，请先在官网完成验证。','Finish signing in on the website first.'),
+    invalid:t('登录码无效或已过期，请在官网重新生成。','Invalid or expired code. Generate a new one on the website.')
    };
-   async function resume(){
-    if(!waiting||desktop||checking||document.hidden||closed)return;
-    checking=true;
-    try{if(await check())done(true)}catch{if(!closed)status.textContent=unavailable}finally{checking=false}
-   }
+   status.textContent=messages[reason]||'';
+   let busy=false,finished=false,events,interval;
+   const end=()=>{
+    if(finished||!allowed())return;
+    finished=true;events?.close();clearInterval(interval);
+    window.removeEventListener('focus',resume);window.removeEventListener('online',resume);
+    document.removeEventListener('visibilitychange',resume);
+    d.close();d.remove();opening=null;listen();schedule();resolve(true);
+   };
+   const probe=async manual=>{
+    if(finished||busy)return;
+    if(desktop&&!key){if(manual){status.textContent=messages.waiting;$('input').focus()}return}
+    busy=true;retry.disabled=true;
+    if(manual)status.textContent=t('验证中…','Checking…');
+    try{
+     if(await check())end();
+     else if(!finished&&manual)status.textContent=messages[previous?'changed':'waiting'];
+    }catch{if(!finished)status.textContent=messages.offline}
+    finally{busy=false;retry.disabled=false}
+   };
+   function resume(){if(!document.hidden)probe(false)}
    login.onclick=()=>{
-    waiting=true;
-    if(desktop){
-     form.hidden=false;status.textContent='';
-     $('#desktop-pass').focus();
-    }
-    else status.textContent=t('请在新页面完成登录，回到这里继续。','Finish signing in in the new tab, then return here.');
+    if(desktop){$('input').focus();return}
+    status.textContent=t('正在等待登录…','Waiting for sign-in…');
+    if(!interval)interval=setInterval(resume,5000);
    };
+   retry.onclick=()=>probe(true);
    form.onsubmit=async e=>{
     e.preventDefault();
     const field=$('input'),btn=$('form button'),value=field.value.trim();
-    const invalid=t('登录码无效或已过期，请在官网重新生成。','Invalid or expired code. Generate another on the website.');
-    if(!desktop||btn.disabled)return;
-    if(!/^ATH-[A-Za-z0-9_-]{43}$/.test(value)){status.textContent=invalid;return}
-    btn.disabled=true;status.textContent=t('正在连接…','Connecting…');
+    if(!desktop||busy||finished)return;
+    if(!/^ATH-[A-Za-z0-9_-]{43}$/.test(value)){status.textContent=messages.invalid;return}
+    busy=true;btn.disabled=retry.disabled=true;status.textContent=t('正在连接…','Connecting…');
     try{
      const result=await device('redeem',{token:value.slice(4)});
-     if(closed)return;
-     field.value='';setKey(result.token);member=result.name;remember(false);done(true);
-    }catch(err){status.textContent=err.status===401?invalid:unavailable}finally{btn.disabled=false}
+     if(finished)return;
+     field.value='';
+     if(!active(result)||!/^[A-Za-z0-9_-]{43}$/.test(result.token||'')){status.textContent=messages.invalid;return}
+     if(!decide(result)){status.textContent=messages.changed;return}
+     setKey(result.token);end();
+    }catch(err){status.textContent=invalid(err)?messages.invalid:messages.offline}
+    finally{busy=false;btn.disabled=retry.disabled=false}
    };
-   $('.access-close').onclick=()=>done(false);
-   $('.access-guest').onclick=()=>{if(!required)remember(true);done(!required)};
-   d.addEventListener('cancel',e=>{e.preventDefault();if(purpose!=='start')done(false)});
-   for(const type of ['keydown','keyup','click'])d.addEventListener(type,e=>e.stopPropagation());
-   if(!desktop){
-    window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
-    try{channel=new BroadcastChannel('ath-community-access');channel.onmessage=resume}catch{}
-   }
+   d.addEventListener('cancel',e=>e.preventDefault());
+   d.addEventListener('close',()=>{if(!finished&&d.isConnected&&!d.open)d.showModal()});
+   for(const type of ['keydown','keyup','click','paste'])d.addEventListener(type,e=>e.stopPropagation());
+   if(!desktop)try{
+    events=new BroadcastChannel('ath-community-access');
+    events.onmessage=evt=>{if(evt.data==='signed-in')probe(true)};
+   }catch{}
+   window.addEventListener('focus',resume);window.addEventListener('online',resume);
+   document.addEventListener('visibilitychange',resume);
    document.body.append(d);d.showModal();
   });
+  return opening;
  }
- async function enter(purpose){
-  if(purpose!=='resources'&&visiting())return true;
-  if(opening)return false;
-  opening=(async()=>{
-   let offline=false;
-   try{if(await check())return true}catch(e){offline=e.status!==401}
-   return show(purpose,offline);
-  })();
-  try{return await opening}finally{opening=null}
+ async function begin(){
+  if(allowed()&&((expires&&Date.now()>=expires)||(offlineUntil&&Date.now()>=offlineUntil)))lock('expired');
+  if(allowed()){listen();return true}
+  if(opening)return opening;
+  try{if(await check()){listen();return true}}catch{return promptLogin('offline')}
+  return promptLogin();
  }
- window.athAccess={begin:()=>enter('start'),signIn:()=>enter('resources'),check,disconnect,desktop,
-  get member(){return member},readPost:(id,signal)=>device('post',{id},signal)};
- // The actual editor gates its own startup, including direct template URLs.
- // The self-updater, checksums and sample project files stay independent.
- let replay=null;
- async function intercept(e){
-  const a=e.target.closest?.('a[href]');
-  if(!a||a===replay||e.defaultPrevented||e.type==='auxclick'&&e.button!==1)return;
-  if(!a.matches('a[download$=".exe"],a[href$=".deb"]')||visiting())return;
-  e.preventDefault();e.stopImmediatePropagation();
-  if(!await enter('download')||!a.isConnected)return;
-  replay=a;
-  try{a.click()}finally{replay=null}
- }
- if(!desktop){
-  document.addEventListener('click',intercept,true);
-  document.addEventListener('auxclick',intercept,true);
- }
+ root.setAttribute('data-access-pending','');
+ window.athAccess=Object.freeze({begin,ready,signIn:begin,check,disconnect,desktop,get allowed(){return allowed()},
+  get member(){return user?.name||''},get profile(){return user&&{...user}},readPost:(id,signal)=>allowed()?device('post',{id},signal):Promise.reject(Error('Sign in'))});
 })();

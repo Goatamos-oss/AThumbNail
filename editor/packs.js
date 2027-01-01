@@ -364,6 +364,11 @@ C.prepareItems=async (keys,{held=true}={})=>{
    return;
   }
   await C.loadTexture(k);
+  if(k==='item/trident'&&C.texSrc('entity/trident_riptide'))await C.loadTexture('entity/trident_riptide');
+  if(k==='item/arrow')for(const name of ['arrow','tipped_arrow']){
+   const tile='entity/projectiles/'+name;
+   if(C.texSrc(tile))await C.loadTexture(tile);
+  }
   if(k==='item/bow'||k==='item/crossbow'||k==='item/crossbow_standby'){
    const stem=k.replace('_standby','');
    await Promise.all([0,1,2].map(i=>C.loadTexture(stem+'_pulling_'+i)));

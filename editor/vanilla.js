@@ -120,7 +120,7 @@ function keyFor(name,legacy){
  if(/^entity\/(?:banner\/banner_base|shulker\/shulker(?:_[a-z_]+)?|conduit\/base|decorated_pot\/decorated_pot_(?:base|side))$/.test(key))return key;
  if(/^entity\/(?:chest|bed|signs(?:\/hanging)?)\/[a-z0-9_]+$/.test(key))return key;
  if(C.mobTiles?.has(key)||/^environment\/(?:clouds|snow|rain|end_sky|celestial\/(?:sun|end_flash|moon\/[a-z_]+))$/.test(key))return key;
- if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
+ if(key==='entity/equipment/wings/elytra'||key==='font/ascii'||key==='entity/trident/trident'||key==='entity/trident_riptide'||key==='entity/projectiles/arrow'||key==='entity/projectiles/tipped_arrow'||key==='entity/end_crystal/end_crystal'||/^misc\/enchanted_glint_(item|armor)$/.test(key))return key;
  return /^(?:block|item|gui\/sprites\/hud(?:\/heart)?|entity\/(?:equipment\/humanoid(?:_leggings)?|player\/(?:wide|slim)|shield)|trims\/(?:color_palettes|entity\/humanoid(?:_leggings)?)|mob_effect|particle)\/[a-z0-9_]+$/.test(key)?key:null;
 }
 // Desktop Java used plural folders until the flattening. Treat the old images

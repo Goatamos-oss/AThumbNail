@@ -13,11 +13,11 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  };
  const home=async()=>{
   await ready();
-  await p.waitForSelector('#project-home #project-new');
+  await p.locator('#creator-home [data-cmd="do:resume"]:visible').first().waitFor();
   assert.equal(await p.isVisible('#new-ratio'),false);
  };
  const automatic=async()=>{
-  await open('');
+  await open('updates');
   await notice.waitFor();
   assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:zh-CN']);
   assert.equal(await p.locator('dialog[open]').count(),1);
@@ -31,7 +31,7 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  // A browser visiting the same origin has no native bridge. Opening the notes
  // manually must not consume the first Windows launch in this profile.
  await open('');
- await p.waitForSelector('#new-ratio');
+ await p.waitForSelector('#new-formats');
  assert.equal(await notice.count(),0);
  await p.keyboard.press('Escape');
  await p.evaluate(()=>A.run('whats-new'));
@@ -64,10 +64,10 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  assert.equal(await notice.locator('h2').innerText(),releases['0.5.0'].title[0]);
  assert.equal(await details.count(),0);
  assert((await points.first().innerText()).includes(releases['0.5.0'].items[0][0]));
- await p.click('#modal-actions [data-action=close]');await home();
+ await p.click('#modal-actions [data-action=close]');await ready();
  assert.deepEqual(await seen(),[build]);
- await open('');await home();
- await p.click('#project-return');
+ await open(null);await home();
+ await p.locator('#creator-home [data-cmd="do:resume"]:visible').first().click();
  await p.click('#desk-more');await p.click('#desk-menu [data-action=whats-new]');
  await notice.waitFor();assert.equal(await p.inputValue('#notice-version'),version);
  await p.keyboard.press('Escape');
@@ -82,12 +82,12 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  },{key,other});
  await automatic();
  assert.equal(await p.evaluate(()=>A.s.name),'未完成的草稿');
- await p.keyboard.press('Escape');await home();
- await p.click('#project-return');
+ await p.keyboard.press('Escape');await ready();await open(null);await home();
+ await p.locator('#creator-home [data-cmd="do:resume"]:visible').first().click();
  assert.equal(await p.locator('dialog[open]').count(),0);
  assert.deepEqual(await p.evaluate(async()=>[A.s.ref,(await C.draft()).project.name]),['T046','未完成的草稿']);
  assert.deepEqual((await seen()).sort(),[other,build].sort());
- await open('');await home();
+ await open(null);await home();
  assert.equal(await p.evaluate(()=>A.s.name),'未完成的草稿');
 
  // Resuming a saved world needs the original ZIP after the home screen.
@@ -98,8 +98,8 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
   localStorage.setItem(k,'{broken');
  },key);
  await automatic();
- await p.mouse.click(4,4);await home();
- await p.click('#project-return');
+ await p.mouse.click(4,4);await ready();await open(null);await home();
+ await p.locator('#creator-home [data-cmd="do:resume"]:visible').first().click();
  await p.waitForSelector('#world-load-size');
  assert.deepEqual(await p.evaluate(()=>document.getElementById('world-load-size').resumeView.opt.at),[1,2,3]);
  assert.deepEqual(await seen(),[build]);
@@ -114,8 +114,8 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
    };
   }
  },key);
- await open('');
+ await open(null);
  if(await notice.isVisible())await p.keyboard.press('Escape');
- await home();await p.click('#project-return');await p.waitForSelector('#world-load-size');
+ await home();await p.locator('#creator-home [data-cmd="do:resume"]:visible').first().click();await p.waitForSelector('#world-load-size');
  console.log('PASS Windows release notes, repeat launches, manual access, templates, embedded editor, drafts, world reconnect and blocked storage');
 });

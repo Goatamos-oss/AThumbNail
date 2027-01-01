@@ -552,3 +552,27 @@ html[data-motion=false] .desk-pop,html[data-motion=false] #template-demo figure{
  & > button{min-width:0;width:100%;height:auto;white-space:normal;line-height:1.28;padding:6px 2px;overflow-wrap:anywhere}
 }
 html:lang(en) #editor #properties .block .bar:has(> [data-action="fx-set"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+/* UI26 surface options */
+html[data-ui-image] #editor #preview{isolation:isolate}
+html[data-ui-image] #editor #preview::before{position:absolute;content:"";inset:0;z-index:-1;pointer-events:none;background:var(--ui-image) center/cover;opacity:var(--ui-picture)}
+html[data-motion=true] :is(#command,#space-editor .space-top,#modal-actions,.desk-pop) button:enabled{
+ transition-duration:var(--ui-time);transition-property:color,background-color,border-color,box-shadow,scale
+}
+html[data-motion=true] :is(#command,#space-editor .space-top,#modal-actions,.desk-pop) button:enabled:active{scale:var(--ui-press)}
+html[data-motion=true] :is(.desk-pop,#template-demo figure){animation-duration:var(--ui-time)!important}
+html[data-motion=false] :is(#host,#editor,#modal,#command,#space-editor,.desk-pop) :is(button,a):active{scale:1}
+html[data-ui]:is([data-ui=paper],[data-ui=pop],[data-ui=end],[data-ui=frost],[data-ui=ore]){
+ --soft-line:color-mix(in srgb,var(--text) var(--surface-rule),var(--card));
+ --panel-shadow:color-mix(in srgb,#000 var(--surface-depth),transparent);
+ --soft-card:color-mix(in srgb,var(--card) var(--surface-alpha),transparent);
+ & #editor :is(#library,#inspector){border-color:var(--soft-line)}
+ & #modal .settings-pane button[aria-pressed=true]{outline-color:color-mix(in srgb,var(--blue) var(--surface-lit),var(--card))}
+ & #modal{border-color:var(--soft-line);box-shadow:0 20px 70px var(--panel-shadow)}
+}
+html[data-ui=paper] #editor :is(#library,#inspector){box-shadow:0 1px 2px var(--panel-shadow),0 12px 32px var(--panel-shadow)}
+html[data-ui=pop] #editor :is(#library,#inspector){box-shadow:3px 4px var(--panel-shadow)}
+html[data-ui=ore] #editor :is(#library,#inspector){box-shadow:inset 0 2px var(--soft-line),inset 0 -2px var(--panel-shadow)}
+html[data-ui=end] #editor :is(#library,#inspector){box-shadow:inset 0 2px color-mix(in srgb,var(--blue) var(--surface-lit),var(--card)),0 10px 30px var(--panel-shadow)}
+html[data-ui=frost][data-blur=true] #editor:not([hidden]) #preview #canvas-tools{background:var(--soft-card);backdrop-filter:blur(12px) saturate(112%)}
+html[data-blur=true] .desk-pop:not([hidden]){background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px)}
+html[data-blur=false] .desk-pop{backdrop-filter:none}

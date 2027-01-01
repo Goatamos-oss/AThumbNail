@@ -18,12 +18,12 @@ function addLine(){
   const last=lines.at(-1),x=(last.center+100)*.5;
   const evenlySpaced=lines.every((line,i)=>Math.abs(line.center-100*(i+1)/(lines.length+1))<.12);
   d.dividers??=[];
-  d.dividers.push({center:Math.round(x*10)/10,angle:last.angle,line:last.line,width:last.width,tone:tones[lines.length-1]});
+  d.dividers.push(C.copySeam({center:Math.round(x*10)/10,angle:last.angle,line:last.line,width:last.width,tone:tones[lines.length-1]},last));
   current=lines.length;
   // Split the free space on the right without disturbing custom framing.
   // For a regular grid keep all widths equal.
   const added=d.dividers.at(-1);
-  if(evenlySpaced||x>95||[0,720].some(y=>C.seamX(added,y)>1268||C.seamX(added,y)-C.seamX(last,y)<34||C.seamX(d,y)<12))C.spaceSplits(d);
+  if(evenlySpaced||x>95||C.splitOverlap(d)||[0,720].some(y=>C.seamX(added,y)>1268||C.seamX(added,y)-C.seamX(last,y)<34||C.seamX(d,y)<12))C.spaceSplits(d);
  });
 }
 function removeLine(){
@@ -32,11 +32,18 @@ function removeLine(){
  A.change(()=>{
   const drop=i===0?1:i;
   if(i===0){
-   const {width,angle,center,line}=lines[1];Object.assign(d,{width,angle,center,line});
+   const {width,angle,center,line}=lines[1];Object.assign(d,{width,angle,center,line});C.copySeam(d,lines[1]);
   }else if(i<lines.length-1)lines[i+1].tone=lines[i].tone;
   d.dividers.splice(drop-1,1);
   if(!d.dividers.length){delete d.dividers;d.center=C.clamp(d.center,20,80)}
   const next=C.splitSides(d);
+  if(d.panes){
+   const old=d.panes;d.panes={};
+   for(let j=0;j<next.length;j++){
+    const source=old[sides[j>=drop?j+1:j]]||((j===drop-1)&&old[sides[drop]]);
+    if(source)d.panes[next[j]]=source;
+   }
+  }
   remap(s,side=>{
    const idx=sides.indexOf(side);
    return next[idx>i?idx-1:idx]||'';
@@ -61,7 +68,7 @@ A.duelActions={
  'split-even':()=>A.change(()=>C.spaceSplits(A.s.duel)),
  'split-pair':()=>{
   const s=A.s,sides=C.splitSides(s.duel),n=sides.length,people=freePlayers(s).slice(0,n);
-  if(s.actors.length+(n-people.length)>32){A.toast('人物已满，请先解锁自由人物');return}
+  if(s.actors.length+(n-people.length)>32){A.toast('最多 32 人。请解锁现有人物或删去一人。');return}
   A.change(()=>{
    const d=s.duel;
    while(people.length<n){

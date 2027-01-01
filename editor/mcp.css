@@ -1,0 +1,16 @@
+#mcp-panel {display:grid;gap:15px;padding:2px 0 6px}
+#mcp-panel [hidden] {display:none}
+#mcp-panel p {margin:7px 0 0;font-size:13px;line-height:1.65;opacity:.82}
+#mcp-panel>p {margin:0}
+#mcp-panel .mcp-input {margin-top:6px;display:flex;gap:8px}
+#mcp-panel .mcp-input button {min-width:78px}
+#mcp-panel #mcp-code {letter-spacing:.24em;font:600 16px ui-monospace,monospace;min-width:0;flex:1;min-height:38px}
+#mcp-panel .mcp-status {display:flex;align-items:center;gap:8px;font-weight:600}
+#mcp-panel .mcp-status::before,[data-action=mcp].is-paired::after {content:"";display:block;flex-shrink:0;width:8px;height:8px;border-radius:50%;background:#879598}
+#mcp-panel .mcp-status[data-state=ready]::before,[data-action=mcp].is-paired::after {background:#43cc95}
+#mcp-panel .mcp-status[data-state=error]::before {background:#fb8b5d}
+#mcp-panel .mcp-permission label {display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:600}
+#mcp-panel details {margin-top:10px}
+#mcp-panel summary {cursor:pointer}
+#mcp-panel code {user-select:text;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+#mcp-panel #mcp-disconnect {justify-self:start;padding:7px 15px}

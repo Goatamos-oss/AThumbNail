@@ -11,6 +11,22 @@ try:
                               (test.b, 9021, 'TestFan')):
         client.login(uid, name)
         cookies.append({'name': account.SESSION, 'value': client.cookies[account.SESSION]})
+    if '--legacy' in sys.argv or '--submission' in sys.argv:
+        test.mod.call('/admin/reviewers', {'id':'5012','enabled':True})
+    if '--submission' in sys.argv:
+        from contextlib import closing
+        from community import catalog
+        with closing(catalog.connect(test.api.database)) as db, db:
+            db.execute('INSERT INTO reviewer_badges VALUES(5012)')
+    if '--creator' in sys.argv:
+        from community_api import post
+        sample = test.a.call('/posts', post(title='雪夜测试'), 201)
+        path = '/posts/'+str(sample['id'])+'/action'
+        live = test.mod.call(path, dict(action='pick', version=1))
+        for action in ('like', 'save'):
+            test.b.call(path, dict(action=action, version=live['version'], on=True))
+        for client, text in ((test.b, '测试评论'), (test.a, '谢谢观看')):
+            client.call('/comments/'+str(sample['id']), dict(body=text))
     if '--dashboard' in sys.argv:
         import time
         from contextlib import closing

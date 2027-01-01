@@ -37,7 +37,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await open('T005');
  assert.equal(await p.getAttribute('#host .brand img','src'),'assets/icon-christmas.png');
  assert.equal(await icon(),'assets/icon-christmas.png');assert.deepEqual(await sent(),['desktop:icon:christmas']);
- await p.click('#host .brand');await p.waitForSelector('#project-new');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');await p.waitForSelector('#project-new');
  assert.equal(await p.getAttribute('.projects-brand img','src'),'assets/icon-christmas.png');
  await p.click('#projects-look');await p.waitForSelector('#app-icon-picker');
  await p.click('[data-theme=classic]');await p.click('#skin-apply');
@@ -49,4 +49,4 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await p.evaluate(()=>localStorage.setItem('athumbnail.app-icon.v1','../untrusted.ico'));await open('T005');
  assert.equal(await icon(),'icon.svg');assert.deepEqual(await sent(),[]);
  console.log('PASS 12 app icons, project and theme isolation, no native preview changes, cancel, persist, restore and invalid key');
-});
+},{supporter:true});

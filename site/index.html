@@ -67,10 +67,14 @@
  <link rel="stylesheet" href="styles.css?v={{VERSION}}-community1-deb2">
  <script src="community/shelf.js?v={{VERSION}}-loop4" defer></script>
  <script src="gallery.js?v={{VERSION}}" defer></script>
- <script src="editor/theme-spec.js?v=1" defer></script>
+ <script src="editor/theme-spec.js?v=26" defer></script>
+ <script src="editor/interface.js?v=26" defer></script>
+ <script src="editor/ui-type.js?v=26" defer></script>
  <script src="scenes.js" defer></script>
  <script src="app.js?v={{VERSION}}-solstice6-r1" defer></script>
  <script src="playground.js?v={{VERSION}}-solstice5" defer></script>
+<script defer src="editor/post-details.js"></script>
+<script defer src="editor/creator-home.js?v=0.6.26"></script>
 </head>
 <body data-release="{{VERSION}}">
 <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -98,6 +102,8 @@
  <symbol id="i-resize" viewBox="0 0 24 24"><path d="M4 9V4h5m11 11v5h-5m-1-6 6 6M4 4l6 6"/></symbol>
  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 11h.1m4.8 0h.1m4.8 0h.1"/></symbol>
+ <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M7 10v11H3V10h4l4-4 1-4a3 3 0 0 1 3 3l-1 4h5a2 2 0 0 1 2 2l-2 8a3 3 0 0 1-3 2H7"/></symbol>
  <symbol id="i-fav" viewBox="0 0 24 24"><path d="m12 2 3.1 6.5 7.1.9-5.3 5 1.4 7-6.3-3.5-6.3 3.5 1.4-7-5.3-5 7.1-.9z"/></symbol>
  <symbol id="i-like" viewBox="0 0 24 24"><path d="M12 21 3.4 12.4a5.9 5.9 0 0 1 8.6-8 5.9 5.9 0 0 1 8.6 8z"/></symbol>
  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
@@ -107,6 +113,7 @@
 </svg>
 {{PIXELS}}
 <div id="arrival-photo" aria-hidden="true"><img src="art/solstice.webp" width="2660" height="1140" alt=""></div>
+<div id="ath-discover" hidden></div>
 <header id="top">
  <div class="wrap bar">
   <a class="brand" href="#top" aria-label="AThumbNail"><img src="icon.svg" width="37" height="37" alt=""><b>A<span>Thumb</span>Nail</b></a>
@@ -227,9 +234,8 @@
  <section class="try-desk">
   <div class="wrap demo">
    <div class="demo-intro">
-    <h2 data-en="Try a cover">试做一张封面</h2>
-    <p data-en="Move a player, change the lighting, then save a PNG.">拖动人物，切换光影，满意后保存 PNG。</p>
-    <a class="demo-link" href="editor/" data-open-demo target="_blank" rel="noopener"><span data-en="Edit the template">打开这套模板</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    <h2 data-en="Cover preview">封面预览</h2>
+    <a class="demo-link" href="editor/" data-open-demo target="_blank" rel="noopener"><span data-en="Edit the template">编辑模板</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
    </div>
    <div class="showcase" id="play">
     <div class="studio" id="bench" aria-label="在线体验封面编辑" data-label="Interactive cover demo" role="region">
@@ -300,8 +306,8 @@
   <div class="walkthrough">
    <h2 id="work-title"><svg aria-hidden="true" class="px"><use href="#p-diamond"/></svg><span data-en="How it works">制作流程</span></h2>
    <ol>
-    <li><h3 data-en="Choose a scene">选场景</h3><p data-en="Use a template or import a .zip or .mcworld file.">用现成模板，或导入 .zip、.mcworld 存档。</p></li>
-    <li><h3 data-en="Place players">放角色</h3><p data-en="Click a block to place a player, drag joints to pose and right-drag to look around.">点击方块放人，拖动关节摆姿势，右键转动镜头。</p></li>
+    <li><h3 data-en="Choose a scene">选场景</h3><p data-en="Use a template or import a .zip or .mcworld file.">选择模板或导入 .zip、.mcworld 存档。</p></li>
+    <li><h3 data-en="Place players">放角色</h3><p data-en="Click a block to place a player and drag joints to pose.">点方块放人，拖关节摆姿势。</p></li>
     <li><h3 data-en="Add text and export">加字、导出</h3><p data-en="Find text and effects with Ctrl+K. Export PNG, JPG or WebP up to 4K.">按 Ctrl+K 找字体和特效。支持 PNG、JPG、WebP，最高 4K。</p></li>
    </ol>
     <div class="release-actions">
@@ -384,7 +390,7 @@
  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
   <h2 id="faq-title"><svg aria-hidden="true" class="px"><use href="#p-book"/></svg><span data-en="Common questions">常见问题</span></h2>
   <div>
-   <details><summary data-en="Is it free?">收费吗？</summary><p data-en="Editing and exporting are free. You may sell thumbnails. Derivatives must credit AThumbNail by Goatamos-oss and keep all features and online access free.">免费，编辑和导出无需登录。可以接单制作封面。二次开发版须标明 AThumbNail 和 Goatamos-oss，软件、功能和网页版均须免费。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE" data-en="Software license ↗">软件许可 ↗</a></details>
+   <details><summary data-en="Is it free?">收费吗？</summary><p data-en="Editing and exporting are free after sign-in. You may sell thumbnails. Derivatives must credit AThumbNail by Goatamos-oss and keep all features and online access free.">登录后可免费编辑和导出。可以接单制作封面。二次开发版须标明 AThumbNail 和 Goatamos-oss，软件、功能和网页版均须免费。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE" data-en="Software license ↗">软件许可 ↗</a></details>
    <details><summary data-en="Are my worlds uploaded?">我的存档会上传吗？</summary><p data-en="Worlds, screenshots and projects stay local. Assets, skin lookups, reference images, the workshop and updates need internet access.">存档、截图和工程只在本机处理。下载材质、查询皮肤、查看原图、访问工坊和检查更新需要联网。</p></details>
    <details><summary data-en="Windows asks for WebView2. What should I do?">启动时提示缺少 WebView2 怎么办？</summary><p data-en="Choose Install and retry to run Microsoft setup online, or open the web editor. For an offline PC, download the Evergreen standalone installer (x64) from Microsoft on another device.">联网后点击「安装并重试」，也可直接选择「使用网页版」。离线电脑请先在其他设备下载微软的 Evergreen 独立安装包（x64），安装后再打开软件。</p><a href="https://developer.microsoft.com/microsoft-edge/webview2/#download" rel="noopener noreferrer" target="_blank" data-en="Microsoft WebView2 downloads ↗">微软官方下载 ↗</a></details>
    <details><summary data-en="Which assets can I import?">能导入哪些素材？</summary><p data-en="Import ZIP packs, PNG skins or Java client JARs for 26.2, 26.3 and 1.21.11. Compatible Java and GeckoLib static models are supported.">支持材质包 ZIP、皮肤 PNG，以及 Java 版 26.2、26.3、1.21.11 的客户端 JAR。模组可导入兼容的 Java 和 GeckoLib 静态模型。</p></details>
@@ -392,7 +398,7 @@
    <details><summary data-en="Can I import a shader pack or a LUT?">游戏里的光影能用吗？</summary><p data-en="Choose a ZIP under Lighting → Import, optionally with its .zip.txt file. Also accepts .cube LUTs. The editor approximates supported settings without running GLSL.">在「光影 → 导入光影」选 ZIP，可附同名 .zip.txt。支持 .cube 调色表。部分光影参数会近似还原，不运行 GLSL。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/LOOKS.md" data-en="Import guide in Chinese ↗">光影与对焦图解 ↗</a></details>
    <details><summary data-en="How do I reduce lag?">3D 取景卡顿怎么办？</summary><p data-en="Set motion preview to 1/2 or 1/4. Export resolution stays the same. For driver issues, search for GPU with Ctrl+K and switch to CPU only.">把「移动预览」调到 1/2 或 1/4，不影响导出。显卡不兼容时，按 Ctrl+K 搜「显卡加速」，选择「仅 CPU」。</p></details>
    <details><summary data-en="How do I bring in a world?">怎么导入存档？</summary><p data-en="In 3D Stage, open a Bedrock .mcworld or zip the entire world folder with level.dat and db (Bedrock) or region (Java). Reconnect the original file to reframe after restarting. Encrypted worlds, legacy numeric IDs, Java LZ4 and some custom blocks are unsupported.">在「3D 布景」打开基岩版的 .mcworld，也可导入整个世界文件夹的 ZIP。压缩时保留 level.dat 和 db（基岩版）或 region（Java 版）。重启后重新取景时选回原文件。暂不支持加密世界、旧数字方块 ID、Java LZ4 和部分自定义方块。</p></details>
-   <details><summary data-en="Do I need to sign in?">创意工坊需要登录吗？</summary><p data-en="You can choose guest access to download the app, edit local projects, export and use built-in samples. Sign in with email or GitHub to open other creators’ projects, download resources and interact.">下载软件和开始创作时可选「使用游客登录」。游客可浏览作品、使用官方示例、编辑本机工程和导出。用邮箱验证码或 GitHub 登录后，可以打开他人的工程、下载工坊资源、投稿和互动。</p><a href="community/#login" data-en="Community sign-in ↗">登录社区 ↗</a>　<a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/docs/WORKSHOP.md" data-en="Workshop guide ↗">工坊说明 ↗</a></details>
+   <details><summary data-en="Do I need to sign in?">需要登录吗？</summary><p data-en="Browsing and downloads are public. Sign in with email or GitHub to use the desktop app, web editor and tools for free. The desktop app checks your sign-in at launch.">浏览社区和下载安装包无需登录。使用桌面版、网页编辑器或工具箱需要邮箱或 GitHub 登录，登录后免费使用。桌面版每次启动时联网验证。</p></details>
    <details><summary data-en="What does first launch change?">首次运行会改哪些设置？</summary><p data-en="Adds a shortcut and registers .athumb without changing an existing default. Manage both in Project or skip setup with --portable.">创建桌面快捷方式并注册 .athumb，保留已有默认应用。可在「工程 → 桌面与打开方式」修改，或用 --portable 跳过。</p></details>
    <details><summary data-en="Can I use every image commercially?">模板里的素材都能商用吗？</summary><p data-en="The 16 building plans are marked CC0. Some backgrounds use generative fill. Check rights for thumbnails, skins and channel artwork separately.">16 份建筑蓝图标注为 CC0。部分背景经生成式补画。原封面、皮肤和频道素材需另行核实授权。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/THIRD_PARTY.md" data-en="Sources and licences ↗">素材和许可说明 ↗</a></details>
    <details><summary data-en="Can I market another app using features integrated from AThumbNail?">能把集成的 AThumbNail 功能当作其他软件的卖点吗？</summary><p data-en="Only with prior written permission from the rights holders, even if the features are free and credited. Factual documentation, independent reviews and paid thumbnail work are still allowed.">需要事先取得权利人的书面许可，即使功能免费且已注明出处。正常的使用说明、独立评测和接单制作封面不受此限制。</p><a href="https://github.com/Goatamos-oss/AThumbNail/blob/main/LICENSE" data-en="License 1.1, Section 4 ↗">许可 1.1 第 4 条 ↗</a></details>
@@ -405,7 +411,7 @@
    <img src="icon.svg" alt="" width="70" height="70">
    <div>
     <h2 id="download-title" data-en="Download AThumbNail">下载 AThumbNail</h2>
-    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}} R1</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
+    <p class="meta"><span><span data-en="Latest">最新版</span> v{{VERSION}}</span><b>·</b><span data-en="Free beta">免费测试版</span><b>·</b><span>Windows x64</span><b>·</b><span>{{SIZE}} MiB</span></p>
    </div>
    <div class="dl-actions">
     <a class="btn primary" href="downloads/{{FILE}}?v={{SHA}}" download="{{FILE}}"><svg><use href="#i-down"/></svg><span data-en="Download .exe">下载 .exe</span></a>
@@ -449,7 +455,7 @@
     </div>
    </div>
    <div class="linux-actions">
-    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-2_all.deb" aria-label="下载 Linux 版 (.deb)" data-label="Download for Linux (.deb)"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .deb">下载 .deb</span></a>
+    <a class="btn" href="https://github.com/Goatamos-oss/AThumbNail/releases/download/v{{VERSION}}/athumbnail_{{VERSION}}-1_all.deb" aria-label="下载 Linux 版 (.deb)" data-label="Download for Linux (.deb)"><svg aria-hidden="true"><use href="#i-down"/></svg><span data-en="Download .deb">下载 .deb</span></a>
     <a class="btn border" href="https://github.com/Goatamos-oss/AThumbNail/blob/v{{VERSION}}-r1/docs/LINUX.md"><span data-en="Installation notes">安装说明</span><svg aria-hidden="true"><use href="#i-external"/></svg></a>
    </div>
   </div>

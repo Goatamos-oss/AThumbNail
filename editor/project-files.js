@@ -7,6 +7,20 @@ const native=!!A.desktop&&window.athDocuments===1&&self===top&&
  (location.origin==='https://editor.athumbnail.invalid'||(A.desktop.linux&&location.origin==='athumbnail://editor'));
 const L=(zh,en)=>C.i18n.english?en:zh;
 const records=new WeakMap(),cancelled=e=>e?.name==='AbortError';
+const byteLimit=145*1024*1024;
+// Preflight a multi-scene save without allocating a second copy of every
+// base64 texture. Only unescaped ASCII strings can be counted verbatim.
+C.projectBytes=data=>{
+ let raw=0;
+ const json=JSON.stringify(data,(_key,v)=>{
+  if(typeof v==='string'&&v.length>4096&&!/[^\x20-\x7e]|["\\]/.test(v)){raw+=v.length;return ''}
+  return v;
+ });
+ return raw+new Blob([json]).size;
+};
+C.ensureProjectFits=data=>{
+ if(C.projectBytes(data)>byteLimit)throw Error(L('合并后会超过 145 MB，请降低该屏的出图分辨率或移除多余素材。','This project would exceed 145 MB. Lower this view’s resolution or remove unused media.'));
+};
 const conflict=()=>Error(L('原文件已在别处修改或移动。为避免覆盖，请按 Ctrl+Shift+S 另存为。',
  'The original changed or moved. Use Ctrl+Shift+S to save a separate copy.'));
 const unavailable=()=>Error(L('无法访问原文件。请检查文件或用 Ctrl+Shift+S 另存为。','Cannot access the original file. Check access or use Ctrl+Shift+S for Save As.'));
@@ -104,7 +118,7 @@ async function prepare(session,name,as=false){
 }
 async function write(plan,data){
  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
- if(blob.size>145*1024*1024)throw Error(C.i18n.text('单个工程不能超过 145 MB'));
+ if(blob.size>byteLimit)throw Error(C.i18n.text('单个工程不能超过 145 MB'));
  // Browsers without file handles announce the download immediately. Let
  // the caller finish any pending local work and release its modal first.
  if(plan.kind==='download')return {download:()=>C.download(blob,plan.filename)};

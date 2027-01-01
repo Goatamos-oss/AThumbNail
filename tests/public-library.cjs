@@ -3,7 +3,7 @@
 // origin. No external analytics, user accounts or file pickers are needed.
 const {chromium}=require('playwright-core');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../dist/amosgame/athumbnail');
+const root=path.resolve(process.env.ATH_COMMUNITY_ROOT||path.join(__dirname,'../dist/amosgame/athumbnail'));
 const base='https://studio.athumbnail.invalid/athumbnail/';
 const cache=require('../tools/vanilla-cache.cjs');
 (async()=>{
@@ -20,12 +20,13 @@ const cache=require('../tools/vanilla-cache.cjs');
    const url=route.request().url();
    if(!url.startsWith(base))return cache.files.has(url)?cache.resources(route):route.abort();
    const pathname=new URL(url).pathname.slice('/athumbnail/'.length);
-   if(pathname.includes('api/'))return route.abort();
+   if(pathname==='api/community/session')return route.fulfill({json:{user:{name:'TestMaker',id:1}}});
+   if(pathname.includes('api/'))return route.fulfill({json:{items:[],total:0}});
    if(pathname.match(/assets\/cover-/))loads.push(pathname);
    const file=path.join(root,pathname,pathname.endsWith('/')||!pathname?'index.html':'');
    return fs.existsSync(file)?route.fulfill({path:file}):route.abort();
   });
-  await p.goto(base,{waitUntil:'domcontentloaded'});
+  await p.goto(base+'#templates',{waitUntil:'domcontentloaded'});
   const ids=await p.evaluate(async()=>{
    const el=id=>document.getElementById(id);
    el('more').click();const list=[...document.querySelectorAll('#gallery .tile')];
@@ -45,8 +46,6 @@ const cache=require('../tools/vanilla-cache.cjs');
   assert.equal(new Set(ids).size,100);assert.equal(ids.length,100);assert.deepEqual(loads,[]);
   console.log('100 cards, previews, credits and editor links, English titles and ID search');
   await p.goto(base+'editor/#J016',{waitUntil:'domcontentloaded'});
-  await p.waitForFunction(()=>document.querySelector('#access-choice[open] .access-guest')||document.querySelector('#steps button'));
-  await p.evaluate(()=>document.querySelector('#access-choice[open] .access-guest')?.click());
   await p.locator('#steps button').first().waitFor({state:'attached'});await p.locator('#busy').waitFor({state:'hidden'});
   assert.deepEqual(loads,['editor/assets/cover-J016.js']);
   const report=await p.evaluate(async ids=>{

@@ -63,7 +63,7 @@ function report(item){
  $('work-cancel-report').onclick=()=>show();$('work-hide').onclick=()=>{hide(item.number,true);show()};
 }
 const keyOf=row=>row.number?(row.community?'post-':'issue-')+row.number:'example-'+row.type;
-const copyHint='游客可浏览和使用内置示例，登录后可下载和套用社区资源。';
+const copyHint='可套用共享工程与动作，或发布自己的作品。';
 const access=window.athAccess;
 function valid(row){
  if(row?.community&&row.locked)return Number.isSafeInteger(row.number)&&row.number>0&&Object.hasOwn(W.types,row.type);
@@ -94,7 +94,7 @@ async function show(){
  A.disposePanel=()=>{dead=true;generation++;clearTimeout(timeout);controller.abort()};
  const say=(msg,bad=false)=>{status.textContent=msg;status.classList.toggle('error',bad)};
  if(access)$('work-account').onclick=async()=>{
-  if(access.member&&access.desktop){await access.disconnect()}
+  if(access.member&&access.desktop){A.close();await access.disconnect();return}
   else if(access.member){window.open(W.base+'#me','_blank','noopener,noreferrer');return}
   else if(!await access.signIn())return;
   if(!dead)show();
@@ -147,7 +147,7 @@ async function show(){
   for(const b of cards.querySelectorAll('[data-entry]'))b.setAttribute('aria-pressed',b.dataset.entry===keyOf(item||{}));
   if(!item){
    generation++;apply.disabled=true;actions.replaceChildren();info.replaceChildren();
-   art.textContent=src.value==='muted'?'这里会列出你隐藏的投稿。':src.value==='saved'?'点击作品下方的收藏，保存一份到本机。':'这个分类还没有匹配的作品。';
+   art.textContent=src.value==='muted'?'这里会列出你隐藏的投稿。':src.value==='saved'?'点击作品下方的收藏，保存一份到本机。':'没有匹配的作品';
    return;
   }
   const isReal=item.number>0&&item.community,muted=hidden.has(item.number)&&isReal;

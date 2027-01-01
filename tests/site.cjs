@@ -55,7 +55,7 @@ async function verifyDownloads(page,url){
  }
  const download=page.waitForEvent('download');
  await page.locator('.hero-actions [download]').click();
- await page.locator('#access-choice .access-guest').click();
+ assert.equal(await page.locator('#access-choice').count(),0);
  const saved=await download;
  assert.equal(saved.suggestedFilename(),file);
  assert.equal(saved.url(),new URL(target,url).href);

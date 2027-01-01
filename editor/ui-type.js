@@ -1,7 +1,9 @@
 // Chrome typography is a device preference. Drawn text uses the project's font.
 (()=>{
 'use strict';
-const C=window.CoverStudio,A=C.app,{$,icon,esc}=A,key='athumbnail.uifont.v1';
+const C=window.CoverStudio||{app:{},interfaceFont:window.athInterface.fontStore},A=C.app,key='athumbnail.uifont.v1';
+const {icon,esc}=A;
+const text=(zh,en)=>document.documentElement.lang==='en'?en:zh;
 const families={
  system:['系统默认','"Segoe UI Variable Text","Segoe UI",system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif'],
  pixel:['Minecraft 像素','"ATHPixelUI"'],
@@ -21,7 +23,7 @@ function paint(choice,file){
  const family=choice==='local'&&file?'"'+file.face.family+'"':families[choice]?.[1];
  root.style.setProperty('--ui-type',(family||families.system[1])+','+families.system[1]);
  root.dataset.uiType=family?choice:'system';
- if(choice==='pixel')C.preparePixelUI();
+ if(choice==='pixel')C.preparePixelUI?.();
 }
 const limit=32*1024*1024;
 async function decode(record){
@@ -46,7 +48,8 @@ function markup(){
   <p id="type-note" role="status"></p>
  </div>`;
 }
-function mount(validate){
+function mount(validate,scope=document){
+ const $=id=>scope.getElementById(id);
  let current=local,choice=selected,epoch=0,busy=false,closed=false,removed=false;
  const list=$('skin-type'),upload=$('skin-type-file'),clear=$('skin-type-clear'),note=$('type-note');
  const discard=()=>{if(current&&current!==local)document.fonts.delete(current.face)};
@@ -59,7 +62,7 @@ function mount(validate){
   list.value=current?choice:choice==='local'?'system':choice;
   clear.hidden=!current;
   paint(choice,current);
-  note.textContent=current&&choice==='local'?'字体仅存于本机，不会随作品分享。':'缺少选中的字体时，会使用本机可用的相近字体。';
+  note.textContent=current&&choice==='local'?text('字体仅保存在这台电脑。','Font stored on this device only.'):'';
  };
  const pending=v=>{
   busy=v;list.disabled=upload.disabled=clear.disabled=v;
@@ -76,7 +79,7 @@ function mount(validate){
    const loaded=await decode({name:file.name.slice(0,90),bytes:await file.arrayBuffer()});
    if(closed||epoch!==request)return;
    discard();current=loaded;choice='local';document.fonts.add(loaded.face);render();
-  }catch{if(!closed&&epoch===request)note.textContent='请选择有效的 TTF、OTF、WOFF 或 WOFF2 字体，最大 32 MB。'}
+  }catch{if(!closed&&epoch===request)note.textContent=text('请选择 32 MB 以内的 TTF、OTF、WOFF 或 WOFF2 字体。','Choose a TTF, OTF, WOFF or WOFF2 file up to 32 MB.')}
   finally{if(!closed)pending(false)}
  };
  render();
@@ -99,12 +102,13 @@ function mount(validate){
     if(closed)return false;
     if(local&&local!==current)document.fonts.delete(local.face);
     local=current;selected=choice;
-    try{localStorage.setItem(key,choice)}catch{A.toast('无法保存到本机')}
+    localStorage.setItem(key,choice);
     return true;
-   }catch{note.textContent='无法保存到本机';return false}
+   }catch{note.textContent=text('无法保存到本机','Could not save on this device');return false}
    finally{if(!closed)pending(false)}
   }
  };
 }
 A.typeface={markup,mount,portable:id=>typeof id==='string'&&Object.hasOwn(families,id)};
+window.athTypeface={mount,families};
 })();

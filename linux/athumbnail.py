@@ -280,7 +280,8 @@ class Studio(Gtk.Application):
             payload = read_body(req)
             if op == 'export':
                 require(Path(suggested).suffix.lower() in ('.jpg', '.jpeg', '.png', '.webp', '.zip', '.nbt',
-                                                         '.litematic', '.json', '.athumb'))
+                                                         '.litematic', '.json', '.athumb', '.mcpack', '.psd',
+                                                         '.wav', '.ogg', '.gif', '.webm', '.mp3'))
                 path = self.pick('export', suggested)
                 if not path:
                     return respond(req, status=204)
@@ -293,10 +294,35 @@ class Studio(Gtk.Application):
             return respond(req, self.docs.write_as(path, payload)) if path else respond(req, status=204)
         raise Problem(404)
 
+    def creator_shelf(self, req, feed, page):
+        # Keep the GTK event loop free while the public gallery loads.
+        def fetch():
+            from http.client import HTTPSConnection
+            conn = HTTPSConnection('amosgame.com', timeout=8)
+            data, status = b'', 502
+            try:
+                resource = 'community/posts?size=16&feed=' + feed + '&page=' + page if feed else 'users'
+                conn.request('GET', '/athumbnail/art/highlights.json' if feed == 'highlights' else '/athumbnail/api/' + resource)
+                res = conn.getresponse()
+                if res.status == 200 and res.getheader('Content-Type', '').startswith('application/json'):
+                    body = res.read(524289)
+                    if len(body) <= 524288:
+                        data, status = body, 200
+            except Exception:
+                pass
+            finally:
+                conn.close()
+            GLib.idle_add(respond, req, data, status, 'application/json')
+        threading.Thread(target=fetch, daemon=True).start()
+
     def on_request(self, req, *_):
         try:
             uri = urlsplit(req.get_uri())
             require(uri.scheme == 'athumbnail' and uri.netloc == 'editor' and req.get_web_view() == self.view, 403)
+            shelf = re.fullmatch(r'/local/community/shelf/(featured|popular|latest|projects)/([1-9]\d{0,3})', uri.path)
+            if (shelf or uri.path in ('/local/community/metrics', '/local/community/highlights')) and not uri.query and req.get_http_method() == 'GET':
+                require(req.get_http_headers().get_one('X-AThumbNail-Local') == 'creator-shelf', 403)
+                return self.creator_shelf(req, *(shelf.groups() if shelf else ('highlights' if uri.path.endswith('/highlights') else None, None)))
             if uri.path.startswith('/local/library/'):
                 return self.local(req, uri.path.removeprefix('/local/library/'))
             require(req.get_http_method() == 'GET', 405)

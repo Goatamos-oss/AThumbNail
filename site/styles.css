@@ -529,3 +529,11 @@ dialog:not(#site-language,#access-choice){--text:white;--muted:#c4d3e5;--line:#3
  .news-foot .btn{font-size:13px;padding-inline:10px}
  .faq summary{font-size:15px}
 }
+
+#ath-discover[hidden]{display:none!important}
+html[data-discovery],html[data-discovery] body{height:100%;margin:0;overflow:hidden!important}
+html[data-discovery] body>:not(#ath-discover):not(script):not(style):not(link):not(dialog){display:none!important}
+html[data-discovery] #ath-discover{position:relative;display:block;inset:auto;width:100%;height:100%;margin:0;padding:0;overflow:hidden}
+
+.demo-intro h2+.demo-link{margin-top:16px}
+.guide-caption:empty{display:none}

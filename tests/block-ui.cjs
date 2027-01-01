@@ -70,4 +70,4 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('#expand-left');
  assert.deepEqual(problems,[]);
  console.log('PASS Ore UI · 22 viewport/language checks · two layouts, four palettes preserve pixels · filters · sidebars');
-});
+},{supporter:true});

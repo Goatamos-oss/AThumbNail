@@ -47,6 +47,7 @@ function preferences(){
  return result;
 }
 let session=null,motionSession=null;
+C.directLook=()=>(motionSession||preferences()).camera;
 C.flightKeyUsed=k=>Object.values(session||read()).some(map=>Object.values(map).some(code=>code==='Key'+k||code==='Digit'+k));
 const hints=(mode,map)=>{
  const tip=(keys,n)=>'<span><kbd>'+keys+'</kbd> '+n+'</span>';
@@ -80,7 +81,8 @@ C.flightBindings=(d,{release,focus,signal})=>{
   box.id='flight-settings';box.setAttribute('aria-labelledby','flight-title');
   box.innerHTML=`<header><b id="flight-title">操控设置</b><button class="icon" data-pref="close" aria-label="关闭键位设置">✕</button></header>
    <div class="flight-controls">
-    <div class="bar"><button data-config="camera">取景移动</button><button data-config="light">光影调节</button></div>
+    <div class="bar"><button data-config="camera">取景移动</button><button data-config="light">光影调节</button><button data-config="perform" translate="no">${C.i18n.english?'Perform':'表演'}</button></div>
+    <div id="flight-performance" hidden></div>
     <div id="flight-tuning"></div>
     <div class="flight-layouts"><button data-layout="game">Shift 下降</button><button data-layout="arrows">方向键</button>
      <span class="fill"></span><button data-layout="reset" class="flat">恢复默认</button></div>
@@ -88,9 +90,15 @@ C.flightBindings=(d,{release,focus,signal})=>{
     <p id="flight-help" role="status"></p>
    </div><footer><small>保存到这台设备</small><span class="fill"></span><button data-pref="close">取消</button><button class="primary" data-pref="save">保存</button></footer>`;
   document.body.append(box);
+  const performer=$('flight-performance'),save=box.querySelector('[data-pref="save"]');
+  const acting=C.perform.keys.panel(busy=>{save.disabled=busy||!!pending},motion.camera);
+  acting.render(performer);
   const note=t=>{$('flight-help').textContent=t};
   function refresh(msg){
    for(const el of box.querySelectorAll('[data-config]'))el.setAttribute('aria-pressed',String(el.dataset.config===mode));
+   performer.hidden=mode!=='perform';
+   for(const target of box.querySelectorAll('#flight-tuning,.flight-layouts,#flight-bindings,#flight-help'))target.hidden=!performer.hidden;
+   if(!performer.hidden){save.disabled=acting.pending;return}
    box.querySelector('[data-layout="game"]').hidden=mode!=='camera';
    const m=next[mode],active=mode==='camera'&&m.down==='Shift'&&m.fine==='Control';
    box.querySelector('[data-layout="game"]').setAttribute('aria-pressed',String(active));
@@ -111,7 +119,7 @@ C.flightBindings=(d,{release,focus,signal})=>{
    $('flight-bindings').innerHTML=Object.entries(names[mode]).map(([k,text])=>
     `<button type="button" data-bind="${k}" aria-pressed="${pending===k}"><span>${text}</span><kbd>${pending===k?'请按键':label(m[k])}</kbd></button>`).join('');
    box.querySelector('[data-pref="save"]').disabled=!!pending;
-   note(msg||'点选动作后按新键，重复键会和原动作互换。左右 Shift、Ctrl 分别通用。');
+   note(msg||'按键冲突时会互换。Shift 和 Ctrl 不分左右。');
   }
   function close(){
    dialog=null;box.close();box.remove();release();if(!signal.aborted)focus();
@@ -119,18 +127,19 @@ C.flightBindings=(d,{release,focus,signal})=>{
   box.oncancel=e=>{e.preventDefault();if(pending){pending='';refresh()}else close()};
   box.onclick=e=>{
    const b=e.target.closest('button');if(!b)return;
+   if(performer.contains(b))return;
    const {config,bind,pref,layout}=b.dataset;
    if(pref==='close'){close();return}
-   if(pref==='save'&&!pending){
+   if(pref==='save'&&!pending&&!acting.pending){
     session=maps=next;motionSession=motion=draft;
-    let failed=false;
+    let failed=!acting.commit();
     try{localStorage.setItem(storage,JSON.stringify(maps));localStorage.setItem(prefKey,JSON.stringify(motion))}catch{failed=true}
     close();show();
     if(failed)C.app.warn('设备禁止本地存储，操控设置只在本次运行有效。');
     return;
    }
    pending='';
-   if(config)mode=config;
+   if(config){acting.cancel();mode=config;save.disabled=false;box.querySelector('.flight-controls').scrollTop=0}
    if(layout){
     if(layout==='reset'){
      next[mode]={...defaults[mode]};draft[mode].invert=false;
@@ -147,6 +156,7 @@ C.flightBindings=(d,{release,focus,signal})=>{
    refresh(layout==='game'?'空格上升，Shift 下降，按住 Ctrl 微调。光影键位保持不变。':'');
   };
   box.onkeydown=e=>{
+   if(acting.capture(e))return;
    if(!pending)return;
    e.preventDefault();e.stopPropagation();
    if(e.repeat||e.isComposing)return;

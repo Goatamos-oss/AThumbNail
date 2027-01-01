@@ -78,7 +78,7 @@ C.skyPanel=(d,maker,commit)=>{
  $('lens').innerHTML=heading+(alt?
   (realm==='end'?panel('末地天幕',maker('天空亮度 (%)','sky-endSky',0,200,s.endSky)+
    (d.data.world.environment?.end_flash?maker('末地闪光 (%)','sky-endFlash',0,100,s.endFlash)+
-    line(btn('sky-frame','将闪光移入画面','focus'))+C.app.note('闪光跟随光源方位和高度。它是当前画面的一次定格。'):'')+
+    line(btn('sky-frame','将闪光移入画面','focus'))+C.app.note('用光源方位和高度调整闪光位置。'):'')+
    (!d.data.world.environment?.end_sky?C.app.note('当前材质缺少末地天空纹理，使用深紫渐变。'):'')):'')+
   panel('环境光',maker('角色染色 (%)','sky-realmTint',0,100,s.realmTint)+
    maker('方块反光 (%)','sky-realmHeat',0,150,s.realmHeat)+maker('光源方位 (°)','azimuth',-180,180,d.tune.azimuth,.1)+

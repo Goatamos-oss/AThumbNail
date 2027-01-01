@@ -152,7 +152,7 @@ function render(){
      </div>
      <div class="trace-bottom"><small><kbd>\\</kbd> 显隐</small><button type="button" id="trace-peek" title="按住此按钮或数字 1 左侧的键查看原图，松开还原">按住看原图 <kbd>&#96;</kbd></button>${buttonRow('delete','移除','trash')}</div>`:
      `<button class="trace-drop" data-trace="pick">${icon('plus')}将 PNG、JPG 或 WebP 拖到这里<br>也可以直接粘贴截图</button>
-     <small>可以透过图片摆人物、调镜头。对照图会保存在工程里，不会出现在成品中。</small>`}
+     <small>对照图随工程保存，不会导出。</small>`}
    </div>`;
   const load=$('trace-proof');if(load){load.disabled=reading;load.title='优先使用本地原图，缺图时联网读取'}
   place();
@@ -175,8 +175,8 @@ function render(){
   if(el.value===''||+el.value!==n)el.value=n;
  }
  const info=$('trace-help');
- const help=t.split?'左侧看作品，右侧看原图，可直接拖动分隔线。':t.mode==='difference'?'透明度调到 100% 时，完全重合的颜色呈黑色。':'可以穿透对照图，直接编辑下方的对象。';
- if(info.textContent!==help)info.textContent=help;
+ const help=t.split?'左侧为作品，右侧为原图。':t.mode==='difference'?'透明度调到 100% 时，完全重合的颜色呈黑色。':'';
+ info.hidden=!help;if(info.textContent!==help)info.textContent=help;
  place();
 }
 function sync(hide){

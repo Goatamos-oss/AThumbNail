@@ -49,7 +49,7 @@ A.editGameUI=(scene=null,target=null)=>{
     <div class="gui-tabs" role="group" aria-label="选择物品或配方">
      <button type="button" data-gmode="items">物品</button><button type="button" data-gmode="recipes">配方书</button>
     </div>
-    <label title="按九宫格自动更新成品，手动改成品即关闭"><input id="gui-auto" type="checkbox">自动匹配成品</label>
+    <label title="手动更换成品会关闭自动匹配"><input id="gui-auto" type="checkbox">自动匹配成品</label>
    </div>`:''}
    <div id="gui-selection"></div>
    ${isSlot?`<div class="gui-query">${A.search('搜索物品、方块或英文 ID','','gui-query')}</div>

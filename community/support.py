@@ -47,6 +47,9 @@ def configuration(path):
     data = unpack(path.read_bytes())
     if data.get('enabled') is not True:
         return None
+    # Never take a file name from the client. An unavailable optional pack
+    # must not interrupt sign-in or existing support benefits.
+    data['interface'] = interface_file(path.with_name('interface-pack.v1.json'))
     need(re.fullmatch(r'https://afdian\.com/a/[A-Za-z0-9_-]{1,80}/?', data.get('home', '')) and
          re.fullmatch(r'[A-Za-z0-9_-]{8,80}', data.get('creator', '')) and
          re.fullmatch(r'[\x21-\x7e]{12,256}', data.get('token', '')) and
@@ -82,6 +85,52 @@ def configuration(path):
 
 def stamp(st):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def interface_file(path):
+    """Accept only bounded numbers and hex colours. No CSS, HTML, links or scripts."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open('rb') as stream:
+            st = os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or (os.name == 'posix' and st.st_mode & 0o077):
+                return None
+            data = stream.read(16385)
+        if len(data) > 16384:
+            return None
+        src = unpack(data)
+        def color_table(key, count):
+            rows = src[key]
+            need(isinstance(rows, dict) and 0 < len(rows) <= 64)
+            for name, row in rows.items():
+                need(re.fullmatch(r'[a-z][a-z0-9-]{0,23}', name) and name not in ('constructor', 'prototype'))
+                need(isinstance(row, list) and len(row) == count and all(
+                    isinstance(v,str) and re.fullmatch(r'#[0-9a-fA-F]{6}', v) for v in row))
+            return rows
+        def vector(row, count):
+            need(isinstance(row, list) and len(row) == count and
+                 all(type(n) is int and 0 <= n <= 100 for n in row))
+            return row
+        need(src.get('version') == 1 and isinstance(src['layouts'], dict))
+        layouts = {name: vector(src['layouts'][name], 6) for name in ('paper','frost','pop','end','ore')}
+        need(isinstance(src['intro'], list) and 3 <= len(src['intro']) <= 12)
+        return dict(version=1, palettes=color_table('palettes', 3), icons=color_table('icons', 2),
+                    layouts=layouts, intro=[vector(row, 4) for row in src['intro']])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Problem):
+        return None
+
+
+def interface_grant(db, uid):
+    """Private session response only. Never add this to a public user card."""
+    pack = CONFIG and CONFIG.get('interface')
+    if not pack or not supported(db, uid):
+        return None
+    row = db.execute('SELECT expires,checked FROM support_members WHERE user=?', (uid,)).fetchone()
+    if not row:
+        return None
+    ttl = min(150, row['expires'] - now(), row['checked'] + MAX_AGE - now())
+    return dict(pack=pack, seconds=ttl, owner=uid) if ttl > 0 else None
 
 
 def key(kind, value):

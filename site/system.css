@@ -183,8 +183,12 @@ html:has(dialog[open]){overflow:hidden}
 .by-author>.author-fans{display:inline-flex;align-items:center;flex:none;gap:4px;font-size:13px;font-weight:450;color:var(--muted);font-variant-numeric:tabular-nums}
 .author-fans:before{content:"";width:1px;height:12px;background:#9daea6a1;margin-inline:3px 6px}
 .author-fans svg{width:15px;height:15px}
-.work-caption .work-score{flex:none;gap:5px;line-height:1.3;font-size:14px;font-weight:550;font-variant-numeric:tabular-nums}
-.work-score svg{width:15px;height:15px;stroke-width:1.8;color:#ad4748}
+.work-stats,.work-score{display:flex;align-items:center;flex-wrap:wrap}
+.work-stats{gap:6px 16px;color:var(--muted);margin:4px 0 10px}
+.work-score{gap:5px;line-height:1.3;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.work-score svg{width:16px;height:16px;stroke-width:1.8}
+.work-score.is-marked{color:var(--teal)}
+.work-score.is-marked svg{fill:#d7f4eb}
 .work-grid article{container-type:inline-size}
 @container (max-width:320px){
  .work-caption,.work-caption .by-author{gap:6px}
@@ -207,3 +211,4 @@ html:has(dialog[open]){overflow:hidden}
  :root{scroll-behavior:auto}
  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+.reviewer-title{display:inline-flex;align-items:center;padding:3px 6px;white-space:nowrap;font-size:11px;font-weight:650;line-height:1.25;border-radius:5px;background:#def0ea;color:#096048;vertical-align:middle}

@@ -22,7 +22,9 @@ function convex(p){
  return true;
 }
 function valid(o){
- return !!o&&Object.keys(o).length===6&&convex(o.points)&&typeof o.tint==='string'&&/^#[0-9a-f]{6}$/i.test(o.tint)&&
+ if(!o||typeof o!=='object'||Array.isArray(o))return false;
+ const keys=Object.keys(o).filter(k=>!['points','tint','mix','glow','rim','sheen'].includes(k));
+ return keys.every(k=>['glass','diffuse','thickness'].includes(k)&&Number.isFinite(o[k])&&o[k]>=0&&o[k]<=100)&&convex(o.points)&&typeof o.tint==='string'&&/^#[0-9a-f]{6}$/i.test(o.tint)&&
   [o.mix,o.glow,o.rim,o.sheen].every(v=>Number.isFinite(v)&&v>=0&&v<=100);
 }
 // Invert the projective map of the unit square once per edit. Sampling via
@@ -122,12 +124,16 @@ function edge(img,color){
  g.drawImage(img,0,0);g.globalCompositeOperation='source-in';g.fillStyle=color;
  g.fillRect(0,0,img.width,img.height);silhouettes.set(img,{color,canvas});return canvas;
 }
-function paint(g,d,image,w,h,scale,interactive){
+function paint(g,d,image,w,h,scale,interactive,scene=g.canvas){
  const box=layout(d,w,h),o=d.floatPanel,W=box.w,H=box.h;
  const mapped=warp(image,box,o,scale,interactive,d.picture?.sampling==='pixel');
  const unit=Math.min(w,h)/100;
  g.save();
  g.imageSmoothingEnabled=true;
+ if(o.glass||o.thickness||o.diffuse!=null){
+  C.screens.finish(g,d,mapped,edge(mapped,o.tint),W,H,unit,scale,interactive,scene);
+  g.restore();return {w:W,h:H,cutout:mapped,panel:box};
+ }
  if(o.glow||o.rim){
   const ink=edge(mapped,o.tint);
   if(o.glow){
@@ -165,7 +171,7 @@ function panelTile(d){
  const image=C.labelImage(d,960);
  if(!image)return C.swatch('#a6d4e8');
  const o=d.floatPanel;
- const key=JSON.stringify([o?.tint,o?.mix,o?.sheen,o?.rim,o?.glow,d.picture?.sampling]);
+ const key=JSON.stringify([o?.tint,o?.mix,o?.sheen,o?.rim,o?.glow,o?.glass,d.picture?.sampling]);
  const old=surfaces.get(image);
  if(old?.key===key)return old.tex;
  const r=Math.min(960/Math.max(image.width,image.height),2);
@@ -186,6 +192,10 @@ function panelTile(d){
    ctx.shadowBlur=(2+o.glow*.1)*unit;ctx.lineWidth=Math.max(1,o.rim*.08*unit);
    ctx.strokeRect(0,0,w,h);
   }
+ }
+ if(o?.glass){
+  ctx.globalCompositeOperation='destination-in';ctx.globalAlpha=1-o.glass*.008;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
  }
  const tex={width:w,height:h,p:ctx.getImageData(0,0,w,h).data};
  surfaces.set(image,{key,tex},w*h);return tex;

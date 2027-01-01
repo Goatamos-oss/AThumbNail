@@ -141,7 +141,7 @@ const entries=Object.entries(topics).flatMap(([group,[,rows]])=>rows.split('\n')
 }));
 C.particleInfo=Object.fromEntries(entries);
 C.particleGroups=Object.fromEntries(Object.entries(topics).map(([key,[name]])=>[key,name]));
-C.particleShapes={single:'单颗',burst:'爆散',column:'升腾',drift:'飘落',cloud:'飘散',ring:'圆环',ray:'射线',stream:'轨迹',helix:'螺旋',jet:'喷泉'};
+C.particleShapes={single:'单颗',burst:'爆散',column:'升腾',drift:'飘落',cloud:'飘散',ring:'圆环',ray:'射线',stream:'轨迹',helix:'螺旋',vortex:'涡流',shockwave:'地面冲击',jet:'喷泉'};
 C.isParticle=d=>!!d?.id?.startsWith('particle-')&&Object.hasOwn(C.particleInfo,d.id.slice(9));
 C.particleKey=d=>d.id.slice(9);
 const byVersion=new Map(Object.keys(registry).map(version=>[version,new Set([...registry[version],...bonus[version]])]));

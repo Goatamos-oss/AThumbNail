@@ -145,14 +145,14 @@ A.flushDraft=async()=>{
  }
  await A.projects.idle;
 };
-A.saveDocument=async(as=false)=>{
+A.saveDocument=async(as=false,prepared=null)=>{
  if(!A.s||A.space||!$('busy').hidden)return;
  const session=A.projects.session;
  if(session.filePending)return;
  session.filePending=true;
  A.close();A.busy('正在保存工程');
  try{
-  const plan=await A.projectFiles.prepare(session,A.s.name,as);
+  const plan=prepared||await A.projectFiles.prepare(session,A.s.name,as);
   if(!plan)return;
   // The file picker can stay open while an older recovery write finishes.
   await A.projects.idle;
@@ -367,7 +367,7 @@ function placeInFrame(which,resetCrop=false){
  const selected=p.stands[index]||p.stands[0];
  const outside=all?p.stands.slice(0,Math.max(1,s.actors.filter(a=>a.visible||a.overflow).length)).some(pt=>!C.availableStand(pt)):!C.availableStand(selected);
  if(outside&&!resetCrop){
-  A.modal('这个站位已在画面外',A.note('背景放大或移动后，推荐的落脚点被裁掉了。可以恢复完整取景并重新摆放，皮肤和装备会保留。'),
+  A.modal('这个站位已在画面外',A.note('恢复取景并重排人物？皮肤和装备不变。'),
    btn('close','保留取景')+btn('fit-stand','还原取景并摆放','focus',which,'primary'),390);
   return;
  }
@@ -485,6 +485,8 @@ function label(id,bind=false,extra={}){
  const f=C.byLabel[id];if(!f)return;
  if(f.type==='mob'&&!C.mobAvailable(id)){A.toast('该生物需要 Vanilla 26.2 或更新版本',true);return}
  const layer=C.labelLayer(id,extra);
+ if(id.startsWith('yt-vs-')&&A.s.duel?.enabled&&extra.x==null)layer.x=C.seamX(C.splitLines(A.s.duel)[A.splitIndex()],layer.y);
+ if(id==='yt-wanted'&&A.actor()?.skin&&!extra.posterSkin)layer.posterSkin=A.actor().skin;
  if(id==='gui-advancements'&&!layer.occlusion&&C.roomForBadges(A.s.background,A.background)){
   layer.occlusion={kind:'sky'};
   if(extra.y==null)layer.y=232;
@@ -580,7 +582,7 @@ async function reset(){
 }
 const changeOrder=dir=>A.layerOrder.step(dir);
 const setZoom=k=>{mini=false;zoom=C.clamp(k,.5,3);layout();title();updateOutline(hover)};
-const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
+const actions={'creator-home':()=>window.athHome.open(),...A.layerTree.actions,...A.lookActions,...A.findActions,...A.layoutActions,...A.modActions,...A.workshopActions,...A.characterActions,...A.poseStudioActions,...A.ideaActions,...A.advancedActions,...A.vaultActions,...A.desktopActions,...A.modelActions,...A.capeActions,...A.personalPoseActions,...A.outputActions,...A.variantActions,...A.referenceActions,...A.updateActions,...A.duelActions,...A.dialogActions,...A.viewActions,...A.maskActions,
   ...A.headActions,...A.povActions,...A.motionActions,...A.poseBrowserActions,...A.pictureActions,...A.planeActions,
   'picture-tools':()=>{
    editView();
@@ -753,6 +755,25 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
  'pick-aim':()=>{A.showGuides=true;A.directPick=true;pickAim(true);editView();A.redraw()},
  turn:yaw=>A.change(()=>{pickAim();Object.assign(A.actor(),{yaw:Number(yaw),facing:'fixed'})}),
  plant:()=>A.change(()=>{C.plantFeet(A.actor());A.actor().rotation=0}),
+ 'actor-ink':side=>{
+  const a=A.actor();if(!a||A.locked(a.id))return;
+  const light=side==='light';
+  A.change(()=>Object.assign(a,side==='off'?{outline:0,outerWidth:0}:
+   {outline:6,stroke:light?'#ffffff':'#100d14',outerWidth:4,outerStroke:light?'#100d14':'#ffffff',strokeSoft:0,strokeOpacity:100}));
+ },
+ 'link-arc':()=>{
+  if(A.s.fx.length>=C.effectLimit)throw Error('最多叠加 '+C.effectLimit+' 个效果');
+  const pool=A.s.actors.filter(a=>a.visible);
+  const from=pool.find(a=>a.id===A.selection)||pool[0],to=pool.find(a=>a!==from);
+  if(!to)return;
+  const A1=A.frame?.anchors.get(from.id),A2=A.frame?.anchors.get(to.id);
+  const nearest=(marks,x)=>!marks?'center':['left','right'].filter(k=>marks[k])
+   .sort((a,b)=>Math.abs(marks[a][0]-x)-Math.abs(marks[b][0]-x))[0]||'center';
+  const layer=C.fxLayer('light-trail',{...C.trailRecipes.bolt,x:0,y:0,angle:0,width:760,color:'#37ccff',
+   anchor:nearest(A1,to.x),bind:from.id,pair:to.id,pairAnchor:nearest(A2,from.x),align:true});
+  A.change(()=>{A.s.fx.push(layer);A.fx=layer.uid;A.fxActive=true;A.showGuides=true},true);
+  $('properties').querySelector('[data-field="f.color"]')?.scrollIntoView({block:'nearest'});
+ },
  mirror:()=>A.change(()=>C.mirrorActor(A.actor())),
  'add-actor':()=>addActor(),
  'joint-reset':()=>A.change(()=>{
@@ -892,7 +913,7 @@ const actions={...A.layerTree.actions,...A.lookActions,...A.findActions,...A.lay
   }
   A.change(()=>{
    const actor=A.selected().kind==='actor'?A.actor():null;
-   const v=C.cinemaDefaults(id)?C.cinemaFX(id,actor,A.frame,A.s):
+   const v=Object.hasOwn(C.impactStudies,id)?A.newImpact(id):C.cinemaDefaults(id)?C.cinemaFX(id,actor,A.frame,A.s):
     id==='spotlight'?C.spotFor(actor):id==='orb'?C.orbFor(actor,A.frame,A.s):
     C.fxLayer(id,{opacity:C.fxById[id].family==='glow'?56:68});
    A.s.fx.push(v);A.fx=v.uid;A.fxActive=true;A.showGuides=true;
@@ -909,7 +930,7 @@ function completeEdit(){
  const modified=record(before);
  if(!modified)return;
  title();A.track();
- if(!/^(?:o\.(?:text|span|depth)|a\.name)$/.test(key))A.inspector(true);
+ if(!/^(?:o\.(?:text|line2|keyword|span|depth)|a\.name)$/.test(key))A.inspector(true);
  if(/^(?:a\.(?:slim|outer|armor|trim|trimColor|glint|shield|name)|g\.(?:pose|skin|armor|trim|shield|item|left|shape|glint|mirror))/.test(key))A.library();
  if(key.startsWith('joint.')||key.startsWith('a.'))A.previews($('choices'));
  if(key==='a.name')$('properties').querySelector('.object-head b').textContent=A.actor().name;
@@ -1005,7 +1026,7 @@ function field(el,finishing=false){
   const a=A.actor(),part=key.split('.')[1];a.angles[part]=[...obj];a.angles[part][k]=v;
  }else if((k==='trim'||k==='trimColor')&&key.startsWith('a.')){
   C.setTrim(A.actor(),obj===A.actor()?'all':key.split('.')[2],k,v);
- }else if(key.startsWith('duel.')&&(k==='center'||k==='angle')){
+ }else if(key.startsWith('duel.')&&['center','angle','swing'].includes(k)){
   C.moveSplit(A.s.duel,C.splitLines(A.s.duel).indexOf(obj),k,v);
   if(finishing||el.type==='range')el.value=obj[k];
   A.synchronise(el,obj[k]);
@@ -1026,12 +1047,15 @@ function field(el,finishing=false){
  if(obj.id==='platform'&&['width','azimuth','convergence','tilt','rise'].includes(k))delete obj.blockScale;
  if(key.startsWith('a.hands.')){
   const side=key.split('.')[2];
+  if(k==='coverFx')C.perform.tintHand(obj,v);
+  if(k==='glint')delete obj.fxGlint;
   if(k==='auto'&&v)C.fitHand(A.actor(),side);
   if(['scale','pitch','yaw','roll','x','y','z'].includes(k))obj.auto=false;
  }
  if(key.startsWith('l.')){A.s.light.id='custom';A.fxActive=false}
  if(key.startsWith('f.'))A.fxActive=true;
  if(key==='g.show')delete obj.overflow;
+ if(key==='duel.style'||key.startsWith('duel.panes.')&&k==='mode')C.warmArenas(A.s).then(()=>A.redraw()).catch(A.warn);
  if(key==='duel.enabled')$('canvas-tools').querySelector('[data-action=canvas-split]').setAttribute('aria-pressed',String(v));
  if(key==='g.pose')C.setPoseBones(obj,C.poseChoices[obj.pose]);
  if(key==='g.skin'){
@@ -1175,7 +1199,7 @@ surface.onpointermove=e=>{
 function stopDrag(e){
  if(!drag)return;
  $('alignment-hints').replaceChildren();
- $('footprints').hidden=true;$('cursor-tip').textContent='拖动人物调整站位';
+ $('footprints').hidden=true;$('cursor-tip').textContent='';
  const last=drag;drag=null;surface.style.cursor='grab';hover=null;updateOutline(null);
  if(last.pan)return;
  if(last.marquee){
@@ -1332,9 +1356,11 @@ document.addEventListener('keydown',e=>{
 });
 new ResizeObserver(()=>{layout();updateOutline(hover)}).observe(stage);
 async function start(version=C.local.defaultVersion){
- A.busy('正在准备 Vanilla '+version+' 和玩家皮肤，首次使用需要联网…');
+  A.busy(C.i18n.english?'Loading assets · '+version:'加载资源 · '+version);
+  window.athLaunch?.resources(version);
  try{
   await Promise.all([C.selectPack(version),C.loadRecentSkins(),C.coverFontsReady]);
+  window.athLaunch?.finish();
   C.preparePixelUI?.();
   const hash=location.hash.slice(1),requested=Object.hasOwn(C.layoutAliases,hash)?C.layoutAliases[hash]:Object.hasOwn(C.templateById,hash)?hash:'';
   const publicLink=!A.desktop&&location.protocol==='https:';
@@ -1390,7 +1416,7 @@ async function start(version=C.local.defaultVersion){
   try{await A.projects.resume(draft,card,restored,externalFile)}catch(e){A.warn(e)}
   // Keep the file/draft intact. The start screen and 3D reconnect prompt
   // use the same dialog, so wait for dismissal before continuing to them.
-  if(A.desktop&&!issue&&!requested&&!query.has('embedded'))await A.showNewRelease();
+  if(A.desktop&&!issue&&!requested&&!query.has('embedded')&&!externalFile&&hash==='updates')await A.showNewRelease();
   if(C.vanilla.missing().length)A.toast('部分玩家皮肤未载入，暂用原版角色。可在「人物 → 皮肤」中重试。',true);
   else if(!C.vanilla.storage)A.toast('本机缓存不可用，下次打开需要重新获取 Vanilla。',true);
   if(!C.local.plates.length)goto('backgrounds');
@@ -1406,11 +1432,12 @@ async function start(version=C.local.defaultVersion){
   else if(starter){
    try{await A.openCommunitySample(starter[1])}catch(e){A.warn(e)}
   }
-  else if(A.desktop&&!hash&&!query.has('embedded'))await A.projectHome.show(true);
+  else if(!externalFile&&!query.has('embedded')&&!query.has('from')&&!requested&&window.athHome&&
+          (!hash||window.athHome.handles(hash)))await window.athHome.launch(hash,restored);
   else if(initial)A.startScreen();
   else if(A.s.background.view?.workspace==='3d'&&A.canReframe(A.s.background))await A.viewActions.reframe();
   A.desktop?.ready();
- }finally{A.busy('')}
+ }finally{window.athLaunch?.finish();A.busy('')}
 }
 function recover(error){
  if(A.s||C.pack?.version){A.warn(error);notice('载入失败，请检查本地缓存和文件路径');return}
@@ -1433,11 +1460,22 @@ function recover(error){
 // Only the editor and community on this origin can use the local converter.
 // Do not restore an open project, read recent skins or open the native picker.
 if(query.has('public-copy')&&window.parent!==window){
- C.workshop.stockReady=Promise.all([C.selectPack(C.local.defaultVersion),C.coverFontsReady])
-  .then(()=>{C.preparePixelUI?.();return true},()=>false);
-}else C.i18n.ready().then(async()=>{
- if(!query.has('embedded'))await C.updates?.onLaunch?.();
- await window.athAccess?.begin();
- await start();
-}).catch(recover);
+ C.workshop.stockReady=(async()=>{
+  if(!await window.athAccess.check())return false;
+  await Promise.all([C.selectPack(C.local.defaultVersion),C.coverFontsReady]);
+  C.preparePixelUI?.();return true;
+ })().catch(()=>false);
+}else (async()=>{
+ await C.i18n.ready().catch(()=>{});
+ if(!query.has('embedded'))window.athLaunch?.begin();
+ if(!query.has('embedded'))try{await C.updates?.onLaunch?.()}catch{}
+ // Recovery dialogs also load projects, so only enter them after authentication.
+ if(!await window.athAccess.begin()||!window.athAccess.allowed)return;
+ if(!location.hash&&!query.has('embedded')&&!query.has('from')&&window.athHome){
+  window.athHome.prepare(start,recover);
+ }else try{await start()}catch(err){recover(err)}
+})().catch(()=>{
+ window.athLaunch?.finish();
+ document.documentElement.setAttribute('data-access-pending','error');
+});
 })();

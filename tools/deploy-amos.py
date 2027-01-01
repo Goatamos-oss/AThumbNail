@@ -189,10 +189,13 @@ def web_assets(payload, version):
     files = info['files']
     required = {'app.css', 'app.js', 'artwork.js', 'theme-spec.js', 'worker.js', 'icon.svg', 'index.html', 'LICENSES.txt',
                 'assets/ember-ridge.webp', 'assets/void-crossing.webp'}
+    if tuple(map(int, version.split('.'))) >= (0, 6, 26):
+        required.update(('creator-home.js', 'post-details.js', 'interface.js', 'ui-type.js'))
+        required.update(f'assets/take-{key}.webp' for key in ('split','frost','pulse','flare','shade','flank'))
     require(info['version'] == version and required <= files.keys() and 78 <= len(files) <= 500,
             'Wrong or incomplete editor')
     for name, expected in files.items():
-        require(name in required or re.fullmatch(r'assets/cover-[A-Z]{1,2}\d{3}\.js', name) or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
+        require(name in required or name in ('access.js','access.css') or re.fullmatch(r'assets/cover-[A-Z]{1,2}\d{3}\.js', name) or re.fullmatch(r'photos/[a-zA-Z0-9_-]{1,64}\.webp', name),
                 'Unknown editor file')
         with (prefix / name).open('rb') as stream:
             length, actual = hash_stream(stream, 24 * 1024 * 1024)
@@ -321,6 +324,8 @@ def publish(opts):
             require(not source.is_symlink(), 'Linked bundle content')
         assets.update(web_assets(payload, v))
         assets.update(('art/video-intro.webp', 'art/video-winter.webp'))
+        if tuple(map(int, v.split('.'))) >= (0, 6, 26):
+            assets.add('art/highlights.json')
         assets.update(('community/dashboard.js','community/dashboard.css'))
         assets.update(('system.css', 'community/index.html', 'community/app.js', 'community/styles.css',
                        'community/shelf.js', 'community/themes.js', 'fonts/outfit.woff2', 'fonts/outfit.txt', 'fonts/fraunces.woff2',

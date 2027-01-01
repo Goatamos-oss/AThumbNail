@@ -34,7 +34,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
   }
   return files.has(id)?send(files.get(id)):send('',404);
  });
- const launch=async()=>{await open('');await p.waitForSelector('#project-new')};
+ const launch=async()=>{await open('my-projects');await p.waitForSelector('#project-new')};
  await launch();await shot(p,'first-folder');
  await p.click('#project-folder');await p.waitForFunction(()=>!document.getElementById('project-home').hasAttribute('aria-busy'));
  assert(await p.isVisible('#project-storage'));cancel=false;
@@ -73,7 +73,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await p.evaluate(async()=>{A.change(()=>A.s.name='本地恢复');await A.flushDraft()});
  assert.equal(await p.evaluate(async()=>(await C.draft()).project.name),'本地恢复');
  assert.equal(JSON.parse(files.get(id)).project.name,'云海');
- await p.click('#host [data-action=project-home]');await p.waitForSelector('#project-message');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');await p.waitForSelector('#project-message');
  await p.click('#project-location');await p.click('#project-local');
  await p.waitForSelector('#project-storage',{state:'hidden'});
  await launch();

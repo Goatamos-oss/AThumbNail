@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,icon,btn}=A,key='athumbnail.appearance',root=document.documentElement;
-const {layouts,palettes,names,density,hex,defaults,normalize,color:actual}=C.themeSpec;
+const {layouts,palettes,names,density,hex,normalize}=C.themeSpec,I=window.athInterface,actual=p=>I.color(p);
 const parts={accent:'主题色',card:'面板色',bg:'工作区底色'};
 function read(){
  try{
@@ -11,14 +11,14 @@ function read(){
    // Only move people who chose to follow the layout's own palette.
    if(value?.follow===true&&(value.layout==='ore'&&value.palette==='mint'||
       value.layout==='ore-plus'&&value.palette==='emerald'))value.palette=layouts[value.layout][2];
-   return normalize(value);
+   return I.available(value);
   }
   const old=localStorage.getItem(key);
   if(['graphite','paper','classic'].includes(old)){
-   return normalize({layout:'classic',palette:old==='classic'?'blue':old});
+   return I.available({layout:'classic',palette:old==='classic'?'blue':old});
   }
  }catch{}
- return defaults();
+ return I.fallback();
 }
 const lum=c=>C.rgb(c).map(n=>n/255).reduce((t,v,i)=>t+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
 const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
@@ -35,7 +35,7 @@ function readable(c,bg,ratio=4.5){
  }
  return C.mix(c,target,high);
 }
-function paint(p){
+function paint(p,settings=I.options()){
  p=normalize(p);
  const {accent,card,bg}=actual(p),light=ink(card)==='#000000',base=light?'#171d25':'#f1f5fb';
  const text=readable(base,card,7),on=readable(accent,card,5.7);
@@ -52,18 +52,18 @@ function paint(p){
   select,green:on,action:on,'active-bg':select,interactive:shade(.10),ink:text,control:field,aqua:on,structure:shade(.13),
   gold:readable('#ffbd5f',card)
  };
- if(p.palette==='mint')Object.assign(vars,{line:'#303136',hover:'#292b30',text:'#f1f2f4',muted:'#9b9fa9',
+ if(p.palette==='mint'&&!I.member())Object.assign(vars,{line:'#303136',hover:'#292b30',text:'#f1f2f4',muted:'#9b9fa9',
   'on-fill':'#253d33',select:'#253d33','active-bg':'#253d33',field:'#111215',head:'#212227'});
- if(p.palette==='basalt')Object.assign(vars,{head:'#48494a',field:'#232426',line:'#1a1b1c','line-hi':'#666769',
+ if(p.palette==='basalt'&&!I.member())Object.assign(vars,{head:'#48494a',field:'#232426',line:'#1a1b1c','line-hi':'#666769',
   hover:'#565759',muted:'#c6c7ca',text:'#fafafa','on-fill':'#394a35',select:'#394a35','active-bg':'#394a35',
   'on-text':'#ffffff','on-line':'#82bc68','active-line':'#82bc68','hot-button':'#347421'});
  root.dataset.ui=p.layout;root.dataset.palette=p.palette;root.dataset.tone=light?'light':'dark';
  root.dataset.desk=String(!['classic','ore'].includes(p.layout));
  const [name,,,radius]=layouts[p.layout];
- root.dataset.density=p.density;root.dataset.motion=String(p.motion);root.dataset.blur=String(p.blur);
+ root.dataset.density=p.density;I.material(root,p);I.motion(root,p,settings);
  root.dataset.radius=p.radius===null?'auto':'custom';root.dataset.uiSize=String(p.fontSize);
  const px=n=>n+'px';
- root.style.setProperty('--ui-radius',px(p.radius??radius));
+ root.style.setProperty('--ui-radius',px(p.radius??I.recipe('layout',p.layout)?.[0]??radius));
  root.style.setProperty('--ui-label',px(Math.max(12,p.fontSize-1)));
  root.style.setProperty('--ui-small',px(Math.max(12,p.fontSize-2)));
  root.style.setProperty('--ui-body',px(p.fontSize));
@@ -75,24 +75,41 @@ function paint(p){
  $('appearance').title='界面风格 · '+name;
  A.desk?.sync();
 }
-let current=read();
+let current=read(),accountId='',expiry,closePreview;
 paint(current);
-A.appearance={paint,read};
+function updateAccess(signedOut=false){
+ clearTimeout(expiry);
+ const user=signedOut?null:window.athAccess?.profile,id=I.owner(user);
+ if(id)expiry=setTimeout(()=>{
+  if(!I.member())window.dispatchEvent(new Event('ath-appearance-expired'));
+ },Math.max(0,user.decoration.until-Date.now()+30));
+ if(accountId===id)return;
+ accountId=id;closePreview?.();
+ current=signedOut?I.appearance(null):read();paint(current);I.refreshWall(user);
+}
+window.addEventListener('ath-appearance-session',()=>updateAccess());
+window.addEventListener('ath-access-paused',()=>updateAccess(true));
+window.addEventListener('ath-appearance-expired',()=>updateAccess(true));
+I.reduce.addEventListener('change',()=>{if(!closePreview)paint(current)});
+A.appearance={paint,read,adopt(p){current=I.available(p);paint(current)}};
+updateAccess();
 const syncSize=()=>window.dispatchEvent(new Event('resize'));
 
 A.openAppearance=(imported=null)=>{
  const usage=window.athUsage,showCount=usage.local||usage.site&&!A.desktop,priorCount=usage.local?usage.enabled():showCount&&usage.allowed(),priorSaver=usage.saver();
  let draft=imported?.appearance?normalize(imported.appearance):structuredClone(current);
- const layout=Object.entries(layouts).map(([k,[name,subtitle,p]])=>{
-  const {accent,card,bg}=palettes[p];
-  return `<button type="button" data-theme="${k}">
+ const flag=(kind,k)=>I.allowed(kind,k)?'':' data-locked="" title="'+(C.i18n.english?'Sponsor preview':'赞助预览')+'"';
+ const freeFirst=kind=>(a,b)=>Number(I.free[kind].includes(b[0]))-Number(I.free[kind].includes(a[0]));
+ const layout=Object.entries(layouts).sort(freeFirst('layout')).map(([k,[name,subtitle,p]])=>{
+  const {accent,card,bg}={...actual({palette:p})};
+  return `<button type="button" data-theme="${k}"${flag('layout',k)}>
    <span class="skin-demo" aria-hidden="true" style="--sample-card:${card};--sample-ink:${ink(card)};--sample-bg:${bg};--sample-hue:${accent}">
     <i></i><i></i><i></i><i></i>
    </span>
    <span class="skin-name"><b translate="no">${name}</b><small>${subtitle}</small>${icon('check')}</span>
   </button>`;
  }).join('');
- const swatches=Object.keys(names).map(k=>`<button type="button" data-palette-pick="${k}"><i>${icon('check')}</i><span>${names[k]}</span></button>`).join('');
+ const swatches=Object.entries(names).sort(freeFirst('palette')).map(([k])=>`<button type="button" data-palette-pick="${k}"${flag('palette',k)}><i>${icon('check')}</i><span>${names[k]}</span></button>`).join('');
  const pickers=Object.entries(parts).map(([k,name])=>`<div class="skin-picker"><label for="ui-${k}">${name}</label>
   <div><input id="ui-${k}" type="color" data-ui-color="${k}"><input type="text" aria-label="${name} HEX" data-ui-hex="${k}" maxlength="7" translate="no" spellcheck="false" autocomplete="off"></div></div>`).join('');
  const densityMenu=Object.entries(density).map(([k,name])=>`<button type="button" data-density-pick="${k}">${name}</button>`).join('');
@@ -102,7 +119,7 @@ A.openAppearance=(imported=null)=>{
    <button type="button" id="skin-import">${icon('upload')}导入主题</button>
    <input id="skin-file" type="file" accept=".json,application/json" hidden>
    <button type="button" id="skin-export">${icon('export')}导出主题</button>
-   <a id="skin-share" target="_blank" rel="noopener noreferrer" title="前往工坊预览，确认后再投稿。只带界面设置。">${icon('users')}分享主题</a>
+   <a id="skin-share" target="_blank" rel="noopener noreferrer" title="仅分享外观设置。">${icon('users')}分享主题</a>
   </div></div>
   <p id="skin-message" role="status" hidden></p>
   <div class="skin-layout">${layout}</div>
@@ -110,7 +127,7 @@ A.openAppearance=(imported=null)=>{
   <section data-pref-section="colors">
   <div class="skin-row"><h3>配色</h3><label><input type="checkbox" id="skin-follow">跟随风格配色</label></div>
   <div class="skin-palette">${swatches}</div>
-  <div class="skin-pickers">${pickers}</div>
+  <div class="skin-pickers"${I.member()?'':' hidden'}>${pickers}</div>
   </section>
   <section id="app-icon-picker" data-pref-section="icons">
    <div class="skin-row"><h3 id="icon-title">软件图标</h3><output aria-live="polite" translate="no"></output>
@@ -134,9 +151,10 @@ A.openAppearance=(imported=null)=>{
    <h3>界面动效</h3>
    <div class="skin-switches">
     <label><input type="checkbox" id="skin-motion">界面动画</label>
-    <label title="只在 Frost 的 2D 画布启用，3D 布景自动关闭"><input type="checkbox" id="skin-blur">Frost 背景模糊</label>
+    <label><input type="checkbox" id="skin-blur">面板毛玻璃</label>
     <p role="status" id="skin-note"></p>
    </div>
+   ${I.extras()}
   </section>
   <section data-pref-section="privacy">
    <h3>隐私与流量</h3>
@@ -154,7 +172,7 @@ A.openAppearance=(imported=null)=>{
   </section>
  </div></div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
    <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
-   <span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
+   <span id="skin-status" role="status"></span><span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
    ${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,830);
  const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
  const updateIndex=A.settingsIndex(list.parentElement,list,[
@@ -162,8 +180,10 @@ A.openAppearance=(imported=null)=>{
   ['type','type','字体与密度','Type & spacing'],['motion','eye','界面动效','Motion'],
   ['privacy','lock','隐私与流量','Privacy & data']
  ]);
- const font=A.typeface.mount(validate),icons=A.appIcon.mount();
+ const font=A.typeface.mount(validate),icons=A.appIcon.mount(validate);
  let busy=false,ended=false;
+ const effects=I.bind(document,()=>window.athAccess?.profile,()=>sync(),validate);
+ closePreview=()=>{if(!ended&&$('appearance-list')===list)A.close()};
  if(imported?.font)font.choose(imported.font);
  const message=(value='',error=false)=>{
   const m=$('skin-message');
@@ -183,27 +203,30 @@ A.openAppearance=(imported=null)=>{
  $('skin-peek').onclick=()=>peek(!modal.classList.contains('skin-preview'));
  modal.addEventListener('keydown',back,true);
  A.disposePanel=()=>{
+  closePreview=null;effects.dispose();
   ended=true;modal.classList.remove('skin-preview');modal.removeEventListener('keydown',back,true);
   icons.dispose();font.dispose();paint(current);syncSize();
  };
  function validate(){
   const ok=!list.querySelector('[aria-invalid=true]');
-  apply.disabled=$('skin-export').disabled=!ok||busy||font.busy();
+  const locked=!I.canApply(draft)||!I.allowed('icon',icons.value());
+  $('skin-status').textContent=locked?(C.i18n.english?'Sponsor preview':'赞助外观 · 仅预览'):'';
+  apply.disabled=$('skin-export').disabled=!ok||locked||busy||font.busy()||effects.busy();
   const share=$('skin-share');
   if(apply.disabled)share.removeAttribute('href');
   else share.href=C.workshop.base+'#submit/ui/'+C.themeSpec.recipe({appearance:draft,font:font.value()});
   $('skin-import').disabled=$('skin-reset').disabled=busy||font.busy();
-  $('skin-note').textContent=ok?'仅改变编辑界面。':'请输入六位十六进制颜色，如 #7DE6A8';
+  $('skin-note').textContent=ok?'':'请输入六位十六进制颜色，如 #7DE6A8';
  }
  $('skin-type').addEventListener('change',validate);
  $('skin-type-clear').addEventListener('click',validate);
  function sync(skip=null){
   const resize=root.dataset.ui!==draft.layout||root.dataset.density!==draft.density||root.dataset.uiSize!==String(draft.fontSize);
-  paint(draft);
+  paint(draft,effects.value());effects.sync(draft);
   $('skin-motion').checked=draft.motion;
   $('skin-blur').checked=draft.blur;
   $('skin-follow').checked=draft.follow;
-  const radius=draft.radius??layouts[draft.layout][3];
+  const radius=draft.radius??I.recipe('layout',draft.layout)?.[0]??layouts[draft.layout][3];
   $('skin-radius').value=radius;$('skin-radius').style.setProperty('--pct',radius*5+'%');
   $('radius-readout').textContent=radius+' px';
   $('radius-reset').disabled=draft.radius===null;
@@ -213,7 +236,7 @@ A.openAppearance=(imported=null)=>{
   for(const b of list.querySelectorAll('[data-theme]'))b.setAttribute('aria-pressed',String(draft.layout===b.dataset.theme));
   for(const b of list.querySelectorAll('[data-density-pick]'))b.setAttribute('aria-pressed',String(draft.density===b.dataset.densityPick));
   for(const b of list.querySelectorAll('[data-palette-pick]')){
-   const k=b.dataset.palettePick,p=k==='custom'?draft.custom:palettes[k];
+   const k=b.dataset.palettePick,p=k==='custom'?draft.custom:actual({palette:k});
    b.hidden=!p;if(!p)continue;
    b.setAttribute('aria-pressed',String(k===draft.palette));
    b.style.setProperty('--swatch',p.accent);b.style.setProperty('--tick',ink(p.accent));
@@ -230,7 +253,7 @@ A.openAppearance=(imported=null)=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.theme){
    draft.layout=b.dataset.theme;
-   if(draft.follow)draft.palette=layouts[draft.layout][2];
+   if(draft.follow)draft.palette=I.follow(draft);
   }else if(b.dataset.palettePick){
    draft.palette=b.dataset.palettePick;draft.follow=false;
   }else if(b.dataset.densityPick)draft.density=b.dataset.densityPick;
@@ -243,14 +266,14 @@ A.openAppearance=(imported=null)=>{
   const el=e.target,k=el.dataset.uiColor||el.dataset.uiHex;
   if(el.id==='skin-size'){draft.fontSize=el.valueAsNumber;sync();return}
   if(el.id==='skin-radius'){draft.radius=el.valueAsNumber;sync();return}
-  if(!Object.hasOwn(parts,k))return;
+  if(!I.member()||!Object.hasOwn(parts,k))return;
   const c='#'+el.value.trim().replace(/^#/,'').toLowerCase();
   if(!hex(c)){el.setAttribute('aria-invalid','true');validate();return}
   el.removeAttribute('aria-invalid');draft.custom={...actual(draft),[k]:c};draft.palette='custom';draft.follow=false;sync(el);
  };
  for(const k of ['motion','blur','follow'])$('skin-'+k).onchange=e=>{
   draft[k]=e.target.checked;
-  if(k==='follow'&&draft.follow)draft.palette=layouts[draft.layout][2];
+  if(k==='follow'&&draft.follow)draft.palette=I.follow(draft);
   sync();
  };
  list.addEventListener('focusout',e=>{
@@ -275,23 +298,25 @@ A.openAppearance=(imported=null)=>{
   finally{busy=false;if(!ended)validate()}
  };
  $('skin-export').onclick=()=>{
+  validate();if(apply.disabled)return;
   const portable=C.themeSpec.portable(draft,font.value());
   C.download(new Blob([JSON.stringify(portable,null,2)],{type:'application/json'}),'AThumbNail-'+draft.layout+'-'+draft.palette+'.theme.json');
   message(font.value()==='local'?'导出的主题使用系统字体，不含本地字体文件。':'已导出当前主题，可以发给朋友。');
  };
- $('skin-reset').onclick=()=>{draft=defaults();message();font.reset();icons.reset();sync()};
+ $('skin-reset').onclick=()=>{draft=I.fallback();effects.reset();message();font.reset();icons.reset();sync()};
  apply.onclick=async()=>{
-  if(apply.disabled)return;
+  validate();if(apply.disabled)return;
   if(showCount&&$('usage-count').checked!==priorCount&&!(usage.local?usage.setDesktop:usage.setAllowed)($('usage-count').checked)){
    message(usage.local?'无法保存到本机':'无法保存统计偏好，请检查浏览器的 Cookie 设置。',true);return;
   }
   if($('usage-saver').checked!==priorSaver&&!usage.setSaver($('usage-saver').checked)){
    message('无法保存到本机',true);return;
   }
-  if(!await font.save()||ended)return;
+  if(!await font.save()||ended||!await effects.save()||ended)return;
+  validate();if(apply.disabled)return;
+  current=I.available(draft);
+  try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机');return}
   icons.save();
-  current=normalize(draft);
-  try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机')}
   A.close();
  };
  sync();updateIndex();

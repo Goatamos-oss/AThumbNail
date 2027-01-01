@@ -12,11 +12,15 @@ const colors={
 const bundled=null;
 const label=id=>(colors[id]||['默认','Default'])[C.i18n.english?1:0];
 const known=id=>typeof id==='string'&&Object.hasOwn(colors,id);
+const I=window.athInterface;
 let current='default';
-try{
- const saved=localStorage.getItem(key);
- if(known(saved))current=saved;
-}catch{}
+function read(user){
+ try{
+  const value=localStorage.getItem(key);
+  return known(value)&&I.allowed('icon',value,user)?value:'default';
+ }catch{return 'default'}
+}
+current=read();
 const path=(id=current)=>known(id)?bundled?.[id]||'assets/icon-'+id+'.png':'icon.svg';
 function paint(id){
  const src=path(id);
@@ -27,20 +31,27 @@ function paint(id){
  if(link&&link.getAttribute('href')!==src){
   link.type=known(id)?'image/png':'image/svg+xml';link.href=src;
  }
+ window.dispatchEvent(new CustomEvent('ath-icon',{detail:src}));
 }
-function mount(){
+function mount(validate){
  const root=document.getElementById('app-icon-picker'),name=root.querySelector('output');
  const select=root.querySelector('[role=group]'),buttons=[];
- let draft=current;
+ let draft=current,ready=false;
  function choose(id){
   draft=known(id)?id:'default';
   paint(draft);name.textContent=label(draft);
   for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.appIcon===draft));
   root.querySelector('#app-icon-default').disabled=draft==='default';
+  if(ready)validate?.();
  }
  for(const id of Object.keys(colors)){
   const b=document.createElement('button'),img=new Image(38,38);
   b.type='button';b.dataset.appIcon=id;b.title=label(id);b.setAttribute('aria-label',label(id));
+  if(!I.allowed('icon',id)){
+   b.dataset.locked='';b.title+=C.i18n.english?' · Sponsor preview':' · 赞助预览';b.setAttribute('aria-label',b.title);
+  }
+  const glow=I.recipe('icon',id);
+  if(glow){b.style.setProperty('--badge-a',glow[0]);b.style.setProperty('--badge-b',glow[1]);b.classList.add('gem')}
   img.alt='';img.src=path(id);img.draggable=false;b.append(img);
   b.onclick=()=>choose(id);buttons.push(b);select.append(b);
  }
@@ -53,12 +64,13 @@ function mount(){
   e.preventDefault();e.stopPropagation();
   const next=buttons[(i+delta+buttons.length)%buttons.length];next.focus();choose(next.dataset.appIcon);
  };
- choose(draft);
+ choose(draft);ready=true;
  return {
+  value:()=>draft,
   reset:()=>choose('default'),
   focus:()=>{(buttons.find(b=>b.dataset.appIcon===draft)||buttons[0]).focus({preventScroll:true});root.scrollIntoView({block:'center'})},
   save(){
-   if(draft===current)return;
+   if(draft===current||!I.allowed('icon',draft))return;
    current=draft;
    try{localStorage.setItem(key,current)}catch{A.toast('无法保存到本机')}
    A.desktop?.icon(current);
@@ -66,6 +78,13 @@ function mount(){
   dispose:()=>paint(current)
  };
 }
+const refresh=user=>{
+ const next=read(user);if(current===next)return;
+ current=next;paint(current);
+};
+window.addEventListener('ath-appearance-session',()=>refresh());
+window.addEventListener('ath-access-paused',()=>refresh(null));
+window.addEventListener('ath-appearance-expired',()=>refresh(null));
 paint(current);
 A.appIcon={path,mount,restore:()=>{if(current!=='default')A.desktop?.icon(current)}};
 })();

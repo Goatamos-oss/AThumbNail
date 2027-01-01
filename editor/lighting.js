@@ -5,13 +5,16 @@
 C.installLighting=installLighting;
 const {clamp,rgb}=C,deg=Math.PI/180;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-C.kickDefaults={kickEnabled:false,kickPower:110,kickColor:'#ff431e',kickAngle:105,kickHeight:18,kickHard:1.2,kickProps:false};
-C.kickRanges={kickPower:[0,300],kickAngle:[-180,180],kickHeight:[-90,90],kickHard:[1,6]};
+C.kickDefaults={kickEnabled:false,kickPower:110,kickColor:'#ff431e',kickAngle:105,kickHeight:18,kickHard:1.2,kickProps:false,
+ kickBEnabled:false,kickBPower:105,kickBColor:'#21cbff',kickBAngle:-110,kickBHeight:25,kickBHard:1.4,kickBProps:false,
+ rimGain:0,rimWidth:22};
+C.kickRanges={kickPower:[0,500],kickAngle:[-180,180],kickHeight:[-90,90],kickHard:[1,6],
+ kickBPower:[0,500],kickBAngle:[-180,180],kickBHeight:[-90,90],kickBHard:[1,6],rimGain:[0,200],rimWidth:[1,90]};
 C.validKick=l=>l&&Object.keys(C.kickDefaults).every(k=>{
  const v=l[k],range=C.kickRanges[k];
  if(v===undefined)return true;
  if(range)return Number.isFinite(v)&&v>=range[0]&&v<=range[1];
- return k==='kickColor'?typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v):typeof v==='boolean';
+ return k==='kickColor'||k==='kickBColor'?typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v):typeof v==='boolean';
 });
 C.lightDefaults={
  ...C.kickDefaults,grain:0,
@@ -34,7 +37,10 @@ C.lightFor=(l,a)=>{
  // and screen-space outline. It doesn't change the key's shadow map.
  const kick=l.kickEnabled&&l.kickPower?{dir:C.kickDirection(l),kickAngle:l.kickAngle,kickHeight:l.kickHeight,hard:l.kickHard,props:!!l.kickProps,
   rgb:rgb(l.kickColor).map(n=>n*l.kickPower/25500)}:undefined;
- return {dir,castDir,kick,point:l.source==='point',shadowLength:l.shadowLength??100,tint:rgb(l.tint),intensity:l.key/100*power,ambient:l.ambient/100,fill:rgb(l.fill||'#afcfff'),
+ const kickB=l.kickBEnabled&&l.kickBPower?{dir:C.kickDirection({kickAngle:l.kickBAngle,kickHeight:l.kickBHeight}),
+  kickAngle:l.kickBAngle,kickHeight:l.kickBHeight,hard:l.kickBHard,props:!!l.kickBProps,
+  rgb:rgb(l.kickBColor).map(n=>n*l.kickBPower/25500)}:undefined;
+ return {dir,castDir,kick,kickB,point:l.source==='point',shadowLength:l.shadowLength??100,tint:rgb(l.tint),intensity:l.key/100*power,ambient:l.ambient/100,fill:rgb(l.fill||'#afcfff'),
   cool:(l.cool??38)/100,bounce:(l.bounce??0)/100,occlusion:(l.occlusion??50)/100,self:(l.self??72)/100,specular:(l.specular??42)/100,skyReflection:(l.skyReflection||0)*.01};
 };
 C.kickDirection=(l,cam)=>{
@@ -148,16 +154,20 @@ C.resolveRigEdges=(buf,z,w,h)=>{
  if(n>=pending.length-1)return;
  for(let i=0;i<n;i+=2)pixels[pending[i]]=pending[i+1];
 };
+function addKick(ambient,n,k,prop){
+ if(!k||prop&&!k.props)return;
+ const gain=Math.pow(clamp(dot(n,k.dir)),k.hard);
+ for(let i=0;i<3;i++)ambient[i]+=k.rgb[i]*gain;
+}
 function lightSurface(q,light,actor){
  const {dir,tint,fill}=light,n=q.bendStrip||q.n,ld=dot(n,dir);
  if(light.voxelAxes&&!q.interior&&!actor.motes&&!actor.sheet&&!actor.stageBlock){
   const [left,right]=light.voxelAxes;
   const diffuse=Math.min(1,.4+.6*(Math.max(0,dot(n,left))+Math.max(0,dot(n,right))));
   const ambient=light.blockTint.map(channel=>channel*diffuse*light.level);
-  const kick=light.kick;
-  if(kick&&!q.luminous&&(kick.props||!actor.modelOnly)){
-   const gain=Math.pow(clamp(dot(n,kick.dir)),kick.hard);
-   for(let i=0;i<3;i++)ambient[i]+=kick.rgb[i]*gain;
+  if(!q.luminous){
+   addKick(ambient,n,light.kick,actor.modelOnly);
+   addKick(ambient,n,light.kickB,actor.modelOnly);
   }
   return {ambient,direct:[0,0,0],highlight:[0,0,0],ld:0};
  }
@@ -180,10 +190,9 @@ function lightSurface(q,light,actor){
  // a backlit shot without washing out the far side or rotating the cast.
  const reflected=(light.bounce||0)*clamp(1.04*dir[0]*n[0]-.13*n[1]+.58*n[2]);
  const ambient=fill.map((t,i)=>base*(1-(1-t/255)*light.cool)+reflected*(.72+.28*tint[i]/255));
- const kick=light.kick;
- if(kick&&!q.luminous&&!actor.motes&&!actor.sheet&&(kick.props||!actor.stageBlock&&!actor.modelOnly)){
-  const gain=Math.pow(clamp(dot(n,kick.dir)),kick.hard);
-  for(let i=0;i<3;i++)ambient[i]+=kick.rgb[i]*gain;
+ if(!q.luminous&&!actor.motes&&!actor.sheet){
+  addKick(ambient,n,light.kick,actor.stageBlock||actor.modelOnly);
+  addKick(ambient,n,light.kickB,actor.stageBlock||actor.modelOnly);
  }
  // A sky card on upward-facing armor reflects the sky even when the
  // sun is below the horizon or behind the figure. Skip held props.

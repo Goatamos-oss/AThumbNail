@@ -2,6 +2,14 @@
 require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('T005');
  await p.route('https://amosgame.com/athumbnail/api/community/feed?**',r=>r.fulfill({json:{page:1,next:false,items:[]},headers:{'Access-Control-Allow-Origin':'*'}}));
+ // Pasted asset codes use the same local-device login as template codes.
+ await p.route('https://amosgame.com/athumbnail/api/community/desktop/read',r=>{
+  const {action,token}=r.request().postDataJSON();
+  const headers={'Access-Control-Allow-Origin':'*'};
+  if(action==='redeem'&&token==='a'.repeat(43))return r.fulfill({headers,json:{name:'Test',token:'b'.repeat(43)}});
+  if(action==='status'&&token==='b'.repeat(43))return r.fulfill({headers,json:{name:'Test'}});
+  return r.fulfill({headers,status:401});
+ });
  const {atlas,json,posts}=await p.evaluate(async()=>{
   const W=C.workshop;
   function png(w,h){
@@ -47,6 +55,11 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.setInputFiles('#publish-json',{name:'tile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(json))});
  await p.click('#publish-build');await p.waitForSelector('#publish-check:enabled');
  await p.check('#publish-check');await shot(p,'work-model');await p.keyboard.press('Escape');
+ await click('workshop');await p.click('#work-account');
+ await p.locator('#access-choice a').evaluate(a=>a.addEventListener('click',e=>e.preventDefault()));
+ await p.click('#access-choice a');await p.fill('#desktop-pass','ATH-'+'a'.repeat(43));
+ await p.click('#access-choice form button');await p.waitForSelector('#work-account:has-text("退出桌面登录")');
+ await p.keyboard.press('Escape');
  await apply('block','new');
  const firstBlock=await p.evaluate(()=>A.selected().obj.file);
  assert.ok(firstBlock.startsWith('file-'));await apply('block','current');

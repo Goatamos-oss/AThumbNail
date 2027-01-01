@@ -98,6 +98,7 @@
   if(u.official===true&&u.id!=='studio'){a.title=tr('OP 管理员','OP Admin');a.append(el('b','author-op','OP'))}
   else if(u.id==='studio'){a.append(icon('check'));a.title=tr('官方示例','Sample project')}
   else a.title='@'+u.login;
+  if(u.reviewerBadge===true)a.append(el('b','reviewer-title',tr('审核员','Reviewer')));
   if(u.supporter===true)a.append(el('b','support-badge',tr('赞助者','Supporter')));
   if(showFans&&Number.isSafeInteger(u.followers)){
    const fans=el('span','author-fans'),count=u.followers;
@@ -130,18 +131,33 @@
   caption.append(title,el('small',null,appearance?tr('界面主题','UI theme'):p.project?tr('含工程','Project included'):kindName(p.kind)));
   const meta=el('div','work-caption');
   meta.append(author(p.author,true));
-  if(!p.example){
+  container.append(shot,caption);
+  if(!p.example&&p.state==='published'){
    const period=ranking?.period,days=period&&periods[period][2];
    const count=days?p.periodLikes:p.likes;
    const total=tr('累计 '+p.likes+' 个赞',p.likes+(p.likes===1?' like':' likes')+' in total');
    const label=days?tr('近 '+days+' 天 '+count+' 个赞',count+(count===1?' like':' likes')+' in '+days+' days')+' · '+total:total;
-   const score=el('small','work-score');
-   score.append(icon('like'),String(count));score.title=label;score.setAttribute('aria-label',label);meta.append(score);
+   const stats=el('div','work-stats');
+   const stat=(glyph,value,name,marked=false,tooltip='')=>{
+    const valid=Number.isSafeInteger(value)&&value>=0;
+    if(!valid&&!marked)return;
+    const text=valid?value.toLocaleString('en-US'):tr('已收藏','Saved');
+    const description=tooltip||(valid?name+' '+text:text);
+    const score=el('span','work-score'+(marked?' is-marked':''));
+    score.append(icon(glyph),text);score.title=description;score.setAttribute('aria-label',description);
+    stats.append(score);
+   };
+   stat('comment',p.comments,tr('评论','Comments'));
+   stat('fav',p.saves,tr('收藏','Saves'),p.saved);
+   stat('thumb',count,tr('点赞','Likes'),p.liked,label);
+   container.append(stats);
   }
-  container.append(shot,caption,meta);return container;
+  container.append(meta);return container;
  }
  async function read(path,data,csrf=''){
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),data?30000:9500);
+  const upload=data?.image&&/^posts(?:\/\d+)?$/.test(path);
+  const delay=upload?90000:data?30000:path.startsWith('submissions/')?4500:9500;
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),delay);
   try{
    const opts={cache:'no-store',credentials:'same-origin',redirect:'error',signal:ctl.signal};
    if(data){
@@ -150,9 +166,14 @@
     if(csrf)opts.headers['X-Ath-CSRF']=csrf;
    }
    const res=await fetch(api+path,opts);
-   const json=await res.json();
-   if(!res.ok)throw Object.assign(new Error('community'),{code:json.error,status:res.status});
+   const json=await res.json().catch(()=>null);
+   if(!res.ok||!json)throw Object.assign(new Error('community'),
+    {code:json?.error||(res.status===413?'uploadSize':res.status===429?'limit':'noReply'),status:res.status});
    return json;
+  }catch(e){
+   if(ctl.signal.aborted)throw Object.assign(new Error('timeout'),{code:'timeout'});
+   if(e instanceof TypeError)throw Object.assign(new Error('connection'),{code:'connection'});
+   throw e;
   }finally{clearTimeout(timer)}
  }
  function reviewNotice(member){
@@ -478,7 +499,7 @@
   if(status){
    status.hidden=!!picks.length||(!failed&&!loaded);
    status.textContent=failed?tr('暂时加载不了作品，请稍后再试。','Couldn’t load this collection. Please try again.'):
-    hot?tr('还没有公开作品。','No public work yet.'):tr('还没有精选作品，去看看热门吧。','No featured work yet. Try Popular.');
+    hot?tr('还没有公开作品。','No public work yet.'):tr('暂无精选作品','No featured work yet.');
   }
  }
  function switchFeed(){

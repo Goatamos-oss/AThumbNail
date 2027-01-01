@@ -3,6 +3,70 @@
 (() => {
 'use strict';
 const C=window.CoverStudio;
+const doubleStrokes=new WeakMap();
+// For two strokes measure the distance to the silhouette once, including
+// holes and detached pixels. The two passes use a bounded temporary mask.
+function rings(image,inside,outside,a){
+ const extra=Math.ceil(inside+outside)+2;
+ const w=image.width+2*extra,h=image.height+2*extra;
+ const k=Math.min(1,Math.sqrt(3600000/(w*h)));
+ const target=C.canvas(w,h),ctx=target.getContext('2d');
+ const tmp=C.canvas(Math.ceil(w*k),Math.ceil(h*k)),g=tmp.getContext('2d',{willReadFrequently:true});
+ const W=tmp.width,H=tmp.height,N=W*H;
+ g.drawImage(image,extra*W/w,extra*H/h,image.width*W/w,image.height*H/h);
+ const mask=g.getImageData(0,0,W,H),buf=mask.data,d=new Float32Array(N);
+ const root2=Math.SQRT2,D=(inside+outside)*k+1;
+ for(let j=0,p=0;j<H;j++)for(let i=0;i<W;i++,p++){
+  const alpha=buf[4*p+3];
+  d[p]=alpha>25?1-alpha/255:D;
+  if(i>0)d[p]=Math.min(d[p],d[p-1]+1);
+  if(j>0){
+   let v=Math.min(d[p],d[p-W]+1);
+   if(i>0)v=Math.min(v,d[p-W-1]+root2);
+   if(i<W-1)v=Math.min(v,d[p-W+1]+root2);
+   d[p]=v;
+  }
+ }
+ const inner=C.rgb(a.stroke||'#ffffff'),outer=C.rgb(a.outerStroke||'#100d19');
+ for(let j=H-1,p=N-1;j>=0;j--)for(let i=W-1;i>=0;i--,p--){
+  let v=d[p];
+  if(i<W-1)v=Math.min(v,d[p+1]+1);
+  if(j<H-1){
+   v=Math.min(v,d[p+W]+1);
+   if(i<W-1)v=Math.min(v,d[p+W+1]+root2);
+   if(i>0)v=Math.min(v,d[p+W-1]+root2);
+  }
+  d[p]=v;
+  const alpha=Math.min(1,D-.5-v),u=inside?Math.max(0,Math.min(1,inside*k+.5-v)):0;
+  if(alpha<=0){buf[p*4+3]=0;continue}
+  for(let n=0;n<3;n++)buf[p*4+n]=inner[n]*u+outer[n]*(1-u);
+  buf[p*4+3]=255*alpha;
+ }
+ g.putImageData(mask,0,0);
+ ctx.globalAlpha=(a.strokeOpacity??100)*.01;
+ ctx.drawImage(tmp,0,0,w,h);ctx.globalAlpha=1;
+ ctx.drawImage(image,extra,extra);
+ return {img:target,pad:extra};
+}
+function doubleOutline(sprite,a,scale){
+ const units=Math.ceil((a.outline||0)*scale),outer=Math.ceil((a.outerWidth||0)*scale);
+ if(!outer)return C.actorOutline(sprite,units,a.stroke||'#ffffff',a);
+ const key=[units,outer,a.stroke,a.outerStroke,a.strokeOpacity,a.strokeSoft].join('/');
+ const last=doubleStrokes.get(sprite);if(last?.key===key)return last;
+ let result;
+ if(a.strokeSoft){
+  const proxy={img:sprite.img,w:sprite.img.width,h:sprite.img.height,sc:sprite.sc};
+  const stroke=C.actorOutline(proxy,units+outer,a.outerStroke||'#100d19',a);
+  if(units){
+   const overlay=C.actorOutline({...proxy},units,a.stroke,{...a,strokeSoft:0});
+   stroke.img.getContext('2d').drawImage(overlay.img,stroke.pad-overlay.pad,stroke.pad-overlay.pad);
+  }
+  result={img:stroke.img,pad:stroke.pad};
+ }else result=rings(sprite.img,units,outer,a);
+ result.key=key;
+ if(result.img.width*result.img.height<=7000000)doubleStrokes.set(sprite,result);
+ return result;
+}
 // The studio, gallery and downloadable table share the authored foot positions.
 const plates=C.local.plates;
 C.plateByRef=Object.fromEntries(plates.map(p=>[p.ref,p]));
@@ -19,14 +83,14 @@ C.armorSet=mat=>Object.fromEntries(Object.keys(C.gearSlots).map(k=>[k,mat]));
 C.plateLight=plate=>({...C.lightDefaults,...C.lightPresets[0],bloom:7,...plate?.lighting,...C.coverSetups[plate?.ref]?.light});
 C.prepareActors=state=>{
  const b=state.background;
- const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon'||d.id==='first-person').map(d=>d.resource),state.army.item,state.army.left,...(b?.view?.teams||[]).flatMap(t=>[t.item,t.left])]);
+ const items=C.prepareItems([...state.actors.flatMap(a=>[a.left,a.right]),...(state.labels||[]).filter(d=>d.id==='resource-icon'||d.id==='first-person').map(d=>d.resource),...(state.labels||[]).filter(d=>d.id==='particle-dust_pillar'&&d.particleBlock).map(d=>d.particleBlock),state.army.item,state.army.left,...(b?.view?.teams||[]).flatMap(t=>[t.item,t.left])]);
  const capes=state.actors.filter(a=>a.cape&&!a.elytra&&Object.hasOwn(C.vanilla.capes,a.cape)).map(a=>a.cape);
  const cloth=[...new Set(capes)].map(id=>C.vanilla.loadCape(id).catch(()=>{
   C.app?.toast?.('披风未载入，可在「人物 → 装备」里重新选择。',true);
  }));
  const needRidges=state.ref==='J004'||(b?.kind==='plate'&&b.ref==='J005'&&b.snow!=null);
  const headgear=state.actors.map(a=>a.headItem?.key).filter(Boolean);
- return Promise.all([items,headgear.length&&C.prepareHeadItems(headgear),...cloth,needRidges&&C.prepareRidges(),C.gameUI?.prepare(state.labels||[])]);
+ return Promise.all([C.warmArenas(state),items,headgear.length&&C.prepareHeadItems(headgear),...cloth,needRidges&&C.prepareRidges(),C.gameUI?.prepare(state.labels||[])]);
 };
 C.loadBackdrop=async state=>{
  const b=state.background;
@@ -373,6 +437,26 @@ function silhouette(g,bg,b,area,k){
  g.save();g.beginPath();area.forEach(p=>g.lineTo(p[0],p[1]));g.closePath();g.clip();drawPhoto(g,bg,b,k);g.restore();
 }
 C.fxPoints={head:'头顶',face:'脸部',center:'身体',feet:'脚下',right:'右手',left:'左手',rightTip:'右手物品末端',leftTip:'左手物品末端'};
+// True crossing before a midpoint. If two blades miss, place the spark
+// between their closest points while leaving the pose untouched.
+C.bladeContact=(u,a,v,b)=>{
+ const dot=(x,y)=>x[0]*y[0]+x[1]*y[1],sub=(x,y)=>[x[0]-y[0],x[1]-y[1]];
+ const d=sub(a,u),e=sub(b,v),o=sub(v,u),det=d[0]*e[1]-d[1]*e[0];
+ if(Math.abs(det)>1e-6){
+  const t=(o[0]*e[1]-o[1]*e[0])/det,s=(o[0]*d[1]-o[1]*d[0])/det;
+  if(t>=0&&t<=1&&s>=0&&s<=1)return [u[0]+d[0]*t,u[1]+d[1]*t];
+ }
+ const closest=(x,y,z)=>{
+  const r=sub(z,y),len=dot(r,r),t=len?C.clamp(dot(sub(x,y),r)/len,0,1):0;
+  return [y[0]+t*r[0],y[1]+t*r[1]];
+ };
+ let min=Infinity,result;
+ for(const [x,y] of [[a,closest(a,v,b)],[b,closest(b,u,a)],[u,closest(u,v,b)],[v,closest(v,u,a)]]){
+  const gap=sub(x,y),n=dot(gap,gap);
+  if(n<min){min=n;result=[.5*(x[0]+y[0]),.5*(x[1]+y[1])]}
+ }
+ return result;
+};
 C.resolvedFx=(f,anchors)=>{
  if(!f.bind)return f;
  const point=(id,key)=>{
@@ -383,6 +467,18 @@ C.resolvedFx=(f,anchors)=>{
  };
  const a=point(f.bind,f.anchor),b=f.pair?point(f.pair,f.pairAnchor):a;
  if(!a||!b)return null;
+ const link=C.fxById[f.id]?.link;
+ if(link==='clash'&&f.pair&&f.anchor?.endsWith('Tip')&&f.pairAnchor?.endsWith('Tip')){
+  const u=point(f.bind,f.anchor.slice(0,-3)),v=point(f.pair,f.pairAnchor.slice(0,-3));
+  if(u&&v){
+   const [x,y]=C.bladeContact(u,a,v,b);
+   return {...f,x:x+f.x,y:y+f.y};
+  }
+ }
+ if((link==='weapon'||link==='bridge')&&f.pair&&f.align){
+  const dist=Math.hypot(b[1]-a[1],b[0]-a[0]);
+  if(dist>2)f={...f,width:C.clamp(dist*f.width/((link==='bridge'?.918:.73)*760),16,3600)};
+ }
  if(f.id==='light-trail'){
   if(f.pair&&f.align)f={...f,width:C.clamp(Math.hypot(b[1]-a[1],b[0]-a[0])*f.width/(.9*760),1,3600)};
   if(!f.pair){
@@ -396,7 +492,7 @@ C.resolvedFx=(f,anchors)=>{
 C.releaseFx=(f,points)=>{
  const pos=C.resolvedFx(f,points);
  Object.assign(f,{anchor:'free',bind:'',x:clampFx(pos?.x??640),y:clampFx(pos?.y??360)});
- if(pos&&f.id==='light-trail')f.width=Math.round(pos.width);
+ if(pos&&(f.id==='light-trail'||C.fxById[f.id]?.link))f.width=Math.round(pos.width);
  if(pos)f.angle=Math.round(((pos.angle+540)%360)-180);
  delete f.pair;delete f.pairAnchor;delete f.align;
 };
@@ -406,15 +502,14 @@ function drawEffect(g,pos,k,duel){
  if(side){g.save();C.clipLane(g,duel,side)}
  try{C.renderLayer(g,pos,pos.x,pos.y,k)}finally{if(side)g.restore()}
 }
-function* effects(g,layers,behind,k,anchors,duel,bands){
+// These passes are synchronous. A generator called without iteration
+// drops every ordinary effect in the viewport *and* in PNG output.
+function effects(g,layers,behind,k,anchors,duel){
  for(const layer of layers)if(layer.visible&&!layer.occlusion&&(layer.behind===behind||layer.id==='mist-bank')&&!C.isSpot(layer)){
   const fx=layer.id==='mist-bank'?C.mistLayer(layer,behind):layer;
   if(!fx.opacity)continue;
   const pos=C.resolvedFx(fx,anchors);
-  if(pos){
-   drawEffect(g,pos,k,duel);
-   if(bands)yield {band:'effect',item:pos,behind};
-  }
+  if(pos)drawEffect(g,pos,k,duel);
  }
 }
 C.resolvedLabel=(layer,actors)=>{
@@ -586,7 +681,7 @@ function motionTrail(g,sprite,a,x,y,scale,fast){
 // camera always use scene depth, even after switching layouts.
 const layerRank=a=>a.layer2d==='under'?-2:a.layer2d==='back'?-1:a.layer2d==='front'?1:0;
 C.actorDrawOrder=(a,b)=>{
- if(a.sceneLens&&b.sceneLens)return !!a.motes-!!b.motes||!!b.stageBlock-!!a.stageBlock||b.sceneLens.forward-a.sceneLens.forward;
+ if(a.sceneLens&&b.sceneLens)return !!a.motes-!!b.motes||!!b.stageBlock-!!a.stageBlock||!!b.echoPrint-!!a.echoPrint||b.sceneLens.forward-a.sceneLens.forward;
  if(a.sceneLens||b.sceneLens)return a.sceneLens?-1:1;
  return layerRank(a)-layerRank(b)||a.y-b.y;
 };
@@ -711,6 +806,7 @@ C.coverJobs=(state,width=1280,solo='',interactive=false)=>{
  }
  const projection=C.printBackdrop(state);
  const castActors=C.sceneActors(state,solo,projection).filter(a=>a.visible&&(!solo||a.id===solo||solo==='*'));
+ if(!solo)C.perform?.appendExposures(state,projection,castActors);
  const spots=C.spots(state,castActors);
  const orbs=solo?[]:C.orbSources(state,castActors);
  castActors.sort(C.actorDrawOrder);
@@ -996,9 +1092,9 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   }
   coverage?.record(a,sprite,x,y,scale,edge,side,state.duel);
   if(a.relight?.length&&!b.inMotion)sprite=C.relight.paint(sprite,a.relight);
-  const outline=Math.ceil(a.outline*scale);
-  const {img:shown,pad}=C.actorOutline(sprite,outline,a.stroke||'#ffffff',a);
-  const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+  const {img:cutout,pad}=doubleOutline(sprite,a,scale);
+  const shown=a.echoPrint?C.perform.exposureWash(cutout,a.echoPrint):cutout;
+   const angle=a.rotation||0,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
   if(side){g.save();C.clipLane(g,state.duel,side)}
   const local=(u,v)=>[a.x+(u-a.x)*c-(v-a.y)*s,a.y+(u-a.x)*s+(v-a.y)*c];
   C.paintMasked(g,a.mask,g=>{
@@ -1015,13 +1111,14 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
      shadowSoft:(l.shadowSoft??5)+top*3,shadow:l.shadow*(1-.38*top)}:l,k,support?null:plate,edge);
     g.restore();
    }
-   g.save();if(a.stageLabel)g.globalAlpha*=a.stageAlpha*.01;C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
+   g.save();if(a.stageLabel||a.echoPrint)g.globalAlpha*=a.stageAlpha*.01;if(a.echoPrint?.glow)g.globalCompositeOperation='screen';C.clipLedge(g,edge);g.translate(a.x,a.y);g.rotate(t);
    if(a.trail>0&&a.trailLength>0)motionTrail(g,sprite,a,x-a.x,y-a.y,scale,interactive);
    const filter=a.depthBlur>0&&!interactive?'blur('+a.depthBlur*k+'px)':'none';
    const dx=x-a.x-pad/scale,dy=y-a.y-pad/scale,dw=shown.width/scale,dh=shown.height/scale;
    if(a.layerShadow&&!sprite.scene)C.withFilter(g,filter,ctx=>C.drawCutout(ctx,a,k,shown,dx,dy,dw,dh),[dx,dy,dw,dh]);
    else if(filter!=='none')C.drawFiltered(g,filter,shown,dx,dy,dw,dh);
    else g.drawImage(shown,dx,dy,dw,dh);
+   if(l.rimGain&&!sprite.scene&&!a.stageLabel&&!a.motes)C.paintDuelRim(g,sprite,job.light,l,t,x-a.x,y-a.y,scale,interactive,a.depthBlur&&!interactive?a.depthBlur*k:0);
    if(sprite.fragments)for(const [dx,dy,sz,color] of sprite.fragments){
     const u=a.size/32;g.fillStyle=color;g.fillRect(x-a.x+dx*u,y-a.y+dy*u,sz*u,sz*u);
    }
@@ -1038,7 +1135,7 @@ function* compose(canvas,state,bg,width,solo,interactive,jobs,track){
   anchors.set(a.id,points);
   const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
   const [cx,cy]=local(x+(bounds.left+bounds.w*.5)/scale,y+(bounds.top+bounds.h*.5)/scale);
-  if(track)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,stagePose:a.stagePose,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
+  if(track&&!a.echoPrint)boxes.push({uid:a.id,kind:a.stageLabel?'label':'actor',x:cx,y:cy,w:bounds.w/scale,h:bounds.h/scale,angle,sprite,poseView:{yaw:a.yaw,pitch:a.pitch,roll:a.roll,stagePose:a.stagePose,lensShift:a.lensShift},mask:a.mask,duel:side?state.duel:null,lane:side});
   if(cut){
    if(track)boxes.at(-1).plane=order.z;
    g.restore();

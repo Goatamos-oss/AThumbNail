@@ -16,11 +16,14 @@ A.floatPanel=(d,formFields)=>{
    <svg viewBox="-5 -5 110 110" aria-hidden="true"><polygon points="${xy}" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="6"/></svg>${names[id]}</button>`;
  }).join('')+'</div>';
  if(o){
-  const F=formFields(k=>o[k.split('.').pop()],'field');
+  const F=formFields(k=>o[k.split('.').pop()]??(k.endsWith('.diffuse')?48:0),'field');
   html+=line(btn('plane-drag',active?L('完成透视','Done'):L('拖动四角','Edit corners'),'focus','',active?'picked':''),
    btn('plane-clear',L('移除透视','Remove'),'undo'));
   if(active)html+=note(L('拖动蓝色角点。双击界面仍可编辑内容。','Drag the blue handles. Double-click a panel to edit its contents.'));
-  html+=F.color(L('玻璃颜色','Glass colour'),'o.floatPanel.tint')+
+  html+=F.slide(L('透出背景 (%)','Show backdrop (%)'),'o.floatPanel.glass',0,100)+
+   F.slide(L('毛玻璃模糊 (%)','Frost blur (%)'),'o.floatPanel.diffuse',0,100)+
+   F.slide(L('屏幕厚度 (%)','Screen depth (%)'),'o.floatPanel.thickness',0,100)+
+   F.color(L('玻璃颜色','Glass colour'),'o.floatPanel.tint')+
    F.slide(L('染色 (%)','Tint (%)'),'o.floatPanel.mix',0,100)+
    F.slide(L('边框 (%)','Rim (%)'),'o.floatPanel.rim',0,100)+
    F.slide(L('边缘发光 (%)','Edge glow (%)'),'o.floatPanel.glow',0,100)+

@@ -3,13 +3,13 @@ const path=require('node:path');
 require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const home=async()=>{
   await open('F056');
-  await p.click('#host [data-action=project-home]');
+  await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
   await p.waitForSelector('#project-appearance');
   await p.waitForFunction(()=>document.querySelector('.projects-panorama').naturalWidth>0);
  };
  const src=()=>p.evaluate(()=>document.querySelector('.projects-panorama').getAttribute('src').slice(0,30));
  await home();
- assert.match(await src(),/solstice/);
+ assert.match(await src(),/stormlight/);
  const original=await p.evaluate(()=>JSON.stringify(C.serialise(A.s,true)));
  await shot(p,'home-winter');
  await p.click('#project-appearance');
@@ -29,9 +29,9 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.click('#project-appearance');
  await p.setInputFiles('#project-image',{name:'bad.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
  await p.waitForSelector('#project-message');assert.match(await src(),/^data:image\/png/);
- await p.click('#project-reset');await p.waitForSelector('#project-snowfall');
+ await p.click('#project-reset');await p.waitForSelector('#project-snowfall',{state:'hidden'});
  await p.waitForFunction(async()=>!(await C.projectBanner()).image);
- assert.match(await src(),/solstice/);
+ assert.match(await src(),/stormlight/);
  await p.setViewportSize({width:320,height:556});
  await p.waitForTimeout(85);
  assert(await p.evaluate(()=>['.projects-scroll','#project-personal'].every(q=>{const t=document.querySelector(q);return t.scrollWidth<=t.clientWidth+1})));
@@ -40,4 +40,4 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.keyboard.press('Escape');assert(!await p.isVisible('#project-home'));
  assert.equal(await p.locator('#project-snowfall').count(),0);
  console.log('Home banner: native art, custom upload, invalid image, persistence, crop, snow off, independent exports, reset, phone and dismissal passed');
-});
+},{supporter:true});

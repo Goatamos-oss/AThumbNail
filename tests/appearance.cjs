@@ -22,7 +22,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await open('T005');
  assert.deepEqual(await style(),['classic','custom']);
  await preview();await p.click('#skin-reset');
- assert.deepEqual(await style(),['studio','mint']);
+ assert.deepEqual(await style(),['studio','tide']);
  await p.keyboard.press('Escape');
  assert.deepEqual(await style(),['classic','custom']);
  await preview();await p.click('[data-palette-pick=paper]');await p.click('[data-theme=ore]');
@@ -76,4 +76,4 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.ok(await p.locator('#worldview').isVisible());
  await shot(p,'appearance-world');
  console.log('PASS live custom colours, invalid hex, reload, undo preview, English, responsive sizes, contrast, migration, 3D scene');
-});
+},{supporter:true});

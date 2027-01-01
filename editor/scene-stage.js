@@ -49,6 +49,7 @@ C.validStage=view=>{
    typeof p.dim==='string'&&p.dim.length<81&&ranges(p.height,.3,16)&&ranges(p.heading,-720,720)&&
    (p.groundShadow==null||ranges(p.groundShadow,0,180))&&(p.raise==null||ranges(p.raise,-8,48))&&(p.tilt==null||ranges(p.tilt,-270,270))&&
    (p.poseAxes==null||array(p.poseAxes,2,360)&&ranges(p.poseAxes[1],-90,90))&&
+   (p.projectile==null||typeof p.projectile==='boolean')&&
    (p.legacyLift==null||typeof p.legacyLift==='boolean')&&
    (p.offset==null||array(p.offset,2,16))&&
    (p.on==null||typeof p.on==='string'&&p.on!==p.id&&p.on.length<=100)&&
@@ -164,7 +165,14 @@ C.restoreStagePose=(a,p,cam)=>{
  // Retain its pivot on migration, without changing any world coordinates.
  if(p.raise>0&&(p.tilt||a.rotation))p.legacyLift=true;
 };
+// A flying item rotates around its centre in world space. Existing display
+// props continue to use the original inventory grip and floor anchor.
+C.flightItem=k=>/^item\/(?:arrow|spectral_arrow|trident|egg|snowball|ender_pearl|wind_charge|fire_charge)$/.test(k);
 C.worldRig=(a,p)=>{
+ if(p?.projectile&&a?.modelOnly&&C.flightItem(a.right)){
+  const right={...a.hands.right,pitch:0,yaw:0,roll:a.modelRoll??a.roll??0,scale:100};
+  return {...a,stagePose:[p.tilt||0,0,0,0,0],inFlight:true,roll:0,rotation:0,shadow:0,hands:{...a.hands,right}};
+ }
  // This override belongs to the stand. A flat cutout may have been
  // intentionally shadowless against a painted backdrop.
  if(a&&p?.groundShadow!=null)a={...a,shadow:p.groundShadow};
@@ -550,8 +558,9 @@ function renderProxy(d,q){
   const k=d.resource;
   if(k.startsWith('block/')&&(C.handBlock(k)||C.tex(k))){a.stageBlock=k;a.stageBlockCut=d.blockCut}
   else if(k.startsWith('item/')&&(C.tex(k)||k==='item/shield')){
-   a.modelOnly=true;a.right=k;
+   a.modelOnly=true;a.right=k;a.modelRoll=d.modelRoll;
    const h=a.hands.right;h.y=8.6;h.z=-.35;h.yaw=68;h.pitch=-24;
+   if(k==='item/arrow'&&d.arrowTint)h.arrowTint=d.arrowTint;
   }else return null;
  }
  return a;
@@ -815,6 +824,7 @@ C.standSun=(data,p,l)=>{
 };
 C.stageLamp=(lamp,cam)=>{
  if(lamp.kick)lamp={...lamp,kick:{...lamp.kick,dir:C.kickDirection(lamp.kick,cam)}};
+ if(lamp.kickB)lamp={...lamp,kickB:{...lamp.kickB,dir:C.kickDirection(lamp.kickB,cam)}};
  if(lamp.point)return lamp;
  const [x,y,z]=lamp.dir,p=cam.pitch*deg;
  return {...lamp,dir:[x,y*Math.cos(p)-z*Math.sin(p),y*Math.sin(p)+z*Math.cos(p)]};

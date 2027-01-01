@@ -9,7 +9,8 @@ A.frameStrip=(key,min,max,fps=20)=>`<div class="frame-strip" data-clip="${key}" 
  <button type="button" data-frame-play aria-label="播放预览">▶ 播放预览</button>
  <button type="button" data-frame-step="1" title="下一帧" aria-label="下一帧">›</button></div>`;
 C.sampleActor=(d,a)=>{
- const t=A.previewClip;
+ const t=A.previewClip,m=d?.performing?.interpolated;
+ if(m?.actor&&!d.delivery&&m.id===C.subjectId(a))return m.actor;
  return t&&t.d===d&&!d?.delivery&&t.id===C.subjectId(a)?{...a,[t.key]:t.frame}:a;
 };
 A.sampleScene=s=>!A.previewClip||A.previewClip.d?s:{...s,

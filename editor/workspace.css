@@ -166,6 +166,7 @@ body.in-space>:is(#host,#command,#editor,#mobile){display:none!important}
 #space-shelf .shelf-grid button:hover,#space-shelf .shelf-grid button[aria-pressed=true]{background:#243852;border-color:#798ffc}
 .space-mod{margin:5px 10px 9px;justify-content:center;padding-block:6px}
 .space-mod small{margin-left:3px;color:#9bb9e4}
+#space-current:empty{display:none}
 #space-current{font-size:12px;color:#a9b8d1;line-height:1.55;padding:10px 13px;border-top:1px solid #313d52}
 #space-current b{color:var(--mint)}
 #space-actions{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:6px 12px 11px}

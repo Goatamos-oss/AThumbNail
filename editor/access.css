@@ -1,4 +1,4 @@
-/* Shared account choice for the download page and both editor shells. */
+/* Shared session and startup dialogs. */
 :is(#access-choice,#launch-update){color-scheme:light;position:fixed;inset:0;margin:auto;width:min(446px,calc(100vw - 24px));min-width:0;max-width:none;min-height:0;height:fit-content;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid #d8e2dc;border-radius:21px;color:#112f2e;background:#fffefa;box-shadow:0 18px 86px #02182055;line-height:1.5;text-align:left;font:15px/1.5 'Segoe UI Variable','Microsoft YaHei UI',sans-serif;letter-spacing:normal;user-select:text}
 :is(#access-choice,#launch-update):not([open]),:is(#access-choice,#launch-update) [hidden]{display:none!important}
 :is(#access-choice,#launch-update)[open]{display:block}
@@ -42,3 +42,53 @@
 #access-choice #desktop-pass{flex:1 1 0;width:0;cursor:text;caret-color:#102f2c}
 #access-choice form button[type=submit]{flex:0 0 auto;width:auto;white-space:nowrap}
 #access-choice #desktop-pass:focus{outline:3px solid #2383d4;outline-offset:2px}
+
+/* Keep editor contents out of view until the session is verified. */
+html[data-access-pending] body>:not(#access-choice):not(#launch-update):not(html[data-language-pending] #editor-language):not(#ath-launch){visibility:hidden!important;pointer-events:none!important}
+html[data-access-pending] body>dialog:not(#access-choice):not(#launch-update):not(html[data-language-pending] #editor-language):not(#ath-launch)::backdrop{background:transparent!important}
+html[data-access-pending="error"] body::after{content:'登录组件未能加载，请联网后重新打开。'}
+html[lang=en][data-access-pending="error"] body::after{content:'Sign-in could not load. Reconnect and reopen the app.'}
+html:not([data-language-pending])[data-access-pending=""] body:not(:has(#ath-launch))::after{content:'正在验证登录…';position:fixed;inset:0;display:grid;place-items:center;background:#10252b;color:#cff4e3;font:500 15px/1.6 system-ui,'Microsoft YaHei UI',sans-serif;z-index:2147483600}
+html:not([data-language-pending])[lang=en][data-access-pending=""] body:not(:has(#ath-launch))::after{content:'Checking sign-in…'}
+#access-choice::backdrop{background:#0b232bec}
+#access-choice .access-panel{background:radial-gradient(ellipse at 15% 0,#d8f5e9,transparent 39%),#fffefa}
+#access-choice .access-primary{margin:19px 0 9px}
+#access-choice .access-how{font-size:13px;line-height:1.6}
+#access-choice .access-retry{border-color:#cddad5;background:#fffefa;color:#155444;width:100%;margin:16px 0 3px}
+#access-choice .access-retry:hover{background:#ebf6f0}
+#access-choice .access-back{min-height:32px;padding:4px;margin:9px auto 0;font-size:13px;font-weight:500;color:#41645f}
+#access-choice .access-back:hover{text-decoration:underline}
+#access-choice [disabled]{opacity:.6;cursor:progress}
+#access-interrupted{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2147483630;padding:10px 17px;background:#fff0cf;color:#532e10;border:1px solid #ebce8b;border-radius:12px;font:500 14px system-ui;pointer-events:none}
+/* Launch and language selection use the same dark stage as the editor. */
+html[data-language-pending] #editor-language::backdrop,
+#ath-launch{background-color:#101c29;background-image:radial-gradient(ellipse at 50% 45%,#233b495c,transparent 64%),radial-gradient(#acdaf012 1px,transparent 1px);background-size:auto,24px 24px}
+html[data-language-pending] #editor-language{color:#f0f6fa;border-color:#374d5b;background:#162431;box-shadow:0 18px 80px #060b1261;max-width:min(436px,calc(100vw - 24px));padding:clamp(17px,4vw,31px)}
+html[data-language-pending] #editor-language .language-brand img{width:31px;height:31px}
+html[data-language-pending] #editor-language button{background:#1c2f3f;border-color:#3c5163;font-family:system-ui,"Microsoft YaHei UI",sans-serif}
+html[data-language-pending] #editor-language button:is(:hover,:focus-visible){background:#203e48;border-color:#7ee7d1;outline:0}
+html[data-language-pending] #editor-language label{line-height:1.5;flex-wrap:wrap;gap:4px}
+#ath-launch{position:fixed;inset:0;z-index:2147483610;display:grid;place-items:center;pointer-events:none;user-select:none;color:#f6fbff;font:500 14px/1.4 system-ui,"Microsoft YaHei UI",sans-serif}
+#ath-launch .launch-group{display:grid;justify-items:center;gap:15px}
+#ath-launch .launch-art{display:block;color:#558196;overflow:visible}
+#ath-launch .launch-copy{display:grid;justify-items:center;gap:16px;letter-spacing:0}
+#ath-launch .launch-copy b{font:800 33px/1.2 system-ui,sans-serif;letter-spacing:-1.5px}
+#ath-launch [role=status]{color:#b4c8d3;font-size:13px;line-height:1.55;white-space:nowrap}
+#ath-launch.launch-inline{inset:auto 16px 20px auto;background:none;animation:ath-load-in .15s .24s both}
+#ath-launch.launch-inline .launch-group{display:flex;align-items:center;gap:11px;background:#132431f5;border:1px solid #41606e;box-shadow:0 7px 28px #050f1e30;border-radius:14px;padding:13px 20px 13px 14px}
+#ath-launch.launch-inline .launch-art{width:60px;height:38px}
+#ath-launch.launch-inline .launch-copy{justify-items:start;gap:2px}
+#ath-launch.launch-inline .launch-copy b{font-size:15px;letter-spacing:-.45px}
+#ath-launch.launch-inline [role=status]{font-size:12px}
+#ath-launch .launch-front,#ath-launch .launch-back,#ath-launch .launch-plus,#ath-launch .launch-corners{transform-box:fill-box;transform-origin:center;animation:ath-load-front 1.86s cubic-bezier(.2,.74,.28,1) infinite}
+#ath-launch .launch-back{animation-name:ath-load-back}
+#ath-launch .launch-plus{animation-name:ath-load-plus}
+#ath-launch .launch-corners{animation-name:ath-load-frame}
+@keyframes ath-load-front{0%,100%{transform:translate(-2px,-1.5px)}26%,74%{transform:none}}
+@keyframes ath-load-back{0%,100%{transform:translate(3px,2.2px);opacity:.75}30%,74%{transform:none;opacity:1}}
+@keyframes ath-load-plus{0%,12%,100%{transform:scale(.6) rotate(-18deg);opacity:.57}32%{transform:scale(1.14) rotate(6deg);opacity:1}44%,77%{transform:none;opacity:1}}
+@keyframes ath-load-frame{0%,100%{transform:scale(1.04);opacity:.48}32%{transform:scale(.94);opacity:1}45%,74%{transform:none;opacity:.88}}
+@keyframes ath-load-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#ath-launch,#ath-launch *{animation:none!important}}
+@media(max-height:340px){html[data-language-pending] #editor-language{padding:14px 18px}}
+@media(max-width:400px){#ath-launch.launch-inline{inset:auto 8px 10px auto}}

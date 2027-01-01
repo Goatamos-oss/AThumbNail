@@ -82,7 +82,20 @@ function appendBurst(a,rotate,root,faces){
  const d=a.motes,yaw=rotate(0,a.yaw),view=rotate(a.pitch,0,a.roll),sign=d.flip?-1:1,q=a.sceneLens;
  const dx=root?(q.horizontal-root.horizontal)/root.unit:0,dy=root?(q.vertical-root.vertical)/root.unit:0;
  const dz=root?(root.forward-q.forward)/root.unit:0,k=root?q.unit/root.unit:1;
- for(const {x,y,z,w,h,tile,turn} of C.moteLayout(d)){
+ const walls=new Set();
+ for(const {x,y,z,w,h,tile,turn,wall} of C.moteLayout(d)){
+  if(wall){
+   if(walls.has(wall))continue;
+   walls.add(wall);
+   const [p,p1,p2,p3]=wall.corners.map(([x,y,z])=>{
+    const v=view(yaw([sign*x*16,y*16,z*16]));
+    return [v[0]*k+dx,v[1]*k+dy,v[2]*k+dz];
+   });
+   const src=wall.tile;
+   faces.push({p,p1,p2,p3,n:[0,0,1],mote:p,bb:true,luminous:true,
+    src,atlas:src.width,uv:[0,0,src.width,src.height]});
+   continue;
+  }
   const m=view(yaw([sign*x*16,y*16,z*16])),c=Math.cos(turn),s=Math.sin(turn);
   if(root){m[0]=m[0]*k+dx;m[1]=m[1]*k+dy;m[2]=m[2]*k+dz}
   const corner=(u,v)=>[m[0]+(u*w*c-v*h*s)*8*k,m[1]+(v*h*c+u*w*s)*8*k,m[2]];

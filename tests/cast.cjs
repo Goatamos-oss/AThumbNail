@@ -1,20 +1,9 @@
 'use strict';
 // Keep each of the surrounding players editable. Check cache misses and
 // output bytes rather than requiring wall-clock numbers from a specific PC.
-const {chromium}=require('playwright-core');
-const assert=require('node:assert/strict'),path=require('node:path');
-const {pathToFileURL}=require('node:url');
-const html=path.resolve(__dirname,'../editor/index.html');
-async function main(){
- const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
- try{
-  const p=await b.newPage({viewport:{width:1318,height:810}}),errors=[];
+require('./editor-page.cjs')(async({p,open:launch,assert})=>{
   p.setDefaultTimeout(55000);
-  p.on('pageerror',e=>errors.push(e.message));
-  await p.route(/^https?:/,require('../tools/vanilla-cache.cjs').resources);
-  await p.goto(pathToFileURL(html).href+'#F001');
-  await p.locator('#editor-language [data-locale="zh-CN"]').click();
-  await p.locator('#steps button').first().waitFor();await p.locator('#busy').waitFor({state:'hidden'});
+  await launch('F001');
   await p.evaluate(()=>{
    window.C=CoverStudio;window.A=C.app;
    const make=C.actorLane;
@@ -102,8 +91,5 @@ async function main(){
   assert.equal(await p.evaluate(()=>downloads),0);
   assert.equal(await p.evaluate(()=>stats.fallback),0);
   console.log('P001 · two cold jobs, fully reused on repeat, pixel-identical to 1080p serial render and cancellable 4K');
-  assert.deepEqual(errors,[]);
   console.log('F047 · 25 editable actors · drag cached · one-pose invalidation · exact cover and alpha · cancelled 4K · switching scenes OK');
- }finally{await b.close()}
-}
-main().catch(e=>{console.error(e);process.exitCode=1});
+});

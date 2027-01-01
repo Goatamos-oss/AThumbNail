@@ -10,11 +10,11 @@ const tools={
  rows:['方阵','从一角拖到对角，按地形排队'],
  ring:['围圈','从圆心向外拉出半径，成员朝向中心'],
  arc:['半圆','从圆心拖向队伍中间，朝向圆心'],
- erase:['橡皮','擦掉本队局部成员，半径 0 可点选单人'],
+ erase:['橡皮','半径为 0 时只移除一人'],
  pick:['独立成角色','点击一名队员，将其转为独立角色'],
  point:['朝向落点','点选一个方块，让全队看向这里'],
- move:['移动整队','点选整队的新中心，重新匹配地形'],
- copy:['复制整队','点选新队伍中心，原队会保留']
+ move:['移动整队','点击新位置移动整队'],
+ copy:['复制整队','点击放置队伍副本']
 };
 const glyphs={
  brush:[[6,6],[12,6],[18,6],[6,12],[12,12],[18,12],[24,12],[12,18],[18,18]],
@@ -100,7 +100,6 @@ C.setupTeamStudio=(d,api)=>{
    </div>`).join('')}</div>
    <div class="team-top"><b>绘制人群</b><small>${C.teamTotal(d.teams)} / ${C.castLimit}</small></div>
    <div class="team-brushes">${['brush','route','rows','ring','arc','erase'].map(k=>`<button type="button" data-team-mode="${k}" aria-pressed="${tool.mode===k}" title="${tools[k][1]}">${glyph(k)}${tools[k][0]}</button>`).join('')}</div>
-   <div class="team-caption">${hint()}</div>
    ${['brush','erase'].includes(tool.mode)?slider('半径','radius',0,12,tool.radius,' 格'):''}
    ${tool.mode==='route'?slider('列数','lanes',1,7,tool.lanes):''}
    ${!['erase','point','pick','move','copy'].includes(tool.mode)?slider('间距','spacing',1,6,tool.spacing,' 格')+slider('密度','density',5,100,tool.density,'%',5):''}
@@ -152,7 +151,7 @@ C.setupTeamStudio=(d,api)=>{
    </fieldset>
    <div class="team-line">${action('clear','清空站位','',disabled||!count)}${action('delete',t===pending?'取消新队伍':'移除队伍','team-danger',t.locked||!inScene(t)&&!d.teams.length)}</div>
   </section>`;
-  $('space-current').innerHTML='<b>地形吸附</b>　跳过水面、障碍和头顶空间不足的位置。<br>右键转镜头 · Esc 返回选择';
+  $('space-current').textContent='自动避开水面和障碍物。';
   for(const el of lens.querySelectorAll('[data-team-panel]'))el.ontoggle=()=>{
    if(!el.isConnected)return;
    if(el.open){

@@ -22,7 +22,7 @@ function atlasBuilder(previous,reuse){
  const surfaces=a=>a.lowerShade?null:JSON.stringify([a.exposure,a.saturation,a.contrast,a.faceExposure,
   a.headItem?0:a.armor?.helmet==='none'?0:a.visor||0]);
  const push=(f,a,slots,i,prev)=>{
-  if(f.mote){
+  if(f.mote&&!f.bb){
    // The same animated tile may be used by 128 billboards. Store it once.
    const {width:w,height:h,p:pixels}=f.src;
    if(!sprites.has(f.src)){
@@ -163,7 +163,7 @@ function atlasBuilder(previous,reuse){
    tiles.push({offset:before-start*9,end:vertices.length-start*9,tile});
    for(let k=before;k<vertices.length;k+=9)for(let j=0;j<3;j++){
     const p=vertices[k+j]-=origin[j];
-    if(f.mote){
+    if(f.mote&&!f.bb){
      const centre=f.mote[j],r=Math.hypot(vertices[k+3],vertices[k+4]);
      lo[j]=Math.min(lo[j],centre-r);hi[j]=Math.max(hi[j],centre+r);
     }else{lo[j]=Math.min(lo[j],p);hi[j]=Math.max(hi[j],p)}
@@ -429,6 +429,7 @@ C.navigationCast=d=>{
   if(!cache)return;
   const lamp=C.lightFor(l),scene=cache,camera=cameraBasis(cam);
   if(lamp.kick)lamp.kick.dir=C.kickDirection(l,cam);
+  if(lamp.kickB)lamp.kickB.dir=C.kickDirection(lamp.kickB,cam);
   return {serial,data:scene.data,boxes:boxes(scene.subjects,camera),pick:pic=>bindPicker(scene,camera,pic,v.render?.depth!==false),
    appearance:{lamp,focus,spots,embers:C.eyeLights(v),profile:l.lookGrade,table:lut?look.amount/100:0,match:!!personLight&&v.render?.environment!==false,depth:v.render?.depth!==false,contacts:v.render?.contact!==false,
     shadows:v.render?.cast!==false&&l.shadowMode==='cast'?cache.shadows:null,

@@ -4,7 +4,8 @@
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),{spawn}=require('node:child_process');
 const {createInterface}=require('node:readline'),assert=require('node:assert/strict');
 const {chromium}=require('playwright-core');
-const root=path.resolve(__dirname,'..'),pack=process.env.ATH_COMMUNITY_DIST?path.join(root,'dist/amosgame/athumbnail'):null;
+const root=path.resolve(__dirname,'..'),pack=process.env.ATH_COMMUNITY_ROOT?
+ path.resolve(process.env.ATH_COMMUNITY_ROOT):process.env.ATH_COMMUNITY_DIST?path.join(root,'dist/amosgame/athumbnail'):null;
 const cache=require('../tools/vanilla-cache.cjs'),qa=process.env.ATH_QA_DIR;
 const origin='https://amosgame.com',home=origin+'/athumbnail/',app=home+'community/';
 const mime={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.json':'application/json'};
@@ -38,6 +39,13 @@ function proxy(port,requests,r){
      const parts=[];response.on('data',a=>parts.push(a));
      response.on('end',()=>{
       const opts={status:response.statusCode,headers:{'content-type':response.headers['content-type']||'application/json'},body:Buffer.concat(parts)};
+       if(op==='/session'&&process.argv.includes('--legacy')){
+        const session=JSON.parse(opts.body);
+        delete session.submissionReceipts;
+        if(session.user)delete session.user.messageFilters;
+        if(session.user)delete session.user.reviewDetails;
+        opts.body=Buffer.from(JSON.stringify(session));
+       }
       if(response.headers['content-disposition'])opts.headers['content-disposition']=response.headers['content-disposition'];
       if(response.headers['access-control-allow-origin'])opts.headers['access-control-allow-origin']=response.headers['access-control-allow-origin'];
       if(response.headers['set-cookie'])opts.headers['set-cookie']=response.headers['set-cookie'].join('\n');
@@ -72,7 +80,9 @@ function proxy(port,requests,r){
 async function run(){
  const support=process.argv.includes('--support'),email=process.argv.includes('--email');
  const dashboard=process.argv.includes('--dashboard');
- const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py',...(support?['--support']:[]),...(email?['--email']:[]),...(dashboard?['--dashboard']:[])],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
+ const flags=[...(process.argv.includes('--submission')?['--submission']:[]),...(support?['--support']:[]),...(email?['--email']:[]),...(dashboard?['--dashboard']:[]),...(process.argv.includes('--access')?['--creator']:[])];
+  if(process.argv.includes('--legacy'))flags.push('--legacy');
+  const server=spawn(process.env.ATH_PYTHON||'python',['-B','tests/community_fixture.py',...flags],{cwd:root,stdio:['pipe','pipe','inherit'],windowsHide:true});
  let browser,last;
  try{
   const pipe=createInterface({input:server.stdout});
@@ -100,6 +110,10 @@ async function run(){
   async function shot(p,name){
    last=p;
    await p.evaluate(async()=>{await document.fonts.ready;await Promise.all(Array.from(document.images,img=>{img.loading='eager';return img.decode()}))});
+   if(await p.evaluate(()=>document.body.scrollWidth>innerWidth)){
+    console.log(await p.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+.5).map(e=>[e.localName,e.className?.toString(),Math.round(e.getBoundingClientRect().right)]).slice(0,18)));
+    if(qa)await p.screenshot({path:path.join(qa,name+'-overflow.jpg'),fullPage:true});
+   }
    assert.equal(await p.evaluate(()=>Math.max(0,document.body.scrollWidth-innerWidth)),0,name+' viewport');
    if(qa)await p.screenshot({path:path.join(qa,name+'.jpg'),quality:91,fullPage:true});
   }
@@ -109,6 +123,116 @@ async function run(){
    await p.waitForURL(app+'#'+key);if(selector)await p.locator(selector).first().waitFor();
   };
   const click=(p,name)=>p.getByRole('button',{name,exact:true}).first().click();
+  if(process.argv.includes('--legacy')){
+   const maker=await visit(0,'submit');
+   assert.ok((await maker.evaluate(()=>window.athShelf.read('session'))).user.reviewer);
+   await maker.locator('#artwork').setInputFiles(path.join(root,'site/art/solstice.webp'));
+   await maker.waitForFunction(()=>document.querySelector('.upload-preview img')?.naturalWidth>240);
+   await maker.fill('[name=title]','Legacy submission');
+   await maker.locator('label.tick input').first().check();
+   await shot(maker,'submission-before');
+   const attempts=[];
+   maker.on('request',r=>{if(r.url().startsWith(home+'api/community/'))attempts.push(r.url())});
+   await maker.route(home+'api/community/posts',r=>r.abort(),{times:1});
+   await click(maker,'提交审核');
+   await maker.getByText('查看我的稿件',{exact:true}).first().waitFor();
+   assert.equal(await maker.inputValue('[name=title]'),'Legacy submission');
+   assert.equal(await maker.locator('[value=pending]').isEnabled(),true);
+   assert.ok(!attempts.some(x=>x.includes('/submissions/')));
+   await shot(maker,'submission-retry');
+   const reply=maker.waitForResponse(r=>r.url()===home+'api/community/posts'&&r.request().method()==='POST');
+   await click(maker,'提交审核');
+   const res=await reply,body=await res.json();
+   assert.equal(res.status(),201);
+   assert.equal(body.state,'pending');
+   assert.ok(!Object.hasOwn(res.request().postDataJSON(),'receipt'));
+   await maker.getByText('审核中',{exact:true}).first().waitFor();
+   const mod=await visit(1,'post/'+body.id);
+   await click(mod,'通过');await click(mod.locator('#ask'),'通过');
+   await mod.waitForURL(app+'#review');
+   for(const i of [-1,0,1,2]){
+    const view=await visit(i,'post/'+body.id);
+    assert.match(await view.locator('.post-info .post-published').innerText(),/发布于 .*\d\d:\d\d:\d\d/);
+    assert.equal(await view.locator('.post-review').count(),0);
+    assert.equal(await view.locator('.reviewer-title').count(),0);
+    assert.equal(await view.locator('.review-facts').count(),0);
+    if(i===-1)await shot(view,'legacy-public');
+    await view.context().close();
+   }
+   const inbox=await visit(0,'notifications?filter=followers');
+   await inbox.getByText('当前粉丝',{exact:false}).first().waitFor();
+   for(const filter of ['mentions','projects','system']){
+    await inbox.click('.mailbox-tabs a[href$="'+filter+'"]');
+    await inbox.locator('.mailbox-tabs a[href$="'+filter+'"][aria-current]').waitFor();
+   }
+   await shot(inbox,'legacy-notices');
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('PASS pending service upgrade, submission after network failure, one public time, no unavailable details');return;
+  }
+  if(process.argv.includes('--submission')){
+   for(const [index,role] of [[0,'reviewer'],[2,'author']]){
+    const maker=await visit(index,'submit');
+    const roles=await maker.evaluate(async()=>{const {user}=await window.athShelf.read('session');return !!user?.reviewer});
+    assert.equal(roles,index===0);
+    await maker.locator('#artwork').setInputFiles(path.join(root,'site/art/solstice.webp'));
+    await maker.waitForFunction(()=>document.querySelector('.upload-preview img')?.naturalWidth>240&&!document.querySelector('[value=pending]').disabled);
+    await maker.fill('[name=title]','通关所有类型的世界');
+    await maker.locator('.extra-fields summary').click();await maker.fill('[name=caption]','新的一年新的视频');
+    await maker.locator('label.tick input').first().check();
+    let lost;
+    if(index===2){
+     // Fail before upload. Neither the selected image nor the text should change.
+     await maker.route(home+'api/community/posts',r=>r.abort(),{times:1});
+     await click(maker,'提交审核');
+     await maker.getByText('查看我的稿件',{exact:true}).first().waitFor();
+     assert.equal(await maker.inputValue('[name=title]'),'通关所有类型的世界');
+     assert.equal(await maker.inputValue('[name=caption]'),'新的一年新的视频');
+     assert.equal(await maker.locator('label.tick input').first().isChecked(),true);
+     assert.equal(await maker.locator('[value=pending]').isEnabled(),true);
+     assert.ok(await maker.locator('.upload-preview img').evaluate(i=>i.naturalWidth>240));
+     // On the next try the server commits, but the browser receives a proxy error.
+     await maker.route(home+'api/community/posts',r=>proxy(port,[],{
+      request:()=>r.request(),fulfill:async opts=>{
+       lost=JSON.parse(opts.body.toString());
+       await r.fulfill({status:502,contentType:'text/html',body:'Bad Gateway'});
+      }
+     }),{times:1});
+    }
+    const answer=maker.waitForResponse(r=>r.url()===home+'api/community/posts'&&r.request().method()==='POST');
+    await click(maker,'提交审核');const response=await answer;
+    const body=lost||await response.json();
+    console.log(role,'POST',response.status(),body.state||body.error,await maker.locator('.warn:visible').allTextContents());
+    assert.equal(response.status(),index===2?502:201);assert.equal(body.state,'pending');
+    await maker.getByText('审核中',{exact:true}).first().waitFor();
+    assert.equal(await maker.locator('.attachments').count(),0);
+    assert.equal(await maker.getByRole('button',{name:'通过',exact:true}).count(),0);
+    const mod=await visit(1,'review');await mod.getByText('通关所有类型的世界',{exact:true}).first().waitFor();
+    const mine=await maker.evaluate(()=>window.athShelf.read('posts?feed=mine'));
+    assert.equal(mine.total,1);
+    if(index===0){
+     await route(mod,'post/'+body.id,'.manage');
+     await click(mod,'通过');await click(mod.locator('#ask'),'通过');
+     await mod.waitForURL(app+'#review');
+     for(const i of [-1,0,1,2]){
+      const view=await visit(i,'post/'+body.id);
+      await view.locator('.post-info .reviewer-title').first().waitFor();
+      const stamp=await view.locator('.post-info .post-published').innerText();
+      assert.match(stamp,/发布于 .*\d\d:\d\d:\d\d/);
+      assert.equal(await view.locator('.post-review').count(),i===-1||i===2?0:1);
+      if(i===0||i===1){
+       await view.locator('.post-review summary').click();
+       await view.getByText('审核通过时间',{exact:true}).waitFor();
+       assert.match(await view.locator('.review-facts').innerText(),/SiteTester/);
+       if(i===1)await shot(view,'post-staff');
+      }else if(i===2)await shot(view,'post-guest');
+      await view.context().close();
+     }
+    }
+    await mod.context().close();await maker.context().close();
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+   console.log('Submission checks passed');return;
+  }
   if(process.argv.includes('--access')){
    assert.ok(pack,'Run with ATH_COMMUNITY_DIST=1 against the release candidate');
    const maker=await visit(0,'desktop');
@@ -128,52 +252,66 @@ async function run(){
    assert.ok(!await desktop.evaluate(value=>JSON.stringify(localStorage).includes(value),code));
    await desktop.reload();await desktop.waitForFunction(()=>entered);
    assert.equal(await desktop.locator('#access-choice').count(),0);
-   await route(maker,'me','.personal');await click(maker,'退出登录');
+   await route(maker,'me','.personal');
+   await maker.locator('.creator-score summary').click();
+   assert.match(await maker.locator('.creator-score p').innerText(),/公开作品/);
+   await click(maker,'退出登录');
    await maker.waitForURL(app+'#featured');await desktop.reload();
-   await desktop.locator('.access-guest').click();await desktop.waitForFunction(()=>entered);
+   await desktop.locator('#access-choice[open]').waitFor();
+   assert.equal(await desktop.evaluate(()=>entered),false);
+   assert.equal(await desktop.locator('.access-guest').count(),0);
+   await desktop.fill('#desktop-pass',code);await desktop.click('form button');
+   await desktop.waitForFunction(()=>document.querySelector('.access-status').textContent.includes('无效'));
    assert.equal(await desktop.evaluate(()=>athAccess.member),'');
-   await desktop.reload();await desktop.locator('.access-guest').waitFor();
-   const homePage=last=await maker.context().newPage();
+   const context=maker.context(),homePage=last=await context.newPage();
    await homePage.goto(home);
+   await homePage.locator('#ath-discover .toolnav').waitFor();
+   const card=homePage.locator('#ath-discover [data-post]').first();
+   await card.locator('.stats').waitFor();
+   assert.deepEqual(await card.locator('.stats span').allTextContents(),['2','1','1']);
+   await card.locator('button').first().click();await homePage.locator('.preview-sheet').waitFor();
+   assert.deepEqual(await homePage.locator('.preview-sheet .stats span').allTextContents(),['2','1','1']);
+   await homePage.keyboard.press('Escape');
+   await homePage.goto(app+'#latest');
+   const values=homePage.locator('.work-stats').first();
+   await values.waitFor();
+   assert.deepEqual(await values.locator('.work-score').allTextContents(),['2','1','1']);
+   await homePage.goto(home+'#download');
+   assert.ok(await homePage.locator('#download [download$=".exe"]').first().isVisible());
+   assert.equal(await homePage.locator('#access-choice').count(),0);
+   // A stale cookie and a cross-tab message never replace a server session.
    await homePage.evaluate(()=>{
-    window.downloadChoices=[];
-    document.addEventListener('click',e=>{
-     const a=e.target.closest('a[download$=".exe"],a[href$=".deb"]');
-     if(a){e.preventDefault();downloadChoices.push(a.href.split('?')[0].split('.').pop())}
-    });
+    document.cookie='ath_visit=guest;path=/athumbnail/;Secure';
+    sessionStorage.setItem('athumbnail.guest','1');
    });
-   await homePage.click('.hero-actions [download]');await homePage.locator('#access-choice').waitFor();
-   assert.equal(await homePage.locator('#access-choice li').first().evaluate(li=>getComputedStyle(li).color),'rgb(17, 47, 46)');
-   assert.deepEqual(await homePage.evaluate(()=>downloadChoices),[]);
-   if(qa)await homePage.screenshot({path:path.join(qa,'account-zh.jpg'),quality:91});
-   await homePage.keyboard.press('Escape');assert.deepEqual(await homePage.evaluate(()=>downloadChoices),[]);
-   await homePage.setViewportSize({width:340,height:696});
-   await homePage.click('.linux-panel a[href$=".deb"]');await homePage.locator('#access-choice').waitFor();
-   assert.ok(await homePage.locator('#access-choice').evaluate(d=>d.scrollWidth<=d.clientWidth));
-   if(qa)await homePage.screenshot({path:path.join(qa,'account-mobile.jpg'),quality:91});
-   await homePage.click('.access-guest');await homePage.click('.hero-actions [download]');
-   assert.deepEqual(await homePage.evaluate(()=>downloadChoices),['deb','exe']);
-   const visitCookie=(await maker.context().cookies(home)).find(c=>c.name==='ath_visit');
-   assert.equal(visitCookie.expires,-1);
-   const memberHome=last=await visit(-1,'continue');
-   await memberHome.goto(home);
-   await memberHome.evaluate(()=>{
-    window.resumed=0;
-    document.addEventListener('click',e=>{
-     if(e.target.closest('a[download$=".exe"]')){e.preventDefault();resumed++}
-    });
-   });
-   await memberHome.click('.hero-actions [download]');
-   const [signin]=await Promise.all([memberHome.context().waitForEvent('page'),memberHome.click('.access-primary')]);
+   await homePage.goto(home+'editor/#F056');
+   const gate='#access-choice[open]';
+   await homePage.locator(gate).waitFor();
+   await homePage.keyboard.press('Escape');
+   const withTools=fs.existsSync(path.join(pack,'tools/index.html'));
+   const tools=withTools?await context.newPage():null;
+   if(tools){
+    await tools.goto(home+'tools/#sound-library');
+    await tools.locator(gate).waitFor();
+    assert.equal(await tools.locator('.fx-group').count(),0);
+   }
+   await homePage.evaluate(()=>{const ch=new BroadcastChannel('ath-community-access');ch.postMessage('signed-in');ch.close()});
+   await homePage.locator(gate+' .access-status').filter({hasText:/还没有/}).waitFor();
+   assert.equal(await homePage.evaluate(()=>!!window.CoverStudio?.app?.s),false);
+   const [signin]=await Promise.all([context.waitForEvent('page'),homePage.click('.access-primary')]);
    await signin.locator('.signcard').waitFor();
-   await memberHome.context().addCookies([{...cookies[2],domain:'amosgame.com',secure:true,sameSite:'Lax',httpOnly:true,path:'/athumbnail/api/community/'}]);
-   await signin.reload();await memberHome.bringToFront();
-   await memberHome.waitForFunction(()=>resumed===1);
-   assert.equal(await memberHome.locator('#access-choice').count(),0);
-   await memberHome.click('.hero-actions [download]');
-   await memberHome.waitForFunction(()=>resumed===2);
+   await context.addCookies([{...cookies[2],domain:'amosgame.com',secure:true,sameSite:'Lax',httpOnly:true,path:'/athumbnail/api/community/'}]);
+   await signin.reload();
+   await homePage.waitForFunction(()=>athAccess.allowed&&!!CoverStudio.app.s&&document.querySelector('#busy').hidden,null,{timeout:60000});
+   if(tools)await tools.locator('.fx-group').first().waitFor();
+   assert.equal(await homePage.evaluate(()=>athAccess.member),'TestFan');
+   await homePage.evaluate(()=>{window.draft=CoverStudio.app.s;draft.name='QA unsaved'});
+   await route(signin,'me','.personal');await click(signin,'退出登录');
+   await homePage.locator(gate).waitFor();
+   if(tools)await tools.locator(gate).waitFor();
+   assert.ok(await homePage.evaluate(()=>!athAccess.allowed&&CoverStudio.app.s===draft&&draft.name==='QA unsaved'));
    assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-   console.log('PASS desktop connection, CORS, session revocation, guest lifetime and download choice');
+   console.log('PASS desktop code and CORS, revocation, public downloads, account-required editor'+(tools?' and toolbox':'')+', cross-tab sign-in and draft retention');
    return;
   }
   if(dashboard){
@@ -224,18 +362,24 @@ async function run(){
    assert.equal(await maker.locator('.mailbox-item').count(),1);
    await click(maker,'全部标为已读');await maker.locator('#inbox-link b').waitFor({state:'hidden'});
    await route(maker,'notifications?filter=unread','.mailbox-list .empty');
+   for(const filter of ['followers','mentions','projects','system','messages','income']){
+    await maker.click('.mailbox-tabs a[href$="'+filter+'"]');
+    await maker.locator('.mailbox-tabs a[href$="'+filter+'"][aria-current]').waitFor();
+    assert(await maker.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }
    await route(maker,'me','.profile-id');
    assert.equal(await maker.locator('.profile-id').innerText(),'ID 5012');
    await mod.setViewportSize({width:1440,height:920});await mod.goto(home);
-   await mod.locator('#review-notice').waitFor();
-   assert.equal(await mod.locator('#review-notice a[href$="#review"] b').innerText(),'1');
-   const entry=mod.locator('.all-works[href="community/"]');
+   const front=mod.locator('#ath-discover'),queue=front.locator('.review-queue[href$="#review"]');
+   await queue.waitFor();
+   assert.equal(await queue.locator('b').innerText(),'1');
+   const entry=front.locator('[data-cmd="nav:community"]');
    assert.ok((await entry.boundingBox()).height>=40);
    if(qa)await mod.screenshot({path:path.join(qa,'front.jpg'),quality:90,clip:{x:0,y:0,width:1440,height:210}});
-   if(qa)await entry.locator('../..').screenshot({path:path.join(qa,'entry.png')});
+   if(qa)await mod.screenshot({path:path.join(qa,'entry.png')});
    await mod.setViewportSize({width:320,height:700});
    assert.equal(await mod.evaluate(()=>document.body.scrollWidth),320);
-   await mod.click('#review-notice a[href$="#review"]');await mod.locator('.queues').waitFor();
+   await queue.click();await mod.locator('.queues').waitFor();
    await shot(mod,'review-small');
    assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
    console.log('PASS owner dashboard, reviewer grants and revocation, private notifications, front page and mobile layout');
@@ -358,8 +502,10 @@ async function run(){
   const openAttachment=async page=>{
    const wait=page.context().waitForEvent('page');
    await page.click('.attachments a[target=_blank]');const editor=last=await wait;
-   if(pack&&page===anonymous&&!(await page.context().cookies(home)).some(c=>c.name==='ath_visit')){
-    await editor.locator('#access-choice .access-guest').click();
+   if(page===anonymous&&!(await page.context().cookies(home+'api/community/session')).some(c=>c.name===cookies[2].name)){
+    await editor.locator('#access-choice[open]').waitFor();
+    await page.context().addCookies([{...cookies[2],domain:'amosgame.com',secure:true,sameSite:'Lax',httpOnly:true,path:'/athumbnail/api/community/'}]);
+    await editor.click('.access-retry');
    }
    await editor.locator('#steps button').first().waitFor({timeout:65000});
    await editor.locator('#busy').waitFor({state:'hidden',timeout:65000});
@@ -658,8 +804,8 @@ async function run(){
   console.log('PASS Community gallery, private transfer, creator, attachment, project download, editor import, review, likes, saves, follows, report, recall and responsive navigation');
  }catch(e){
   if(last&&!last.isClosed()){
-   console.error('Route',last.url().split('/').slice(-1)[0],await last.evaluate(()=>document.body.innerText.slice(-330)).catch(()=>null));
-   if(qa)await last.screenshot({path:path.join(qa,'club-error.png')}).catch(()=>{});
+   console.error('Route',new URL(last.url()).pathname,await last.evaluate(()=>document.body.innerText.slice(-330)).catch(()=>null));
+   if(qa&&!process.argv.includes('--access'))await last.screenshot({path:path.join(qa,'club-error.png')}).catch(()=>{});
   }
   console.error(errors.slice(0,3),missing.slice(0,3));throw e;
  }finally{server.stdin.end('\n');await browser?.close()}

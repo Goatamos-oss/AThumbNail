@@ -165,6 +165,24 @@ async function updateFile([, id, version, size]) {
 async function serve(request) {
   const url = new URL(request.url);
   if (url.origin !== origin) return net.fetch(request, { bypassCustomProtocolHandlers: true });
+  const shelf = /^\/local\/community\/shelf\/(featured|popular|latest|projects)\/([1-9]\d{0,3})$/.exec(url.pathname);
+  if ((shelf || url.pathname === '/local/community/metrics' || url.pathname === '/local/community/highlights') && !url.search && request.method === 'GET' && request.headers.get('X-AThumbNail-Local') === 'creator-shelf') {
+    if (!window || !editorURL(window.webContents.getURL())) return response(null, 404);
+    try {
+      const resource = url.pathname === '/local/community/highlights' ? 'art/highlights.json' : shelf ? 'api/community/posts?size=16&feed=' + shelf[1] + '&page=' + shelf[2] : 'api/users';
+      const data = await net.fetch('https://amosgame.com/athumbnail/' + resource,
+        {credentials:'omit', redirect:'error', cache:'no-store', bypassCustomProtocolHandlers:true, signal:AbortSignal.timeout(8000)});
+      if (!data.ok || !data.headers.get('content-type')?.startsWith('application/json')
+          || +data.headers.get('content-length') > 524288) return response(null, 502);
+      const chunks = [];
+      let total = 0;
+      for await (const b of data.body) {
+        if ((total += b.length) > 524288) return response(null, 502);
+        chunks.push(Buffer.from(b));
+      }
+      return response(Buffer.concat(chunks), 200, 'application/json; charset=utf-8');
+    } catch { return response(null, 502); }
+  }
   if (url.pathname === '/local/community/desktop/read' && !url.search) {
     if (!window || !editorURL(window.webContents.getURL()) || request.method !== 'POST'
         || request.headers.get('X-AThumbNail-Local') !== 'desktop-community') return response(null, 404);
@@ -405,7 +423,7 @@ if (!app.requestSingleInstanceLock()) {
       const filename = path.basename(item.getFilename());
       const ext = path.extname(filename).toLowerCase().slice(1);
       if (!editorURL(contents?.getURL()) || !item.getURL().startsWith('blob:' + origin + '/') ||
-          !/^(athumb|cccover|jpg|jpeg|png|webp|zip|json|csv|litematic|nbt)$/.test(ext)) {
+          !/^(athumb|cccover|jpg|jpeg|png|webp|zip|mcpack|psd|wav|ogg|gif|webm|mp3|json|csv|litematic|nbt)$/.test(ext)) {
         event.preventDefault();
         return;
       }

@@ -3,8 +3,8 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,note,esc,section}=A;
-C.version='0.6.25';
-C.windowsRevision=1;
+C.version='0.6.26';
+C.windowsRevision=0;
 const channel='https://amosgame.com/athumbnail/';
 const repo='https://github.com/Goatamos-oss/AThumbNail';
 const releases=repo+'/releases/latest';
@@ -213,7 +213,7 @@ async function update(){
  try{
   const info=await lookup(ctrl.signal);if(ctrl.signal.aborted)return;
   if(!info.newer){
-   A.modal('已是最新版本',head()+note(info.single?'已连接'+(info.from==='github'?' GitHub':'官网')+'，未发现新版本。另一个更新源暂时不可用。':'当前没有需要下载的新版本。'),foot(),491);return;
+   A.modal('已是最新版本',head()+(info.single?note('已连接'+(info.from==='github'?' GitHub':'官网')+'，未发现新版本。另一个更新源暂时不可用。'):''),foot(),491);return;
   }
   available=info;
   const managed=A.desktop?.managed();
@@ -245,7 +245,7 @@ async function download(saveAs=false){
   const result=await binary(info,ctrl.signal,progress);
   if(ctrl.signal.aborted)return;
   C.download(result,info.file);
-  A.modal('校验通过',head()+note('已请求保存 '+info.file+'。保存完成后请先保存工程，再关闭旧版本并打开新文件。')+
+  A.modal('校验通过',head()+note('已请求保存 '+info.file+'。请先保存工程，再退出旧版并运行新程序。')+
    '<code class="digest">'+esc(info.sha256)+'</code>',btn('close','完成','','','primary'),491);
  }catch(e){
   if(ctrl.signal.aborted&&ctrl.signal.reason!=='timeout')return;
@@ -255,7 +255,7 @@ async function download(saveAs=false){
 }
 function credits(){
  const data=C.referenceFor(A.s);
- const attribution=data?section('当前模板 · '+data.id)+'<p>'+link(data.url,data.creator+' · '+data.title)+'</p>'+note(data.reason):'';
+ const attribution=data?section('当前模板 · '+data.id)+'<p>'+link(data.url,data.creator+' · '+data.title)+'</p>':'';
  const buildings=C.buildings.map(v=>'<li>'+link(v.url,v.name)+'　'+esc(v.author||v.source)+'</li>').join('');
  A.modal('关于与素材来源',head()+attribution+
   section('软件与图像')+note('AThumbNail 由 Goatamos-oss 发布。二次开发版须标明出处，软件和功能须免费提供。可以接单制作封面，成图无需为软件署名。内置角色使用 Vanilla 默认皮肤和已核对的 Java 账号快照，可以用玩家名或 PNG 替换。100 个构图来源列在项目文档中，部分背景经生成式去除人物和补画。作者的原作及参考素材保留原有权利，商用前请确认所用素材的授权。')+
@@ -303,6 +303,8 @@ async function onLaunch(){
  else go.onclick=async()=>{
   if(go.disabled)return;
   go.disabled=true;later.textContent=t('取消下载','Cancel download');
+  // Keep keyboard focus in the modal when the download button is disabled.
+  later.focus({preventScroll:true});
   status.textContent=t('正在连接官网…','Connecting…');
   const stop=setTimeout(()=>ctrl.abort('timeout'),240000);
   try{

@@ -50,12 +50,15 @@ def payload():
     if len(icons) != 12:
         raise ValueError('Expected 12 app icons')
     assets.update(icons)
+    if 'toolkit-ui.js' in assets:
+        assets.update(('assets/ath-sfx-index.js','assets/ath-sfx-groups.js'))
     assets.update("assets/"+f.name for f in (EDITOR / "assets").glob("cover-*.js"))
     assets.update(['assets/ember-ridge.webp', 'assets/void-crossing.webp', 'buildings/sources.json'])
     data = {f'{APP}/editor/{name}': source(EDITOR / name) for name in assets - {'desktop.js'}}
     data[f'{APP}/editor/index.html'] = html.encode()
     data[f'{APP}/editor/desktop.js'] = source(ROOT / 'linux/desktop.js')
-    data[f'{APP}/editor/assets/solstice.webp'] = source(ROOT / 'site/art/solstice.webp')
+    for art in ('solstice.webp','highlights.json','stormlight.webp','video-intro.webp','video-winter.webp'):
+        data[f'{APP}/editor/assets/{art}'] = source(ROOT / 'site/art' / art)
     data['usr/bin/athumbnail'] = source(ROOT / 'linux/athumbnail.py')
     data[f'{APP}/documents.py'] = source(ROOT / 'linux/documents.py')
     data['usr/share/icons/hicolor/scalable/apps/athumbnail.svg'] = source(EDITOR / 'icon.svg')

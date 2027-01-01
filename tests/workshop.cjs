@@ -2,18 +2,31 @@
 require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('F001');
  const issues=await p.evaluate(async()=>{
-  const W=C.workshop,bad=[],working=[];
+  const W=C.workshop,bad=[],working=[],restricted=[];
   for(const o of C.templateOptions){
    const s=await C.openTemplate(o.id);
+   // Reviewed projects now include non-shareable image and model files.
+   // Every one must be rejected before a public code is produced.
+   if(s.look||C.imageReferences(s).size||s.fx.length>24){
+    let denied=false;try{W.create('template',s.name,'',s)}catch{denied=true}
+    if(!denied)throw Error('Shared a private asset or oversized recipe in '+o.id);
+    restricted.push(o.id);C.releaseDetached(s);continue;
+   }
    if(s.actors[0])s.actors[0].player='LOCAL-LOOKUP';
    s.background.view={folder:'LOCAL-PATH'};
    if(s.actors[0])s.actors[0].name='PRIVATE-ACTOR';
-   const q=W.create('template',s.name,'',s);
+   const q=W.publicCopy(s,s.name,'').recipe;
    const clone=W.decode(W.encode(q)),json=JSON.stringify(clone);
+   if(clone.data.fx.length!==s.fx.length)throw Error('Missing effect in '+o.id);
+   for(const [i,d] of s.labels.entries())if(C.isSetProp(d)){
+    for(const key of ['coreTint','coreVines','coreSize','corePhase','corePower','chestKind','lidOpen','boatWood','paddleAngle','paddleSpread']){
+     if(d[key]!==clone.data.labels[i][key])throw Error('Missing '+o.id+' '+key);
+    }
+   }
    if(clone.data.actors.length!==s.actors.length||/PRIVATE-ACTOR|LOCAL-LOOKUP|LOCAL-PATH/.test(json))bad.push(o.id);
    working.push(o.id);C.releaseDetached(s);
   }
-  if(working.length!==100||bad.length)throw Error('Recipe mismatch '+bad);
+  if(working.length!==24||restricted.length!==76||bad.length)throw Error('Recipe mismatch '+working.length+' public / '+restricted.length+' private '+bad);
   for(const d of C.labels.filter(d=>['title','name'].includes(d.type))){
    const q=W.create('text','Example','',C.labelLayer(d.id));
    if(W.decode(W.encode(q)).data.id!==d.id)throw Error('Missing text style '+d.id);
@@ -25,7 +38,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
   const scene=C.template('T005');scene.actors[0].x=501;
   const actor=C.template('F001').actors[0];
   const pose=C.capturePose(actor,'Sample');pose.angles.ra[0]=118;
-  const entries=[issue(W.create('pose','Pose test','just a test',pose)),issue(W.create('template','Editable duo','checked template',scene),2),
+  const entries=[issue(W.create('pose','Pose test','just a test',pose)),issue(W.publicCopy(scene,'Editable duo','checked template').recipe,2),
    issue(W.create('character','Test outfit','',C.captureCharacter(actor,'Test')),3),issue(W.create('text','My type','',C.labelLayer('player',{text:'DAY 42'})),4)];
   const none=x=>{if(W.readIssue(x))throw Error('Unexpected entry')};
   const first=entries[0];
@@ -48,10 +61,9 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.route('https://amosgame.com/athumbnail/api/community/desktop/read',r=>{
   const {action,id,token}=r.request().postDataJSON();
   if(offline)return r.abort();
-  if(action==='redeem'&&token==='a'.repeat(43))return r.fulfill({headers,json:{name:'Test',token:'b'.repeat(43)}});
-  if(token!=='b'.repeat(43))return r.fulfill({headers,status:401});
+  if(token!=='T'.repeat(43))return r.fulfill({headers,status:401});
   if(action==='post'){reads.push(id);return r.fulfill({headers,json:rows[id-1]})}
-  return r.fulfill({headers,json:{name:'Test'}});
+  return r.fulfill({headers,json:{name:'TestMaker',expires:Math.floor(Date.now()/1000)+3600}});
  });
  await p.route('https://amosgame.com/athumbnail/api/community/feed?**',route=>{
   const r=route.request();calls.push([r.method(),r.url(),r.headers().authorization,r.headers().cookie]);
@@ -79,12 +91,8 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.click('#work-refresh');await p.waitForSelector('[data-entry="post-1"]');
  assert.equal(calls.length,1);
  await p.click('[data-entry="post-1"]');await p.click('#work-apply');
- await p.waitForSelector('#access-choice');assert.equal(await p.locator('#work-save').count(),0);
- assert.deepEqual(reads,[]);await p.click('#access-choice .access-guest');
- await p.click('#work-account');
- await p.locator('#access-choice a').evaluate(a=>a.addEventListener('click',e=>e.preventDefault()));
- await p.click('#access-choice a');await p.fill('#desktop-pass','ATH-'+'a'.repeat(43));
- await p.click('#access-choice form button');await p.waitForSelector('#work-account:has-text("退出桌面登录")');
+ await p.waitForSelector('#work-save');
+ assert.deepEqual(reads,[1]);assert.ok(await p.evaluate(()=>athAccess.allowed));
  await cancel();
  await privacy();assert.ok(await p.isChecked('#usage-saver'));await p.uncheck('#usage-saver');await p.click('#skin-apply');await applied();
  await online();assert.equal(await p.locator('#work-cards [data-entry^=post-]').count(),4);
@@ -122,7 +130,7 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await cancel();
  await online();await choose(4);await p.click('#work-apply');await applied();
  assert.equal(await p.evaluate(()=>A.s.labels.at(-1).text),'DAY 42');
- offline=true;await open('F001');await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');await p.selectOption('#work-source','saved');
+ await open('F001');offline=true;await online();await p.click('#work-refresh');await p.waitForSelector('#work-status.error');await p.selectOption('#work-source','saved');
  assert.equal(await p.locator('#work-cards [data-entry]').count(),1);
  assert.equal(await p.evaluate(async()=>JSON.stringify([await C.workshopFeed(),await C.personalCatalog('workshop').list()]).includes('ATW1:')),false);
  assert.equal(await p.locator('#work-save').count(),0);offline=false;
@@ -132,5 +140,5 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  assert.ok(await p.evaluate(()=>C.workshop.cooldown>Date.now()));const count=calls.length;await p.click('#work-refresh');assert.equal(calls.length,count);
  assert.equal(calls.length,3);
  for(const [method,url,auth,cookie] of calls){assert.equal(method,'GET');assert.equal(url,'https://amosgame.com/athumbnail/api/community/feed?page=1');assert.equal(auth,undefined);assert.equal(cookie,undefined)}
- console.log('PASS Workshop 51 recipes, text styles, privacy, preview + undo, community links, portable submission, cache, report, paste and throttling. No writes.');
+ console.log('PASS Workshop 100 template privacy checks, text styles, privacy, preview + undo, community links, portable submission, cache, report, paste and throttling. No writes.');
 });

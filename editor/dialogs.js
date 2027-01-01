@@ -563,7 +563,7 @@ A.dialogActions={
  },
  place:()=>{
   const p=C.plateByRef[A.s.background.ref];if(!p)return;
-  A.modal('选择脚底位置',note(p.hint)+`<div style="position:relative;margin-top:14px"><img src="${A.photoPath(p)}" style="width:100%;display:block;border-radius:7px" alt="${p.name}">${p.stands.map(([x,y],i)=>`<button class="primary" data-action="put" data-val="${i}" style="position:absolute;left:${x/12.8}%;top:${y/7.2}%;transform:translate(-50%,-84%);border-radius:50%;width:32px;height:32px">${i+1}</button>`).join('')}</div>`,btn('close','取消'),648);
+  A.modal('选择脚底位置',`<div style="position:relative;margin-top:14px"><img src="${A.photoPath(p)}" style="width:100%;display:block;border-radius:7px" alt="${p.name}">${p.stands.map(([x,y],i)=>`<button class="primary" data-action="put" data-val="${i}" style="position:absolute;left:${x/12.8}%;top:${y/7.2}%;transform:translate(-50%,-84%);border-radius:50%;width:32px;height:32px">${i+1}</button>`).join('')}</div>`,btn('close','取消'),648);
  },
  help:()=>A.modal('AThumbNail · 使用说明',
   '<p>基于 Goatamos-oss 发布的 AThumbNail 修改的 macOS 移植版。<a href="https://github.com/Goatamos-oss/AThumbNail" target="_blank" rel="noopener">原项目</a></p>'+

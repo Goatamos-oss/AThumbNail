@@ -6,9 +6,9 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
   localStorage.setItem('athumbnail.seenRelease.v1',JSON.stringify([build]));
   Object.defineProperty(window.chrome,'webview',{value:{addEventListener(){},postMessage(){}}});
  },version+'.'+windowsRevision);
- const start=async()=>{await open('');await p.waitForSelector('#project-new')};
+ const start=async()=>{await open('my-projects');await p.waitForSelector('#project-new')};
  const home=async()=>{
-  await p.click('#host [data-action=project-home]');
+  await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
   await p.waitForSelector('#project-new');
  };
  const fresh=async()=>{
@@ -114,7 +114,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot,origin})=>{
  await p.click('#project-return');
  const before=await current();
  await p.evaluate(()=>{C.projectShelf.save=async()=>{throw Error('No space')};A.change(()=>A.s.name='Unsaved')});
- await p.click('#host [data-action=project-home]');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
  await p.waitForFunction(()=>document.getElementById('toast').innerText==='No space');
  assert(!await p.isVisible('#project-home'));
  assert.equal((await current())[2],before[2]);

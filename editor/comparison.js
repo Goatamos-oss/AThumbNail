@@ -34,7 +34,7 @@ function showSource(){
  A.modal('原视频与构图 · '+ref.id,
   '<div class="ref-intro"><span>'+esc(ref.group)+' · '+esc(ref.creator)+'</span><strong>'+esc(ref.title)+'</strong>'+
   '<a class="external" href="'+esc(ref.url)+'" target="_blank" rel="noopener noreferrer">打开 YouTube 原视频 ↗</a></div>'+
-  section('拆分方式')+note(ref.reason)+note('模板里的皮肤、装备和被遮挡的背景有重建差异。原图仅在对比时显示，不会出现在导出图片里。')+
+  note('部分模板仍在调整。原图仅供对比，不会导出。')+
   section('离线对照')+'<p id="ref-count" class="caption">正在查看本机原图库…</p>'+
   note('可以导入按编号保存的 JPG 或原图 ZIP。仅保存校验一致的图片，不会上传。没有离线图片时，点击原封面会从 YouTube 加载。'),
   btn('forget-refs','清除本机原图','','','flat')+'<span class="fill"></span>'+btn('import-refs','导入原图','folder')+btn('close','完成','','','primary'),503);

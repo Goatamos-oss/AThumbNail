@@ -21,8 +21,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("AThumbNail")]
 [assembly: AssemblyCompany("AThumbNail")]
 [assembly: AssemblyDescription("本地封面编辑器 · 免费测试版")]
-[assembly: AssemblyVersion("0.6.25.1")]
-[assembly: AssemblyFileVersion("0.6.25.1")]
+[assembly: AssemblyVersion("0.6.26.0")]
+[assembly: AssemblyFileVersion("0.6.26.0")]
 
 internal static class Program {
     // A coarse, local RAM budget. Never send an inventory of the machine
@@ -200,6 +200,42 @@ internal static class Library {
         }
         return null;
     }
+    // Fixed public catalogue, announcements and aggregate counter only. No redirects, cookies or user-selected hosts.
+    static async void SendCreatorShelf(CoreWebView2Environment env, CoreWebView2WebResourceRequestedEventArgs args, string feed, string page) {
+        using (var deferral = args.GetDeferral()) {
+            try {
+                byte[] payload = await Task.Run(() => {
+                    var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(
+                        feed == "highlights" ? "https://amosgame.com/athumbnail/art/highlights.json" :
+                        feed == null ? "https://amosgame.com/athumbnail/api/users" :
+                        "https://amosgame.com/athumbnail/api/community/posts?size=16&feed=" + feed + "&page=" + page);
+                    req.AllowAutoRedirect = false;
+                    req.Timeout = 8000;
+                    req.ReadWriteTimeout = 8000;
+                    using (var res = (System.Net.HttpWebResponse)req.GetResponse()) {
+                        if ((int)res.StatusCode != 200 || res.ContentLength > 524288 ||
+                            !res.ContentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException();
+                        using (var stream = res.GetResponseStream())
+                        using (var output = new MemoryStream()) {
+                            var buf = new byte[8192];
+                            int n;
+                            while ((n = stream.Read(buf, 0, buf.Length)) > 0) {
+                                if (output.Length + n > 524288) throw new InvalidDataException();
+                                output.Write(buf, 0, n);
+                            }
+                            return output.ToArray();
+                        }
+                    }
+                });
+                args.Response = env.CreateWebResourceResponse(new MemoryStream(payload, false), 200, "OK",
+                    "Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+            } catch (Exception) {
+                try { args.Response = env.CreateWebResourceResponse(null, 502, "Unavailable", "Cache-Control: no-store"); }
+                catch (Exception) { }
+            }
+        }
+    }
     static async void SendHoplite(CoreWebView2Environment env, CoreWebView2WebResourceRequestedEventArgs args) {
         using (var deferral = args.GetDeferral()) {
             try {
@@ -221,6 +257,13 @@ internal static class Library {
         var env = ((CoreWebView2)sender).Environment;
         var uri = new Uri(args.Request.Uri);
         string filename = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+        var shelf = System.Text.RegularExpressions.Regex.Match(filename, @"\Alocal/community/shelf/(featured|popular|latest|projects)/([1-9]\d{0,3})\z");
+        if ((shelf.Success || filename == "local/community/metrics" || filename == "local/community/highlights") && args.Request.Uri == Origin + "/" + filename && args.Request.Method == "GET" &&
+            args.Request.Headers.Contains("X-AThumbNail-Local") && args.Request.Headers.GetHeader("X-AThumbNail-Local") == "creator-shelf" &&
+            IsEditor(((CoreWebView2)sender).Source)) {
+            SendCreatorShelf(env, args, shelf.Success ? shelf.Groups[1].Value : filename == "local/community/highlights" ? "highlights" : null, shelf.Success ? shelf.Groups[2].Value : null);
+            return;
+        }
         if (args.Request.Uri == Origin + "/local/hoplite-pack" && args.Request.Method == "GET" &&
             args.Request.Headers.Contains("X-AThumbNail-Local") && args.Request.Headers.GetHeader("X-AThumbNail-Local") == "models" &&
             IsEditor(((CoreWebView2)sender).Source)) {
@@ -665,7 +708,7 @@ internal sealed class Window : Form {
                     string filename = Path.GetFileName(args.ResultFilePath);
                     string extension = Path.GetExtension(filename).ToLowerInvariant();
                     if (extension == ".exe" && !Regex.IsMatch(filename, @"^AThumbNail-[0-9]+\.[0-9]+\.[0-9]+-win-x64\.exe$")) { args.Cancel = true; return; }
-                    if (!Regex.IsMatch(extension, @"^\.(athumb|cccover|jpg|jpeg|png|webp|zip|json|csv|litematic|nbt|exe)$")) {
+                    if (!Regex.IsMatch(extension, @"^\.(athumb|cccover|jpg|jpeg|png|webp|zip|mcpack|psd|wav|ogg|gif|webm|mp3|json|csv|litematic|nbt|exe)$")) {
                         args.Cancel = true;
                         MessageBox.Show(Local("请在视频封面中选择支持的导出格式。", "Choose a supported export format in the editor."), DialogTitle);
                         return;

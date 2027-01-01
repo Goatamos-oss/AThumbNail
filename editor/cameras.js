@@ -43,12 +43,12 @@ C.setupCameras=(d,initial,{controls,preview})=>{
  };
  const apply=k=>{Object.assign(d,current(k));d.picking=false};
  function write(){
-  if(!editing)return;
+  if(!editing||d.performing)return;
   const k=chosen();if(k&&!k.locked)Object.assign(k,capture());
  }
  function save(){
   if(!items.length)return undefined;
-  write();return clone({items,active,editing,main:editing?main:capture()});
+  write();return clone({items,active,editing,main:editing?main:d.performing?.savedMain||capture()});
  }
  function load(r,reposition=true){
   items=clone(r?.items||[]);main=r?.main?clone(r.main):null;active=r?.active||'';editing=r?.editing||'';
@@ -151,9 +151,10 @@ C.setupCameras=(d,initial,{controls,preview})=>{
     <div class="rig-line">${button('pilot',editing?'返回主视角':lock?'复制到主视角':'进入机位','camera') +button('lock',lock?'解锁':'锁定',lock?'unlock':'lock')}</div>
     <div class="rig-line">${button('copy','复制','copy',items.length>=limit)+button('remove','删除','trash',lock)}</div>
     <div class="rig-line">${button('update','用主视角更新','',lock||!!editing)+button('watch','对准所选','',lock||!target())}</div>
-    <p>${lock?'机位已锁定，解锁后可调镜头和景深。':editing?'正在通过镜头编辑，移动和对焦会写入这台摄像机。':'镜头和景深调整输出机位。拖动画面只移动主视角。'}</p>
+    <p>${lock?'机位已锁定，解锁后可调镜头和景深。':editing?'正在通过镜头编辑，移动和对焦会写入这台摄像机。':'拖动画面只移动主视角，不改变输出机位。'}</p>
     <div class="rig-line">${button('hide',mini?'关闭监看':'开启监看')+button('guide',guide?'隐藏机位':'显示机位')}</div>`:
-    `<div class="rig-line">${button('add','从主视角放置摄像机','plus',items.length>=limit)}</div><p>可先确定构图，再自由移动视角布景。</p>`}`;
+    `<div class="rig-line">${button('add','从主视角放置摄像机','plus',items.length>=limit)}</div>`}`;
+  pane.insertAdjacentHTML('afterbegin',C.perform.coverTools(d,true));
   if(k)$('rig-name').onchange=e=>command('rename',e.target.value);
  }
  function position(){
@@ -323,6 +324,6 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   if(change.name)k.name=change.name.slice(0,36);
   last='';controls();d.history.flush();d.render();
  }
- return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
+ return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,refreshList:header,showCover(){mini=true;last='';controls();d.render();},patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
 };
 })();

@@ -44,4 +44,4 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await size(1438,873);await p.evaluate(()=>A.run('pose-studio'));await q('#rig-canvas[data-ready=yes]').waitFor();
  await screen();await shot(p,'settings-rig');
  console.log('PASS section navigation, responsive settings, draft preservation, cancel, project crop and full-size 3D studio');
-});
+},{supporter:true});

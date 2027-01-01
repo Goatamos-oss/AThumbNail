@@ -180,7 +180,7 @@ function open(incoming){
  async function list(selected=''){
   const rows=await shelf.list();if(!alive())return;
   const rail=$('look-collection');rail.replaceChildren();
-  if(!rows.length){rail.textContent='暂无常用光影。试用满意后，点「存为常用」即可复用。';return}
+  if(!rows.length){rail.textContent='暂无常用光影';return}
   for(const card of rows){
    const entry=document.createElement('div'),pick=document.createElement('button'),del=document.createElement('button');
    entry.className='look-saved';

@@ -70,7 +70,7 @@
   $('favorites').title=tr('只看在此浏览器收藏的模板','Show templates saved in this browser');
   $('query').placeholder=$('query').getAttribute('aria-label');
   $('noResults').hidden=results.length!==0;
-  $('noMatches').textContent=favorites&&!liked.size?tr('点封面右上角的星标，把喜欢的模板存到此浏览器。','Star a thumbnail to save it in this browser.'):tr('没找到匹配的模板，试试作者名或编号。','No matches. Try a creator name or template ID.');
+  $('noMatches').textContent=favorites&&!liked.size?tr('此浏览器暂无收藏','No favorites in this browser.'):tr('没找到匹配的模板，试试作者名或编号。','No matches. Try a creator name or template ID.');
   $('matchInfo').hidden=(!favorites&&!query)||!results.length;
   $('matchInfo').textContent=tr('找到 '+results.length+' 套模板',results.length+' matching template'+(results.length===1?'':'s'));
   for(const b of all('[data-filter]'))b.setAttribute('aria-pressed',String(b.dataset.filter===filter));
@@ -119,7 +119,7 @@
   button.addEventListener('click',()=>chooseLanguage(button.dataset.language));
   button.autofocus=button.dataset.language===fallback;
  }
- if(!valid(saved)&&!valid(arrival)&&typeof picker.showModal==='function')picker.showModal();
+ if(!document.getElementById('ath-discover')&&!valid(saved)&&!valid(arrival)&&typeof picker.showModal==='function')picker.showModal();
  // Bookmarks from previous releases should land on the current announcement.
  function reveal(){
   if(/^#(?:history|release-\d+-\d+-\d+)$/.test(location.hash)){
@@ -259,12 +259,12 @@
   if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();preview(current+(ev.key==='ArrowRight'?1:-1))}
  });
  const guides={
-  editor:['选个配色对比工作区，右下角能随时看缩略图。','Switch looks and check your thumbnail in the lower right.'],
+  editor:['',''],
   scene:['左键放人，右键转镜头。','Click to place a player. Right-drag to turn the camera.'],
-  crowd:['在地面拖出队伍，可让两队相向。','Draw two formations and make them face each other.'],
-  pose:['拖动旋转环摆姿势，按 G 移动肢体。','Drag rings to rotate joints. Press G to move a limb.'],
+  crowd:['',''],
+  pose:['拖动旋转环 · G 移动关节','Drag rings to rotate joints. Press G to move a limb.'],
   mob:['选中生物按 P 调关节。','Select a mob and press P to pose it.'],
-  vault:['输入文字，预览 24 种像素字。','Preview your text in 24 pixel styles.']
+  vault:['','']
  };
  const guideButtons=all('.shot-tabs button'),frame=$('zoom').querySelector('img');
  const samples=$('looks'),swatches=$('lookSwatches'),themes=window.ATHTheme;

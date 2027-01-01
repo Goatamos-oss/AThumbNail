@@ -20,10 +20,15 @@ async function main(){
    external.push(u.hostname);
    return resources(r);
   });
+  await p.addInitScript(()=>{
+   localStorage.setItem('athumbnail.desktop.workshop','T'.repeat(43));
+   localStorage.setItem('athumbnail.editor.language','zh-CN');
+  });
+  await p.route('https://amosgame.com/athumbnail/api/community/desktop/read',r=>r.fulfill({
+   headers:{'access-control-allow-origin':origin},json:{name:'TestMaker',expires:Math.floor(Date.now()/1000)+3600}
+  }));
   p.setDefaultTimeout(16000);
   await p.goto(origin+'/editor/index.html#F001');
-  await p.locator('#editor-language [data-locale="zh-CN"]').click();
-  await p.locator('#access-choice .access-guest').click();
   await p.locator('#steps button').first().waitFor();
   await p.locator('#busy').waitFor({state:'hidden'});
   await p.evaluate(require('./flat-save.cjs'));

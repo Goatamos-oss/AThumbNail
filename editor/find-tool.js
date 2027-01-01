@@ -30,6 +30,7 @@ function shortcuts(d){
   list.push({name,group,hint,glyph,terms,exec:typeof action==='function'?action:()=>A.run(action,arg)});
  };
  add('功能','快捷键设置','tune','自定义按键 · 2D 和 3D','hotkey shortcut 快捷键 自定义 键盘 热键 快捷键设置 按键设置','key-settings');
+ add('功能','通过 MCP 连接 AI','spark','本机动作控制','MCP AI connect 配对 人物 骨骼 姿势 动作','mcp');
  add('功能','软件图标','paint','外观 → 软件图标','图标 桌面 快捷方式 任务栏 应用程序图标 更换图标 app icon shortcut',()=>A.openAppearance({icons:true}));
  add('功能','隐私与流量','lock','外观 → 隐私与流量','隐私 统计 遥测 节省流量 隐私设置 privacy usage analytics telemetry data saver',()=>A.openAppearance({privacy:true}));
  add('功能','外观','paint','选择界面风格和配色','主题 自定义 换色 主题色 界面皮肤 调色 外观设置 浅色 深色 ore classic UI skin color themes palette','appearance');
@@ -528,7 +529,7 @@ function launch(options={}){
  if(primary!=='all')tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 A.toolCommands=shortcuts;
-A.findActions={'find-tool':launch,'key-settings':()=>A.keymap.open()};
+A.findActions={'find-tool':launch,'key-settings':()=>A.keymap.open(),'mcp':()=>A.mcp.open()};
 document.addEventListener('keydown',e=>{
  if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='k'||!A.s)return;
  if(document.querySelector('dialog[open]')&&!$('tool-search'))return;

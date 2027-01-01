@@ -155,7 +155,7 @@ C.fitHand=(a,side)=>{
  return old;
 };
 C.equipHand=(a,side,key)=>{
- const glint=a.hands[side]?.glint||false;
+ const glint=!!a.hands[side]?.glint&&!a.hands[side].fxGlint;
  a[side]=key;a.hands[side]=C.handSettings({glint});
  C.fitHand(a,side);
 };
@@ -292,6 +292,33 @@ function stormFork({frame,end,box,style}){
   }
  }
 }
+const arrowTiles=new WeakMap();
+function arrowTile(source,color,horizontal){
+ if(!color&&!horizontal)return source;
+ const id=(color||'')+'|'+horizontal;
+ let tiles=arrowTiles.get(source);
+ if(!tiles)arrowTiles.set(source,tiles=new Map());
+ if(tiles.has(id))return tiles.get(id);
+ const w=horizontal?Math.max(16,source.width>>1):source.width;
+ const h=horizontal?Math.round(w*5/16):source.height;
+ const out=C.canvas(w,h),g=out.getContext('2d',{willReadFrequently:true});
+ g.imageSmoothingEnabled=false;
+ g.drawImage(source.image,0,0,source.width*(horizontal?.5:1),source.height*(horizontal?5/32:1),0,0,w,h);
+ if(color){
+  const data=g.getImageData(0,0,w,h),p=data.data,rgb=C.rgb(color);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=(y*w+x)*4;
+   if(!p[i+3]||(horizontal?x<w*11/16:x/w-y/h<.35))continue;
+   const shade=.12+Math.max(p[i],p[i+1],p[i+2])/255;
+   for(let c=0;c<3;c++)p[i+c]=Math.min(255,shade*rgb[c]);
+  }
+  g.putImageData(data,0,0);
+ }
+ const tile=C.readPixels(out);
+ if(tiles.size>=18)tiles.clear();
+ tiles.set(id,tile);
+ return tile;
+}
 C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  const key=a[side],gear=a.hands?.[side]||C.handSettings({scale:a.itemScale,pitch:a.itemAngle});
  const s=C.clamp(gear.scale/100,.2,2.6);
@@ -357,8 +384,8 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  }
  // Java uses a separate 32px entity atlas for this long inventory item.
  if(key==='item/trident'&&C.tex?.('entity/trident/trident')){
-  const tex=C.tex('entity/trident/trident'),basis=fn(84,-handed*68,0);
-  const frame=p=>at(basis(p.map(v=>v*s*.82)));
+  const tex=C.tex('entity/trident/trident'),basis=a.inFlight?fn(90):fn(84,-handed*68,0);
+  const frame=p=>at(basis(p.map((v,i)=>(v-(a.inFlight&&i===1?2.75:0))*s*.82)));
   // Pose-space emphasis for a close-up, anchored above the grip.
   // At 100% this is the unmodified Java entity silhouette and atlas.
   const accent=(gear.crest??100)*.01;
@@ -406,6 +433,20 @@ C.heldModel=({a,side,arm,sign,box,addFace,fn,add})=>{
  }
  const tile=a.motionFrame||a.clipFrame?C.motion.bowTexture(a,side,key):key;
  const t=C.blockItems?.mesh(key)?.sprite||C.tex?.(tile.replace(/_spear$/,'_spear_in_hand'))||C.tex?.(key)||C.propTexture(key);
+ if(a.inFlight&&a.modelOnly){
+  if(key.endsWith('arrow')||key==='item/trident'){
+   const tint=key==='item/arrow'?gear.arrowTint:null;
+   const entity=key==='item/arrow'&&((tint&&C.tex('entity/projectiles/tipped_arrow'))||C.tex('entity/projectiles/arrow'));
+   // The Java entity atlas has horizontal fletching. An inventory-only
+   // pack needs the upper-right diagonal aligned with the firing axis.
+   const k=Math.SQRT1_2,frame=entity?([u,v,d])=>[-d,v,u]:([u,v,d])=>[-d,(v-u)*k,(v+u)*k];
+   const texture=arrowTile(entity||t,tint,!!entity);
+   const span=key==='item/trident'?21:entity?18.75:15.2;
+   extrude(v=>at(frame(v)),texture,addFace,style,span,.5,.5,.86);
+   extrude(v=>{const [x,y,z]=frame(v);return at([-y,x,z])},texture,addFace,style,span,.5,.5,.86);
+  }else extrude(at,t,addFace,style,12,.5,.5,1);
+  return grip;
+ }
  if(['cube','box','ice','crystal'].includes(key)||key.startsWith('block/')&&!key.endsWith('torch')&&!C.blockItems?.mesh(key)?.sprite){
   const blocks=C.handBlock?.(key),turn=fn(12,handed*31,0);
   const frame=p=>at(add([0,.55*s,3.15*s],turn(p)));

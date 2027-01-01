@@ -114,9 +114,9 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await show();await p.click('#skin-type-clear');await p.click('#skin-reset');await p.click('#skin-apply');
  await p.waitForSelector('#modal',{state:'hidden'});
  assert.equal(await p.getAttribute('html','data-ui-type'),'system');
- assert.deepEqual(await layout(),['studio','mint']);
+ assert.deepEqual(await layout(),['studio','tide']);
  assert.equal(await p.evaluate(()=>C.interfaceFont().then(v=>!!v)),false);
- await show();await p.click('[data-theme=paper]');await p.uncheck('#skin-motion');await p.click('#skin-apply');
+ await show();await p.click('[data-theme=paper]');await p.click('[data-palette-pick=parchment]');await p.uncheck('#skin-motion');await p.click('#skin-apply');
  await p.waitForSelector('#modal',{state:'hidden'});
  await ui.action(p,'export');
  const labels=await p.evaluate(()=>{
@@ -130,4 +130,4 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert(labels.length>=3&&labels.every(r=>r>=4.5),'Export settings must stay legible on the warm white panel');
  await escape();
  console.log('PASS all eight layouts, preview, JSON round trip, '+bad.length+' invalid themes, persistence, font removal and export isolation');
-});
+},{supporter:true});

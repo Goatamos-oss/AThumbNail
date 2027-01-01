@@ -210,8 +210,8 @@ A.drawControls=(hover,hide=false)=>{
   extra.innerHTML=boxes.map(b=>A.markupBox(b,A.positionLocked(b.uid)?'fixed':'')).join('');
   const movable=A.moveSet().length;
   $('cursor-tip').textContent=C.i18n.english?
-   (ids.size?ids.size+' selected'+(movable?' · Drag to move':' · Locked'):'Empty group'):
-   (ids.size?'已选 '+ids.size+' 项'+(movable?' · 拖动一起移动':' · 已锁定'):'空组');
+   (ids.size?ids.size+' selected'+(movable?'':' · Locked'):'Empty group'):
+   (ids.size?'已选 '+ids.size+' 项'+(movable?'':' · 已锁定'):'空组');
   return;
  }
  if(!on){outline.hidden=true;if(!hide)$('cursor-tip').textContent='按 H 显示控制点';return}
@@ -226,7 +226,7 @@ A.drawControls=(hover,hide=false)=>{
  }
  if(selected){reframe(active.box,true);if(!A.positionLocked(A.selection)||A.right==='look')d.handles(active.box)}
  else reframe(!army&&A.right==='object'?A.frame.boxes.find(b=>b.uid===hover):null,false);
- let tip='拖动人物或元素';
+ let tip='';
  if(A.right==='look'&&C.isSpot(active?.target)){
   const f=active.target,b=active.box;
   const h=clamp(b.y-70,165,540);
@@ -254,7 +254,7 @@ A.drawControls=(hover,hide=false)=>{
  }else if(army&&A.s.army.show){
   armyGuides(d);tip='蓝色调透视 · 橙色调朝向';
  }else if(selected){
-  tip='拖角缩放 · 拖圆点旋转';
+  tip='';
   if(active.box.platform){
    const {stand,top}=active.box;
    for(let i=0;i<4;i++)d.line(...top[i],...top[(i+1)%4],pinColors.stand,.75,'4 4');

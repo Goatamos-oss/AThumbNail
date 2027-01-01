@@ -313,7 +313,7 @@ A.mountOutliner=(d,controls)=>{
  function open(output=false){
   if(!['stage','camera'].includes(d.pane)){d.pane='stage';controls()}
   show();root.closest('.space-inspector').scrollTop=0;
-  if(output)status('点「输出」控制全部机位，点「机位」只改当前输出。');
+  if(output)status('相机图标控制所有机位，勾选框只控制当前机位。');
  }
  sync();
  return {open,sync,locate,close(){track.removeEventListener('contextmenu',context);A.closeLayerMenu();viewport.disconnect()}};

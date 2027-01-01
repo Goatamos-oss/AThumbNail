@@ -200,8 +200,13 @@ C.i18n={
  item,show,
  ready:async()=>{
   const selected=preferred();
-  if(selected){apply(selected);return}
-  await new Promise(resolve=>{complete=resolve;show()});
+  if(selected)return apply(selected);
+  // A hidden embed cannot ask a question. Inherit its host's preference.
+  if(window.parent!==window&&new URLSearchParams(location.search).has('embedded')){
+   let lang;try{lang=localStorage.getItem('athumbnail.site.language')||localStorage.getItem('amos.portal.lang')}catch{}
+   return apply(valid(lang)?lang:navigator.language?.toLowerCase().startsWith('zh')?'zh-CN':'en');
+  }
+  return new Promise(resolve=>{complete=resolve;show()});
  }
 };
 })();

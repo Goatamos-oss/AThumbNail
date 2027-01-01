@@ -6,6 +6,9 @@ const C=window.CoverStudio;
 function gpuWorker(buildTile,makePass){
  'use strict';
  let gl,program,pass,buffer,target,shadeTimer,fbW=0,fbH=0,resources,world,stopped=false;
+ // Send the first world while linking. A late shader compile must never
+ // schedule a full terrain copy in the middle of a brush stroke.
+ let linkedReady=false,pending=[];
  const slots=new Map(),locations=new Map();
  const fail=error=>{
   if(stopped)return;
@@ -36,7 +39,9 @@ function gpuWorker(buildTile,makePass){
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getShaderInfoLog(f)||gl.getProgramInfoLog(program)||'Could not compile');
     gl.useProgram(program);gl.deleteShader(v);gl.deleteShader(f);gl.disable(gl.DITHER);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.PACK_ALIGNMENT,1);
-    check();self.postMessage({compiled:true});
+    check();linkedReady=true;
+    const queue=pending;pending=[];
+    for(const data of queue)self.onmessage({data});
    }catch(error){fail(error)}
   }
   linked();
@@ -393,7 +398,7 @@ function gpuWorker(buildTile,makePass){
   const {cam,lighting,w}=m,h=Math.round(w*9/16);
   gl.useProgram(program);flag('displayFrame',!!m.appearance);
   if(m.appearance)pass.buffer(w,h);else buffers(w,2*h);
-  configure(cam,lighting,w,h,!!m.appearance);
+  configure(cam,lighting,w,h,!!m.appearance||!!lighting.monitor);
   const spots=m.appearance?.spots;
   flag('spotsCount',spots?.length||0);
   spots?.forEach((spot,i)=>{
@@ -419,6 +424,10 @@ function gpuWorker(buildTile,makePass){
   if(stopped)return;
   try{
    if(m.fragment){start(m.fragment);return}
+   if(!linkedReady){
+    if(m.world)pending.length=0;
+    pending.push(m);return;
+   }
    if(m.edits){gl.useProgram(program);changeVolume(m.edits);return}
    if(m.world){
     gl.useProgram(program);upload(m.world);
@@ -436,7 +445,7 @@ function gpuWorker(buildTile,makePass){
 // Navigation is optional. Unsupported drivers, timeouts, a missing worker
 // or a lost context fall back to the regular renderer without losing a pose.
 C.navigationGPU=()=>{
- let worker=null,compiled=false,failed='',source=null,pack='',epoch=0,ready=0;
+ let worker=null,failed='',source=null,pack='',epoch=0,ready=0;
  let init=null,active=null,queued=null,timeout=0,sequence=0,sent=0,geometry=null,materialPixels=null,table=null;
  const clear=()=>{
   clearTimeout(timeout);active?.resolve(null);queued?.resolve(null);init?.resolve(false);
@@ -450,7 +459,7 @@ C.navigationGPU=()=>{
   timeout=setTimeout(()=>disable('GPU timeout'),ms);
  };
  function upload(){
-  if(!compiled||!worker||!init)return;
+  if(!worker||!init)return;
   const {cam,lighting}=init;
   // Do not retain the importer's region maps, camera history or actor
   // data in a graphics worker. Only the prepared static terrain is sent.
@@ -475,7 +484,6 @@ C.navigationGPU=()=>{
  }
  function receive({data:m}){
   if(m.failure){disable(m.failure);return}
-  if(m.compiled){compiled=true;upload();return}
   if(m.prepared){
    if(m.prepared===epoch&&init){clearTimeout(timeout);ready=epoch;init.resolve(true);init=null}
    return;
@@ -503,12 +511,12 @@ C.navigationGPU=()=>{
   if(failed||!lighting.atmosphere)return Promise.resolve(false);
   if(available(v))return Promise.resolve(true);
   if(init&&source===v&&v.packKey===pack)return init.promise;
-  const edits=worker&&ready&&ready===epoch&&v.packKey===pack&&C.editPatch?.(C.editVersion(source),v);
+  const edits=worker&&(init||ready&&ready===epoch)&&v.packKey===pack&&C.editPatch?.(C.editVersion(source),v);
   if(edits){
    try{
     queued?.resolve(null);queued=null;source=v;
     worker.postMessage({edits});
-    return Promise.resolve(true);
+    return init?.promise||Promise.resolve(true);
    }catch{ /* Rebuild via the normal path. */ }
   }
   clear();epoch++;source=v;pack=v.packKey;
@@ -528,7 +536,8 @@ C.navigationGPU=()=>{
     worker.onerror=e=>{e.preventDefault();disable('GPU worker unavailable')};
     worker.onmessageerror=()=>disable('GPU worker interrupted');
     worker.postMessage({fragment:C.navigationFragment});
-   }else upload();
+   }
+   upload();
   }catch(e){disable(e.message)}
   return promise;
  }
@@ -539,7 +548,7 @@ C.navigationGPU=()=>{
    if(active){queued?.resolve(null);queued=job}else send(job);
   });
  }
- return {prepare,available,render,stop:()=>disable('Stopped'),get reason(){return failed}};
+ return {prepare,available,render,get queued(){return !!queued},stop:()=>disable('Stopped'),get reason(){return failed}};
 };
 // The preference only affects moving frames. Never delay a camera action
 // or allocate a second copy of the world while the shader is compiling.
@@ -553,7 +562,7 @@ C.navigationPreview=(d,select,refresh)=>{
   const failed=!!gpu?.reason;
   select.options[0].textContent=ready?'GPU 加速':failed?'自动 · CPU':gpu?'GPU 准备中':'自动加速';
   select.dataset.state=mode()==='cpu'||failed?'cpu':ready?'gpu':'starting';
-  select.title=(mode()==='cpu'?'兼容模式，使用处理器预览':failed?'显卡加速不可用，已切换到处理器':ready?'正在使用显卡加速移动预览':'显卡正在后台准备，现在就能用处理器取景')+
+  select.title=(mode()==='cpu'?'兼容模式，使用处理器预览':failed?'显卡加速不可用，已切换到处理器':ready?'正在使用显卡加速移动预览':'显卡初始化中，暂用 CPU 预览')+
    '。停下和导出均使用精绘。';
   d.quality.backend(ready);
  }
@@ -581,6 +590,11 @@ C.navigationPreview=(d,select,refresh)=>{
  return {
   prepare,stop,
   get active(){return ready},
+  monitor(world,cam,width,light){
+   // Never supersede a queued operator frame, or restore a stale volume.
+   if(!ready||!gpu||gpu.queued||!gpu.available(world))return null;
+   return gpu.render(world,cam,width,{...light,monitor:true,quick:true,captureDepth:true});
+  },
   async render(world,cam,width,lighting,motion,request){
    const task=gpu;
    if(ready&&task&&lighting.quick&&lighting.atmosphere){

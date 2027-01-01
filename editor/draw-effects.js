@@ -443,13 +443,14 @@ C.effectImage=(layer,width=720)=>{
  // canvas backends on first read can otherwise change a few alpha values
  // when a large aura is evicted and reconstructed during a project reload.
  const img=C.canvas(w,h),g=img.getContext('2d',{willReadFrequently:true});g.scale(w/1000,h*f.ratio/1000);
- if(cinema)C.paintCinemaFX(g,layer);
+ if(f.family==='duel')C.paintImpact(g,layer);
+ else if(cinema)C.paintCinemaFX(g,layer);
  else if(f.id==='orb')C.paintOrb(g,layer);else art(g,1000,1000/f.ratio,layer,f,w/1000);
  while(cache.size&&(area+w*h>12000000||cache.size>=120)){const k=cache.keys().next().value,a=cache.get(k);area-=a.width*a.height;cache.delete(k)}
  if(w*h<=5600000){cache.set(key,img);area+=w*h}
  return img;
 };
-C.screenEffect=asset=>asset?.id==='light-trail'||asset?.family==='glow'&&asset.index>=24||asset?.family==='studio'&&[0,1,2,3,5].includes(asset.index);
+C.screenEffect=asset=>asset?.family==='duel'||asset?.id==='light-trail'||asset?.family==='glow'&&asset.index>=24||asset?.family==='studio'&&[0,1,2,3,5].includes(asset.index);
 C.renderLayer=(g,layer,x,y,scale=1)=>{
  if(layer.id==='spotlight'){C.paintSpot(g,{...layer,x,y});return}
  const asset=C.fxById[layer.id],img=asset?C.effectImage(layer,layer.width*scale):C.images.get(layer.file);

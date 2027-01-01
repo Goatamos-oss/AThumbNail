@@ -63,6 +63,38 @@ class SupportTests(unittest.TestCase):
         self.assertEqual(support.reconcile(self.db), 1)
         return code
 
+    def test_private_appearance_pack(self):
+        path = self.file.with_name('interface-pack.v1.json')
+        example = dict(version=1, palettes={'sample':['#efffff','#163143','#214865']},
+                       icons={'sample':['#202040','#feffcc']},
+                       layouts={name:[12,20,12,32,95,10] for name in ('paper','pop','frost','end','ore')},
+                       intro=[[50,50,100,50]]*3, internal='never-serialize')
+        path.write_text(json.dumps(example))
+        path.chmod(0o600)
+        with patch.object(support, 'CONFIG', self.config()):
+            self.assertNotIn('decoration', self.a.call('/session')['user'])
+            self.initial()
+            dec = self.a.call('/session')['user']['decoration']
+            self.assertEqual(dec['owner'], 71)
+            self.assertTrue(0 < dec['seconds'] <= 150)
+            self.assertNotIn('internal', dec['pack'])
+            self.assertNotIn('decoration', self.b.call('/session')['user'])
+            self.assertNotIn('decoration', self.guest.call('/creators/71'))
+            code = self.a.call('/desktop/code', {})['code'][4:]
+            def desktop(op, token):
+                return self.guest.call('/desktop/read', dict(action=op,token=token), 200,
+                    {'Origin':'https://editor.athumbnail.invalid','Content-Type':'text/plain;charset=UTF-8'})
+            grant = desktop('redeem', code)
+            self.assertEqual(dec, grant['decoration'])
+            self.assertIn('no-store', self.guest.last['Cache-Control'])
+            self.assertEqual(dec,desktop('status',grant['token'])['decoration'])
+            self.t += support.MAX_AGE+1
+            self.assertNotIn('decoration', self.a.call('/session')['user'])
+            self.assertNotIn('decoration', desktop('status',grant['token']))
+        example['palettes']['sample'][1] = 'url(https://invalid.example/)'
+        path.write_text(json.dumps(example))
+        self.assertIsNone(support.interface_file(path))
+
     def test_defaults_and_provider_format(self):
         self.assertEqual(support.payload('abc', '123', dict(a=333), 1624339905)['sign'],
                          'a4acc28b81598b7e5d84ebdc3e91710c')

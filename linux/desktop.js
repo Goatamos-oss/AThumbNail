@@ -8,7 +8,7 @@ const L=(zh,en)=>C.i18n.english?en:zh;
 const send=message=>window.webkit.messageHandlers.desktop.postMessage(message);
 C.download=async(blob,name)=>{
  try{
-  const ext=/\.(?:jpe?g|png|webp|zip|nbt|litematic|json|athumb)$/i.exec(name)?.[0];
+  const ext=/\.(?:jpe?g|png|webp|zip|mcpack|psd|wav|ogg|gif|webm|mp3|nbt|litematic|json|athumb)$/i.exec(name)?.[0];
   const file=ext?C.filename(name.slice(0,-ext.length))+ext:C.filename(name);
   const r=await fetch('/local/library/export',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
    headers:{'X-AThumbNail-Local':'library','X-Project-Name':encodeURIComponent(file)},body:await blob.arrayBuffer()});
@@ -47,7 +47,8 @@ async function enqueue(id){
  running=true;
  try{
   while(queue.length){
-   while(!A.canOpenProject()&&!A.projectHome?.canImport())await new Promise(resolve=>setTimeout(resolve,170));
+   while(!A.canOpenProject()&&!A.projectHome?.canImport()&&!window.athHome?.canImport())await new Promise(resolve=>setTimeout(resolve,170));
+   if(window.athHome?.visible)window.athHome.dismiss();
    const next=queue.shift();
    try{
     A.finishEdit();A.busy('读取工程…');

@@ -819,6 +819,8 @@ C.openWorld=async(files,report=()=>{},signal)=>{
  }
  let numeric=false;
  async function sample(cx=start.x,cz=start.z,progress=report,options={}){
+  const activeSignal=options.signal||signal;
+  activeSignal?.throwIfAborted();
   check([cx,cz].every(inWorld),'坐标超出范围');
   const spot=options.place||(cx===start.x&&cz===start.z?start:{kind:'manual',dim:start.dim,x:cx,z:cz});
   const pieces=piecesFor(spot.dim);
@@ -843,7 +845,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   let tick=performance.now(),reused=0;
   const cover=4*radius*radius;
   progress('准备读取 '+2*radius+' × '+2*radius+' 区块');
-  signal?.throwIfAborted();
+  activeSignal?.throwIfAborted();
   const common=new Map();
   const block=src=>{
    const name=src?.Name||src?.id||src?.name;
@@ -887,24 +889,24 @@ C.openWorld=async(files,report=()=>{},signal)=>{
    // Limit simultaneous slice reads to four (at most 8 MiB). Parse the
    // result in file order so caches and palettes stay deterministic.
    for(let b=0;b<batches.length;b+=4){
-    signal?.throwIfAborted();
+    activeSignal?.throwIfAborted();
     const batch=batches.slice(b,b+4);
     const inputs=r.range?await Promise.all(batch.map(g=>r.range(g.start,g.end))):[(await read(r)).input];
-    signal?.throwIfAborted();
+    activeSignal?.throwIfAborted();
     for(const [i,group] of batch.entries()){
      const input=inputs[i];
      for(const {item,key} of group.items){
       try{
        const s=bedrock?await bedrock.parse(item,block):parseChunk(input,{...item,offset:item.offset-group.start},block,legacy);
        remember(key,s);append(item,s);
-      }catch(err){signal?.throwIfAborted();failed++;lastError=err.message}
-      if(performance.now()-tick>12){progress('已读 '+total+' 个区块 · 目标范围 '+radius*2+' × '+radius*2,(total+failed)/cover);await sleep();signal?.throwIfAborted();tick=performance.now()}
+      }catch(err){activeSignal?.throwIfAborted();failed++;lastError=err.message}
+      if(performance.now()-tick>12){progress('已读 '+total+' 个区块 · 目标范围 '+radius*2+' × '+radius*2,(total+failed)/cover);await sleep();activeSignal?.throwIfAborted();tick=performance.now()}
      }
     }
    }
   }
   check(sections.length,lastError||'这个范围没有生成区块，请换一个区域');
-  signal?.throwIfAborted();
+  activeSignal?.throwIfAborted();
   if(options.auto&&radius===6&&spot.dim===OVER&&clippedIslands(sections,span,total)){
    return sample(cx,cz,progress,{...options,auto:false,radius:8});
   }
@@ -918,7 +920,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
   const sky=sections.some(s=>s.sky)?new Uint8Array(B.length/2):null;
   if(sky){v.data.skyLight=sky;sky.fill(255)}
   for(const s of sections){
-   if(performance.now()-tick>13){await sleep();signal?.throwIfAborted();tick=performance.now()}
+   if(performance.now()-tick>13){await sleep();activeSignal?.throwIfAborted();tick=performance.now()}
    if(s.base<low||s.base>=low+v.data.height)continue;
    const map=s.table.map(v.material);
    for(let j=0;j<256;j++){
@@ -931,7 +933,7 @@ C.openWorld=async(files,report=()=>{},signal)=>{
     }
    }
   }
-  if(sections.some(s=>s.joins))await C.legacyBlocks.connect(v,sections,low,legacy.resolve,signal);
+  if(sections.some(s=>s.joins))await C.legacyBlocks.connect(v,sections,low,legacy.resolve,activeSignal);
   const origin=[rx*16,low,rz*16],point=[Math.floor(cx)-origin[0],Math.floor(cz)-origin[2]];
   const place=spot.kind==='player'&&!playerLoaded?{...spot,kind:'region',notice:'玩家区块无法读取，已显示附近地形'}:{...spot};
   const result=terrain(v,origin,point,{chunks:total,reused,failed,title,radius,place},coverage);
@@ -1147,6 +1149,61 @@ C.frameWorld=(data,point=data.focus,style=0)=>{
  }
  return opt;
 };
+// A crop is an inclusive cuboid in world coordinates. It is always made from
+// the unedited sample, never from a screenshot or a modified save file.
+C.validWorldBox=box=>!!box&&[box.from,box.to].every(a=>Array.isArray(a)&&a.length===3&&
+ [0,1,2].every(i=>Number.isInteger(a[i])&&Math.abs(a[i])<=(i===1?2048:30000000)))&&
+ [0,1,2].every(i=>box.from[i]<=box.to[i]&&box.to[i]-box.from[i]<(i===1?512:256))&&
+ Array.isArray(box.center)&&box.center.length===2&&[0,1].every(i=>inWorld(box.center[i])&&Number.isInteger(box.center[i]));
+C.worldLayer=(data,low,high)=>{
+ const {origin,world:v}=data,{width,depth,cells,height}=v,n=width*depth;
+ const floor=low-origin[1],ceil=high-origin[1];
+ check(Number.isInteger(floor)&&Number.isInteger(ceil)&&floor>=0&&ceil<height&&floor<=ceil,'Y 范围超出已读取的区域');
+ const heights=new Uint16Array(n),top=new Uint16Array(n);
+ for(let i=0;i<n;i++){
+  let y=Math.min(ceil,(data.canopy||v.canopy)[i]-1);
+  while(y>=floor&&!cells[i+n*y])y--;
+  if(y>=floor){heights[i]=y+1;top[i]=cells[i+n*y]}
+ }
+ return {world:v,heights,top};
+};
+C.cropWorld=async(data,box,signal)=>{
+ check(C.validWorldBox(box),'选区坐标无效，请重新框选');
+ const {origin,world:src,radius}=data,{from,to,center}=box;
+ const min=from.map((x,i)=>x-origin[i]),size=to.map((x,i)=>x-from[i]+1);
+ const [w,h,d]=size,[x0,y0,z0]=min;
+ check([src.width,src.height,src.depth].every((v,i)=>min[i]>=0&&min[i]+size[i]<=v),'选区超出预览范围，请重新定位');
+ const v=C.makeVolume(w,d,h),dst=v.data;
+ // Retain exact source keys, including properties and legacy connections.
+ const keys=[];for(const [key,id] of Object.entries(src.ids))keys[id]=key;
+ const ids=new Uint16Array(src.palette.length);
+ if(src.blockLight)dst.blockLight=new Uint8Array(dst.cells.length);
+ if(src.skyLight)dst.skyLight=new Uint8Array(Math.ceil(dst.cells.length/2));
+ let tick=performance.now(),nonAir=0;
+ signal?.throwIfAborted();
+ for(let y=0;y<h;y++){
+  if(performance.now()-tick>10){await sleep();signal?.throwIfAborted();tick=performance.now()}
+  for(let z=0;z<d;z++){
+   const start=x0+src.width*(z0+z+src.depth*(y0+y)),out=w*(z+d*y);
+   if(dst.blockLight)dst.blockLight.set(src.blockLight.subarray(start,start+w),out);
+   for(let x=0;x<w;x++){
+    const a=start+x,b=out+x,id=src.cells[a];
+    if(id){dst.cells[b]=ids[id]||(ids[id]=v.material(keys[id]));nonAir++}
+    // Sky light uses two four-bit samples per byte. Both the input offset
+    // and the new row width may be odd, including the last single block.
+    if(dst.skyLight)dst.skyLight[b>>1]|=((src.skyLight[a>>1]>>((a&1)*4))&15)<<((b&1)*4);
+   }
+  }
+ }
+ check(nonAir,'框内没有方块，请调整高度或重新框选');
+ const focus=[w>>1,d>>1],place={key:'manual',kind:'manual',dim:data.place.dim,x:from[0]+focus[0],z:from[2]+focus[1]};
+ const result=terrain(v,from.slice(),focus,{title:data.title,radius,place,chunks:data.chunks,failed:data.failed,
+  reused:data.reused,selection:{from:from.slice(),to:to.slice(),center:center.slice()},nonAir});
+ delete dst.edge;delete dst.fadeWidth;delete result.islandBounds;
+ measureBuilding(result);delete dst.plane;
+ return result;
+};
+
 C.worldMap=data=>{
  const {world:V,heights,top}=data,{width:w,depth:h,palette,tex=[]}=V;
  const av=palette.map(([r,g,b],i)=>{

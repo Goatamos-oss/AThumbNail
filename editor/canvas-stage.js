@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,btn,esc,icon}=A;
 const modes={floor:'贴地',parallel:'等距平移',lift:'升降'};
-const hints={floor:'拖动脚印或人物，沿地形移动。远处会变小。',parallel:'沿画面平移，保持镜头距离和大小。可悬空或穿过地形。',lift:'上下拖动，调整离地高度，水平位置保持不变。'};
+const hints={floor:'沿地形移动，大小随距离变化。',parallel:'沿画面平移，保持镜头距离和大小。可悬空或穿过地形。',lift:'只调整高度。'};
 const plus=(a,b)=>a.map((x,i)=>x+b[i]),minus=(a,b)=>a.map((x,i)=>x-b[i]);
 const rounded=n=>Number(n.toFixed(3));
 const foot=p=>plus(p.at,[0,(p.raise||0)+(p.cut==='upper'?p.height*.25:0),0]);
@@ -47,10 +47,10 @@ function panel(){
   return '<button type="button" class="stand-enter" data-action="canvas-stand" title="保留透视、遮挡和 3D 站位 (G)">'+icon('feet')+'在画布调整站位 <kbd>G</kbd></button>';
  }
  const p=pin(A.selection);
- const tip=mode==='floor'&&!C.stageDepth(A.s.background)?'此工程没有深度图，将沿当前脚底的水平面移动。':hints[mode];
+ const tip=mode==='floor'&&!C.stageDepth(A.s.background)?'缺少深度图，只能在同一高度移动。':'';
  return '<div class="stand-panel"><div class="stand-head">'+icon('feet')+'<b>调整 3D 站位</b><span class="fill"></span>'+btn('canvas-select','完成','check')+'</div>'+
   '<div class="stand-options">'+Object.entries(modes).map(([key,name])=>`<button data-action="stand-mode" data-val="${key}" aria-pressed="${key===mode}" title="${hints[key]}">${name}</button>`).join('')+'</div>'+
-  '<p>'+tip+'</p><div class="world-fields">'+foot(p).map((n,i)=>`<label>${'XYZ'[i]}<input aria-label="世界坐标 ${'XYZ'[i]}" data-world-axis="${i}" type="number" step="0.01" value="${rounded(n)}"></label>`).join('')+'</div>'+
+  (tip?'<p>'+tip+'</p>':'')+'<div class="world-fields">'+foot(p).map((n,i)=>`<label>${'XYZ'[i]}<input aria-label="世界坐标 ${'XYZ'[i]}" data-world-axis="${i}" type="number" step="0.01" value="${rounded(n)}"></label>`).join('')+'</div>'+
   '<div class="stand-info" role="status"></div></div>';
 }
 // Intersect a pointer ray with a horizontal plane in world coordinates.
@@ -232,7 +232,7 @@ function guides(d){
   if(z>.1&&Math.abs(y-q.y)>4)d.line(x,y,q.x,q.y,'#61efcd',.9,'3 3');
   d.point('world-stand',q.x,q.y,modes[mode],mode==='lift'?'move':'feet',{name:true});
  }
- $('cursor-tip').textContent=message||modes[mode]+' · 拖动调整站位 · 方向键微调 · Esc 退出';
+ $('cursor-tip').textContent=message||modes[mode]+' · 方向键微调 · Esc 退出';
  readout();
 }
 function hit(x,y){return C.pickAt(A.frame.boxes.filter(v=>enabled(v.uid)),x,y)}

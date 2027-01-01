@@ -103,6 +103,7 @@ function header(){
  const langName=build('span','desk-language','界面语言');add(langName,lang,lang.firstChild);
  move($('appearance'),menu);
  menu.insertAdjacentHTML('beforeend',btn('key-settings','快捷键设置','tune'));
+ menu.insertAdjacentHTML('beforeend',btn('mcp','通过 MCP 连接 AI','spark'));
  move(host.querySelector('.update-check,.web-install'),menu);
  menu.insertAdjacentHTML('beforeend',btn('whats-new','更新公告','info'));
  menu.append(document.createElement('hr'));

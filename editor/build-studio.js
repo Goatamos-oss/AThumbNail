@@ -45,7 +45,7 @@ C.setupBlockBuilder=(d,{view,draw:redraw,on,coords,markers,shelf,track,status,is
  const settings=()=>alt&&tool.action==='add'?{...tool,anchor:'air'}:tool;
  const hint=()=>tool.action!=='add'?
   ({inspect:t('点击方块编辑状态 · 松开滑块生效 · Ctrl+Z 撤销','Pick a block to edit · Release to apply · Ctrl+Z to undo'),damage:tool.damageMode==='clear'?'点击方块移除裂纹':'点击方块贴上裂纹，拖动滑块调整深浅',erase:'左键破坏方块 · 选「还原」可恢复存档地形',replace:'拖动更换材质 · 保留已有半砖的朝向',restore:'指向修改处恢复原地形 · 包括被擦掉的方块'})[tool.action]:
-  ({surface:'左键连续搭建 · 拖动成笔 · 中键取样 · R 悬空',air:'对准空中放置 · 滚轮调远近 · R 回到贴面',level:'在同一高度搭建 · 滚轮升降 · H 回到贴面'})[tool.anchor];
+  ({surface:'拖动连续放置 · 中键取样 · R 悬空',air:'对准空中放置 · 滚轮调远近 · R 回到贴面',level:'在同一高度搭建 · 滚轮升降 · H 回到贴面'})[tool.anchor];
  function mark(){
   for(const tile of shelf.querySelectorAll('[data-kind=block]'))tile.setAttribute('aria-pressed',String(tile.dataset.add==='block/'+tool.block));
  }

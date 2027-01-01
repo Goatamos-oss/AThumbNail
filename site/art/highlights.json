@@ -1,0 +1,76 @@
+{
+  "items": [
+    {
+      "version": "0.6.26",
+      "art": "stormlight",
+      "title": [
+        "社区更新",
+        "Community update"
+      ],
+      "summary": [
+        "社区与软件功能ui优化",
+        "Community and editor UI improvements"
+      ],
+      "details": [
+        [
+          "社区更新",
+          "Community"
+        ],
+        [
+          "推荐、精选、热门、最新、可套用、关注。",
+          "Recommendations, featured, popular, latest, projects and following."
+        ],
+        [
+          "存档导入",
+          "World import"
+        ],
+        [
+          "框选区域，调整 X、Y、Z 范围。",
+          "Drag to select an area and set X, Y and Z bounds."
+        ],
+        [
+          "连接 AI",
+          "Connect AI"
+        ],
+        [
+          "支持本地 MCP，读写由你授权。",
+          "Local MCP with read and edit permissions."
+        ],
+        [
+          "账号",
+          "Account"
+        ],
+        [
+          "登录后免费使用。旧版请升级至 0.6.26。",
+          "Free after sign-in. Update older clients to 0.6.26."
+        ]
+      ]
+    },
+    {
+      "video": "BV17VCSzfEKP",
+      "art": "video-intro",
+      "duration": "1:05",
+      "title": [
+        "认识 AThumbNail",
+        "Meet AThumbNail"
+      ],
+      "summary": [
+        "从角色摆姿到封面成图",
+        "From a pose to a finished cover"
+      ]
+    },
+    {
+      "video": "BV1CPUjzsEVe",
+      "art": "video-winter",
+      "duration": "2:09",
+      "title": [
+        "3D 渲染演示",
+        "3D rendering"
+      ],
+      "summary": [
+        "查看 3D 布景与渲染效果",
+        "See the scene builder in action"
+      ]
+    }
+  ]
+}

@@ -29,9 +29,8 @@ require('./editor-page.cjs')(async({p,open,click,origin,assert,shot})=>{
  assert.equal(await ref(),'F001');
  assert.equal(await p.evaluate(()=>A.previous.project.ref),'P001');
  assert.equal(await p.evaluate(()=>location.hash),'');
- await p.waitForSelector('#release-notice');
- assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:zh-CN','project:done:'+a]);
- await p.click('#modal-actions [data-action=close]');
+ // An explicit file launch takes precedence over discovery and the changelog.
+ assert.equal(await p.locator('#creator-home[open],#release-notice').count(),0);
  await p.waitForFunction(()=>sent.includes('desktop:ready'));
  assert.equal(await p.isVisible('#project-home'),false);
  assert.equal(await p.evaluate(async()=>(await A.projects.list()).length),2);

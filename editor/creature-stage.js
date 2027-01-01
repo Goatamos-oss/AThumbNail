@@ -87,7 +87,7 @@ C.creatureHandles=(d,{view,active,locked,done,live,exit})=>{
  const layer=()=>active()?.a;
  const position=()=>active()?.p;
  const hint=key=>{
-  if(!fields[key])return '拖动圆点或下方按钮 · Shift 微调';
+  if(!fields[key])return '按住 Shift 微调';
   const [, ,u,v]=fields[key];
   return '↔ '+u[1]+(v?'　↕ '+v[1]:'')+'  ·  Shift 微调';
  };

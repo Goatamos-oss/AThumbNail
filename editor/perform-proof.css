@@ -1,0 +1,62 @@
+/* Real two-dimensional work stays in the editor. The proof never takes
+   over the full working camera and can be discarded in one action. */
+#perform #pt-proof{width:min(1336px,96vw);max-width:none;max-height:94dvh;background:#14171c;color:var(--pt-ink);padding:0;border-radius:12px;overflow:auto;border:1px solid #343b46;margin:auto;box-shadow:0 20px 95px #000a}
+#pt-proof::backdrop{background:#05080be6}
+#perform #pt-proof .pf-all{display:grid;min-width:0;grid-template-rows:auto auto auto;gap:0}
+#perform #pt-proof :is(header,footer){display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;position:sticky;background:#1c2027;padding:13px 16px;z-index:2}
+#perform #pt-proof header{top:0}
+#perform #pt-proof footer{bottom:0;justify-content:flex-start}
+#perform #pt-proof :is(strong,h3){font-weight:600;color:var(--pt-ink)}
+#perform #pt-proof header>div{display:flex;gap:4px}
+#perform #pt-proof :is(p,span){font-size:12px;color:var(--pt-sub);margin:0;line-height:1.6}
+#perform #pt-proof-count{flex:1;text-align:right}
+#perform #pt-proof-status{padding:48px 30px;text-align:center}
+#perform #pt-proof button,#perform #pt-scout [data-sheet=proof]{min-width:0;min-height:29px;font-size:13px;padding:4px 10px;background:#2a303a;color:#eef3fb;height:auto}
+#perform #pt-scout [data-sheet=proof]{min-height:34px}
+#perform #pt-proof button:enabled:hover{background:#333c48}
+#perform #pt-proof button[aria-pressed=true],#perform #pt-scout [data-sheet=proof]:hover{background:#234239;color:var(--pt-hi)}
+#perform #pt-proof [data-proof=ok]:enabled{color:#122f24;background:var(--pt-hi);font-weight:600}
+#perform #pt-proof .pf-work{background:#090c11;display:grid;grid-template-columns:minmax(0,1fr) 228px;align-items:stretch}
+#perform #pt-proof :is([hidden],.pf-work[hidden]){display:none!important}
+#perform #pt-proof .pf-work>aside{display:flex;gap:10px;flex-direction:column;overflow:visible;padding:16px 14px;align-items:stretch;border:0;background:#171b21;position:static;width:auto;height:auto;min-width:0}
+#perform #pt-proof h3{margin:0;padding:0;font-size:14px}
+#perform #pt-proof .pf-work h3:nth-of-type(2){margin-top:10px}
+#perform #pt-proof .pf-stage{display:grid;place-items:center;overflow:hidden;position:relative;user-select:none;min-width:0;padding:12px}
+#perform #pt-proof-paper{position:relative;width:max-content;max-width:100%;max-height:100%;overflow:hidden}
+#perform #pt-proof-pic{display:block;width:auto;height:auto;max-width:100%;max-height:min(68dvh,710px);cursor:grab;touch-action:none;margin:auto;outline:0}
+#perform #pt-proof-pic:active{cursor:grabbing}
+#perform #pt-proof .pf-comparing #pt-proof-pic{cursor:ew-resize}
+#perform #pt-proof-outline,#perform #pt-proof-line{position:absolute;box-sizing:border-box;pointer-events:none;box-shadow:0 0 0 1px #102a31a8;border:1px solid #96ffdc}
+#perform #pt-proof-line{top:0;bottom:0;border-color:white}
+#perform #pt-proof-line::after{content:"↔";position:absolute;left:-14px;top:50%;border-radius:20px;display:grid;place-items:center;width:27px;height:27px;background:#ecf4ff;color:#12171e}
+#perform #pt-proof .pf-feed{height:122px;display:grid;place-items:center;position:relative;border-radius:8px;overflow:hidden;background:#0a0c10}
+#perform #pt-proof.pf-bg .pf-feed{background:#f9fafc}
+#perform #pt-proof.pf-bw canvas{filter:grayscale(1)}
+#perform #pt-proof .pf-feed>div{position:relative;border-radius:5px;overflow:hidden}
+#perform #pt-proof-tiny{display:block;width:auto;max-width:100%;height:90px}
+#perform #pt-proof .pf-feed span{color:#fff;background:#000c;position:absolute;bottom:3px;right:3px;padding:1px 3px;font:600 10px/1.35 'Segoe UI',sans-serif;border-radius:3px}
+#perform #pt-proof.pf-time .pf-feed span{display:none}
+#perform #pt-proof :is(.pf-toggles,.pf-align){display:flex;gap:4px}
+#perform #pt-proof :is(.pf-toggles,.pf-align) button{font-size:12px;flex:1;padding:3px 4px}
+#perform #pt-proof .pf-toggles button:nth-child(2){flex:1.42}
+#perform #pt-proof-layer{display:block;width:100%;min-width:0;padding:4px 7px;height:34px;border:1px solid #353d49;border-radius:6px;background:#20252d;color:inherit;font-size:13px}
+#perform #pt-proof .pf-cut{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;font-size:13px}
+#perform #pt-proof .pf-cut input{width:100%;min-width:0}
+#perform #pt-front{background:#212730;padding:8px 9px;border-radius:6px;min-width:0}
+#perform #pt-front summary{cursor:pointer;font-size:13px;color:var(--pt-hi)}
+#perform #pt-front>div{margin-top:8px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px}
+#perform #pt-front select{max-width:100%;width:100%;min-width:0;background:#151920;color:#f1f4f5;border:1px solid #38424d;border-radius:5px;padding:3px 5px;height:32px;font-size:12px}
+#perform #pt-front-src,#perform #pt-front button{grid-column:1/-1}
+#perform #pt-front button{background:#255147}
+@media(max-width:760px){
+ #perform #pt-proof #pt-front{grid-column:1/-1}
+ #perform #pt-front>div{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+ #perform #pt-front-src,#perform #pt-front button{grid-column:auto}
+ #perform #pt-proof .pf-work{grid-template-columns:minmax(0,1fr)}
+ #perform #pt-proof .pf-stage{min-height:190px}
+ #perform #pt-proof .pf-work>aside{display:grid;grid-template-columns:176px minmax(0,1fr);gap:7px 14px}
+ #perform #pt-proof .pf-work h3{display:none}
+ #perform #pt-proof .pf-feed{grid-row:1/4}
+ #perform #pt-proof :is(.pf-cut,#pt-proof-note){grid-column:1/-1}
+ #perform #pt-proof button{font-size:12px;padding-inline:6px}
+}

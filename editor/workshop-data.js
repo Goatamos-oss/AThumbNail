@@ -32,16 +32,21 @@ const mask=m=>{
  if(m.parts)data.parts=m.parts.map(s=>pick(s,'points handles','points handles'));
  return data;
 };
-const lightFields='grain kickEnabled kickColor kickPower kickAngle kickHeight kickHard kickProps referenceGrade upperFade lowerFade fill cool bounce occlusion self specular skyReflection shadowMode shadowColor shadow shadowSoft shadowDepth shadowLength contact source lightX lightY lightZ falloff id angle elevation ambient key vignette saturation contrast tint bloom';
+const lightFields='grain kickEnabled kickColor kickPower kickAngle kickHeight kickHard kickProps kickBEnabled kickBColor kickBPower kickBAngle kickBHeight kickBHard kickBProps rimGain rimWidth referenceGrade upperFade lowerFade fill cool bounce occlusion self specular skyReflection shadowMode shadowColor shadow shadowSoft shadowDepth shadowLength contact source lightX lightY lightZ falloff id angle elevation ambient key vignette saturation contrast tint bloom';
 const crowdFields='show shape x y bottom top shift tilt lean pitch rows columns size armor secondArmor trim trimColor secondTrim secondTrimColor bank item left carry pose angles offsets flex mirror skin skins glint glintAmount secondGlintAmount direction visor lowerShade gap depthCurve farScale blockRows blockCols depthGap exposure saturation fade spread perspective sideDepth armorOnly shieldHorizontal shieldTurn shieldGlint shieldBrightness cast shield shieldInk shieldPattern shieldText facing targetX targetY targetId variation seed scatter rankScatter lookUp canvasLocked';
 const cutoutFields='layerShadow inkColor inkOpacity inkBlur inkX inkY ';
-const actorFields=cutoutFields+'jointDepth raScale laScale id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets flex motionFrame clipFrame yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
-const labelFields=cutoutFields+'jointParts cleanType letterHeight mobRider mobShape faceParts id uid mobGlow mobLight mobCast mobGround bodyPitch mobRoll wingSpread wingLift neckCurl neckPitch tailCurl tailPitch lane x y visible bind flip behind width opacity color angle edge border text bracket bg slant shadow playerName block span depth rise standU standV azimuth tilt convergence brightness blockScale crystalYaw crystalPitch crystalPhase exposure mobLook mobState mobTint mobYaw mobPitch headTurn headNod mobPose mobBones phase depthBlur softShadow harness goggles riders riderSkin riderArmor riderScale behindCrowd eyeLight icon fill rows cols wide lineStep textBorder inventory amount brightBorder slot path style bottom prefix badgeColor sender suffix shine pixelBold nameFont titleFont sideColor lean vanish fringe drop resource solid blockCut modelYaw modelPitch modelRoll canvasLocked';
+const actorFields=cutoutFields+'jointDepth raScale laScale id hurt hurtStrength hurtFrame hurtArmor dying deathFrame deathSide deathRed deathArmor layer2d headOverlay pose angles offsets flex motionFrame clipFrame yaw pitch roll x y size itemScale itemAngle rim outline visible headScale depthBlur trail trailLength trailAngle disperse disperseSide disperseReach keepView facing targetX targetY perspective lensShift rotation mirror rimWidth rimSoft rimWrap rimInner rimColor rimTint rimSide stroke outerStroke outerWidth strokeOpacity strokeSoft exposure faceExposure contrast saturation shadow shadowDrop shadowShift autoShadow lane lowerShade visor onPillar canvasLocked';
+const labelFields=cutoutFields+'posterSkin subtitle jointParts cleanType letterHeight mobRider mobShape faceParts id uid mobGlow mobLight mobCast mobGround bodyPitch mobRoll wingSpread wingLift neckCurl neckPitch tailCurl tailPitch lane x y visible bind flip behind width opacity color angle edge border text bracket bg slant shadow playerName block span depth rise standU standV azimuth tilt convergence brightness blockScale crystalYaw crystalPitch crystalPhase exposure mobLook mobState mobTint mobYaw mobPitch headTurn headNod mobPose mobBones phase depthBlur softShadow harness goggles riders riderSkin riderArmor riderScale behindCrowd eyeLight icon fill rows cols wide lineStep textBorder inventory amount brightBorder slot path style bottom prefix badgeColor sender suffix shine pixelBold nameFont titleFont sideColor lean vanish fringe drop resource solid blockCut modelYaw modelPitch modelRoll canvasLocked';
 const fxFields='id uid lane color x y width opacity angle behind amount text anchor bind pair pairAnchor align flip flipY visible distribution particleSize seed beam dim spill pool spread soft depth incline dust';
 const validSkin=id=>typeof id==='string'&&C.skinStyles.some(s=>s.id===id);
 function layer(src,fx=false){
  check(!src.file&&!src.paintFile,'请先移除本机图片、外部模型、绘制贴图或自定义平台贴图。');
  const d=pick(src,fx?fxFields:labelFields,fx?'':'mobBones mobShape faceParts jointParts');
+ if(!fx&&C.isSetProp?.(src)){
+  const fields=src.id==='vault-core'?'coreTint coreVines coreSize corePhase corePower':
+   src.id==='hinged-chest'?'chestKind lidOpen':'boatWood paddleAngle paddleSpread';
+  Object.assign(d,pick(src,fields));
+ }
  if(src.occlusion)d.occlusion=pick(src.occlusion,'kind id z');
  if(!fx&&d.id==='file'){
   check(C.validSwatch(src.placeholder)&&src.file==null&&!src.pixelArt,'图片需要先生成投稿副本。');
@@ -60,6 +65,7 @@ function layer(src,fx=false){
   d.title3d=structuredClone(src.title3d);
  }
  if(!fx&&src.titleOverlap&&C.byLabel[src.id]?.type==='title')d.titleOverlap=src.titleOverlap;
+ if(!fx&&src.id==='yt-wanted')check(validSkin(d.posterSkin),'投稿通缉令请使用内置皮肤。');
  if(!fx&&src.id==='first-person'){
   Object.assign(d,pick(src,Object.keys(C.povDefaults).filter(k=>k.startsWith('pov')).join(' ')));
   check(validSkin(d.povSkin)&&C.validPov(d),'第一人称动作投稿请使用内置皮肤。');
@@ -109,11 +115,15 @@ function recipe(scene,name){
   s.frame=structuredClone(scene.frame);
  }
  Object.assign(s,pick(scene,'platformRatio cropPosition lensFX weather2D','lensFX weather2D'));
- if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style');
- if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle'));
+ if(scene.duel)s.duel=pick(scene.duel,'enabled left right line width center angle tint sparks haze paintBackground cross style cut railA railB swing shine');
+ if(scene.duel?.panes){
+  check(!Object.values(scene.duel.panes).some(p=>p?.file||p?.shot),'分屏含本地图片或 3D 工程。请另存 .athumb 分享，或先移除对应素材。');
+  s.duel.panes=Object.fromEntries(C.splitSides(scene.duel).filter(k=>scene.duel.panes[k]).map(k=>[k,{mode:scene.duel.panes[k].mode}]));
+ }
+ if(scene.duel?.dividers)s.duel.dividers=scene.duel.dividers.map(v=>pick(v,'tone line width center angle cut railA railB swing shine'));
  check(validSkin(army.skin)&&(!army.skins||army.skins.every(validSkin))&&C.publicItem(army.left)&&C.publicItem(army.item),'人群请使用内置皮肤与物品。');
  check(['tint','none',...Object.keys(C.armors)].includes(army.armor));
- check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=24);
+ check(scene.actors.length<=32&&scene.labels.length<=120&&scene.fx.length<=C.effectLimit);
  s.actors=scene.actors.map((a,index)=>{
   const look=C.publicCharacter({format:'athumbnail-character',version:1,name:'角色',look:a}).look;
   const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame jointDepth'),name:'人物 '+(index+1),...look};
@@ -258,7 +268,7 @@ function readPost(post){
    code:post.code,type:data.type,name:clean(post.title,48),desc:clean(post.caption,500)||data.desc};
  }catch{return null}
 }
-W.waitText=()=> '工坊暂时限制读取，预计 '+new Date(W.cooldown).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 可刷新。仍可打开收藏或粘贴投稿码。';
+W.waitText=()=> '工坊暂时限制读取，预计 '+new Date(W.cooldown).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+' 后可刷新。收藏和投稿码仍可用。';
 async function get(path,signal){
  const response=await fetch(urlAPI+path,{signal,cache:'no-store',credentials:path.startsWith('posts/')?'same-origin':'omit',referrerPolicy:'no-referrer',redirect:'error',headers:{Accept:'application/json'}});
  if(response.status===429){

@@ -5,10 +5,15 @@
 const C=window.CoverStudio;
 const colors=(accent,card,bg)=>({accent,card,bg});
 const palettes={
+ // Swatch previews. The account response carries the current sponsor variants.
+ cinema:colors('#ff3859','#272727','#161616'),poppy:colors('#c94135','#fffaf8','#f4e3df'),
+ north:colors('#8cc6dd','#39455b','#2e3747'),latte:colors('#375dda','#f8f7ff','#e8e7f0'),
+ marquee:colors('#f8bc53','#222225','#18181b'),
+ mocha:colors('#cfa0f3','#353346','#211e2d'),dawn:colors('#aa506b','#fffaf6','#f5ece7'),
  mint:colors('#75e5b1','#1b1c20','#111215'),emerald:colors('#9bea85','#272b30','#15181c'),
  parchment:colors('#236b63','#fffdf7','#e5e3dd'),candy:colors('#ffdb59','#fffaf0','#f5e6d6'),
  glacier:colors('#94d6ff','#242e4c','#151d37'),ender:colors('#cba2ff','#211932','#100d19'),
- christmas:colors('#ff858a','#142f2a','#0b1e1d'),tide:colors('#60d6f5','#142638','#091625'),
+ christmas:colors('#ff858a','#142f2a','#0b1e1d'),tide:colors('#88bdf4','#1b2330','#101621'),
  twilight:colors('#b5a2ff','#222034','#121322'),apricot:colors('#ffa584','#302523','#1c1617'),
  graphite:colors('#89a6d9','#202123','#131415'),blue:colors('#5369e8','#191e29','#0e1118'),
  berry:colors('#f38dc0','#271f31','#18131e'),amber:colors('#f4aa55','#27241f','#161411'),
@@ -16,6 +21,7 @@ const palettes={
  porcelain:colors('#a14032','#fff9ee','#e7ddcc'),basalt:colors('#3c8527','#323335','#222329')
 };
 const names={
+ cinema:'影院黑',poppy:'朱红',north:'北欧蓝',latte:'拿铁',marquee:'黑金',mocha:'摩卡',dawn:'晨玫瑰',
  mint:'薄荷',emerald:'翡翠',parchment:'羊皮纸',candy:'柠檬糖',glacier:'冰川',ender:'紫水晶',christmas:'圣诞松林',tide:'深海',
  twilight:'暮紫',apricot:'杏桃',graphite:'石墨',blue:'靛蓝',berry:'莓果',amber:'琥珀',paper:'纸白',mist:'晨雾',porcelain:'暖瓷',basalt:'矿石灰',custom:'自定义'
 };

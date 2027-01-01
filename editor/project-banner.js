@@ -3,16 +3,20 @@
 'use strict';
 const C=window.CoverStudio,A=C.app,{$,icon}=A;
 const L=(zh,en)=>C.i18n.english?en:zh;
-const original=A.desktop?'assets/solstice.webp':location.protocol==='file:'?'../site/art/solstice.webp':'../art/solstice.webp';
-const defaults=()=>({image:'',position:28,snow:40});
+const original=location.origin==='https://editor.athumbnail.invalid'?'assets/stormlight.webp':
+ location.protocol==='file:'?'../site/art/stormlight.webp':'../art/stormlight.webp';
+const defaults=()=>({image:'',position:42,snow:0});
+const identity=()=>window.athInterface?.owner()||'';
 const valid=n=>Number.isInteger(n)&&n>=0&&n<=100;
-let state=defaults(),load=null,release=()=>{},lifetime=0;
+let state=defaults(),load=null,release=()=>{},lifetime=0,scope=null;
 function prepare(){
+ const owner=identity();
+ if(owner!==scope){load=null;scope=owner;state=defaults()}
  return load||(load=C.projectBanner().then(record=>{
-  if(!record)return;
+  if(!record||scope!==owner||identity()!==owner)return;
   if(valid(record.position))state.position=record.position;
   if(valid(record.snow))state.snow=record.snow;
-  if(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(record.image)&&record.image.length<2200000)state.image=record.image;
+  if(owner&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(record.image)&&record.image.length<2200000)state.image=record.image;
  }).catch(()=>{}));
 }
 function snow(canvas){
@@ -80,33 +84,44 @@ function mount(report){
  const context=lifetime,root=$('project-personal'),sky=$('project-snowfall'),edit=$('project-appearance');
  const preview=sky.previousElementSibling.querySelector('img'),range=$('project-offset'),snowfall=$('project-snow');
  const upload=$('project-upload'),file=$('project-image'),reset=$('project-reset');
- const particles=snow(sky);release=particles.stop;
+  const particles=snow(sky);
+  const refresh=()=>{
+   const pending=prepare();
+   update();
+   pending.then(()=>{if(context===lifetime)update()});
+  };
+  window.addEventListener('ath-appearance-session',refresh);
+  release=()=>{particles.stop();window.removeEventListener('ath-appearance-session',refresh)};
  function update(){
-  preview.parentElement.classList.toggle('personal',!!state.image);
-  if(preview.getAttribute('src')!==(state.image||original))preview.src=state.image||original;
+  const permitted=identity()&&scope===identity(),image=permitted&&state.image||original;
+  upload.disabled=!permitted;
+  upload.lastChild.textContent=permitted?L('更换背景','Change banner'):L('更换背景 · 赞助','Change banner · Sponsor');
+  preview.parentElement.classList.toggle('personal',image!==original);
+  if(preview.getAttribute('src')!==image)preview.src=image;
   preview.style.objectPosition='73% '+state.position+'%';
   range.value=state.position;snowfall.value=state.snow;
   root.querySelector('output').value=state.snow?state.snow+'%':L('关','Off');
   particles.start();
  }
  const failure=()=>{if(context===lifetime)report(L('背景设置未能保存，请检查本机空间。','Could not save your banner. Check device storage.'))};
- const save=()=>C.projectBanner({...state}).catch(failure);
+ const save=()=>scope===identity()?C.projectBanner({...state,image:scope?state.image:''}).catch(failure):Promise.resolve();
  edit.onclick=()=>{
   root.hidden=!root.hidden;edit.setAttribute('aria-expanded',String(!root.hidden));
  };
  update();
  const ready=prepare().then(()=>{if(context===lifetime)update()});
- upload.onclick=()=>{file.value='';file.click()};
+ upload.onclick=()=>{if(identity()){file.value='';file.click()}};
  file.onchange=async()=>{
-  if(!file.files.length)return;
+  const owner=identity();
+  if(!owner||!file.files.length)return;
   upload.disabled=reset.disabled=true;report('');
   try{
    const [result]=await Promise.all([window.ATHArtwork.fromFile(file.files[0]),ready]);
-   if(context!==lifetime)return;
+   if(context!==lifetime||scope!==owner||identity()!==owner)return;
    state.image=result.image;state.position=50;update();await save();
   }catch{
    if(context===lifetime)report(L('请选择 32 MB 内、可读取的 PNG、JPG 或 WebP 图片。','Choose a readable PNG, JPG or WebP up to 32 MB.'));
-  }finally{upload.disabled=reset.disabled=false}
+  }finally{reset.disabled=false;upload.disabled=!identity()}
  };
  range.oninput=()=>{state.position=+range.value;update()};
  snowfall.oninput=()=>{state.snow=+snowfall.value;update()};

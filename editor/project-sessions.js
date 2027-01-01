@@ -131,6 +131,7 @@ async function read(card){
  return data;
 }
 function begin(card){
+ A.mcp?.disconnect();
  current=card?{...card}:fresh();
  painted=null;
 }

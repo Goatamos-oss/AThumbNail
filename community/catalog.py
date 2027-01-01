@@ -22,8 +22,9 @@ def init(path):
     db = connect(path)
     try:
         need(db.execute('PRAGMA user_version').fetchone()[0] in (0, 1), 'migration', 503)
-        db.executescript(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8'))
-        inbox.initialize(db)
+        schema = Path(__file__).with_name('schema.sql').read_text(encoding='utf-8')
+        db.executescript(schema)
+        inbox.initialize(db, schema)
     finally:
         db.close()
 
@@ -44,6 +45,10 @@ def creator_id(value):
 def user_card(a, db):
     info = dict(id=a['id'], login=a['login'], name=a['alias'] or a['login'], color=a['color'],
                 official=a['id'] == account.OWNER)
+    if not info['official'] and not a['blocked'] and db.execute(
+            'SELECT 1 FROM reviewer_badges b JOIN reviewers r ON b.user=r.user WHERE b.user=?',
+            (a['id'],)).fetchone():
+        info['reviewerBadge'] = True
     if support.supported(db, a['id']):
         info['supporter'] = True
     return info
@@ -59,6 +64,10 @@ def session(db, user, key):
         status = support.summary(db, user)
         if status:
             resp['support'] = status
+            if status['active']:
+                grant = support.interface_grant(db, user['id'])
+                if grant:
+                    resp['user']['decoration'] = grant
     return resp
 
 
@@ -111,9 +120,12 @@ def toggle_follow(db, user, creator, on):
         limit(db, uid, 'follow', 120)
         need(db.execute('SELECT 1 FROM accounts WHERE id=? AND blocked=0', (creator,)).fetchone(), 'missing', 404)
         if on:
-            db.execute('INSERT OR IGNORE INTO follows VALUES(?,?,?)', (uid, creator, int(time.time())))
+            now = int(time.time())
+            if db.execute('INSERT OR IGNORE INTO follows VALUES(?,?,?)', (uid, creator, now)).rowcount:
+                inbox.add(db, creator, 'follow', now, None, uid)
         else:
             db.execute('DELETE FROM follows WHERE user=? AND creator=?', (uid, creator))
+            db.execute("DELETE FROM notifications WHERE kind='follow' AND actor=? AND recipient=?", (uid, creator))
     return profile(db, creator, uid)
 
 
@@ -134,6 +146,35 @@ def get_row(db, post, uid):
     return row
 
 
+def review_detail(db, uid, pid):
+    # Never add audit information to cards. Feeds and the desktop relay
+    # also consume those cards, including for anonymous sessions.
+    need(uid, 'auth', 401)
+    need(can_download(db, uid) and (uid == account.OWNER or reviewer(db, uid)), 'forbidden', 403)
+    row = get_row(db, pid, uid)
+    need(row['state'] in ('pending', 'published'), 'missing', 404)
+    reviewer_row = db.execute('''SELECT COALESCE(NULLIF(a.alias,''), a.login)
+        FROM post_approvals r JOIN accounts a ON a.id=r.actor
+        WHERE r.post=? AND r.approved=?''', (pid, row['published'])).fetchone()
+    return dict(uploaded=row['created'], approved=row['published'],
+                reviewer=reviewer_row[0] if reviewer_row else None)
+
+
+def receipt(db, uid, token, digest=None):
+    need(uid, 'auth', 401)
+    need(can_download(db, uid), 'forbidden', 403)
+    need(isinstance(token, str) and re.fullmatch('[0-9a-f]{32}', token))
+    record = db.execute('''SELECT p.id,p.state,r.request_hash FROM post_receipts r
+        JOIN posts p ON p.id=r.post WHERE r.token=? AND p.owner=?''', (token, uid)).fetchone()
+    if not record:
+        if digest is not None:
+            return None
+        raise Problem(404, 'missing')
+    if digest is not None:
+        need(record['request_hash'] == digest, 'changed', 409)
+    return dict(id=record['id'], state=record['state'])
+
+
 def can_download(db, uid):
     return bool(uid and db.execute('SELECT 1 FROM accounts WHERE id=? AND blocked=0', (uid,)).fetchone())
 
@@ -141,12 +182,21 @@ def can_download(db, uid):
 def card(db, row, uid, with_code=False):
     pid = row['id']
     author = db.execute('SELECT * FROM accounts WHERE id=?', (row['owner'],)).fetchone()
-    likes = db.execute("SELECT COUNT(*) FROM reactions WHERE post=? AND action='like'", (pid,)).fetchone()[0]
-    mine = {r[0] for r in db.execute('SELECT action FROM reactions WHERE post=? AND user=?', (pid, uid))}
+    # Count the visible discussion, including the same account filter as
+    # discussion.listing. Never send other users' reaction identities.
+    likes, saves, liked, saved, comments = db.execute("""
+        SELECT COUNT(CASE WHEN action='like' THEN 1 END),
+               COUNT(CASE WHEN action='save' THEN 1 END),
+               COUNT(CASE WHEN action='like' AND user=? THEN 1 END),
+               COUNT(CASE WHEN action='save' AND user=? THEN 1 END),
+               (SELECT COUNT(*) FROM comments c JOIN accounts a ON a.id=c.author
+                WHERE c.post=? AND c.sample IS NULL AND a.blocked=0)
+        FROM reactions WHERE post=?
+    """, (uid, uid, pid, pid)).fetchone()
     item = {k: row[k] for k in ('id', 'title', 'kind', 'caption', 'state', 'version', 'published', 'updated')}
     item.update(author=user_card(author, db), tags=row['tags'].split('\n') if row['tags'] else [],
                 featured=bool(row['featured']), project=bool(row['has_project']),
-                likes=likes, liked='like' in mine, saved='save' in mine)
+                likes=likes, saves=saves, comments=comments, liked=bool(liked), saved=bool(saved))
     if item['author'].get('supporter'):
         video = db.execute('SELECT bvid FROM support_videos WHERE post=?', (pid,)).fetchone()
         if video:
@@ -306,10 +356,20 @@ def save(db, user, data, pid=None):
     state = data.get('state')
     need(state in ('draft', 'pending'))
     parent = number(data['source']) if data.get('source') else None
+    token = data.get('receipt')
+    if token is not None:
+        need(isinstance(token, str) and re.fullmatch('[0-9a-f]{32}', token))
     image = png_image(data['image'])[0] if data.get('image') else None
+    if token is not None:
+        import json
+        digest = hashlib.sha256(json.dumps([pid, data], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     now = int(time.time())
     with db:
         db.execute('BEGIN IMMEDIATE')
+        if token is not None:
+            previous = receipt(db, uid, token, digest)
+            if previous:
+                return card(db, get_row(db, previous['id'], uid), uid)
         limit(db, uid, 'update', 60, 3600)
         if state == 'pending':
             quota(db, user)
@@ -340,6 +400,9 @@ def save(db, user, data, pid=None):
                              (uid, kind, title, caption, tags, parent, state, now, now, share, fingerprint)).lastrowid
             db.execute('INSERT INTO assets VALUES(?,?,?)', (pid, image, code))
         support.video(db, pid, uid, data.get('video', ''))
+        db.execute('DELETE FROM post_receipts WHERE post=?', (pid,))
+        if token is not None:
+            db.execute('INSERT INTO post_receipts(post,token,request_hash) VALUES(?,?,?)', (pid, token, digest))
     return card(db, get_row(db, pid, uid), uid)
 
 
@@ -392,6 +455,8 @@ def transition(db, user, pid, data):
             if action in ('publish', 'pick'):
                 need(state == 'pending', 'changed', 409)
                 state, published, featured = 'published', now, now if action == 'pick' else None
+                db.execute('INSERT OR REPLACE INTO post_approvals(post,actor,approved) VALUES(?,?,?)',
+                           (pid, uid, now))
             elif action == 'return':
                 need(state in ('pending', 'published'))
                 note = string(data.get('reason'), 240, True)
@@ -408,6 +473,11 @@ def transition(db, user, pid, data):
                 kind = {'publish':'published','return':'returned'}.get(action, 'featured')
                 inbox.add(db, row['owner'], kind, now, pid)
         if state != 'published':
+            # Mentions can go to people other than the author. A later edit
+            # must never leak a draft title or comment via their inbox.
+            db.execute("DELETE FROM notifications WHERE post=? AND kind='mention' AND recipient<>?",
+                       (pid, row['owner']))
+            db.execute('DELETE FROM post_approvals WHERE post=?', (pid,))
             db.execute('DELETE FROM project_queue WHERE post=?', (pid,))
         db.execute('''UPDATE posts SET state=?,published=?,featured=?,note=?,updated=?,version=version+1
                       WHERE id=?''', (state, published, featured, note, now, pid))

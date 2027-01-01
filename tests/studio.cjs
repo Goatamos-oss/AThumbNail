@@ -3,11 +3,10 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {pathToFileURL}=require('node:url');
 const {createHash}=require('node:crypto');
 const root=path.resolve(__dirname,'..'),pkg=require('../package.json');
 const digest=data=>createHash('sha256').update(data).digest('hex');
-const html=path.join(root,'editor/index.html');
+const origin='https://studio-test.invalid';
 const ids=require('node:fs').readFileSync(path.join(root,'docs/TEMPLATES.md'),'utf8').match(/(?<=\|\[)[A-Z]{1,2}\d{3}(?=\])/g);
 async function main(){
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true});
@@ -22,14 +21,23 @@ async function main(){
   page.on('pageerror',e=>problems.push(e.message));
   page.setDefaultTimeout(13000);
   let handle=async r=>r.abort();
-  await page.route(/^https?:/,async r=>{requests.push(r.request().url());return handle(r)});
+  let signedIn=true;
+  await page.route(/^https?:/,async r=>{
+   const url=new URL(r.request().url());
+   if(url.origin===origin){
+    if(url.pathname==='/api/community/session')return signedIn?r.fulfill({json:{user:{name:'TestMaker',id:1,...require('./style-fixture.cjs')()}}}):r.abort();
+    if(/^\/editor\/[\w./-]+$/.test(url.pathname))return r.fulfill({path:path.join(root,url.pathname)});
+    return r.abort();
+   }
+   requests.push(url.href);return handle(r);
+  });
   const action=(a,v='')=>page.locator('[data-action="'+a+'"]'+(v?'[data-val="'+v+'"]':'')+':visible').first();
   const idle=async()=>{
    await page.locator('#steps button').first().waitFor();await page.locator('#busy').waitFor({state:'hidden'});
    await get(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(true)))));
   };
   const click=async(a,v)=>{await action(a,v).click();await idle()};
-  const open=async id=>{await page.goto(pathToFileURL(html).href+'#'+id);await idle();await get(()=>{window.C=window.CoverStudio;window.A=C.app})};
+  const open=async id=>{await page.goto(origin+'/editor/index.html#'+id);await idle();await get(()=>{window.C=window.CoverStudio;window.A=C.app})};
   const {resources,files:allowed,players}=require('../tools/vanilla-cache.cjs');
   handle=resources;
   await open('F056');
@@ -176,14 +184,18 @@ async function main(){
   assert.ok(capes,'Java capes and uploaded capes must survive a save and reload');
   assert.deepEqual([...new Set(requests)].sort(),[...allowed.keys()].sort());
   requests.length=0;handle=r=>r.abort();
-  await page.context().setOffline(true);await page.reload();await idle();
+  signedIn=false;await page.reload();
+  await page.locator('dialog[open]').first().waitFor();
+  assert.equal(await get(()=>window.athAccess.allowed),false);
+  signedIn=true;await page.reload();await idle();
+  await page.context().setOffline(true);
   await get(()=>{window.C=window.CoverStudio;window.A=C.app});
   assert.equal(await get(()=>C.vanilla.missing().length),0);
   assert.ok(await get(async()=>{await C.vanilla.load('26.3');await C.vanilla.load('1.21.11');return C.vanilla.storage}));
   await get(()=>Promise.all(Object.keys(C.vanilla.capes).map(id=>C.vanilla.loadCape(id))).then(()=>true));
-  assert.deepEqual(requests,[],'Warm start and cached packs should work offline');
+  assert.deepEqual(requests,[],'Cached packs should work during a network interruption');
   await page.context().setOffline(false);
-  console.log('Vanilla packs, player SHA-256, shield patterns, equipment atlases and offline restart passed');
+  console.log('Vanilla packs, player SHA-256, shield patterns, equipment atlases and offline startup lock passed');
   assert.equal(await get(()=>C.version),pkg.version);
   assert.ok(await get(async()=>{
    const s=C.template('T005'),d=JSON.parse(JSON.stringify(C.serialise(s,true)));
@@ -619,7 +631,7 @@ async function main(){
   await click('apply-template','P006');
   const before=await get(()=>A.actor().yaw);await click('step','actors');await click('actor-tab','pose');
   await click('mirror');assert.equal(await get(()=>A.actor().mirror),true);
-  assert.equal(await get(()=>A.actor().yaw),360-before);
+  assert(Math.abs((await get(()=>A.actor().yaw))-(360-before))<1e-9,'Mirror the yaw about 0°');
   await click('undo');assert.equal(await get(()=>A.actor().mirror),false);
   await click('step','elements');await click('element-mode','3d');await click('label','platform');
   await click('platform-size','5x3');

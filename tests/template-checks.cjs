@@ -99,11 +99,13 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    };
    const seen=new Set();
    for(const style of Object.keys(C.duelStyles)){
-    const opts={...d,style},hash=render(opts);
+    const opts={...d,style};
+    await C.warmArenas({duel:opts});
+    const hash=render(opts);
     expect(hash&&hash===render(opts),'repeatable split style '+style);seen.add(hash);
     expect(render({...opts,paintBackground:false})===0,'retain chosen background '+style);
    }
-   expect(seen.size===7&&seen.size===Object.keys(C.duelStyles).length,'seven distinct and repeatable split styles');
+   expect(seen.size===13&&seen.size===Object.keys(C.duelStyles).length,'13 distinct split styles, got '+seen.size);
    expect(render({...d,haze:0})!==render(d),'foreground haze');
   }
   {

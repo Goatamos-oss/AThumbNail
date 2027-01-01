@@ -102,7 +102,7 @@ async function variants(){
  let items;
  try{items=await C.variantIndex()}catch{throw Error('无法读取本机存储，请改用「工程 → 保存工程」')}
  if(!el.isConnected)return;
- if(!items.length){el.innerHTML=A.blank('还没有方案。调好第一版后保存，就能随时打开或对比。');return}
+ if(!items.length){el.innerHTML=A.blank('暂无方案');return}
  el.innerHTML=section(items.length+' 份方案',btn('batch-settings','批量导出 ZIP','download'))+'<div class="variant-grid">'+items.map(({id,name,time,ref,poster})=>
   `<article><button class="variant-pic" data-action="open-variant" data-val="${esc(id)}" title="打开 ${esc(name)}">
    <img loading="lazy" src="${esc(poster)}" alt="${esc(name)}"><b class="cut">${esc(name)}</b></button>
@@ -145,7 +145,7 @@ async function compareVariant(id){
    <img alt="保存时的画面" src="${esc(data.preview)}">
    <canvas id="compare-live" width="1280" height="720"></canvas><i aria-hidden="true"></i>
    <input type="range" min="0" max="100" value="50" id="variant-divider" aria-label="当前画面所占比例">
-  </div>`+note('拖动分隔线，比较当前画面和保存时的画面。对比不会修改工程。'),
+  </div>`,
   btn('variants','返回方案','back')+'<span class="fill"></span>'+btn('close','继续编辑')+btn('open-variant','打开这份方案','folder',id,'primary'),1020);
  const live=$('compare-live');
  const slider=$('variant-divider');

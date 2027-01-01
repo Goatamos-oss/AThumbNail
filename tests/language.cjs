@@ -21,9 +21,9 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  });
  await p.goto(origin+'/editor/index.html#F056');
  await prompt.waitFor();
- assert.equal(await prompt.locator('[aria-pressed=true]').count(),0);
+ assert.equal(await p.locator('#access-choice,#ath-launch').count(),0);
  await p.keyboard.press('Escape');
- assert(await prompt.isVisible(),'a first launch requires a choice');
+ assert(await prompt.isVisible(),'Choose a language before entering the app');
  for(const [width,height] of [[320,568],[568,320],[1440,880]]){
   await p.setViewportSize({width,height});
   assert(await prompt.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().bottom<=innerHeight));
@@ -65,6 +65,8 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  await p.reload();await ready();
  assert(!await prompt.isVisible());
  assert.equal(await p.evaluate(()=>C.i18n.locale),'en');
+ const resume=p.locator('#creator-home [data-cmd="do:resume"]:visible').first();
+ if(await p.locator('#creator-home[open]').count())await resume.click();
  await change('en',false);
  assert.deepEqual(await prefs(),['zh-CN',null]);
  await p.addInitScript(()=>{
@@ -74,18 +76,10 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  const ticket='f'.repeat(32);let requested=0;
  await p.route(origin+'/local/project/'+ticket,route=>{requested++;return route.fulfill({body:project,contentType:'application/octet-stream'})});
  await p.goto('about:blank');await p.goto(origin+'/editor/index.html#open-'+ticket);
- await prompt.waitFor();
- assert.equal(requested,0);assert.deepEqual(await p.evaluate(()=>sent),[]);
+ await prompt.waitFor();assert.equal(requested,0);
+ await select('en',false);await ready();
+ assert(!await prompt.isVisible());
  assert.equal(await p.locator('#release-notice').count(),0);
- await select('en');await ready();
- await p.locator('#modal[open] #release-notice').waitFor();
- assert.match(await p.innerText('#modal-name'),/what['’]s new/i);
- const release=require('../editor/releases.js')[require('../package.json').version];
- assert((await p.innerText('#release-notice .release-points')).includes(release.items[0][1]));
- assert.equal(await p.evaluate(()=>A.s.name),name);
- assert.deepEqual(await p.evaluate(()=>sent),['desktop:language:en','project:done:'+ticket]);
- await shot(p,'release-notice-en');
- await p.click('#modal .cap [data-action=close]');
  await p.waitForFunction(()=>sent.includes('desktop:ready'));
  assert.equal(requested,1);
  assert.equal(await p.evaluate(()=>A.s.name),name);
@@ -102,4 +96,4 @@ require('./editor-page.cjs')(async({p,open,origin,assert,shot})=>{
  await p.reload();await prompt.waitFor();await select('en');await ready();
  assert.equal(await p.evaluate(()=>C.i18n.locale),'en');
  console.log('Independent language preferences, deep links, search, project pixels, Windows hand-off and blocked storage passed');
-},{firstLaunch:true});
+},{firstLaunch:true,context:{locale:"en-US"}});

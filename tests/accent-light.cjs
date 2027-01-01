@@ -59,20 +59,25 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   if(!f.preview.active)return null;
   const {cam,light,lamp}=f.frame;
   const draw=async enabled=>{
-   const l=f.draft.light,b=l.kickEnabled;l.kickEnabled=enabled;
-   const plan=f.motionCast.plan(cam,light,lamp);
-   l.kickEnabled=b;
+   const l=f.draft.light,old={...l};
+   Object.assign(l,{kickEnabled:!!(enabled&1),kickBEnabled:!!(enabled&2),kickBColor:'#224dff',kickBAngle:-34,kickBHeight:26,kickBPower:206});
+   let plan;
+   try{plan=f.motionCast.plan(cam,light,lamp)}finally{for(const key in l)if(!Object.hasOwn(old,key))delete l[key];Object.assign(l,old)}
    const pic=await f.preview.render(f.data.world,cam,640,{...light,quick:true,captureDepth:true},plan);
    if(!pic.accelerated)throw Error('Lost hardware renderer');
    const dst=C.canvas(640,360);C.presentView(dst,pic,true);
    return [C.readPixels(dst).p,plan.serial];
   };
-  const [a,i]=await draw(false),[b,j]=await draw(true);
-  let changed=0;
-  for(let k=0;k<a.length;k+=4)if(b[k]>a[k]+10)changed++;
-  return [i===j,changed];
+  const [a,i]=await draw(0),[b,j]=await draw(1),[c,t]=await draw(2),[both,u]=await draw(3);
+  let changed=0,blue=0,mixed=0;
+  for(let k=0;k<a.length;k+=4){
+   if(b[k]>a[k]+10)changed++;
+   if(c[k+2]>a[k+2]+10)blue++;
+   if(both[k+2]>b[k+2]+10)mixed++;
+  }
+  return [i===j&&i===t&&i===u,changed,blue,mixed];
  });
- if(gpu)assert.ok(gpu[0]&&gpu[1]>50,JSON.stringify(gpu));
+ if(gpu)assert.ok(gpu[0]&&gpu.slice(1).every(n=>n>50),JSON.stringify(gpu));
  else assert(!process.env.ATH_REQUIRE_GPU);
  await shot(p,'accent-3d');
  await p.keyboard.press('Control+z');await idle();

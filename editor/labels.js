@@ -452,9 +452,9 @@ C.labelImage=(d,width=384,light)=>{
  if(f.type==='particle')return C.particleImage(d,width);
  if(f.type==='mob')return C.mobImage(d,width,light);
  const sz=C.clamp(Math.ceil(width),36,3584);
- const key=JSON.stringify([C.pack?.key,d.id,d.iconGrade,d.iconBase,d.iconEnd,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.title3d,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,['title','callout','arrow','mark'].includes(f.type)?sz:0]);
+ const key=JSON.stringify([C.pack?.key,d.id,d.iconGrade,d.iconBase,d.iconEnd,d.color,d.edge,d.border,d.text,d.fill,d.cols,d.rows,d.wide,d.lineStep,d.brightBorder,d.textBorder,d.inventory,d.slot,d.icon,d.amount,d.shadow,d.bracket,d.bg,d.path,d.style,d.bottom,d.depth,d.prefix,d.badgeColor,d.sender,d.suffix,d.shine,d.pixelBold,d.nameFont,d.titleFont,d.title3d,d.sideColor,d.lean,d.vanish,d.fringe,d.drop,d.aspect,d.cleanType,d.letterHeight,d.posterSkin,d.subtitle,['title','callout','arrow','mark','badge'].includes(f.type)?sz:0]);
  if(cache.has(key))return cache.get(key);
- const raw=asset(d,f,sz);if(!raw)return null;
+ const raw=f.type==='badge'?C.badgeImage(d,sz):asset(d,f,sz);if(!raw)return null;
  const img=['heart','bar','sample','sprite'].includes(f.type)?C.tintIcon(raw,d):raw;
  while(cache.size&&(area+img.width*img.height>8600000||cache.size>295)){const k=cache.keys().next().value,q=cache.get(k);area-=q.width*q.height;cache.delete(k)}
  if(img.width*img.height<4500000){cache.set(key,img);area+=img.width*img.height}return img;
@@ -474,7 +474,7 @@ C.drawCutout=(g,layer,scale,...args)=>{
 // A silhouette stays separate from its halo. Selection, hand contact,
 // occlusion and transforms always use the original unpadded sprite.
 C.iconSilhouette=d=>!d.floatPanel&&(C.isSetProp?.(d)||['resource-icon','atlas-model','floating-crystal'].includes(d.id)||
- ['heart','bar','sample','sprite'].includes(C.byLabel[d.id]?.type));
+ ['heart','bar','sample','sprite','badge'].includes(C.byLabel[d.id]?.type));
 const contourCache=new Map();
 const outerPad=d=>(d.iconStroke??4)+(d.iconBloom??27)+2;
 function outerGlow(g,d,img,w,h,k){
@@ -536,13 +536,14 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null,we
  const w=d.width,h=d.placeholder&&(!d.picture?.ratio||d.picture.ratio==='source')?w*d.placeholder.h/d.placeholder.w:w*t.height/t.width;
  if(weave)t=weave(d,t,w,h);
  let plane;
+ const backdrop=g.canvas;
  C.paintMasked(g,d.mask,g=>{
   if(mode&&sprite?.mobFeet)drawFloor(g,d,sprite);
   g.save();g.translate(d.x,d.y);g.rotate(d.angle*Math.PI/180);
   if(d.flip)g.scale(-1,1);
   if(d.slant)g.transform(1,d.slant,0,1,0,0);
   g.globalAlpha=d.opacity/100;
-  g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||C.isSetProp?.(d)||d.id==='floating-crystal'||['title','mark','arrow','callout','mob'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
+  g.imageSmoothingEnabled=(!!d.nameFont&&d.nameFont!=='pixel')||C.isSetProp?.(d)||d.id==='floating-crystal'||['title','mark','arrow','callout','mob','badge'].includes(C.byLabel[d.id]?.type)||!!d.file&&Math.max(t.width,t.height)>128;
   const soft=(d.depthBlur||0)*scale;
   if(C.byLabel[d.id]?.type==='mob'){
    if(d.softShadow){
@@ -550,7 +551,7 @@ C.paintLabel=(g,d,scale=1,lamp,interactive=false,coverage=null,drawFloor=null,we
    }
   }
   if(d.iconAura&&C.iconSilhouette(d))outerGlow(g,d,t,w,h,scale);
-  if(d.floatPanel)plane=C.floatPlanes.paint(g,d,t,w,h,scale,interactive);
+  if(d.floatPanel)plane=C.floatPlanes.paint(g,d,t,w,h,scale,interactive,backdrop);
   else if(d.id==='file'&&d.picture)C.pictures.paint(g,d,t,w,h,scale);
   else if(d.layerShadow&&(C.iconSilhouette(d)||['title','name'].includes(C.byLabel[d.id]?.type)))C.drawCutout(g,d,scale,t,-w/2,-h/2,w,h);
   else if(soft)C.drawFiltered(g,'blur('+soft+'px)',t,-w/2,-h/2,w,h);
@@ -569,7 +570,7 @@ C.labelPNG=(d,width=1080,scene=null)=>{
  const natural=width*t.height/t.width,box2=d.floatPanel?C.floatPlanes.layout(d,width,natural):{w:width,h:natural};
  const w=box2.w,h=box2.h+Math.abs(d.slant||0)*w,angle=d.angle*Math.PI/180;
  const x=Math.abs(w*Math.cos(angle))+Math.abs(h*Math.sin(angle)),y=Math.abs(h*Math.cos(angle))+Math.abs(w*Math.sin(angle));
- const aura=d.floatPanel?Math.ceil(Math.min(width,natural)*.01*(d.floatPanel.glow?7+d.floatPanel.glow*.2:d.floatPanel.rim*.05)):0;
+ const aura=d.floatPanel?Math.ceil(Math.min(width,natural)*.01*Math.max((d.floatPanel.thickness||0)*.12+d.floatPanel.rim*.05,d.floatPanel.glow?7+d.floatPanel.glow*.2:d.floatPanel.rim*.05))+2:0;
  const pad=d.iconAura&&C.iconSilhouette(d)?
   (outerPad(d)+(d.layerShadow?Math.max(Math.abs(d.inkX??8),Math.abs(d.inkY??16))+2*(d.inkBlur??26):0))*width/d.width:
   d.floatPanel||d.id==='file'?aura+C.pictures.padding(d,w,h):C.byLabel[d.id]?.type==='mob'?Math.min(512,((d.softShadow?36:0)+3*(d.depthBlur||0))*width/d.width):

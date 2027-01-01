@@ -500,7 +500,7 @@ function geometry(a,mounted=false){
    // A Blockbench asset is already centred in its local space. Taking
    // the centre of a rotated bounding box again would slide asymmetric
    // shapes (e.g. a keyboard in front of a monitor) as the camera orbits.
-   sole=a.setPiece?root([0,0,0]):view(a.modelOnly&&a.hands?.right?.cuboids?.bb?[0,y,0]:[centre(0),y,centre(2)]);
+   sole=a.setPiece?root([0,0,0]):a.inFlight?view([0,0,0]):view(a.modelOnly&&a.hands?.right?.cuboids?.bb?[0,y,0]:[centre(0),y,centre(2)]);
   }
   // Size the receiver from the low part of the posed mesh. Large horns,
   // raised wings and outstretched arms should not inflate a foot shadow.
@@ -1044,6 +1044,7 @@ C.actorLane=()=>{
 const sizeOf=nominal=>Math.max(24,Math.min(3600,Math.round(nominal)));
 function signatureOf(a,light){
  const {x:ignoreX,y:ignoreY,id:ignoreId,name:ignoreName,size:ignoreSize,visible:ignoreVisible,rotation:ignoreRotation,shadow:ignoreShadow,shadowDrop:ignoreDrop,shadowShift:ignoreShift,outline:ignoreOutline,stroke:ignoreStroke,strokeOpacity:ignoreOpacity,strokeSoft:ignoreSoft,
+  outerWidth:ignoreSecondWidth,outerStroke:ignoreSecondColor,
   trail:ignoreTrail,trailAngle:ignoreTrailAngle,trailLength:ignoreTrailLength,mask:ignoreMask,relight:ignorePaint,targetX:ignoreTargetX,targetY:ignoreTargetY,facing:ignoreFacing,...appearance}=a;
  return JSON.stringify([appearance,light]);
 }

@@ -262,7 +262,7 @@ A.mountMapSearch=root=>{
   say(tr('正在搜索…','Searching…'));
   const cards=await (await call('search',{query},signal)).json();
   if(signal.aborted)return;
-  say(cards.length?tr('找到 '+cards.length+' 张地图','Found '+cards.length+' maps'):tr('没有找到地图。可以换个主题词。','No maps found. Try another keyword.'));
+  say(cards.length?tr('找到 '+cards.length+' 张地图','Found '+cards.length+' maps'):tr('没有匹配的地图','No matching maps.'));
   for(const card of cards){
    const option=button('',()=>showCard(card,option));
    option.setAttribute('aria-pressed','false');

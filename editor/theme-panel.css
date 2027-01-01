@@ -169,3 +169,30 @@
  #modal #appearance-list .theme-files svg{display:none}
  #modal #appearance-list .skin-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+/* UI26 surface options */
+#appearance-list [data-locked]{position:relative}
+#appearance-list [data-locked]::after{
+ content:"";position:absolute;top:6px;right:5px;width:15px;height:15px;border-radius:5px;
+ background:#24252cdb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.5'%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2'/%3E%3Crect x='3' y='7' width='10' height='7' rx='1.6'/%3E%3C/svg%3E") center/12px no-repeat;
+ box-shadow:0 0 0 1px #fff4;pointer-events:none
+}
+#appearance-list #app-icon-picker .gem{
+ background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--badge-a) 52%,transparent),transparent 66%),var(--field);
+ border:1px solid color-mix(in srgb,var(--badge-b) 20%,var(--line))
+}
+#modal #appearance-list .skin-pickers[hidden]{display:none}
+#skin-status{color:var(--on);font-size:13px;white-space:nowrap}
+#appearance-list .ui-extras{display:grid;gap:12px;margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr));font-size:13px}
+#appearance-list .ui-extras :is(label,.ui-wall){display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#appearance-list .ui-extras :is(.ui-wall,.ui-slide,p){grid-column:1/-1}
+#appearance-list .ui-slide input{flex:auto;min-width:80px;width:80px}
+#appearance-list .ui-slide output{min-width:42px;text-align:right}
+#appearance-list .ui-wall{border-top:1px solid var(--line);padding-top:12px}
+#appearance-list .ui-wall b{margin-right:auto}
+#appearance-list .ui-benefit{color:var(--on);font-size:12px}
+#appearance-list .ui-extras p:empty,#skin-note:empty{display:none}
+@media(max-width:610px){
+ #modal:has(#skin-status:not(:empty)) #modal-actions{flex-wrap:wrap}
+ #skin-status:not(:empty){order:-1;width:100%}
+ #appearance-list .ui-extras{grid-template-columns:1fr}
+}

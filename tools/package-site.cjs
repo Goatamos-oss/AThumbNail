@@ -69,6 +69,7 @@ async function build(){
   if(file==='pixels.svg'||!/^[a-z][a-z0-9-]*\.(svg|webp)$/.test(file))continue;
   out('art/'+file,fs.readFileSync(path.join(repo,'site','art',file)));
  }
+ out('art/highlights.json',read('site/art/highlights.json'));
  out('icon.svg',read('editor/icon.svg'));
  for(const item of ['system.css','community/index.html','community/app.js','community/styles.css','community/shelf.js','community/themes.js','community/dashboard.js','community/dashboard.css',
   'fonts/fraunces.woff2','fonts/fraunces.txt','fonts/outfit.woff2','fonts/outfit.txt']){

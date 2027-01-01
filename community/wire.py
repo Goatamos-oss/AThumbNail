@@ -9,6 +9,7 @@ import zlib
 
 TYPES = ('template', 'pose', 'character', 'text', 'model', 'item', 'block', 'texture')
 MAX_COVER = 1536 * 1024
+MAX_TEMPLATE_EFFECTS = 48
 MAX_REQUEST = 2359296
 PNG = b'\x89PNG\r\n\x1a\n'
 
@@ -237,7 +238,7 @@ def recipe(code, kind):
                      'name', 'ref', 'version', 'renderVersion', 'light', 'army', 'background', 'actors',
                      'labels', 'fx', 'duel', 'lens', 'frame', 'layerGroups', 'platformRatio', 'cropPosition', 'lensFX', 'weather2D'
                  }, 'recipe')
-            for key, limit in [('actors', 32), ('labels', 120), ('fx', 24)]:
+            for key, limit in [('actors', 32), ('labels', 120), ('fx', MAX_TEMPLATE_EFFECTS)]:
                 rows = data.get(key)
                 need(isinstance(rows, list) and len(rows) <= limit and
                      all(isinstance(row, dict) and isinstance(row.get('id'), str) for row in rows), 'recipe')

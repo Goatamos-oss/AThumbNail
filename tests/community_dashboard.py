@@ -1,10 +1,11 @@
 """Local, isolated tests for owner analytics and delegated moderation."""
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import community_api as fixture
-from community import account, catalog, dashboard
+from community import account, catalog, dashboard, inbox
 
 
 class Dashboard(unittest.TestCase):
@@ -101,6 +102,63 @@ class Dashboard(unittest.TestCase):
         with self.db:
             self.db.execute('UPDATE accounts SET blocked=1 WHERE id=41')
         self.assign(status=403)
+
+    def test_inbox_upgrade_preserves_existing_ids(self):
+        # Work entirely in a transient legacy database.
+        db=catalog.connect(':memory:')
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE notifications(
+              id INTEGER PRIMARY KEY AUTOINCREMENT,recipient INTEGER,actor INTEGER,
+              post INTEGER,comment INTEGER UNIQUE,kind TEXT,created INTEGER,seen INTEGER);
+            INSERT INTO notifications VALUES(7,31,41,NULL,NULL,'like',4,0);
+            DELETE FROM notifications;
+        """)
+        schema=Path(catalog.__file__).with_name('schema.sql').read_text(encoding='utf-8')
+        db.executescript(schema)
+        with db:
+            db.executemany('INSERT INTO accounts(id,login,joined) VALUES(?,?,?)',[(31,'a',1),(41,'b',1)])
+            db.execute('INSERT INTO comments(sample,author,body,created) VALUES(?,?,?,?)',('ice-rush',41,'Hi',1))
+            db.execute("INSERT INTO notifications VALUES(3,31,41,NULL,1,'comment',4,0)")
+            db.execute('INSERT INTO follows VALUES(41,31,1)')
+            db.execute('INSERT INTO inbox_setup VALUES(1)')
+        for _ in range(2):
+            inbox.initialize(db, schema)
+            self.assertEqual(inbox.unread(db,31),1)
+            notices=inbox.listing(db,31,{})
+            self.assertEqual(len(notices['items']),2)
+            self.assertGreater(notices['through'],7)
+            self.assertEqual(notices['items'][0]['id'],3)
+            self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+
+    def test_follow_and_public_handle_mentions(self):
+        follow='/creators/31/follow'
+        for _ in range(2):
+            self.b.call(follow, dict(on=True))
+        self.assertIn('followers', self.a.call('/session')['user']['messageFilters'])
+        fans=self.a.call('/notifications?filter=followers')
+        self.assertEqual(fans['total'],1)
+        self.assertEqual(fans['items'][0]['actor']['id'],41)
+        self.assertEqual(self.b.call('/notifications?filter=followers')['items'],[])
+        self.b.call(follow, dict(on=False))
+        self.assertEqual(self.a.call('/notifications')['total'],0)
+        post=self.a.call('/posts',fixture.post(),201)
+        self.mod.call('/posts/'+str(post['id'])+'/action',dict(action='pick',version=post['version']))
+        thread='/comments/'+str(post['id'])
+        cid=self.b.call(thread,dict(body='@ARTIST @artist @current-owner @Goatamos-oss'))['id']
+        for client in (self.a,self.mod):
+            data=client.call('/notifications?filter=mentions')
+            self.assertEqual(data['total'],1)
+            self.assertEqual(data['items'][0]['comment'],cid)
+            self.assertEqual(data['items'][0]['target'],post['id'])
+            self.assertEqual(client.call('/notifications?filter=comments')['total'],1)
+        self.assertEqual(self.b.call('/notifications?filter=mentions')['items'],[])
+        self.b.call(thread,dict(action='delete',id=cid))
+        self.assertEqual(self.mod.call('/notifications?filter=mentions')['total'],0)
+        self.b.call(thread,dict(body='a@current-owner.example and @Goatamos-oss'))
+        self.assertEqual(self.mod.call('/notifications?filter=mentions')['total'],0)
+        self.assertEqual(self.a.call('/notifications?filter=comments')['total'],1)
+        self.a.call('/notifications?filter=forged', status=400)
 
     def test_private_inbox_read_state_and_cleanup(self):
         self.guest.call('/notifications',status=401)

@@ -688,35 +688,67 @@ function appendTiles(v,part){
 }
 C.appendTiles=appendTiles;
 // Serialized workers have no imports, network or filesystem access, including under file://.
+// The desktop may share large immutable terrain grids among render lanes.
+// A worker owns its private arrays. Only the coordinator writes shared
+// memory, after all stripes from the preceding frame have returned.
+function editGrid(v,{samples,columns},shared=false){
+ const writable=a=>a&&((typeof SharedArrayBuffer==='function'&&a.buffer instanceof SharedArrayBuffer)===shared)?a:null;
+ const cells=writable(v.cells),sky=writable(v.skyLight);
+ let lamp=writable(v.blockLight);
+ if(cells||sky||lamp||(!shared&&!v.blockLight)){
+  for(let i=0;i<samples.length;i+=2){
+   const j=samples[i],value=samples[i+1],s=(j&1)*4;
+   if(cells)cells[j]=value&65535;
+   if(sky)sky[j>>1]=(sky[j>>1]&~(15<<s))|((value>>>16&15)<<s);
+   if(!shared&&!v.blockLight&&value>>>20)lamp=v.blockLight=new Uint8Array(v.cells.length);
+   if(lamp)lamp[j]=value>>>20;
+  }
+ }
+ const canopy=writable(v.canopy),shade=writable(v.shadeCanopy),edge=writable(v.edge);
+ for(let i=0;i<columns.length;i+=4){
+  const k=columns[i];
+  if(canopy)canopy[k]=columns[i+1];
+  if(shade)shade[k]=columns[i+2];
+  if(edge)edge[k]=columns[i+3];
+ }
+}
+function syncGrids(snapshot,world,edits){
+ // Newly started lanes get current textures and a current private copy
+ // of any small fields. Keep all previously shared arrays in place.
+ const next={...world};
+ for(const key of ['cells','skyLight','blockLight','canopy','shadeCanopy']){
+  const v=key==='skyLight'?snapshot.skyLight||snapshot.estimatedSky:snapshot[key];
+  if(typeof SharedArrayBuffer==='function'&&v?.buffer instanceof SharedArrayBuffer)next[key]=v;
+ }
+ for(const change of edits)editGrid(next,change,true);
+ return next;
+}
 function rayThread(ray){
  let world;
  self.onmessage=({data:m})=>{
   try{
-   if(m.world)world=m.world;
+   if(m.world){
+    world=m.world;
+    // Keep a stable record as the first camera edit arrives. The worker
+    // already owns its private copy of estimated light.
+    if(!world.skyLight&&world.estimatedSky){
+     world.skyLight=world.estimatedSky;world.estimatedSky=null;
+    }
+    world.sunKey??='';world.sunMap??=null;world.ceiling??=0;world.cap??=null;
+   }
    if(m.edits){
-    const {samples,tiles,columns}=m.edits;
+    const {tiles}=m.edits;
     if(tiles)appendTiles(world,tiles);
     if(!world.skyLight){
      const sky=new Uint8Array(Math.ceil(world.cells.length/2)).fill(255);
      if(world.estimatedSky)sky.set(world.estimatedSky);
      world.skyLight=sky;world.estimatedSky=null;
     }
-    world.blockLight??=new Uint8Array(world.cells.length);
-    for(let i=0;i<samples.length;i+=2){
-     const j=samples[i],value=samples[i+1],s=(j&1)*4;
-     world.cells[j]=value&65535;
-     world.skyLight[j>>1]=(world.skyLight[j>>1]&~(15<<s))|((value>>>16&15)<<s);
-     world.blockLight[j]=value>>>20;
-    }
-    for(let i=0;i<columns.length;i+=4){
-     const k=columns[i];
-     world.canopy[k]=columns[i+1];
-     if(world.shadeCanopy)world.shadeCanopy[k]=columns[i+2];
-     if(world.edge)world.edge[k]=columns[i+3];
-    }
-    world.sunKey='';world.sunMap=null;world.cap=null;world.ceiling=0;
+    editGrid(world,m.edits);
+    makeField.cache?.delete(world);world.sunKey='';world.sunMap=null;world.cap=null;world.ceiling=0;
    }
 
+   if(m.patchOnly)return;
    const {id,w,h,cam,lighting,left,cols,span}=m;
    const depth=lighting.captureDepth?new Float32Array(span*h):null;
    const p=ray(world,cam,w,h,lighting,depth,left,span);
@@ -734,6 +766,7 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
  function complete(r,canvas,error){
   if(current!==r)return;
   current=null;
+  if(snapshot&&r.deltas)snapshot=syncGrids(snapshot,last,r.deltas);
   if(r.keep&&canvas&&!queued&&!error&&last===r.world){
    try{cache.store(r.keep,canvas)}catch{cache.clear()}
   }
@@ -767,7 +800,7 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
   }catch(e){discard();complete(r,null,e)}
  }
  function spawn(count){
-  const source=String(voxelRamp)+';'+String(voxelSample)+';const appendTiles='+String(appendTiles)+';const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
+  const source=String(editGrid)+';'+String(voxelRamp)+';'+String(voxelSample)+';const appendTiles='+String(appendTiles)+';const makeCloudTile='+String(makeCloudTile)+';const makeSky='+makeSky.toString()+';const makeField='+String(makeField)+';const makeWater='+String(makeWater)+';('+rayThread.toString()+')('+raycast.toString()+')';
   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
   try{
    while(pool.length<count){
@@ -819,7 +852,27 @@ C.makeRayWorker=(maximum=4,plan=null)=>{
  return {render:(world,cam,w,lighting={},stream=false)=>new Promise((resolve,reject)=>{
   const r={id:++seq,world,cam,w,lighting,stream,resolve,reject};
   if(current){if(queued)queued.resolve(null);queued=r}else run(r);
- }),get workers(){return pool.length},stop(){
+ }),syncWorld(world){
+  if(!last||last===world||lastPack!==world.packKey||!pool.length)return;
+  const edits=C.editPatch?.(C.editVersion(last),world);
+  if(!edits)return;
+  // Any still waiting to be submitted refers to the superseded world.
+  queued?.resolve(null);queued=null;
+  if(snapshot){
+   if(current)(current.deltas??=[]).push(edits);
+   else snapshot=syncGrids(snapshot,world,[edits]);
+  }
+  const version=C.editVersion(world);
+  for(const slot of pool){
+   if(!slot.loaded||slot.version!==edits.parent){slot.loaded=false;continue}
+   try{
+    slot.worker.postMessage({edits,patchOnly:true});
+    slot.version=version;
+   }catch{slot.loaded=false;slot.version=null}
+  }
+  last=world;lastCells=world.cells;lastTex=world.tex;
+  cache?.clear();
+ },get workers(){return pool.length},stop(){
   discard();current?.resolve(null);queued?.resolve(null);current=queued=null;
  }};
 };

@@ -137,7 +137,7 @@ uniform vec4 spotOrigin[8],spotAxes[8],spotTint[8],spotShape[8];
 uniform vec4 power,world,camera;
 uniform vec3 fogRange;
 uniform vec2 extra;
-uniform vec4 kickRGB,kickDir;
+uniform vec4 kickRGB,kickDir,kickBRGB,kickBDir;
 uniform vec3 response;
 uniform vec4 heaters[8];
 uniform int heatersCount;
@@ -192,6 +192,7 @@ void main(){
  gain+=bounce*clamp(1.04*dir.x*n.x-.13*n.y+.58*n.z,0.,1.)*(.72+.28*tint);
  gain+=metal*extra.y*clamp(n.y*1.45-.13,0.,1.)*(.5+.5*fill);
  if(kickDir.w>0.&&prop<=kickRGB.w)gain+=kickRGB.rgb*pow(clamp(dot(n,kickDir.xyz),0.,1.),kickDir.w);
+ if(kickBDir.w>0.&&prop<=kickBRGB.w)gain+=kickBRGB.rgb*pow(clamp(dot(n,kickBDir.xyz),0.,1.),kickBDir.w);
  float spec=pow(max(dot(n,normalize(dir+vec3(0.,0.,1.00001))),0.),9.);
  vec3 rgb=src.rgb*gain+(k*power.w*spec*(.035+.33*metal))*tint;
  rgb+=metal*fill*power.w*.18*pow(max(0.,1.-n.z),3.);
@@ -206,6 +207,7 @@ void main(){
   if(kind==2.)diffuse=n.y>.5?1.:n.y<-.5?.5:.8;
   vec3 voxelGain=lightRGB*world.w*diffuse;
   if(kickDir.w>0.&&prop<=kickRGB.w&&kind!=2.)voxelGain+=kickRGB.rgb*pow(clamp(dot(n,kickDir.xyz),0.,1.),kickDir.w);
+  if(kickBDir.w>0.&&prop<=kickBRGB.w&&kind!=2.)voxelGain+=kickBRGB.rgb*pow(clamp(dot(n,kickBDir.xyz),0.,1.),kickBDir.w);
   rgb=src.rgb*voxelGain;
  }
  if(spotsCount>0&&kind!=2.&&groundLight.y<0.){
@@ -556,6 +558,9 @@ void main(){
   const kick=lamp.kick;
   set('kickDir',...(kick?.dir||[0,0,0]),kick?.hard||0);
   set('kickRGB',...(kick?.rgb||[0,0,0]),Number(!!kick?.props));
+  const second=lamp.kickB;
+  set('kickBDir',...(second?.dir||[0,0,0]),second?.hard||0);
+  set('kickBRGB',...(second?.rgb||[0,0,0]),Number(!!second?.props));
   set('air',...colour(l.air||[206,226,254]));
   const axes=voxelAxes(cam);
   set('voxelLeft',...axes[0]);set('voxelRight',...axes[1]);

@@ -197,6 +197,12 @@ class CommunityTests(unittest.TestCase):
         for action in ['like', 'like', 'save']:
             self.b.call(url + '/action', {'action': action, 'version': 3, 'on': True})
         self.assertEqual(self.guest.call(url)['likes'], 1)
+        public = self.guest.call('/posts')['items'][0]
+        self.assertEqual((public['comments'], public['saves'], public['likes']), (0, 1, 1))
+        self.assertFalse(public['saved'] or public['liked'])
+        self.assertTrue(self.b.call(url)['saved'])
+        self.assertEqual(self.b.call(url + '/action', {'action': 'save', 'version': 3, 'on': False})['saves'], 0)
+        self.assertEqual(self.b.call(url + '/action', {'action': 'save', 'version': 3, 'on': True})['saves'], 1)
         self.assertNotIn('Access-Control-Allow-Origin', self.guest.last)
         self.assertEqual(self.b.call('/posts?feed=saved')['total'], 1)
         self.b.call('/creators/7/follow', {'on': True})
@@ -239,6 +245,7 @@ class CommunityTests(unittest.TestCase):
         self.assertTrue(second['creator'])
         page = self.guest.call(comments + '?size=1')
         self.assertEqual(page['total'], 2)
+        self.assertEqual(self.guest.call('/posts')['items'][0]['comments'], page['total'])
         self.assertFalse(page['items'][0]['deletable'])
         self.assertEqual(self.guest.call(comments + '?before=' + str(page['before']))['items'][0]['id'], first['id'])
         remove = {'action': 'delete', 'id': first['id']}
@@ -252,6 +259,7 @@ class CommunityTests(unittest.TestCase):
         self.mod.call(comments, {**remove, 'action': 'dismiss'})
         self.assertFalse(self.mod.call('/comment-reports')['items'])
         self.a.call(comments, remove)
+        self.assertEqual(self.guest.call(url)['comments'], 1)
         note = self.a.call(sample, {'body': '示例也能评论'})
         self.b.call(sample, {'action': 'delete', 'id': note['id']}, 403)
         self.a.call(sample, {'action': 'delete', 'id': note['id']})

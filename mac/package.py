@@ -23,6 +23,34 @@ seal = '_CodeSignature/CodeResources'
 binary = 'MacOS/Electron'
 
 
+def check_slice(b, info, resources):
+    assert bytes(b[:4]) == b'\xcf\xfa\xed\xfe'
+    j = 32
+    for _ in range(struct.unpack_from('<I', b, 16)[0]):
+        cmd, length = struct.unpack_from('<II', b, j)
+        if cmd == 29:
+            end, n = struct.unpack_from('<II', b, j+8)
+            sig = b[end:end+n]
+            break
+        j += length
+    else:
+        raise ValueError('Missing code signature')
+    assert struct.unpack_from('>I', sig)[0] == 0xfade0cc0
+    kind, k = struct.unpack_from('>II', sig, 12)
+    assert kind == 0
+    cd = sig[k:]
+    magic, _, _, flags, start, _, slots, pages, limit = struct.unpack_from('>9I', cd)
+    width, algo, _, shift = struct.unpack_from('4B', cd, 36)
+    assert magic == 0xfade0c02 and slots >= 3 and flags & 2 and limit == end
+    digest = {1: sha1, 2: sha256}[algo]
+    for index, value in [(-1, info), (-3, resources)]:
+        assert cd[start+width*index:start+width*(index+1)] == digest(value).digest()
+    assert pages == (end + (1<<shift) - 1) >> shift
+    for page in range(pages):
+        assert cd[start+width*page:start+width*(page+1)] == digest(b[page<<shift:min(end,(page+1)<<shift)]).digest()
+    return digest(cd[:struct.unpack_from('>I', cd, 4)[0]]).digest()[:20]
+
+
 def check_macho(blob, info, resources):
     magic, count = struct.unpack_from('>II', blob)
     assert magic == 0xcafebabe and count == 2
@@ -31,30 +59,7 @@ def check_macho(blob, info, resources):
         cpu, _, offset, size, _ = struct.unpack_from('>5I', blob, 8 + 20*i)
         arch.add(cpu)
         b = memoryview(blob)[offset:offset+size]
-        assert bytes(b[:4]) == b'\xcf\xfa\xed\xfe'
-        j = 32
-        for _ in range(struct.unpack_from('<I', b, 16)[0]):
-            cmd, length = struct.unpack_from('<II', b, j)
-            if cmd == 29:
-                end, n = struct.unpack_from('<II', b, j+8)
-                sig = b[end:end+n]
-                break
-            j += length
-        else:
-            raise ValueError('Missing code signature')
-        assert struct.unpack_from('>I', sig)[0] == 0xfade0cc0
-        kind, k = struct.unpack_from('>II', sig, 12)
-        assert kind == 0
-        cd = sig[k:]
-        magic, _, _, flags, start, _, slots, pages, limit = struct.unpack_from('>9I', cd)
-        width, algo, _, shift = struct.unpack_from('4B', cd, 36)
-        assert magic == 0xfade0c02 and slots >= 3 and flags & 2 and limit == end
-        digest = {1: sha1, 2: sha256}[algo]
-        for index, value in [(-1, info), (-3, resources)]:
-            assert cd[start+width*index:start+width*(index+1)] == digest(value).digest()
-        assert pages == (end + (1<<shift) - 1) >> shift
-        for page in range(pages):
-            assert cd[start+width*page:start+width*(page+1)] == digest(b[page<<shift:min(end,(page+1)<<shift)]).digest()
+        check_slice(b, info, resources)
     assert arch == {0x01000007, 0x0100000c}
 
 

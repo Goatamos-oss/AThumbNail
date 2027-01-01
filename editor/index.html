@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN" data-language-pending>
+<html lang="zh-CN" data-language-pending data-access-pending>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com https://amosgame.com/athumbnail/api/community/posts/ https://media.forgecdn.net https://mediafilez.forgecdn.net https://edge.forgecdn.net; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' blob: data: https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' data: file: blob: https://i.ytimg.com https://amosgame.com/athumbnail/api/community/posts/ https://media.forgecdn.net https://mediafilez.forgecdn.net https://edge.forgecdn.net; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:38721 blob: data: https://piston-data.mojang.com https://playerdb.co https://textures.minecraft.net https://vzge.me https://amosgame.com https://api.github.com https://github.com https://release-assets.githubusercontent.com https://objects.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>AThumbNail · 视频封面（测试版）</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="handles.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="world-selection.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="atelier.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="editing.css"><link rel="stylesheet" href="crowd-editor.css">
 <link rel="stylesheet" href="editor-ui.css">
 <link rel="stylesheet" href="render-settings.css">
 <link rel="stylesheet" href="java-upgrade.css">
@@ -102,6 +102,7 @@
 <script defer src="block-items.js"></script>
 <script defer src="marks.js"></script>
 <script defer src="effects.js"></script>
+<script defer src="duel-impacts.js"></script>
 <script defer src="spotlight.js"></script>
 <script defer src="orb.js"></script>
 <script defer src="cinematic-fx.js"></script>
@@ -120,8 +121,13 @@
 <script defer src="first-person.js"></script>
 <script defer src="title-overlap.js"></script>
 <script defer src="labels.js"></script>
+<script defer src="duel-studies.js"></script>
+<script defer src="duel-badges.js"></script>
+<script defer src="story-badges.js"></script>
+<script defer src="badge-render.js"></script>
 <script defer src="picture.js"></script>
 <script defer src="float-plane.js"></script>
+<script defer src="screen-finish.js"></script>
 <script defer src="crowd.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="realm-scenes.js"></script>
@@ -134,6 +140,8 @@
 <script defer src="assets/player-actions.js"></script>
 <script defer src="pose-catalog.js"></script>
 <script defer src="night.js"></script>
+<script defer src="duel-lines.js"></script>
+<script defer src="duel-stages.js"></script>
 <script defer src="duel.js"></script>
 <script defer src="scene-visibility.js"></script>
 <script defer src="scene-stage.js"></script>
@@ -148,6 +156,7 @@
 <script defer src="weather2d.js"></script>
 <script defer src="relight.js"></script>
 <script defer src="layer-groups.js"></script>
+<script defer src="duel-light.js"></script>
 <script defer src="compose.js"></script>
 <script defer src="cast.js"></script>
 <script defer src="templates.js"></script>
@@ -196,13 +205,20 @@
 <script defer src="scene-tree.js"></script>
 <script defer src="java-upgrade-ui.js"></script>
 <script defer src="online-maps.js"></script>
+<script defer src="world-selection.js"></script>
 <script defer src="viewfinder.js"></script>
 <script defer src="dialogs.js"></script>
 <script defer src="picture-panel.js"></script>
 <script defer src="float-panel.js"></script>
+<script defer src="screen-controls.js"></script>
 <script defer src="masks.js"></script>
 <script defer src="gizmos.js"></script>
 <script defer src="duel-controls.js"></script>
+<script defer src="duel-panes.js"></script>
+<script defer src="badge-controls.js"></script>
+<script defer src="duel-look-panel.js"></script>
+<script defer src="duel-takes.js"></script>
+<link rel="stylesheet" href="duel-panes.css">
 <script defer src="comparison.js"></script>
 <script defer src="trace-layer.js"></script>
 <script defer src="releases.js"></script>
@@ -261,8 +277,10 @@
 <script defer src="display-styles.js"></script>
 <script defer src="game-ui-editor.js"></script>
 <script defer src="ui-pixel.js"></script>
-<script defer src="ui-type.js"></script>
 <script defer src="theme-spec.js"></script>
+<script defer src="interface.js"></script>
+<script defer src="launch.js"></script>
+<script defer src="ui-type.js"></script>
 <script defer src="app-icons.js"></script>
 <script defer src="usage.js"></script>
 <script defer src="appearance.js"></script>
@@ -291,11 +309,62 @@
 <script defer src="joint-layers.js"></script>
 <link rel="stylesheet" href="settings-page.css">
 <script defer src="settings-page.js"></script>
+<script defer src="post-details.js"></script>
+<script defer src="creator-home.js"></script>
+<link rel="stylesheet" href="mcp.css">
+<script defer src="mcp.js"></script>
+<script defer src="perform-engine.js"></script>
+<script defer src="perform-pose.js"></script>
+<script defer src="perform-keys.js"></script>
+<link rel="stylesheet" href="perform-keys.css">
+<script defer src="perform-dig-values.js"></script>
+<script defer src="perform-sets.js"></script>
+<script defer src="perform-effects.js"></script>
+<script defer src="perform-hits.js"></script>
+<script defer src="perform-world.js"></script>
+<script defer src="perform-moments.js"></script>
+<script defer src="perform-blocking.js"></script>
+<script defer src="perform-projectiles.js"></script>
+<script defer src="perform-flight-ui.js"></script>
+<script defer src="perform-marks.js"></script>
+<script defer src="perform-exposure.js"></script>
+<script defer src="perform-clearshot.js"></script>
+<script defer src="perform-exposure-ui.js"></script>
+<script defer src="perform-mark-ui.js"></script>
+<script defer src="perform-mixer.js"></script>
+<script defer src="perform-ride.js"></script>
+<script defer src="perform-room.js"></script>
+<script defer src="perform-takes.js"></script>
+<script defer src="perform-shots.js"></script>
+<script defer src="perform-portrait.js"></script>
+<script defer src="perform-proof.js"></script>
+<script defer src="perform-proof-ui.js"></script>
+<link rel="stylesheet" href="perform-proof.css">
+<script defer src="perform-shot-ui.js"></script>
+<script defer src="perform-look.js"></script>
+<script defer src="perform-look-ui.js"></script>
+<script defer src="perform-joints.js"></script>
+<script defer src="perform-match.js"></script>
+<script defer src="perform-match-ui.js"></script>
+<link rel="stylesheet" href="perform-match.css">
+<script defer src="perform-layout.js"></script>
+<link rel="stylesheet" href="perform-layout.css">
+<script defer src="perform-joint-ui.js"></script>
+<script defer src="perform-cues.js"></script>
+<script defer src="perform-materials.js"></script>
+<script defer src="perform-hands.js"></script>
+<script defer src="perform-guide.js"></script>
+<script defer src="perform-shutter.js"></script>
+<script defer src="perform-input.js"></script>
+<script defer src="perform-studio.js"></script>
+<script defer src="perform-ui.js"></script>
+<link rel="stylesheet" href="perform.css">
+<link rel="stylesheet" href="perform-studio.css">
 <script defer src="studio.js"></script>
 </head><body>
 <header id="host">
  <span class="holiday-lights" aria-hidden="true"></span>
- <button type="button" class="brand" data-action="project-home" title="项目库" aria-label="项目库"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></button>
+ <button type="button" class="brand" data-action="creator-home" title="创作首页" aria-label="创作首页"><img alt="" src="icon.svg"><b>A<span>Thumb</span>Nail</b></button>
  <nav class="tabs" aria-label="工作区">
   <button data-action="templates" aria-current="page" title="浏览封面模板"><i data-icon="image"></i>2D 画布</button>
   <button data-action="space" title="在 3D 画布放置角色，调整镜头和光影"><i data-icon="box"></i>3D 布景</button>

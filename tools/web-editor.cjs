@@ -11,6 +11,8 @@ module.exports=function bundle(write,info){
   if(!data.length||hashes[name])throw Error('Missing or duplicate web asset '+name);
   hashes[name]=hash(data);write('editor/'+name,data);
  };
+ put('post-details.js',read('post-details.js'));
+ put('creator-home.js',read('creator-home.js'));
  const tagged=(name,data)=>{put(name,data);return name+'?v='+hashes[name].slice(0,16)};
  let html=read('index.html');
  const source=[],styles=[],photos={CoverLocal:{}};
@@ -42,7 +44,7 @@ module.exports=function bundle(write,info){
   // The community page uses this same local image processor without the
   // full editor, renderers, reference library or desktop bridge.
   if(name==='artwork.js')return '<script defer src="'+tagged(name,js)+'"></script>';
-  if(name==='theme-spec.js')put(name,js);
+  if(['theme-spec.js','interface.js','ui-type.js'].includes(name))put(name,js);
   if(/^assets\/(photos|plates-[1-5]|snow-forest|cards|studies)\.js$/.test(name)){
    vm.runInNewContext(js,{window:photos});
    if(name!=='assets/studies.js')return '';
@@ -81,6 +83,10 @@ module.exports=function bundle(write,info){
  styles.push(read('../site/web-editor.css'));
  const css=tagged('app.css',styles.join('\n'));
  for(const name of ['icon.svg','assets/ember-ridge.webp','assets/void-crossing.webp'])put(name,fs.readFileSync(path.join(dir,name)));
+ for(const key of ['split','frost','pulse','flare','shade','flank']){
+  const name='assets/take-'+key+'.webp';
+  put(name,fs.readFileSync(path.join(dir,name)));
+ }
  const licenses=['../LICENSE','../THIRD_PARTY.md',...fs.readdirSync(path.join(dir,'vendor')).filter(n=>/^[\w-]+-LICENSE\.txt$/.test(n)).map(n=>'vendor/'+n)];
  put('LICENSES.txt','AThumbNail '+v+'\nhttps://github.com/Goatamos-oss/AThumbNail/tree/v'+v+'\n\n'+licenses.map(f=>f+'\n'+read(f)).join('\n\n'));
  const download='../downloads/'+info.windows.file+'?v='+info.windows.sha256;

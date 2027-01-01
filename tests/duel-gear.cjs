@@ -16,9 +16,12 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   s.light.grain=grain;
   const d=s.labels[0];
   d.layerShadow=false;const ink=shot()!==original;
-  d.layerShadow=true;a.hands.left.armStrap=false;
-  const shield=shot()!==original;a.hands.left.armStrap=true;
-  a.hands.right.bladeCore=0;const core=shot()!==original;
+  d.layerShadow=true;
+  const strap=a.hands[['left','right'].find(k=>a[k]==='item/shield')];
+  const blade=a.hands[['left','right'].find(k=>a[k]?.endsWith('_sword'))];
+  if(!strap?.armStrap||!blade?.bladeCore)throw Error('F056 must include the cuff and an illuminated sword');
+  strap.armStrap=false;const shield=shot()!==original;strap.armStrap=true;
+  blade.bladeCore=0;const core=shot()!==original;
   const canvas=C.canvas(80,80),g=canvas.getContext('2d'),block=C.canvas(6,7);
   block.getContext('2d').fillRect(0,0,6,7);
   C.drawCutout(g,{layerShadow:true,inkOpacity:100,inkX:9,inkY:5,inkBlur:0,inkColor:'#ff0000'},2,block,10,10);

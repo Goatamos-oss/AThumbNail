@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import account, catalog, dashboard, desktop_access, discussion, email_login, inbox, support
-from .wire import encode, need, Problem, MAX_REQUEST, unpack
+from .wire import encode, need, Problem, MAX_REQUEST, MAX_TEMPLATE_EFFECTS, unpack
 
 
 def parameters(s):
@@ -116,9 +116,13 @@ class Handler(BaseHTTPRequestHandler):
             info = catalog.session(db, user, key)
             if user:
                 info['user']['unread'] = inbox.unread(db, uid)
+                info['user']['messageFilters'] = list(inbox.FILTERS)
+                info['submissionReceipts'] = True
+                info['templateEffects'] = MAX_TEMPLATE_EFFECTS
             if user and not user['blocked'] and (uid == account.OWNER or catalog.reviewer(db, uid)):
                 info['user']['reviewer'] = uid != account.OWNER
                 info['user']['queue'] = dashboard.tasks(db, uid)
+                info['user']['reviewDetails'] = True
             if email_login.CONFIG and not user:
                 seconds = email_login.pending(db, self.value(email_login.FLOW))
                 if seconds:
@@ -131,6 +135,12 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r'/comments/([0-9a-z-]{1,32})', path)
         if match:
             return self.reply(discussion.listing(db, uid, match[1], query))
+        match = re.fullmatch(r'/posts/([0-9]+)/review', path)
+        if match:
+            return self.reply(catalog.review_detail(db, uid, catalog.number(match[1])))
+        match = re.fullmatch(r'/submissions/([0-9a-f]{32})', path)
+        if match:
+            return self.reply(catalog.receipt(db, uid, match[1]))
         if path == '/posts':
             return self.reply(catalog.listing(db, uid, query))
         match = re.fullmatch(r'/creators/(-?[0-9]+)', path)

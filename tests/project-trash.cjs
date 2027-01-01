@@ -1,7 +1,7 @@
 'use strict';
 require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const idle=()=>p.waitForFunction(()=>document.querySelector('#project-home[open]:not([aria-busy])')&&document.querySelector('#project-new'));
- const launch=async()=>{await open('');await p.evaluate(()=>A.projectHome.show(true));await idle()};
+ const launch=async()=>{await open('my-projects');await idle()};
  const count=n=>p.waitForFunction(n=>document.querySelectorAll('#project-home [data-project-id]').length===n,n);
  const read=id=>p.evaluate(async id=>(await C.projectShelf.get(id))?.project.name,id);
  const clickFirst=sel=>p.locator(sel).first().click();
@@ -12,7 +12,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const first=await p.evaluate(async name=>{
   A.change(()=>A.s.name=name);await A.flushDraft();return A.projects.id;
  },edit);
- await p.click('#host [data-action=project-home]');await count(1);
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');await count(1);
  await clickFirst('.project-copy');await count(2);
  const copy=await p.locator('[data-project-id]').first().getAttribute('data-project-id');
  assert.notEqual(copy,first);

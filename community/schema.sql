@@ -65,6 +65,20 @@ CREATE INDEX IF NOT EXISTS public_feed ON posts(state,published DESC,id DESC);
 CREATE INDEX IF NOT EXISTS type_feed ON posts(state,kind,id);
 CREATE INDEX IF NOT EXISTS personal_feed ON posts(owner,state,updated);
 CREATE INDEX IF NOT EXISTS featured_order ON posts(featured DESC);
+CREATE TABLE IF NOT EXISTS reviewer_badges (
+    user INTEGER PRIMARY KEY REFERENCES reviewers(user) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS post_approvals (
+    post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    actor INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    approved INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS post_receipts (
+    post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    request_hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS receipt_lookup ON post_receipts(token);
 CREATE TABLE IF NOT EXISTS assets (
     post INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
     image BLOB NOT NULL,
@@ -124,17 +138,22 @@ CREATE TABLE IF NOT EXISTS notifications (
     recipient INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     actor INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
     post INTEGER REFERENCES posts(id) ON DELETE CASCADE,
-    comment INTEGER UNIQUE REFERENCES comments(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK(kind IN ('like','comment','featured','published','returned','attached','revision')),
+    comment INTEGER REFERENCES comments(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('like','comment','featured','published','returned','attached','revision','follow','mention')),
     created INTEGER NOT NULL,
     seen INTEGER NOT NULL DEFAULT 0 CHECK(seen IN (0,1)),
     CHECK(actor IS NULL OR actor<>recipient),
-    CHECK(post IS NOT NULL OR comment IS NOT NULL)
+    CHECK((kind='follow' AND actor IS NOT NULL AND post IS NULL AND comment IS NULL)
+          OR (kind<>'follow' AND (post IS NOT NULL OR comment IS NOT NULL))),
+    UNIQUE(recipient,comment)
 );
 CREATE INDEX IF NOT EXISTS inbox_list ON notifications(recipient,created DESC,id DESC);
 CREATE INDEX IF NOT EXISTS inbox_badge ON notifications(recipient,seen,id);
 CREATE INDEX IF NOT EXISTS inbox_post ON notifications(post);
 CREATE UNIQUE INDEX IF NOT EXISTS inbox_like ON notifications(post,actor) WHERE kind='like';
+CREATE UNIQUE INDEX IF NOT EXISTS inbox_follow ON notifications(recipient,actor) WHERE kind='follow';
+CREATE INDEX IF NOT EXISTS inbox_comment ON notifications(comment) WHERE comment IS NOT NULL;
+CREATE INDEX IF NOT EXISTS public_handle ON accounts(login COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS inbox_setup (singleton INTEGER PRIMARY KEY CHECK(singleton=1));
 -- A public cover and its last accepted file stay online while a replacement
 -- is reviewed. A ticket id prevents stale tabs approving a later upload.

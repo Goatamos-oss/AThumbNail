@@ -99,7 +99,7 @@ function cameraPose(d){
  frame[7]+=hand.povRoll/(d.resource==='item/shield'?.12:1);
  return {frame,width:hand.width*ratio};
 }
-function frameFor(d,width,lamp,interactive=false,handPose=null){
+function frameFor(d,width,lamp,interactive=false,handPose=null,warm=null){
  if(d.povPose==='vanilla'){
   const result=cameraPose(d);
   handPose=result.frame;width=width*result.width/d.width;d={...d,width:result.width};
@@ -123,7 +123,9 @@ function frameFor(d,width,lamp,interactive=false,handPose=null){
  });
  const light=lamp?.voxelAxes?lamp:lamp?C.lightFor(lamp,{x:d.x,y:d.y,size:0}):C.defaultLight;
  // Reuse a sharp cached render during a drag, and bound the cost of uncached poses.
- const sprite=C.actorRender(a,C.clamp(width*2.4,84,interactive?520:2800),{...light,skipProjection:true},interactive);
+ const size=C.clamp(width*2.4,84,interactive?520:2800),source={...light,skipProjection:true};
+ if(warm)return C.actorRender(a,size,source,true,warm,true);
+ const sprite=C.actorRender(a,size,source,interactive);
  const unit=d.width/16,scale=unit/sprite.sc;
  const ox=dx*unit*sign-sprite.anchors.grip[0]*scale,oy=dy*unit-sprite.anchors.grip[1]*scale;
  const bounds=sprite.bounds||{left:0,top:0,w:sprite.w,h:sprite.h};
@@ -149,6 +151,7 @@ function draw(g,d,frame){
  });
  return frame.box;
 }
+C.primePov=(d,lamp,pilot,lane)=>frameFor(d,d.width,lamp,true,pilot,lane);
 C.paintPov=(g,d,k,lamp,interactive,handPose)=>draw(g,d,frameFor(d,d.width*k,lamp,interactive,handPose));
 C.povPNG=(d,width,scene)=>{
  const frame=frameFor(d,width,scene?.light),b=frame.box;

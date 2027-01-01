@@ -71,7 +71,12 @@ C.exportCanvas=(state,bg,width,part='cover',paint)=>{
 };
 function references(s){
  const roles=new Map();
- const file=(id,type)=>{if(typeof id==='string'&&id.startsWith('file-'))roles.set(id,type)};
+ const file=(id,type)=>{
+  if(typeof id!=='string'||!id.startsWith('file-'))return;
+  check(!roles.has(id)||(type==='split')===(roles.get(id)==='split'),'分屏机位与图片编号冲突');
+  roles.set(id,type);
+ };
+ for(const p of Object.values(s.duel?.panes||{})){file(p?.file,'background');file(p?.shot,'split')}
  if(s.look?.kind==='cube')file(s.look.file,'cube');
  if(s.trace?.file)file(s.trace.file,'reference');
  file(s.background.file,'background');file(s.background.depthFile,'depth');
@@ -84,11 +89,40 @@ function references(s){
   file(l.file,'label');
   if(Object.hasOwn(C.mobs,l.id))file(l.paintFile,'paint');
   if(l.id==='first-person')file(l.povSkin,'skin');
+  if(l.id==='yt-wanted')file(l.posterSkin,'skin');
  }
  file(s.army.skin,'skin');file(s.army.item,'item');file(s.army.left,'item');
  for(const id of [...s.army.skins||[],...s.army.customSkins||[]])file(id,'skin');
  return roles;
 }
+// Keep full 3D takes out of drag snapshots. A parent owns just a raster and
+// one immutable take ID per side, including while it lives on the undo stack.
+C.requireSplitScene=s=>{
+ check(s&&!s.duel?.enabled&&!s.duel?.panes,'不能在分屏内嵌套分屏。请先将单独的 3D 场景另存为工程。');
+ const b=s.background;
+ check(b&&(b.kind==='world'&&b.view?.opt||b.kind==='scene'&&Object.hasOwn(C.sceneById,b.scene)),
+  '请选择保存过 3D 布景的单场景工程。普通图片请用「传图」。');
+};
+C.registerSplitTake=data=>{
+ check(data?.format==='athumbnail'&&data.version===1&&data.files&&typeof data.files==='object','无法读取分屏场景');
+ const s=data.project;
+ C.requireSplitScene(s);validate(s);
+ const files=Object.create(null);
+ for(const [id,type] of references(s)){
+  check(Object.hasOwn(data.files,id)&&type!=='split','分屏场景缺少素材');
+  const value=data.files[id];
+  check(typeof value==='string'&&value.length<44500000&&(type==='cube'||/^data:image\/(png|jpeg|webp);base64,/.test(value)),'分屏素材格式错误');
+  files[id]=value;
+ }
+ const id='file-'+C.uid();
+ originals.set(id,{format:'athumbnail',version:1,skinProfiles:1,project:structuredClone(s),pack:data.pack,custom:structuredClone(data.custom||null),customName:data.customName||'',files});
+ return id;
+};
+C.splitTake=id=>{
+ const scene=originals.get(id);
+ check(scene?.format==='athumbnail','找不到该屏的 3D 布景');
+ return scene;
+};
 // Scenes returned by restore() have fresh file IDs and own their images.
 C.releaseDetached=state=>{
  for(const id of references(state).keys())C.discardImage(id);
@@ -98,7 +132,7 @@ C.releaseUnused=states=>{
  for(const id of originals.keys())if(!keep.has(id))C.discardImage(id);
 };
 C.serialise=(state,full=false,pack=null)=>{
- pack??=(state===C.app?.s&&C.app?.space?.materials?.base?.pack)||C.pack;
+ pack??=(state===C.app?.s&&(C.app?.space?.splitBase?.pack||C.app?.space?.materials?.base?.pack))||C.pack;
  const files=Object.create(null);
  for(const id of references(state).keys()){
   check(originals.has(id),'工程缺少已导入的图片');files[id]=originals.get(id);
@@ -119,6 +153,7 @@ function validate(s){
  check(s.renderWidth==null||C.renderWidths.includes(s.renderWidth),'工程的分辨率无效');
  if(s.trace!=null)check(C.validTraceLayer(s.trace),'对照图设置无效');
  check(Array.isArray(s.actors)&&s.actors.length<=32&&Array.isArray(s.labels)&&s.labels.length<=120&&Array.isArray(s.fx)&&s.fx.length<=C.effectLimit);
+ for(const a of [...s.actors,...s.labels])if(a?.exposureSet!=null)check(C.perform.validExposure(a),'Invalid exposure');
  const safeID=k=>typeof k==='string'&&/^[\w-]{1,52}$/.test(k);
  const range=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
  for(const obj of [...s.actors,...s.labels,...s.fx])if(obj?.occlusion!=null){
@@ -212,6 +247,8 @@ function validate(s){
   if(a.clipFrame!==undefined)check(a.motionFrame===undefined&&C.clips.valid(a.clipFrame),'动作帧无效');
   check(a.armor&&Object.keys(C.gearSlots).every(k=>typeof a.armor[k]==='string'));
   if(a.disperseSide!=null)check(['left','right'].includes(a.disperseSide));
+  if(a.outerStroke!=null)check(color(a.outerStroke),'外描边颜色无效');
+  limits(a,{outerWidth:[0,24]});
   if(a.deathFrame!=null)check(Number.isInteger(a.deathFrame)&&range(a.deathFrame,1,20),'倒地帧无效');
   if(a.deathSide!=null)check(['left','right'].includes(a.deathSide),'倒地方向无效');
   for(const k of ['hurt','hurtArmor','dying','deathRed','deathArmor'])if(a[k]!=null)check(typeof a[k]==='boolean','受击开关无效');
@@ -241,6 +278,8 @@ function validate(s){
   if(a.hands)for(const side of ['right','left']){
    const h=a.hands[side];check(h&&range(h.scale,20,300)&&['x','y','z'].every(k=>range(h[k],-16,16)));
    check(['pitch','yaw','roll'].every(k=>range(h[k],-360,360))&&(h.shine==null||range(h.shine,0,250)));
+   if(h.coverFx!=null)check(typeof h.coverFx==='string'&&/^(none|wind_burst|riptide|sweeping_edge|fire_aspect|flame|poison|healing|harming|slowness|swiftness|strength|regeneration|weakness|invisibility|night_vision|leaping|fire_resistance|slow_falling|water_breathing)$/.test(h.coverFx));
+   if(h.fxGlint!=null)check(typeof h.fxGlint==='boolean');
    if(h.forged!=null)check(typeof h.forged==='boolean');
    if(h.lampLight!=null)check(range(h.lampLight,0,180));
    if(h.amethyst3d!=null)check(typeof h.amethyst3d==='boolean');
@@ -290,6 +329,7 @@ function validate(s){
   check(color(l.color)&&(!l.edge||color(l.edge))&&(!l.bracket||color(l.bracket)));
   if(s.fx.includes(l)){
    check(Object.hasOwn(C.fxById,l.id));
+   if(C.fxById[l.id].family==='duel')check(range(l.amount,0,100),'对战特效参数无效');
    if(l.id==='spotlight')check(C.validSpot(l),'舞台聚光参数无效');
    if(l.id==='orb')check(C.validOrb(l),'光球参数无效');
    if(C.cinemaDefaults(l.id))check(C.validCinemaFX(l),'镜头光效参数无效');
@@ -311,6 +351,7 @@ function validate(s){
    if(l.pixelArt!=null)check(l.pixelArt===true&&l.id==='file'&&typeof l.name==='string'&&l.name.length<=32);
    if(l.picture!==undefined)check(l.id==='file'&&C.pictures.valid(l.picture),'图片裁切或外观参数无效');
    if(l.floatPanel!==undefined)check(C.floatPlanes.allowed(l)&&C.floatPlanes.valid(l.floatPanel),'界面透视的四个角不能交叉或重叠');
+   if(C.byLabel[l.id]?.type==='badge')C.validBadge(l,check,range,color);
    if(C.byLabel[l.id]?.type==='name'){
     if(l.nameFont!=null)check(typeof l.nameFont==='string'&&Object.hasOwn(C.nameFonts,l.nameFont),'名牌字体无效');
     for(const [k,limit] of [['prefix',12],['sender',24],['suffix',12]])if(l[k]!=null)check(typeof l[k]==='string'&&l[k].length<=limit);
@@ -340,6 +381,7 @@ function validate(s){
     limits(l,{modelYaw:[0,360],modelPitch:[-90,90],modelRoll:[-180,180]});
    }
    if(l.id==='resource-icon')check(typeof l.resource==='string'&&C.resourcePattern.test(l.resource),'无效的物品图标');
+   if(l.arrowTint!=null)check(l.id==='resource-icon'&&l.resource==='item/arrow'&&typeof l.arrowTint==='string'&&/^#[0-9a-f]{6}$/i.test(l.arrowTint));
    if(l.iconAura!=null)check(typeof l.iconAura==='boolean');
    if(l.iconLight!=null)check(color(l.iconLight));
    if(l.iconNeon!=null)check(color(l.iconNeon));
@@ -519,7 +561,7 @@ C.restore=async (data,{keepPack=false}={})=>{
  try{
   for(const [old,role] of references(s)){
    check(Object.hasOwn(data.files,old),'工程缺少图片');
-   remap.set(old,role==='cube'?registerTable(s.look.size,data.files[old]):await C.registerImage(data.files[old],role));
+   remap.set(old,role==='split'?C.registerSplitTake(data.files[old]):role==='cube'?registerTable(s.look.size,data.files[old]):await C.registerImage(data.files[old],role));
   }
   const resolve=(obj,field)=>{if(remap.has(obj[field]))obj[field]=remap.get(obj[field])};
   for(const a of s.actors){
@@ -531,9 +573,11 @@ C.restore=async (data,{keepPack=false}={})=>{
    resolve(l,'file');
    if(Object.hasOwn(C.mobs,l.id))resolve(l,'paintFile');
    if(l.id==='first-person')resolve(l,'povSkin');
+   if(l.id==='yt-wanted')resolve(l,'posterSkin');
   }
   if(s.look?.kind==='cube')resolve(s.look,'file');
   if(s.trace?.file)resolve(s.trace,'file');
+  for(const p of Object.values(s.duel?.panes||{})){resolve(p,'file');resolve(p,'shot')}
   resolve(s.background,'file');resolve(s.background,'depthFile');resolve(s.army,'skin');resolve(s.army,'item');resolve(s.army,'left');
   for(const key of ['skins','customSkins'])if(s.army[key])s.army[key]=s.army[key].map(id=>remap.get(id)||id);
   const version=Object.hasOwn(C.local.packs,data.pack)?data.pack:C.local.defaultVersion;
@@ -564,7 +608,7 @@ C.offlineOriginals=value=>stored('reference-proofs-v1',value);
 // Local UI font is deliberately outside every project and workshop format.
 C.interfaceFont=value=>stored('ui-font-v1',value);
 // The home banner stays in this profile, independently of project files.
-C.projectBanner=value=>stored('project-home-appearance-v1',value);
+C.projectBanner=value=>stored('project-home-appearance-v2.'+(window.athInterface?.owner()||'default'),value);
 // Keep the v1 database and the old draft read/write contract. A new draft
 // points to the full versioned project record, so a 100 MB world is stored
 // only once. The gallery reads only small metadata rows, never world data.

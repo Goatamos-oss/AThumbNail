@@ -94,7 +94,9 @@ try {
         $level = if ($file.Extension -in '.png','.webp','.litematic','.nbt') { 'NoCompression' } else { 'Optimal' }
         $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, [IO.Compression.CompressionLevel]$level)
     }
-    $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root 'site/art/solstice.webp'), 'editor/assets/solstice.webp', [IO.Compression.CompressionLevel]::NoCompression)
+    foreach ($art in 'solstice.webp','stormlight.webp','video-intro.webp','video-winter.webp','highlights.json') {
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root "site/art/$art"), "editor/assets/$art", [IO.Compression.CompressionLevel]::NoCompression)
+    }
     foreach ($file in 'LICENSE','THIRD_PARTY.md') {
         $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $root $file), $file)
     }

@@ -1,0 +1,7 @@
+#space-editor .cover-tools{display:flex;gap:6px;margin-top:7px;min-width:0}
+#space-editor .cover-tools button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;min-width:0;min-height:32px;line-height:1.35;padding:6px 3px;white-space:normal;text-wrap:balance}
+#space-editor .cover-tools button>svg{width:15px;height:15px;flex-shrink:0}
+#space-editor #cover-place{color:var(--accent,#7be6bd);border-color:color-mix(in srgb,currentColor 38%,transparent);background:color-mix(in srgb,currentColor 9%,transparent)}
+#space-editor #cover-place:hover{background:color-mix(in srgb,currentColor 18%,transparent)}
+#space-editor .cover-tools button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+@media(max-width:1080px){#space-editor .cover-tools button>svg{display:none}}

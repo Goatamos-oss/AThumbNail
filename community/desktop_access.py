@@ -2,7 +2,7 @@
 import re
 import time
 
-from . import account, catalog
+from . import account, catalog, inbox, support
 from .wire import need
 
 ORIGINS = ('https://editor.athumbnail.invalid', 'athumbnail://editor')
@@ -34,11 +34,18 @@ def read(db, data):
     digest, now = account.digest(value), int(time.time())
     with db:
         db.execute('BEGIN IMMEDIATE' if op in ('redeem','logout') else 'BEGIN')
-        grant = db.execute("""SELECT g.*, a.login, a.alias, s.expires FROM desktop_grants g
+        grant = db.execute("""SELECT g.*, a.login, a.alias, a.id AS uid, s.expires FROM desktop_grants g
             JOIN sessions s ON g.sid=s.sid JOIN accounts a ON s.user=a.id
             WHERE g.digest=? AND s.expires>? AND a.blocked=0""",(digest,now)).fetchone()
         need(grant and bool(grant['pending']) == (op == 'redeem'), 'auth', 401)
         result = dict(name=grant['alias'] or grant['login'], expires=grant['expires'])
+        if op in ('redeem','status'):
+            count = inbox.unread(db, grant['uid'])
+            if count:
+                result['unread'] = count
+            style = support.interface_grant(db, grant['uid'])
+            if style:
+                result.update(supporter=True, decoration=style)
         if op == 'redeem':
             need(grant['issued']>now-LIFETIME, 'auth', 401)
             token = account.token()

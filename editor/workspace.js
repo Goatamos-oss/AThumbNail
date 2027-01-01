@@ -44,7 +44,7 @@ function settings(){
   <div id="frame-ratios" role="group" aria-label="画幅比例">${choices.map(k=>`<button type="button" data-ratio="${k}"><i style="aspect-ratio:${k.replace(':','/')}"></i>${k}</button>`).join('')}</div>
   <div class="frame-position"><span>取景位置</span><input type="range" aria-label="取景位置" min="0" max="100" id="frame-offset" value="${state.cropPosition??50}"><button type="button" id="frame-center">居中</button></div>
   <label class="ctrl"><span>默认导出尺寸</span><select id="frame-resolution" aria-label="默认导出尺寸"></select></label>
-  <p class="caption">${d?'预览为当前 3D 取景，尺寸用于 2D 封面导出。':''}暗区仍可编辑。调整画幅会保留原有图层和机位，随时可撤销。</p>
+  <p class="caption">${d?'预览为当前 3D 取景，尺寸用于 2D 封面导出。':''}暗区仍可编辑。图层和机位不变。</p>
   </div></div>`,
   btn('close','取消')+btn('frame-apply','应用','check','','primary'),580);
  const preview=$('frame-preview'),slider=$('frame-offset'),res=$('frame-resolution'),g=preview.firstElementChild.getContext('2d');
@@ -103,7 +103,7 @@ function launch(initial=false,formats=false){
  const picture=C.local.cards.P001||C.local.cards[C.templateOptions[0].id];
  A.modal(initial?'开始制作封面':'新建工程',`<div class="start-config"><label for="new-ratio">视频比例</label><select id="new-ratio" aria-label="视频比例" aria-describedby="ratio-info">
   <option value="16:9" selected>宽屏（16:9）</option><option value="4:3">横版（4:3）</option><option value="1:1">方形（1:1）</option><option value="3:4">竖版（3:4）</option><option value="9:16">全屏竖版（9:16）</option>
-  </select><span id="ratio-info" aria-live="polite"><span>同一工程可以来回切换</span><span hidden>导出亮区，暗区仍可编辑。</span></span></div><div class="start-layout">
+  </select><span id="ratio-info" aria-live="polite"><span hidden>只导出亮区，暗区仍可编辑。</span></span></div><div class="start-layout">
   <button data-action="begin-2d">
    <span class="layout-art">${picture?`<img src="${picture}" alt="" fetchpriority="high">`:''}</span>
    <strong>2D 画布 ${icon('next')}</strong><span>套用模板或导入图片，调整图层、文字和特效。</span>
@@ -140,36 +140,38 @@ function launch(initial=false,formats=false){
   layout.style.setProperty('--crop-left',x/12.8+'%');
   layout.style.setProperty('--crop-right',right/12.8+'%');
   layout.classList.toggle('cropped',width<1280);
-  $('ratio-info').firstElementChild.hidden=width<1280;
-  $('ratio-info').lastElementChild.hidden=width>=1280;
+  $('ratio-info').firstElementChild.hidden=width>=1280;
  }
  select.onchange=updateCrop;
  updateCrop();
 }
 A.startScreen=()=>launch(true);
-function chooseScene(fresh=false,pane='stage',focus='',tool=''){
- const carry=fresh?null:A.s;
+A.chooseSplitScene=intent=>chooseScene(false,'camera','','',intent);
+function chooseScene(fresh=false,pane='stage',focus='',tool='',split=null){
+ const carry=fresh||split?null:A.s;
  const initial=tool==='buildings'?'buildings':tool==='examples'?'examples':'nature';
  const menu=(rows,group)=>`<div class="source-scenes" data-world-group="${group}" ${group===initial?'':'hidden'}>
   ${rows.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">${s.building&&C.local.photos[s.id]?
     `<img loading="lazy" src="${C.local.photos[s.id]}" alt="">`:thumb('scene',s.id,308,173)}
    <span>${esc(s.name)}</span></button>`).join('')}</div>`;
- A.modal('3D 布景 · 选择世界',
+ A.modal(split?split.splitName+' · 选择 3D 场景':'3D 布景 · 选择世界',
   `<div id="world-source"><div class="source-start">
    <button class="source-zip" data-action="choose-world" data-val="zip">${icon('folder')} 导入世界存档 <small>Java · 基岩版</small>${icon('next')}</button>
    <button class="source-zip source-studio" data-action="choose-world" data-val="pose-grid">${icon('bone')} 网格摄影棚 <small>摆姿 · 模型展示</small>${icon('next')}</button>
    </div>
+   ${split?'<p class="caption">仅编辑该屏的场景。应用后可在 2D 画布继续调取景位置。</p>':''}
    ${carry?'<p class="caption">在新地形中重新放置已有角色。文字、特效和未放置的图层保留在 2D 画布。取消可回到原图。</p>':''}
-   <div class="source-switch">${A.bar('world-group',[['nature','自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box'],['examples','维度示例','sun']],initial)}</div>
-   ${menu(C.scenes,'nature')}${menu(C.buildings,'buildings')}
+   <div class="source-switch">${A.bar('world-group',[['nature',split?'对战与自然地形':'自然地形 · '+C.scenes.length,'mountain'],['buildings','建筑蓝图 · '+C.buildings.length,'box'],['examples',fresh?(C.i18n?.english?'Examples':'场景示例'):'维度示例','sun']],initial)}</div>
+   ${menu(split?[...C.duelScenes,...C.scenes]:C.scenes,'nature')}${menu(C.buildings,'buildings')}
    <div class="source-examples" data-world-group="examples" ${initial==='examples'?'':'hidden'}>
+    ${fresh?C.perform.demoCards():''}
     ${C.realmExamples.map(s=>`<button data-action="choose-world" data-val="${esc(s.id)}">
      <span class="realm-image"><img loading="lazy" src="assets/${esc(s.id)}.webp" alt=""></span>
      <b>${esc(s.name)}</b><small>${esc(s.detail)}</small></button>`).join('')}
-    <p class="caption">${fresh?'地形、角色与光影已就位。打开后可自由移动镜头，选中任一对象即可编辑。':'保留当前画布图层，仅载入示例地形和环境光。'}</p>
+    ${fresh?'':'<p class="caption">只替换地形和环境光，保留画布图层。</p>'}
    </div></div>`,
   btn('close','取消'),760);
- $('world-source').intent={fresh,pane,focus,tool};
+ $('world-source').intent={fresh,pane,focus,tool,...split};
 }
 A.openSpace=(pane='stage',focus='',tool='')=>{
  if(A.canReframe(A.s.background))return A.viewActions.reframe({pane,focus,tool});
@@ -192,8 +194,9 @@ A.layoutActions={
   for(const b of root.querySelectorAll('[data-action="world-group"]'))b.setAttribute('aria-pressed',String(b.dataset.val===key));
  },
  'choose-world':id=>{
-  const {fresh,pane,focus,tool}=$('world-source').intent;
-  const intent={fresh,pane,focus,tool,platformRatio:$('world-source').intent.platformRatio,seed:fresh&&(id==='orchard'||id==='pose-grid')};
+  const {fresh}=$('world-source').intent;
+  const intent={...$('world-source').intent,seed:fresh&&(id==='orchard'||id==='pose-grid')};
+  if(fresh&&id.startsWith('take-'))return C.perform.openDemo(id.slice(5),intent);
   if(id==='zip')return A.worldIntro(null,intent);
   return A.viewActions['scene-view'](id,null,intent);
  },
@@ -246,7 +249,7 @@ A.mountSpace=(d,title,content,footer)=>{
    <button type="button" data-stage-tool="place" title="点地面放置或移动 (G)">${icon('move')}放置</button>
    <button type="button" data-stage-tool="build" title="在地形上或空中搭建方块 (B)">${icon('box')}搭建</button>
    <button type="button" data-stage-tool="pose" title="直接拖关节调整动作 (P)">${icon('bone')}动作</button>
-   <button type="button" data-stage-tool="team" title="绘制人群，按地形布阵">${icon('users')}人群</button>
+   <button type="button" data-stage-tool="team" title="在地面拖出队伍">${icon('users')}人群</button>
   </div>
   <button id="stage-snap" title="切换整格与自由摆放 (N) · 按住 Shift 临时切换">${icon('magnet')}<span>整格</span></button>
   <span class="fill"></span>

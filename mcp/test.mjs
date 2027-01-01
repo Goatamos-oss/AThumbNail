@@ -1,0 +1,53 @@
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {WebSocket} from 'ws';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import manifest from './package.json' with {type:'json'};
+const entry=process.argv.includes('--built')?'dist/AThumbNail-'+manifest.version+'-mcp.cjs':'server.mjs';
+const client=new Client({name:'athumbnail-tests',version:'1.0.0'});
+const transport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL(entry,import.meta.url))]});
+const call=(name,args={})=>client.callTool({name:'athumbnail_'+name,arguments:args});
+const body=r=>JSON.parse(r.content[0].text);
+const connect=(origin='https://amosgame.com')=>new WebSocket('ws://127.0.0.1:38721/athumbnail','athumbnail-mcp-v1',{origin});
+let socket;
+try{
+ await client.connect(transport);
+ const tools=(await client.listTools()).tools;
+ assert.equal(tools.length,8);
+ assert.equal(body(await call('status')).connected,false);
+ assert.ok((await call('get_pose')).isError);
+ const {code}=body(await call('connect'));
+ assert.match(code,/^\d{8}$/);
+ assert.equal(body(await call('connect')).code,code);
+ const rejected=connect('https://wrong-origin.invalid');
+ assert.match((await once(rejected,'error'))[0].message,/response: 401$/);
+ const wrong=connect();
+ await once(wrong,'open');
+ wrong.send(JSON.stringify({type:'pair',code:'xxxxxxxx'}));
+ await once(wrong,'close');
+ socket=connect();
+ await once(socket,'open');
+ socket.send(JSON.stringify({type:'pair',code}));
+ assert.equal(JSON.parse((await once(socket,'message'))[0]).type,'ready');
+ assert.deepEqual(body(await call('status')),{connected:true,permission:'read'});
+ let received=0;
+ socket.on('message',raw=>{
+  const {name,id,args}=JSON.parse(raw);
+  received++;
+  socket.send(JSON.stringify({type:'reply',id,ok:true,result:{name,args}}));
+ });
+ assert.equal(body(await call('get_pose')).name,'get_pose');
+ const p={actor:'hero',angles:{head:[10,20,30]}};
+ assert.ok((await call('set_pose',p)).isError);
+ socket.send(JSON.stringify({type:'permission',mode:'edit'}));
+ for(let i=0;i<30&&body(await call('status')).permission!=='edit';i++)await new Promise(r=>setTimeout(r,15));
+ assert.deepEqual(body(await call('set_pose',p)),{name:'set_pose',args:p});
+ for(const bad of [{angles:{head:[361,0,0]}},{bends:{body:[0,1,0]}},{hands:{right:{x:17}}},{angles:{leg:[1,2,3]}},{files:['a']}])
+  assert.ok((await call('set_pose',{actor:'hero',...bad})).isError);
+ assert.equal(received,2);
+ await call('disconnect');
+ assert.equal(body(await call('status')).connected,false);
+ console.log('PASS stdio, origin, pairing, read-only, permission, schema, disconnect');
+}finally{socket?.terminate();await client.close()}

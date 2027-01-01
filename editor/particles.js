@@ -24,7 +24,8 @@ C.particleValid=d=>C.isParticle(d)&&(d.mineHit==null||C.blockDamage.valid(d))&&O
  Object.hasOwn(C.particleTones,d.particleTone)&&d.particleFrame<=d.particleDuration&&['auto','fixed'].includes(d.particleFit)&&[d.particleColor,d.particleEnd].every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x))&&
  [d.particleFrom,d.particleTo].every(x=>typeof x==='string'&&/^[\w.-]{0,100}$/.test(x))&&
  [d.particleAnchor,d.particleGoal].every(k=>Object.hasOwn(C.fxPoints,k))&&!d.particleVector&&
- (d.particleBlock===''||C.particleAssets.includes(d.particleBlock))&&
+ (d.particleBlock===''||C.particleAssets.includes(d.particleBlock)||
+  d.id==='particle-dust_pillar'&&typeof d.particleBlock==='string'&&/^block\/[a-z0-9_]{1,84}$/.test(d.particleBlock))&&
  [d.particleX,d.particleY].every(x=>x==null||Number.isFinite(x)&&Math.abs(x)<=4096);
 C.particleLine=d=>['ray','stream'].includes(d.particleShape);
 C.particleEdit=(d,k,v)=>{
@@ -75,6 +76,12 @@ function sample(id,d,m){
  const [x,y,u,v]=fragment?chunk(raw,fragment):[0,0,raw.width,raw.height];
  // Bake a modest glow into transparent padding around the actual cutout,
  // preserving the sharp nearest-neighbour core. One atlas for both views.
+ if(d.mineHit&&!d.particleGlow&&u<=96&&v<=96&&C.app.space?.performing){
+  const tile=C.perform.debrisTile(raw,x,y,u,v,tint,alpha);
+  if(tiles.size>=448)tiles.delete(tiles.keys().next().value);
+  tiles.set(cacheKey,tile);
+  return tile;
+ }
  const glow=d.particleGlow,pad=glow?12:0,max=96-2*pad;
  const scale=glow?Math.min(max/Math.max(u,v),Math.max(1,Math.floor(64/Math.max(u,v)))):Math.min(1,max/Math.max(u,v));
  const w=Math.max(1,Math.round(u*scale)),h=Math.max(1,Math.round(v*scale)),core=C.canvas(w,h),g=core.getContext('2d');
@@ -111,11 +118,11 @@ C.particleTilePreview=(d,k)=>{
 let cachePack,cacheKey;
 const bursts=new Map();
 C.moteLayout=d=>{
- if(d.particleShape!=='burst'||d.mineHit)return layout(d);
+ if(!['burst','shockwave','vortex'].includes(d.particleShape)||d.mineHit)return layout(d);
  if(cachePack!==C.pack||cacheKey!==C.pack?.key){
   bursts.clear();cachePack=C.pack;cacheKey=C.pack?.key;
  }
- const key=JSON.stringify([d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleBlock,d.flip]);
+ const key=JSON.stringify([d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleBlock,d.flip,d.particleShape==='vortex'&&!!C.tex('entity/trident_riptide')]);
  let cached=bursts.get(key);
  if(!cached){
   cached=layout(d);
@@ -125,12 +132,76 @@ C.moteLayout=d=>{
  // A 2D preview can sort its copy without touching the shared layout.
  return cached.slice();
 };
+// Unwrap the four side faces of a spin-attack sleeve into camera-independent
+// texel centres. Use an imported pack's atlas, including HD versions. The
+// built-in fallback uses short broken streaks on the same square cross section.
+function spinSleeves(d,age){
+ const tex=C.tex('entity/trident_riptide'),pattern=[],random=C.random(d.particleSeed);
+ if(tex?.p&&tex.width>=16&&tex.height>=16){
+  for(let row=0;row<32;row++)for(let u=0;u<64;u++){
+   const xx=Math.floor((u+.5)*tex.width/64),yy=Math.floor((row+16.5)*tex.height/64);
+   const i=4*(yy*tex.width+xx);
+   if(tex.p[i+3]>32)pattern.push([u,row,tex.p[i],tex.p[i+1],tex.p[i+2],tex.p[i+3]]);
+  }
+ }
+ if(!pattern.length){
+  for(let i=0;i<10;i++){
+   const start=Math.floor(i*64/13),y=2+Math.floor(random()*21),n=6+Math.floor(random()*5);
+   for(let j=0;j<n;j++){
+    const h=y+Math.floor(j*.78),x=(start+j)%64;
+    pattern.push([x,h,211,235,234,255]);
+     if(j&&j<n-1&&y+Math.floor((j+1)*.78)>h)pattern.push([x,h+1,211,235,234,245]);
+   }
+  }
+ }
+ const list=[],pixels=new Map(),cap=Math.min(pattern.length,Math.max(1,d.particleCount*2));
+ const angle=Math.atan2(d.particleLift,d.particleLength),sin=Math.sin(angle),cos=Math.cos(angle);
+ const bias=d.particleTone==='custom'?C.rgb(d.particleColor):[255,255,255];
+ const tick=d.particleSpin*Math.PI/180;
+ for(let k=0;k<3;k++){
+  const theta=(age-.5)*tick*(k+1)+k*1.26,ct=Math.cos(theta),st=Math.sin(theta);
+  const radius=d.particleSpread*(.89+.15*k),alpha=(1-d.particleFade*.01)*[.98,.8,.64][k];
+   const sheets=new Map();
+   // Four continuous faces per sleeve. The same sample points are also
+   // used by the flat particle thumbnails and the layer inspector.
+   const point=(side,t,v)=>{
+    const q=[t,1,-t,-1][side],h=[1,-t,-1,t][side];
+    const x=radius*(ct*q-st*h),up=radius*(st*q+ct*h);
+    return [x,up*cos+v*d.particleLift,v*d.particleLength-up*sin];
+   };
+  for(let i=0;i<cap;i++){
+   const [u,v,r,g,b,a]=pattern[Math.floor(i*pattern.length/cap)];
+    const side=u>>4;
+    const [x,y,z]=point(side,(u%16+.5)/8-1,.5-(v+.5)/32);
+   const px=[r,g,b].map((n,j)=>Math.round(n*bias[j]/255/8)*8);
+   const key=[...px,Math.round(a*alpha/32)].join(',');
+   let tile=pixels.get(key);
+   if(!tile){
+    const out=C.canvas(1,1),g=out.getContext('2d');
+    g.fillStyle='rgba('+px.join(',')+','+a*alpha/255+')';g.fillRect(0,0,1,1);
+    tile=C.readPixels(out);pixels.set(key,tile);
+   }
+    if(!sheets.has(side)){
+     const sheet=C.canvas(16,32);
+     sheets.set(side,{g:sheet.getContext('2d'),wall:{corners:[point(side,-1,.5),point(side,1,.5),
+      point(side,-1,-.5),point(side,1,-.5)]}});
+    }
+    const {g:plane,wall}=sheets.get(side);
+    const width=Math.min(5,d.particleSize*16);
+    plane.drawImage(tile.image,u%16,v,Math.max(1,Math.round(width)),Math.max(1,Math.round(width)));
+    list.push({x,y,z,turn:0,w:d.particleSize,h:d.particleSize,tile,wall});
+  }
+   for(const {g,wall} of sheets.values())wall.tile=C.readPixels(g.canvas);
+  }
+ return list;
+}
 // Motion is a pure function of the tick, so scrubbing back is lossless.
 function layout(d){
  reset();
  const id=C.particleKey(d),mode=d.particleShape,one=mode==='single',line=C.particleLine(d);
  const age=(d.particleFrame-1)/Math.max(1,d.particleDuration-1),spread=d.particleSpread;
  const stagger=d.particleStagger*.01,vector=d.particleVector||[d.particleLength,0,0];
+ if(mode==='vortex'&&id==='splash')return spinSleeves(d,age);
  const span=d.particleVector&&mode==='ray'&&d.particleFit==='auto'?Math.hypot(...vector):0;
  const limit=span?Math.max(3,Math.round(span/Math.max(.08,d.particleSize*.65))+1):128;
  const random=C.random(d.particleSeed),count=one?1:Math.min(d.particleCount,limit),list=[];
@@ -144,6 +215,7 @@ function layout(d){
    const signal=id==='vibration'||id==='vault_connection';
    const phase=signal?clamp(age-(1-row)*stagger*.44):mode==='ray'?row:clamp(row+age*(1-row)*.43);
    a=clamp(age+(1-row)*stagger*.58);
+   if(mode==='stream'&&id==='effect')a=clamp(a+.43*f);
    const wobble=spread*Math.sin(Math.PI*row);
    x=phase*vector[0];y=phase*vector[1]+(s-.5)*wobble;z=phase*vector[2]+(q-.5)*wobble;
    y+=d.particlePath*4*phase*(1-phase);
@@ -155,6 +227,23 @@ function layout(d){
    const dist=spread*(.05+.95*a*(1.7-.7*a))*(.47+.53*f);
    x=dist*c;y=dist*sn;z=(q-.5)*dist*1.7;
    if(id==='firework'||id==='totem_of_undying')y+=spread*(a-a*a)*.88;
+  }else if(mode==='shockwave'){
+   a=clamp(age+(q-.5)*stagger*.57);
+   const radius=spread*(.28+.72*f)*(.4+a*.6);
+   x=radius*c;z=radius*sn;y=.025+r*.18;
+   turn=s*TAU;size*=.6+.6*f;
+  }else if(mode==='vortex'){
+   // A spatial corkscrew along the actor's forward axis. Give the two
+   // strands opposite phases and keep their tips close to the shaft.
+   const u=(i>>1)/Math.max(1,Math.ceil(count/2)-1);
+   const t=u*d.particleSpin*Math.PI/180+Math.PI*(i%2)+age*TAU;
+   const radius=spread*(1-.61*u)*(.94+.12*r);
+   const slope=Math.atan2(d.particleLift,d.particleLength);
+   const lateral=Math.cos(t)*radius,normal=Math.sin(t)*radius;
+   a=clamp(age+(q-.5)*stagger);
+   x=lateral;y=normal*Math.cos(slope)+d.particleLift*(u-.5);
+   z=d.particleLength*(u-.5)-normal*Math.sin(slope);
+   size*=.65+.52*Math.sin(Math.PI*u);turn=t;
   }else if(mode==='ring'){
    const r=spread*(.4+.6*age),t=TAU*i/count;x=r*Math.cos(t);y=r*Math.sin(t);
    a=clamp(age+(q-.5)*stagger*.15);
@@ -177,8 +266,14 @@ function layout(d){
    if(id==='firefly')alpha=.24+.76*Math.sin(Math.PI*a);
    if(id==='dolphin')y*=.24;
    if(/explosion|gust/.test(id)){
-    const ring=spread*(.1+.49*a)*(.5+.5*f);
-    x=c*ring;y=sn*ring;z=(s-.5)*ring;
+    if(id==='gust'){
+     a=clamp(age+stagger*(s-.5)*.61);
+     const reach=spread*(.16+.51*a)*(.45+.55*f);
+     x=c*reach;z=sn*reach;y=spread*(.045+.32*q)-.15;
+    }else{
+     const ring=spread*(.1+.49*a)*(.5+.5*f);
+     x=c*ring;y=sn*ring;z=(s-.5)*ring;
+    }
    }
   }else if(/^falling/.test(id))y=-age*age*d.particleSize;
   else if(id.startsWith('dripping')){size*=.69+.3*age;y=-age*d.particleSize*.22}
@@ -187,10 +282,9 @@ function layout(d){
   else if(id==='flash'){alpha=.26+.71*Math.sin(age*Math.PI);size*=.55+.61*age}
   else if(id==='elder_guardian'){alpha=.13+.51*Math.sin(age*Math.PI);size*=.86+.18*age}
   else if(/^(heart|note|angry_villager|happy_villager|damage_indicator|goldheart)$/.test(id))y=(age-.5)*d.particleSize*.65;
-  if(!line)y+=a*d.particleLift;
-  else y+=row*d.particleLift;
+  if(mode!=='vortex')y+=(line?row:a)*d.particleLift;
   y-=a*a*d.particleGravity;
-  if(d.particleSpin){
+  if(mode!=='vortex'&&d.particleSpin){
    const t=d.particleSpin*Math.PI/180*age,co=Math.cos(t),si=Math.sin(t);
    if(!line)[x,y]=[x*co-y*si,x*si+y*co];
    turn+=t;
@@ -210,7 +304,8 @@ function aperture(d){
  switch(d.particleShape){
  case 'ray':case 'stream':
   x=d.particleLength/2;w=d.particleLength;h=r+Math.abs(d.particlePath)*2;break;
- case 'ring':case 'burst':w=h=2*r;break;
+ case 'shockwave':case 'ring':case 'burst':w=h=2*r;break;
+  case 'vortex':w=h=d.particleLength+Math.abs(d.particleLift)+2*r;break;
  case 'column':case 'jet':case 'helix':
   w=r*(d.particleShape==='column'?.5:.85);h=r;y=r/2;break;
  case 'cloud':case 'drift':w=h=r*1.34;break;

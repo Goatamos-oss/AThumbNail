@@ -250,6 +250,6 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
- return {release,slow,speedWheel,syncSpeed,get wheel(){return keys.motion.wheel/100},close(){release();events.abort()}};
+ return {release,slow,speedWheel,syncSpeed,get wheel(){return keys.motion.wheel/100},get look(){return keys.camera},close(){release();events.abort()}};
 };
 })();

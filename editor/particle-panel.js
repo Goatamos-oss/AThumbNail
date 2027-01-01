@@ -63,12 +63,12 @@ A.particlePanel=(a,d=null)=>{
    C.particleParamColor(id)?col('基础色','particleColor'):'');
  const look=field('style','分布与颜色',
   option('分布','particleShape',C.particleShapes)+
-  (C.debrisSources[id]?option('取样贴图','particleBlock',Object.fromEntries(C.particleAssets.filter(k=>C.tex(k)).map(k=>[k,C.resourceName(k)]))):'')+
+  (C.debrisSources[id]?option('取样贴图','particleBlock',Object.fromEntries([...new Set([a.particleBlock,...C.particleAssets])].filter(k=>k&&C.tex(k)).map(k=>[k,C.resourceName(k)]))):'')+
   (single?'':slide('数量','particleCount'))+(single&&!inWorld?A.range('颗粒宽度','o.width',10,2100,a.width):slide('颗粒大小','particleSize',.01))+
   (single?'':slide('扩散范围','particleSpread',.05))+
-  (line&&!a.particleTo?slide('轨迹长度','particleLength',.1):'')+
+  (a.particleShape==='vortex'||line&&!a.particleTo?slide('轨迹长度','particleLength',.1):'')+
   slide('发光 (%)','particleGlow')+
-  (!single?slide('随机种子','particleSeed')+A.note('固定种子，预览与导出使用同一组位置。'):''),'sun');
+  (!single?slide('随机种子','particleSeed'):''),'sun');
  return (!C.particleReady(id)?A.note('当前版本缺少该粒子，请切换到 Vanilla 26.3。'):'')+
   (a.mineHit?.step?field('crack','方块裂纹',
     A.range('裂纹深度',d?'stand-particleCrack':'o.mineHit.step',1,10,a.mineHit.step,1,d?'camera':'field')+
@@ -80,7 +80,7 @@ A.particlePanel=(a,d=null)=>{
   look+scene+field('motion','运动与时长',slide('总帧数','particleDuration')+slide('帧率 (FPS)','particleRate')+
    (!single?slide('错开进度 (%)','particleStagger'):'')+
    (line?slide('轨迹弧高','particlePath',.05):'')+slide('上升高度','particleLift',.05)+
-   slide('重力下落','particleGravity',.05)+slide('自转 (°)','particleSpin')+slide('淡出 (%)','particleFade'),'tune');
+   slide('重力下落','particleGravity',.05)+slide(a.particleShape==='vortex'?'旋绕 (°)':'自转 (°)','particleSpin')+slide('淡出 (%)','particleFade'),'tune');
 };
 A.addAttachedParticle=id=>{
  if(!C.particleReady(id))return;

@@ -72,7 +72,7 @@ function assemble(){
  move(top.querySelector('[data-action=space-back]'),documentMenu);
  // The 2D tab now uses the real apply button, including its busy state.
  const accept=move($('accept-view'),nav,nav.firstChild);
- add(build('i','',icon('image')),accept);add(build('b','','2D 画布'),accept);
+ add(build('i','',icon('image')),accept);add(build('b','',session.intent?.splitName?'应用到'+session.intent.splitName:'2D 画布'),accept);
  const more=add(iconBtn('more','更多选项'),top);more.id='space-more';
  const menu=documentMenu;
  bindMenu(more,menu);menu.append(document.createElement('hr'));
@@ -81,6 +81,7 @@ function assemble(){
  const theme=move(top.querySelector('[data-action=appearance]'),menu);
  add(build('span','','外观'),theme);
  menu.insertAdjacentHTML('beforeend',A.btn('key-settings','快捷键设置','tune'));
+ menu.insertAdjacentHTML('beforeend',A.btn('mcp','通过 MCP 连接 AI','spark'));
  A.keymap.sync();
  const controls=add(build('div','space-outputs'),top);
  move($('save-view'),controls);

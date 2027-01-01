@@ -6,6 +6,24 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.26':{
+  date:'2027-01-02',title:['社区更新','Community update'],
+  items:[
+   ['首页新增推荐、精选和热门作品。点「＋ 创作」新建工程或投稿。','Browse community posts. Use Create to start a project or submit a cover.','grass','创作首页','Home'],
+   ['3D 布景新增「扮演」。按 E 选物品和附魔，命中后可编辑定格动作。','Use Act in 3D. Press E to equip an item and edit the impact pose.','diamond','扮演','Act'],
+   ['网页版、桌面版和工具箱登录后免费使用。桌面版每次启动需联网。','Sign in to use the desktop app, web editor and toolbox for free. Desktop needs internet at launch.','diamond','统一登录','Sign-in'],
+   ['导入 Java 存档时，可在俯视图框选区域，或输入 X、Y、Z 范围。','Select an area on a map or enter XYZ bounds when importing a Java world.','grass','存档导入','World import']
+  ],
+  details:[
+   ['作品显示具体发布时间。投稿超时后保留表单。','Posts show their publication time. A timeout no longer clears the submission form.'],
+   ['对战封面可以分别导入左右背景，或使用两个 3D 场景。','Use a separate image or 3D scene on each side of a duel cover.'],
+   ['在「个性化」中可更换字体、调整动效或关闭开场动画。','Change fonts, adjust motion or turn off the intro in Appearance.'],
+   ['可按文件名或路径查找导入的音效，同名文件分别显示。','Find imported sounds by name or path, including files with identical names.'],
+   ['「更多选项」新增本机 MCP 连接。默认只读，允许修改后可调整玩家动作。','Pair a local MCP client under More. Pose editing requires explicit permission.'],
+   ['使用中断网可继续 10 分钟。登录过期后，使用原账号登录可继续当前工程。','A connection drop allows 10 minutes to save. If your session expires, sign back in with the same account to resume.'],
+   ['部分模板仍在打磨，当前预览不代表最终成品质量。','Some templates are still in progress.']
+  ]
+ },
  '0.6.25':{
   date:'2026-12-28',title:['R1 · macOS、动作编排与模型导入','R1 · macOS, poses and model imports'],
   items:[

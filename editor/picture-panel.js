@@ -30,7 +30,7 @@ A.picturePanel=(d,formFields)=>{
   slider('饱和度','saturation')+slider('色相 (°)','hue')+slider('模糊 (%)','blur',.1)+
   color('叠色','tintColor')+slider('叠色强度 (%)','tint');
  const composite=pick('混合模式','blend')+pick('缩放采样','sampling')+data.toggle('上下翻转',path+'flipY');
- return rows+A.floatPanel(d,formFields)+details('圆角与边框',frame,true,'image')+
+ return rows+A.screenControls(d)+A.floatPanel(d,formFields)+details('圆角与边框',frame,true,'image')+
   details('图片投影',light,false,'sun')+details('图片调色',look,false,'paint')+
   details('混合与翻转',composite,false,'layers')+reset('重置图片效果','all');
 };
@@ -140,7 +140,11 @@ A.pictureActions={
   A.pick('image/png,image/jpeg,image/webp',async([file])=>{
    const key=await C.imageFile(file,'label');
    if(!A.s.labels.includes(d)){C.discardImage(key);return}
-    A.change(()=>{d.file=key;delete d.placeholder},true);
+    A.change(()=>{
+     d.file=key;
+     if(d.placeholder&&d.floatPanel?.glass===100)d.floatPanel.glass=67;
+     delete d.placeholder;
+    },true);
   });
  }
 };

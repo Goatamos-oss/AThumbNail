@@ -69,8 +69,7 @@ def comment(db, user, slug, data):
             need(not duplicate.fetchone(), 'repeated', 409)
             cid = db.execute('INSERT INTO comments(post,sample,author,body,created) VALUES(?,?,?,?,?)',
                              (pid, sample, uid, text, now)).lastrowid
-            if uid != owner:
-                inbox.add(db, owner, 'comment', now, pid, uid, cid)
+            inbox.notify_comment(db, owner, now, pid, uid, cid, text)
             row = db.execute('SELECT * FROM comments WHERE id=?', (cid,)).fetchone()
             return card(db, row, uid, owner)
         cid = catalog.number(data.get('id'))
