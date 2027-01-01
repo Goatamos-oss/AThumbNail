@@ -1,5 +1,5 @@
-AThumbNail 免费分发与署名许可协议 1.0
-AThumbNail Free Distribution and Attribution License 1.0
+AThumbNail 免费分发与署名许可协议 1.1
+AThumbNail Free Distribution and Attribution License 1.1
 
 Copyright (c) 2026 AThumbNail contributors
 
@@ -30,7 +30,7 @@ Copyright (c) 2026 AThumbNail contributors
 3. 标明出处
 
 向他人分发本软件或衍生版时，须保留适用的版权和许可声明，随附本协议
-全文，并将本协议的免费和署名条件传递给接收者。衍生版须注明已修改。
+全文，并将本协议的全部条件传递给接收者。衍生版须注明已修改。
 提供在线使用时须提供可访问的本协议全文链接。
 
 在项目说明或随附文档中，以及有用户界面时在“关于”、帮助或其他便于
@@ -43,7 +43,26 @@ Copyright (c) 2026 AThumbNail contributors
 上述要求同样适用于仅在线提供的软件。仅在本地私用无须公开项目或发布
 说明。本协议不要求公开修改后的源代码。
 
-4. 创作成果和第三方内容
+4. 禁止以集成功能为卖点推广其他产品
+
+将本软件或衍生版的全部或部分功能集成到其他软件、插件或在线服务
+（以下称“其他产品”）时，未经相关权利人事先书面许可，你不得自行
+或安排他人把这些功能作为卖点推广该产品。即使产品或功能免费，或你已
+更改名称、更换界面或按第 3 条署名，本限制仍然适用。
+
+集成包括复制或改编本软件受著作权保护的代码，也包括通过捆绑分发、
+插件、内嵌页面或接口调用等方式，在其他产品中向用户提供本软件或
+衍生版的功能。仅提供指向原项目的普通链接或独立实现相同想法不属于集成。
+
+例如，不得在官网、应用商店、推广视频、社交平台或营销性质的更新公告中，
+以这些功能为产品亮点或会员权益，吸引用户下载、安装、注册、购买、
+订阅或赞助其他产品。不得明示或暗示未经授权的官方合作、联名或背书。
+
+本条不限制第 3 条要求的署名、客观的来源或兼容性说明、正常的使用
+文档、非推广性质的更新记录和独立评测，也不限制第 5 条允许的创作
+成果使用。对推广的许可不免除第 2 条和第 3 条的义务。
+
+5. 创作成果和第三方内容
 
 你可以使用本软件或衍生版有偿制作、交付和销售封面等创作成果，或将
 成果用于商业视频。本协议不要求在这些作品中为软件署名或添加水印。
@@ -51,10 +70,10 @@ Copyright (c) 2026 AThumbNail contributors
 
 第三方组件、字体、游戏资源、图片、商标和用户导入的内容分别遵循
 各自的权利和许可。请参阅 THIRD_PARTY.md。本协议不授予额外的第三方
-权利，也不改变以前版本已经授予的许可。以前按 MIT 许可取得的版本
-仍可按当时的许可使用。
+权利，也不改变以前版本已经授予的许可。此前按 MIT 许可或本协议 1.0 版
+取得的版本仍可按当时的许可使用。
 
-5. 其他
+6. 其他
 
 未明确授予的权利由各权利人保留。如需超出本协议的授权，请另行取得
 相关权利人的许可。违反上述条件的行为不在本协议授权范围内。在适用
@@ -97,9 +116,8 @@ optional and may not serve as a substitute for software fees.
 
 When distributing the Software or a Derivative, preserve applicable
 copyright and license notices, include this license in full, and pass
-on its free-access and attribution conditions to recipients. Identify
-Derivatives as modified. When offering online use, provide a working
-link to this license in full.
+on all its conditions to recipients. Identify Derivatives as modified.
+When offering online use, provide a working link to this license in full.
 
 Clearly credit the original project, author account and repository in the
 project description or accompanying documentation and, for software with
@@ -113,7 +131,36 @@ These requirements also apply to online-only offerings. Private local
 use requires no public notice. This license does not require disclosure
 of modified source code.
 
-4. Creative works and third-party content
+4. No promotion of other products using integrated features as selling points
+
+If you integrate any functionality of the Software or a Derivative into
+another application, plug-in or online service (the "Other Product"),
+you may not use that functionality as a selling point to promote the
+Other Product, or arrange for others to do so, without prior written
+permission from the relevant rights holders. This restriction applies
+even if the product or feature is free, renamed, given a new interface
+or credited in accordance with Section 3.
+
+Integration includes copying or adapting copyrightable code from the
+Software. It also includes making features of the Software or a Derivative
+available within the Other Product through bundling, plug-ins, embedded
+pages, API calls or similar means. Merely linking to the original project
+or independently implementing the same idea does not count as integration.
+
+For example, you may not present these features as product highlights
+or membership benefits on websites, in app stores, promotional videos,
+social media or promotional release announcements to attract downloads,
+installations, registrations, purchases, subscriptions or sponsorships
+for the Other Product. You may not claim or imply an official partnership,
+co-branding arrangement or endorsement without authorization.
+
+This section does not restrict the attribution required by Section 3,
+factual statements of origin or compatibility, ordinary user documentation,
+non-promotional release notes, independent reviews or the use of creative
+works permitted by Section 5. Permission to promote does not waive the
+obligations in Sections 2 and 3.
+
+5. Creative works and third-party content
 
 You may charge for creating, delivering and selling thumbnails and other
 creative works with the Software or a Derivative, and use them in
@@ -125,9 +172,9 @@ Third-party components, fonts, game assets, images, trademarks and user
 imports remain subject to their respective rights and terms. See
 THIRD_PARTY.md. This license grants no additional third-party rights and
 does not change prior grants. Versions obtained under the MIT License
-remain usable under those terms.
+or version 1.0 of this license remain usable under their original terms.
 
-5. Other terms
+6. Other terms
 
 Rights not expressly granted are reserved. Other uses require separate
 permission from the relevant rights holders. Conduct in breach of these

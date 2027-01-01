@@ -8,9 +8,9 @@
 
 [下载 Windows x64 最新版](https://github.com/Goatamos-oss/AThumbNail/releases/latest) · [macOS 通用测试版](docs/MAC.md) · [Linux 测试版](docs/LINUX.md) · [官网](https://amosgame.com/athumbnail/) · [网页版](https://amosgame.com/athumbnail/editor/) · [新版变化](docs/releases/0.6.25.md) · [100 套模板](docs/TEMPLATES.md) · [0.6.23 更新](docs/releases/0.6.23.md) · [0.6.19 更新](docs/releases/0.6.19.md) · [0.6.18 更新](docs/releases/0.6.18.md) · [0.6.17 更新](docs/releases/0.6.17.md) · [0.6.16 更新](docs/releases/0.6.16.md) · [0.6.15 更新](docs/releases/0.6.15.md) · [工作区与主题](docs/guide/appearance.md) · [天气和补光](docs/guide/weather.md) · [0.6.14 更新](docs/releases/0.6.14.md) · [动作库与本地导入](docs/PLAYER-ACTIONS.md) · [0.6.13 更新](docs/releases/0.6.13.md) · [0.6.12 更新](docs/releases/0.6.12.md) · [0.6.11 更新](docs/releases/0.6.11.md) · [0.6.10 更新](docs/releases/0.6.10.md) · [0.6.9 更新](docs/releases/0.6.9.md) · [0.6.8 更新](docs/releases/0.6.8.md) · [0.6.7 更新](docs/releases/0.6.7.md) · [0.6.6 更新](docs/releases/0.6.6.md) · [0.6.5 更新](docs/releases/0.6.5.md) · [12 张构图对照](https://amosgame.com/athumbnail/#pvp) · [Amos 的哔哩哔哩](https://space.bilibili.com/495398077) · [光影与对焦](docs/LOOKS.md) · [创意工坊](docs/WORKSHOP.md) · [51 张参考封面](docs/REFERENCES.md) · [素材与许可](THIRD_PARTY.md) · [反馈问题](https://github.com/Goatamos-oss/AThumbNail/issues)
 
-**[使用许可](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。
+**[使用许可 1.1](LICENSE)**　可以接单制作封面。二次开发版须免费提供并标明出处。**未经权利人事先书面许可，不得把集成的 AThumbNail 功能作为其他产品的宣传卖点，即使该功能免费。**
 
-**[License](LICENSE)**　Paid thumbnail work is allowed. Forks must remain free to use and credit AThumbNail.
+**[License 1.1](LICENSE)**　Paid thumbnail work is allowed. Forks must remain free to use and credit AThumbNail. **Using integrated AThumbNail features to market another product requires prior written permission from the rights holders, even if the features are free.**
 
 ![AThumbNail 编辑器](docs/editor.png)
 
@@ -205,17 +205,18 @@ npm run test:site
 
 ## 许可
 
-本仓库当前代码按 [AThumbNail 免费分发与署名许可协议 1.0](LICENSE) 提供。源码公开，可修改、再分发和提供在线服务。
+本仓库当前代码按 [AThumbNail 免费分发与署名许可协议 1.1](LICENSE) 提供。源码公开，可按协议修改、再分发和提供在线服务。
 
 - **开发者**须免费提供原版和衍生版。不得出售软件、收费下载、设置付费功能或收取网页版使用费。请保留许可和版权声明，在项目说明或随附文档以及软件「关于」等可见位置标明出处，并注明已修改。网页版须附可点击的来源和许可链接。
+- **集成与宣传**　按第 4 条，即使免费提供并注明来源，也不得未经权利人事先书面许可，把集成的功能当作其他产品的卖点。例如，不能把 AThumbNail 的封面编辑器嵌进自己的软件，再用「新增免费封面制作，立即下载」招揽用户。不得暗示未经授权的官方合作。正常署名、客观说明兼容性、使用文档和独立评测不受此限制。
 - **创作者**可以接单做封面、出售成图或用于商业视频。无需为软件添加署名或水印。素材本身的使用条件请查看[第三方许可说明](THIRD_PARTY.md)。
 
 署名示例
 
 > 基于 [AThumbNail](https://github.com/Goatamos-oss/AThumbNail)，由 Goatamos-oss 发布。本项目为修改版。
 
-本次变更从引入新协议的提交起适用。此前按 MIT 发布的版本（含 v0.6.13）仍适用[原许可](https://github.com/Goatamos-oss/AThumbNail/blob/63db0327acfc729cc60440b7ea8d3c9124d90369/LICENSE)。
+1.1 版适用于随该协议发布的代码和文档。此前按 [MIT](https://github.com/Goatamos-oss/AThumbNail/blob/v0.6.13/LICENSE) 或 [1.0 版](https://github.com/Goatamos-oss/AThumbNail/blob/12eb74605c306c0d595635d91fd3db627b653f57/LICENSE) 取得的版本仍适用原许可。
 
-The current source is available under the [AThumbNail Free Distribution and Attribution License 1.0](LICENSE). Keep distributions, features and hosted access free. Retain notices, identify modifications and credit [AThumbNail by Goatamos-oss](https://github.com/Goatamos-oss/AThumbNail) in the documentation and the interface. You may sell finished thumbnails without software credits or watermarks. Third-party assets have their own terms. Previous MIT releases retain their original license.
+The current source is available under the [AThumbNail Free Distribution and Attribution License 1.1](LICENSE). Keep distributions, features and hosted access free. Retain notices, identify modifications and credit [AThumbNail by Goatamos-oss](https://github.com/Goatamos-oss/AThumbNail) in the documentation and the interface. Section 4 requires prior written permission to market another product using integrated features as selling points, even with attribution or free access. Do not imply an unauthorized endorsement. Factual documentation and independent reviews remain welcome. You may sell finished thumbnails without software credits or watermarks. Third-party assets have their own terms. Earlier MIT and 1.0 releases retain their original terms.
 
 AThumbNail is an independent, local-first thumbnail editor. The Windows beta is free. This is an unofficial Minecraft project, not approved by or associated with Mojang or Microsoft.
