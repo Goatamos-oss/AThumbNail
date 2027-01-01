@@ -62,7 +62,7 @@ A.particlePanel=(a,d=null)=>{
    id==='dust_color_transition'?col('起始颜色','particleColor')+col('结束颜色','particleEnd'):
    C.particleParamColor(id)?col('基础色','particleColor'):'');
  const look=field('style','分布与颜色',
-  option('分布','particleShape',C.particleShapes)+
+  option('分布','particleShape',id==='flame'?{...C.particleShapes,burn:C.i18n?.english?'Burning':'着火'}:C.particleShapes)+
   (C.debrisSources[id]?option('取样贴图','particleBlock',Object.fromEntries([...new Set([a.particleBlock,...C.particleAssets])].filter(k=>k&&C.tex(k)).map(k=>[k,C.resourceName(k)]))):'')+
   (single?'':slide('数量','particleCount'))+(single&&!inWorld?A.range('颗粒宽度','o.width',10,2100,a.width):slide('颗粒大小','particleSize',.01))+
   (single?'':slide('扩散范围','particleSpread',.05))+

@@ -106,19 +106,24 @@ C.resolveRigEdges=(buf,z,w,h)=>{
  // On shallow slopes one stair can be dozens of pixels long. Stop scanning
  // at a real corner and leave uninterrupted texel rows fully opaque.
  const threshold=26,span=96;
- let n=0;
+ // A light can change the contrast of neighbouring texels. Trace the
+ // silhouette from coverage alone so relighting never erodes the outline.
+ // Store silhouette writes at the other end and resolve them last.
+ let n=0,tail=pending.length,outline=false;
  function difference(i,j){
   if(pixels[i]===pixels[j])return 0;
   i*=4;j*=4;
-  return Math.max(Math.abs(buf[i+3]-buf[j+3]),Math.abs(buf[i]-buf[j]),
-   Math.abs(buf[i+1]-buf[j+1]),Math.abs(buf[i+2]-buf[j+2]));
+  if(outline)return Math.abs(buf[i+3]-buf[j+3]);
+  if(buf[i+3]!==buf[j+3])return 0;
+  return Math.max(Math.abs(buf[i]-buf[j]),Math.abs(buf[i+1]-buf[j+1]),Math.abs(buf[i+2]-buf[j+2]));
  }
  function mix(i,j,t){
   const a=buf[i*4+3]*(1-t),b=buf[j*4+3]*t;
-  if(a+b<1||n>=pending.length-1)return;
+  if(a+b<1||n>=tail-1)return;
   for(let c=0;c<3;c++)rgba[c]=(buf[i*4+c]*a+buf[j*4+c]*b)/(a+b);
   rgba[3]=a+b;
-  pending[n++]=i;pending[n++]=packed[0];
+  if(outline){pending[--tail]=packed[0];pending[--tail]=i}
+  else{pending[n++]=i;pending[n++]=packed[0]}
  }
  function step(i,k,d){
   const limit=difference(i,i+d)*.45;
@@ -147,12 +152,15 @@ C.resolveRigEdges=(buf,z,w,h)=>{
  for(let y=2;y<h-2;y++){
   for(let x=2,i=y*w+2;x<w-2;x++,i++){
    if(pixels[i]===pixels[i+1]&&pixels[i]===pixels[i+w])continue;
+   outline=buf[i*4+3]!==buf[(i+w)*4+3];
    if(difference(i,i+w)>threshold)run(i,1,w,Math.min(w-x-1,span));
+   outline=buf[i*4+3]!==buf[(i+1)*4+3];
    if(difference(i,i+1)>threshold)run(i,w,1,Math.min(h-y-1,span));
   }
  }
- if(n>=pending.length-1)return;
+ if(n>=tail-1)return;
  for(let i=0;i<n;i+=2)pixels[pending[i]]=pending[i+1];
+ for(let i=pending.length-2;i>=tail;i-=2)pixels[pending[i]]=pending[i+1];
 };
 function addKick(ambient,n,k,prop){
  if(!k||prop&&!k.props)return;

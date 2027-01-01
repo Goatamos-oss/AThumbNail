@@ -4,10 +4,18 @@
 require('./editor-page.cjs')(async({p,open,assert})=>{
  await open('F001');
  const ids=await p.evaluate(()=>Object.keys(C.templateById));
- const bad=[];
+ const bad=[],localOnly=[];
  for(const ref of ids){
   const diff=await p.evaluate(async id=>{
-   const source=C.template(id),W=C.workshop;
+   const source=await C.openTemplate(id),W=C.workshop;
+   if(source.look||C.imageReferences(source).size){
+    try{
+     let denied=false;
+     try{W.create('template',id,'',source)}catch{denied=true}
+     if(!denied)throw Error('Private assets accepted in '+id);
+     return {local:true};
+    }finally{C.releaseDetached(source)}
+   }
    const payload=W.decode(W.encode(W.create('template',id,'',source)));
    const [bg]=await Promise.all([C.loadBackdrop(source),C.prepareActors(source)]);
    const pixels=s=>{
@@ -25,8 +33,10 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
    }
    return {id,changes,delta};
   },ref);
-  if(diff.changes)bad.push(diff);
+  if(diff.local)localOnly.push(ref);
+  else if(diff.changes)bad.push(diff);
  }
  assert.deepEqual(bad,[]);
- console.log('PASS '+ids.length+' editable template previews, pixel-exact after community export/import at 432 x 243');
+ assert.equal(localOnly.length,76,'Private templates must stay local');
+ console.log('PASS '+(ids.length-localOnly.length)+' editable template previews, pixel-exact at 432 x 243; '+localOnly.length+' private templates rejected');
 });

@@ -7,7 +7,13 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await open('F001');
  const info=await p.evaluate(async()=>{
   const W=C.workshop;
-  for(const id of Object.keys(C.templateById))W.encode(W.publicCopy(C.template(id),id).recipe);
+  for(const id of Object.keys(C.templateById)){
+   const source=await C.openTemplate(id);
+   try{
+    const q=W.decode(W.encode(W.publicCopy(source,id).recipe));
+    if(C.imageReferences(q.data).size||q.data.trace||q.data.look)throw Error('Personal data exported on '+id);
+   }finally{C.releaseDetached(source)}
+  }
   const make=(w,h)=>{const a=C.canvas(w,h),g=a.getContext('2d');g.fillStyle='#ff0107';g.fillRect(0,0,w,h);return a.toDataURL()};
   const photo=await C.registerImage(make(1111,615),'label'),skin=await C.registerImage(make(64,64),'skin');
   const s=C.template('F001');

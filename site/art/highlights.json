@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "version": "0.6.26",
+      "version": "0.6.27",
       "art": "stormlight",
       "title": [
         "社区更新",
@@ -41,8 +41,8 @@
           "Account"
         ],
         [
-          "登录后免费使用。旧版请升级至 0.6.26。",
-          "Free after sign-in. Update older clients to 0.6.26."
+          "登录后免费使用。旧版请升级至 0.6.27。",
+          "Free after sign-in. Update older clients to 0.6.27."
         ]
       ]
     },

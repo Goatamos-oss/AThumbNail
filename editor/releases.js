@@ -6,6 +6,21 @@
  if(typeof module==='object'&&module.exports)module.exports=records;
  else window.CoverStudio.releases=records;
 })({
+ '0.6.27':{
+  date:'2027-01-02',title:['扮演与模板修复','Act and template fixes'],
+  items:[
+   ['按 E 选择不死图腾与「激活」，右键定格。','Press E, equip a totem and select Activate. Right-click to freeze.','diamond','图腾','Totem'],
+   ['火焰附加从受击者脚下燃起，随角色移动。','Fire Aspect now starts at the feet and follows the target.','grass','火焰附加','Fire Aspect'],
+   ['修复「冷焰与水晶」「红蓝换边」无法套用的问题。','Fixed two split-screen compositions in Inspiration.','diamond','灵感','Inspiration'],
+   ['分享模板时保留人物的局部补光。','Workshop templates retain local lighting strokes.','grass','创意工坊','Workshop']
+  ],
+  details:[
+   ['修复发光球影响人物轮廓透明度的问题。','Lighting from an orb no longer alters silhouette opacity.'],
+   ['切换粒子分布后立即刷新预览。','Changing particle distribution refreshes the preview.'],
+   ['编辑器和工具箱登录后免费使用。桌面版每次启动需联网。','Sign in for free editing and tools. Desktop checks your session online at launch.'],
+   ['部分模板仍在打磨，当前预览不代表最终成品质量。','Some templates are still in progress.']
+  ]
+ },
  '0.6.26':{
   date:'2027-01-02',title:['社区更新','Community update'],
   items:[

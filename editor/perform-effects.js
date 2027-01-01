@@ -28,7 +28,7 @@ const sides=['right','left'];
 const active=(a,side)=>a.hands?.[side]?.coverFx||'none';
 P.handEffect=(a,side)=>{
  const k=a[side],v=active(a,side);
- return (k==='item/mace'&&v==='wind_burst'||k==='item/trident'&&v==='riptide'||bow(k)&&isArrow(v)||sword(k)&&(v==='sweeping_edge'||v==='fire_aspect'))?v:'none';
+ return (k==='item/mace'&&v==='wind_burst'||k==='item/trident'&&v==='riptide'||k==='item/totem_of_undying'&&v==='totem'||bow(k)&&isArrow(v)||sword(k)&&(v==='sweeping_edge'||v==='fire_aspect'))?v:'none';
 };
 P.itemEffect=k=>{
  const label=t('附魔效果','Enchantment'),none=t('无','None');
@@ -36,6 +36,8 @@ P.itemEffect=k=>{
   hint:t('左键击中角色时定格','Click a character to freeze the hit')};
  if(k==='item/mace')return {label,options:{none,wind_burst:t('风爆','Wind Burst')},hint:t('左键击中角色时定格','Click a character to freeze the hit')};
  if(k==='item/trident')return {label,options:{none,riptide:t('激流','Riptide')},hint:t('右键原地定格','Right-click to freeze in place')};
+ if(k==='item/totem_of_undying')return {label:t('图腾效果','Totem effect'),options:{none,totem:t('激活','Activate')},
+  hint:t('右键定格，保留手中图腾','Right-click to freeze and keep the totem')};
  if(bow(k))return {label:t('箭矢','Arrow'),options:{none:t('普通箭','Arrow'),flame:t('火矢','Flame'),
   ...Object.fromEntries(Object.entries(potions).map(([id,[z,e]])=>[id,t(z+'之箭','Arrow of '+e)]))},
   hint:t('松开右键定格，落点可调','Release to freeze. Adjust the impact point.')};
@@ -106,7 +108,7 @@ P.makeEffects=({d,draft,current,world,volley,blocking,stamp,draw,moments,canEdit
     if(h?.mob&&!h.locked)return {r,side,id,hit:h};
    }
    if(side!==used)continue;
-   if(input.guard&&id==='riptide')return {r,side,id};
+   if(input.guard&&(id==='riptide'||id==='totem'))return {r,side,id};
    if(!input.guard&&r.state.action&&isArrow(id))return {r,side,id};
   }
   return null;
@@ -152,13 +154,26 @@ P.makeEffects=({d,draft,current,world,volley,blocking,stamp,draw,moments,canEdit
     particleDuration:4,particleGlow:0,particleTone:'raw'}),
    layer('enchanted_hit',at,0,scale,common)
   ];
-  at[1]-=.34;
+  const foot=hit.stand.at.slice(),height=hit.stand.height;
+  foot[1]+=hit.stand.raise||0;
+  const anchor={particleFrom:hit.stand.id,particleAnchor:'feet'};
   return [
-   layer('flame',at,0,scale,{particleShape:'column',particleSize:.28,particleSpread:1.26,
-    particleCount:23,particleFrame:4,particleStagger:95,particleGlow:22}),
-   layer('smoke',[at[0],at[1]+.64,at[2]],0,scale,{particleShape:'column',particleSize:.27,
-    particleSpread:1.1,particleCount:9,particleStagger:90,particleGlow:0,particleFade:60}),
+   layer('flame',foot,0,height,{...anchor,particleShape:'burn',particleTone:'raw',particleSize:.94,particleCount:4,
+    particleSpread:.93,particleFrame:6,particleStagger:57,particleGlow:0}),
+   layer('smoke',foot,0,height,{...anchor,particleShape:'column',particleSize:.24,particleLift:1.18,
+    particleSpread:1.5,particleCount:10,particleFrame:7,particleStagger:85,particleGlow:0,particleFade:65}),
    layer('enchanted_hit',hit.contact,0,scale,{...common,particleCount:9})
+  ];
+ }
+ function totem(r){
+  const v={stage:draft.stands,cam:{java:!!d.data.place},dimension:dim,origin:d.data.origin};
+  const at=C.stageAttachment(draft,v,r.p.id,'center')||P.posedVolume(draft,r,!!d.data.place).center;
+  const shared={particleFrom:r.p.id,particleAnchor:'center',particleShape:'burst',particleGlow:0,particleGravity:.26,
+   particleDuration:24,particleStagger:75,particleSize:.14,particleFade:20};
+  return [
+   layer('totem_of_undying',at,0,r.p.height,{...shared,particleCount:68,particleFrame:9,particleSpread:1.58,particleSeed:9341}),
+   layer('totem_of_undying',at,0,r.p.height,{...shared,particleCount:34,particleFrame:7,particleSize:.11,particleSpread:.88,
+    particleLift:.56,particleSeed:2293})
   ];
  }
  function water(r,bend){
@@ -201,6 +216,17 @@ P.makeEffects=({d,draft,current,world,volley,blocking,stamp,draw,moments,canEdit
    const s=r.state,wind=id==='wind_burst',attack=melee(id),arm=side==='right'?'ra':'la',sign=arm==='ra'?1:-1;
    const bend=C.performEngine.clamp(73+s.pitch*.28,52,88);
    try{
+    if(id==='totem'){
+     // Display the face of the totem in player space, never billboard it to
+     // the camera. Only pose the holding arm and retain the other joints.
+     const actor={...(r.equipped||r.source),yaw:0,pitch:0,roll:0,mirror:false};
+     P.playerPose(actor,s);
+     const next={...r.sculpt,[arm]:{rot:[-65,sign*6,-sign*7],flex:0}};
+     const [pitch,yaw,roll]=C.wristRotation(P.sculptLayer(actor,next),side,[-84,sign*12,-sign*5]);
+     next[arm].wrist={auto:false,x:0,y:0,z:0,pitch,yaw,roll};
+     r.sculpt=next;stamp(true,r);
+     restore(totem(r));draw();return;
+    }
     Object.assign(s,{override:wind?'mace':attack?'strike':'trident',strength:attack?78:76,swingSide:side,attack:-1,
      heading:C.performEngine.aim(s,terrain().sign),gaze:0,action:0,stroke:'',useTicks:0,part:undefined,autoEquip:false,
      stride:0,reach:0,run:false,jump:false,driving:false,momentum:false,vx:0,vy:0,vz:0});

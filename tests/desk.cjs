@@ -18,9 +18,10 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const list=()=>p.evaluate(()=>{
   const rect=e=>e.getBoundingClientRect(),bounds=rect(document.getElementById('choices'));
   const boxes=[...document.querySelectorAll('.template-card')].map(rect);
-  return [boxes[0].top,boxes.filter(b=>b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1).length];
+  const note=document.querySelector('.template-list').previousElementSibling;
+  return [boxes[0].top-rect(note).height,boxes.filter(b=>b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1).length,note.textContent];
  });
- const [top,full]=await list();assert(top<260&&full>=10);
+ const [top,full,note]=await list();assert.match(note,/部分模板仍在打磨/);assert(top<260&&full>=10);
  const second=p.locator('.template-card').nth(1);
  const id=await second.getAttribute('data-val');
  await second.hover();await p.waitForSelector('#template-demo');

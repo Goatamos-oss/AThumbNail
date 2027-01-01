@@ -3,12 +3,26 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await open('F001');
  const get=()=>p.evaluate(()=>structuredClone(A.actor()));
  const saved=await p.evaluate(async()=>{
-  let actors=0;
-  for(const o of C.templateOptions)for(const a of C.template(o.id).actors){
-   const data=C.publicCharacter(C.captureCharacter({...a,player:'private-player'},a.name));
-   if(JSON.stringify(data).includes('private-player')||data.files||data.look.angles||data.look.x)throw Error(o.id+' extra fields');
-   actors++;
+  let actors=0,privateActors=0;
+  for(const o of C.templateOptions){
+   const scene=await C.openTemplate(o.id);
+   try{
+    for(const a of scene.actors){
+     const source=C.captureCharacter({...a,player:'private-player'},a.name);
+     if(Object.keys(source.files||{}).length||[a.left,a.right,a.headItem?.key].some(k=>C.isLocalModel(k))){
+      let blocked=false;
+      try{C.publicCharacter(source)}catch(e){blocked=/PNG/.test(e.message)}
+      if(!blocked)throw Error(o.id+' private character published');
+      privateActors++;
+     }else{
+      const data=C.publicCharacter(source);
+      if(JSON.stringify(data).includes('private-player')||data.files||data.look.angles||data.look.x)throw Error(o.id+' extra fields');
+     }
+     actors++;
+    }
+   }finally{C.releaseDetached(scene)}
   }
+  if(!privateActors||actors===privateActors)throw Error('Expected both built-in and personal skins');
   const a=A.actor(),canvas=document.createElement('canvas'),g=canvas.getContext('2d');
   const solid=async(role,w,h,color)=>{canvas.width=w;canvas.height=h;g.fillStyle=color;g.fillRect(0,0,w,h);return C.registerImage(canvas.toDataURL(),role)};
   const skin=await solid('skin',64,64,'#015826'),item=await solid('item',16,16,'#c5893c'),armor=await solid('armor',64,32,'#72b7f1'),cape=await solid('cape',64,32,'#ce4c36');

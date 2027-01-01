@@ -818,7 +818,7 @@ function make(){
    ${cb('info',icon('people')+'<span>'+t('社区信息','Community info')+'</span>','side-link',t('社区信息与 QQ 群','Community info & QQ group'))}
    ${desktop?cb('update',icon('download')+'<span>'+t('检查更新','Check updates')+'</span>','side-link',t('检查更新','Check updates')):link(base+'#download',icon('download')+'<span>'+t('下载桌面版','Get desktop app')+'</span>','side-link',!portal,t('下载桌面版','Get desktop app'))}
    ${link(base+'#faq',icon('world')+'<span>'+t('关于与帮助','About & help')+'</span>','side-link',!portal,t('关于与帮助','About & help'))}
-   <small>${portal?link('#updates','v0.6.26 · '+t('更新内容','Release notes')):cb('do:notes','v0.6.26 · '+t('更新内容','Release notes'))}</small>
+   <small>${portal?link('#updates','v0.6.27 · '+t('更新内容','Release notes')):cb('do:notes','v0.6.27 · '+t('更新内容','Release notes'))}</small>
   </div>
  </aside>
  <div class="workspace" id="scroll">
@@ -897,7 +897,7 @@ function parseHighlights(result){
     item.details.length%2===0&&item.details.every(pair=>isPair(pair,320));
  });
 }
-const fallback=[{version:'0.6.26',art:'stormlight',title:['社区更新','Community update'],summary:['社区与软件功能ui优化','Community and editor UI improvements']}];
+const fallback=[{version:'0.6.27',art:'stormlight',title:['社区更新','Community update'],summary:['社区与软件功能ui优化','Community and editor UI improvements']}];
 let items=fallback,videoMode=false,highlight=0,loadedUntil=0,loadingHighlights=false,touched=false;
 const storyList=()=>items.filter(it=>!!it.video===videoMode);
 function bulletin(){

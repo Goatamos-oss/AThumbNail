@@ -25,7 +25,7 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
  const entry=origin+'/editor/index.html';
  await p.route(entry,isolated);
  const probe=async()=>{
-  await open('');
+  await open('my-projects');
   if(await p.isVisible('#release-notice'))await p.click('#modal-actions [data-action=close]');
   await p.waitForSelector('#project-home');
   return p.evaluate(async()=>{

@@ -4,7 +4,7 @@ require('./perform-page.cjs')(async({p,scene,idle,assert,shot})=>{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await stage(p,scene,idle);
  await p.evaluate(async()=>{
-  await C.prepareItems(['item/diamond_sword','item/trident','item/arrow','item/mace','item/bow','item/crossbow_standby'],{held:false});
+  await C.prepareItems(['item/diamond_sword','item/trident','item/arrow','item/totem_of_undying','item/mace','item/bow','item/crossbow_standby'],{held:false});
   const d=A.space,b=bFixture,P=C.perform;
   const actor=C.blankActor('other','Alex','alex');
   actor.pose='calm';C.equipHand(actor,'right','none');C.equipHand(actor,'left','none');
@@ -22,7 +22,7 @@ require('./perform-page.cjs')(async({p,scene,idle,assert,shot})=>{
   };
  });
  await idle();
- for(const [item,id] of [['mace','wind_burst'],['trident','riptide'],['bow','poison'],['bow','flame'],['diamond_sword','sweeping_edge'],['diamond_sword','fire_aspect']]){
+ for(const [item,id] of [['mace','wind_burst'],['trident','riptide'],['totem_of_undying','totem'],['bow','poison'],['bow','flame'],['diamond_sword','sweeping_edge'],['diamond_sword','fire_aspect']]){
   const row=await p.evaluate(async({item,id})=>{
    const d=A.space,q=C.perform.begin(d),s=q.state,check=(ok,label)=>{if(!ok)throw Error(id+' · '+label)};
    try{
@@ -31,11 +31,12 @@ require('./perform-page.cjs')(async({p,scene,idle,assert,shot})=>{
     check(!q.effects.assign('right','bogus'),'unknown effect');
     check(q.effects.assign('right',id),'effect select');
     check(C.perform.handEffect(q.actor,'right')===id,'equipped');
-    if(item!=='bow'||id==='flame')check(q.actor.hands.right.glint,'glint');
+    if(id==='totem')check(!q.actor.hands.right.glint,'totem added an enchantment');
+    else if(item!=='bow'||id==='flame')check(q.actor.hands.right.glint,'glint');
     q.equip(1);check(C.perform.handEffect(q.actor,'right')==='none','leaked to other slot');q.equip(0);
     check(C.perform.handEffect(q.actor,'right')===id,'lost slot effect');
     q.freeze(false);
-    const input=item==='mace'||item.endsWith('sword')?{attack:true}:item==='trident'?{guard:true,useWorld:true}:{};
+    const input=item==='mace'||item.endsWith('sword')?{attack:true}:item==='trident'||id==='totem'?{guard:true,useWorld:true}:{};
     if(item==='mace'){
      q.look(115,0);check(!q.effects.detect(input),'miss');q.look(-115,0);
      d.objects.other={locked:true};check(!q.effects.detect(input),'lock');delete d.objects.other;
@@ -50,6 +51,14 @@ require('./perform-page.cjs')(async({p,scene,idle,assert,shot})=>{
     check(placed().filter(a=>C.particleValid(a)).length>=2,'layers '+names);
     check(JSON.stringify([s.pos,d.stands.slice(0,2).map(p=>p.at),q.output.opt,d.draft.actors[1]])===base,'unwanted movement');
     if(id==='flame')check(placed().filter(a=>a.id==='particle-flame').length===2,'flame');
+    if(id==='fire_aspect'){
+     const fire=placed().find(a=>a.particleShape==='burn');
+     check(fire?.particleFrom==='other'&&fire.particleAnchor==='feet','fire detached from target');
+     const tiles=C.moteLayout(fire);
+     check(tiles.length===4&&tiles.every(m=>m.front>0&&/^block\/fire_[01]$/.test(m.fire)),'missing fire overlay');
+     check(Math.abs(tiles[0].y-tiles[0].h/2)<.001,'floating fire');
+    }
+    if(id==='totem')check(placed().every(a=>a.id==='particle-totem_of_undying'&&a.particleFrom===q.actor.id),'totem attachment');
     if(id==='poison'){
      check(placed().some(a=>a.arrowTint===C.perform.arrowTints.poison[2]),'arrow tint');
      check(placed().some(a=>a.id==='particle-effect'&&a.particleColor===C.perform.arrowTints.poison[2]),'trail');

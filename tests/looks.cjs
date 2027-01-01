@@ -129,7 +129,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.keyboard.press('Control+z');assert.equal(await p.evaluate(()=>A.s.look.kind),'cube');
  // Persist the last edit before navigating. A completed autosave
  // correctly restores 2D instead of showing the first-launch chooser.
- await p.evaluate(()=>A.flushDraft());await open('');
+ await p.evaluate(()=>A.flushDraft());await open('resume');
  assert.equal(await p.evaluate(()=>A.s.look?.kind),'cube');
  await p.click('#desk-more');await press('new-document');await press('begin-3d');await p.click('[data-action="choose-world"][data-val="orchard"]');
  await p.waitForFunction(()=>{window.f=A.space;return f?.stands.length&&f.frame?.cam.distance<10&&f.presented===f.seq&&f.frame?.pic.width===f.quality.width(false)});

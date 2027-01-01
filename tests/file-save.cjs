@@ -75,7 +75,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.evaluate(()=>window.destination='rescue.athumb');await save(true);
  assert.equal(await read('rescue.athumb'),'Unsaved change');
  await replace('rescue.athumb','Later disk version');
- await open('');
+ await open('resume');
  assert.equal(await p.evaluate(()=>A.s.name),'Later disk version');
  await edit('After restart');await save();
  assert.equal(await p.evaluate(()=>picks),0);
@@ -87,7 +87,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  assert.equal(await read('rescue.athumb'),'After restart');
  await p.evaluate(()=>A.projectFiles.open());
  assert.equal(await p.evaluate(async()=>(await A.projects.list()).filter(it=>it.link?.name==='other.athumb').length),1);
- await p.click('#host [data-action=project-home]');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
  await p.fill('#project-filter','other.athumb');
  assert.equal(await p.locator('[data-project-id]').count(),1);
  await shot(p,'file-locations');

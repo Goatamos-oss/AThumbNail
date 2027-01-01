@@ -63,7 +63,9 @@ require('./editor-page.cjs')(async({p,open:launch,assert})=>{
   assert.equal(await p.evaluate(()=>A.frame.pending),undefined);
   await open('F047');await ready();
   assert.equal(await p.evaluate(()=>pixelHash(document.getElementById('photo'))),frame,'Stale actors from the previous scene');
-  await open('P001');
+  // P001 now has 14 independently posed characters. F056 is a two-person close-up.
+  await open('F056');
+  assert.equal(await p.evaluate(()=>A.s.actors.length),2);
   const duel=await p.evaluate(async()=>{
    const hash=c=>pixelHash(c),s=A.s,bg=A.background;
    const check=async()=>hash(await C.exportAsync(s,bg,1920));
@@ -90,6 +92,6 @@ require('./editor-page.cjs')(async({p,open:launch,assert})=>{
   assert.match(await p.innerText('#toast'),/停止/);
   assert.equal(await p.evaluate(()=>downloads),0);
   assert.equal(await p.evaluate(()=>stats.fallback),0);
-  console.log('P001 · two cold jobs, fully reused on repeat, pixel-identical to 1080p serial render and cancellable 4K');
+  console.log('F056 · two cold jobs, fully reused on repeat, pixel-identical to 1080p serial render and cancellable 4K');
   console.log('F047 · 25 editable actors · drag cached · one-pose invalidation · exact cover and alpha · cancelled 4K · switching scenes OK');
 });

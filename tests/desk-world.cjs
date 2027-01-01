@@ -81,4 +81,4 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal(await p.locator('#space-menu,#space-output-menu,#space-tips,#space-tools-menu').count(),0);
  assert(await p.isVisible('#thumbnail-review #review-image'));
  console.log('PASS 3D controls, keyboard, switching styles live, camera continuity, mobile access and 2D return');
-});
+},{supporter:true});

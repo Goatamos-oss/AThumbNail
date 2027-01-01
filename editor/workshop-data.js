@@ -127,6 +127,11 @@ function recipe(scene,name){
  s.actors=scene.actors.map((a,index)=>{
   const look=C.publicCharacter({format:'athumbnail-character',version:1,name:'角色',look:a}).look;
   const obj={...pick(a,actorFields,'angles offsets flex motionFrame clipFrame jointDepth'),name:'人物 '+(index+1),...look};
+  if(a.relight!=null){
+   check(C.relight.valid(a.relight),'局部补光参数无效');
+   check(a.relight.every(stroke=>stroke.points.length<=512),'补光笔画太长，请分几笔绘制或分享 .athumb 工程。');
+   if(a.relight.length)obj.relight=structuredClone(a.relight);
+  }
   if(a.mask)obj.mask=mask(a.mask);
   if(a.occlusion)obj.occlusion=pick(a.occlusion,'kind id z');
   return obj;

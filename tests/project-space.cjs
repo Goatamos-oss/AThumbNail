@@ -5,7 +5,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   await p.waitForFunction(()=>!!A.space?.frame?.pic&&!A.space.loading&&!A.space.staging.busy()&&!A.projectHome.visible);
   await require('./workspace-controls.cjs').choose(p,'#world-output','1280');
  };
- await p.click('#host [data-action=project-home]');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
  await p.click('[data-project-scene=orchard]');
  await ready();
  assert.equal(await p.evaluate(()=>A.space.id),'orchard');
@@ -18,7 +18,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await p.click('#project-new');
  await p.click('#modal [data-action=begin-2d]');
  await p.waitForFunction(()=>!A.space&&!A.projectHome.visible&&!A.s.ref);
- await p.click('#host [data-action=project-home]');
+ await p.click('#host .brand');await p.click('#creator-home [data-cmd="do:library"]:visible');
  await p.click('[data-project-id="'+id+'"]');
  await ready();
  assert.equal(await p.evaluate(()=>A.space.draft.name),'我的樱林');
@@ -30,7 +30,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   return [card.id,card.stage,card.name,data.project.background.view.workspace,(await A.projects.list()).length];
  });
  assert.deepEqual(last,[id,true,'退出时保留','3d',2]);
- await open('');
+ await open('resume');
  await ready();
  assert.equal(await p.evaluate(()=>A.space.draft.name),'退出时保留');
  await p.click('#space-editor [data-action=project-home]');

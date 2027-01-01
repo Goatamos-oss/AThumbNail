@@ -52,6 +52,12 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const [picker]=await Promise.all([p.waitForEvent('filechooser'),action('upload-skin')]);
  await picker.setFiles({name:'player.png',mimeType:'image/png',buffer:Buffer.from(uri.split(',')[1],'base64')});
  await p.waitForFunction(()=>A.currentPlayer().skin.startsWith('file-'));
+ const choices=p.locator('#modal-actions [data-skin-model]');
+ await choices.first().waitFor();
+ assert.deepEqual(await choices.evaluateAll(items=>items.map(b=>b.textContent.split(' · ')[0])),['Steve','Alex','Kid']);
+ await choices.filter({hasText:'Steve'}).click();
+ assert.equal((await get()).slim,false);
+ assert.equal((await get()).childModel,false);
  await action('preview-skin');await p.waitForSelector('#see-skin');await p.click('#modal-actions [data-action=close]');
  const lookup=async name=>{
   await p.fill('#stage-player',name);await p.press('#stage-player','Enter');

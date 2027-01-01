@@ -19,7 +19,7 @@ C.particleLimits={particleCount:[1,128],particleNote:[0,24],particleSeed:[0,9999
  particleTile:[0,128],particleSpin:[-720,720],particleStagger:[0,100],particleGlow:[0,100],particlePath:[-24,24],
  particleGravity:[-16,16],particleFade:[0,100],modelYaw:[-360,360],modelPitch:[-180,180],modelRoll:[-360,360]};
 const integers=new Set(['particleNote','particleCount','particleSeed','particleFrame','particleDuration','particleRate','particleTile']);
-C.particleValid=d=>C.isParticle(d)&&(d.mineHit==null||C.blockDamage.valid(d))&&Object.hasOwn(C.particleShapes,d.particleShape)&&
+C.particleValid=d=>C.isParticle(d)&&(d.mineHit==null||C.blockDamage.valid(d))&&(Object.hasOwn(C.particleShapes,d.particleShape)||d.particleShape==='burn'&&d.id==='particle-flame')&&
  Object.entries(C.particleLimits).every(([k,[lo,hi]])=>Number.isFinite(d[k])&&d[k]>=lo&&d[k]<=hi&&(!integers.has(k)||Number.isInteger(d[k])))&&
  Object.hasOwn(C.particleTones,d.particleTone)&&d.particleFrame<=d.particleDuration&&['auto','fixed'].includes(d.particleFit)&&[d.particleColor,d.particleEnd].every(x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x))&&
  [d.particleFrom,d.particleTo].every(x=>typeof x==='string'&&/^[\w.-]{0,100}$/.test(x))&&
@@ -35,8 +35,11 @@ C.particleEdit=(d,k,v)=>{
  }
  if(k==='particleBlock'&&d.mineHit&&v.startsWith('block/'))d.mineHit={...d.mineHit,texture:v};
  if(k==='particleFrom'&&v!==d.particleFrom){d.particleX=d.x;d.particleY=d.y}
- d[k]=v;
  if(k==='particleDuration')d.particleFrame=Math.min(d.particleFrame,v);
+ if(k==='particleShape'&&v==='burn'&&d.particleShape!=='burn'&&d.id==='particle-flame'){
+  Object.assign(d,{particleSize:.92,particleCount:4,particleSpread:.9,particleGlow:0,particleSpin:0,particleLift:0,particleGravity:0});
+ }
+ d[k]=v;
  if(k==='particleShape'&&d.particleShape!=='single'&&d.particleCount===1)d.particleCount=v==='ray'?7:18;
  if(k==='particleShape'&&!C.particleLine(d))d.particleTo='';
  if(k==='particleFrom'&&d.particleTo===v)d.particleTo='';
@@ -57,13 +60,14 @@ function sample(id,d,m){
  const step=d.particleTile?Math.min(list.length,d.particleTile)-1:
   Math.min(list.length-1,Math.floor((randomTiles.test(id)&&d.particleShape!=='single'?m.noise:m.age)*list.length));
  let key=source?d.particleBlock||source:'particle/'+list[step];
+ if(m.fire)key=m.fire;
  if(id==='block'&&d.mineHit&&typeof d.mineHit.texture==='string'&&/^block\/[a-z0-9_]{1,84}$/.test(d.mineHit.texture)&&C.tex(d.mineHit.texture))key=d.mineHit.texture;
  if(!d.particleTile&&defaultTiles[id]&&m.y<.22)key='particle/'+C.particleFrames(defaultTiles[id])[0];
  if(id==='elder_guardian')key='ghost';
  const fragment=source&&id!=='block_marker'?Math.floor(m.noise*31)+1:0;
  const tint=C.particleShade(id,d,m);
  const alpha=Math.round(m.alpha*C.particleShadeAlpha(id,d,m)*24)/24;
- const cacheKey=[key,fragment,tint,d.particleGlow,alpha].join('|');
+ const cacheKey=[key,!!m.mirror,fragment,tint,d.particleGlow,alpha].join('|');
  if(tiles.has(cacheKey))return tiles.get(cacheKey);
  let raw;
  if(id==='elder_guardian'){
@@ -85,6 +89,7 @@ function sample(id,d,m){
  const glow=d.particleGlow,pad=glow?12:0,max=96-2*pad;
  const scale=glow?Math.min(max/Math.max(u,v),Math.max(1,Math.floor(64/Math.max(u,v)))):Math.min(1,max/Math.max(u,v));
  const w=Math.max(1,Math.round(u*scale)),h=Math.max(1,Math.round(v*scale)),core=C.canvas(w,h),g=core.getContext('2d');
+ if(m.mirror){g.translate(w,0);g.scale(-1,1)}
  g.imageSmoothingEnabled=false;g.drawImage(raw.image,x,y,u,v,0,0,w,h);
  if(tint!=='#ffffff'||alpha<1){
   const image=g.getImageData(0,0,w,h),p=image.data,rgb=C.rgb(tint);
@@ -122,7 +127,7 @@ C.moteLayout=d=>{
  if(cachePack!==C.pack||cacheKey!==C.pack?.key){
   bursts.clear();cachePack=C.pack;cacheKey=C.pack?.key;
  }
- const key=JSON.stringify([d.id,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleBlock,d.flip,d.particleShape==='vortex'&&!!C.tex('entity/trident_riptide')]);
+ const key=JSON.stringify([d.id,d.particleShape,...Object.keys(C.particleLimits).map(k=>d[k]),d.particleTone,d.particleColor,d.particleEnd,d.particleBlock,d.flip,d.particleShape==='vortex'&&!!C.tex('entity/trident_riptide')]);
  let cached=bursts.get(key);
  if(!cached){
   cached=layout(d);
@@ -209,6 +214,20 @@ function layout(d){
   const row=count===1?.5:i/(count-1),noise=random(),r=random(),q=random(),s=random(),f=random();
   const theta=TAU*(i/count+(q-.5)*.68/count),c=Math.cos(theta),sn=Math.sin(theta);
   let a=age,x=0,y=0,z=0,turn=0,alpha=1,size=d.particleSize*(one||mode==='ray'?1:.72+.53*r);
+  // One stack of fire tiles faces the camera like the entity fire overlay.
+  // Start at the sole, alternate the two atlas cuts, taper towards the head.
+  if(mode==='burn'){
+   const phase=age*(.8+stagger*.6)+row*.43+q*.12;
+   const side=(i+Math.floor(phase*4))%2,fire='block/fire_'+side;
+   size=d.particleSize*Math.pow(.9,Math.min(6,i))*(1+.048*Math.sin(TAU*phase));
+   y=size*.5+row*spread;
+   x=(f-.5)*d.particleSize*.08;
+   const m={x,y:y+age*d.particleLift-age*age*d.particleGravity,z:0,age,noise,alpha:1-d.particleFade*.01*age*age,
+    fire:C.tex(fire)?fire:null,mirror:!!((i>>1)%2),front:d.particleSize*(.39-.08*row)};
+   const tile=sample(id,d,m);
+   if(tile)list.push({...m,tile,turn:d.particleSpin*Math.PI/180*age,w:size*tile.sx,h:size*tile.sy});
+   continue;
+  }
   if(line){
    // Distinct timing and sheet indices across the wavefront. In single
    // mode the timeline maps one-to-one onto the underlying sheet.
@@ -306,6 +325,7 @@ function aperture(d){
   x=d.particleLength/2;w=d.particleLength;h=r+Math.abs(d.particlePath)*2;break;
  case 'shockwave':case 'ring':case 'burst':w=h=2*r;break;
   case 'vortex':w=h=d.particleLength+Math.abs(d.particleLift)+2*r;break;
+ case 'burn':w=size*.2;h=r+.48*size;y=(size+r)*.47;break;
  case 'column':case 'jet':case 'helix':
   w=r*(d.particleShape==='column'?.5:.85);h=r;y=r/2;break;
  case 'cloud':case 'drift':w=h=r*1.34;break;

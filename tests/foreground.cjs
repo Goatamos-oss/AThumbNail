@@ -2,18 +2,19 @@
 const ui=require('./workspace-controls.cjs');
 require('./editor-page.cjs')(async({p,assert,open,shot})=>{
  await open('T005');
- const failures=await p.evaluate(()=>{
+ const failures=await p.evaluate(async()=>{
   const errors=[],baseline=JSON.stringify(A.s);
   for(const {id} of C.templateOptions)for(const mode of ['keep','add']){
+   const t=await C.openTemplate(id);
    try{
-    const t=C.template(id),s=C.applyForeground(A.s,t,mode);C.validateScene(s);
+    const s=C.applyForeground(A.s,t,mode);C.validateScene(s);
     if(s.actors.length!==t.actors.length+(mode==='add'?2:0))throw Error('actor count');
     if(JSON.stringify(s.background)!==JSON.stringify(A.s.background))throw Error('backdrop');
     const keys=new Set(s.actors.map(v=>v.id));
     if(keys.size!==s.actors.length)throw Error('duplicate id');
     for(const l of [...s.labels,...s.fx])if(l.bind&&!keys.has(l.bind)||l.pair&&!keys.has(l.pair))throw Error('unbound '+[l.id,l.bind,l.pair]);
     if(JSON.stringify(A.s)!==baseline)throw Error('current scene changed');
-   }catch(e){errors.push([id,mode,e.message])}
+   }catch(e){errors.push([id,mode,e.message])}finally{C.releaseDetached(t)}
   }
   return errors;
  });assert.deepEqual(failures,[]);

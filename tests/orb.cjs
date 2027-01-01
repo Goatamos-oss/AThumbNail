@@ -5,7 +5,8 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  const add=async()=>{
   await p.evaluate(()=>A.run('step','elements'));
   await p.locator('#choices button[data-action=fx][data-val=orb]').first().click();
-  assert.equal(await p.locator('#properties button[data-val=orb]').count(),0);
+  // The duel effects drawer has its own shortcut in addition to the shelf.
+  assert.equal(await p.locator('#properties [data-action="fx"][data-val=orb]').count(),1);
   await p.waitForFunction(()=>A.s.fx.some(C.isOrb));
  };
  const chosen=()=>p.evaluate(()=>A.s.fx.find(C.isOrb));

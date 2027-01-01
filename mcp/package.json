@@ -1,6 +1,6 @@
 {
   "name": "athumbnail-editor-mcp",
-  "version": "0.6.26",
+  "version": "0.6.27",
   "description": "Local AThumbNail editor tools for MCP clients",
   "private": true,
   "type": "module",

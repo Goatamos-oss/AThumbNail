@@ -278,7 +278,7 @@ function validate(s){
   if(a.hands)for(const side of ['right','left']){
    const h=a.hands[side];check(h&&range(h.scale,20,300)&&['x','y','z'].every(k=>range(h[k],-16,16)));
    check(['pitch','yaw','roll'].every(k=>range(h[k],-360,360))&&(h.shine==null||range(h.shine,0,250)));
-   if(h.coverFx!=null)check(typeof h.coverFx==='string'&&/^(none|wind_burst|riptide|sweeping_edge|fire_aspect|flame|poison|healing|harming|slowness|swiftness|strength|regeneration|weakness|invisibility|night_vision|leaping|fire_resistance|slow_falling|water_breathing)$/.test(h.coverFx));
+   if(h.coverFx!=null)check(typeof h.coverFx==='string'&&/^(none|wind_burst|riptide|totem|sweeping_edge|fire_aspect|flame|poison|healing|harming|slowness|swiftness|strength|regeneration|weakness|invisibility|night_vision|leaping|fire_resistance|slow_falling|water_breathing)$/.test(h.coverFx));
    if(h.fxGlint!=null)check(typeof h.fxGlint==='boolean');
    if(h.forged!=null)check(typeof h.forged==='boolean');
    if(h.lampLight!=null)check(range(h.lampLight,0,180));

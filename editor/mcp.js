@@ -170,8 +170,8 @@ function open(){
    <button type="button" class="primary" id="mcp-connect">${t('连接','Connect')}</button></div>
    <p>${t('在 AI 客户端运行','In your AI client, run')} <code>athumbnail_connect</code>${t(' 获取配对码。',' to get a code.')}</p>
    <details><summary>${t('首次配置','Setup')}</summary>
-    <p>${t('从 GitHub 的 0.6.26 版本下载 MCP 文件。在客户端中添加 stdio 服务，命令填 node，参数填文件完整路径。','Download the MCP file from release 0.6.26 on GitHub. Add a stdio server with command node and the full path as its argument.')}</p>
-    <code>AThumbNail-0.6.26-mcp.cjs</code><p>Node.js ≥ 22.13</p>
+    <p>${t('从 GitHub 的 0.6.27 版本下载 MCP 文件。在客户端中添加 stdio 服务，命令填 node，参数填文件完整路径。','Download the MCP file from release 0.6.27 on GitHub. Add a stdio server with command node and the full path as its argument.')}</p>
+    <code>AThumbNail-0.6.27-mcp.cjs</code><p>Node.js ≥ 22.13</p>
    </details>
   </div>
   <div class="mcp-permission" hidden>

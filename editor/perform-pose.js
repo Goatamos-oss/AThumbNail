@@ -36,6 +36,7 @@ function heldAction(a){
   if(key==='none')continue;
   const use=({shield:'guard',bow:'bow',crossbow:'charge',crossbow_standby:'charge',trident:'trident',
    spyglass:'scope',goat_horn:'horn',brush:'brush'})[id];
+  if(id==='totem_of_undying'&&a.hands?.[side]?.coverFx==='totem')return {name:'guard',side};
   if(use&&typeof use==='string')return {name:use,side};
   if(/(?:potion|honey_bottle|milk_bucket)$/.test(id))return {name:'drink',side};
   if(/(?:apple|beef|bread|carrot|melon_slice|potato|cookie|berries|chicken|porkchop|fish|salmon|mutton|cod|rabbit|stew|pie|chorus_fruit)$/.test(id))return {name:'eat',side};

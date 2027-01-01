@@ -1,10 +1,10 @@
 # 通过 MCP 调整动作
 
-适用于 AThumbNail 0.6.26 和支持本机 stdio 的 MCP 客户端。需安装 Node.js 22.13 或更高版本。连接器和编辑器在同一台电脑上运行，AThumbNail 无需填写模型密钥。
+适用于 AThumbNail 0.6.27 和支持本机 stdio 的 MCP 客户端。需安装 Node.js 22.13 或更高版本。连接器和编辑器在同一台电脑上运行，AThumbNail 无需填写模型密钥。
 
 ## 配置
 
-1. 从 [0.6.26 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.26)下载 `AThumbNail-0.6.26-mcp.cjs`。用同名 `.sha256` 文件核对下载内容。
+1. 从 [0.6.27 发布页](https://github.com/Goatamos-oss/AThumbNail/releases/tag/v0.6.27)下载 `AThumbNail-0.6.27-mcp.cjs`。用同名 `.sha256` 文件核对下载内容。
 2. 在客户端添加 stdio 服务。命令填 `node`，参数填下载文件的绝对路径。以下配置适用于使用 `mcpServers` 的客户端，请替换路径。
 
 ```json
@@ -12,7 +12,7 @@
   "mcpServers": {
     "athumbnail": {
       "command": "node",
-      "args": ["D:/Tools/AThumbNail-0.6.26-mcp.cjs"]
+      "args": ["D:/Tools/AThumbNail-0.6.27-mcp.cjs"]
     }
   }
 }

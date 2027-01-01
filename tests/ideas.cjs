@@ -16,7 +16,9 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.click('#idea-fav');await p.click('#idea-modes [data-mode="stars"]');await matches(1);
  await p.click('#idea-modes [data-mode="new"]');await matches(1000);
  await shot(p,'idea-palettes');
- await p.click('#idea-modes [data-mode="editable"]');await matches(53);
+  const ready=await p.evaluate(()=>C.ideaIndex.filter(([id])=>Object.hasOwn(C.templateById,id)).length);
+  assert.equal(ready,102,'100 templates and two split studies');
+  await p.click('#idea-modes [data-mode="editable"]');await matches(ready);
  await p.click('#idea-modes [data-mode="all"]');
  if(available.length===7){
   await p.evaluate(async rows=>{
@@ -37,5 +39,12 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
  await p.click('#idea-online');await p.fill('#idea-q','T046');await matches(1);
  await p.click('#idea-use');await p.waitForFunction(()=>A.s.ref==='T046'&&document.getElementById('busy').hidden);
  await click('undo');await p.waitForFunction(()=>A.s.ref==='F001');
+ for(const id of ['DO017','DO005']){
+  await click('ideas');await p.fill('#idea-q',id);await matches(1);
+  await p.click('#idea-use');await p.waitForFunction(ref=>A.s.ref===ref&&document.getElementById('busy').hidden,id);
+  assert.deepEqual(await p.evaluate(async()=>[A.s.ref,(await C.templateSettings(A.s.ref)).ref,A.s.actors.length]),[id,id,2]);
+  await shot(p,'idea-use-'+id);
+  await click('undo');await p.waitForFunction(()=>A.s.ref==='F001');
+ }
  console.log('Reference index: counts, favorites, filters, links, privacy, offline, integrity, attribution, template/undo passed');
 });
