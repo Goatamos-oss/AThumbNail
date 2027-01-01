@@ -137,9 +137,6 @@ html:has(dialog[open]){overflow:hidden}
  #inbox-link{width:32px}
  #top .bar-actions:has(#inbox-link){gap:3px}
 }
-@media(max-width:385px){
- #top .bar-actions:has(#inbox-link) #toggleSnow i{display:none}
-}
 #review-notice{position:relative;z-index:9;color:#ecf8f4;background:#132f37;font-size:14px;line-height:1.25}
 #review-notice .wrap{display:flex;align-items:center;gap:10px;min-height:48px}
 #review-notice strong{display:flex;gap:9px;align-items:center;color:#a4e4ce;margin-right:9px}

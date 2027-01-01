@@ -10,10 +10,10 @@
  <meta property="og:description" content="100 个可编辑构图，支持 Java 版和基岩版存档取景、人物与军团、光影和分层导出。">
  <meta property="og:type" content="website">
  <meta property="og:url" content="https://amosgame.com/athumbnail/">
- <meta property="og:image" content="https://amosgame.com/athumbnail/art/solstice.webp">
+ <meta property="og:image" content="https://amosgame.com/athumbnail/art/stormlight.webp">
  <link rel="canonical" href="https://amosgame.com/athumbnail/">
  <link rel="icon" type="image/svg+xml" href="icon.svg">
- <link rel="preload" href="art/solstice.webp" as="image" fetchpriority="high">
+ <link rel="preload" href="art/stormlight.webp" as="image" fetchpriority="high">
  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
  <style>
  @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
@@ -63,15 +63,15 @@
   if(!document.documentElement.hasAttribute('data-portal-shared'))event.viewTransition?.skipTransition();
  });
  </script>
- <link rel="stylesheet" href="system.css?v={{VERSION}}-r4">
- <link rel="stylesheet" href="styles.css?v={{VERSION}}-community1-deb2">
+ <link rel="stylesheet" href="system.css?v={{VERSION}}-r5">
+ <link rel="stylesheet" href="styles.css?v={{VERSION}}-community2">
  <script src="community/shelf.js?v={{VERSION}}-loop4" defer></script>
  <script src="gallery.js?v={{VERSION}}" defer></script>
  <script src="editor/theme-spec.js?v=26" defer></script>
  <script src="editor/interface.js?v=26" defer></script>
  <script src="editor/ui-type.js?v=26" defer></script>
  <script src="scenes.js" defer></script>
- <script src="app.js?v={{VERSION}}-solstice6-r1" defer></script>
+ <script src="app.js?v={{VERSION}}-community2" defer></script>
  <script src="playground.js?v={{VERSION}}-solstice5" defer></script>
 <script defer src="editor/post-details.js"></script>
 <script defer src="editor/creator-home.js?v=0.6.26"></script>
@@ -112,7 +112,7 @@
  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 </svg>
 {{PIXELS}}
-<div id="arrival-photo" aria-hidden="true"><img src="art/solstice.webp" width="2660" height="1140" alt=""></div>
+<div id="arrival-photo" aria-hidden="true"><img src="art/stormlight.webp" width="1280" height="720" alt=""></div>
 <div id="ath-discover" hidden></div>
 <header id="top">
  <div class="wrap bar">
@@ -127,10 +127,6 @@
    <a class="mobile-access" href="community/#me" data-en="My account">我的主页</a>
   </nav>
   <div class="bar-actions">
-   <button type="button" id="toggleSnow" aria-label="飘雪" data-label="Snowfall" aria-pressed="false" hidden>
-    <svg class="px" aria-hidden="true" viewBox="0 0 20 20"><path d="M9 0h2v3h2V1h2v3h-2v2h-2v2h2V7h2V5h2v3h-2v1h5v2h-5v1h2v3h-2v-2h-2v-1h-2v2h2v2h2v3h-2v-2h-2v3H9v-3H7v2H5v-3h2v-2h2v-2H7v1H5v2H3v-3h2v-1H0V9h5V8H3V5h2v2h2v1h2V6H7V4H5V1h2v2h2Z"/></svg>
-    <span data-en="Snow">飘雪</span><i aria-hidden="true"></i>
-   </button>
    <button type="button" id="lang" aria-label="Switch to English"><svg aria-hidden="true"><use href="#i-world"/></svg><span>EN</span></button>
    <a class="git" href="https://github.com/Goatamos-oss/AThumbNail" aria-label="GitHub"><svg aria-hidden="true"><use href="#i-git"/></svg><span>GitHub</span></a>
    <a class="sign-in" href="community/#me" id="community-account"><svg aria-hidden="true"><use href="#i-users"/></svg><span data-en="Sign in">登录</span></a>
@@ -141,10 +137,7 @@
 <main>
  <div class="cover">
   <div class="sky" aria-hidden="true">
-   <img id="treeLine" src="art/solstice.webp" width="2660" height="1140" fetchpriority="high" alt="">
-   <canvas id="winter-light" width="1330" height="570"></canvas>
-   <div id="stars"></div>
-   <canvas id="snowfall"></canvas>
+   <img id="treeLine" src="art/stormlight.webp" width="1280" height="720" fetchpriority="high" alt="">
   </div>
   <section class="hero wrap" aria-labelledby="headline">
    <div class="hero-copy">
@@ -160,9 +153,6 @@
     </div>
     <p class="meta"><span>Windows 10 / 11 x64</span><b>·</b><span>{{SIZE}} MiB</span><b>·</b><span data-en="Free beta">免费测试版</span></p>
    </div>
-   <a href="community/#post/solstice" class="snow-project">
-    <svg aria-hidden="true"><use href="#i-layers"/></svg><span data-en="Open the winter project">使用这张雪景</span><svg aria-hidden="true"><use href="#i-next"/></svg>
-   </a>
   </section>
  </div>
  <div class="social-line">

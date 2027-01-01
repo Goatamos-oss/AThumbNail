@@ -353,21 +353,13 @@ async function checkWinter(browser,url){
  const phone=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  phone.on('pageerror',e=>errors.push(e.message));
  try{
-  await phone.goto(url.href);
-  await phone.tap('#site-language [data-language=zh-CN]');
-  const snow=phone.locator('#toggleSnow'),sky=phone.locator('#snowfall');
-  assert.equal(await snow.getAttribute('aria-pressed'),'false');
-  assert(await sky.isHidden());
-  await snow.tap();assert.equal(await snow.getAttribute('aria-pressed'),'true');
-  await phone.waitForFunction(()=>!document.querySelector('.cover').classList.contains('winter-still'));
-  assert.equal(await sky.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
-  const moving=await sky.evaluate(async el=>{
-   const a=el.toDataURL();await new Promise(r=>setTimeout(r,200));return a!==el.toDataURL();
-  });
-  assert(moving,'Snow should be moving after manual opt-in');
-  await phone.reload();assert.equal(await snow.getAttribute('aria-pressed'),'true');
+  await phone.goto(new URL('#updates',url).href);
+  const picker=phone.locator('#site-language[open] [data-language=zh-CN]');
+  if(await picker.isVisible())await picker.tap();
+  const obsolete=phone.locator('#toggleSnow,#winter-light,#snowfall,.snow-project,img[src*="art/solstice.webp"]');
+  assert.equal(await obsolete.count(),0);
+  assert.equal(await phone.locator('#treeLine').getAttribute('src'),'art/stormlight.webp');
   await phone.locator('#updates').scrollIntoViewIfNeeded();
-  await phone.waitForFunction(()=>document.querySelector('.cover').classList.contains('winter-still'));
   const fine=phone.locator('#update-details');
   if(await fine.count()){
    assert.equal(await fine.locator('ul').isVisible(),false);
@@ -423,11 +415,11 @@ async function checkWinter(browser,url){
   assert.equal(previews.size,3);
   await phone.locator('#dimensions').tap();await phone.locator('#realmReader[open]').waitFor();
   await phone.locator('#realmReader .close').tap();
-  await snow.tap();await phone.emulateMedia({reducedMotion:'no-preference'});await phone.reload();
-  assert.equal(await snow.getAttribute('aria-pressed'),'false');assert(await sky.isHidden());
-  await phone.evaluate(()=>localStorage.removeItem('ath.winter.snow'));await phone.reload();
-  assert.equal(await snow.getAttribute('aria-pressed'),'true');
-  console.log('Winter artwork, snow controls, reduced motion, scroll pause and mobile preview verified');
+  await phone.emulateMedia({reducedMotion:'no-preference'});
+  await phone.evaluate(()=>localStorage.setItem('ath.winter.snow','true'));await phone.reload();
+  assert.equal(await obsolete.count(),0);
+  assert.equal(await phone.evaluate(()=>performance.getEntriesByType('resource').some(x=>x.name.includes('art/solstice.webp'))),false);
+  console.log('Release artwork, legacy preference and mobile previews verified');
  }finally{await phone.close()}
 }
 async function checkEntrance(browser,url){

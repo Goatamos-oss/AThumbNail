@@ -213,12 +213,6 @@
    e.preventDefault();$('query').focus({preventScroll:true});$('templates').scrollIntoView({block:'start'});
   }
  });
- const night=$('stars');
- for(let n=1;n<=32;n++){
-  const s=tag('i');
-  s.style.cssText='left:'+(n*53.1%100)+'%;top:'+(n*17.13%92)+'%;animation-delay:-'+(n*1.57%7)+'s;animation-duration:'+(3+n%5)+'s';
-  night.append(s);
- }
  const sky=document.querySelector('.cover');
  const motion=matchMedia('(prefers-reduced-motion: no-preference) and (hover:hover)');
  let pending=0;

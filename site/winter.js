@@ -1,4 +1,4 @@
-/* The project wall opens into the winter photograph. Land on its real
+/* The project wall opens into the cover image. Land on its real
    object-fit crop, so the original artwork and the controls stay put. */
 (()=>{
  'use strict';
@@ -26,13 +26,12 @@
  function dock(delay){
   const image=photo.firstElementChild,start=image.getBoundingClientRect(),box=landscape.getBoundingClientRect();
   const [x,y]=getComputedStyle(landscape).objectPosition.split(' ').map(p=>parseFloat(p)/100);
-  const w=Math.max(box.width,box.height*7/3),h=w*3/7;
+  const w=Math.max(box.width,box.height*16/9),h=w*9/16;
   const dx=box.left+(box.width-w)*x-start.left,dy=box.top+(box.height-h)*y-start.top;
   const fit='translate3d('+dx+'px,'+dy+'px,0) scale('+w/start.width+')';
   const clip='inset('+Math.max(0,box.top)+'px 0 '+Math.max(0,innerHeight-box.bottom)+'px 0)';
   const pan='cubic-bezier(.32,.05,.15,1)';
   // Bring the feathered horizon inside the frame as the photo settles.
-  // In portrait the star field continues above the tree without a hard cut.
   if(CSS.supports('mask-image','linear-gradient(transparent,black)')){
    photo.dataset.blend='';
    tween(image,[{maskSize:'100% 150%'},{maskSize:'100% 100%'}],255,delay,'ath-arrive');
@@ -45,21 +44,18 @@
   else delete root.dataset.portalArrival;
  }
  function appear(node,delay=0,intro=false){
+  if(!node)return;
   const distance=node.classList.contains('showcase')?'0 0':intro?'0 16px':'0 17px';
   tween(node,[{opacity:intro?0:.08,translate:distance},{opacity:1,translate:'0 0'}],
    intro?645:460,delay,'ath-arrive');
  }
  function enter(shared=false){
-  if(reduced.matches||document.hidden||scrollY>8||location.hash||performance.getEntriesByType('navigation')[0]?.type==='back_forward'){
+  if(root.hasAttribute('data-discovery')||reduced.matches||document.hidden||scrollY>8||location.hash||performance.getEntriesByType('navigation')[0]?.type==='back_forward'){
    stop();return;
   }
   const joined=root.hasAttribute('data-portal-arrival');
   if(joined)dock(shared?260:0);
-  // Move the two matching plates together. Scaling the whole sky would
-  // rasterize the snow, glass and all star layers again on the first frame.
-  else for(const plate of [landscape,$('winter-light')]){
-   tween(plate,[{scale:1.045},{scale:1}],1280,0,'ath-arrive');
-  }
+  else tween(landscape,[{scale:1.045},{scale:1}],1280,0,'ath-arrive');
   const wait=joined?(shared?525:423):60;
   appear($('top'),wait+25,true);
   appear(document.querySelector('.release'),wait+65,true);
@@ -73,7 +69,6 @@
   appear(document.querySelector('.hero-actions'),wait+330,true);
   for(const [i,btn] of [...document.querySelectorAll('.hero-actions .btn')].entries())appear(btn,wait+335+i*65,true);
   appear(document.querySelector('.hero-copy .meta'),wait+473,true);
-  appear(document.querySelector('.snow-project'),wait+480,true);
   if(!('IntersectionObserver' in window))return;
   observer=new IntersectionObserver(entries=>{
    let offset=0;
@@ -192,155 +187,4 @@
    if(item.open)for(const child of item.children)if(child.tagName!=='SUMMARY')tween(child,[{opacity:.35,translate:'0 -5px'},{opacity:1,translate:'0 0'}],235);
   });
  }
-})();
-/* The holiday scene is rendered once by tools/winter-set.py. */
-(()=>{
- 'use strict';
- const root=document.querySelector('.cover'),switcher=document.getElementById('toggleSnow');
- if(!root||!switcher)return;
- const snowfall=document.getElementById('snowfall'),snow=snowfall.getContext('2d');
- if(!snow)return;
- const saved='ath.winter.snow',motion=matchMedia('(prefers-reduced-motion: reduce)');
- let width=0,height=0,flakes=[],visible=true,enabled=false,request=0,last=0,preference=null;
- try{preference=localStorage.getItem(saved)}catch{}
- function random(seed){
-  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- }
-// The light pass uses Solstice's own image coordinates. It shares the
- // photograph's object fit, mask and parallax on desktop and mobile.
- const lights=document.getElementById('winter-light'),glow=lights.getContext('2d');
- const unit=lights.width/1080,skyHeight=lights.height/unit;
- let elapsed=0,litAt=-1,ripple=-10,windX=0,windY=0,wind=0;
- const lamps=[
-  [652,152],[671,152],[692,144],[712,146],[710,153],
-  [643,183],[659,181],[675,190],[700,178],[723,184],
-  [625,211],[635,214],[653,216],[662,221],[671,226],[691,222],[709,213],[729,221],[737,214],
-  [617,255],[636,249],[656,256],[677,263],[688,262],[718,249],[737,254],[748,252],
-  [597,279],[629,283],[640,287],[661,297],[685,301],[717,288],[728,286],[748,289],
-  [632,323],[667,322],[702,335],[725,326],[736,323]
- ];
- // Cache the soft falloff; only the lamp intensities change per frame.
- function halo(rgb){
-  const tile=document.createElement('canvas');tile.width=tile.height=96;
-  const c=tile.getContext('2d'),grad=c.createRadialGradient(48,48,0,48,48,48);
-  for(const [r,a] of [[0,1],[.19,.66],[.5,.22],[1,0]])grad.addColorStop(r,'rgba('+rgb+','+a+')');
-  c.fillStyle=grad;c.fillRect(0,0,96,96);return tile;
- }
- const honey=halo('255,172,54'),ice=halo('127,255,230');
- const ridge=new Path2D('M0 0H1080V40L1004 62 965 41 933 81 900 83 885 113 840 115 824 130 768 118 729 144 695 101 680 64 648 134 620 139 565 84 519 96 478 121 441 84 370 80 340 89 273 74 236 99 148 66 0 70Z');
- function bloom(sprite,x,y,r,alpha){
-  glow.globalAlpha=Math.max(0,Math.min(1,alpha));
-  glow.drawImage(sprite,x-r,y-r,2*r,2*r);
- }
- const pointer=e=>{
-  if(!enabled||motion.matches||e.buttons||e.pointerType!=='mouse')return;
-  const area=root.getBoundingClientRect(),photo=lights.getBoundingClientRect();
-  windX=e.clientX-area.left;windY=e.clientY-area.top;
-  wind=Math.max(-26,Math.min(26,wind+e.movementX*.28));
-  if(elapsed-ripple<2)return;
-  const [ox,oy]=getComputedStyle(lights).objectPosition.split(' ').map(v=>parseFloat(v)*.01);
-  const k=Math.max(photo.width/1080,photo.height/skyHeight);
-  const x=(e.clientX-photo.x-(photo.width-k*1080)*ox)/k;
-  const y=(e.clientY-photo.y-(photo.height-k*skyHeight)*oy)/k;
-  if(y>50&&y<360&&Math.abs(x-682)<18+y*.23)ripple=elapsed;
- };
- root.addEventListener('pointermove',pointer,{passive:true});
- function illuminate(step){
-  elapsed+=step;
-  if(!glow||lights.hidden||elapsed-litAt<.043)return;
-  litAt=elapsed;
-  const t=elapsed,sin=Math.sin;
-  glow.setTransform(unit,0,0,unit,0,0);
-  glow.clearRect(0,0,1080,skyHeight);
-  glow.save();glow.clip(ridge);
-  // A narrow, slowly folding ribbon over the aurora, clipped at the ridge.
-  glow.transform(1,0,.45,1,0,0);
-  for(let i=-6;i<135;i++){
-   const x=i*8,y=61+14*sin(x*.009+t*.41)+6*sin(x*.021-t*.68);
-   const a=.5+.25*sin(x*.038+t*.64)+.19*sin(x*.091-t*.88);
-   glow.save();glow.translate(x,y);glow.scale(.33,1);
-   bloom(ice,0,0,36,.055*a);glow.restore();
-  }
-  glow.restore();
-  const flicker=.72+.18*sin(t*2.1)+.08*sin(t*3.74);
-  for(const [x,y] of [[591,343],[837,299],[897,210],[945,298],[986,295]])
-   bloom(honey,x,y,46,.19*flicker);
-  const wave=t-ripple;
-  const star=.5+.5*sin(t*1.53+.4),spark=Math.pow(star,7)+Math.max(0,1-wave*2.5);
-  bloom(honey,682,85,44+star*8,.13+spark*.26);
-  if(spark>.04){
-   glow.fillStyle='#fff8d4';glow.globalAlpha=Math.min(.75,spark*.66);
-   for(const [w,h] of [[1,27],[27,1],[3,16],[16,3]])glow.fillRect(682-w,85-h,w*2,h*2);
-  }
-  for(const [i,[x,y]] of lamps.entries()){
-   const chase=Math.max(0,1-Math.abs(wave*285-y+100)/52);
-   const shimmer=(.5+.5*sin(t*(1.8+.32*(i%5))+i*2.61))**4;
-   bloom(honey,x,y,9+shimmer*5+chase*5,.06+.43*shimmer+.55*chase);
-  }
-  glow.globalAlpha=1;
- }
- function size(){
-  const w=root.clientWidth,h=root.clientHeight;if(!w||!h||w===width&&h===height)return;
-  width=w;height=h;
-  const ratio=Math.min(1.5,devicePixelRatio||1);
-  snowfall.width=Math.round(width*ratio);snowfall.height=Math.round(height*ratio);
-  snow.setTransform(ratio,0,0,ratio,0,0);
-  const r=random(817),count=Math.max(46,Math.min(222,Math.round(w*h/4250)));
-  flakes=Array.from({length:count},(_,i)=>{
-   const z=r();
-   return {x:r()*w,y:r()*h,s:1+Math.floor(z*2.83),speed:12+z*36,drift:4+z*10,phase:6.28*r(),alpha:.25+z*.5,star:i%36===1};
-  });
-  if(enabled)paint(0);
- }
- function paint(step){
-  illuminate(step);
-  snow.clearRect(0,0,width,height);
-  wind*=Math.exp(-step*5);
-  snow.fillStyle='#fffdf2';
-  for(const f of flakes){
-   if(Math.abs(wind)>.25){
-    const dx=f.x-windX,dy=f.y-windY,close=1-(dx*dx+dy*dy)/18000;
-    if(close>0)f.x+=wind*step*close*f.s*2;
-   }
-   if(f.x<-6)f.x=width+5;
-   f.y+=f.speed*step;f.x+=step*(f.drift+10*Math.sin(f.phase+f.y*.018));
-   if(f.x>width+6)f.x=-5;
-   if(f.y>height+6)f.y=-5;
-   const x=Math.round(f.x),y=Math.round(f.y),s=f.s;
-   snow.globalAlpha=f.alpha*(width<760?.78:Math.min(1,.34+f.x/width))*Math.min(1,(f.y+6)/30);
-   if(f.star){snow.fillRect(x-3,y-1,8,2);snow.fillRect(x,y-4,2,8)}
-   else snow.fillRect(x,y,s,s);
-  }
- }
- function tick(t){
-  if(!last||t-last>=32){paint(last?Math.min(.1,(t-last)/1000):0);last=t}
-  request=requestAnimationFrame(tick);
- }
- function sync(){
-  const running=enabled&&visible&&!document.hidden&&!document.querySelector('dialog[open]');
-  if(!running){cancelAnimationFrame(request);request=last=0}
-  else if(!request)request=requestAnimationFrame(tick);
-  root.classList.toggle('winter-still',!running);
- }
- function update(){
-  enabled=preference==='on'||preference!=='off'&&!motion.matches;
-  switcher.setAttribute('aria-pressed',String(enabled));
-  snowfall.hidden=!enabled;
-  lights.hidden=!enabled||motion.matches;
-  sync();
- }
- switcher.addEventListener('click',()=>{
-  preference=enabled?'off':'on';
-  try{localStorage.setItem(saved,preference)}catch{}
-  update();
- });
- switcher.hidden=false;
- const watch=new MutationObserver(sync);
- for(const popup of document.querySelectorAll('dialog'))watch.observe(popup,{attributes:true,attributeFilter:['open']});
- motion.addEventListener('change',update);
- document.addEventListener('visibilitychange',sync);
- if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(root);
- if('ResizeObserver' in window)new ResizeObserver(size).observe(root);
- else window.addEventListener('resize',size,{passive:true});
- size();update();
 })();
