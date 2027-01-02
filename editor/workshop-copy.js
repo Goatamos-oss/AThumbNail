@@ -107,7 +107,9 @@ W.publicCopy=(scene,title,caption='',source={})=>{
   if(d.id==='file'||d.id==='atlas-model'){
    if(d.file)d.placeholder=swatch(d.file);
    if(d.id==='atlas-model'){d.id='file';mark('prop')}
-   for(const k of ['file','pixelArt','name','text','cuboids','resource','modelYaw','modelPitch','modelRoll'])delete d[k];
+   for(const k of ['file','pixelArt','name','text','cuboids','resource'])delete d[k];
+   const placed=s.frame?.anchors.some(a=>a.id===d.uid);
+   for(const k of ['modelYaw','modelPitch','modelRoll'])if(!placed||!Number.isFinite(d[k]))delete d[k];
   }else if(d.id==='platform'&&d.file){delete d.file;mark('prop')}
   if(d.resource&&!builtin(d.resource)){
    d.resource=d.id==='first-person'?'item/diamond_sword':'block/stone';mark('prop');

@@ -576,8 +576,8 @@ function geometry(a,mounted=false){
   return {view,unview,contacts,faces,all,low,soles:[[sole]],axes:{},anchors,groundRadius};
  };
  if(a.sheet){
-  const src=C.floatPlanes.panelTile(a.sheet),k=16/Math.max(src.width,src.height);
-  const x=k*src.width,y=k*src.height;
+  const src=C.floatPlanes.panelTile(a.sheet),aspect=src.aspect??src.width/src.height;
+  const x=16*Math.min(1,aspect),y=16*Math.min(1,1/aspect);
   // The centre of a suspended screen is the world anchor. A bottom corner
   // would slide with tilt or when the projected low point changes.
   addFace(root,[-x,y,0],[x,y,0],[-x,-y,0],src,[0,0,src.width,src.height],[0,0,1],

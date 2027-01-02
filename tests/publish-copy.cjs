@@ -49,6 +49,16 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
   const details=copy.recipe.data;
   const asset=details.labels.at(-2),im=C.pictureSource(asset);
   const isSolid=Array.from(im.getContext('2d').getImageData(1,1,1,1).data);
+  // Follow the full scene proxy path. Drawing the 2D swatch alone would
+  // miss a lost placeholder turning a wide front panel into a square.
+  for(const [w,h] of [[697,122],[611,217],[311,102],[101,807],[5200,1]]){
+   const panel={...asset,picture:{ratio:'source'},placeholder:{w,h,color:'#234567'}};
+   const sheet=C.navigationSubject(panel,{}).sheet;
+   const tex=C.floatPlanes.panelTile(sheet);
+   if(tex.aspect!==w/h||!sheet.placeholder||tex.width>960||tex.height>960)throw Error('Incorrect 3D swatch '+w+'x'+h);
+   const cropped=C.floatPlanes.panelTile({...sheet,picture:{ratio:'16:9'}});
+   if(cropped.aspect!==16/9)throw Error('Cropped panel lost its frame');
+  }
   const preview=await W.preview(copy.recipe);
   const before=JSON.stringify(C.serialise(s));
   window.privateScene=s;window.sourceDocument=json;

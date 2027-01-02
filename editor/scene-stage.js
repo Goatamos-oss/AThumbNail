@@ -525,7 +525,7 @@ C.applyStands=(s,cropping=false)=>{
     if(a.id==='resource-icon'){a.solid=true;a.modelRoll??=0}
     if(C.isScenePanel(a)){
      const image=C.floatPlanes.panelTile(a);
-     Object.assign(a,{x,y,width:clamp(size*image.width/Math.max(image.width,image.height),1,3600)});
+     Object.assign(a,{x,y,width:clamp(size*Math.min(1,image.aspect??image.width/image.height),1,3600)});
     }else Object.assign(a,{x,y:clamp(y-size*.45,-4096,4096),width:clamp(size*ratio,1,3600)});
     if(!cropping)Object.assign(a,{bind:'',[h]:yaw,[v]:clamp(pitch,-75,75)});
    }else{
@@ -547,8 +547,10 @@ function renderProxy(d,q){
  }else if(C.isParticle(d)){
   Object.assign(a,{motes:d,shadow:0,roll:d.modelRoll,rim:0,outline:0,glint:false});
  }else if(C.isScenePanel(d)){
-  const {id,file,picture,gui,floatPanel}=d;
-  Object.assign(a,{sheet:{id,file,picture,gui,floatPanel},shadow:0,rim:0,outline:0,glint:false});
+  // Public copies have no file key. Forward the swatch to both the
+  // viewport and the cover renderer so the panel keeps its original shape.
+  const {id,file,placeholder,picture,gui,floatPanel}=d;
+  Object.assign(a,{sheet:{id,file,placeholder,picture,gui,floatPanel},shadow:0,rim:0,outline:0,glint:false});
  }else if(d.id==='atlas-model'){
   Object.assign(a,{right:d.file,modelOnly:true,roll:d.modelRoll});
   a.hands.right.cuboids=d.cuboids;
