@@ -97,8 +97,9 @@ function panel(disable,look){
  let keys=bindings(prefs),pending='',element,query='',dirty=false;
  const sensitivity=v=>Math.max(10,Math.min(250,Math.round(Number(v)||100)));
  let gain=sensitivity(prefs.sensitivity??look?.sensitivity),inverse=(prefs.invert??look?.invert)===true;
+ let hand=prefs.mainHand==='left'?'left':'right';
  function reset(){
-  cancel();keys=defaults();inverse=false;gain=100;dirty=true;
+  cancel();keys=defaults();inverse=false;gain=100;hand='right';dirty=true;
  }
  const status=txt=>{
   if(element)element.querySelector('[data-pilot-note]').textContent=txt||t('点动作，再按一个键。重复键自动互换。','Click an action and press a key. Reusing a key swaps the bindings.');
@@ -137,7 +138,7 @@ function panel(disable,look){
   element=root;query=q;
   const match=(...values)=>!q||values.some(v=>compact(v).includes(q));
   const all=match('表演','Perform','Direct','扮演');
-  const tuning=all||match('鼠标灵敏度反转垂直视角','mouse sensitivity invert vertical look');
+  const tuning=all||match('惯用手左手右手鼠标灵敏度反转垂直视角','main hand left right mouse sensitivity invert vertical look');
   const groups=sections.map(([z,e,list])=>{
    const options=list.filter(([id,,a,b])=>all||match(z,e,a,b,format(keys[id])));
    return !options.length?'':'<div class="pk-group"><strong>'+t(z,e)+'</strong><div class="pk-grid">'+options.map(([id])=>{
@@ -150,6 +151,7 @@ function panel(disable,look){
   root.innerHTML='<div class="pk-control" translate="no">'+
    '<div class="pk-status"><span role="status" data-pilot-note></span><button type="button" data-pilot-reset>'+t('重置表演','Reset controls')+'</button></div>'+
    (tuning?'<div class="pk-tune"><label><span>'+t('鼠标灵敏度','Mouse sensitivity')+'</span><input type="range" data-pilot-gain min="10" max="250" step="1" value="'+gain+'"><output>'+gain+'%</output></label>'+
+    '<label><span>'+t('惯用手','Main hand')+'</span><select data-pilot-hand><option value="right"'+(hand==='right'?' selected':'')+'>'+t('右手','Right')+'</option><option value="left"'+(hand==='left'?' selected':'')+'>'+t('左手','Left')+'</option></select></label>'+
     '<label><input type="checkbox" data-pilot-invert'+(inverse?' checked':'')+'>'+t('反转垂直视角','Invert vertical look')+'</label></div>':'')+
    groups+'<p>'+t('连按两次前进可疾跑，连按两次跳跃切换飞行。左右 Shift 和 Ctrl 各自通用。','Double-tap forward to sprint, jump twice to fly. Either Shift or Ctrl key works.')+'</p></div>';
   status();
@@ -172,6 +174,7 @@ function panel(disable,look){
    if(v.hasAttribute('data-pilot-invert')){inverse=v.checked;dirty=true}
   };
   root.onchange=e=>{
+   if(e.target.hasAttribute('data-pilot-hand')){hand=e.target.value==='left'?'left':'right';dirty=true;return}
    const id=e.target.dataset.pilotMouse;
    if(!id||!ok(id,e.target.value))return;
    put(id,e.target.value);
@@ -182,7 +185,7 @@ function panel(disable,look){
  }
  function commit(){
   if(!dirty)return true;
-  return write({...saved(),keys,freeze:keys.freeze,invert:inverse,sensitivity:gain});
+  return write({...saved(),keys,freeze:keys.freeze,invert:inverse,sensitivity:gain,mainHand:hand});
  }
  return {render,capture,reset,commit,cancel,get pending(){return !!pending}};
 }

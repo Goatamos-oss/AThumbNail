@@ -86,11 +86,11 @@ function useBatch(field,at,blocked){
 P.switchBlocks=useBatch;
 const placement=(actor,role)=>{
  if(actor.uid)return null;
- for(const side of ['right','left']){
+ for(const side of P.handOrder){
   // Do not consume an active main-hand use by placing an offhand block.
-  if(side==='left'&&P.heldAction(actor).side==='right')return null;
+  if(side===P.offHand&&P.heldAction(actor).side===P.mainHand)return null;
   const k=actor[side]||'none',item=k.split('/').pop();
-  const name=side==='right'&&role.belt?.blocks?.[role.belt.index]||(
+  const name=side===P.mainHand&&role.belt?.blocks?.[role.belt.index]||(
     k==='cube'?'grass_block':item==='redstone'?'redstone_wire':/^(water|lava)_bucket$/.test(item)?item.slice(0,-7):item);
   if((!k.startsWith('item/')&&!k.startsWith('block/')&&k!=='cube')||
    !S.available(name)||S.technical(name))continue;
@@ -221,7 +221,7 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
   return commit(connectBatch(field,batch,blocked));
  }
  function hitTarget(h,input){
-  const s=here(),a=actor(),name=base(h.material),held=a.uid?'none':a.right||'none';
+  const s=here(),a=actor(),name=base(h.material),held=a.uid?'none':a[P.mainHand]||'none';
   if(h.object&&C.sceneLocked(d,h.object.id)){alert(msg('这个方块已锁定。','That block is locked.'));return}
   if(action==='creative'&&/(?:_sword|_spear|mace|trident)$/.test(held)){
    alert(msg('创造模式请用空手或工具破坏方块。','Use a free hand or a tool in Creative.'));return;
@@ -245,7 +245,7 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
  }
  function interact(h,input){
   if(!h||h.mob)return;
-  let batch,side='right',use='punch';
+  let batch,side=P.mainHand,use='punch';
   if(h.cell&&!input.crouch)batch=useBatch(field,h.cell,blocked);
   if(!batch){
    const block=placement(actor(),current());
@@ -322,7 +322,7 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
    surface.noChips=previous.mineHit.noChips;
    percent=Math.max(1,(previous.mineHit.step-1)*10);
   }
-  dig={key:h.key,held:actor().right||'none',material:h.material,progress:0,surface,contact:h.contact,age:1};
+  dig={key:h.key,held:actor()[P.mainHand]||'none',material:h.material,progress:0,surface,contact:h.contact,age:1};
   dig.progress=E.clamp(percent/100,.01,.99);
   paint(surface,1+Math.floor(dig.progress*10),1);return true;
  }

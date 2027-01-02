@@ -30,8 +30,11 @@ function standAnchor(p,field,s){
   if(floor&&floor.level<y){p.at[1]=floor.level;p.raise=y-floor.level}
  }
 }
+// Hand preference changes the controller, never mirrors the character or swaps the equipment.
+const rightFirst=Object.freeze(['right','left']),leftFirst=Object.freeze(['left','right']);
+let order=rightFirst;
 function heldAction(a){
- for(const side of ['right','left']){
+ for(const side of order){
   const key=a[side]||'none',id=key.split('/').pop();
   if(key==='none')continue;
   const use=({shield:'guard',bow:'bow',crossbow:'charge',crossbow_standby:'charge',trident:'trident',
@@ -42,19 +45,19 @@ function heldAction(a){
   if(/(?:apple|beef|bread|carrot|melon_slice|potato|cookie|berries|chicken|porkchop|fish|salmon|mutton|cod|rabbit|stew|pie|chorus_fruit)$/.test(id))return {name:'eat',side};
   if(key==='cube'||key.startsWith('block/'))return {name:'place',side};
  }
- return {name:'guard',side:a.left&&a.left!=='none'?'left':'right'};
+ return {name:'guard',side:a[order[1]]&&a[order[1]]!=='none'?order[1]:order[0]};
 }
 function playerPose(a,s){
  const M=C.motion;
  // The editor stores walk amplitude as a fraction of a normal walk.
  // The movement controller already measures the full limb amplitude.
  const step=s.stride>.005?s.run||s.stride>M.walkScale?'run':'walk':'idle';
- const hand=s.swingSide||'right';
+ const hand=s.swingSide||order[0];
  const hit=s.stroke||(a[hand]==='item/mace'?'mace':a[hand]==='none'?'punch':/_(pickaxe|shovel|hoe)$/.test(a[hand])?'mine':'strike');
  const use=s.action?heldAction(a):null;
  const action=s.override||(s.attack>=0?hit:use?.name||step);
  const v=M.defaults(action);
- v.side=use&&!s.override&&s.attack<0?use.side:action==='guard'?(a.right==='item/shield'?'right':'left'):hand;
+ v.side=use&&!s.override&&s.attack<0?use.side:action==='guard'?(order.find(k=>a[k]==='item/shield')||order[1]):hand;
  v.posture=s.crouch?'crouch':'stand';v.motion=step;
  const elapsed=s.useTicks||1;
  v.frame=s.override?Math.round(M.frames(action)*s.strength/100):s.attack>=0?Math.max(1,s.attack*4+(s.part==null?2:Math.min(3,Math.round(s.part*4)))):
@@ -172,13 +175,13 @@ function physical(a,p,field){
  s.pitch=clamp((a.uid?a.headNod:frame?.lookX)||0,-85,85);
  s.gaze=clamp((a.uid?a.headTurn:frame?.lookY)||0,-85,85);
  s.crouch=frame?.posture==='crouch';s.strength=a.uid?a.phase??50:50;
- s.autoEquip=false;s.override='';
+ s.autoEquip=false;s.override='';s.swingSide=order[0];
  if(frame&&C.motion.valid(frame)){
   const state=C.motion.state(frame);
   s.phase=turn(state.phase*180/Math.PI+90);s.run=state.step==='run';
   s.stride=state.stride;
   if(!C.motion.travel(frame.action)){
-   s.override=frame.action;s.strength=100*frame.frame/C.motion.frames(frame.action);
+   s.swingSide=frame.side||order[0];s.override=frame.action;s.strength=100*frame.frame/C.motion.frames(frame.action);
   }
  }else if(a.uid&&a.mobPose&&Object.hasOwn(C.mobMoves(a.id),a.mobPose))s.override=a.mobPose;
  return s;
@@ -186,6 +189,7 @@ function physical(a,p,field){
 const cameraDistance=p=>clamp(p.height*2.4,2.6,15);
 function begin(d){
  require(!d.performing&&!d.loading,'请先结束当前操作。','Finish the current operation first.');
+ order=C.perform.keys?.saved().mainHand==='left'?leftFirst:rightFirst;
  const id=d.staging.id(),subjects=new Map(C.stageSubjects(d.draft).map(a=>[key(a),a]));
  A.cancelPlayer?.();d.nav.release();d.history.flush();d.stopPerformMotion();
  const rig=d.cameras.save(),shot=d.cameras.output();
@@ -327,6 +331,7 @@ function begin(d){
  function tick(input={}){
   if(closed||locked)return false;
   input=world.update(input);
+  if(input.attack&&!input.hand)input.hand=order[0];
   const s=state(),moving=input.forward||input.back||input.left||input.right||input.jump||s.flying&&input.crouch;
   const aiming=input.turn||input.pitch||input.turnRight||input.turnLeft||input.lookUp||input.lookDown;
   // Preserve an authored stance, including airborne poses, until an actual
@@ -376,19 +381,33 @@ function begin(d){
   }
   draw();
  }
+ function setMainHand(side){
+  if(closed||side===order[0]||!rightFirst.includes(side))return;
+  order=side==='left'?leftFirst:rightFirst;
+  world.clear();
+  for(const r of available.values()){
+   if(r.source.uid||!r.belt)continue;
+   const a=r.equipped||r.source,b=r.belt;
+   // Retain the user's other shortcuts. Only bind the newly active physical hand.
+   const same=b.items.indexOf(a[side]);
+   if(same>=0)b.index=same;
+   b.items[b.index]=a[side];b.grips[b.index]={...a.hands[side]};
+   if(b.blocks)delete b.blocks[b.index];
+  }
+ }
  function equip(slot,value){
   const r=current();
   if(r.source.uid)return;
-  if(!r.belt)r.belt=C.perform.makeBelt(r.source);
-  const belt=r.belt,a=r.equipped||r.source;
+  const [primary,secondary]=order,a=r.equipped||r.source;
+  const belt=r.belt??=C.perform.makeBelt(a);
   const next={...a,hands:structuredClone(a.hands)};
   if(slot==='offhand'){
-   if(!value||value===a.left)return;
-   moments.clear();C.equipHand(next,'left',value);
+   if(!value||value===a[secondary])return;
+   moments.clear();C.equipHand(next,secondary,value);
    // The offhand is not a tenth hotbar slot. Keep the main item, active
    // slot and a frozen main-hand pose intact.
    r.equipped=next;
-   if(r.state.action&&heldAction(a).side==='left'){
+   if(r.state.action&&heldAction(a).side===secondary){
     r.state.action=0;r.state.useTicks=0;
    }
    if(r.state.override&&r.state.autoEquip)r.state.autoEquip=false;
@@ -396,8 +415,8 @@ function begin(d){
   }
   if(slot==='swap'){
    C.swapHands(next);
-   belt.items[belt.index]=next.right;
-   belt.grips[belt.index]={...next.hands.right};
+   belt.items[belt.index]=next[primary];
+   belt.grips[belt.index]={...next.hands[primary]};
   }else{
    if(!Number.isInteger(slot)||slot<0||slot>=belt.items.length)return;
    if(value!==undefined&&value!==belt.items[slot]){
@@ -405,14 +424,14 @@ function begin(d){
    }
    belt.index=slot;
    if(belt.grips[slot]){
-    next.right=belt.items[slot];next.hands.right={...belt.grips[slot]};
+    next[primary]=belt.items[slot];next.hands[primary]={...belt.grips[slot]};
    }else{
-    C.equipHand(next,'right',belt.items[slot]);
-    belt.grips[slot]={...next.hands.right};
+    C.equipHand(next,primary,belt.items[slot]);
+    belt.grips[slot]={...next.hands[primary]};
    }
   }
   moments.clear();r.equipped=next;
-  r.state.stroke='';r.state.swingSide='right';r.state.attack=-1;r.state.action=0;r.state.override='';r.state.autoEquip=false;
+  r.state.stroke='';r.state.swingSide=primary;r.state.attack=-1;r.state.action=0;r.state.override='';r.state.autoEquip=false;
   r.state.reach=0;
   stamp(true);draw();
  }
@@ -438,7 +457,7 @@ function begin(d){
   else if(k==='action'){
    const options=mob?C.mobMoves(current().source.id):C.motion.actions;
    if(v&&!Object.hasOwn(options,v))return;
-   s.override=v;s.attack=-1;s.action=0;s.strength=v&&!mob?C.motion.defaults(v).frame/C.motion.frames(v)*100:50;
+   s.swingSide=order[0];s.override=v;s.attack=-1;s.action=0;s.strength=v&&!mob?C.motion.defaults(v).frame/C.motion.frames(v)*100:50;
   }else if(k==='face'){
    const cam=C.orbitCamera(output.opt);
    const target=C.lookAtCamera(cam,d.data.origin,{at:s.pos});
@@ -449,7 +468,7 @@ function begin(d){
    s.pitch=clamp(Math.atan2(s.height*(s.crouch?.68:.88)-y,Math.hypot(x,z))*180/Math.PI,-65,65);
   }else if(k==='pose'){
    if(!Object.hasOwn(presets,v))return;
-   Object.assign(s,{crouch:false,run:false,action:0,attack:-1,gaze:0,pitch:0,reach:0,inward:0,stride:0,phase:0,override:'',strength:50},presets[v]);
+   Object.assign(s,{swingSide:order[0],crouch:false,run:false,action:0,attack:-1,gaze:0,pitch:0,reach:0,inward:0,stride:0,phase:0,override:'',strength:50},presets[v]);
    if(mob)s.override='';
   }else return;
   freeze();stamp(k!=='heading');draw();
@@ -576,12 +595,13 @@ function begin(d){
   outputReady.catch(()=>{});
  }
  try{startMonitor();draw()}catch(err){close(false,true);throw err}
- return {available,output,camera,world,moments,blocking,volley,effects,joints,cues,grading,shots,proof,brushes,exposures,ride,mixer,select,freeze,holdFrame,draw,look,tick,equip,reset,adjust,add,close,
+ return {available,output,camera,world,moments,blocking,volley,effects,joints,cues,grading,shots,proof,brushes,exposures,ride,mixer,select,freeze,holdFrame,draw,look,tick,equip,setMainHand,reset,adjust,add,close,
   get actor(){const r=current();return draft[r.bucket][r.slot]},
   get outputReady(){return outputReady},get revision(){return dirty},get current(){return current()},
   get sign(){return field.sign},get selected(){return selected},get locked(){return locked},get state(){return state()},
   get hidden(){return !C.sceneVisible({objects:d.objects,outputID:output.outputID},selected)}
  };
 }
-C.perform={...C.blockItems,...C.blockDamage,screen,viewportCast,eligible,begin,canPerform,view,eyeHeight,heldAction,standAnchor,playerPose,mobPose};
+C.perform={get mainHand(){return order[0]},get offHand(){return order[1]},get handOrder(){return order},
+ ...C.blockItems,...C.blockDamage,screen,viewportCast,eligible,begin,canPerform,view,eyeHeight,heldAction,standAnchor,playerPose,mobPose};
 })();

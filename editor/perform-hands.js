@@ -11,11 +11,11 @@ const itemName=k=>k==='none'?t('空手','Empty'):t(C.resourceName(k),C.isLocalMo
 const ready=k=>k==='none'||k==='item/shield'||!!C.handBlock(k)||
  !!(k.startsWith('block/')&&C.blockStates.available(k.slice(6))?P.mesh(k):C.tex(k));
 P.makeBelt=a=>{
- const candidates=new Set([a.right||'none',...defaults.filter(ready)]);
+ const candidates=new Set([a[P.mainHand]||'none',...defaults.filter(ready)]);
  const items=[...candidates].slice(0,9);
  if(!items.includes('none'))items[8]='none';
  while(items.length<9)items.push('none');
- return {items,index:0,grips:[{...a.hands.right}]};
+ return {items,index:0,grips:[{...a.hands[P.mainHand]}]};
 };
 function icon(key){
  const canvas=C.canvas(48,48);
@@ -48,8 +48,8 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   if(w!==layer.width||h!==layer.height){layer.width=w;layer.height=h;lastHands='';draw()}
  });
  resize.observe(el('monitor'));
- let lastSlots='',lastHands='',catalog=null,start=0,returnToPlay=false,filter='all',selectedHand='right',job=0;
- const belt=()=>q.current.belt??=P.makeBelt(q.current.source);
+ let lastSlots='',lastHands='',catalog=null,start=0,returnToPlay=false,filter='all',selectedHand=P.mainHand,job=0;
+ const belt=()=>q.current.belt??=P.makeBelt(q.current.equipped||q.current.source);
  function slot(key,i,selected){
   const node=document.createElement('div'),number=document.createElement('b');
   node.className='pt-cell';
@@ -63,18 +63,19 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   const a=q.actor;
   bar.hidden=!!a.uid;
   if(a.uid){spare.hidden=true;return}
-  const {items,index}=belt(),id=[...items,index,a.left].join('|');
+  const {items,index}=belt(),id=[...items,index,P.mainHand,a[P.offHand]].join('|');
   if(id===lastSlots)return;
   lastSlots=id;
   bar.replaceChildren(...items.map((k,i)=>slot(k,P.keys.format(preferences.keys['item'+i]),i===index)));
-  spare.hidden=!a.left||a.left==='none';
-  spare.replaceChildren(...(spare.hidden?[]:[slot(a.left,P.keys.format(preferences.keys.swap),false)]));
+  spare.dataset.side=P.offHand;
+  spare.hidden=!a[P.offHand]||a[P.offHand]==='none';
+  spare.replaceChildren(...(spare.hidden?[]:[slot(a[P.offHand],P.keys.format(preferences.keys.swap),false)]));
  }
  function change(index,key){
   if(q.current.source.uid||key&&!ready(key))return;
   q.equip(index,key);slots();refresh();
   notice(index==='swap'?t('已交换双手','Swapped hands'):
-   index==='offhand'?t('副手 · ','Offhand · ')+itemName(q.actor.left||'none'):itemName(q.actor.right),950);
+   index==='offhand'?t('副手 · ','Offhand · ')+itemName(q.actor[P.offHand]||'none'):itemName(q.actor[P.mainHand]),950);
  }
  function setSlot(index){if(!q.current.source.uid)change(index==='swap'?index:(index+9)%9)}
  const scroll=step=>{if(!q.current.source.uid)setSlot(belt().index+step)};
@@ -110,16 +111,16 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   if(layer.hidden===show)layer.hidden=!show;
   if(!show)return;
   const use=s.action?P.heldAction(a):null;
-  const attacking=s.attack>=0,hand=s.swingSide||'right';
+  const attacking=s.attack>=0,hand=s.swingSide||P.mainHand;
   const lamp=P.handLight(d,q);
-  const key=[preferences.sleeve,lamp?.level,lamp?.blockTint,a.skin,a.outer,a.slim,a.right,a.left,a.hands.right.glint,a.hands.left.glint,
+  const key=[P.mainHand,preferences.sleeve,lamp?.level,lamp?.blockTint,a.skin,a.outer,a.slim,a.right,a.left,a.hands.right.glint,a.hands.left.glint,
    use?.side,hand,s.attack,s.action?Math.min(15,s.useTicks||1):0].join('|');
   if(key!==lastHands){
    lastHands=key;g.resetTransform();g.clearRect(0,0,w,h);
    const fit=Math.min(w/1280,h/720);
    for(const side of ['left','right']){
     const left=side==='left',resource=a[side]||'none';
-    if(left&&resource==='none')continue;
+    if(side===P.offHand&&resource==='none')continue;
     const shield=resource==='item/shield';
     const swing=hand===side&&attacking,used=!swing&&side===use?.side;
     const grip=a.hands[side];
@@ -131,7 +132,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
      angle:0,flip:false,opacity:100,resource,povSkin:a.skin,povSlim:!!a.slim,povOuter:!!a.outer,
      povSleeve:preferences.sleeve||resource==='none',povSide:side,povPose:anim,povFrame:frame,povGlint:!!grip.glint,povGem:!!grip.amethyst3d,
      povTint:grip.tint||C.povDefaults.povTint,povBlade:grip.profileWidth||100};
-    if(!left&&!swing&&!used)warmBlock(d,lamp);
+    if(side===P.mainHand&&!swing&&!used)warmBlock(d,lamp);
     const pilot=C.cameraGrip(d,used,swing,s.useTicks||1);
     g.setTransform(fit,0,0,fit,left?0:w-1280*fit,h-720*fit);
     C.paintPov(g,d,1,lamp,true,pilot);
@@ -172,7 +173,8 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   const current=q.actor[hand]||'none';
   for(const b of el('hand-tabs').querySelectorAll('[data-pt-hand]')){
    const side=b.dataset.ptHand,key=q.actor[side]||'none';
-   const label=side==='left'?t('副手','Offhand'):t('主手 · 快捷栏 ','Main hand · Slot ')+(belt().index+1);
+   const physical=side==='left'?t('左手','Left'):t('右手','Right');
+   const label=physical+' · '+(side===P.offHand?t('副手','Offhand'):t('主手 ','Main · ')+(belt().index+1));
    b.setAttribute('aria-pressed',String(hand===side));
    b.querySelector('span').replaceChildren(key==='none'?'–':icon(key));
    b.querySelector('strong').textContent=itemName(key);
@@ -201,7 +203,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   job++;returnToPlay=!q.locked;
   review();picker.hidden=false;
   el('slot-title').textContent=t('物品栏','Inventory');
-  selectHand('right');
+  selectHand(P.mainHand);
   search.value='';showItems();search.focus();
  }
  function choose(button,hand=selectedHand){
@@ -216,7 +218,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
    }).catch(()=>notice(t('无法读取物品','Could not load item')));
    return;
   }
-  change(hand==='left'?'offhand':belt().index,key);
+  change(hand===P.offHand?'offhand':belt().index,key);
   if(P.itemEffect(key)){selectHand(hand);el('hand-effect').focus()}else close();
  }
  async function pick(){
@@ -250,10 +252,10 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   if(b){selectHand(b.dataset.ptHand);search.focus()}
  });
  on(el('clear-hand'),'click',()=>{
-  change(selectedHand==='left'?'offhand':belt().index,'none');close();
+  change(selectedHand===P.offHand?'offhand':belt().index,'none');close();
  });
  on(grid,'contextmenu',e=>{
-  e.preventDefault();e.stopPropagation();choose(e.target.closest('[data-gear]'),'left');
+  e.preventDefault();e.stopPropagation();choose(e.target.closest('[data-gear]'),P.offHand);
  });
  on(grid,'click',e=>choose(e.target.closest('[data-gear]')));
  on(search,'input',()=>showItems());

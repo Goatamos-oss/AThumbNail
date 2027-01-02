@@ -34,11 +34,11 @@ function saddle(actor,p,type){
 }
 function gear(r,key){
  const a=r.equipped||r.source;
- if(!key||a.right===key)return;
+ if(!key||a[P.mainHand]===key)return;
  const next={...a,hands:structuredClone(a.hands)};
- C.equipHand(next,'right',key);r.equipped=next;
+ C.equipHand(next,P.mainHand,key);r.equipped=next;
  if(r.belt){
-  const b=r.belt;b.items[b.index]=key;b.grips[b.index]={...next.hands.right};
+  const b=r.belt;b.items[b.index]=key;b.grips[b.index]={...next.hands[P.mainHand]};
  }
 }
 P.makeRide=({d,draft,current,available,terrain,blocking,stamp,draw,markChanged,canEdit})=>{
@@ -112,12 +112,12 @@ P.makeRide=({d,draft,current,available,terrain,blocking,stamp,draw,markChanged,c
    {body:{rot:[11,0,0]},head:{rot:[-11,0,0]},ra:{rot:[-23,9,-3],flex:29},la:{rot:[-23,-9,3],flex:29}};
   return blocking.edit('',()=>{
    link=null;
-   const swordKey=/_sword$/.test((r.equipped||r.source).right)?null:'item/diamond_sword';
+   const swordKey=/_sword$/.test((r.equipped||r.source)[P.mainHand])?null:'item/diamond_sword';
    if(replace)gear(r,bow?'item/bow':sword?swordKey:null);
    r.sculpt={...base,...arms};
    const s=r.state;
    Object.assign(s,{phase:0,gaze:back?66:bow?-16:0,pitch:bow?-5:0,override:bow?'bow':'',strength:100,attack:-1,
-    stroke:'',action:0,swingSide:'right',useTicks:0,part:undefined,crouch:false,reach:0,inward:0,jump:false,flying:false,
+    stroke:'',action:0,swingSide:P.mainHand,useTicks:0,part:undefined,crouch:false,reach:0,inward:0,jump:false,flying:false,
     run:false,autoEquip:false,stride:0,vx:0,vy:0,vz:0,momentum:false,driving:false,moved:true,heading:mount.state.heading});
    stamp(true,r);
    link={mount,rider:r,seat,style};

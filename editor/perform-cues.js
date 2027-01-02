@@ -13,9 +13,9 @@ function grip(r,side,key){
  if(src[side]===key)return;
  const a={...src,hands:structuredClone(src.hands)};
  C.equipHand(a,side,key);r.equipped=a;
- if(side==='right'&&r.belt){
+ if(side===P.mainHand&&r.belt){
   const b=r.belt;
-  b.items[b.index]=key;b.grips[b.index]={...a.hands.right};
+  b.items[b.index]=key;b.grips[b.index]={...a.hands[side]};
  }
 }
 const pose=(r,settings,mods)=>{
@@ -54,10 +54,10 @@ P.makeCues=({d,draft,current,available,terrain,output,world,blocking,stamp,draw,
   require(C.particleValid(label),'无法创建接触粒子。','Effect unavailable.');
   return {label,stand:{id:label.uid,at:at.slice(),height:2,heading:0,dim},at,kind};
  }
- function throwPose(r,item,side='right'){
+ function throwPose(r,item,side=P.mainHand){
   require(!r.source.uid,'出手姿势适用于玩家。','Release poses are for players.');
   const key='item/'+item,a=subject(r);
-  const hand=a.left===key?'left':a.right===key?'right':side;
+  const hand=a[side]===key?side:P.handOrder.find(k=>a[k]===key)||side;
   const k=hand==='right'?'ra':'la',other=k==='ra'?'la':'ra',sign=k==='ra'?1:-1;
   const s=r.state,pitch=E.clamp(s.pitch,-56,56);
   const heading=E.aim(s,terrain().sign);

@@ -89,6 +89,7 @@ function layout(){
  '<section><h3><span>'+t('微调','Adjust')+'</span>'+button('face',t('转向输出镜头','Face the output camera'),'camera',t('看镜头','Face camera'))+'</h3>'+
  sliders.map(a=>pad(...a)).join('')+'</section>'+
  '<details id="pt-settings"><summary>'+t('操控设置','Controls')+'</summary>'+
+ '<label class="pt-binding"><span>'+t('惯用手','Main hand')+'</span><select id="pt-dominant" data-adjust="mainHand">'+'<option value="right">'+t('右手','Right')+'</option><option value="left">'+t('左手','Left')+'</option>'+'</select></label>'+
  '<div class="pt-binding"><span>'+t('定格 / 继续','Freeze / resume')+'</span><button type="button" class="pt-btn" id="pt-hotkey" aria-label="'+t('更改定格热键','Set freeze key')+'">Q</button>'+
  button('reset-key',t('重设为 Q','Reset to Q'),'undo')+'</div>'+
  pad('sensitivity','灵敏度','Sensitivity',10,250,'%')+pad('fov','视野','FOV',40,105,'°')+
@@ -171,7 +172,7 @@ function launch(d){
   keys,freeze:keys.freeze,slowRate:saved?.slowRate,mode:saved?.mode,buildMode:saved?.buildMode,locate:saved?.locate!==false,
   sensitivity:E.clamp(Number(saved?.sensitivity)||d.nav.look?.sensitivity||100,10,250),
   invert:saved?.invert??d.nav.look?.invert??false,
-  sleeve:saved?.sleeve===true,
+  mainHand:P.mainHand,sleeve:saved?.sleeve===true,
   effects:saved?.effects??!matchMedia('(prefers-reduced-motion: reduce)').matches,
   fov:E.clamp(Number(saved?.fov)||70,40,105)
  };
@@ -280,6 +281,7 @@ function launch(d){
     item.nextElementSibling.textContent=item.value+item.nextElementSibling.dataset.unit;
     item.style.setProperty('--progress',((Number(item.value)-Number(item.min))*100/(Number(item.max)-Number(item.min)))+'%');
    }else if(k==='action')item.value=s.override;
+   else if(k==='mainHand')item.value=valueOf;
   }
   el('row-strength').hidden=!s.override;
   el('autoEquip').closest('label').hidden=!s.override||!!q.current.source.uid;
@@ -331,6 +333,7 @@ function launch(d){
    const k=e.dataset.adjust,value=range?e.valueAsNumber:e.type==='checkbox'?e.checked:e.value;
    if(Object.hasOwn(preferences,k)){
     preferences[k]=value;
+    if(k==='mainHand')q.setMainHand(value);
     q.camera.fov=preferences.fov;
     persist();
    }else if(k==='fxFrame')q.effects.scrub(value);

@@ -91,7 +91,7 @@ P.makeEffects=({d,draft,current,world,volley,blocking,stamp,draw,moments,canEdit
   return blocking.edit('',()=>{
    moments.clear();
    r.equipped={...base,hands:{...base.hands,[side]:hand}};
-   if(side==='right'&&r.belt)r.belt.grips[r.belt.index]={...hand};
+   if(side===P.mainHand&&r.belt)r.belt.grips[r.belt.index]={...hand};
    stamp(false);draw();
   });
  }
@@ -99,11 +99,11 @@ P.makeEffects=({d,draft,current,world,volley,blocking,stamp,draw,moments,canEdit
   const r=current(),a=r.equipped||r.source;
   if(a.uid||(!input.attack&&!input.guard&&!r.state.action))return null;
   const used=input.guard||r.state.action?P.heldAction(a).side:null;
-  for(const side of sides){
+  for(const side of P.handOrder){
    if(!a.hands[side]?.coverFx)continue;
    const id=P.handEffect(a,side);
    if(id==='none')continue;
-   if(melee(id)&&input.attack&&!input.guard){
+   if(melee(id)&&side===P.mainHand&&input.attack&&!input.guard){
     const h=world.aim(true,true);
     if(h?.mob&&!h.locked)return {r,side,id,hit:h};
    }
