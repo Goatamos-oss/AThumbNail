@@ -90,10 +90,14 @@ function layout(){
  sliders.map(a=>pad(...a)).join('')+'</section>'+
  '<details id="pt-settings"><summary>'+t('操控设置','Controls')+'</summary>'+
  '<label class="pt-binding"><span>'+t('惯用手','Main hand')+'</span><select id="pt-dominant" data-adjust="mainHand">'+'<option value="right">'+t('右手','Right')+'</option><option value="left">'+t('左手','Left')+'</option>'+'</select></label>'+
- '<div class="pt-binding"><span>'+t('定格 / 继续','Freeze / resume')+'</span><button type="button" class="pt-btn" id="pt-hotkey" aria-label="'+t('更改定格热键','Set freeze key')+'">Q</button>'+
+ '<div class="pt-binding"><span>'+t('疾跑','Sprint')+'</span><button type="button" class="pt-btn" id="pt-runkey" aria-label="'+t('更改疾跑键，可用鼠标侧键','Bind sprint to a key or side button')+'">Ctrl</button>'+
+  '<select id="pt-sprint" aria-label="'+t('疾跑方式','Sprint mode')+'" data-adjust="sprintToggle"><option value="hold">'+t('按住','Hold')+'</option><option value="toggle">'+t('切换','Toggle')+'</option></select></div>'+
+  '<p id="pt-runhint">'+t('双击前进也能疾跑。浏览器占用 Ctrl + W 时，点上面的按键改绑鼠标侧键。','Double-tap forward to sprint. If Ctrl + W closes a tab, bind a side button above.')+'</p>'+
+  '<div class="pt-binding"><span>'+t('定格 / 继续','Freeze / resume')+'</span><button type="button" class="pt-btn" id="pt-hotkey" aria-label="'+t('更改定格热键','Set freeze key')+'">Q</button>'+
  button('reset-key',t('重设为 Q','Reset to Q'),'undo')+'</div>'+
  pad('sensitivity','灵敏度','Sensitivity',10,250,'%')+pad('fov','视野','FOV',40,105,'°')+
- toggle('invert','反转垂直视角','Invert vertical look')+
+ toggle('rawInput','原始鼠标输入','Raw mouse input')+
+  toggle('invert','反转垂直视角','Invert vertical look')+
  toggle('sleeve','持物时显示手臂','Show arm with held items')+
  toggle('effects','行走起伏与疾跑视野','View bobbing and sprint FOV')+'</details>'+
  P.blockingShelf(cap)+'</aside></div>'+
@@ -103,7 +107,7 @@ function layout(){
  '<button id="pt-freeze" type="button"><kbd>Q</kbd><span></span></button></div></footer>'+
  '<div id="pt-instructions" hidden><h3>'+t('走位时的按键','While moving')+'</h3>'+
  [[['forward','left','back','right'].map(cap).join(' '),'前后左右','Move'],[t('移动鼠标','Mouse'),'转头','Look around'],
- [cap('run')+' / '+cap('forward')+' × 2','疾跑','Sprint'],[cap('crouch'),'潜行 / 飞行下降','Sneak / descend'],[cap('jump'),'跳跃 / 飞行上升','Jump / ascend'],
+ ['@run','疾跑','Sprint'],[cap('crouch'),'潜行 / 飞行下降','Sneak / descend'],[cap('jump'),'跳跃 / 飞行上升','Jump / ascend'],
  [cap('jump')+' × 2','切换飞行','Toggle flight'],[cap('attack')+' / '+cap('use'),'挥击 / 使用物品','Swing / use'],
  [t('滚轮 / 快捷栏','Wheel / slots'),'切换物品','Select slot'],[cap('inventory')+' / '+cap('swap'),'物品栏 / 交换双手','Inventory / Swap hands'],
  [cap('interact'),'场景互动开关','Toggle interaction'],[cap('mode'),'生存 / 创造','Survival / Creative'],[cap('locate'),'显示拍摄机位','Camera markers'],
@@ -112,7 +116,7 @@ function layout(){
  [cap('earlier')+' / '+cap('later'),'定格后挑帧','Choose a pose'],[cap('savePose'),'暂存姿势','Pin a pose'],
  [cap('nextActor'),'下一位角色','Next actor'],[cap('hideTools'),'隐藏辅助显示','Hide overlays'],
  [cap('pick'),'取样方块','Pick block'],[cap('stats'),'帧率与渲染模式','Frame rate / renderer'],[cap('view'),'第一人称 / 背后 / 正面','First person / behind / front'],['@hold','定格或继续走位','Freeze or resume'],
- ['Enter','应用姿势','Apply pose'],['Esc','松开鼠标并定格','Release mouse and freeze']].map(r=>r[0]==='@hold'?'<span><kbd id="pt-help-key">Q</kbd>'+t(r[1],r[2])+'</span>':key(...r)).join('')+'</div>'+
+ ['Enter','应用姿势','Apply pose'],['Esc','松开鼠标并定格','Release mouse and freeze']].map(r=>(r[0]==='@hold'||r[0]==='@run')?'<span><kbd id="'+(r[0]==='@run'?'pt-help-run':'pt-help-key')+'"></kbd>'+t(r[1],r[2])+'</span>':key(...r)).join('')+'</div>'+
  '<div id="pt-gear" hidden><div id="pt-gear-out"></div><section aria-labelledby="pt-slot-title" role="dialog" aria-modal="true">'+
  '<h3><span id="pt-slot-title"></span>'+button('dismiss-gear',t('返回','Back'),'','Esc')+'</h3>'+
  '<div id="pt-hand-tabs" role="group" aria-label="'+t('更换手持物品','Equip a hand')+'">'+
@@ -172,7 +176,8 @@ function launch(d){
   keys,freeze:keys.freeze,slowRate:saved?.slowRate,mode:saved?.mode,buildMode:saved?.buildMode,locate:saved?.locate!==false,
   sensitivity:E.clamp(Number(saved?.sensitivity)||d.nav.look?.sensitivity||100,10,250),
   invert:saved?.invert??d.nav.look?.invert??false,
-  mainHand:P.mainHand,sleeve:saved?.sleeve===true,
+  rawInput:saved?.rawInput!==false,sprintToggle:saved?.sprintToggle===true,
+   mainHand:P.mainHand,sleeve:saved?.sleeve===true,
   effects:saved?.effects??!matchMedia('(prefers-reduced-motion: reduce)').matches,
   fov:E.clamp(Number(saved?.fov)||70,40,105)
  };
@@ -282,6 +287,7 @@ function launch(d){
     item.style.setProperty('--progress',((Number(item.value)-Number(item.min))*100/(Number(item.max)-Number(item.min)))+'%');
    }else if(k==='action')item.value=s.override;
    else if(k==='mainHand')item.value=valueOf;
+   else if(k==='sprintToggle')item.value=valueOf?'toggle':'hold';
   }
   el('row-strength').hidden=!s.override;
   el('autoEquip').closest('label').hidden=!s.override||!!q.current.source.uid;
@@ -332,7 +338,7 @@ function launch(d){
   on(e,range?'input':'change',()=>act(()=>{
    const k=e.dataset.adjust,value=range?e.valueAsNumber:e.type==='checkbox'?e.checked:e.value;
    if(Object.hasOwn(preferences,k)){
-    preferences[k]=value;
+    preferences[k]=k==='sprintToggle'?value==='toggle':value;
     if(k==='mainHand')q.setMainHand(value);
     q.camera.fov=preferences.fov;
     persist();

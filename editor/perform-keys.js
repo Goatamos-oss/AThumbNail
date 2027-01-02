@@ -49,7 +49,7 @@ const defaults=()=>Object.fromEntries(rows.map(([id,k])=>[id,k]));
 const keyboard=/^(Key[A-Z]|Digit[0-9]|Space|ShiftLeft|ControlLeft|Arrow(Up|Down|Right|Left)|F([1-9]|10)|Backquote|Minus|Equal|Bracket(Left|Right)|Comma|Period|Semicolon|Quote)$/;
 const physical=k=>k==='ShiftRight'?'ShiftLeft':k==='ControlRight'?'ControlLeft':k;
 const mouse=id=>byId[id].code.startsWith('Mouse');
-const ok=(id,k)=>typeof k==='string'&&(mouse(id)?/^Mouse[012]$/.test(k):keyboard.test(k));
+const ok=(id,k)=>typeof k==='string'&&(mouse(id)?/^Mouse[012]$/.test(k):keyboard.test(k)||/^Mouse[34]$/.test(k));
 const owner=(keys,k)=>Object.keys(keys).find(id=>keys[id]===k);
 function bindings(prefs){
  const keys=defaults();
@@ -79,7 +79,7 @@ function bindings(prefs){
 }
 const format=k=>({
  ShiftLeft:'Shift',ControlLeft:'Ctrl',Space:t('空格','Space'),ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',
- Mouse0:t('左键','LMB'),Mouse1:t('中键','MMB'),Mouse2:t('右键','RMB'),Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Semicolon:';',Quote:"'"
+ Mouse0:t('左键','LMB'),Mouse1:t('中键','MMB'),Mouse2:t('右键','RMB'),Mouse3:t('侧键 1','Mouse 4'),Mouse4:t('侧键 2','Mouse 5'),Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Semicolon:';',Quote:"'"
 })[k]||k.replace(/^Key|^Digit/,'');
 function decode(keys,raw){
  const k=physical(raw);
@@ -87,7 +87,10 @@ function decode(keys,raw){
  const id=owner(keys,k);
  return id?byId[id].code:'';
 }
+const sideButton=e=>e.button===3||e.button===4?'Mouse'+e.button:'';
 function accept(e){
+ const side=sideButton(e);
+ if(side)return side;
  const code=physical(e.code);
  if(e.altKey||e.metaKey||(e.ctrlKey&&code!=='ControlLeft')||(e.shiftKey&&code!=='ShiftLeft')||!keyboard.test(code))return '';
  return code;
@@ -97,9 +100,10 @@ function panel(disable,look){
  let keys=bindings(prefs),pending='',element,query='',dirty=false;
  const sensitivity=v=>Math.max(10,Math.min(250,Math.round(Number(v)||100)));
  let gain=sensitivity(prefs.sensitivity??look?.sensitivity),inverse=(prefs.invert??look?.invert)===true;
+ let sprintToggle=prefs.sprintToggle===true,rawInput=prefs.rawInput!==false;
  let hand=prefs.mainHand==='left'?'left':'right';
  function reset(){
-  cancel();keys=defaults();inverse=false;gain=100;hand='right';dirty=true;
+  cancel();keys=defaults();inverse=false;gain=100;hand='right';sprintToggle=false;rawInput=true;dirty=true;
  }
  const status=txt=>{
   if(element)element.querySelector('[data-pilot-note]').textContent=txt||t('点动作，再按一个键。重复键自动互换。','Click an action and press a key. Reusing a key swaps the bindings.');
@@ -112,7 +116,7 @@ function panel(disable,look){
    btn.setAttribute('aria-pressed',wait+'');
    btn.querySelector('kbd').textContent=wait?t('请按键','Press key'):format(keys[v]);
   }
-  status(id?t('按新键，Esc 取消。','Press a new key, or Esc to cancel.'):'');
+  status(id?t('按键盘或鼠标侧键，Esc 取消。','Press a key or side button. Esc cancels.'):'');
  }
  function cancel(){if(pending)mark('')}
  function put(id,k){
@@ -138,7 +142,7 @@ function panel(disable,look){
   element=root;query=q;
   const match=(...values)=>!q||values.some(v=>compact(v).includes(q));
   const all=match('表演','Perform','Direct','扮演');
-  const tuning=all||match('惯用手左手右手鼠标灵敏度反转垂直视角','main hand left right mouse sensitivity invert vertical look');
+  const tuning=all||match('惯用手左手右手鼠标灵敏度反转垂直视角原始输入疾跑按住切换侧键','main hand left right mouse sensitivity invert vertical look raw input sprint hold toggle side button');
   const groups=sections.map(([z,e,list])=>{
    const options=list.filter(([id,,a,b])=>all||match(z,e,a,b,format(keys[id])));
    return !options.length?'':'<div class="pk-group"><strong>'+t(z,e)+'</strong><div class="pk-grid">'+options.map(([id])=>{
@@ -152,6 +156,8 @@ function panel(disable,look){
    '<div class="pk-status"><span role="status" data-pilot-note></span><button type="button" data-pilot-reset>'+t('重置表演','Reset controls')+'</button></div>'+
    (tuning?'<div class="pk-tune"><label><span>'+t('鼠标灵敏度','Mouse sensitivity')+'</span><input type="range" data-pilot-gain min="10" max="250" step="1" value="'+gain+'"><output>'+gain+'%</output></label>'+
     '<label><span>'+t('惯用手','Main hand')+'</span><select data-pilot-hand><option value="right"'+(hand==='right'?' selected':'')+'>'+t('右手','Right')+'</option><option value="left"'+(hand==='left'?' selected':'')+'>'+t('左手','Left')+'</option></select></label>'+
+    '<label><span>'+t('疾跑方式','Sprint')+'</span><select data-pilot-sprint><option value="hold"'+(!sprintToggle?' selected':'')+'>'+t('按住','Hold')+'</option><option value="toggle"'+(sprintToggle?' selected':'')+'>'+t('切换','Toggle')+'</option></select></label>'+
+    '<label><input type="checkbox" data-pilot-raw'+(rawInput?' checked':'')+'>'+t('原始鼠标输入','Raw mouse input')+'</label>'+
     '<label><input type="checkbox" data-pilot-invert'+(inverse?' checked':'')+'>'+t('反转垂直视角','Invert vertical look')+'</label></div>':'')+
    groups+'<p>'+t('连按两次前进可疾跑，连按两次跳跃切换飞行。左右 Shift 和 Ctrl 各自通用。','Double-tap forward to sprint, jump twice to fly. Either Shift or Ctrl key works.')+'</p></div>';
   status();
@@ -171,23 +177,27 @@ function panel(disable,look){
    if(v.hasAttribute('data-pilot-gain')){
     gain=sensitivity(v.value);v.nextElementSibling.textContent=gain+'%';dirty=true;
    }
+   if(v.hasAttribute('data-pilot-raw')){rawInput=v.checked;dirty=true}
    if(v.hasAttribute('data-pilot-invert')){inverse=v.checked;dirty=true}
   };
   root.onchange=e=>{
+   if(e.target.hasAttribute('data-pilot-sprint')){sprintToggle=e.target.value==='toggle';dirty=true;return}
    if(e.target.hasAttribute('data-pilot-hand')){hand=e.target.value==='left'?'left':'right';dirty=true;return}
    const id=e.target.dataset.pilotMouse;
    if(!id||!ok(id,e.target.value))return;
    put(id,e.target.value);
    for(const sel of root.querySelectorAll('[data-pilot-mouse]'))sel.value=keys[sel.dataset.pilotMouse];
   };
+  root.onmousedown=e=>{if(sideButton(e)&&pending)capture(e)};
+  root.onmouseup=root.onauxclick=e=>{if(sideButton(e))e.preventDefault()};
   root.onfocusout=e=>{if(pending&&e.target.dataset.pilotBind&&!e.relatedTarget?.dataset?.pilotBind)cancel()};
   return true;
  }
  function commit(){
   if(!dirty)return true;
-  return write({...saved(),keys,freeze:keys.freeze,invert:inverse,sensitivity:gain,mainHand:hand});
+  return write({...saved(),keys,freeze:keys.freeze,invert:inverse,sensitivity:gain,mainHand:hand,sprintToggle,rawInput});
  }
  return {render,capture,reset,commit,cancel,get pending(){return !!pending}};
 }
-P.keys={saved,write,bindings,format,decode,physical,owner,accept,panel,name};
+P.keys={saved,write,bindings,format,decode,physical,owner,accept,sideButton,panel,name};
 })();

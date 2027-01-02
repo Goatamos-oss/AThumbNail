@@ -82,8 +82,11 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
   const key=legend();
   el('freeze').querySelector('kbd').textContent=key;
   el('tips-key').textContent=key;el('help-key').textContent=key;
-  freeze.textContent=capture?t('按一个键…','Press a key…'):key;
-  freeze.setAttribute('aria-pressed',String(capture));
+  el('help-run').textContent=cap('run')+' / '+cap('forward')+' × 2';
+  for(const [id,node] of [['freeze',freeze],['run',el('runkey')]]){
+   node.textContent=capture===id?t('按键…','Press…'):cap(id);
+   node.setAttribute('aria-pressed',String(capture===id));
+  }
   for(const btn of el('interact').children)btn.setAttribute('aria-pressed',String(btn.dataset.interaction===mode));
   const toggleKey=cap('interact'),switchKey=cap('mode'),mine=cap('attack'),use=cap('use');
   el('mode-help').textContent=mode==='off'?t(toggleKey+' 开启互动 · '+switchKey+' 切换模式',toggleKey+' to enable · '+switchKey+' to switch'):
@@ -125,26 +128,32 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
  on(el('chips'),'change',e=>{world.chips(e.target.checked);sync();q.draw();focus()});
  on(el('locate'),'change',showPin);
  on(el('erase-impact'),'click',()=>{world.clear();sync();q.draw();focus()});
- on(freeze,'click',()=>{capture=!capture;sync();freeze.focus()});
- on(freeze,'blur',()=>{capture=false;sync()});
- function updateFreeze(k){
+ for(const [id,node] of [['freeze',freeze],['run',el('runkey')]]){
+  on(node,'click',()=>{
+   capture=capture===id?false:id;sync();node.focus();
+   if(capture)notice(t('按键盘或鼠标侧键，Esc 取消。','Press a key or mouse side button. Esc cancels.'));
+  });
+  on(node,'blur',()=>{if(capture===id){capture=false;sync()}});
+ }
+ function updateBinding(id,k){
   const other=P.keys.owner(preferences.keys,k);
-  if(other&&other!=='freeze'){
+  if(other&&other!==id){
    notice(t('该键已用于「'+P.keys.name(other)+'」，请在表演键位设置中调整。','Already used for '+P.keys.name(other)+'. Change it in Perform settings.'));
    return;
   }
-  preferences.keys.freeze=preferences.freeze=k;capture=false;persist();sync();focus();
+  preferences.keys[id]=k;preferences.freeze=preferences.keys.freeze;
+  capture=false;persist();sync();focus();notice(P.keys.name(id)+' · '+cap(id),950);
  }
- on(el('reset-key'),'click',()=>updateFreeze('KeyQ'));
+ on(el('reset-key'),'click',()=>updateBinding('freeze','KeyQ'));
  function key(e,command){
   const k=command??e.code;
   if(capture){
    if(e.repeat)return true;
    if(k==='Escape'){capture=false;sync();focus();return true}
    if(!P.keys.accept(e)){
-    notice(t('该键已占用或不适用，请换一个字母键。','Reserved key. Try another letter.'));return true;
+    notice(t('请按一个键或鼠标侧键。','Press a single key or a mouse side button.'));return true;
    }
-   updateFreeze(P.keys.accept(e));return true;
+   updateBinding(capture,P.keys.accept(e));return true;
   }
   if(!['KeyB','KeyV','KeyC'].includes(k)||e.altKey||e.metaKey)return false;
   if(!e.repeat){

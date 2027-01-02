@@ -32,6 +32,8 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
  const pointer=el('focus'),keys=new Set(),tap=new Set();
  const translate=raw=>P.keys.decode(preferences.keys,raw),caption=id=>P.keys.format(preferences.keys[id]);
  let disposed=false,turn=0,nod=0,panning=null,time=0,debt=0,previous=null;
+ const held=new Set();
+ let latched=false;
  let lastJump=-Infinity,lastW=-Infinity,sprint=false,mouse='off',releaseTime=-Infinity,timeout=0;
  let level,boost=0,sway=0,aimUntil=0;
  const active=()=>!disposed&&!q.locked;
@@ -39,7 +41,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
  const eat=e=>{e.preventDefault();e.stopImmediatePropagation()};
  function clear(){
   keys.clear();tap.clear();panning=null;turn=nod=debt=time=aimUntil=0;
-  lastW=lastJump=-Infinity;sprint=false;previous=null;
+  held.clear();latched=false;lastW=lastJump=-Infinity;sprint=false;previous=null;
   level=undefined;sway=boost=0;delete q.camera.eyeLevel;delete q.camera.boost;
  }
  function status(next){
@@ -84,7 +86,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
    }catch(error){fail(error)}
   };
   timeout=setTimeout(()=>{if(ticket===obtain)unlocked()},900);
-  attempt(true);
+  attempt(preferences.rawInput!==false);
  }
  function applyLook(){
   if(!turn&&!nod)return;
@@ -92,12 +94,13 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
   q.look(turn,nod);turn=nod=0;
  }
  function step(){
-  const input={run:sprint,useWorld:keys.has('Mouse2')||tap.has('Mouse2')};
+  const input={useWorld:keys.has('Mouse2')||tap.has('Mouse2')};
   for(const code of keys)input[map[code]]=true;
   for(const code of tap)input[map[code]]=true;
   tap.clear();
-  if(input.run&&input.forward&&!input.crouch)sprint=true;
+  // Double-tap lasts for this forward stride. A held key never latches.
   if(input.crouch||input.back||!input.forward)sprint=false;
+  input.run=sprint||(preferences.sprintToggle?latched:!!input.run);
   const effect=q.effects?.detect(input);
   if(effect){
    review(false);
@@ -164,7 +167,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
   }
   // Some Windows IMEs flag physical shortcuts as composing even when the
   // pointer is captured. Never interrupt text or search composition.
-  const raw=e.code||(/^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():''),code=translate(raw);
+  const raw=P.keys.sideButton(e)||e.code||(/^[a-z]$/i.test(e.key)?'Key'+e.key.toUpperCase():''),code=translate(raw);
   if(e.target===el('pose-name')){
    e.stopImmediatePropagation();
    if(e.isComposing||e.keyCode===229)return;
@@ -221,7 +224,13 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
    return;
   }
   eat(e);
-  if(e.repeat||keys.has(code))return;
+  if(e.repeat||held.has(raw))return;
+  held.add(raw);
+  if(keys.has(code))return;
+  if(map[code]==='run'){
+   lastW=-Infinity;sprint=false;
+   if(preferences.sprintToggle)latched=!latched;
+  }
   const now=performance.now();
   if(code==='Space'){
    if(now-lastJump<=340){
@@ -231,17 +240,37 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
    }else lastJump=now;
   }
   if(code==='KeyW'){
-   if(now-lastW<=320)sprint=true;
-   lastW=now;
+   if(!keys.has('ControlLeft')&&!latched&&now-lastW<=320)sprint=true;
+   lastW=keys.has('ControlLeft')||latched?-Infinity:now;
   }
   keys.add(code);tap.add(code);
  }
  on(window,'keydown',keyDown,{capture:true});
- on(window,'keyup',e=>{
-  const code=translate(e.code);
+ function releaseKey(e,raw){
+  const code=translate(raw);
+  held.delete(raw);
   if(code==='KeyW')sprint=false;
-  if(keys.delete(code))eat(e);
+  if(!keys.has(code))return;
+  eat(e);
+  // Either physical Ctrl/Shift may still be held.
+  for(const down of held)if(translate(down)===code)return;
+  keys.delete(code);
+  if(map[code]==='run')tap.delete(code);
+ }
+ on(window,'keyup',e=>releaseKey(e,e.code),{capture:true});
+ // mousedown is delivered even when another mouse button is held.
+ // Consume the Back/Forward gesture only inside the directing surface.
+ on(window,'mousedown',e=>{
+  const raw=P.keys.sideButton(e);
+  if(!raw||disposed)return;
+  eat(e);
+  if(guide.capture||active()||translate(raw)==='KeyQ')keyDown(e);
  },{capture:true});
+ on(window,'mouseup',e=>{
+  const raw=P.keys.sideButton(e);
+  if(raw&&!disposed){eat(e);releaseKey(e,raw)}
+ },{capture:true});
+ on(window,'auxclick',e=>{if(!disposed&&P.keys.sideButton(e))eat(e)},{capture:true});
  on(document,'pointerlockchange',()=>{
   if(captured()){
    if(!active()){unlock();return}
