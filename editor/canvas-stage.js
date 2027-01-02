@@ -119,12 +119,13 @@ function begin(id,x,y){
  message='';
  return {b,base,keys,members:new Set(members.map(p=>p.id)),start,blocks,q,c,x,y,mode,pic:C.stageDepth(b),data:dataFor(b)};
 }
-function apply(g,delta,hit=null,lift=false){
+function apply(g,delta,hit=null,lift=false,height=null){
  const {b,base,keys,members,start,data}=g;
  if(!delta.every(Number.isFinite))return false;
  const draft=structuredClone(base);
  for(const p of draft){
   if(!keys.has(p.id)||keys.has(p.on))continue;
+  if(height!=null)p.height=height;
   if(lift){
    const next=(p.raise||0)+delta[1];
    if(next< -8||next>48)return false;
@@ -236,7 +237,55 @@ function guides(d){
  readout();
 }
 function hit(x,y){return C.pickAt(A.frame.boxes.filter(v=>enabled(v.uid)),x,y)}
-A.canvasStand={active:()=>active,available,sync,off,toggle,panel,begin,move,guides,nudge,hit,readout,
+// Canvas transform mode shares the same visibility, stacking, lighting
+// and undo path as placing a subject. Use an immutable pointerdown pose.
+function directions(p,w,h){
+ const b=A.s.background,c=C.stageCrop(b),{cam,origin}=b.view;
+ const at=minus(foot(p),origin),q=C.projectPoint(cam,at);
+ const epsilon=.005;
+ return [0,1,2].map(i=>{
+  const pt=at.slice();pt[i]+=epsilon;
+  const n=C.projectPoint(cam,pt);
+  return [(n.x-q.x)*c.scale*w/(1280*epsilon),(n.y-q.y)*c.sy*h/(720*epsilon)];
+ });
+}
+function transform(g,d,value){
+ const {b,start,c}=g,{cam}=b.view,{layout:l,key}=d;
+ const delta=[0,0,0],i='xyz'.indexOf(key[1]);
+ if(key==='scale'){
+  const next=rounded(C.clamp(start.height*Math.pow(2,value/130),.3,16));
+  return apply(g,delta,null,false,next)?next+' '+(C.i18n.english?'blocks':'格'):'';
+ }
+ if(key==='xy'){
+  const point=minus(foot(start),b.view.origin),q=C.projectPoint(cam,point);
+  const target=C.unprojectPoint(cam,q.x+d.dx*1280/l.w/c.scale,q.y+d.dy*720/l.h/c.sy,q.forward);
+  return apply(g,minus(target,point))?'XY':'';
+ }
+ if(key[0]==='t'){
+  const rate=Math.max(10,Math.hypot(...l.linear[i]),cam.f*c.scale*l.w/1280/Math.max(.1,g.q.forward)*.34);
+  delta[i]=rounded(value/rate);
+  return apply(g,delta)?'XYZ'[i]+' '+rounded(foot(start)[i]+delta[i]):'';
+ }
+ const a=subject(start.id);
+ const n=Number(value.toFixed(1)),signed=v=>Number(((v%360+540)%360-180).toFixed(1));
+ if(i===2){
+  const k=d.spinKey;
+  a[k]=signed(d.spin+n);
+  return 'Z '+a[k]+'°';
+ }
+ const [h,v]=!a.uid?['yaw','pitch']:C.stageOrient(a);
+ const p=pin(start.id),pitchMax=a.uid?75:180;
+ if(i===0){
+  p.tilt=C.clamp(signed((start.tilt||0)+n),-pitchMax-cam.pitch,pitchMax-cam.pitch);
+  if(!a.uid)p.poseAxes??=[0,0];
+  a[v]=cam.pitch+p.tilt;
+  return 'X '+p.tilt.toFixed(1)+'°';
+ }
+ p.heading=C.turn(start.heading+(cam.java?1:-1)*n);
+ a[h]=C.stageAxes(cam,p)[0];
+ return 'Y '+p.heading.toFixed(1)+'°';
+}
+A.canvasStand={active:()=>active,available,sync,off,toggle,panel,begin,move,guides,nudge,hit,readout,directions,transform,
  mode:key=>{if(Object.hasOwn(modes,key)){mode=key;message='';A.refresh(true);$('stage').focus({preventScroll:true})}},
  remember:(b,data)=>{recent={file:b.file,data}}};
 })();

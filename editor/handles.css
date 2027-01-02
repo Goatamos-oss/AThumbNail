@@ -1,6 +1,45 @@
 /* Editing only. Keep targets a consistent size as the preview zooms. */
 #edit-pins,.edit-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #edit-pins{z-index:2}
+.axis-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;touch-action:none;overflow:hidden}
+.axis-grip{cursor:grab;touch-action:none}
+.axis-grip.is-grabbed,.axis-grip:active{cursor:grabbing}
+.axis-guide .axis-hit{fill:none;stroke:transparent;stroke-linecap:round;pointer-events:stroke}
+.axis-guide .axis-line,.axis-guide .axis-edge{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+.axis-guide .axis-edge{stroke:rgba(6,11,19,.78);stroke-width:3.7}
+.axis-guide .axis-stem{stroke-width:2.75}
+.axis-guide .axis-cap{fill:currentColor;stroke:#151b27;stroke-width:1.2;stroke-linejoin:round}
+.axis-guide .axis-center,.axis-guide .axis-badge{pointer-events:all;fill:#131b29;stroke:currentColor;stroke-width:1.65}
+.axis-guide text{fill:currentColor;text-anchor:middle;font:700 12px/1 Arial,sans-serif;pointer-events:none;letter-spacing:0}
+.axis-guide .axis-grip:is(:hover,.is-grabbed) .axis-line{stroke-width:3.7}
+.axis-guide .axis-grip:is(:hover,.is-grabbed) .axis-edge{stroke-width:5.6}
+.axis-guide .axis-grip:is(:hover,.is-grabbed) .axis-badge{fill:currentColor}
+.axis-guide .axis-grip:is(:hover,.is-grabbed) text{fill:#131b29}
+.axis-guide .axis-grip:is(:hover,.is-grabbed) .axis-center{fill:#2578ac}
+.axis-guide>g>g:not(.axis-grip) text{fill:#fff}
+#preview #canvas-tools .axis-strip,.space-stage #stage-tools .axis-strip{display:flex;align-items:center;flex-shrink:0;gap:2px;padding:0 5px;margin:0 2px;border-inline:1px solid var(--line,#4b586a);order:1}
+#preview #canvas-tools .axis-strip button,.space-stage #stage-tools .axis-strip button{display:flex;width:auto;min-width:38px;min-height:26px;font-size:12px;padding-inline:9px;line-height:1.3;font-weight:500}
+#preview #canvas-tools .axis-strip button[aria-pressed=true],.space-stage #stage-tools .axis-strip button[aria-pressed=true]{box-shadow:inset 0 -2px currentColor}
+#preview #canvas-tools:has(.axis-strip)>button:not([data-action=canvas-adjust],[data-action=canvas-select],[data-action=canvas-pose],[data-action=canvas-stand]),.space-stage #stage-tools:has(.axis-strip)>button:not([data-stage-tool=select],[data-stage-tool=adjust],[data-stage-tool=pose]){display:none}
+#canvas-tools .axis-strip[hidden],#stage-tools .axis-strip[hidden]{display:none!important}
+@media(max-width:1150px){
+ #preview #canvas-tools .axis-strip button,.space-stage #stage-tools .axis-strip button{padding-inline:5px;min-width:32px}
+ #preview #canvas-tools .axis-strip,.space-stage #stage-tools .axis-strip{gap:0;padding:0 3px}
+}
+@media(max-width:480px){
+ #preview #canvas-tools:has(.axis-strip)>button:is([data-action=canvas-stand],[data-action=canvas-pose]){display:none}
+ #preview #canvas-tools .axis-strip button{min-height:32px}
+}
+.axis-guide .axis-grip.scrub-axis{cursor:ew-resize}
+/* Toolbar icons replace text at compact widths. Mode buttons have no icon. */
+:is(#canvas-tools,#stage-tools) .axis-strip button[data-axis-mode]{
+ font-size:12px!important;width:auto!important;min-width:34px!important;white-space:nowrap;overflow:visible;
+ padding-inline:clamp(5px,.55vw,9px)!important
+}
+@media(max-width:430px){
+ :is(#canvas-tools,#stage-tools) .axis-strip button[data-axis-mode]{min-width:32px!important;padding-inline:4px!important}
+}
+
 .edit-lines{stroke-width:1.25;filter:drop-shadow(0 1px 1px #101833d0)}
 #outline{border:1px dashed #c7dfffcc;box-shadow:0 0 0 1px #0e172545}
 #outline.selected{border:1px solid #b9d6ff;box-shadow:0 0 0 1px #294a9144}

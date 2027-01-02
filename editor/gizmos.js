@@ -170,7 +170,196 @@ function armyGuides(d){
  d.point('near',x,y,'前排','grip',{cls:'row-pin',name:true});
 
 }
+// Drawing and hit testing share the projected directions, including a
+// camera looking almost parallel to an axis. Keep targets in CSS pixels.
+C.transformWidget=(()=>{
+ const colors=['#ff676b','#61df96','#65afff'];
+ const normal=([x,y])=>{const length=Math.hypot(x,y);return [x/length,y/length]};
+ function layout(w,h,center,vectors,canTilt=true,scaleOnly=false,touch=false){
+  const size=clamp(Math.min(w,h)*.19,touch?59:51,touch?83:72);
+  const margin=Math.min(size*1.42+13,w*.46,h*.46);
+  const raw=[center[0]*w/1280,center[1]*h/720];
+  const [x,y]=raw.map((v,i)=>clamp(v,margin,(i?h:w)-margin));
+  const linear=vectors||[[1,0],[0,1],[-.72,.694]];
+  const unit=linear.map((v,i)=>Math.hypot(...v)>.001?normal(v):i===1?[0,-1]:[-.72,.694]);
+  // Use a diagonal handle if the depth vector vanishes in a straight-on
+  // view. A drag along it still moves on the world axis, not the screen.
+  for(let i=1;i<3;i++){
+   const free=([a,b])=>unit.slice(0,i).every(([u,v])=>u*a+v*b<.89);
+   if(!free(unit[i]))unit[i]=[[-.8,.6],[.8,.6],[-.8,-.6],[.8,-.6],[0,-1],[0,1]].find(free)||unit[i];
+  }
+  return {w,h,x,y,raw,unit,linear,size,canTilt,scaleOnly,touch};
+ }
+ function markup(l,drag='',info='',mode='all'){
+  const {w,h,x,y,size:r,unit,raw,touch,scaleOnly}=l,en=C.i18n.english;
+  const labels=en?['Move X','Move Y',scaleOnly||mode==='scale'?'Scale from center':'Move Z','Pitch','Turn','Rotate','Move in view']:
+   ['沿 X 轴移动','沿 Y 轴移动',scaleOnly||mode==='scale'?'以中心缩放':'沿 Z 轴移动','俯仰','转身','旋转','自由移动'];
+  const hit=touch?22:14;
+  function group(key,i,index,body){
+   const name=labels[index]+(mode==='rotate'?(en?' · Drag left or right':' · 左右拖动'):'')+(en?' · Shift for precision':' · Shift 微调');
+   return '<g class="axis-grip'+(mode==='rotate'?' scrub-axis':'')+(drag===key?' is-grabbed':'')+'" data-drag="axis-'+key+'" style="color:'+(colors[i]||'#fff')+'" aria-label="'+name+'"><title>'+name+'</title>'+body+'</g>';
+  }
+  let svg='<svg class="axis-guide" viewBox="0 0 '+w+' '+h+'" role="group" aria-label="'+(en?'Transform':'调整')+'"><g transform="translate('+x+' '+y+')">';
+  if(Math.hypot(x-raw[0],y-raw[1])>1)svg+='<line x2="'+(raw[0]-x)+'" y2="'+(raw[1]-y)+'" stroke="white" opacity=".85" stroke-dasharray="3 4"/>';
+  if(mode==='all'||mode==='rotate')for(const i of (l.canTilt?[2,0,1]:[2])){
+   const dims=' rx="'+(i===0?r*.41:r)+'" ry="'+(i===1?r*.41:r)+'"';
+   const [bx,by]=[[-.30,-.68],[.62,-.32],[.68,.73]][i].map(v=>v*r);
+   const badge=mode==='rotate'?'<circle class="axis-badge" cx="'+bx+'" cy="'+by+'" r="10"/><text x="'+bx+'" y="'+(by+4)+'">'+'XYZ'[i]+'</text>':'';
+   svg+=group('r'+'xyz'[i],i,i+3,'<ellipse'+dims+' class="axis-hit" stroke-width="'+hit+'"/><ellipse'+dims+' class="axis-edge"/><ellipse'+dims+' class="axis-line"/>'+badge);
+  }
+  if(mode==='rotate')svg+='<g><circle r="12" fill="#111923" stroke="#dde4f9"/><text y="4">↔</text></g>';
+  if(mode==='scale')svg+=group('scale',2,2,'<path d="M0 0 L'+r+' '+r+'" class="axis-hit" stroke-width="'+hit+'"/><path d="M0 0 L'+r+' '+r+'" class="axis-edge"/><path d="M0 0 L'+r+' '+r+'" class="axis-line"/><rect x="'+(r-13)+'" y="'+(r-13)+'" width="26" height="26" rx="4" class="axis-badge"/><text x="'+r+'" y="'+(r+4)+'">S</text><circle r="5" class="axis-center"/>');
+  if(mode==='all'||mode==='move')unit.forEach(([u,v],i)=>{
+   if(mode==='move'&&scaleOnly&&i===2)return;
+   const a=(r+9)*u,b=(r+9)*v,tx=(r+27)*u,ty=(r+27)*v;
+   const path='M'+(12*u)+' '+(12*v)+'L'+a+' '+b;
+   const tip=i===2&&scaleOnly?'<rect x="-4.5" y="-4.5" width="9" height="9" rx="1.5"/>':'<path d="M-5 -5L7 0L-5 5Z"/>';
+   svg+=group('t'+'xyz'[i],i,i,'<path class="axis-hit" d="'+path+'L'+tx+' '+ty+'" stroke-width="'+hit+'"/><path class="axis-edge" d="'+path+'"/><path class="axis-line axis-stem" d="'+path+'"/><g class="axis-cap" transform="translate('+a+' '+b+') rotate('+Math.atan2(v,u)/rad+')">'+tip+'</g><circle class="axis-badge" cx="'+tx+'" cy="'+ty+'" r="10"/><text x="'+tx+'" y="'+(ty+4)+'">'+(i===2&&scaleOnly?'S':'XYZ'[i])+'</text>');
+  });
+  if(mode==='move'||mode==='all')svg+=group('xy',3,6,'<circle r="'+(touch?15:10)+'" class="axis-center"/><circle r="3.5" fill="white"/>');
+  if(info){
+   const px=clamp(20,-x+5,w-x-103),py=(y-r>46?-r-29:r+6);
+   svg+='<g transform="translate('+px+' '+py+')"><rect width="98" height="22" rx="5" fill="#101725" opacity=".93"/><text x="49" y="15" fill="#fff">'+esc(info)+'</text></g>';
+  }
+  return svg+'</g></svg>';
+ }
+ // Integrate small steps. Pressing or releasing Shift mid-drag must never
+ // rescale distance already travelled. Unwrap angles at the ±180° seam.
+ function step(d,x,y,fine){
+  const {layout:l,key}=d,px=x*l.w/1280,py=y*l.h/720;
+  const [u,v]=d.last||[d.startX*l.w/1280,d.startY*l.h/720];
+  const k=fine?.025:1;
+  d.last=[px,py];d.dx=(d.dx||0)+(px-u)*k;d.dy=(d.dy||0)+(py-v)*k;
+  if(key==='scale')return (d.dx+d.dy)/Math.SQRT2;
+  if(d.mode==='rotate')return d.dx;
+  if(key[0]==='r'){
+   const angle=(a,b)=>Math.atan2((b-l.y)/(key==='ry'?.41:1),(a-l.x)/(key==='rx'?.41:1));
+   const delta=angle(px,py)-angle(u,v);
+   if(Math.hypot(px-l.x,py-l.y)>5&&Math.hypot(u-l.x,v-l.y)>5)d.turn=(d.turn||0)+k*Math.atan2(Math.sin(delta),Math.cos(delta))/rad;
+   return d.turn||0;
+  }
+  const i='xyz'.indexOf(key[1]),[a,b]=l.unit[i];
+  return d.dx*a+d.dy*b;
+ }
+ function bar(container,mode,onChange){
+  const el=document.createElement('div');
+  el.className='axis-strip';el.setAttribute('role','group');
+  const names=C.i18n.english?['All','Move','Rotate','Scale']:['综合','移动','旋转','缩放'];
+  el.setAttribute('aria-label',C.i18n.english?'Transform mode':'调整方式');
+  for(const [i,k] of ['all','move','rotate','scale'].entries()){
+   const b=document.createElement('button');
+   b.type='button';b.dataset.axisMode=k;b.textContent=names[i];
+   b.setAttribute('aria-pressed',String(k===mode));
+   b.title=[C.i18n.english?'Drag along an arrow or around a ring':'顺着箭头移动，沿圆环旋转',
+    C.i18n.english?'Move along one axis or drag the center':'拖动坐标轴或中心点',
+    C.i18n.english?'Pick a ring and drag left or right · Shift for precision':'按住圆环左右拖动 · Shift 微调',
+    C.i18n.english?'Drag S to resize':'拖动 S 调整大小'][i];
+   b.addEventListener('click',e=>{
+    e.stopPropagation();if(onChange(k)===false)return;
+    for(const item of el.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===b));
+   });
+   el.append(b);
+  }
+  container.append(el);return el;
+ }
+ return {layout,markup,step,bar};
+})();
+let adjusting=false,held=null,axisMode='all',strip=null;
+const axisButton=()=>$('canvas-tools').querySelector('[data-action=canvas-adjust]');
+A.adjusting=()=>adjusting;
+A.endAxis=()=>{held=null};
+A.adjustMode=on=>{
+ adjusting=!!on;held=null;
+ if(on){
+  A.canvasStand.off();A.directPose.off2D();A.showGuides=A.directPick=true;
+  if(A.right!=='object')A.right='object';
+ }
+ A.syncAdjust();
+};
+A.syncAdjust=()=>{
+ if(A.canvasStand.active()||A.directPose?.enabled2D()||A.maskTool||A.space)adjusting=false;
+ if(!adjusting&&strip){strip.remove();strip=null}
+ if(adjusting&&!strip)strip=C.transformWidget.bar($('canvas-tools'),axisMode,k=>{
+  if(held)return false;
+  axisMode=k;A.drawControls();$('stage').focus({preventScroll:true});
+ });
+ axisButton()?.setAttribute('aria-pressed',String(adjusting));
+ if(adjusting)$('canvas-tools').querySelector('[data-action=canvas-select]').setAttribute('aria-pressed','false');
+};
+function transformLayout(active){
+ if(!adjusting||!active||A.right!=='object'||A.many()||A.aimPick)return;
+ const {target:t,box:b}=active,id=A.selection,actor=b.kind==='actor';
+ if(!['label','actor'].includes(b.kind)||!t||t.bind||b.platform||b.pov)return;
+ const p=C.placedStand(A.s.background,t);
+ if(p?C.sceneLocked(A.s.background.view,id):A.positionLocked(id))return;
+ const {width:w,height:h}=surface.getBoundingClientRect();
+ if(w<72||h<72)return;
+ const center=actor&&!p?C.planMarks(t).center:null;
+ const xy=center||[b.x,b.y],vectors=p?A.canvasStand.directions(p,w,h):null;
+ const l=C.transformWidget.layout(w,h,xy,vectors,actor||!!p,!p,matchMedia('(pointer:coarse)').matches);
+ return {l,xy,p,actor};
+}
+function axisStart(base){
+ const active=selection(),layout=transformLayout(active);
+ if(!layout)return null;
+ const {l,xy,p,actor}=layout,t=active.target,key=base.op.slice(5);
+ if(!/^(xy|scale|t[xyz]|r[xyz])$/.test(key)||(!l.canTilt&&/^r[xy]$/.test(key)))return null;
+ const world=p?A.canvasStand.begin(p.id,base.startX,base.startY):null;
+ if(p&&!world)return null;
+ const spinKey=actor?'rotation':p&&(t.id==='atlas-model'||p.projectile)?'modelRoll':'angle';
+ const spin=t[spinKey]||0;
+ return held={...base,key,mode:axisMode,layout:l,xy,world,target:t,actor,spinKey,spin,x:t.x,y:t.y,
+  yaw:t.yaw||0,pitch:t.pitch||0,extent:actor?t.size:t.width};
+}
+function axisDraw(active){
+ const spec=transformLayout(active);
+ if(!spec)return false;
+ const {l,p}=spec;
+ const last=held?.target===active.target?held:null;
+ const html=C.transformWidget.markup(last&&last.key[0]==='r'?last.layout:l,last?.key,last?.info,axisMode);
+ if(overlay.last!==html){overlay.innerHTML=html;overlay.last=html}
+ reframe(active.box,false);
+ const en=C.i18n.english;
+ $('cursor-tip').textContent=en?
+  (p?'XYZ move':'XY move · S scale')+' · Drag a ring to rotate · Shift for precision':
+  (p?'XYZ 移动':'XY 移动 · S 缩放')+' · 拖圆环旋转 · Shift 微调';
+ return true;
+}
+function axisMove(d,x,y,e){
+ const delta=C.transformWidget.step(d,x,y,e.shiftKey);
+ if(d.world){
+  d.info=A.canvasStand.transform(d.world,d,delta)||(C.i18n.english?'Out of view':'超出范围');
+  return;
+ }
+ const {target:t,key:k,layout:l,actor}=d;
+ const fix=n=>Number(n.toFixed(2));
+ const move=(x,y)=>{t.x=clamp(fix(x),-1300,2600);t.y=clamp(fix(y),-1100,1850)};
+ if(k==='xy'||k==='tx'||k==='ty'){
+  move(d.x+(k==='ty'?0:d.dx*1280/l.w),d.y+(k==='tx'?0:d.dy*720/l.h));
+  d.info=k==='xy'?Math.round(t.x)+', '+Math.round(t.y):k[1].toUpperCase()+' '+t[k[1]];
+  if(t.facing==='point')C.syncActorFacing(t);
+  return;
+ }
+ if(k==='tz'||k==='scale'){
+  const size=clamp(Math.round(d.extent*Math.pow(2,delta/130)),actor?55:12,actor?1550:2800);
+  t[actor?'size':'width']=size;
+  d.info=size+' px';
+ }else{
+  const prop=k==='rx'?'pitch':k==='ry'?'yaw':actor?'rotation':'angle';
+  const degrees=(k==='rx'?d.pitch:k==='ry'?d.yaw:d.spin)+delta;
+  t[prop]=k==='ry'?C.turn(Math.round(degrees*10)/10):signed(degrees%360);
+  d.info=k[1].toUpperCase()+' '+Number(t[prop].toFixed(1))+'°';
+ }
+ if(actor){
+  if(t.facing==='point'&&(k==='ry'||k==='rx'))t.facing='fixed';
+  // Both anchors come from the same rig projection. The player's saved
+  // origin is at its feet, but a hand or a sword must not shift the pivot.
+  const [u,v]=C.planMarks(t).center;
+  move(t.x+d.xy[0]-u,t.y+d.xy[1]-v);
+ }
+}
 A.drawControls=(hover,hide=false)=>{
+ A.syncAdjust();
  const pose=A.directPose?.enabled2D();
  const on=!hide&&!!A.frame&&!!A.s&&A.showGuides;
  $('guides-btn').setAttribute('aria-pressed',String(A.showGuides));
@@ -219,6 +408,7 @@ A.drawControls=(hover,hide=false)=>{
  if(A.maskGuides(d)){outline.hidden=true;d.finish();return}
  const active=selection();
  const selected=active&&(A.right==='look'||A.step!=='templates'||A.directPick);
+ if(selected&&axisDraw(active))return;
  if(selected&&A.planeGuides(d,active.box)){
   outline.hidden=true;d.finish();
   $('cursor-tip').textContent=C.i18n.english?'Drag corners to adjust perspective':'拖动四角调整透视';
@@ -279,6 +469,7 @@ A.drawControls=(hover,hide=false)=>{
 const corners={nw:[-1,-1],ne:[1,-1],sw:[-1,1],se:[1,1]};
 A.startControl=(op,x,y,before,proxy=false)=>{
  const base={op,before,startX:x,startY:y};
+ if(op.startsWith('axis-'))return axisStart(base);
  if(op==='slide-group'){
   const group=A.moveSet();
   return A.many()&&group.length?{before,group,startX:x,startY:y}:null;
@@ -326,6 +517,7 @@ function syncControls(){
  }
 }
 A.moveControl=(d,x,y,e)=>{
+ if(d.op.startsWith('axis-')){axisMove(d,x,y,e);syncControls();return}
  const v=A.s.army,l=A.s.light,dx=x-d.startX,dy=y-d.startY;
  const t=d.target,[u,w,z]=d.initial||[0,0,0],op=d.op;
  if(op.startsWith('mask-')){A.moveMaskPoint(d,dx,dy);return}

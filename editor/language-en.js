@@ -940,6 +940,8 @@ C.englishLabels={
  "绘制皮肤":"Paint skin",
  "皮肤 → 绘制与表情":"Skin → Paint and expressions",
  "工程设置 · 修改画幅与导出分辨率":"Project settings · Aspect ratio and export resolution",
+ "调整":"Adjust",
+ "移动、旋转与缩放 · Shift 微调":"Move, rotate and scale · Hold Shift for precision",
  "选择与框选 (V)":"Select or box select (V)",
  "选择":"Select",
  "显示构图辅助":"Show composition guides",

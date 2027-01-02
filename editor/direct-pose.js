@@ -260,7 +260,7 @@ for(const k of ['pointerup','pointercancel','lostpointercapture'])surface.addEve
 function sync(){
  if(active&&!current())active=false;
  for(const k of ['select','pose'])$('canvas-tools').querySelector('[data-action="canvas-'+k+'"]').setAttribute('aria-pressed',String(k==='pose'?active:!active));
- A.canvasStand.sync();
+ A.canvasStand.sync();A.syncAdjust?.();
 }
 function off2D(){active=false;surface.style.cursor='';sync();editor.paint(true)}
 function toggle2D(){

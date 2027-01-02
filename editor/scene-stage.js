@@ -407,6 +407,7 @@ C.placedStand=(b,a)=>{
 };
 C.stageSubjects=s=>[...s.actors,...s.labels.filter(C.spatialLabel)];
 const orient=d=>d.id==='floating-crystal'?['crystalYaw','crystalPitch']:Object.hasOwn(C.mobs,d.id)?['mobYaw','mobPitch']:['modelYaw','modelPitch'];
+C.stageOrient=orient;
 // An off-centre stand sees a different ray from the optical axis. Match
 // that ray to the original 2D lens, including its principal point. Solve
 // in world space once. Orbit, camera switches and dragging an existing
