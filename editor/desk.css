@@ -572,3 +572,15 @@ html[data-desk=true] #library{
  html[data-desk=true] #editor #library #steps button{height:40px;min-height:36px}
  html[data-desk=true] #editor #library #steps button svg{display:none}
 }
+
+/* Official template titles may contain full player names and episode numbers. */
+html #editor #choices .template-card>span:last-child>b.cut{
+ display:block;white-space:normal;overflow-wrap:anywhere;text-wrap:balance
+}
+html[data-desk=true] #template-demo figcaption>div{min-width:0;overflow-wrap:anywhere}
+html[data-desk=true] #template-demo figcaption>div>span{display:block;margin-top:3px}
+html[data-desk=true] #template-demo figcaption>span{white-space:nowrap}
+html[data-desk=true] #editor #choices .template-list{row-gap:9px}
+html[data-desk=true] #editor #choices .template-card>span:last-child>b.cut{
+ line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}

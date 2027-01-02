@@ -8,266 +8,266 @@
 
 ## PVP 对决
 
-- **F056 · 烈焰对小丑**　FlameFrags · [FlameFrags VS ClownPierce](https://www.youtube.com/watch?v=zvJ9Dr3Yp_k)
+- **F056 · FlameFrags VS ClownPierce**　FlameFrags · [FlameFrags VS ClownPierce](https://www.youtube.com/watch?v=zvJ9Dr3Yp_k)
   - 橙红两侧背光，白斜线分割，双名牌顺着头部转向。
   - `60a6c88c27b11207f27af2a702d3c2555487c6c8d788b2d5263ddbcc9be201cc`
-- **CS001 · 踏雪骑战**　CreeperSaladz · [how I made this smp thumbnail](https://www.youtube.com/watch?v=v2SQ7kjq_iw)
+- **CS001 · 这张 SMP 封面是怎么做的**　CreeperSaladz · [how I made this smp thumbnail](https://www.youtube.com/watch?v=v2SQ7kjq_iw)
   - 从低处仰拍，马头靠近镜头，重锤伸向另一侧。雪林背景、马具和骑手装束为本项目绘制。头盔、手臂、缰绳和雪花位置与参考图有差异。
   - `2a07d547ba354b14cf06af7e00b11d68fb793abcbcafc0ff6f90668be0f0efd4`
-- **SH006 · 冰火双刃**　Sharpness · [I Fought Minecraft's Best PvP Player](https://www.youtube.com/watch?v=8xePiRSwVfo)
+- **SH006 · 我挑战了 MC 最强的 PvP 玩家**　Sharpness · [I Fought Minecraft's Best PvP Player](https://www.youtube.com/watch?v=8xePiRSwVfo)
   - 暖色与冷色角色相向，双道发光分隔线，名字在上沿。
   - `02b8f54caf4a52ce1fe016093161b583f1e93934feb307580390993407dd5cf3`
-- **SH030 · 红蓝决斗**　Sharpness · [Sharpness vs Sponker](https://www.youtube.com/watch?v=gfrSW7uHnHs)
+- **SH030 · Sharpness vs Sponker**　Sharpness · [Sharpness vs Sponker](https://www.youtube.com/watch?v=gfrSW7uHnHs)
   - 红青色斜切，右侧的大盾和左侧的亮刃构成对角线。
   - `fe53edf6852f62299e0b889f62d71283c4cb6acc227e3d62aaa3ec6b26578af7`
-- **T016 · 风暴交锋**　Flowtives · [Flowtives vs Swight](https://www.youtube.com/watch?v=FqInsXm76gQ)
+- **T016 · Flowtives vs Swight**　Flowtives · [Flowtives vs Swight](https://www.youtube.com/watch?v=FqInsXm76gQ)
   - 琥珀与紫色云雾，白衣前景和黑衣对手错开，取消名牌。
   - `45fe69d5595d5fab809b365186312d406e2697fd526a3cf3113b55dbc8be06cf`
-- **P001 · 两界交锋**　Parrot · [50,000 Player Minecraft War: Nether VS Overworld](https://www.youtube.com/watch?v=-YEo4K3UcRk)
+- **P001 · 5 万人大战 · 下界 vs 主世界**　Parrot · [50,000 Player Minecraft War: Nether VS Overworld](https://www.youtube.com/watch?v=-YEo4K3UcRk)
   - 两位阵营首领在画面中央交锋，地面河道通向远处。
   - `fb21fd9082a8ac0459c32a96d98a8a683437d6d862b7dd71381f097a5982f1fe`
-- **T005 · 草地追击**　Flowtives · [Flowtives vs TheobaldTheBird](https://www.youtube.com/watch?v=7UAI3Q1Xkuw)
+- **T005 · Flowtives vs TheobaldTheBird**　Flowtives · [Flowtives vs TheobaldTheBird](https://www.youtube.com/watch?v=7UAI3Q1Xkuw)
   - 右侧白衣背影占近景，左侧黑衣持盾，手中道具压低视线。
   - `36ed094b12a5e97a8077707b6ee3d251fc030bba694ffd5c07ad9269f006fabc`
-- **T028 · 凌空一击**　Flowtives · [Flowtives vs Airokun](https://www.youtube.com/watch?v=oi-aXA6H6Eg)
+- **T028 · Flowtives vs Airokun**　Flowtives · [Flowtives vs Airokun](https://www.youtube.com/watch?v=oi-aXA6H6Eg)
   - 左侧近景背身冲刺，右侧腾空，山谷留在人物之间。
   - `44deeabfe4b7a8331a968a8affb76e0059477b0d066645baf64ef6af2b92e415`
-- **T034 · 水晶攻防**　Flowtives · [I Fought Marlow, Minecraft's Biggest Cheater](https://www.youtube.com/watch?v=gqw7hT-KQfg)
+- **T034 · 我和 Marlow 打了一场**　Flowtives · [I Fought Marlow, Minecraft's Biggest Cheater](https://www.youtube.com/watch?v=gqw7hT-KQfg)
   - 两人一前一后夹住水晶，底座和水晶可分别调整。
   - `dd38a14e56ec68544554edc603d253aff919817726e1ad39c7f01117a5c25078`
-- **T031 · 双人守擂**　Flowtives · [100 Players vs 2 Deadliest Players](https://www.youtube.com/watch?v=bTOlKAjAMVo)
+- **T031 · 100 人对战两位最危险的玩家**　Flowtives · [100 Players vs 2 Deadliest Players](https://www.youtube.com/watch?v=bTOlKAjAMVo)
   - 双人背影左右呼应，台阶前的钻甲人群仰望他们。
   - `fc81b09be53eebfdc6738c63f049588900ff8dee1ee88b4bee75fe80c9763168`
-- **MP011 · 双矛交锋**　ManePear · [Spear Master VS Spear Pro](https://www.youtube.com/watch?v=GbzFzRid4Ik)
+- **MP011 · 长矛大师 vs 长矛高手**　ManePear · [Spear Master VS Spear Pro](https://www.youtube.com/watch?v=GbzFzRid4Ik)
   - 青金与紫金两身盔甲对峙，近景两件道具交叉。
   - `5fe4477eb6016a6b7e76d02daa916f5cd79d12963810cb6c91169588e314985d`
-- **F009 · 炽盾迎战**　FlameFrags · [I Became the Strongest on the Unstable SMP](https://www.youtube.com/watch?v=Ym2wmd19S_c)
+- **F009 · 我成了 Unstable SMP 最强玩家**　FlameFrags · [I Became the Strongest on the Unstable SMP](https://www.youtube.com/watch?v=Ym2wmd19S_c)
   - `782ef79b205e604feee3cd74a6901f4fb4611823483d3c25fa765b4dd84bd1d1`
-- **CP003 · 迎面突袭**　ClownPierce · [I made the greatest comeback](https://www.youtube.com/watch?v=IhK0bhnuDmQ)
+- **CP003 · 我最精彩的一次翻盘**　ClownPierce · [I made the greatest comeback](https://www.youtube.com/watch?v=IhK0bhnuDmQ)
   - `96e3465b3ec9f502bfd3ffc3779f410febe5d46904ef844044c2d243c0d88029`
-- **T055 · 双锤交锋**　Flowtives · [I Fought Wemmbu, Minecraft's Greatest Warrior](https://www.youtube.com/watch?v=nWBE1TAofes)
+- **T055 · 我和 Wemmbu 单挑了一场**　Flowtives · [I Fought Wemmbu, Minecraft's Greatest Warrior](https://www.youtube.com/watch?v=nWBE1TAofes)
   - `b7f53cf5deed10716e67c51d595cb5d224fcc6070c30a6364acc10089780d232`
-- **MT056 · 跃斧追击**　MinuteTech · [Can I Get Revenge on Minecraft's Deadliest Player?](https://www.youtube.com/watch?v=btIgiK3ziAE)
+- **MT056 · 我能找最危险的玩家报仇吗？**　MinuteTech · [Can I Get Revenge on Minecraft's Deadliest Player?](https://www.youtube.com/watch?v=btIgiK3ziAE)
   - `4ddec3c8279fda6fee242408b2e3ae282e1fd34e266639a52a09bb9c516b9806`
-- **SH025 · 青锋对小丑**　Sharpness · [Sharpness vs ClownPierce](https://www.youtube.com/watch?v=8JbJr4I_6To)
+- **SH025 · Sharpness vs ClownPierce**　Sharpness · [Sharpness vs ClownPierce](https://www.youtube.com/watch?v=8JbJr4I_6To)
   - `6e4e88b71b3b174a5f55aa90d3b140e6fbec5eda06057f130468f4fb0e68673a`
-- **P002 · 两界对刃**　Parrot · [10,000 Player Minecraft War: Nether VS Overworld](https://www.youtube.com/watch?v=bHxLy6Qza3M)
+- **P002 · 1 万人大战 · 下界 vs 主世界**　Parrot · [10,000 Player Minecraft War: Nether VS Overworld](https://www.youtube.com/watch?v=bHxLy6Qza3M)
   - `4018109e158ef3d6c6d820cb360750d1dbcc4e8f5c5c1e01d11e2c56748fa076`
-- **DO001 · 毒雾猎手**　Doly · [I Fought Minecraft's Deadliest Virus](https://www.youtube.com/watch?v=vson3ZMMu4k)
+- **DO001 · 对抗 MC 里最致命的病毒**　Doly · [I Fought Minecraft's Deadliest Virus](https://www.youtube.com/watch?v=vson3ZMMu4k)
   - `b827754184dc24af9bdd953bd1aeb22f49c5d9006e8a78ca2d5fc52689339b93`
-- **J008 · 末地背击**　Jaden-MAN · [How I RUINED an Entire Minecraft SMP](https://www.youtube.com/watch?v=F3L_PQa4Gsk)
+- **J008 · 我是怎么毁掉整个生存服的**　Jaden-MAN · [How I RUINED an Entire Minecraft SMP](https://www.youtube.com/watch?v=F3L_PQa4Gsk)
   - `73b3964f7ca97aba5502c1696e0597b9123444f9689e473bde963b17d95eac07`
-- **SH005 · 洞中追杀**　Sharpness · [I Got Revenge on Minecraft's Greatest Trapper](https://www.youtube.com/watch?v=v5sq_1kn3tg)
+- **SH005 · 我找陷阱大师报仇了**　Sharpness · [I Got Revenge on Minecraft's Greatest Trapper](https://www.youtube.com/watch?v=v5sq_1kn3tg)
   - `3df1172b0fe0d1c73dfb8035d731d5c68af30784f98266d7a0c635ee7fa3fa79`
-- **T039 · 室内决斗**　Flowtives · [I Fought TheobaldTheBird, Minecraft's Greatest PvP Trainer](https://www.youtube.com/watch?v=GrYGIQW62LM)
+- **T039 · 我挑战了 TheobaldTheBird**　Flowtives · [I Fought TheobaldTheBird, Minecraft's Greatest PvP Trainer](https://www.youtube.com/watch?v=GrYGIQW62LM)
   - `9cb7caa7185513f0f98c955a22c88e84617fae93f55efbc7d0fd7d5ce91e62a9`
-- **MT016 · 幽林围猎**　MinuteTech · [Inside the Twilight Forest Mod](https://www.youtube.com/watch?v=rbnERIj0AI0)
+- **MT016 · 走进暮色森林模组**　MinuteTech · [Inside the Twilight Forest Mod](https://www.youtube.com/watch?v=rbnERIj0AI0)
   - `480efbbc57450c48b0f77b455b7c3228267a7df5227515baed04627414da9317`
-- **S019 · 禁区一刀**　Spoke · [I Almost Got BANNED from the Unstable SMP...](https://www.youtube.com/watch?v=rmaDqwFVD0I)
+- **S019 · 我差点被 Unstable SMP 封号**　Spoke · [I Almost Got BANNED from the Unstable SMP...](https://www.youtube.com/watch?v=rmaDqwFVD0I)
   - `b9836aa724d770ba50c264ed6694ab6f61249e22e243cfe0fee1a95356c79e62`
-- **MP007 · 长枪突进**　ManePear · [I Found Minecraft's Strongest Glitch](https://www.youtube.com/watch?v=zjAUr3_d0Os)
+- **MP007 · 我发现了 MC 最强的 Bug**　ManePear · [I Found Minecraft's Strongest Glitch](https://www.youtube.com/watch?v=zjAUr3_d0Os)
   - `bef3480cdff66806d2a02cb19eac82c099a546b3c9ae952b5a26e12658770dda`
 
 ## 军团阵列
 
-- **S001 · 炽焰要塞**　Spoke · [10,000 Minecraft Player War: END vs NETHER](https://www.youtube.com/watch?v=FZcTjE_PdBU)
+- **S001 · 1 万人大战 · 末地 vs 下界**　Spoke · [10,000 Minecraft Player War: END vs NETHER](https://www.youtube.com/watch?v=FZcTjE_PdBU)
   - 红色高台左侧是黑衣背影，钻甲方阵中轴指向远处城门。
   - `b22d25d5413e420e522f1cb4b910bcf290cdb3deac411287bd04bc2381c35942`
-- **F001 · 洞窟之门**　FlameFrags · [Protecting the Tomb of the Minecraft Mafia](https://www.youtube.com/watch?v=XbNyc7Azh7A)
+- **F001 · 守住黑手党的墓穴**　FlameFrags · [Protecting the Tomb of the Minecraft Mafia](https://www.youtube.com/watch?v=XbNyc7Azh7A)
   - 左侧背影俯瞰紫色方阵，洞窟光束指向队列中线。
   - `7d74d267c011548ba9a5bb8fef928ab0b58ae2bb1481ca8f6f75f77bd93e9530`
-- **W011 · 落日校场**　Wemmbu · [Unstable SMP: The LAW](https://www.youtube.com/watch?v=f_aRA-KcTQs)
+- **W011 · Unstable SMP: The LAW**　Wemmbu · [Unstable SMP: The LAW](https://www.youtube.com/watch?v=f_aRA-KcTQs)
   - 四个人并排站在城墙上，夕阳和远处城门居中。
   - `c2114dc10f5aec47dc315f25dde5376aaec1f7b6e590cca5bd3dec473d27076d`
-- **F014 · 三人迎战**　FlameFrags · [3 Minecraft Pros VS 1000 Hunters](https://www.youtube.com/watch?v=41LpV4EqkoA)
+- **F014 · 3 个高手对战 1000 个猎人**　FlameFrags · [3 Minecraft Pros VS 1000 Hunters](https://www.youtube.com/watch?v=41LpV4EqkoA)
   - 中央三人背靠背，金色山谷两翼铺开钻甲队伍。
   - `b7257badd058ce2ab4b1895e85098eaedd0ec435a9c822841bc5e228b80ec816`
-- **F017 · 冰原独战**　FlameFrags · [2500 Players VS Minecraft Combat Master](https://www.youtube.com/watch?v=YPWMMa4XxLs)
+- **F017 · 2500 人对战格斗大师**　FlameFrags · [2500 Players VS Minecraft Combat Master](https://www.youtube.com/watch?v=YPWMMa4XxLs)
   - 暴风雪中一人举盾，冰台后军团向两侧山坡延伸。
   - `6bd49742d493a219a38b2c87b354b87bc4a0dabc31aade2a55793257c6ff4f2f`
-- **F027 · 空地追兵**　FlameFrags · [100 Players VS Minecraft Combat Master](https://www.youtube.com/watch?v=_cyb2yKhKt4)
+- **F027 · 100 人对战格斗大师**　FlameFrags · [100 Players VS Minecraft Combat Master](https://www.youtube.com/watch?v=_cyb2yKhKt4)
   - 左侧前景俯视，地面和空中两批追兵形成纵深。
   - `1da364b374c120d890c4ff5dfb4b6ca3fb8c1b94045d1560b5bcbd2c60cb0c16`
-- **S003 · 两界冷战**　Spoke · [10,000 Players Simulate COLD WAR in Minecraft](https://www.youtube.com/watch?v=y5IdSoHdkgg)
+- **S003 · 1 万人在 MC 里模拟冷战**　Spoke · [10,000 Players Simulate COLD WAR in Minecraft](https://www.youtube.com/watch?v=y5IdSoHdkgg)
   - 浅色末地与红色下界平分场地，两位主角分立两端。
   - `a5c59cfc280d101f80aa3ba48c03ad28f6c65396c91e858d080670bbe66fa773`
-- **S012 · 千人洞厅**　Spoke · [Searching For 1000 Players Who Went Missing](https://www.youtube.com/watch?v=u21St-Q58GI)
+- **S012 · 寻找失踪的 1000 名玩家**　Spoke · [Searching For 1000 Players Who Went Missing](https://www.youtube.com/watch?v=u21St-Q58GI)
   - 中央举灯的主角正对镜头，人群分成两侧看台。
   - `81aad0b4e22634e2419e9ae04144c1523a3c371fa363fa8c95e2eca274e065ad`
-- **J007 · 王城之战**　Jaden-MAN · [How I Won a Minecraft Civilization War](https://www.youtube.com/watch?v=R63r_wEnnSk)
+- **J007 · 我是怎么赢下文明战争的**　Jaden-MAN · [How I Won a Minecraft Civilization War](https://www.youtube.com/watch?v=R63r_wEnnSk)
   - 主角双持居中，暖色城堡和钻甲军团对称展开。
   - `e5d386f543089c28662059c5a395dd2aff9ae8d75c605328b8193ad91135a6aa`
-- **T046 · 三人守线**　Flowtives · [I Gave Us OP Items to 3v200 (Ft. Feinberg & fruitberries)](https://www.youtube.com/watch?v=jI2PXgY2c5I)
+- **T046 · 穿上神装，3 打 200**　Flowtives · [I Gave Us OP Items to 3v200 (Ft. Feinberg & fruitberries)](https://www.youtube.com/watch?v=jI2PXgY2c5I)
   - 三个队友在开阔草坪并排，后方是整片钻甲队伍。
   - `9b2782ef1ff80ec7f075a67690e0169da5d63319df6e86b9f7e12933709c156e`
 
 ## 建筑探索
 
-- **P006 · 云端白城**　Parrot · [I Built Minecraft's Most Advanced Civilization](https://www.youtube.com/watch?v=1EgS0othQe4)
+- **P006 · 我建起了 MC 最先进的文明**　Parrot · [I Built Minecraft's Most Advanced Civilization](https://www.youtube.com/watch?v=1EgS0othQe4)
   - 左侧草台上站立的绿衣人望向阳光下的白城。
   - `0d17c5d7a745242fbcb5096b14c18402dda4ea5b867469fd73235629bad23946`
-- **W034 · 极冰双峰**　Wemmbu · [How I DESTROYED the Unstable SMP](https://www.youtube.com/watch?v=8bvsM_u1Lh0)
+- **W034 · 我是怎么毁掉 Unstable SMP 的**　Wemmbu · [How I DESTROYED the Unstable SMP](https://www.youtube.com/watch?v=8bvsM_u1Lh0)
   - 紫甲人物举盾站在左前方，双峰和飞雪填充右侧。
   - `66045c24c37aab4d6263b9bbc97b5a5a770145942da14da4d79c17c4cdc66922`
-- **F003 · 赤光监牢**　FlameFrags · [Escaping Terminus: The Deadliest Minecraft Prison](https://www.youtube.com/watch?v=8t8YBu7bdT0)
+- **F003 · 逃出 Terminus 监狱**　FlameFrags · [Escaping Terminus: The Deadliest Minecraft Prison](https://www.youtube.com/watch?v=8t8YBu7bdT0)
   - 左侧蓝红盔甲背影，手中光刃指向红色塔楼出口。
   - `52dd302685f7143b8b91fb8aeaedc759b55517065de8e73a7d66a5541b63ac76`
-- **W028 · 雾上金殿**　Wemmbu · [I Explored Beyond the Minecraft Void](https://www.youtube.com/watch?v=QhxnImk2GFQ)
+- **W028 · 我去了虚空的另一边**　Wemmbu · [I Explored Beyond the Minecraft Void](https://www.youtube.com/watch?v=QhxnImk2GFQ)
   - 狭窄草台边缘站着紫衣人，云中宫殿占画面右半。
   - `1a147b02a254fd199458929e76537df00f600eef270f5dc2bad29635a89a7d28`
-- **P010 · 树洞古堡**　Parrot · [Searching for a Civilization that Doesn't Exist](https://www.youtube.com/watch?v=O-ipuD6qy1Q)
+- **P010 · 寻找一个不存在的文明**　Parrot · [Searching for a Civilization that Doesn't Exist](https://www.youtube.com/watch?v=O-ipuD6qy1Q)
   - 左侧绿衣人提灯抬头，冷色巨树框住远处城堡。
   - `443527929f9b04c7a142d9aae4d7257d3a6851061e75faedd014fd08c88fc70c`
-- **S005 · 异界王宫**　Spoke · [Exploring Minecraft's Forgotten Dimension](https://www.youtube.com/watch?v=lA1ohDqw8XA)
+- **S005 · 探索被遗忘的维度**　Spoke · [Exploring Minecraft's Forgotten Dimension](https://www.youtube.com/watch?v=lA1ohDqw8XA)
   - 黑色背影衬托亮粉高塔，用前景光刃连接宫门。
   - `00119eecdb0612a4ca20a195b809c5522a20303380948408ebcaf2a785f98bb9`
-- **J006 · 钻石金字塔**　Jaden-MAN · [I Became Rich on a Minecraft Civilization SMP](https://www.youtube.com/watch?v=g3llOrMtAfM)
+- **J006 · 我在文明服里发了财**　Jaden-MAN · [I Became Rich on a Minecraft Civilization SMP](https://www.youtube.com/watch?v=g3llOrMtAfM)
   - 左边的紫甲角色双手捧方块，右边塔顶露出天际。
   - `052f56d2bccc2dfeaa663f59743ab12390f3a2a15d7ca3765c060d85e3e69459`
-- **P003 · 深渊监狱**　Parrot · [1000 Players Simulate End Prison in Minecraft](https://www.youtube.com/watch?v=9-j9GWjyWpY)
+- **P003 · 1000 人模拟末地监狱**　Parrot · [1000 Players Simulate End Prison in Minecraft](https://www.youtube.com/watch?v=9-j9GWjyWpY)
   - 高角度俯视，左下角人物向右看向巨大紫色圆井。
   - `6000e3adcd38d38e4cbb758e4fd55da49ed093466b81ca2c8ca56323abfe1911`
-- **W007 · 失踪的朋友**　Wemmbu · [Searching For My Friend Who Went Missing](https://www.youtube.com/watch?v=ZjO0dep5VjU)
+- **W007 · 寻找我失踪的朋友**　Wemmbu · [Searching For My Friend Who Went Missing](https://www.youtube.com/watch?v=ZjO0dep5VjU)
   - 林中小人物居中，背后逆光，像素碎片向右飘散。
   - `df857b03958e9f62e243b25f259b494b7fe0d314e61bd201e90afa248cade2e9`
-- **W044 · 浮空之城**　Wemmbu · [I Discovered a Minecraft Sky Civilization](https://www.youtube.com/watch?v=haxHwlvEN5g)
+- **W044 · 我发现了一个空中文明**　Wemmbu · [I Discovered a Minecraft Sky Civilization](https://www.youtube.com/watch?v=haxHwlvEN5g)
   - 草坡的人物靠右抬头，左上方金色浮城是视觉重心。
   - `6dd834c0a7a58bac94cb2f4027d74f9ae001648dbbe8ed0ebfac9ee8eefd7be8`
-- **P038 · 传送门前**　Parrot · [I Broke into Minecraft's Most Secure Prison](https://www.youtube.com/watch?v=6dtNsa-MGs8)
+- **P038 · 我闯进了 MC 戒备最严的监狱**　Parrot · [I Broke into Minecraft's Most Secure Prison](https://www.youtube.com/watch?v=6dtNsa-MGs8)
   - `5a13f1b2af468d83fa716a72cb055b8f1ab760dc3e319f16d043827c372ba31f`
-- **S010 · 监牢之主**　Spoke · [1000 Players Simulate PRISON in Hardcore Minecraft](https://www.youtube.com/watch?v=FEropZ_Tq7Y)
+- **S010 · 1000 人在极限模式模拟监狱**　Spoke · [1000 Players Simulate PRISON in Hardcore Minecraft](https://www.youtube.com/watch?v=FEropZ_Tq7Y)
   - `758783186dd1671e7290df965640951d23f3468ed9713feeff7af43532e48886`
-- **P020 · 红色金库**　Parrot · [The Hunt for Minecraft's Deadliest Vault](https://www.youtube.com/watch?v=WgJtDIyF0dA)
+- **P020 · 寻找 MC 最危险的金库**　Parrot · [The Hunt for Minecraft's Deadliest Vault](https://www.youtube.com/watch?v=WgJtDIyF0dA)
   - `e032a908c5c1f974b45f2d1f5432c0138b86d9f543d81611cd58acba62e5a47f`
-- **P018 · 深井探灯**　Parrot · [Finding the Tomb of the Minecraft Mafia](https://www.youtube.com/watch?v=irwCY0qNEHg)
+- **P018 · 寻找黑手党的墓穴**　Parrot · [Finding the Tomb of the Minecraft Mafia](https://www.youtube.com/watch?v=irwCY0qNEHg)
   - `b7db20a6e4e081a67b860d5f26dbe59bbfbe9fa3f9e36c9eb8682145f310a327`
-- **CV001 · 密林孤塔**　4CVIT · [Uncovering a Secret Base in Hardcore Minecraft](https://www.youtube.com/watch?v=P0t7vgu6pA0)
+- **CV001 · 我在极限模式找到了秘密基地**　4CVIT · [Uncovering a Secret Base in Hardcore Minecraft](https://www.youtube.com/watch?v=P0t7vgu6pA0)
   - `4c2340376124dc35bc781285f40f4e721849a069884896018a78ee024f785196`
-- **PZ008 · 传送门追踪**　PrinceZam · [Taking Down Minecraft’s Deadliest Exploiter](https://www.youtube.com/watch?v=kkPlqe_fZWM)
+- **PZ008 · 扳倒最危险的卡 Bug 玩家**　PrinceZam · [Taking Down Minecraft’s Deadliest Exploiter](https://www.youtube.com/watch?v=kkPlqe_fZWM)
   - `04d7dc845ca80906f5b70b0d4f945421be0787f88b4d148b1ae69b6ae7539139`
 
 ## 人物剧情
 
-- **F015 · 灰堡前庭**　FlameFrags · [I Joined the Minecraft LAW](https://www.youtube.com/watch?v=F1awawd96H8)
+- **F015 · 我加入了 LAW**　FlameFrags · [I Joined the Minecraft LAW](https://www.youtube.com/watch?v=F1awawd96H8)
   - 钻甲主角站中间，四位紫甲队友从后方跑出。
   - `4c8663a26a064621833d00347e1c69c387c2d96c14b045e40e752253ecc73174`
-- **F020 · 林间对峙**　FlameFrags · [I Got Trained By a Minecraft Spear Master](https://www.youtube.com/watch?v=Wcgk8gEV334)
+- **F020 · 我跟高手学用长矛**　FlameFrags · [I Got Trained By a Minecraft Spear Master](https://www.youtube.com/watch?v=Wcgk8gEV334)
   - 一人站在草地，一人站在高一格的土坡，侧光穿过树叶。
   - `e652eb2782d75dd4302d64c1fce3099d43738951f3f3e1c8eca9b4eba35ff112`
-- **W025 · 巨浪海岸**　Wemmbu · [I Secretly Joined My Enemy's Minecraft Team](https://www.youtube.com/watch?v=QlW3qCTCfK4)
+- **W025 · 我偷偷混进了敌人的队伍**　Wemmbu · [I Secretly Joined My Enemy's Minecraft Team](https://www.youtube.com/watch?v=QlW3qCTCfK4)
   - 紫色背影在沙滩上观察高处队友，背景巨浪向右抬起。
   - `95be16d2818774524173b8ffbc1d5d8f93cb78924e8df05f0fa8f3e6e0a23045`
-- **T024 · 樱林小队**　Flowtives · [when a top ranked player joins your smp...](https://www.youtube.com/watch?v=NFbr6KXdY64)
+- **T024 · 当顶尖玩家加入你的 SMP**　Flowtives · [when a top ranked player joins your smp...](https://www.youtube.com/watch?v=NFbr6KXdY64)
   - 榜首名牌悬在中间人物上方，四个队友朝中间聚拢。
   - `25fdccb5284f0e1261eac9920e3c4d82c6006ade7ac3bc7d29190a562b00e98a`
-- **J004 · 赤夜高台**　Jaden-MAN · [I Became a Minecraft Villain](https://www.youtube.com/watch?v=oGdemvXZQbE)
+- **J004 · 我在 MC 里成了反派**　Jaden-MAN · [I Became a Minecraft Villain](https://www.youtube.com/watch?v=oGdemvXZQbE)
   - 红色逆光从石柱背后升起，四个深色背影围观台上的人。
   - `ca579ef4e6dd04bf9e1eb671a59ef29afd8265ec7f78bf4ef4b4438eaefcf2a6`
-- **J005 · 山谷之巅**　Jaden-MAN · [I Became a Minecraft Hero](https://www.youtube.com/watch?v=dj_t8waqV1E)
+- **J005 · 我在 MC 里成了英雄**　Jaden-MAN · [I Became a Minecraft Hero](https://www.youtube.com/watch?v=dj_t8waqV1E)
   - 金色天空下的高台演讲，四名钻甲观众从下方仰望。
   - `0ea52b8ae1891cb3753517cee404e087a635a94b870487b4f4a7d4a2dc768aad`
-- **T001 · 五色擂台**　Flowtives · [Minecraft's Best Players Simulate PvP Tournament](https://www.youtube.com/watch?v=ke5k6EjAdrg)
+- **T001 · 我办了场顶级 PvP 大赛**　Flowtives · [I Hosted Minecraft's Greatest PvP Tournament](https://www.youtube.com/watch?v=ke5k6EjAdrg)
   - 五位选手站在高台边缘，彩色纵向光束区分人物。
   - `c42f1cfaf56d717e15db7ec51236de45c9a6639573cc1c07470814f513149fa7`
-- **F047 · 潜入包围圈**　FlameFrags · [I Secretly Joined Lifesteal's Deadliest Empire](https://www.youtube.com/watch?v=A6GosR57xEE)
+- **F047 · 我混进了 Lifesteal 最危险的帝国**　FlameFrags · [I Secretly Joined Lifesteal's Deadliest Empire](https://www.youtube.com/watch?v=A6GosR57xEE)
   - 俯视密集的深色盔甲，中央的青色胸甲成为焦点。
   - `db0062c4ecbc863cba8664d9d9ea4a301c20e3faf84aa8cb5fb7e0fe97e65118`
-- **T007 · 最后的反击**　Flowtives · [This Server Mocked Me, So I Got Revenge](https://www.youtube.com/watch?v=Saxbu34HaFA)
+- **T007 · 全服都嘲笑我，我报仇了**　Flowtives · [This Server Mocked Me, So I Got Revenge](https://www.youtube.com/watch?v=Saxbu34HaFA)
   - 前景人物朝右冲刺，三颗红心沿倒下的队员递减。
   - `a95c77b599880b1f4d66ea67dcd9002c76dd80adde0dbc146156b5e29282d648`
-- **TB002 · 冠军之座**　TheobaldTheBird · [Dominating Minecraft's Biggest PVP Tournament](https://www.youtube.com/watch?v=RtC4Gkun7yM)
+- **TB002 · 横扫 MC 最大的 PvP 大赛**　TheobaldTheBird · [Dominating Minecraft's Biggest PVP Tournament](https://www.youtube.com/watch?v=RtC4Gkun7yM)
   - 中心高台和环形观众，右侧的排名与弯箭头突出获胜者。
   - `4166eb27973ba592a2d768c502c1b28700e814471c82c4081aee417dc20f4911`
-- **SH021 · 引力边界**　Sharpness · [I Joined Minecraft's Darkest Servers](https://www.youtube.com/watch?v=yNb5aj4GaRk)
+- **SH021 · 我进了 MC 最黑暗的服务器**　Sharpness · [I Joined Minecraft's Darkest Servers](https://www.youtube.com/watch?v=yNb5aj4GaRk)
   - `f749bb7afd098ddba6205aad3dd44ae0e1b4d2b8e480ea76eae32356f1dd9649`
-- **PZ009 · 星河尽头**　PrinceZam · [Surviving Lifesteal Season 4 \[FULL MOVIE\]](https://www.youtube.com/watch?v=8iPSSfUT4bQ)
+- **PZ009 · Lifesteal 第 4 季（完整版）**　PrinceZam · [Surviving Lifesteal Season 4 \[FULL MOVIE\]](https://www.youtube.com/watch?v=8iPSSfUT4bQ)
   - `49b11fe4366a3d9c3b2ce1998ee4eb34af82b4d537ad33f3c9a922735b1c9b3f`
-- **F031 · 炽翼降临**　FlameFrags · [I Became Powerful on a Hardcore Minecraft Server](https://www.youtube.com/watch?v=1zaoCECm97o)
+- **F031 · 我在极限服里变强了**　FlameFrags · [I Became Powerful on a Hardcore Minecraft Server](https://www.youtube.com/watch?v=1zaoCECm97o)
   - `4632620250e96f940df1bac32754cd1599baba547ccff4ae1bfaebeb0d361c38`
-- **MP005 · 竞速突围**　ManePear · [I Mastered Minecraft Speed](https://www.youtube.com/watch?v=Do7PKfEnelM)
+- **MP005 · 我把 MC 的移速玩明白了**　ManePear · [I Mastered Minecraft Speed](https://www.youtube.com/watch?v=Do7PKfEnelM)
   - `65fd58500153475b802b2ee5c0e2fa0f583cce2e02842a4196b715dc01e57bc8`
-- **W057 · 代码之雨**　Wemmbu · [I Secretly Exploited on a Youtuber SMP!](https://www.youtube.com/watch?v=bSSZ3urVD7g)
+- **W057 · 我在 SMP 里偷偷卡 Bug**　Wemmbu · [I Secretly Exploited on a Youtuber SMP!](https://www.youtube.com/watch?v=bSSZ3urVD7g)
   - `f513f9ae6b600c44286c3c4130364cd3cd83213a4992d093c7148958b54754fe`
-- **S031 · 指令矿车**　Spoke · [The Full Story of WORMHOLE: Minecraft’s Deadliest Exploit](https://www.youtube.com/watch?v=BVnk2k54B6s)
+- **S031 · WORMHOLE 漏洞始末**　Spoke · [The Full Story of WORMHOLE: Minecraft’s Deadliest Exploit](https://www.youtube.com/watch?v=BVnk2k54B6s)
   - `cf3e23ef3f74ed9672a09379a9ef0eb30ead5cc14af3db4e5444291dc48162c1`
-- **F036 · 烈焰孤影**　FlameFrags · [I Got REVENGE on the Unstable SMP](https://www.youtube.com/watch?v=7WMdry6jMxA)
+- **F036 · 我在 Unstable SMP 报了仇**　FlameFrags · [I Got REVENGE on the Unstable SMP](https://www.youtube.com/watch?v=7WMdry6jMxA)
   - `9af915056f70f2880dbeb613e6faddeda277585ceaae59ebc9a065b1573baa4f`
-- **F061 · 金心皇冠**　FlameFrags · [How My Crown RUINED a YouTuber SMP!](https://www.youtube.com/watch?v=JWa03vGLwd8)
+- **F061 · 我的王冠毁了一个 SMP**　FlameFrags · [How My Crown RUINED a YouTuber SMP!](https://www.youtube.com/watch?v=JWa03vGLwd8)
   - `569a2abea69adaf8e9250520dfaf1bf4193cb8166c765f6280ac75dd1bd00513`
-- **F012 · 雾中独战**　FlameFrags · [1000 Players Simulate MIST War in Minecraft](https://www.youtube.com/watch?v=CM3oAbFG48k)
+- **F012 · 1000 人模拟迷雾战争**　FlameFrags · [1000 Players Simulate MIST War in Minecraft](https://www.youtube.com/watch?v=CM3oAbFG48k)
   - `5060af55b3608769200fd64f7b6abcb967da88345a235fb52a29ae598d2c48a9`
-- **W033 · 群龙围城**　Wemmbu · [How I SAVED the Unstable SMP](https://www.youtube.com/watch?v=VBhOumCHKac)
+- **W033 · 我是怎么救下 Unstable SMP 的**　Wemmbu · [How I SAVED the Unstable SMP](https://www.youtube.com/watch?v=VBhOumCHKac)
   - `ab2612eb46e84f651a1061082c930b53138098d52638e14e6602797995a38a91`
-- **J016 · 宝箱微光**　Jaden-MAN · [My Quest for Minecraft's Greatest Wish](https://www.youtube.com/watch?v=V21LktOZVRY)
+- **J016 · 在 MC 里实现最大的愿望**　Jaden-MAN · [My Quest for Minecraft's Greatest Wish](https://www.youtube.com/watch?v=V21LktOZVRY)
   - `0c4d212bc2696ced8995f7ba941f801cef9e38d1c815dbe4707d4d6525beaaae`
-- **F004 · 悬浮秘匣**　FlameFrags · [Searching for a Vault that Doesn't Exist](https://www.youtube.com/watch?v=h68WUZ8b0O0)
+- **F004 · 寻找一座不存在的金库**　FlameFrags · [Searching for a Vault that Doesn't Exist](https://www.youtube.com/watch?v=h68WUZ8b0O0)
   - `192c7ffdedca0fee4ea38c163386be2ab884cb25e359a9aa1bb96df1e8b86154`
-- **MT007 · 紫刃觉醒**　MinuteTech · [I Crafted Minecraft's Strongest Weapons](https://www.youtube.com/watch?v=iePyZLl5IZU)
+- **MT007 · 我合成了 MC 最强的武器**　MinuteTech · [I Crafted Minecraft's Strongest Weapons](https://www.youtube.com/watch?v=iePyZLl5IZU)
   - `f18d0f6f6489c645ca9d7aef2e85f383448e524a19689e9aaf4f222beaaf4f36`
 
 ## 挑战对比
 
-- **T012 · 二十颗心**　Flowtives · [I Got 20 Hearts on the Lifesteal SMP](https://www.youtube.com/watch?v=uHXeKMLOtF8)
+- **T012 · 我在 Lifesteal 拿到了 20 颗心**　Flowtives · [I Got 20 Hearts on the Lifesteal SMP](https://www.youtube.com/watch?v=uHXeKMLOtF8)
   - 两排红心藏在深色背景，中央钻甲角色举起道具。
   - `865b15278906ad18a52b5d580b10bf0d2e81cc47939e5ff79b07a5b51c62e7de`
-- **T085 · 第四场到第三十九场**　Flowtives · [I Played 100 Games Of Hoplite, Here's What Happened (Part 5)](https://www.youtube.com/watch?v=fN6Io4_XRVQ)
+- **T085 · 100 局 Hoplite（第 5 期）**　Flowtives · [I Played 100 Games Of Hoplite, Here's What Happened (Part 5)](https://www.youtube.com/watch?v=fN6Io4_XRVQ)
   - 亮蓝与粉色斜分屏，顶部的场次和左下排名可以改写。
   - `5ec5a97df481630df9a920bdd44494e5eb085901d810d593590c9cf5c60b9554`
-- **T094 · 两局对比**　Flowtives · [I Played 100 Games Of Hoplite, Here's What Happened (Part 2)](https://www.youtube.com/watch?v=TqB7WHtbNGA)
+- **T094 · 100 局 Hoplite（第 2 期）**　Flowtives · [I Played 100 Games Of Hoplite, Here's What Happened (Part 2)](https://www.youtube.com/watch?v=TqB7WHtbNGA)
   - 白线分开草地和末地，两边的装备、场次和标题独立编辑。
   - `4851fff0ee0b6984882d614b3f43b8bd9824f14370d4c62554d2205114c4ca50`
-- **T074 · 不朽之心**　Flowtives · [I Fought Minecraft's Immortal Demon](https://www.youtube.com/watch?v=0CaP8i6MWLQ)
+- **T074 · 我挑战了 MC 里的不死恶魔**　Flowtives · [I Fought Minecraft's Immortal Demon](https://www.youtube.com/watch?v=0CaP8i6MWLQ)
   - 黑色背景上铺满红心，黑衣主角居中，大字压住下沿。
   - `753a2dd7a55da4db7ac46f6bfa3d2ddff2756f491f5a2caecbc4ef0c073b8fea`
-- **S034 · 满仓财富**　Spoke · [I Bankrupted Minecraft's Richest Civilization](https://www.youtube.com/watch?v=KyLqZkfv3BU)
+- **S034 · 我让 MC 最富的文明破产了**　Spoke · [I Bankrupted Minecraft's Richest Civilization](https://www.youtube.com/watch?v=KyLqZkfv3BU)
   - 左侧黑衣角色举着方块，倾斜的背包格子占据右边。
   - `a07a8f3ae203ba67cde1f7489f9cd47b682685e39078defc761d3d71b113ad08`
-- **P048 · 仅剩一颗心**　Parrot · [I Survived Minecraft on 1 Heart](https://www.youtube.com/watch?v=S7jXoxla3Yw)
+- **P048 · 只剩一颗心，我活了下来**　Parrot · [I Survived Minecraft on 1 Heart](https://www.youtube.com/watch?v=S7jXoxla3Yw)
   - 主角举起钻石镐，头顶只剩一颗心，右侧的苦力怕朝镜头闪白。
   - `c3cf52cb77326a31b6b993f72e386b69178f3ec8840204a1b5c774e816a7ac23`
-- **J010 · 金心三叉戟**　Jaden-MAN · [I Collected a God Trident](https://www.youtube.com/watch?v=RntfFsMVVgo)
+- **J010 · 我拿到了神级三叉戟**　Jaden-MAN · [I Collected a God Trident](https://www.youtube.com/watch?v=RntfFsMVVgo)
   - 金心网格与深色地面，人物斜持带有光晕的道具。
   - `26073529cac964f73390e119ba6c000f57db564fcecf05f1b6ff97d756abaabd`
-- **J028 · 幸运生命值**　Jaden-MAN · [Minecraft, But There Are Custom LUCKY Hearts](https://www.youtube.com/watch?v=l1ENOirZuVg)
+- **J028 · 如果 MC 里有幸运爱心**　Jaden-MAN · [Minecraft, But There Are Custom LUCKY Hearts](https://www.youtube.com/watch?v=l1ENOirZuVg)
   - 放大的道具栏和问号爱心略微倾斜，红色箭头指向其中一格。
   - `2a86a78ad645e5e94df38265bf673fdb1ee2c68d8e5d04f6b012d538352b4517`
-- **MP032 · 满血挑战**　ManePear · [How I Got 20 Hearts..](https://www.youtube.com/watch?v=gpfUdiTcWw4)
+- **MP032 · 我是怎么拿到 20 颗心的**　ManePear · [How I Got 20 Hearts..](https://www.youtube.com/watch?v=gpfUdiTcWw4)
   - 蓝天衬托多排红心，黄色背影居中，白色标题贴近顶部。
   - `90235e4e6307b74eb0816a084a87b15d9bc4b7ddf1328b7cb71f61e7f4e0158b`
-- **AC003 · 孤岛生存**　aCookieGod · [I Survived 100 Days in EXPANDING BIOMES in Minecraft Hardcore](https://www.youtube.com/watch?v=c5Ij6Dl5n84)
+- **AC003 · 群系不断扩大，极限生存 100 天**　aCookieGod · [I Survived 100 Days in EXPANDING BIOMES in Minecraft Hardcore](https://www.youtube.com/watch?v=c5Ij6Dl5n84)
   - 高空俯视小块地形，四角有向外的箭头，天数在右上。
   - `c894be645a4901c4bf64accb5f06f0ee0a5d85e8446934e56eb4a6aa72bbdfcc`
-- **MT053 · 1252 连击**　MinuteTech · [Minecraft's Hardest World Records](https://www.youtube.com/watch?v=RKck9xYj1Rg)
+- **MT053 · MC 最难打破的世界纪录**　MinuteTech · [Minecraft's Hardest World Records](https://www.youtube.com/watch?v=RKck9xYj1Rg)
   - `43be469ee12bcc58be3452f794b7c89d66316ce40932a468efa1f6365fac0053`
-- **T109 · 雷霆战锤**　Flowtives · [The Best Legendary In Hoplite Battle Royale](https://www.youtube.com/watch?v=7kCMhVn7xn0)
+- **T109 · Hoplite 大逃杀最强传说装备**　Flowtives · [The Best Legendary In Hoplite Battle Royale](https://www.youtube.com/watch?v=7kCMhVn7xn0)
   - `19c2888ae10e207e5a2ddc372be5062fad9aa012bbdef71b9141c80df1b5a180`
-- **F048 · 重锤附魔**　FlameFrags · [I Collected Minecraft's Strongest Weapon](https://www.youtube.com/watch?v=LHgxg0NjDCs)
+- **F048 · 我收藏了 MC 最强的武器**　FlameFrags · [I Collected Minecraft's Strongest Weapon](https://www.youtube.com/watch?v=LHgxg0NjDCs)
   - `8ef02d914adc978f79936f5a26771aba10394649fd7dfe858de9e03ed018029d`
-- **T089 · 装备评级**　Flowtives · [I Ranked EVERY Hoplite Legendary](https://www.youtube.com/watch?v=NgItMmEWk3g)
+- **T089 · 给 Hoplite 的传说装备排名**　Flowtives · [I Ranked EVERY Hoplite Legendary](https://www.youtube.com/watch?v=NgItMmEWk3g)
   - `6b87130fc891a7661956c6b84504b51b61eb42d362c8a0f332d1aa82849a6b59`
-- **J011 · 无限伤害**　Jaden-MAN · [I Used Minecraft's Strongest Weapons](https://www.youtube.com/watch?v=ZP2fkQPLt6w)
+- **J011 · 我用上了 MC 最强的武器**　Jaden-MAN · [I Used Minecraft's Strongest Weapons](https://www.youtube.com/watch?v=ZP2fkQPLt6w)
   - `a5eb2485d08fcd2196b8fa800e94f5f12780864f3390b0d435fdc8729a13d9a5`
-- **S047 · 全身增益**　Spoke · [I drank funny potions in Minecraft…](https://www.youtube.com/watch?v=fGrSUywrU3g)
+- **S047 · 我喝了几瓶奇怪的药水**　Spoke · [I drank funny potions in Minecraft…](https://www.youtube.com/watch?v=fGrSUywrU3g)
   - `95b866159af4a977cd33e3248735a123d4c027dc25bde952785396d9824b863e`
-- **T099 · 冠军奖杯**　Flowtives · [The #1 Player Shows You How to Win Every Hoplite Game](https://www.youtube.com/watch?v=h15eK71cEFU)
+- **T099 · 榜一教你怎么赢 Hoplite**　Flowtives · [The #1 Player Shows You How to Win Every Hoplite Game](https://www.youtube.com/watch?v=h15eK71cEFU)
   - `8b43f26965895a3fb4b1cdd4bab0bddd033c79e56e90bf413ab903c7e096f298`
-- **MP041 · 不死图腾**　ManePear · [This Minecraft Player Cannot Die](https://www.youtube.com/watch?v=8PgbD3aa0sQ)
+- **MP041 · 这个玩家怎么都死不了**　ManePear · [This Minecraft Player Cannot Die](https://www.youtube.com/watch?v=8PgbD3aa0sQ)
   - `16d30ff76317cdf7dabf9a6b3e866da0caa51a85ee5a070a6abff8f6f752c626`
-- **MW012 · 水晶挡得住吗**　Marlow · [HOW TO SHIELD in Minecraft Crystal PVP](https://www.youtube.com/watch?v=AerA1XRNbx8)
+- **MW012 · 水晶 PvP 怎么用盾牌**　Marlow · [HOW TO SHIELD in Minecraft Crystal PVP](https://www.youtube.com/watch?v=AerA1XRNbx8)
   - `b37dd569316050db8ac6e3f9d00dc0baf43b7e18164884d14c9f233545f62f0b`
-- **TB014 · 金色里程碑**　TheobaldTheBird · [Breezin'](https://www.youtube.com/watch?v=xmc-m2jgpRw)
+- **TB014 · Breezin'**　TheobaldTheBird · [Breezin'](https://www.youtube.com/watch?v=xmc-m2jgpRw)
   - `bcbc9259fb86ac935e9806c28d997b6ecd2dc44d2a73b199f8a360024370eb53`
-- **MT004 · 成就猎手**　MinuteTech · [I Hunted All 1,202 Minecraft Advancements](https://www.youtube.com/watch?v=0jSEH6f4Sdo)
+- **MT004 · 我挑战了全部 1202 项进度**　MinuteTech · [I Hunted All 1,202 Minecraft Advancements](https://www.youtube.com/watch?v=0jSEH6f4Sdo)
   - `7322c5064d38dd72704409272ddede08ae79f85a7150a4aeca5b7868adb81285`
-- **MW007 · 重锤段位**　Marlow · [\[Tier 1\] Minecraft 1.21 Mace PvP Montage](https://www.youtube.com/watch?v=WC8e5p09xLU)
+- **MW007 · 1.21 重锤 PvP 一阶集锦**　Marlow · [\[Tier 1\] Minecraft 1.21 Mace PvP Montage](https://www.youtube.com/watch?v=WC8e5p09xLU)
   - `89a8c6491443eedb674bfd62f4bac09faaf462345a80628fe9541dfe4a004435`
-- **WA003 · 三种生命上限**　Wallibear · [We Added MORE CUSTOM HEARTS to Minecraft...](https://www.youtube.com/watch?v=OAlohhHQS5k)
+- **WA003 · 我们又给 MC 加了自定义爱心**　Wallibear · [We Added MORE CUSTOM HEARTS to Minecraft...](https://www.youtube.com/watch?v=OAlohhHQS5k)
   - `efe92a0f21bc313eb1f4da1d8213604dd75bd137b2e3f5c5d98954a6d08cd39d`
-- **J021 · 神剑任务**　Jaden-MAN · [My Quest to Obtain a God Sword](https://www.youtube.com/watch?v=MYUl5Dd9NMo)
+- **J021 · 寻找一把神剑**　Jaden-MAN · [My Quest to Obtain a God Sword](https://www.youtube.com/watch?v=MYUl5Dd9NMo)
   - `961f6179b84602a451a0753a432a0cc00e1a8d220c6bfa4b0ee16bf6d94a6649`
-- **WU011 · 全成就达成**　Wunba · [I Got All 1,155 Achievements in Minecraft](https://www.youtube.com/watch?v=LHb6u69dZtg)
+- **WU011 · 我拿到了全部 1155 个成就**　Wunba · [I Got All 1,155 Achievements in Minecraft](https://www.youtube.com/watch?v=LHb6u69dZtg)
   - `e03a5789cfea30dfcee13fa4804790ac8583589de7b73f31ceb7a2e0f53917d4`
-- **XN006 · 融合配方**　xNestorio · [Minecraft, But Crafts Are Fused…](https://www.youtube.com/watch?v=fDVx33HmfwU)
+- **XN006 · 如果合成配方能融合**　xNestorio · [Minecraft, But Crafts Are Fused…](https://www.youtube.com/watch?v=fDVx33HmfwU)
   - `810577fc7fa34ef3129adb95121ddc47a98881304b3979496782f4688533a41a`
-- **MP023 · 无限伤害**　ManePear · [I Got Minecraft's Strongest Weapon](https://www.youtube.com/watch?v=5QDzN36Wkp8)
+- **MP023 · 我拿到了 MC 最强的武器**　ManePear · [I Got Minecraft's Strongest Weapon](https://www.youtube.com/watch?v=5QDzN36Wkp8)
   - `d0197e792b18ee34bffc259f6c159b20e4be117d285c141f0705e1b25c6a79e7`

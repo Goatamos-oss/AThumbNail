@@ -93,13 +93,13 @@ function white(g,d){
  edge(g,slant,d.border,d.edge);paint(g,slant,d.color);g.restore();
 }
 const vs='对决 对战 单挑 versus VS 1v1 双人 黄金 比赛';
-add(0,'vs-pixel','VS · 全黄像素','C58',squared,[144,79],198,{color:'#fff109',border:6},vs);
+add(0,'vs-pixel','黄色像素 VS','C58',squared,[144,79],198,{color:'#fff109',border:6},vs);
 add(0,'vs-gold','VS · 浮雕金','B60',metal,[177,128],232,{color:'#fff9c8',bottom:'#ed9220',edge:'#532006',border:4,shine:true},vs);
-add(0,'vs-stroke','VS · 金色笔锋','A110',flame,[137,143],213,{color:'#fff08b',bottom:'#ff7704',edge:'#21070a',border:6,shine:true},vs);
+add(0,'vs-stroke','金色手写 VS','A110',flame,[137,143],213,{color:'#fff08b',bottom:'#ff7704',edge:'#21070a',border:6,shine:true},vs);
 add(0,'vs-rank','VS · 错位金标','D14',splitGold,[139,132],137,{color:'#fff400',bottom:'#ff8610',edge:'#9e4500',border:3,shine:true},vs);
 add(0,'vs-red','VS · 赤焰','A106',flame,[137,143],218,{color:'#ff2911',bottom:'#100414',edge:'#fff7f1',shine:true},vs);
 add(0,'vs-neon','VS · 电蓝','D33',charged,[139,132],191,{edge:'#1498ff',bottom:'#0048ae',shine:true},vs);
 add(0,'vs-white','VS · 白光','C212',white,[163,149],187,{edge:'#fcfaf6',border:0,shine:true},vs);
-add(0,'vs-rim','VS · 黑边','D12',white,[163,149],164,{edge:'#000000',border:13},vs);
+add(0,'vs-rim','黑边白字 VS','D12',white,[163,149],164,{edge:'#000000',border:13},vs);
 C.badgeCanvas={art,add,wash,shade,group};
 })();

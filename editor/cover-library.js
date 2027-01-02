@@ -20,7 +20,8 @@ function read(id){
   script.onload=()=>{
    script.remove();
    if(doc?.format!=='athumbnail'||doc.project?.ref!==id||doc.project.trace||doc.custom)return fail();
-   resolve(doc);
+   // This loader only receives built-in templates. Imported projects retain their names.
+   resolve({...doc,project:{...doc.project,name:C.refIndex[id].name}});
   };
   script.onerror=()=>{script.remove();fail()};
   const remote=location.protocol==='https:'&&!window.chrome?.webview&&!window.aThumbDesktop;

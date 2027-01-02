@@ -252,7 +252,9 @@ function hover(target){
  // The catalogue already has a render. Don't load or autosave a second project.
  previewTimer=setTimeout(()=>{
   if(hovered!==target||!target.isConnected||!img.complete||!img.naturalWidth||!$('busy').hidden||document.querySelector('dialog[open]')||current)return;
-  const overlay=build('div','',`<figure><img alt=""><figcaption><b>${esc(d.name)}</b><span translate="no">${esc(d.creator)} · ${esc(d.id)}</span></figcaption></figure>`);
+  const label=C.i18n?.english?d.en:d.name;
+  const original=label===d.title?'':`<span translate="no">${esc(d.title)}</span>`;
+  const overlay=build('div','',`<figure><img alt=""><figcaption><div><b>${esc(d.name)}</b>${original}</div><span translate="no">${esc(d.creator)} · ${esc(d.id)}</span></figcaption></figure>`);
   overlay.id='template-demo';overlay.setAttribute('aria-hidden','true');
   overlay.querySelector('img').src=img.currentSrc||img.src;
   $('stage').append(overlay);

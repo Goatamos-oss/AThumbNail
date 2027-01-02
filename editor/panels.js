@@ -86,7 +86,7 @@ const search=(hint,val,id='query')=>`<label class="search">${icon('search')}<inp
 const details=(name,content,open=true,ic='tune')=>`<details class="block" ${open?'open':''} data-id="${esc(name)}"><summary>${icon(ic)}${esc(name)}</summary>${content}</details>`;
 const blank=txt=>`<div class="empty">${esc(txt)}</div>`;
 const thumb=(type,id,w,h,label='')=>`<canvas data-preview="${type}" data-key="${esc(id)}" width="${w}" height="${h}" aria-label="${esc(label)}"></canvas>`;
-const card=(action,key,media,name,selected=false,cap='')=>`<button class="tile" data-action="${action}" data-val="${esc(key)}" title="${esc(name+(cap?' · '+cap:''))}" aria-pressed="${selected}">${media}<span class="cut">${esc(name)}</span>${cap?`<small>${esc(cap)}</small>`:''}</button>`;
+const card=(action,key,media,name,selected=false,cap='')=>`<button class="tile" data-action="${action}" data-val="${esc(key)}" title="${esc(name+(cap?' · '+cap:'')+(action==='label'?C.elementVideoHint(C.byLabel[key]):''))}" aria-pressed="${selected}">${media}<span class="cut">${esc(name)}</span>${cap?action==='label'?`<small class="cut">${esc(C.elementVideo(C.byLabel[key])?.short||cap)}</small>`:`<small>${esc(cap)}</small>`:''}</button>`;
 const steps=[['templates','选模板','templates'],['backgrounds','换背景','mountain'],['actors','角色','user'],['elements','加元素','sticker']];
 const A=C.app={$,esc,icon,btn,act,bar,option,choose,note,line,section,search,details,blank,thumb,card,steps,
  elementMode:'2d',step:'templates',right:'object',selection:'hero',currentActor:'hero',query:'',category:'',tab:'skin',hand:'right',trimPart:'all',armyTab:'shape',bgGroup:'plates',joint:'head',fx:'',effectType:'glow',sceneThumbs:new Map(),page:48};
@@ -402,7 +402,7 @@ A.choices=()=>{
   html=(A.desk.active()?'':section(arr.length+' 套模板',q||A.category||A.favoritesOnly?btn('all-templates','显示全部','','','flat'):''))+'<p style="font-size:12px;line-height:1.5;margin:4px 0 10px;opacity:.86">'+(C.i18n?.english?'Some templates are still being refined. These previews do not represent the final quality.':'部分模板仍在打磨，当前预览不代表最终成品质量。')+'</p><div class="template-list">'+
    arr.map(d=>{
     const chosen=d.id===s.ref,src=C.local.cards[d.id]||C.local.photos[d.plate];
-    return `<div class="template-row"><button class="template-card" data-action="apply-template" data-val="${d.id}" aria-pressed="${chosen}" title="${esc(d.creator+' · '+d.title)}">${src?img(src,d.name):'<span class="missing-preview">模板预览</span>'}<span><b class="cut">${esc(d.name)}</b><small>${esc(d.creator)} · ${d.id}${C.hasModelFit(d.id)?' · Hoplite':''}</small></span></button>${A.favoriteButton(d.id)}</div>`;
+    return `<div class="template-row"><button class="template-card" data-action="apply-template" data-val="${d.id}" aria-pressed="${chosen}" title="${esc(d.creator+' · '+d.title+'\n'+d.url)}">${src?img(src,d.name):'<span class="missing-preview">模板预览</span>'}<span><b class="cut">${esc(d.name)}</b><small>${esc(d.creator)} · ${d.id}${C.hasModelFit(d.id)?' · Hoplite':''}</small></span></button>${A.favoriteButton(d.id)}</div>`;
    }).join('')+'</div>';
   if(C.modelMatches(s).length)html=A.desk.active()?html+A.modelButton(A.actor(),true):A.modelButton(A.actor(),true)+html;
   if(!arr.length&&A.desk.active())html+=btn('all-templates','显示全部','undo','','wide');

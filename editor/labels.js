@@ -32,20 +32,20 @@ function entry(group,type,id,name,ref,options={}){
  list.push({group,type,id,name,ref:study[id]||ref||'',width:184,opacity:100,color:'#ffffff',angle:0,edge:'#000000',border:0,...options});
 }
 const hudName={normal:'普通',hardcore:'极限',absorbing:'吸收',frozen:'冰冻',poisoned:'中毒',withered:'凋零',vehicle:'坐骑'};
-const hueName={count:'数字 1',classic:'经典红心',hard:'极限红心',half:'最后半心',flat:'纯红',empty:'空槽',plain:'普通',earth:'大地',diamond:'钻石',shadow:'暗影',slime:'黏液',gold:'金色',royal:'紫晶'};
+const hueName={count:'数字 1',classic:'经典红心',hard:'极限红心',half:'最后半心',flat:'纯红爱心',empty:'空槽',plain:'白色爱心',earth:'橙色爱心',diamond:'青色爱心',shadow:'深紫色爱心',slime:'黏液',gold:'金色',royal:'紫晶'};
 C.heartStyles={...hudName,hardcore:'极限模式',absorbing_hardcore:'极限模式 · 吸收',gold_hardcore:'极限模式 · 金色调',mystery:'问号金心',
  ...Object.fromEntries(M.samples.map(m=>[m.id,hueName[m.id]||m.id]))};
-entry(heart,'heart','hardcore','极限模式','',{icon:'hardcore',width:178,fill:1});
+entry(heart,'heart','hardcore','极限模式红心','',{icon:'hardcore',width:178,fill:1});
 entry(heart,'heart','single','普通红心','',{icon:'normal',fill:1});
-entry(heart,'bar','double-life','双排二十心','',{width:940,icon:'classic',rows:2,cols:10,fill:20,angle:1.1});
-entry(heart,'bar','hard-life','极限十心','',{width:685,icon:'hardcore',rows:1,cols:10,fill:10});
-entry(heart,'bar','last-life','百心剩半','',{width:485,icon:'hardcore',rows:10,cols:10,fill:.5,angle:3.1});
-entry(heart,'bar','mystery-life','未知血量','',{width:720,icon:'mystery',rows:1,cols:10,fill:10,angle:3});
+entry(heart,'bar','double-life','双排 20 颗心','',{width:940,icon:'classic',rows:2,cols:10,fill:20,angle:1.1});
+entry(heart,'bar','hard-life','10 颗极限红心','',{width:685,icon:'hardcore',rows:1,cols:10,fill:10});
+entry(heart,'bar','last-life','100 颗心剩半颗','',{width:485,icon:'hardcore',rows:10,cols:10,fill:.5,angle:3.1});
+entry(heart,'bar','mystery-life','问号血条','',{width:720,icon:'mystery',rows:1,cols:10,fill:10,angle:3});
 entry(heart,'heart','mystery','问号金心','',{icon:'mystery',fill:1});
-entry(heart,'callout','focus-life','极限模式放大框','',{width:475,icon:'hardcore',color:'#ff0000',fill:1});
+entry(heart,'callout','focus-life','红心放大框','',{width:475,icon:'hardcore',color:'#ff0000',fill:1});
 for(const v of M.samples)entry(heart,'sample','sample-'+v.id,hueName[v.id]||v.id,v.ref,{width:C.clamp(Math.round(v.s*9),105,244),icon:v.id,angle:v.ang||0});
 for(const [key,title] of Object.entries(hudName)){
- if(!['normal','hardcore','vehicle'].includes(key))entry(heart,'heart','hp-'+key,title+'红心','',{icon:key,fill:1});
+ if(!['normal','hardcore','vehicle'].includes(key))entry(heart,'heart','hp-'+key,({"absorbing":"吸收金心","frozen":"冰冻爱心","poisoned":"中毒爱心","withered":"凋零爱心"})[key]||title+'红心','',{icon:key,fill:1});
  entry(heart,'heart','half-'+key,title+'半心','',{icon:key,fill:.5});
  entry(heart,'heart','empty-'+key,title+'空槽','',{icon:key,fill:0});
  for(const n of [1,2,3]){
@@ -54,49 +54,49 @@ for(const [key,title] of Object.entries(hudName)){
  }
 }
 for(const [id,name,ref,icon,rows,cols,fill,angle] of [
- ['almost','残血','','normal',1,10,.5,.58],['five','五心挑战','','normal',1,5,5,0],
- ['hundred','百心上限','','normal',10,10,100,3.1],['lifewall','极限红心墙','','hardcore',2,10,20,0],
- ['goldwall','金心墙','','absorbing',3,10,30,0],['mythwall','红心墙','','normal',4,10,40,0]
+ ['almost','只剩半颗心','','normal',1,10,.5,.58],['five','5 颗红心','','normal',1,5,5,0],
+ ['hundred','100 颗红心','','normal',10,10,100,3.1],['lifewall','极限红心背景','','hardcore',2,10,20,0],
+ ['goldwall','三排金心背景','','absorbing',3,10,30,0],['mythwall','四排红心背景','','normal',4,10,40,0]
 ])entry(heart,'bar',id,name,ref,{width:id.endsWith('wall')?1240:610,icon,rows,cols,fill,angle,behind:id.endsWith('wall'),opacity:id.endsWith('wall')?68:100,wide:id.endsWith('wall')});
 for(const [id,name,ref,text,color,bracket,bg,width,slant=0,shadow=false] of [
- ['rank','方括号排名','','#1','#ffff00','#ffffff',86,244],
+ ['rank','排名标签 [#1]','','#1','#ffff00','#ffffff',86,244],
  ['player','半透明玩家名','','Player','#ffffff','',51,310],
- ['forward','右倾玩家名','','FlameFrags','#ffffff','',52,432,.145],
- ['backward','左倾玩家名','','ClownPierce','#ffffff','',52,399,-.18],
- ['level','荧光等级','','LEVEL 1','#ffff00','#96ff00',62,337],
- ['ht','黄色段位框','','HT1','#ffffff','#ffff00',89,298],
- ['ht-red','红色段位框','','HT1','#ffffff','#ff0000',61,301],
- ['youtube','频道头衔','','YOUTUBE','#ffffff','#ef0000',0,490,0,true],
+ ['forward','右倾玩家名牌','','FlameFrags','#ffffff','',52,432,.145],
+ ['backward','左倾玩家名牌','','ClownPierce','#ffffff','',52,399,-.18],
+ ['level','等级标签','','LEVEL 1','#ffff00','#96ff00',62,337],
+ ['ht','HT1 黄括号','','HT1','#ffffff','#ffff00',89,298],
+ ['ht-red','HT1 红括号','','HT1','#ffffff','#ff0000',61,301],
+ ['youtube','YouTube 头衔','','YOUTUBE','#ffffff','#ef0000',0,490,0,true],
  ['talk','像素对白','','等等我','#ffffff','',0,306,0,true],
- ['cannot','状态对白','',"can't move",'#ffffff','',0,430,0,true],
- ['price','像素价格','','$100','#ffffff','',0,430],
+ ['cannot','无法移动提示','',"can't move",'#ffffff','',0,430,0,true],
+ ['price','白色价格标签','','$100','#ffffff','',0,430],
  ['time','倒计时','','03:45','#ff1717','',90,194],
- ['notify','聊天记录','','Player joined the game','#ffffff','',36,555,0,true],
- ['difficulty','灰色难度牌','','Difficulty: Cursed','#ffffff','',63,548,0,true],
- ['mystery-user','隐藏身份','','?','#ffffff','',0,108,0,true],
+ ['notify','玩家加入提示','','Player joined the game','#ffffff','',36,555,0,true],
+ ['difficulty','游戏难度提示','','Difficulty: Cursed','#ffffff','',63,548,0,true],
+ ['mystery-user','问号名牌','','?','#ffffff','',0,108,0,true],
  ['level-number','经验等级','','1000','#80ff20','',0,260,0,true]
 ])entry(tag,'name',id,name,ref,{text,color,bracket,bg,width,slant,shadow,...(id==='price'?{x:240,y:128,angle:-17}:{}),...(['talk','cannot'].includes(id)?{textBorder:true}:{})});
 // The prefix, main copy and score are independent so a different name
 // cannot stretch a rank badge. Draw all three with the current pack font.
 for(const [id,name,text,color,bg,width,props] of [
- ['prize','荧光价格','1000$','#70ff54',37,338,{shadow:true}],
- ['tier-tag','发光段位','LT2','#ffffff',55,234,{angle:-4,shine:true}],
- ['hidden-talk','红字遮挡','%#!$&','#ff2020',93,225,{}],
- ['vip-chat','私聊消息','wait for me','#ffffff',55,790,{prefix:'VIP',badgeColor:'#d69819',suffix:'',sender:'Player',shadow:true}],
- ['vip-board','金色排行榜','FLOWTIVES','#ffcb27',54,710,{prefix:'VIP',badgeColor:'#d5a400',suffix:'1046',shadow:true}],
- ['creator-board','红色排行榜','Player','#ff4b54',54,710,{prefix:'YOUTUBE',badgeColor:'#da2a22',suffix:'1044',shadow:true}],
- ['pixel-green','绿字立体','BEST','#39ff21',54,468,{shadow:true,pixelBold:true}],
- ['pixel-gold','金字立体','EUROPE','#ffcc00',54,602,{shadow:true,pixelBold:true}]
+ ['prize','绿色金额标签','1000$','#70ff54',37,338,{shadow:true}],
+ ['tier-tag','发光 LT2 段位','LT2','#ffffff',55,234,{angle:-4,shine:true}],
+ ['hidden-talk','屏蔽词符号','%#!$&','#ff2020',93,225,{}],
+ ['vip-chat','VIP 私聊消息','wait for me','#ffffff',55,790,{prefix:'VIP',badgeColor:'#d69819',suffix:'',sender:'Player',shadow:true}],
+ ['vip-board','VIP 玩家得分','FLOWTIVES','#ffcb27',54,710,{prefix:'VIP',badgeColor:'#d5a400',suffix:'1046',shadow:true}],
+ ['creator-board','YouTube 得分','Player','#ff4b54',54,710,{prefix:'YOUTUBE',badgeColor:'#da2a22',suffix:'1044',shadow:true}],
+ ['pixel-green','绿色像素字','BEST','#39ff21',54,468,{shadow:true,pixelBold:true}],
+ ['pixel-gold','金色像素字','EUROPE','#ffcc00',54,602,{shadow:true,pixelBold:true}]
 ])entry(tag,'name',id,name,'',{text,color,bg,width,slant:0,shadow:false,bracket:'',...props});
 for(const [id,name,ref,text,color,width] of [
  ['power','黑边大字','','INFINITE POWER','#ffffff',622],
  ['dmg','伤害标题','','DAMAGE','#ffffff',511],
  ['infty','无限符号','','∞','#ffffff',430],
  ['immortal','粗描边标题','',"CAN’T DIE",'#ffffff',632],
- ['countdown','天数','','第 100 天','#ffdf30',480],
- ['unknown','疑问','','???','#ffffff',264]
+ ['countdown','生存天数标题','','第 100 天','#ffdf30',480],
+ ['unknown','三个问号','','???','#ffffff',264]
 ])entry(titles,'title',id,name,ref,{text,color,width,border:6,edge:'#090608'});
-C.titleStyles={classic:'黑边大字',impact:'冲击斜体',island:'方块立体',ice:'冰蓝切面',metal:'金属高光',print:'预告衬线',mono:'等宽字'};
+C.titleStyles={classic:'黑边大字',impact:'加粗斜体',island:'立体方块字',ice:'冰蓝渐变字',metal:'金属高光',print:'电影衬线字',mono:'等宽字'};
 for(const [style,[title]] of Object.entries(C.depthRecipes)){
  C.titleStyles[style]=title;
  entry(titles,'title','font-'+style,title,'',{width:style==='prism'?970:570,...C.titleRecipe(style)});
@@ -110,8 +110,8 @@ for(const [style,text,color,bottom,edge,border,depth] of [
  ['mono','00:01','#f4fff9','#6efdda','#092020',4,0]
 ])entry(titles,'title','font-'+style,C.titleStyles[style],'',{width:530,text,style,color,bottom,edge,border,depth});
 for(const [id,name,ref,color,form] of [
- ['focus','红圈指示','','#ff0000','circle'],['identify','高亮选区','','#ffec00','box'],
- ['voice','语音声波','','#0d0d13','waves'],['corner','四角定位','','#ffdf00','corner'],
+ ['focus','红色圆圈','','#ff0000','circle'],['identify','黄色方框','','#ffec00','box'],
+ ['voice','语音声波','','#0d0d13','waves'],['corner','四角标记框','','#ffdf00','corner'],
  ['aim-ring','瞄准环','','#ff152e','reticle'],['split','斜分割线','','#ffffff','slash']
 ])entry(guide,'mark',id,name,ref,{color,form,width:id==='split'?186:206,border:id==='split'?20:10});
 for(const a of M.arrows)entry(guide,'arrow',a.id,a.name,a.ref,{arrow:a,width:C.clamp(a.w,132,455),color:a.color,edge:edge[a.edge[0]],border:+a.edge.slice(1),shadow:a.edge[0]==='s'});
@@ -123,21 +123,21 @@ entry(hud,'first-person','first-person','第一人称动作','',C.povDefaults);
 groupHud('aim','准星','crosshair',106,'');
 groupHud('selected','物品栏选中框','hotbar_selection',170,'');
 groupHud('hotbar','九格快捷栏','hotbar',841,'');
-entry(hud,'exp','experience','经验进度','',{width:800,amount:72});
-entry(hud,'exp','jump','跳跃进度','',{width:750,amount:42});
+entry(hud,'exp','experience','经验条','',{width:800,amount:72});
+entry(hud,'exp','jump','跳跃蓄力条','',{width:750,amount:42});
 for(const [base,label] of [['armor','护甲'],['food','饥饿值'],['air','氧气']]){
  for(const amount of [10,7.5,3,1])entry(hud,'meter',base+'-bar-'+amount,label+' · '+amount,base==='armor'?'':'',{path:base,width:550,amount});
 }
-for(const [path,title] of Object.entries({air:'气泡',air_bursting:'破裂气泡',air_empty:'空氧气',armor_full:'护甲',armor_half:'半甲',armor_empty:'空甲',food_full:'饱食',food_half:'饱食一半',food_empty:'饥饿',food_half_hunger:'饥饿半格',food_full_hunger:'饥饿效果',experience_bar_background:'空经验条',experience_bar_progress:'满经验条',hotbar_offhand_left:'左侧副手',hotbar_offhand_right:'右侧副手'}))groupHud('ui-'+path,title,path,path.includes('bar_')&&!path.includes('offhand')?782:130);
+for(const [path,title] of Object.entries({air:'气泡',air_bursting:'破裂气泡',air_empty:'空氧气槽',armor_full:'一格护甲',armor_half:'半格护甲',armor_empty:'空护甲槽',food_full:'一格饱食度',food_half:'半格饱食度',food_empty:'空饱食度槽',food_half_hunger:'饥饿效果半格',food_full_hunger:'饥饿效果一格',experience_bar_background:'空经验条',experience_bar_progress:'满经验条',hotbar_offhand_left:'左侧副手栏',hotbar_offhand_right:'右侧副手栏'}))groupHud('ui-'+path,title,path,path.includes('bar_')&&!path.includes('offhand')?782:130);
 for(const key of Object.keys(C.local.packs[C.local.defaultVersion]||{}).filter(n=>n.startsWith('mob_effect/'))){
  const name=C.resourceName(key.replace('mob_effect/','effect/'));
  entry(status,'sprite','icon-'+key.split('/')[1],name,'',{path:key,width:123});
 }
-entry('场景道具','set-prop','vault-core','遗迹秘匣','F004',{...C.propDefaults,width:460,coreSize:85,corePhase:36,corePower:102,coreTint:'#9b32ff',coreVines:true});
-entry('场景道具','set-prop','hinged-chest','可开合宝箱','J016',{...C.propDefaults,width:329,lidOpen:52,chestKind:'normal'});
+entry('场景道具','set-prop','vault-core','发光遗迹方块','F004',{...C.propDefaults,width:460,coreSize:85,corePhase:36,corePower:102,coreTint:'#9b32ff',coreVines:true});
+entry('场景道具','set-prop','hinged-chest','可开合的箱子','J016',{...C.propDefaults,width:329,lidOpen:52,chestKind:'normal'});
 entry('场景道具','set-prop','row-boat','双桨木船','PL004',{...C.propDefaults,width:562,modelPitch:24,modelYaw:37,boatWood:'oak',paddleAngle:31,paddleSpread:61});
 entry('场景道具','platform','platform','站脚平台','',C.platformDefaults);
-entry(hud,'inventory','inventory-grid','物品背包','',{inventory:'wealth',text:'Inventory',amount:64,rows:8,cols:9,width:861});
+entry(hud,'inventory','inventory-grid','装满物品的背包','',{inventory:'wealth',text:'Inventory',amount:64,rows:8,cols:9,width:861});
 entry(hud,'inventory','held-bar','装满的快捷栏','',{inventory:'explore',slot:1,width:990,amount:64});
 for(const [id,name,width] of [['floating-crystal','末地水晶',216],['island-frame','空岛边界',650],['red-mushroom','红色蘑菇',86]])entry('场景道具','prop',id,name,'',id==='floating-crystal'?{width,crystalYaw:12,crystalPitch:9,crystalPhase:26,exposure:114}:{width});
 for(const [id,[name,,width]] of Object.entries(C.mobs))entry('生物','mob',id,name,'',{...C.mobDefaults,...C.flightDefaults[id],width});

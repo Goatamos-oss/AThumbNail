@@ -38,11 +38,11 @@ async function build(){
  for(const f of ['references.js','assets/cards.js','assets/studies.js'])vm.runInNewContext(read('editor/'+f),{window});
  const {references,templateGroups}=window.CoverStudio;
  if(references.length!==100||new Set(references.map(t=>t.id)).size!==references.length||templateGroups.length!==5)throw Error('Cannot build incomplete gallery');
- const templates=references.map(({id,creator,title,url,name,reason,en,tools,group})=>{
+ const templates=references.map(({id,creator,title,url,name,reason,en,tools,group,aliases})=>{
   if(!/^[A-Z]{1,2}\d{3}$/.test(id)||!/^https:\/\/www\.youtube\.com\/watch\?v=[a-zA-Z0-9_-]{11}$/.test(url))throw Error('Invalid source record '+id);
   const preview=require('./gallery-preview.cjs')(id);
   if(!preview)writeWebP('gallery/'+id+'.webp',window.CoverLocal.cards[id]);
-  return {id,creator,title,url,name,reason,en,tools,preview,category:templateGroups.indexOf(group)};
+  return {id,creator,title,url,name,reason,en,tools,preview,aliases,category:templateGroups.indexOf(group)};
  });
  // These are our own v0.6.3 renderer snapshots, not third-party source covers.
  const duels=['F056','SH006','SH030','T016','T005','T028','T031','P001','T034','MP011','DO005','DO017'];

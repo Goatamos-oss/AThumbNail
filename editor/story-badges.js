@@ -118,17 +118,17 @@ function flag(g,d){
 }
 const score='极限生存 百天 挑战 天数 标题 day days hardcore 时间';
 add(0,'level','对手等级','G9',day,[312,110],265,{text:'LEVEL 1',y:104,color:'#ffffff',bottom:'#ffffff',border:9},'对战 等级 排名 竞技');
-add(0,'tier','排名 · 金标','D14',day,[312,110],183,{text:'HT1',y:132,color:'#ffed32',bottom:'#ff8a03',edge:'#391500',border:8},'对战 等级 排名 竞技');
+add(0,'tier','金色 HT1 段位','D14',day,[312,110],183,{text:'HT1',y:132,color:'#ffed32',bottom:'#ff8a03',edge:'#391500',border:8},'对战 等级 排名 竞技');
 add(0,'streak','骷髅计数','G11',skull,[217,97],202,{text:'99',bottom:'#fe1610',border:12,y:109},'淘汰 击杀 连杀 计数');
 add(1,'day','生存天数 · 白','G55',day,[312,110],270,{text:'DAY 1',y:92,color:'#ffffff',bottom:'#c3c0be',border:11},score);
 add(1,'days','生存天数 · 金','G65',day,[312,110],373,{text:'DAY 1000',y:92,color:'#fff419',bottom:'#ff9400',border:11},score);
-add(1,'heart-day','极限生存 · 计时','G68',counter,[411,100],423,{text:'DAY 987',y:90},score+' 血量 爱心');
-add(1,'journey','天数对照箭头','G42',bent,[321,178],233,{color:'#f21a11',edge:'#ffffff',border:8},'红色 箭头 前后 对照 转变 变化');
-add(1,'follow','目标红圈','G52',circle,[410,180],449,{color:'#f20909'},'红圈 标记 岛屿 圆圈 目标');
+add(1,'heart-day','极限生存天数','G68',counter,[411,100],423,{text:'DAY 987',y:90},score+' 血量 爱心');
+add(1,'journey','白边红色弯箭头','G42',bent,[321,178],233,{color:'#f21a11',edge:'#ffffff',border:8},'红色 箭头 前后 对照 转变 变化');
+add(1,'follow','红色椭圆圈','G52',circle,[410,180],449,{color:'#f20909'},'红圈 标记 岛屿 圆圈 目标');
 add(1,'pact','极限挑战','G83',challenge,[329,146],337,{text:'1 HEART',subtitle:'HARDCORE',color:'#ffeb03',bottom:'#ffcb00',border:12},score+' 一颗心');
 add(2,'rules','服务器规则','G101',challenge,[329,146],440,{text:'RULE #9',subtitle:'NO DUPING',bottom:'#ffffff',border:14},'规则 rule 禁止 服务器');
-add(2,'ban','封禁提示','G114',ban,[559,201],876,{text:'Connection Lost',subtitle:'banned',bottom:'#ff1812',edge:'#100909',shine:true,y:235},'服务器 断开连接 封禁 ban 被踢');
-add(2,'leave','离开服务器','G96',chat,[579,53],525,{text:'ParrotX2 left the game',color:'#ffff55',edge:'#0c0a0a',y:616},'退出 提示 消息 聊天');
+add(2,'ban','服务器封禁提示','G114',ban,[559,201],876,{text:'Connection Lost',subtitle:'banned',bottom:'#ff1812',edge:'#100909',shine:true,y:235},'服务器 断开连接 封禁 ban 被踢');
+add(2,'leave','玩家退出提示','G96',chat,[579,53],525,{text:'ParrotX2 left the game',color:'#ffff55',edge:'#0c0a0a',y:616},'退出 提示 消息 聊天');
 add(2,'stash','爱心堆','G92',pop,[259,242],266,{color:'#ff1118',shine:true},'爱心 箱子 战利品 生命 血量 红心 lifesteal');
 add(2,'crown','王冠','G24',flag,[138,100],164,{color:'#fffb79',bottom:'#ed990b',angle:-14,y:124},'国王 金色 皇冠');
 C.badgeCanvas.text=text;

@@ -8,7 +8,8 @@ const shortcut=s=>s.replace(/Ctrl[ +]Y\b/g,'⇧⌘Z').replace(/Ctrl[ +]([A-Z])\b
 const picker=document.getElementById('editor-language'),remember=document.getElementById('remember-editor-language');
 const key='athumbnail.editor.language',han=/[\u3400-\u9fff]/;
 const terms=new Map(Object.entries(C.englishLabels));
-for(const t of C.references)if(!terms.has(t.name))terms.set(t.name,t.en);
+const stockTitles=[...C.references,...(C.splitStudies||[])];
+for(const t of stockTitles)if(!terms.has(t.name))terms.set(t.name,t.en);
 for(const pose of C.poseCatalog)if(pose.en)terms.set(pose.name,pose.en);
 const cache=new Map();
 const human=id=>id.split('/').at(-1).replaceAll('_',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
@@ -46,7 +47,7 @@ function dynamic(s){
  }
 }
 function title(s){
- return s==='新建封面'||s==='未命名封面'||C.references?.some(r=>r.name===s)?terms.get(s)||s:s;
+ return s==='新建封面'||s==='未命名封面'||stockTitles.some(r=>r.name===s)?terms.get(s)||s:s;
 }
 function compose(s){
  if(terms.has(s))return terms.get(s);

@@ -17,12 +17,12 @@ function studyColor(p){
 }
 C.studyPreview=(canvas,p,words=[])=>draw(canvas,C.studyLayers(p,words),[],studyColor(p));
 const packs=[
- {name:'绿幕方砖',desc:'三行像素标题 · 轻微左倾',bg:['#00ef09','#03bb10'],
+ {name:'绿幕像素字',desc:'三行像素标题 · 轻微左倾',bg:['#00ef09','#03bb10'],
   lines:[['brick','GREEN',310,234,610,-6],['brick','SCREEN',349,359,707,-6],['brick','PACK',344,465,402,-6,{color:'#fff6ff',bottom:'#efbef9',sideColor:'#815787'}]]},
- {name:'熔岩纪念',desc:'金红双行标题 · 余烬与逆光',bg:['#8a1e11','#21030c'],
+ {name:'玩了 5 年矿车 PvP',desc:'金红双行标题 · 余烬与逆光',bg:['#8a1e11','#21030c'],
   lines:[['foil','5 YEARS',828,285,792,0],['ruby','CART',831,460,485,0]],fx:['studio-01','studio-05'],
   lamp:{ambient:64,key:98,tint:'#ffbf85',fill:'#ba5b91',angle:-58,elevation:34,bloom:11,saturation:121,contrast:114,vignette:26}},
- {name:'棱镜大标题',desc:'宽幅中文标题 · 蓝紫轮廓光',bg:['#171026','#03030c'],
+ {name:'中文宽幅标题',desc:'宽幅中文标题 · 蓝紫轮廓光',bg:['#171026','#03030c'],
   lines:[['prism','免费做MC封面',640,118,1260,0]],fx:['studio-03','studio-02','studio-05'],
   lamp:{ambient:67,key:116,tint:'#ffd8bc',fill:'#a57afe',angle:-71,elevation:47,bloom:8,saturation:113,contrast:115,vignette:19}}
 ];
@@ -53,7 +53,7 @@ A.openLooks=(ref,page='')=>{
  const keys=[...new Set(C.typeStudies.flatMap(p=>p.lines.map(l=>l[0])))].sort((a,b)=>(b===recommended)-(a===recommended));
  const studies=C.typeStudies.slice().sort((a,b)=>(b===chosen)-(a===chosen));
  const styles=C.fx.filter(f=>f.family==='studio');
- const tile=(type,id,name,desc='')=>`<button type="button" data-look="${type}" data-which="${id}"><canvas width="416" height="234"></canvas><b>${esc(name)}</b>${desc?`<small>${esc(desc)}</small>`:''}</button>`;
+ const tile=(type,id,name,desc='')=>`<button type="button" data-look="${type}" data-which="${id}" title="${esc(name+C.elementVideoHint(type==='study'?id:type==='type'?C.byLabel['font-'+id]:null))}"><canvas width="416" height="234"></canvas><b style="max-width:100%;white-space:normal;overflow-wrap:anywhere">${esc(name)}</b>${desc?`<small>${esc(desc)}</small>`:''}</button>`;
  A.modal('标题与光效',`<div id="looks">
   <div class="looks-nav">
    <button data-page="study" aria-pressed="true">${icon('layers')}封面排版 · ${studies.length}</button>
@@ -92,7 +92,7 @@ A.openLooks=(ref,page='')=>{
   activeStudy=p;cards.hidden=filters.hidden=!!p;edit.hidden=!p;
   if(!p)return;
   const meta=studyMeta(p);
-  edit.innerHTML=`<div class="study-sample"><canvas width="768" height="432"></canvas><p>${esc(studyName(p))} · ${esc(meta?.[1]||'示例 3')}　${meta?`<a href="https://www.youtube.com/watch?v=${meta[2]}" target="_blank" rel="noreferrer">查看来源 ↗</a>`:''}</p>
+  edit.innerHTML=`<div class="study-sample"><canvas width="768" height="432"></canvas><p>${esc(studyName(p))} · ${esc(meta?.[1]||'示例 3')}　${meta?`<a title="${esc(C.elementVideo(p.ref)?.title||meta[9]||p.name)}" href="https://www.youtube.com/watch?v=${meta[2]}" target="_blank" rel="noreferrer">查看来源 ↗</a>`:''}</p>
    <p>预览底色取自参考配色。应用时保留工程背景，每段文字可独立调整。</p></div><div class="study-copy"><b>${esc(p.name)}</b>
    ${p.lines.map(([key,text],i)=>`<label>${i+1} · ${esc(C.titleStyles[key])}<input type="text" maxlength="48" value="${esc(text)}"></label>`).join('')}
    <button class="primary" data-add-study>添加到画布</button><button data-back-study>返回排版库</button></div>`;

@@ -41,7 +41,7 @@
   results=order.filter(item=>{
    if(filter!=='all'&&String(item.category)!==filter||favorites&&!liked.has(item.id))return false;
    const extra=item.id==='CS001'?'雪地骑战 骑马 战马 重锤 风雪 horse mace snow':(['T046','T085','T094'].includes(item.id)?'Hoplite':'');
-   return !query||[item.name,item.en,item.id,item.creator,item.title,item.tools||"",extra].some(key=>simplify(key).includes(query));
+   return !query||[item.name,item.en,item.id,item.creator,item.title,item.url,...(item.aliases||[]),item.tools||"",extra].some(key=>simplify(key).includes(query));
   });
   const compact=filter==='all'&&!query&&!favorites;
   const showing=compact&&!expanded?results.slice(0,8):results;
@@ -54,7 +54,7 @@
    const zoom=tag('span');zoom.className='zoom-tile';zoom.append(glyph('full'));frame.append(zoom);
    row.className='card-row';row.append(tag('strong',title(item)),tag('span',item.creator));
    const num=tag('span',item.id);num.className='ref mono';row.append(num);
-   card.type='button';card.className='tile';card.dataset.id=item.id;
+   card.type='button';card.className='tile';card.dataset.id=item.id;card.title=item.title+'\n'+item.url;
    card.setAttribute('aria-haspopup','dialog');
    card.append(frame,row);
    star.type='button';star.className='star';star.dataset.save=item.id;star.append(glyph('fav'));
@@ -376,8 +376,8 @@
   ['T034','水晶悬在黑曜石上，人物投影留在草地。','The crystal floats above obsidian. The shadow falls on grass.'],
   ['T031','两人背向镜头，调整手臂和擂台透视。','Adjusted arm width and platform perspective.'],
   ['MP011','青色矛尖挡住紫色矛尖。','The cyan spear crosses in front of the purple one.'],
-  ['DO005','右侧换成冰川，顶部留出名牌位置。','Glaciers on the right, space for names above.','红蓝换边','Fire and Ice'],
-  ['DO017','左侧换成红色殿堂，水晶移到人物身后。','A red hall on the left, crystals behind the player.','冷焰与水晶','Cold Fire and Crystals']
+  ['DO005','右侧换成冰川，顶部留出名牌位置。','Glaciers on the right, space for names above.',"我在 1.19 挑战了 Rasplin","I Challenged Rasplin in 1.19 PvP.."],
+  ['DO017','左侧换成红色殿堂，水晶移到人物身后。','A red hall on the left, crystals behind the player.',"我挑战了 ClownPierce 的教练","I Fought ClownPierce's Trainer"]
  ];
  const duel=$('duelReader'),split=$('duelRange'),stageBox=$('duelStage');
  const before=duel.querySelector('[data-cut="100"]'),after=duel.querySelector('[data-cut="0"]');

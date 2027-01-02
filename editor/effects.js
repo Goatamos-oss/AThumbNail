@@ -14,7 +14,7 @@ function family(family,category,refs,defaultColor,ratio,width,names,defaults={},
 }
 const WIDE=16/9;
 family('glow','光源与辉光','S012 S005 P001 W007 W018 W022 T023 MT006 J016','#ffbd4d',1,620,
- '柔和点光|发光核心|星芒爆闪|十字镜头光|横向耀斑|月色光轮|放射天光|窗缝斜光|竖直光柱|展台聚光|天际光晕|地面光池|传送光圈|双层能量环|彩色光斑|同心深井|逆光剪影|雾中冷光|余晖漏光|顶端垂光|双侧轮廓|地平线曙光|神秘入口|宝物微光|紫晶流焰|金色焰浪|棱光折射',
+ '柔和点光|发光核心|星芒爆闪|十字镜头光|横向耀斑|月色光轮|放射天光|窗缝斜光|竖直光柱|展台聚光|天际光晕|地面光池|紫色三重光环|蓝色双重光环|彩色光斑|同心深井|逆光剪影|雾中冷光|余晖漏光|顶端垂光|双侧轮廓|地平线曙光|发光传送门|宝物微光|紫色光带|橙色火焰|棱光折射',
  {0:{under:true},1:{color:'#fff2a3',width:395},2:{color:'#ffe688',width:300},3:{color:'#a0eaff',ratio:1.5},4:{color:'#99fcff',ratio:4},5:{color:'#8fbaff',under:true},6:{width:960,under:true},7:{ratio:WIDE,width:1280,under:true},8:{ratio:.62,width:405,color:'#96fbff',under:true},9:{ratio:.82,width:485,under:true},10:{ratio:2.5,width:1100,under:true},11:{ratio:3.7,width:430,color:'#7efaff',under:true,refs:'J017'},12:{color:'#be68ff',under:true},13:{color:'#6affff'},14:{ratio:2.5},15:{color:'#cf7eff',width:880,under:true,refs:'P003'},16:{color:'#ff3a2c',under:true},17:{color:'#5dd8fc',under:true},18:{ratio:WIDE,width:1280},19:{ratio:WIDE,width:1280,under:true},20:{ratio:WIDE,width:1280,under:true},21:{ratio:WIDE,width:1280,under:true},22:{ratio:.8,width:420,color:'#a966ff',under:true},23:{width:298},
   24:{width:570,ratio:3.1,color:'#b51aff',opacity:84,refs:'T016 T005'},
   25:{width:355,ratio:2.45,color:'#ff941e',opacity:77,refs:'T016 F056'},
@@ -44,7 +44,7 @@ for(const [i,[sprite,name,color,amount,distribution='cloud']] of sprites.entries
   color,amount,distribution,ratio:WIDE,width:595,opacity:94,under:false});
 }
 family('studio','封面光效','XPV001 XMD001','#ff7542',WIDE,1280,
- '熔岩逆光|紫蓝边光|双色隧道|漫画聚焦|暗角聚光|横向镜光|高亮弯箭头|升级对比标记',
+ '橙色火星|紫蓝边光|双色隧道|漫画放射线|暗角聚光|横向镜头光|高亮弯箭头|黄色三连箭头',
  {0:{under:true,opacity:78},1:{under:true,opacity:87,color:'#cb65ff'},2:{under:true,color:'#4689ff',opacity:82},3:{color:'#f0ffff',opacity:65},4:{color:'#0c0717',opacity:93},5:{ratio:4.4,color:'#ffcdfb',width:680},6:{color:'#ff351c',ratio:1.7,width:270},7:{color:'#fff456',ratio:2.35,width:350}});
 list.push({id:'spotlight',family:'glow',index:27,category:'光源与辉光',name:'舞台聚光',keywords:'顶光 灯光 光柱 追光 聚光灯 射灯 光束 剪影 光圈 spotlight stage light god rays',refs:[],
  color:'#ffdb99',width:896,ratio:WIDE,opacity:100,under:true});
@@ -56,6 +56,18 @@ list.push({id:'blade-glint',family:'glow',index:29,category:'光源与辉光',na
  color:'#98b4ff',width:580,ratio:1,opacity:100,under:false});
 list.push({id:'mist-bank',family:'air',category:'氛围',name:'层叠迷雾',keywords:'浓雾 雾气 空气 烟雾 烟尘 灰色 前景 阴影 horror fog mist smoke clouds',refs:[],
  color:'#999eaf',width:1510,ratio:WIDE,opacity:84,under:false});
+const oldFxNames={
+ "glow-13":"传送光圈 Portal ring",
+ "glow-14":"双层能量环 Energy rings",
+ "glow-23":"神秘入口 Mystic gate",
+ "glow-25":"紫晶流焰 Crystal flame",
+ "glow-26":"金色焰浪 Gold flame",
+ "studio-01":"熔岩逆光 Lava rim",
+ "studio-04":"漫画聚焦 Manga focus",
+ "studio-06":"横向镜光 Wide lens",
+ "studio-08":"升级对比标记 Upgrade marker"
+};
+for(const f of list)if(oldFxNames[f.id])f.keywords=[f.keywords,oldFxNames[f.id]].filter(Boolean).join(' ');
 C.fx=list;C.fxById=Object.fromEntries(list.map(f=>[f.id,f]));C.fxGroups=[...new Set(list.map(f=>f.category))];
 C.fxLayer=(id,overrides={})=>{
  const f=C.fxById[id];

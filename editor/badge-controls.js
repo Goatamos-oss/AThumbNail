@@ -8,9 +8,12 @@ A.badgeTabs=()=>'<div class="story-tabs">'+C.badgeCanvas.group.map((v,i)=>{
   (i===2?A.icon('users'):'<canvas data-preview="label" data-key="'+['yt-vs-pixel','hardcore'][i]+'" width="62" height="48"></canvas>')+v+'</button>';
 }).join('')+'</div>';
 A.studyLinks=(...keys)=>{
- const refs=keys.map(k=>C.duelCredits[k]).filter(Boolean);
- return refs.length?'<div class="study-samples"><span>参考封面</span>'+refs.map(([name,id])=>
-  '<a href="https://www.youtube.com/watch?v='+id+'" rel="noopener noreferrer" target="_blank" title="'+esc(name)+' · YouTube">'+esc(name)+' ↗</a>').join('')+'</div>':'';
+ const refs=keys.map(k=>{
+  const v=C.elementVideo?.(k),credit=C.duelCredits[k];
+  return v&&credit?[v.author,credit[1],v.title]:credit;
+ }).filter(Boolean);
+ return refs.length?'<div class="study-samples"><span>参考封面</span>'+refs.map(([name,id,title])=>
+  '<a href="https://www.youtube.com/watch?v='+id+'" rel="noopener noreferrer" target="_blank" title="'+esc(title||name)+' · YouTube">'+esc(name)+' ↗</a>').join('')+'</div>':'';
 };
 A.badgeControls=(d,{textField,select,color,slide,toggle})=>{
  const k=d.id.slice(3),out=[],has=(...styles)=>styles.includes(k);

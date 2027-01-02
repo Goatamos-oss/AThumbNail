@@ -20,7 +20,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  for(const [q,n] of [
   ['myl','末影龙'],['监守者','监守者'],['wadr en','监守者'],['yinbo','音波攻击'],['sonci boom','音波攻击'],
   ['minecraft:sonic_boom','音波攻击'],['minecraft:oak_log','橡木原木'],['jian shou zhe','监守者'],['ybgj','音波攻击'],
-  ['炸药方块','TNT 炸药方块'],['minecraft:tnt','TNT 炸药方块'],['T031','双人守擂'],['死亡动画','死亡倒地'],['受击','受击变红'],['mdoel','导入模组模型']
+  ['炸药方块','TNT 炸药方块'],['minecraft:tnt','TNT 炸药方块'],['T031','100 人对战两位最危险的玩家'],['死亡动画','死亡倒地'],['受击','受击变红'],['mdoel','导入模组模型']
  ])assert.equal(await fill(q),n,q);
  await fill('监守者');
  assert.equal(await p.locator('[data-result-id=mob-ender-dragon]').count(),0);
@@ -38,7 +38,7 @@ require('./editor-page.cjs')(async({p,open,assert,shot})=>{
  await esc();await p.setViewportSize({width:1420,height:870});assert.equal(await p.evaluate(()=>JSON.stringify(A.s)),before);
  await run('死亡动画',/死亡/);assert(await p.isVisible('[data-field="a.dying"]'));
  await run('受击',/受击/);assert(await p.isVisible('[data-field="a.hurt"]'));
- await run('T031',/守擂/);assert.equal(await p.locator('[data-action=apply-template]').count(),1);
+ await run('T031',/100 人对战两位最危险的玩家/);assert.equal(await p.locator('[data-action=apply-template]').count(),1);
  assert.equal(await p.evaluate(()=>A.s.ref),'F001','lookups do not overwrite the foreground or the background');
  await run('DO017',/DO017/);assert.equal(await p.inputValue('#idea-q'),'DO017');await esc();await p.waitForSelector('#idea-q',{state:'detached'});
  await search('minecraft:diamond');await scope('item');await p.click('#tool-extra [data-hold=left]');

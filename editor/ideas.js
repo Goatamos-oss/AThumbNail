@@ -31,7 +31,8 @@ const templates=new Set(Object.keys(C.templateById));
 const priority=['DO017','DO005','MW004','RA002','LW008','SP028','T058','T061','T072','F056','T046','P001'];
 for(const d of items){
  const source=C.refIndex[d.ref];
- d.key=normalize([d.ref,d.author,d.video,d.layout,d.features,d.domain,d.title,...d.colors,source?.name,source?.title,
+ if(source&&source.videoId===d.video){d.title=source.title;d.url=source.url}
+ d.key=normalize([d.ref,d.author,d.video,d.layout,d.features,d.domain,d.title,...d.colors,source?.name,source?.en,d.url,d.url?'https://youtu.be/'+d.video:null,...(source?.aliases||[]),
   d.layout==='分屏对比'||d.layout==='双人互动'?'pvp对决':null,d.features.includes('角色名牌')?'玩家名ID':null,
   d.features.includes('像素文字')?'像素字体文字':null].join(' '));
  d.names=C.labels.filter(v=>v.ref===d.ref&&v.type==='name').map(v=>v.id);
@@ -134,7 +135,7 @@ function browse(ref,forTrace=false){
   const rows=hits.slice(shown,shown+36);shown+=rows.length;
   const fragment=document.createDocumentFragment();
   for(const d of rows){
-   const b=document.createElement('button');b.dataset.id=d.ref;b.title=d.title||d.author;b.setAttribute('aria-pressed',d.ref===selection);
+   const b=document.createElement('button');b.dataset.id=d.ref;b.title=d.url?d.title+'\n'+d.url:d.title||d.author;b.setAttribute('aria-pressed',d.ref===selection);
    b.innerHTML=`<div class="idea-img" data-picture="${d.ref}"></div><span>${esc(d.author)} · ${d.ref}</span>${templates.has(d.ref)?'<small>可套用</small>':''}`;
    fragment.append(b);visible.observe(b.firstElementChild);
   }

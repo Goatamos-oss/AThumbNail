@@ -150,6 +150,9 @@
 .card-row{gap:7px;font-size:13px;margin:10px 1px 0;text-align:left}
 .card-row>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .card-row strong{font-size:16px;font-weight:630;min-width:0}
+.gallery .card-row{flex-wrap:wrap;gap:3px 7px}
+.gallery .card-row strong{flex-basis:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.gallery .card-row span:not(.ref){margin-left:0;max-width:70%}
 .card-row span{margin-left:auto;color:var(--muted);flex-shrink:0;max-width:35%}
 .card-row .ref{margin-left:0;max-width:24%;font-size:12px;letter-spacing:-.04em;color:#5d706b;border-left:1px solid var(--line);padding-left:7px}
 .noresults{padding:48px 15px;text-align:center;color:var(--muted)}

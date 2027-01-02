@@ -45,10 +45,10 @@ const split=(id,plate,left,right,[l,r,line,width,angle,center=50,tint=82,sparks=
 // Additional split-screen studies live in the reference browser. Their
 // editable layers are independent of the primary template cards.
 C.splitStudies=[
- ['DO017','冷焰与水晶','aVerKM-ZFy4',"I Fought ClownPierce's Minecraft Trainer (Rasplin)",'dda3aef3280e5a6f6821eaf4be0c1504b5cf4a03d51528679bbd8aa77cc201d2'],
- ['DO005','红蓝换边','osUmHcBZMqQ','I Challenged Rasplin in 1.19 PvP..','504ec3ebb8c6dee1b12014c4bb04e9a7d3f91b201c5110133ff3e2a7d67411bd']
-].map(([id,name,videoId,title,hash])=>{
- const entry={id,name,creator:'Doly',videoId,title,group:'PVP 对决',plate:'P001',
+ ["DO017","我挑战了 ClownPierce 的教练","aVerKM-ZFy4","I Fought ClownPierce's Minecraft Trainer (Rasplin)","dda3aef3280e5a6f6821eaf4be0c1504b5cf4a03d51528679bbd8aa77cc201d2","I Fought ClownPierce's Trainer",["冷焰与水晶","Cold fire","Cold Fire and Crystals"]],
+ ["DO005","我在 1.19 挑战了 Rasplin","osUmHcBZMqQ","I Challenged Rasplin in 1.19 PvP..","504ec3ebb8c6dee1b12014c4bb04e9a7d3f91b201c5110133ff3e2a7d67411bd","I Challenged Rasplin in 1.19 PvP..",["红蓝换边","Switch sides","Fire and Ice"]]
+].map(([id,name,videoId,title,hash,en,aliases])=>{
+ const entry={id,name,en,aliases,creator:'Doly',videoId,title,group:'PVP 对决',plate:'P001',
   reason:'对齐斜分线、双侧像素名牌和人物近景。末地水晶、体积光与色调可分开调整。',
   url:'https://www.youtube.com/watch?v='+videoId,photo:'https://i.ytimg.com/vi/'+videoId+'/maxresdefault.jpg'};
  C.originalHashes[id]=hash;C.refIndex[id]=entry;return entry;
@@ -837,10 +837,11 @@ function createActor(a,i){
  C.syncActorFacing(item);return item;
 }
 C.templateOptions=C.references.map(t=>{
- if(t.id==='CS001')return {...t,plate:t.id,keywords:[t.title,t.videoId,t.reason,'雪地骑战 骑马 雪林 仰拍 战马 扬蹄 重锤 下雪 Snow Rider horse mace'].join(' ')};
+ const source=[t.title,t.en,t.videoId,t.url,'https://youtu.be/'+t.videoId,...t.aliases];
+ if(t.id==='CS001')return {...t,plate:t.id,keywords:[...source,t.reason,'雪地骑战 骑马 雪林 仰拍 战马 扬蹄 重锤 下雪 Snow Rider horse mace'].join(' ')};
  const def=shots.get(t.id),plate=def?.plate||(t.id==='J004'?'J005':t.id);
- if(!def&&!C.coverSetups[plate])return {...t,keywords:[t.en,t.title,t.videoId,t.reason,t.tools].join(' ')};
- const keywords=[t.title,t.videoId,t.reason,t.en,t.tools,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
+ if(!def&&!C.coverSetups[plate])return {...t,keywords:[...source,t.reason,t.tools].join(' ')};
+ const keywords=[...source,t.reason,t.tools,C.hasModelFit(t.id)?'Hoplite 本地模型':'',def?.duel?'分屏 对战':null,...(def?.actors||[]).flatMap(a=>[a.skin,C.poseById[a.pose].name])].filter(Boolean).join(' ');
  return {...t,plate,keywords};
 });
 C.templateById=Object.fromEntries([...C.templateOptions,...C.splitStudies].map(r=>[r.id,r]));
@@ -854,13 +855,14 @@ C.template=request=>{
  const id=Object.hasOwn(C.templateById,request)?request:C.templateOptions[0].id;
  if(id==='CS001'){
   const s=structuredClone(C.local.snowRider.project);
+  s.name=C.refIndex[id].name;
   if(C.i18n?.english){
    for(const g of s.layerGroups)g.name=C.i18n.text(g.name);
   }
   return s;
  }
- if(id==='J004')return C.redValley();
- if(C.coverSetups[id])return calibrated(id);
+ if(id==='J004')return {...C.redValley(),name:C.refIndex[id].name};
+ if(C.coverSetups[id])return {...calibrated(id),name:C.refIndex[id].name};
  const def=structuredClone(shots.get(id)),plate=C.plateByRef[def.plate];
  const actors=def.actors.map(createActor),army=C.newCrowd();
  if(def.army){
