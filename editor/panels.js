@@ -1110,8 +1110,12 @@ const groupName=d=>d.dataset.id?.replace(/^(右手|左手|叠加效果) · .+$/,
 A.inspector=(keep=false)=>{
  const panel=$('properties'),scroll=panel.scrollTop;
  const layersScroll=panel.querySelector('.fx-layers')?.scrollTop||0;
- const before=panel.querySelector(':scope > details[open]');
- if(lastPanel)lastPanel.map.set(lastPanel.key, before?groupName(before):'');
+ // Browsers without native details[name] can leave several sections open.
+ // Keep all of them when the controls are rebuilt, including the last one used.
+ if(lastPanel){
+  const expanded=Array.from(panel.querySelectorAll(':scope > details[open]'),groupName);
+  lastPanel.map.set(lastPanel.key,new Set(expanded));
+ }
  const lighting=A.right==='look',group=A.many(),{obj,kind}=A.selected();
  const item=lighting?A.s.light:group?A.s:obj;
  if(!panelState.has(item))panelState.set(item,new Map());
@@ -1135,9 +1139,9 @@ A.inspector=(keep=false)=>{
  A.canvasStand.readout();
  A.guardFields(panel);
  const groups=Array.from(panel.querySelectorAll(':scope > details'));
- const shown=active==null?groups.find(g=>g.open):groups.find(g=>groupName(g)===active);
+ const initial=active==null?groups.find(g=>g.open):null;
  for(const d of groups){
-  d.open=d===shown;
+  d.open=active==null?d===initial:active instanceof Set?active.has(groupName(d)):groupName(d)===active;
   d.name='active-property';
  }
  focus?.();

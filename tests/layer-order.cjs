@@ -33,8 +33,19 @@ require('./editor-page.cjs')(async({p,open,assert})=>{
   };
   await projects(1);
   const original=pixels();check(button('front').disabled,'Front boundary');
+  // Older mobile engines ignore details[name]. Simulate two expanded groups.
+  const proto=HTMLDetailsElement.prototype,descriptor=Object.getOwnPropertyDescriptor(proto,'name');
+  delete proto.name;
+  const blocks=()=>[...document.querySelectorAll('#properties > details')];
+  for(const d of blocks())d.removeAttribute('name');
+  blocks()[0].open=true;
+  const placement=()=>button('back').closest('details');
+  placement().open=true;
   go('back');check(button('back').disabled&&rows()==='hero,badge,bg'&&track()==='bg,badge,hero'&&pixels()!==original,'Title behind a single actor');
+  check(placement().open,'Keep Placement open after moving behind');
   go('front');check(rows()==='badge,hero,bg'&&pixels()===original,'Bring title back to front');
+  check(placement().open,'Keep Placement open after moving in front');
+  if(descriptor)Object.defineProperty(proto,'name',descriptor);
   drag('badge','hero',false);check(byId('badge').behind&&pixels()!==original,'Strip drag behind');
   drag('badge','hero',true);check(!byId('badge').behind&&pixels()===original,'Strip drag forward');
   await projects(2);

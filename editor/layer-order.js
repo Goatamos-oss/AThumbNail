@@ -214,7 +214,15 @@ function step(dir){
  const obj=current();
  if(!movable(obj)||!A.s.labels.includes(obj))return;
  const next=adjacent(obj,dir);
- if(next)A.change(()=>putAt(obj,next,dir>0));
+ if(!next)return;
+ // Crossing the subject adds/removes a control above the layer buttons.
+ const panel=document.getElementById('properties');
+ const row=()=>panel.querySelector('details[open] [data-action="move-front"]');
+ const y=row()?.getBoundingClientRect().top;
+ A.change(()=>putAt(obj,next,dir>0));
+ if(y==null)return;
+ const after=row();
+ if(after)panel.scrollTop+=after.getBoundingClientRect().top-y;
 }
 function buttons(obj){
  const button=(action,name,dir)=>{
