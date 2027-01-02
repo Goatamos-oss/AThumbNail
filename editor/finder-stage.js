@@ -276,6 +276,111 @@ C.setupStaging=(d,restore,opts)=>{
  let copyPreset=null,selection=id?[id]:[],mode=id&&!stand()?'place':'select',snap=true;
  try{snap=localStorage.getItem('athumbnail.stage.grid')!=='free'}catch{}
  const tools=$('stage-tools'),grid=$('stage-snap');
+ // The overlay belongs to the editing viewport, never to the rendered shot.
+ // Use the same projected axes and CSS pixel drag distances as the canvas.
+ const guide=document.createElement('div');
+ guide.className='scene-axis-tool';markers.after(guide);
+ let axisMode='all',strip=null,graphic='';
+ const guideText=(zh,en)=>C.i18n.english?en:zh;
+ function axes(){
+  if(mode!=='adjust'||d.pane!=='stage'||d.loading||d.performing||d.picking||
+    selection.length!==1||!d.frame||!isShown(id)||blocked())return;
+  const a=subject(),p=stand();
+  if(!a||!p||p.dim!==dim()||C.isParticle(a)&&a.particleTo)return;
+  const c=d.frame.cam,point=p.at.slice();
+  point[1]+=(p.raise||0)+(C.isScenePanel(a)?0:p.height*(p.cut==='lower'?.125:p.cut==='upper'?.375:p.cut==='full'?.25:.5));
+  const q=project(point,c),{width:w,height:h}=view.getBoundingClientRect();
+  if(!(q.forward>.04&&w>1&&h>1)||!Number.isFinite(q.x+q.y))return;
+  if(!grab?.axis&&(q.x<0||q.x>1280||q.y<0||q.y>720)&&!d.hitBoxes?.some(b=>b.uid===id))return;
+  const linear=[0,1,2].map(i=>{
+   const v=point.slice();v[i]+=.005;
+   const j=project(v,c);
+   return [(j.x-q.x)*w/6.4,(j.y-q.y)*h/3.6];
+  });
+  const layout=C.transformWidget.layout(w,h,[q.x,q.y],linear,true,false,matchMedia('(pointer:coarse)').matches);
+  return {a,p,c,layout,depth:q.forward};
+ }
+ function paintAxes(){
+  const visible=mode==='adjust'&&d.pane==='stage'&&!d.performing;
+  if(visible&&!strip)strip=C.transformWidget.bar(tools,axisMode,k=>{
+   if(grab)return false;
+   axisMode=k;paintAxes();view.focus({preventScroll:true});
+  });
+  if(!visible&&strip){strip.remove();strip=null}
+  const g=visible&&axes(),drag=grab?.axis?grab:null;
+  const html=g?C.transformWidget.markup(drag&&drag.key[0]==='r'?drag.layout:g.layout,drag?.key,drag?.info,axisMode):'';
+  if(graphic!==html){guide.innerHTML=graphic=html}
+ }
+ on(guide,'pointerdown',e=>{
+  const key=e.target.closest('[data-drag]')?.dataset.drag.slice(5);
+  if(!key||!e.isPrimary||e.button!==0||grab||!canEdit())return;
+  const g=axes();if(!g)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  d.nav.release();view.focus({preventScroll:true});d.history.flush();
+  const {a,p,c,layout,depth}=g,[startX,startY]=coords(e);
+  const spinKey=!a.uid?'rotation':a.id==='atlas-model'||p.projectile?'modelRoll':'angle';
+  grab={axis:true,key,mode:axisMode,layout,startX,startY,pointer:e.pointerId,depth,c,
+   stands:structuredClone(d.stands),base:structuredClone(p),a,spinKey,spin:a[spinKey]};
+  view.setPointerCapture(e.pointerId);
+  view.style.cursor=axisMode==='rotate'?'ew-resize':'grabbing';
+  paintAxes();
+ });
+ function moveAxis(g,e){
+  e.preventDefault();e.stopImmediatePropagation();
+  const p=stand();
+  if(!p||g.base.id!==id||blocked()){finishGrab(null,true);return}
+  const {layout:l,key:k,c,base,a}=g,i='xyz'.indexOf(k[1]);
+  const v=C.transformWidget.step(g,...coords(e),e.shiftKey);
+  const round=n=>Number(n.toFixed(3));
+  const signed=n=>Number(((n%360+540)%360-180).toFixed(1));
+  if(k==='scale'){
+   p.height=round(C.clamp(base.height*2**(v/130),a.uid?.3:.5,a.uid?16:8));
+   stack();g.info=p.height+guideText(' 格',' blocks');
+  }else if(k==='xy'||k[0]==='t'){
+   let delta=[0,0,0];
+   if(k==='xy'){
+    const from=C.unprojectPoint(c,g.startX,g.startY,g.depth);
+    const to=C.unprojectPoint(c,g.startX+g.dx*1280/l.w,g.startY+g.dy*720/l.h,g.depth);
+    delta=to.map((x,j)=>round(x-from[j]));
+   }else{
+    const rate=Math.max(10,Math.hypot(...l.linear[i]),c.f*l.w/1280/Math.max(.1,g.depth)*.34);
+    delta[i]=round(v/rate);
+   }
+   shift(delta,g.stands);
+   g.info=k==='xy'?'XY':'XYZ'[i]+' '+round(p.at[i]+(i===1?p.raise||0:0));
+  }else{
+   let angle;
+   if(i===0){
+    const limit=a.uid&&a.id!=='atlas-model'?75:180;
+    p.tilt=angle=C.clamp(signed((base.tilt||0)+v),-limit,limit);
+    if(!a.uid)p.poseAxes??=[0,0];
+   }else if(i===1){
+    p.heading=angle=C.turn(signed(base.heading+(c.java?1:-1)*v));
+   }else{
+    if(!a.uid)p.poseAxes??=C.stageAxes(c,p);
+    a[g.spinKey]=angle=signed((g.spin||0)+v);
+   }
+   g.info='XYZ'[i]+' '+Number(angle.toFixed(1))+'°';
+  }
+  g.moving=true;
+  status(g.info+guideText(' · Shift 微调 · Esc 取消',' · Shift for precision · Esc to cancel'));
+  paintAxes();opts.live();
+ }
+ function endAxis(start,cancel){
+  if(cancel&&start.moving){
+   const p=stand(start.base.id);
+   if(p&&(start.key==='xy'||start.key[0]==='t'))d.cameras.moveLayout(selection,start.base.at.map((v,i)=>v-p.at[i]));
+   d.stands=start.stands;
+   if(start.spin===undefined)delete start.a[start.spinKey];
+   else start.a[start.spinKey]=start.spin;
+  }
+  if(start.moving){controls();draw();d.history.flush()}
+  else paintAxes();
+  status(cancel?guideText('已取消调整','Transform cancelled'):hint());
+ }
+ on(view,'contextmenu',e=>{
+  if(grab?.axis){e.preventDefault();e.stopImmediatePropagation();finishGrab(null,true)}
+ });
  const addKeys=e=>e.ctrlKey||e.metaKey||e.shiftKey;
  const dim=()=>C.sceneDimension(d.data);
  const modelTurn=C.modelRotation(d,{on,view,project,live:opts.live,draw,controls,status,shift,
@@ -310,7 +415,7 @@ C.setupStaging=(d,restore,opts)=>{
  const creature=()=>directId!==id&&d.pane==='stage'&&mode==='pose'&&stand()&&subject()?.uid&&Object.hasOwn(C.mobs,subject().id)?{a:subject(),p:stand()}:null;
  const handles=C.creatureHandles(d,{view,active:creature,locked:()=>locked(id),live:opts.live,
   done:()=>{controls();draw();d.history.flush()},exit:()=>setTool('select')});
- const hint=()=>mode==='build'?builder.hint():creature()?'Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'G 移动关节 · Esc 完成':
+ const hint=()=>mode==='adjust'?guideText('拖动箭头移动，拖动圆环旋转 · Shift 微调 · Esc 返回','Drag an arrow or ring · Shift for precision · Esc to exit'):mode==='build'?builder.hint():creature()?'Shift 微调 · Esc 完成':teams.active()?teams.hint():mode==='pose'?'G 移动关节 · Esc 完成':
   mode==='place'?(C.isStageBlock(subject())?'点方块表面放置邻格 · Alt 忽略方块 · Esc 取消':'点击地面放置 · Shift 临时切换吸附 · Esc 取消'):
   selection.length>1?'已选 '+selection.length+' 项 · Ctrl+D 创建副本':
   'Shift 多选 · 右键转动镜头';
@@ -323,18 +428,18 @@ C.setupStaging=(d,restore,opts)=>{
   const next=[active,mode,!!canPose,!!actor?.uid,snap,C.isStageBlock(actor),rig,editing].join('|');
   if(next===previousToolbar)return;
   previousToolbar=next;
-  for(const b of tools.querySelectorAll('button')){
+  for(const b of tools.querySelectorAll('[data-stage-tool]')){
    b.setAttribute('aria-pressed',String(active&&b.dataset.stageTool===(editing?'pose':mode)));
    if(b.dataset.stageTool==='pose'){
     b.disabled=!canPose&&!rig;b.title=rig?(C.i18n.english?'Pose model bones (P)':'调整模型骨骼 (P)'):canPose?(actor.uid?'编排生物动作 (P)':'预览中调整动作 (P)'):'先选中人物或生物';
    }
   }
-  grid.hidden=!active||mode==='pose'||mode==='build';
+  grid.hidden=!active||mode==='adjust'||mode==='pose'||mode==='build';
   grid.setAttribute('aria-pressed',String(snap));
   grid.querySelector('span').textContent=snap?'整格':'自由';
   view.classList.toggle('placing',active&&(mode==='place'||mode==='build'));
   view.classList.toggle('selecting',active&&mode==='select');
-  if(active)$('space-instruction').textContent=mode==='build'?'R 悬空 · 中键取样':mode==='pose'||editing?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):canPose||rig?'点肢体选骨骼':'Shift 多选';
+  if(active)$('space-instruction').textContent=mode==='adjust'?guideText('Shift 微调 · Esc 返回','Shift for precision · Esc to exit'):mode==='build'?'R 悬空 · 中键取样':mode==='pose'||editing?'拖动关节':mode==='place'?(C.isStageBlock(actor)?'点方块面搭建':'点地面放置'):canPose||rig?'点肢体选骨骼':'Shift 多选';
  }
  function setTool(tool,direct=false,picked=''){
   if(!canEdit()||grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy())return;
@@ -672,7 +777,7 @@ C.setupStaging=(d,restore,opts)=>{
   }
  }
  function paint(){
-  toolbar();pose.paint();handles.paint();
+  toolbar();paintAxes();pose.paint();handles.paint();
   builder.visibility();
   if(builder.active()){last='';builder.paint();return}
   if(teams.active()){last='';teams.paint();return}
@@ -793,7 +898,7 @@ C.setupStaging=(d,restore,opts)=>{
   closeBuild();closeTeams();
   if(key!==id){A.cancelPlayer?.();expanded.clear();lookSections.clear();d.appearanceTab='skin';d.trimPart='all';d.particleFolds={};const panel=$('lens').closest('.space-inspector');if(panel)panel.scrollTop=0}
   d.nav?.release();id=key;selection=[...new Set(keys)];hover=null;d.pane='stage';
-  mode=tool||(id&&!stand()?'place':'select');view.style.cursor='';
+  mode=tool||(id&&!stand()?'place':mode==='adjust'&&id&&selection.length===1?'adjust':'select');view.style.cursor='';
   controls();showTrack();status(hint());
   Array.from(track.querySelectorAll('[data-entry]')).find(b=>b.dataset.entry===id)?.scrollIntoView({block:'nearest',inline:'nearest'});
   view.focus({preventScroll:true});
@@ -1072,6 +1177,7 @@ C.setupStaging=(d,restore,opts)=>{
  on(view,'pointermove',e=>{
   if(d.pane!=='stage'||d.loading||mode==='build'||pose.move(e))return;
   if(grab&&e.pointerId===grab.pointer){
+   if(grab.axis){moveAxis(grab,e);return}
    if(!grab.moving&&Math.hypot(e.clientX-grab.x,e.clientY-grab.y)<4)return;
    grab.moving=true;
    if(grab.marquee){grab.marquee.draw(...coords(e));return}
@@ -1138,9 +1244,9 @@ C.setupStaging=(d,restore,opts)=>{
    if(blocked()){explain();return}
    const anchor=stand(),p=project(anchor.at,d.frame.cam);
    const floating=!!anchor.raise||p.forward<.025||p.x<0||p.x>=1280||p.y<0||p.y>=720;
-   const air=floating||e.altKey?airPlane(anchor,xy,d.frame.cam,e.altKey):null;
+   const air=mode==='adjust'||floating||e.altKey?airPlane(anchor,xy,d.frame.cam,mode==='adjust'||e.altKey):null;
    grab={dx:p.x-xy[0],dy:p.y-xy[1],stands:structuredClone(d.stands),air,start:xy,
-    limb:!e.altKey&&selection.length===1&&(poseModel(subject())||canPoseSubject(subject()))?id:null};
+    limb:mode!=='adjust'&&!e.altKey&&selection.length===1&&(poseModel(subject())||canPoseSubject(subject()))?id:null};
    view.style.cursor='grabbing';status(air?(air.screen?'沿画面移动 · Esc 取消':'保持高度移动 · Alt 拖动可上下调整'):'已选中 '+(selection.length>1?selection.length+' 项':'「'+title(subject())+'」'));
   }else grab={marquee:A.marquee(view.parentElement,xy),original:addKeys(e)?[...selection]:[]};
   Object.assign(grab,{pointer:e.pointerId,x:e.clientX,y:e.clientY});
@@ -1152,6 +1258,7 @@ C.setupStaging=(d,restore,opts)=>{
   const start=grab;grab=null;
   if(view.hasPointerCapture(start.pointer))view.releasePointerCapture(start.pointer);
   view.style.cursor='';
+  if(start.axis){endAxis(start,cancel);return}
   if(start.marquee){
    const hits=start.marquee.finish(d.hitBoxes||[],cancel);
    if(!cancel){
@@ -1406,11 +1513,11 @@ C.setupStaging=(d,restore,opts)=>{
  return {
   paint,seed,remove,key:keys,hint,ids:()=>selection.slice(),mode:()=>mode,
   cancelTouch(){modelTurn.cancel();finishGrab(null,true)},turning:modelTurn.busy,
-  busy:()=>!!grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
+  busy:()=>!!grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){guide.remove();strip?.remove();A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   openBuild,chooseBlock,buildWheel:builder.wheel,
   layoutMenu,layoutCommands,
   contextPicture(e){
-   if(d.pane!=='stage'||!['select','pose'].includes(mode)||grab||d.loading||d.performing||d.picking)return;
+   if(d.pane!=='stage'||!['select','pose','adjust'].includes(mode)||grab||d.loading||d.performing||d.picking)return;
    const key=C.pickAt(d.hitBoxes||[],...coords(e))?.uid;
    if(key&&A.pictureCommands(key,d).length)return key;
    if(!key&&!layoutBusy()&&mode==='select')return C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...coords(e),1.84,snap===e.shiftKey);

@@ -245,6 +245,7 @@ A.mountSpace=(d,title,content,footer)=>{
  const shell=document.createElement('div');shell.className='world-frame';viewport.replaceWith(shell);shell.append(viewport);
  viewer.insertAdjacentHTML('afterbegin',`<div class="cap">
   <div class="edit-strip" id="stage-tools" role="group" aria-label="布景工具">
+   <button type="button" data-stage-tool="adjust" title="移动、旋转与缩放 · Shift 微调">${icon('move')}调整</button>
    <button type="button" data-stage-tool="select" title="选择与框选 (V)">${icon('cursor')}选择</button>
    <button type="button" data-stage-tool="place" title="点地面放置或移动 (G)">${icon('move')}放置</button>
    <button type="button" data-stage-tool="build" title="在地形上或空中搭建方块 (B)">${icon('box')}搭建</button>

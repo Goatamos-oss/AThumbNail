@@ -31,6 +31,17 @@
  #preview #canvas-tools .axis-strip button{min-height:32px}
 }
 .axis-guide .axis-grip.scrub-axis{cursor:ew-resize}
+.worldpic>.scene-axis-tool{position:absolute;inset:0;pointer-events:none;z-index:2;touch-action:none;user-select:none}
+#space-editor .space-stage #stage-tools:has(.axis-strip)>button:not([data-stage-tool=adjust],[data-stage-tool=select],[data-stage-tool=pose]){display:none!important}
+#space-editor .space-stage #stage-tools:has(.axis-strip) [data-stage-tool=adjust]{order:-2}
+#space-editor .space-stage #stage-tools:has(.axis-strip) .axis-strip{order:-1;margin-inline:3px}
+@media(max-width:1200px){
+ #space-editor .space-stage #stage-tools:has(.axis-strip)>button[data-stage-tool=pose]{display:none!important}
+}
+.space-stage #stage-tools:has(.axis-strip){flex-wrap:nowrap}
+@media(max-width:1030px){
+ .space-stage #stage-tools:has(.axis-strip)>button[data-stage-tool=adjust]{display:none!important}
+}
 /* Toolbar icons replace text at compact widths. Mode buttons have no icon. */
 :is(#canvas-tools,#stage-tools) .axis-strip button[data-axis-mode]{
  font-size:12px!important;width:auto!important;min-width:34px!important;white-space:nowrap;overflow:visible;
