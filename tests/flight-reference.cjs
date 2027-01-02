@@ -146,4 +146,25 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.waitForFunction(yaw=>!f.preview.active&&Math.abs(f.frame.cam.yaw-yaw)>.01,angle);await ready();
  assert.equal(await pose(),still);assert.ok(png.equals(await save('#save-view')),'CPU navigation moved the player');
  console.log('Flight + construction: two cameras, working orbit, visibility, PNG, 2D, reopen all pixel-identical');
+ assert(await p.locator('#camera-through').isDisabled());
+ const snapshot=()=>p.evaluate(()=>{
+  const rig=f.cameras.save();
+  return {main:C.orbitCamera(f.opt).pos,out:C.orbitCamera(f.cameras.output().opt).pos,
+   editing:rig.editing,valid:C.validCameraRig(rig)};
+ });
+ const diff=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ await p.click('#camera-add');await ready();
+ const base=await snapshot();
+ await p.click('#camera-through');await ready();
+ const flying=await snapshot();
+ assert(flying.editing&&flying.valid&&diff(base.main,flying.main)<1e-5);
+ await p.evaluate(()=>{f.opt.elevation=30;f.render()});await ready();
+ await p.locator('#worldview').focus();await p.keyboard.press('w');await ready();
+ const next=await snapshot();
+ const travel=diff(next.out,flying.out);
+ assert(travel>0&&Math.abs((next.out[1]-flying.out[1])/travel+.5)<1e-5);
+ await p.click('#camera-work');await ready();
+ const working=await snapshot();
+ assert(!working.editing&&working.valid&&diff(working.main,base.main)<1e-5&&diff(working.out,next.out)<1e-5);
+ console.log('Fly camera updates only the chosen output, in lens direction.');
 });

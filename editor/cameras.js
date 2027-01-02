@@ -29,6 +29,7 @@ C.validCameraRig=r=>{
 C.setupCameras=(d,initial,{controls,preview})=>{
  const body=$('space-editor'),pic=$('worldview').parentElement;
  const dim=()=>C.sceneDimension(d.data);
+ const L=(zh,en)=>C.i18n.english?en:zh;
  const capture=()=>clone({opt:d.opt,focus:d.focus,lensFX:d.lensFX,extend:d.extend,selected:d.selected,origin:d.data.origin,dim:dim()});
  let items=[],active='',editing='',main=null,guide=true,mini=true,delay=0,serial=0,last='',stopped=false;
  const chosen=()=>items.find(k=>k.id===active&&k.dim===dim());
@@ -91,7 +92,7 @@ C.setupCameras=(d,initial,{controls,preview})=>{
  }
  function enter(){
   const k=chosen();if(!k||k.locked||editing)return;
-  main=capture();editing=active;apply(k);
+  main=capture();editing=active;apply(k);d.nav?.flyHere();
  }
  function nextName(){
   let i=1;while(items.some(k=>k.name==='摄像机 '+i))i++;return '摄像机 '+i;
@@ -101,7 +102,10 @@ C.setupCameras=(d,initial,{controls,preview})=>{
  const top=document.createElement('div');top.id='camera-rack';
  top.innerHTML=`<button id="camera-add" type="button" data-rig="add" title="按当前主视角放置一台独立的输出摄像机">${icon('camera')}<span>放置摄像机</span></button>
   <label id="camera-dest" title="转到 2D、保存 PNG 和工程使用此视角" hidden><span>输出</span><select id="camera-active" aria-label="输出摄像机"></select></label>
-  <button id="camera-through" data-rig="pilot" type="button" hidden></button>`;
+  <div class="camera-drive" role="group" aria-label="${L('相机移动方式','Camera movement')}">
+   <button id="camera-work" data-rig="work" type="button" title="${L('只移动主视角，保留已放置的机位','Move the working view independently')}">${L('主视角','Work view')}</button>
+   <button id="camera-through" data-rig="fly" type="button">${L('相机飞行','Fly camera')}</button>
+  </div>`;
  $('space-name').after(top);
  const pane=document.createElement('section');pane.id='camera-inspector';
  $('map-area').before(pane);
@@ -129,10 +133,12 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   $('camera-dest').hidden=!list.length;
   const select=$('camera-active');
   select.innerHTML=option({'':'主视角',...Object.fromEntries(list.map(v=>[v.id,(v.locked?'🔒 ':'')+v.name]))},active);
-  const pilot=$('camera-through');pilot.hidden=!k;
-  pilot.textContent=editing?'回主视角':k?.locked?'查看机位':'编辑机位';
+  const pilot=$('camera-through');
+  $('camera-work').setAttribute('aria-pressed',String(!editing));
+  pilot.disabled=!!k?.locked||!k&&items.length>=limit;
+  pilot.title=k?.locked?L('先解锁机位','Unlock the camera first'):k?L('直接移动「'+k.name+'」，沿镜头方向飞行','Fly the output camera along its lens axis'):L('按当前视角放置并控制摄像机','Place a camera here and fly it');
   pilot.setAttribute('aria-pressed',String(!!editing));
-  badge.hidden=!editing;badge.textContent=(k?.name||'')+' · 正在调整　返回主视角';
+  badge.hidden=!editing;badge.textContent=(k?.name||'')+' · '+L('返回主视角','Back to work view');
   monitor.hidden=!k||!!editing||!mini||d.picking;
   grid();
   $('space-dof').disabled=!!k?.locked;
@@ -198,8 +204,20 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   d.nav.release();d.history?.flush();write();
   const k=chosen();let msg='',scroll=false;
   if(act==='select'){
+   const resume=!!editing;
    depart();active=value||'';mini=true;
    if(!chosen())active='';
+   else if(resume)enter();
+  }else if(act==='work'){
+   depart();
+  }else if(act==='fly'){
+   if(k?.locked)return;
+   if(!k){
+    if(items.length>=limit)return note(L('最多放置 16 台摄像机','Maximum of 16 cameras'));
+    const fresh={...capture(),id:uid(),name:nextName(),locked:false};
+    items.push(fresh);active=fresh.id;mini=true;
+   }
+   enter();d.pane='camera';scroll=true;
   }else if(act==='add'||act==='copy'){
    if(items.length>=limit)return note('当前工程最多放置 16 台摄像机');
    const from=act==='copy'&&k?clone(k):editing&&main?clone(main):capture();
@@ -344,6 +362,6 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   const k=items.find(k=>k.dim===dim()&&k.layout?.includes(id));
   return k?.layout?.filter(key=>d.stands.some(p=>p.id===key&&p.dim===dim()));
  }
- return {addLayout,moveLayout,layoutFor,list:()=>items.filter(k=>k.dim===dim()),active:()=>active,refreshList:header,showCover(){mini=true;last='';controls();d.render();},patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
+ return {piloting:()=>!!editing,addLayout,moveLayout,layoutFor,list:()=>items.filter(k=>k.dim===dim()),active:()=>active,refreshList:header,showCover(){mini=true;last='';controls();d.render();},patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
 };
 })();

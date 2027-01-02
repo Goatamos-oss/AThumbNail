@@ -365,7 +365,7 @@ function showControls(){
  $('map-area').hidden=staging||d.pane==='sky';
  d.staging.paint();
  d.cameras?.settings();
- mode.hidden=light;
+ mode.hidden=light||!!d.cameras?.piloting();
  d.nav?.syncSpeed();
  $('worldview').setAttribute('aria-label',light?'调光实时画面':'取景实时画面');
  $('camera-keys').hidden=light;$('light-keys').hidden=!light;

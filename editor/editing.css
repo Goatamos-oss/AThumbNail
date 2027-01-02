@@ -223,6 +223,12 @@ html[data-tone=light] #space-editor .model-axes .row span{color:color-mix(in srg
 
 #camera-rack,#camera-dest,.rig-caption,.rig-line,.rig-xyz,.rig-caption>b{display:flex;gap:6px;align-items:center;min-width:0}
 #camera-rack{flex:none}
+#camera-rack .camera-drive{display:flex;gap:2px;align-items:stretch;padding:2px;border-radius:8px;background:color-mix(in srgb,currentColor 8%,transparent)}
+#camera-rack .camera-drive button{border:1px solid transparent;background:transparent;box-shadow:none;color:inherit;white-space:nowrap;border-radius:6px;padding:3px 8px;min-width:0}
+#camera-rack .camera-drive button[aria-pressed=true]{border-color:var(--accent,#75dfbc);background:color-mix(in srgb,var(--accent,#75dfbc) 18%,transparent);font-weight:650}
+#camera-rack .camera-drive button:disabled{opacity:.52}
+@media(max-width:1100px){#camera-rack .camera-drive button{font-size:11px;padding-inline:5px}#camera-add span{display:none}}
+@media(max-width:850px){#camera-rack{flex-wrap:wrap}}
 #camera-rack button,#camera-rack select{padding:5px 9px;font-size:12px}
 #camera-dest{font-size:11px;color:#91dfcc;background:#162e33;border:1px solid #34595b;border-radius:6px;padding-left:8px}
 #camera-dest select{max-width:148px;width:auto;border:0;min-width:66px;background:#162e33;color:#b2f7db}

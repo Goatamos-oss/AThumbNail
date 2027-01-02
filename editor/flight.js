@@ -103,7 +103,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  },{capture:true});
  signal.addEventListener('abort',()=>clearTimeout(flashTimer),{once:true});
  syncSpeed();
- function flying(on){
+ function flying(on,notify=true){
   const opt=d.opt;
   if(on===!!opt.fly)return;
   const cam=C.orbitCamera(opt);
@@ -120,7 +120,7 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
    d.opt={...opt,fly:false,distance:n,at:[x+Math.sin(a)*k,y-Math.sin(e)*n,z+Math.cos(a)*k]};
    delete d.opt.borders;delete d.opt.orbit;
   }
-  d.selected=-1;refresh();
+  d.selected=-1;if(notify)refresh();
  }
  function advance(dt){
   if(d.loading)return;
@@ -136,7 +136,13 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const length=Math.hypot(forward,across,up);if(!length)return;
   const n=dt*keys.motion.speed*stepScale(slow())/length;
   const a=d.opt.angle*rad,ca=Math.cos(a),sa=Math.sin(a);
-  const delta=[forward*sa+across*ca,up,forward*ca-across*sa];
+  // Work-view flight stays level. Piloting translates along the lens,
+  // including roll and pitch, without moving the saved working camera.
+  const pilot=d.cameras?.piloting(),el=pilot?d.opt.elevation*rad:0;
+  const bank=pilot?(d.opt.bank||0)*rad:0,c=Math.cos(bank),s=Math.sin(bank);
+  const x=across*c-right*up*s,y=right*across*s+up*c;
+  const horizontal=forward*Math.cos(el)+y*Math.sin(el);
+  const delta=[horizontal*sa+x*ca,y*Math.cos(el)-forward*Math.sin(el),horizontal*ca-x*sa];
   const limits=d.opt.borders||[-72,area.width+72,-16,area.height+96,-72,area.depth+72];
   const at=d.opt.at;let moved=false;
   for(let i=0;i<3;i++){
@@ -238,7 +244,8 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   const gain=stepScale(slow(e))*keys.motion.sensitivity/100;
   const vertical=keys.motion.invert?-dy:dy;
   if(lighting()){turnLight(dx*.26*gain,-vertical*.22*gain);return}
-  if(!drag.look&&d.opt.fly&&!walking())flying(false);
+  if(d.cameras?.piloting())flying(true);
+  else if(!drag.look&&d.opt.fly&&!walking())flying(false);
   const look=drag.look||d.opt.fly;
   d.opt.angle=wrap(d.opt.angle+dx*gain*(look ? .26 : -.32)*right);
   const pitch=d.opt.elevation+vertical*gain*(look ? .24 : .2);
@@ -255,6 +262,6 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});
  focus();
- return {release,slow,speedWheel,syncSpeed,get wheel(){return keys.motion.wheel/100},get look(){return keys.camera},close(){release();events.abort()}};
+ return {flyHere:()=>flying(true,false),release,slow,speedWheel,syncSpeed,get wheel(){return keys.motion.wheel/100},get look(){return keys.camera},close(){release();events.abort()}};
 };
 })();
