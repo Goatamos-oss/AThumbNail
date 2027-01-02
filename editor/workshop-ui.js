@@ -293,7 +293,7 @@ const modes=resource=>`<div class="share-modes" role="group" aria-label="投稿�
  <button id="art-photo" aria-pressed="${!resource}">${icon('image')}发作品</button>
  <button id="art-resource" aria-pressed="${resource}">${icon('box')}分享素材</button>
 </div>`;
-function publishArtwork(prefer='template'){
+function publishArtwork(prefer='template',chooseImage=false){
  const direct=location.origin==='https://amosgame.com'&&!A.desktop;
  const paste=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl + V';
  const visit=link('art-open',W.base+'#submit/image','打开投稿页');
@@ -392,7 +392,12 @@ function publishArtwork(prefer='template'){
   }catch{if(turn===generation)fallback()}
   finally{if(turn===generation)submit.disabled=false}
  };
- prepare(null);
+ if(chooseImage){
+  update(false);
+  view.textContent=C.i18n.english?'Choose an image, drop it here, or paste it.':'选择一张图片，也可以拖进来或直接粘贴。';
+  display(C.i18n.english?'No project file required.':'无需工程文件。');
+  $('art-back').hidden=true;
+ }else prepare(null);
 }
 
 const instructions={
@@ -545,5 +550,5 @@ A.openCommunityPost=async id=>{
  }finally{clearTimeout(timeout)}
 };
 A.workshopPublish=publish;
-A.workshopActions={workshop:()=>show(),'publish-artwork':()=>publishArtwork(),'publish-template':()=>publish('template'),'publish-letter':()=>publish('text')};
+A.workshopActions={workshop:()=>show(),'submit-image':()=>publishArtwork('template',true),'publish-artwork':()=>publishArtwork(),'publish-template':()=>publish('template'),'publish-letter':()=>publish('text')};
 })();
