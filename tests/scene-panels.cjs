@@ -5,6 +5,29 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  const ready=()=>p.waitForFunction(()=>{window.f=A.space;return !!f?.frame?.pic&&!f.loading&&f.presented===f.seq&&f.frame.pic.width===f.quality.width(false)});
  await open('');
  await press('begin-3d');await p.click('[data-action=choose-world][data-val=orchard]');await ready();
+ assert(await p.locator('[data-panel-image]').isVisible());
+ const seed=await p.evaluate(()=>A.space.stands.length);
+ const act=what=>p.evaluate(async what=>{
+  const d=A.space,v=document.querySelector('#worldview'),r=v.getBoundingClientRect();
+  const sheet=C.canvas(160,60),g=sheet.getContext('2d');
+  g.fillStyle='#8593df';g.fillRect(0,0,160,60);
+  const files=new DataTransfer();files.items.add(new File([await new Promise(done=>sheet.toBlob(done))],'card.png',{type:'image/png'}));
+  v.focus();
+  if(what==='drop'){
+   const hit=C.sceneSupport(d.frame.pic,d.frame.cam,d.data,345,565,1.84,false);
+   v.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:files,clientX:r.left+r.width*345/1280,clientY:r.top+r.height*565/720}));
+   return hit?.at;
+  }
+  v.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:files}));
+ },what);
+ const placed=n=>p.waitForFunction(n=>A.space.stands.length===n,n);
+ for(const action of ['drop','paste']){
+  const spot=await act(action);await placed(seed+1);await ready();
+  const [kind,position]=await p.evaluate(()=>[A.space.draft.labels.at(-1).id,A.space.stands.at(-1).at]);
+  assert.equal(kind,'file');
+  if(action==='drop'){assert(spot);assert(spot.every((v,i)=>Math.abs(v-position[i])<1))}
+  await p.keyboard.press('Control+z');await placed(seed);await ready();
+ }
  await p.fill('#space-search','大箱子');
  await p.waitForSelector('[data-add=gui-double]');
  await p.fill('#space-search','');

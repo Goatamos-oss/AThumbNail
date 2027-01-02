@@ -494,9 +494,56 @@ C.setupStaging=(d,restore,opts)=>{
  function layoutMenu(e,hit){
   const act=[];
   if(d.draft.frame?.anchors.some(p=>!p.hidden)&&!d.stands.length)act.push(['place-layout',L3('放置当前布景和机位','Place layout with camera'),'camera',()=>{try{addLayout(d.draft,hit,true)}catch(e){A.warn(e)}}]);
+  act.push(['import-picture',L3('在此插入图片…','Add image here…'),'image',()=>choosePicture(hit)]);
   act.push(['import-layout',L3('在此导入布景…','Import layout here…'),'folder',()=>importLayout(hit)]);
   A.layerMenu(e,L3('3D 布景','3D scene'),act);
  }
+ const imageTypes='image/png,image/jpeg,image/webp';
+ function pictureReady(){
+  return !layoutBusy()&&!pose.busy()&&!handles.busy()&&!modelTurn.busy()&&!document.querySelector('dialog[open]');
+ }
+ async function addPicture(file,hit,token=++selectionRun){
+  if(!pictureReady()||!file)return;
+  const owner=d.draft,data=d.data,world=dim(),key=await C.imageFile(file,'label');
+  let used=false;
+  try{
+   if(!pictureReady()||owner!==d.draft||data!==d.data||world!==dim()||token!==selectionRun)return;
+   const layer={id:'file',file:key,x:640,y:360,width:420,angle:0,uid:C.uid(),visible:true,
+    opacity:100,bind:'',color:'#ffffff',flip:false,behind:false};
+   if(!create(layer))return;
+   used=true;
+   if(hit&&hit.dim===world&&place(hit)){
+    mode='select';changeSelection(layer.uid);d.history.flush();
+   }
+  }finally{if(!used)C.discardImage(key)}
+ }
+ function choosePicture(hit){
+  if(!pictureReady())return;
+  const token=++selectionRun;
+  A.pick(imageTypes,([file])=>addPicture(file,hit,token));
+ }
+ const pictureFile=f=>f&&imageTypes.split(',').includes(f.type);
+ on(view,'drop',e=>{
+  const files=e.dataTransfer?.files;
+  if(files?.length!==1||!pictureFile(files[0])||!pictureReady())return;
+  e.preventDefault();
+  // The normal document drop handler clears its highlight and skips 3D.
+  const hit=C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...coords(e),1.84,snap===e.shiftKey);
+  addPicture(files[0],hit).catch(A.warn);
+ });
+ let pendingPaste=0;
+ const cancelPaste=()=>{clearTimeout(pendingPaste);pendingPaste=0};
+ controller.signal.addEventListener('abort',cancelPaste,{once:true});
+ on(document,'paste',e=>{
+  if(e.defaultPrevented||e.target.closest?.('input,textarea,[contenteditable]')||!pictureReady())return;
+  const file=Array.from(e.clipboardData?.files||[]).find(pictureFile);
+  if(file){
+   cancelPaste();e.preventDefault();d.nav.release();
+   addPicture(file,layoutTarget()).catch(A.warn);
+  }else if(pendingPaste){
+   cancelPaste();e.preventDefault();paste(A.clip);
+  }
+ });
  function layoutCommands(key){
   const ids=d.cameras?.layoutFor?.(key);
   return ids?.length>1?[['select-layout',L3('选中整组','Select group'),'layers',()=>changeSelection(key,ids)]]:[];
@@ -543,6 +590,17 @@ C.setupStaging=(d,restore,opts)=>{
   if(grab||pose.busy()||handles.busy()){
    if(key==='escape'){pose.cancel();handles.cancel();finishGrab(null,true)}
    return handled();
+  }
+  if(cmd&&key==='v'&&pictureReady()){
+   // Let the browser deliver files. Some desktop webviews send no paste
+   // event for an empty system clipboard; keep the scene clipboard working.
+   d.nav.release();
+   if(e.repeat)e.preventDefault();
+   else {
+    cancelPaste();
+    pendingPaste=setTimeout(()=>{pendingPaste=0;if(pictureReady())paste(A.clip)},180);
+   }
+   return true;
   }
   if(cmd&&['c','v','x','a','d'].includes(key)){
    e.preventDefault();d.nav.release();if(e.repeat)return true;
@@ -932,10 +990,12 @@ C.setupStaging=(d,restore,opts)=>{
    picker+='<div class="line stage-plane-tools"><button data-panel-picker aria-pressed="'+(itemGroup==='panels')+'">'+A.icon('screen')+
     (C.i18n.english?'Floating UI':'悬浮界面')+'</button><button data-panel-image>'+A.icon('image')+(C.i18n.english?'Image':'导入图片')+'</button></div>';
   }
-  if(!q&&!building&&['player','item'].includes(category)&&d.id!=='pose-grid'){
+  if(!q&&!building&&d.id!=='pose-grid'){
    const use=d.draft.frame?.anchors.some(p=>!p.hidden)&&!d.stands.length;
-   picker+='<div class="line stage-plane-tools">'+(use?'<button data-layout-place>'+A.icon('camera')+L3('放置布景','Place layout')+'</button>':'')+
-    '<button data-layout-import>'+A.icon('folder')+L3('导入布景','Import layout')+'</button></div>';
+   const image=category==='item'?'':'<button data-panel-image>'+A.icon('image')+L3('导入图片','Add image')+'</button>';
+   picker='<div class="line stage-plane-tools">'+image+
+    '<button data-layout-import>'+A.icon('folder')+L3('导入布景','Import layout')+'</button></div>'+
+    (use?'<button class="wide" data-layout-place>'+A.icon('camera')+L3('放置当前布景','Place layout')+'</button>':'')+picker;
   }
   shelf.innerHTML=picker+(html||A.blank('没有匹配的素材'));
   const select=shelf.querySelector('.mob-cat select');
@@ -967,17 +1027,7 @@ C.setupStaging=(d,restore,opts)=>{
   if(e.target.closest('[data-panel-picker]')){
    itemGroup=itemGroup==='panels'?'':'panels';limits={};browse();return;
   }
-  if(e.target.closest('[data-panel-image]')&&canEdit()){
-   const run=++selectionRun;
-   A.pick('image/png,image/jpeg,image/webp',async([file])=>{
-    const key=await C.imageFile(file,'label');
-    if(A.space!==d||run!==selectionRun||!canEdit()||!create({
-     id:'file',file:key,x:640,y:360,width:420,angle:0,uid:C.uid(),visible:true,
-     opacity:100,bind:'',color:'#ffffff',flip:false,behind:false
-    }))C.discardImage(key);
-   });
-   return;
-  }
+  if(e.target.closest('[data-panel-image]')&&canEdit()){choosePicture();return}
   if(e.target.closest('[data-edit-player]')){
    if(!canEdit())return;
    if(!subject()||subject().uid||selection.length!==1||teams.active()){status('先选中一位玩家，再换皮肤。');return}
