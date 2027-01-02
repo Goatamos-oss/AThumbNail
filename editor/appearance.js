@@ -58,7 +58,7 @@ function paint(p,settings=I.options()){
   hover:'#565759',muted:'#c6c7ca',text:'#fafafa','on-fill':'#394a35',select:'#394a35','active-bg':'#394a35',
   'on-text':'#ffffff','on-line':'#82bc68','active-line':'#82bc68','hot-button':'#347421'});
  root.dataset.ui=p.layout;root.dataset.palette=p.palette;root.dataset.tone=light?'light':'dark';
- root.dataset.desk=String(!['classic','ore'].includes(p.layout));
+ root.dataset.desk=String(!['classic','ore','ore-plus'].includes(p.layout));
  const [name,,,radius]=layouts[p.layout];
  root.dataset.density=p.density;I.material(root,p);I.motion(root,p,settings);
  root.dataset.radius=p.radius===null?'auto':'custom';root.dataset.uiSize=String(p.fontSize);
@@ -99,6 +99,8 @@ A.openAppearance=(imported=null)=>{
  const usage=window.athUsage,showCount=usage.local||usage.site&&!A.desktop,priorCount=usage.local?usage.enabled():showCount&&usage.allowed(),priorSaver=usage.saver();
  let draft=imported?.appearance?normalize(imported.appearance):structuredClone(current);
  const flag=(kind,k)=>I.allowed(kind,k)?'':' data-locked="" title="'+(C.i18n.english?'Sponsor preview':'赞助预览')+'"';
+ // A locked preset can still show its own swatch in the unsaved preview.
+ const previewPalette=()=>I.allowed('layout',draft.layout)?I.follow(draft):layouts[draft.layout][2];
  const freeFirst=kind=>(a,b)=>Number(I.free[kind].includes(b[0]))-Number(I.free[kind].includes(a[0]));
  const layout=Object.entries(layouts).sort(freeFirst('layout')).map(([k,[name,subtitle,p]])=>{
   const {accent,card,bg}={...actual({palette:p})};
@@ -172,7 +174,7 @@ A.openAppearance=(imported=null)=>{
   </section>
  </div></div>`,`<button type="button" id="skin-reset">${icon('undo')}恢复默认</button>
    <button type="button" class="icon" aria-label="界面语言" title="界面语言" aria-haspopup="dialog" data-choose-language><b translate="no">${C.i18n.english?'中':'EN'}</b></button>
-   <span id="skin-status" role="status"></span><span class="fill"></span><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
+   <span id="skin-status" role="status"></span><span class="fill"></span><div id="look-test" hidden></div><button type="button" id="skin-peek" aria-pressed="false" title="临时收起设置，查看整个工作区">${icon('eye')}<span>预览</span></button>
    ${btn('close','取消')}<button type="button" id="skin-apply" class="primary">${icon('check')}应用</button>`,830);
  const list=$('appearance-list'),apply=$('skin-apply'),modal=$('modal');
  const updateIndex=A.settingsIndex(list.parentElement,list,[
@@ -190,17 +192,45 @@ A.openAppearance=(imported=null)=>{
   m.hidden=!value;m.textContent=value;m.classList.toggle('invalid',error);
   if(value)m.scrollIntoView({block:'nearest'});
  };
+ // Try a preset on the current project without changing the work in progress.
+ const previewBar=$('look-test'),nextLabel=C.i18n.english?'Next theme':'下一款',prevLabel=C.i18n.english?'Previous theme':'上一款';
+ const options=Array.from(list.querySelectorAll('[data-theme]'),b=>b.dataset.theme);
+ let trial=null;
+ previewBar.innerHTML=`<button type="button" aria-label="${prevLabel}" title="${prevLabel}" id="look-prev">‹</button>
+  <span translate="no" aria-live="polite" id="look-name"></span>
+  <button type="button" aria-label="${nextLabel}" title="${nextLabel}" id="look-next">›</button>
+  <button type="button" id="look-choose">${C.i18n.english?'Select':'选用'}</button>
+  <button type="button" id="look-back">${C.i18n.english?'Back':'返回设置'}</button>`;
+ function navigate(step){
+  const k=options[(options.indexOf(trial.layout)+options.length+step)%options.length];
+  trial=k===draft.layout?{...draft}:{...draft,layout:k,follow:true,palette:layouts[k][2]};
+  paint(trial,effects.value());syncSize();
+  $('look-name').textContent=layouts[k][0];
+  $('look-choose').hidden=k===draft.layout||!I.canApply(trial);
+ }
  function peek(show){
-  modal.classList.toggle('skin-preview',show);
+  modal.classList.toggle('skin-preview',show);previewBar.hidden=!show;
   $('skin-peek').setAttribute('aria-pressed',String(show));
-  $('skin-peek').querySelector('span').textContent=show?'返回设置':'预览';
+  if(show){
+   trial={...draft};navigate(0);$('look-back').focus({preventScroll:true});
+  }else{
+   trial=null;sync();syncSize();$('skin-peek').focus({preventScroll:true});
+  }
  }
  const back=e=>{
-  if(e.key==='Escape'&&modal.classList.contains('skin-preview')){
-   e.preventDefault();e.stopPropagation();peek(false);
-  }
+  if(!trial||e.altKey||e.ctrlKey||e.metaKey||!['Escape','ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='Escape')peek(false);
+  else navigate(e.key==='ArrowRight'?1:-1);
  };
- $('skin-peek').onclick=()=>peek(!modal.classList.contains('skin-preview'));
+ $('skin-peek').onclick=()=>peek(!trial);
+ $('look-prev').onclick=()=>navigate(-1);
+ $('look-next').onclick=()=>navigate(1);
+ $('look-back').onclick=()=>peek(false);
+ $('look-choose').onclick=()=>{
+  if(!trial||!I.canApply(trial))return;
+  draft=trial;peek(false);
+ };
  modal.addEventListener('keydown',back,true);
  A.disposePanel=()=>{
   closePreview=null;effects.dispose();
@@ -253,7 +283,7 @@ A.openAppearance=(imported=null)=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.theme){
    draft.layout=b.dataset.theme;
-   if(draft.follow)draft.palette=I.follow(draft);
+   if(draft.follow)draft.palette=previewPalette();
   }else if(b.dataset.palettePick){
    draft.palette=b.dataset.palettePick;draft.follow=false;
   }else if(b.dataset.densityPick)draft.density=b.dataset.densityPick;
@@ -273,7 +303,7 @@ A.openAppearance=(imported=null)=>{
  };
  for(const k of ['motion','blur','follow'])$('skin-'+k).onchange=e=>{
   draft[k]=e.target.checked;
-  if(k==='follow'&&draft.follow)draft.palette=I.follow(draft);
+  if(k==='follow'&&draft.follow)draft.palette=previewPalette();
   sync();
  };
  list.addEventListener('focusout',e=>{

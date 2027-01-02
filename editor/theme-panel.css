@@ -12,12 +12,31 @@
 #modal:has(#appearance-list) #modal-body{padding:12px 20px 18px}
 #modal:has(#appearance-list) #modal-body:focus-visible{outline:0}
 #modal:has(#appearance-list)::backdrop{background:#0708108f;backdrop-filter:none}
-#modal.skin-preview:has(#appearance-list),#modal.skin-preview:has(#appearance-list) #modal-actions{
- background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important
+#modal.skin-preview:has(#appearance-list){
+ position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom)) 0;margin:0 auto;width:max-content!important;
+ max-width:calc(100vw - 12px);height:auto!important;max-height:none;min-height:0;padding:0;overflow:visible;
+ background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important
 }
 #modal.skin-preview::backdrop{background:none!important}
-#modal.skin-preview>:not(#modal-actions),#modal.skin-preview #modal-actions>:not(#skin-peek){visibility:hidden}
-#modal.skin-preview #skin-peek{box-shadow:0 4px 28px #08081870!important;background:var(--card);color:var(--text)}
+#modal.skin-preview>:not(#modal-actions),#modal.skin-preview #modal-actions>:not(#look-test){display:none!important}
+#modal.skin-preview:has(#appearance-list) #modal-actions{
+ display:flex;align-items:center;min-height:0;justify-content:center;gap:0;padding:0;border:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important
+}
+#modal #look-test[hidden],#modal #look-test [hidden]{display:none!important}
+#modal.skin-preview:has(#appearance-list) #look-test{
+ display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;background:var(--card);color:var(--text);
+ border-radius:calc(var(--ui-radius) + 4px);border:1px solid var(--line-hi);box-shadow:0 4px 24px #08081845
+}
+#modal.skin-preview:has(#appearance-list) #look-test button{padding:6px 11px;min-width:34px;min-height:36px;line-height:1.25;font-size:13px;border:0;background:var(--head);color:var(--head-text)}
+#modal.skin-preview:has(#appearance-list) #look-test :is(#look-prev,#look-next){font:500 23px/1 system-ui;padding:4px}
+#modal.skin-preview:has(#appearance-list) #look-test :is(button:hover,button:focus-visible){color:var(--on-text);background:var(--on-fill)}
+#modal.skin-preview:has(#appearance-list) #look-test #look-choose{background:var(--blue);color:var(--button-text)}
+#modal.skin-preview #look-name{font-size:14px;text-align:center;min-width:68px;font-weight:650}
+@media(max-width:440px){
+ #modal.skin-preview:has(#appearance-list) #look-test{gap:3px;padding:5px}
+ #modal.skin-preview:has(#appearance-list) #look-test button{font-size:12px;padding:6px}
+ #modal.skin-preview #look-name{font-size:12px;min-width:56px}
+}
 #modal #appearance-list{
  --ui-divider:color-mix(in srgb,var(--text) 14%,var(--card));
  grid-template-columns:minmax(0,1fr);gap:11px;font-size:13px;color:var(--text);

@@ -32,7 +32,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await show();
  for(const name of ['classic','studio','ore','frost','paper','ore-plus','end','pop','studio']){
   await p.click('[data-theme="'+name+'"]');await intact();
-  assert.equal(await p.isVisible('#space-more'),!['classic','ore'].includes(name));
+  assert.equal(await p.isVisible('#space-more'),!['classic','ore','ore-plus'].includes(name));
   const counts=await p.evaluate(()=>[...document.querySelectorAll('#scene-tree summary button')].filter(b=>b.offsetHeight).map(b=>{
    const row=b.closest('summary').getBoundingClientRect(),box=b.getBoundingClientRect();
    return box.top>=row.top-.5&&box.bottom<=row.bottom+.5;

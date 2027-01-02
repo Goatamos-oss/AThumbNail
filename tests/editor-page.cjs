@@ -37,10 +37,28 @@ async function test(run,{firstLaunch=false,context={},filePickers=false,signedIn
    if(!cache.files.has(url.href))outgoing.push(url.href.slice(0,150));
    return cache.resources(route);
   });
+  // The app verifies short-lived receipts even for local desktop sessions.
+  // This test process has its own signing key and only pins it at the mock origin.
+  let signedProfile;
+  if(supporter&&signedIn){
+   const {generateKeyPairSync,sign,createHash}=require('node:crypto');
+   const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:3072});
+   const spki=publicKey.export({type:'spki',format:'der'}),pin=createHash('sha256').update(spki).digest('hex');
+   const script=fs.readFileSync(path.join(root,'editor','interface.js'),'utf8');
+   const testScript=script.replace(/const pin='[0-9a-f]{64}'/,"const pin='"+pin+"'");
+   assert.notEqual(testScript,script);
+   await page.route(origin+'/editor/interface.js*',r=>r.fulfill({contentType:'application/javascript',body:testScript}));
+   signedProfile=()=>{
+    const {owner,pack}=require('./style-fixture.cjs')().decoration,now=Math.floor(Date.now()/1000);
+    pack.layouts['ore-plus']=pack.layouts.ore;
+    const body=JSON.stringify({aud:'athumbnail.appearance.v1',owner,iat:now-1,exp:now+145,pack});
+    return {supporter:true,id:owner,decoration:{body,signature:sign('sha256',Buffer.from(body),privateKey).toString('base64'),spki:spki.toString('base64')}};
+   };
+  }
   if(signedIn)await page.route('https://amosgame.com/athumbnail/api/community/desktop/read',r=>{
    const payload=JSON.parse(r.request().postData()||'{}');
    if(payload.action!=='status')return r.fallback();
-   return r.fulfill({headers:{'access-control-allow-origin':origin},json:{name:'TestMaker',...(supporter?require('./style-fixture.cjs')():{}),expires:Math.floor(Date.now()/1000)+3600}});
+   return r.fulfill({headers:{'access-control-allow-origin':origin},json:{name:'TestMaker',...(signedProfile?signedProfile():{}),expires:Math.floor(Date.now()/1000)+3600}});
   });
   await page.route(origin+'/local/community/highlights',r=>r.fulfill({path:path.join(root,'site/art/highlights.json')}));
   await page.route(origin+'/local/community/metrics',r=>r.fulfill({json:{users:0,minutes:30,active:0}}));

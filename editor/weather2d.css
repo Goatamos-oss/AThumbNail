@@ -49,8 +49,8 @@
 #weather-dialog input[type=checkbox]{margin:0;accent-color:var(--accent)}
 #weather-dialog input[type=color]{height:26px;width:53px;padding:2px;cursor:pointer}
 #weather-remove:hover{background:#551624;color:white;border-color:#9e334a}
-html[data-ui=ore] #weather-apply,html[data-ui=ore] #lens-apply{background:var(--blue);color:var(--button-text,#10251d);border-color:var(--blue);box-shadow:var(--press)}
-html[data-ui=ore] :is(#weather-apply,#lens-apply):enabled:hover{filter:brightness(1.09)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #weather-apply,html:is([data-ui=ore],[data-ui=ore-plus]) #lens-apply{background:var(--blue);color:var(--button-text,#10251d);border-color:var(--blue);box-shadow:var(--press)}
+html:is([data-ui=ore],[data-ui=ore-plus]) :is(#weather-apply,#lens-apply):enabled:hover{filter:brightness(1.09)}
 #weather-dialog [hidden]{display:none}
 @media(max-height:640px) and (min-width:761px){
  #weather-dialog[open]{height:96dvh}

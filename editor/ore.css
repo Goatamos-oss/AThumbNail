@@ -1,6 +1,6 @@
 /* Ore workspace. Layout mode changes the chrome, never the bitmap. */
 .ore-rail,.ore-object,.ore-sub{display:none}
-html[data-ui=ore]{
+html:is([data-ui=ore],[data-ui=ore-plus]){
  --surface:color-mix(in srgb,var(--card),var(--text) 4%);
  --edge:color-mix(in srgb,var(--card),var(--text) 10%);
  --quiet:color-mix(in srgb,var(--card),var(--text) 59%);
@@ -115,7 +115,7 @@ html[data-ui=ore]{
  & #advance button:hover{color:var(--on-text);background:var(--on-fill);border-color:var(--on-line)}
 }
 @media(min-width:851px){
- html[data-ui=ore]{
+ html:is([data-ui=ore],[data-ui=ore-plus]){
   & #host{height:48px;padding-inline:14px;gap:16px;border-bottom-color:var(--edge)}
   & #command{height:44px;padding:0 13px 0 11px;gap:5px}
   & #command .primary{min-width:110px;height:32px}
@@ -147,11 +147,11 @@ html[data-ui=ore]{
   & #editor #library .template-placement button{border:0;min-height:28px;font-size:12px;padding:2px 1px}
   & #editor #library .carry-skin{font-size:12px;color:var(--muted)}
  }
- html[data-ui=ore][lang=en] #editor #library :is(.template-filter,.template-placement,.shelf-tools) button{font-size:11px;letter-spacing:-.015em}
- html[data-ui=ore][lang=en] #editor #library .shelf-tools button{gap:3px}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #editor #library :is(.template-filter,.template-placement,.shelf-tools) button{font-size:11px;letter-spacing:-.015em}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #editor #library .shelf-tools button{gap:3px}
 }
 @media(min-width:1160px) and (min-height:655px){
- html[data-ui=ore]{
+ html:is([data-ui=ore],[data-ui=ore-plus]){
   --rail:64px;--cell:clamp(55px,7.5vh,68px);
   & #editor{--left:calc(var(--rail) + clamp(232px,17.75vw,324px))}
   & #editor #library{padding-left:var(--rail);background:var(--card);isolation:isolate}
@@ -193,13 +193,13 @@ html[data-ui=ore]{
   & #editor #library[data-step=templates] .carry-skin{grid-row:7;margin:3px 12px 4px}
   & #editor #library[data-step=templates] #advance{grid-row:8;border:none;padding-top:3px}
  }
- html[data-ui=ore][lang=en]{
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en]{
   --rail:82px;
   & #editor #library :is(#steps,.ore-rail) button{font-size:11px;letter-spacing:-.01em}
  }
 }
 @media(min-width:851px) and (max-width:1279px){
- html[data-ui=ore]{
+ html:is([data-ui=ore],[data-ui=ore-plus]){
   & #host{padding-inline:9px;gap:8px}
   & #host .tabs button{gap:5px;padding-inline:7px}
   & #host .tabs button[data-action=pose-studio]{margin-right:4px}
@@ -214,33 +214,33 @@ html[data-ui=ore]{
  }
 }
 @media(min-width:851px) and (max-width:1159px){
- html[data-ui=ore] #editor #steps button{min-height:41px}
- html[data-ui=ore] #editor #preview #canvas-tools button{font-size:0;gap:0;width:27px}
- html[data-ui=ore] #editor #preview #canvas-tools button span{display:none}
- html[data-ui=ore] #editor #preview .cap{overflow-x:auto;scrollbar-width:none}
- html[data-ui=ore] #editor #preview .cap>*{flex-shrink:0}
- html[data-ui=ore] #command #title{max-width:20vw}
- html[data-ui=ore] #host .tabs button{padding-inline:5px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #steps button{min-height:41px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview #canvas-tools button{font-size:0;gap:0;width:27px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview #canvas-tools button span{display:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview .cap{overflow-x:auto;scrollbar-width:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview .cap>*{flex-shrink:0}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #command #title{max-width:20vw}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #host .tabs button{padding-inline:5px}
 }
 @media(max-width:850px){
- html[data-ui=ore] #editor #preview #canvas-tools button{padding-inline:5px;gap:4px}
- html[data-ui=ore] #editor #preview .cap{overflow-x:auto;scrollbar-width:none}
- html[data-ui=ore] #editor #preview .cap>*{flex-shrink:0}
- html[data-ui=ore] #command #title{max-width:23vw}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview #canvas-tools button{padding-inline:5px;gap:4px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview .cap{overflow-x:auto;scrollbar-width:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #preview .cap>*{flex-shrink:0}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #command #title{max-width:23vw}
 }
 /* Rail artwork is opt-in. Keep the familiar monochrome icons in Classic. */
 #ore-symbols{position:absolute;inset:0 auto auto 0;pointer-events:none;width:0;height:0;overflow:hidden}
 html #editor #library .ore-glyph{display:none}
 @media(min-width:1160px) and (min-height:655px){
- html[data-ui=ore] #editor #library :is(.ore-rail,#steps) button{
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #library :is(.ore-rail,#steps) button{
   min-width:0;gap:4px;transition:background-color .14s ease-out;
   & .ore-glyph{display:block;width:24px;height:24px;stroke:none;stroke-width:0;shape-rendering:crispEdges;pointer-events:none;filter:drop-shadow(0 1px #10131742)}
   & .ore-glyph+:is(i,svg){display:none}
  }
- html[data-ui=ore] #editor #library #steps button[aria-pressed=true] .ore-glyph{stroke-width:0;stroke:none}
- html[data-ui=ore] #editor #library .template-search input{font-size:12px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #library #steps button[aria-pressed=true] .ore-glyph{stroke-width:0;stroke:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #editor #library .template-search input{font-size:12px}
 }
-html[data-ui=ore]{
+html:is([data-ui=ore],[data-ui=ore-plus]){
  & #editor #library>.cap,& #editor #preview>.cap,& #editor #inspector>.cap{background:var(--card)}
  & #editor #properties .ore-sub{font-size:12px;letter-spacing:.04em;margin-top:16px}
  & #editor .template-list .template-card :is(.favorite,.fav){box-shadow:none}
@@ -275,7 +275,7 @@ html[data-ui=ore]{
  & #space-editor #space-actions{padding-block:8px;background:var(--card);color:var(--text);border-top:1px solid var(--edge)}
 }
 @media(min-width:911px){
- html[data-ui=ore] #space-editor{
+ html:is([data-ui=ore],[data-ui=ore-plus]) #space-editor{
   & .space-top{min-height:48px;padding-block:4px;border-color:var(--edge)}
   & .space-body{padding:0;gap:1px;background:var(--edge)}
   & .space-body>.finder{gap:1px}
@@ -305,8 +305,8 @@ html[data-tone=light] #space-editor{
  & #space-current b{color:var(--on)}
  & .space-top .frame-settings b{color:var(--on)!important}
 }
-html[data-ui=ore] #space-editor #space-actions label{color:var(--text)}
-html[data-ui=ore] #editor #choices .template-card>span:last-child{
+html:is([data-ui=ore],[data-ui=ore-plus]) #space-editor #space-actions label{color:var(--text)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #editor #choices .template-card>span:last-child{
  min-width:0;overflow:hidden;
  & :is(b,small){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }

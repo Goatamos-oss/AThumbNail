@@ -159,23 +159,18 @@ html[data-ui=ore-plus]{
  }
  & #editor #library,& #space-editor .space-library{border-right:2px solid var(--ore-edge);box-shadow:inset -2px 0 0 var(--ore-low)}
  & #editor #inspector,& #space-editor .space-inspector{border-left:2px solid var(--ore-edge);box-shadow:inset 2px 0 0 var(--ore-hi)}
- & #editor #steps{gap:3px;border:0;padding:13px 0 4px}
- & #editor #steps button{height:58px;gap:4px;border:2px solid var(--ore-edge);border-radius:var(--ui-radius);
-  font-weight:600;font-size:min(var(--desk-label),13px);box-shadow:var(--ore-key);background:var(--head);color:var(--head-text)}
- & #editor #steps .ore-glyph{display:block;width:22px;height:22px;shape-rendering:crispEdges;flex:none;stroke:none}
- & #editor #steps .svg{display:none}
- & #editor #steps button[aria-pressed=true]{border-color:var(--accent);box-shadow:var(--ore-slot);color:var(--on-text);background:var(--on-fill)}
- & #editor #steps button[aria-pressed=true]:after{display:none}
+ & #editor #library #steps button[aria-pressed=true]{box-shadow:var(--ore-slot)}
  & #editor #preview,& #space-editor .space-stage{
   background-color:var(--bg);
   background-image:linear-gradient(var(--desk-dot) 1px,transparent 1px),linear-gradient(90deg,var(--desk-dot) 1px,transparent 1px);
   background-size:32px 32px
  }
- & #preview #canvas-tools,& #space-editor .space-stage>.cap,& #inspector #properties .desk-pages .bar,& #library .bar,& #properties .bar{
+ & #preview #canvas-tools{background:var(--field);box-shadow:inset 0 0 0 2px var(--ore-edge),var(--ore-slot)}
+ & #space-editor .space-stage>.cap,& #inspector #properties .desk-pages .bar,& #library .bar,& #properties .bar{
   border-radius:var(--ui-radius);border:2px solid var(--ore-edge);background:var(--field);padding:3px;box-shadow:var(--ore-slot)
  }
  & #preview #canvas-tools button,& #space-editor .space-stage>.cap :is(button,#stage-tools button[data-stage-tool]){
-  border:1px solid var(--ore-edge);background:var(--head);box-shadow:var(--ore-key);color:var(--head-text)
+  background:var(--head);box-shadow:inset 0 0 0 1px var(--ore-edge),var(--ore-key);color:var(--head-text)
  }
  & #space-editor .space-stage>.cap{gap:4px}
  & #canvas-tools #desk-extra:before{display:none}
@@ -215,23 +210,12 @@ html[data-ui=ore-plus]{
  & #thumbnail-review #review-paper{border-radius:var(--ui-radius);border:2px solid var(--ore-edge);box-shadow:var(--ore-slot)}
  & #modal .start-layout>button{border:2px solid var(--ore-edge);border-radius:var(--ui-radius);box-shadow:var(--ore-slot)}
  & #modal .start-layout>button:is(:hover,:focus-visible){border-color:var(--accent)}
- & :is(#host,#editor,#space-editor) button:enabled:active{translate:0 2px;box-shadow:var(--ore-slot)!important}
+ & :is(#host,#editor,#space-editor) button:enabled:active{box-shadow:var(--ore-slot)!important}
+ &[data-motion=true] :is(#host,#space-editor .space-top,#canvas-tools) button:enabled:active{translate:0 1px}
  & .desk-pop,& #modal{border-radius:var(--ui-radius);border:2px solid var(--ore-edge);box-shadow:inset 2px 2px var(--ore-hi),inset -2px -2px var(--ore-low),0 8px 0 #08091160}
 }
-@media(max-width:850px){
- html[data-ui=ore-plus] #editor #steps{padding-top:5px}
- html[data-ui=ore-plus] #editor #steps button{height:42px}
- html[data-ui=ore-plus] #editor #steps .ore-glyph{width:16px;height:16px}
-}
-@media(max-width:850px){
- @container library (max-width:420px){
-  html[data-ui=ore-plus] #editor #library #steps .ore-glyph{display:none}
-  html[data-ui=ore-plus] #editor #library #steps button{font-size:12px;gap:0;padding-inline:0}
- }
-}
 
-/* Air between sheets. Keep the area around the cover a shade darker
-   than the paper, even with a bright monitor. */
+/* Paper. Keep a clear edge between the workspace and the document. */
 html[data-ui=paper]{
  --paper-shade:0 4px 12px #31261908,0 10px 25px #3126190b;
  --paper-line:color-mix(in srgb,var(--text) 10%,var(--card));
@@ -415,9 +399,7 @@ html[data-ui=frost]{
   transition:background-color .2s,color .2s,box-shadow .2s,scale .25s cubic-bezier(.26,1.5,.55,1)
  }
  &[data-motion=true] :is(#host,#editor,#space-editor) button:enabled:active{scale:.965}
- &[data-blur=true] body:not(.in-space) #editor :is(#library,#inspector,#layers,#canvas-tools){
-  backdrop-filter:blur(16px)
- }
+ &[data-blur=true] body:not(.in-space) #editor #canvas-tools{backdrop-filter:blur(16px)}
  &[data-blur=false] #editor :is(#library,#inspector,#layers,#canvas-tools),& #space-editor :is(.space-inspector,.space-library){
   background:color-mix(in srgb,var(--card) 96%,var(--blue));backdrop-filter:none
  }
@@ -428,7 +410,7 @@ html[data-ui=frost]{
 @media(max-height:660px){
  html[data-ui=frost] #editor #layers{min-height:66px;margin-block:0 4px}
 }
-/* End. Bevel a few structural corners. Particles are two tiny CSS
+/* End. Use bevelled edges and a mint focus mark. Two static CSS
    decorations inside the header and never touch any rendering surface. */
 html[data-ui=end]{
  --end-touch:color-mix(in srgb,#67ebc8 84%,var(--blue));
@@ -486,10 +468,70 @@ html[data-ui=end]{
   opacity:.54;background:var(--end-touch);z-index:-1
  }
  html[data-ui=end] #host:after{left:35%;top:48%;opacity:.3}
- html[data-ui=end][data-motion=true] #host:before,html[data-ui=end][data-motion=true] #host:after{animation:end-wisp 6.5s ease-in-out alternate infinite}
- html[data-ui=end][data-motion=true] #host:after{animation-delay:-3.2s}
 }
-@keyframes end-wisp{from{translate:-3px 5px;opacity:.3}to{translate:6px -6px;opacity:.65}}
+/* Keep orientation cues on the object and control being edited. */
+html[data-ui=paper]{
+ & :is(#host,#space-editor .space-top) .brand b,& :is(#editor,#space-editor) .cap h2{
+  font-family:Georgia,"Songti SC","Noto Serif CJK SC","Source Han Serif SC",SimSun,serif;font-weight:700;letter-spacing:.02em
+ }
+ & :is(#editor,#space-editor) :is(#properties,#lens) details[open]>summary{
+  box-shadow:inset 3px 0 var(--accent);background:linear-gradient(95deg,var(--on-fill),transparent 87%)
+ }
+ & #editor #layers #track .chip.chosen,& #space-editor #space-track [aria-pressed=true]{box-shadow:inset 0 -3px var(--accent),var(--paper-shade)}
+ & :is(#library,#inspector,.space-library,.space-inspector) input:not([type=checkbox],[type=range]):focus-visible{
+  box-shadow:inset 0 -2px var(--accent)
+ }
+}
+html[data-ui=pop]{
+ & :is(#library,#inspector,.space-library,.space-inspector) .cap>.cut,
+ & :is(#properties,#lens) details[open]>summary .cut{
+  text-decoration:underline var(--pop-4) .22em;text-underline-offset:2px;text-decoration-skip-ink:none
+ }
+ & #editor #preview #canvas-tools,& #space-editor .space-stage>.cap{
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--pop-key) 12%,transparent) 1px,transparent 1.3px);
+  background-size:7px 7px
+ }
+ & :is(#properties,#lens) :is(input,select):focus-visible{box-shadow:2px 2px 0 var(--pop-key)}
+}
+html[data-ui=frost]{
+ --frost-cap:linear-gradient(135deg,#ffffff13,#ffffff04 45%,#ffffff0c);
+ --frost-halo:inset 0 1px 0 #ffffff31,inset 0 0 0 1px #ffffff08,0 6px 20px -6px #03092138;
+ & :is(#host,#space-editor .space-top) .tabs{border-radius:calc(var(--ui-radius) * 1.4)}
+ & :is(#host,#space-editor .space-top) .tabs button{border-radius:var(--ui-radius)}
+ & :is(#host,#space-editor .space-top) .tabs [aria-current=page],
+ & #editor #canvas-tools [aria-pressed=true],
+ & #space-editor #stage-tools button[aria-pressed=true]{
+  background-image:var(--frost-cap);box-shadow:var(--frost-halo)
+ }
+ & :is(#properties,#lens) input:not([type=range],[type=checkbox]):focus-visible{
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 24%,transparent)
+ }
+ &[data-blur=true]{
+  --glass:color-mix(in srgb,var(--card) 75%,transparent);
+  & #editor,& #space-editor{
+   background:radial-gradient(ellipse 76% 100% at 91% -18%,var(--frost-cold),transparent 84%),
+    radial-gradient(ellipse 70% 95% at -7% 87%,var(--frost-warm),transparent 87%),var(--bg)
+  }
+  & #editor :is(#library,#inspector,#layers),& #space-editor :is(.space-inspector,.space-library){
+   background-image:var(--frost-cap);box-shadow:var(--frost-halo)
+  }
+  & #editor:not([hidden]) #preview #canvas-tools,& .desk-pop:not([hidden]){
+   background-image:var(--frost-cap);box-shadow:var(--frost-halo)
+  }
+ }
+}
+html[data-ui=end]{
+ & :is(#space-editor,#editor) :is(#properties,#lens) details[open]>summary{box-shadow:inset 2px 0 var(--end-touch)}
+ & #editor #track .chip.chosen,& #space-editor #space-track [aria-pressed=true]{border-color:var(--end-touch)}
+ & :is(#properties,#lens) input:not([type=range]):focus-visible{box-shadow:var(--end-flare);outline-color:var(--end-touch)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=true]:is([data-ui=end],[data-ui=frost],[data-ui=paper]) :is(#properties,#lens) details>summary{
+  transition:box-shadow min(var(--ui-time,150ms),180ms) ease-out,color min(var(--ui-time,150ms),180ms) ease-out
+ }
+ html[data-motion=true][data-ui=end] :is(#editor #track .chip.chosen,#space-editor #space-track button[aria-pressed=true]){animation:end-select .18s ease-out}
+}
+@keyframes end-select{from{outline:2px solid var(--end-touch);outline-offset:2px}to{outline:2px solid transparent;outline-offset:0}}
 
 /* Seasonal colourway. Tiny lights live in the brand bar only. */
 html[data-palette=christmas][data-desk=true]{

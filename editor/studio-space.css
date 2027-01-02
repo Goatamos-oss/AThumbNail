@@ -174,12 +174,16 @@ html[data-desk=true]{
  html[data-desk=true] #space-editor .space-stage>.cap .fill{margin-inline:2px}
  html[data-desk=true] #space-editor .space-stage .desk-cameras #camera-rack :is(button,select){padding-inline:6px;font-size:12px}
 }
-@container spaceview (max-width:392px){
+@container spaceview (max-width:420px){
  html[data-desk=true] #space-editor .space-stage>.cap{padding-inline:2px}
  html[data-desk=true] #space-editor .space-stage>.cap :is(button,#stage-tools button[data-stage-tool]){
-  min-width:24px;width:clamp(24px,(100cqw - 25px) / 12,30px);padding:0
+  min-width:24px;width:clamp(24px,(100cqw - 24px) / 13,30px);padding:0
  }
  html[data-desk=true] #space-editor .space-stage #stage-tools{gap:0}
+}
+@container spaceview (max-width:336px){
+ html[data-desk=true] #space-editor .space-stage>.cap{max-width:calc(100% - 2px);padding-inline:0}
+ html[data-desk=true] #space-editor .space-stage>.cap .fill{display:none}
 }
 @media(max-width:1180px){
  html[data-desk=true] #space-editor{--space-left:225px;--space-right:253px}

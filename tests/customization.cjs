@@ -14,12 +14,12 @@ require('./editor-page.cjs')(async({p,open,assert,origin,shot})=>{
  assert.deepEqual(await view(),['studio','tide']);
  assert.equal(await p.getAttribute('link[rel=icon]','href'),'icon.svg');
  assert.equal((await saved()).layout,'frost');
- assert.deepEqual(await p.evaluate(v=>{
-  const I=window.athInterface,ok=I.accept(v),bad=structuredClone(v);
+ assert.deepEqual(await p.evaluate(async v=>{
+  const I=window.athInterface,ok=await I.accept(v),bad=structuredClone(v);
   bad.decoration.pack.icons.ink=['javascript:foo','#ffff00'];
-  return [I.member(v),I.member({...v,decoration:ok}),I.accept({...v,id:123}),I.accept(bad),
+  return [I.member(v),I.member({...v,decoration:ok}),await I.accept({...v,id:123}),await I.accept(bad),
    I.canApply({palette:'mint',layout:'studio'},{supporter:true}),I.owner({...v,decoration:ok})];
- },fixture(-99188)),[false,true,null,null,false,'-99188']);
+ },fixture(-99188)),[false,false,null,null,false,'']);
  const clean=await p.evaluate(()=>JSON.stringify(A.s));
  await show();
  const enabled=(attr)=>p.locator('['+attr+']:not([data-locked])').evaluateAll((bs,attr)=>bs.map(b=>b.getAttribute(attr)),attr);

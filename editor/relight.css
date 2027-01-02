@@ -1,7 +1,7 @@
-html[data-ui=ore] #properties .look-entry{margin:8px 0 12px}
-html[data-ui=ore] #properties .look-entry button{background:var(--field);border-color:var(--line);color:var(--text)}
-html[data-ui=ore] #properties .look-entry button:hover{background:var(--hover);border-color:var(--line-hi)}
-html[data-ui=ore] #properties .look-entry small{color:var(--muted)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #properties .look-entry{margin:8px 0 12px}
+html:is([data-ui=ore],[data-ui=ore-plus]) #properties .look-entry button{background:var(--field);border-color:var(--line);color:var(--text)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #properties .look-entry button:hover{background:var(--hover);border-color:var(--line-hi)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #properties .look-entry small{color:var(--muted)}
 #brush-dialog{
  margin:auto;padding:0;width:min(1096px,96vw);max-width:100vw;height:min(770px,94dvh);max-height:100dvh;
  background:var(--card);color:var(--text);border:1px solid var(--line-hi);border-radius:13px;box-shadow:0 19px 72px #0007;overflow:hidden;
@@ -41,7 +41,7 @@ html[data-ui=ore] #properties .look-entry small{color:var(--muted)}
 #brush-dialog [data-dye]{min-height:0;min-width:0;background:none;border-color:transparent;padding:2px}
 #brush-dialog [data-dye][aria-pressed=true]{border-color:var(--text)}
 #brush-palette i{width:100%;height:100%;aspect-ratio:1;border-radius:4px;box-shadow:inset 0 0 0 1px #7773}
-html[data-ui=ore] #brush-apply{color:var(--button-text);border-color:var(--blue);box-shadow:var(--press)}
+html:is([data-ui=ore],[data-ui=ore-plus]) #brush-apply{color:var(--button-text);border-color:var(--blue);box-shadow:var(--press)}
 @media(max-width:760px){
  #brush-dialog[open]{width:100%;height:100dvh;border:0;border-radius:0}
  .brush-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:49dvh minmax(0,1fr)}

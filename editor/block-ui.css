@@ -2,7 +2,7 @@
 .template-search>[data-action=template-filters],.shelf-tools .open-ideas span,#reset i{display:none}
 .shelf-tools .open-ideas small{font-size:inherit}
 #cloud-altitude{display:block;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 0 6px}
-html[data-ui=ore]{
+html:is([data-ui=ore],[data-ui=ore-plus]){
  --raised:inset 0 1px #ffffff23,inset 0 -3px #0003,0 1px #080c0f;
  font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;
  & *{scrollbar-color:var(--line-hi) transparent}
@@ -112,7 +112,7 @@ html[data-ui=ore]{
  & .space-stage :is(.finder-foot,#flight-keys){margin-block:3px}
 }
 @media(min-width:851px){
- html[data-ui=ore]{
+ html:is([data-ui=ore],[data-ui=ore-plus]){
   & #host{height:50px;gap:clamp(6px,1vw,16px)}
   & #host .tabs button{padding-block:0}
   & .space-top{min-height:49px;padding-block:4px}
@@ -133,19 +133,19 @@ html[data-ui=ore]{
  }
 }
 @media(min-width:851px) and (max-width:1170px){
- html[data-ui=ore] :is(#steps,.shelf-tools,.template-filter .bar) button{font-size:11px}
- html[data-ui=ore] .shelf-tools svg,html[data-ui=ore][lang=en] #right-switch svg{display:none}
- html[data-ui=ore] #host .tabs button{padding-inline:6px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) :is(#steps,.shelf-tools,.template-filter .bar) button{font-size:11px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) .shelf-tools svg,html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #right-switch svg{display:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #host .tabs button{padding-inline:6px}
 }
 @media(min-width:851px) and (max-width:1460px){
- html[data-ui=ore][lang=en] #steps{grid-template-columns:repeat(2,minmax(0,1fr))}
- html[data-ui=ore][lang=en] #steps button{flex-direction:row;gap:6px;padding:3px 2px;min-height:31px;box-shadow:none}
- html[data-ui=ore][lang=en] #steps button[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
- html[data-ui=ore][lang=en] #library>.cap{height:62px}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #steps button{flex-direction:row;gap:6px;padding:3px 2px;min-height:31px;box-shadow:none}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #steps button[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #library>.cap{height:62px}
 }
 @media(min-width:851px) and (max-width:995px){
- html[data-ui=ore][lang=en] #steps button{gap:3px}
- html[data-ui=ore][lang=en] #steps svg{width:14px}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #steps button{gap:3px}
+ html:is([data-ui=ore],[data-ui=ore-plus])[lang=en] #steps svg{width:14px}
 }
 @media(max-width:359px){
  html[lang=en] #steps button{font-size:10px}
@@ -157,16 +157,16 @@ html[data-ui=ore]{
  .template-search [data-action=template-filters]{flex:none;display:flex;height:31px;min-height:0;font-size:12px;gap:4px;padding:4px 6px}
  .template-search:has([aria-expanded=false])+#template-options{display:none}
  #choices{min-height:35px}
- html[data-ui=ore] #steps{padding:0;flex:none}
- html[data-ui=ore] #steps button{padding:5px 2px;min-height:34px}
- html[data-ui=ore] #advance{padding:5px}
- html[data-ui=ore] #advance button{min-height:29px;padding:3px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #steps{padding:0;flex:none}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #steps button{padding:5px 2px;min-height:34px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #advance{padding:5px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #advance button{min-height:29px;padding:3px}
 }
 @media(max-width:640px){
  #command #advanced{width:32px;min-width:30px;padding:3px;gap:0}
  #command #advanced span{display:none}
  #command #advanced i{display:flex}
  #command #project,#command button.primary{flex-shrink:0}
- html[data-ui=ore] #command>#title{font-size:14px}
+ html:is([data-ui=ore],[data-ui=ore-plus]) #command>#title{font-size:14px}
  #command .frame-settings{padding-inline:4px;gap:2px}
 }
