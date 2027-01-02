@@ -59,6 +59,21 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   node.append(icon(key),number);
   return node;
  }
+ // The icon cache holds only the idle item. Warm the drawing stages on
+ // entry, even for a bow equipped directly from a hotbar slot.
+ const bows=new Set();
+ function warmBow(key){
+  if(!/^item\/(bow|crossbow(?:_standby)?)$/.test(key)||bows.has(key))return;
+  bows.add(key);
+  const stem=key.replace('_standby','');
+  if([0,1,2].every(i=>C.tex(stem+'_pulling_'+i))&&(stem==='item/bow'||C.tex(stem+'_arrow')))return;
+  C.prepareItems([key],{held:false}).then(()=>{
+   if(!layer.isConnected)return;
+   if([q.actor.left,q.actor.right].includes(key)){
+    lastHands='';draw();q.refreshEquipment();
+   }
+  }).catch(()=>bows.delete(key));
+ }
  function slots(){
   const a=q.actor;
   bar.hidden=!!a.uid;
@@ -66,6 +81,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   const {items,index}=belt(),id=[...items,index,P.mainHand,a[P.offHand]].join('|');
   if(id===lastSlots)return;
   lastSlots=id;
+  for(const k of [...items,a[P.offHand]])warmBow(k);
   bar.replaceChildren(...items.map((k,i)=>slot(k,P.keys.format(preferences.keys['item'+i]),i===index)));
   spare.dataset.side=P.offHand;
   spare.hidden=!a[P.offHand]||a[P.offHand]==='none';
@@ -114,7 +130,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   const attacking=s.attack>=0,hand=s.swingSide||P.mainHand;
   const lamp=P.handLight(d,q);
   const key=[P.mainHand,preferences.sleeve,lamp?.level,lamp?.blockTint,a.skin,a.outer,a.slim,a.right,a.left,a.hands.right.glint,a.hands.left.glint,
-   use?.side,hand,s.attack,s.action?Math.min(15,s.useTicks||1):0].join('|');
+   use?.side,hand,s.attack,s.action?Math.min(25,s.useTicks||1):0].join('|');
   if(key!==lastHands){
    lastHands=key;g.resetTransform();g.clearRect(0,0,w,h);
    const fit=Math.min(w/1280,h/720);
@@ -134,6 +150,10 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
      povTint:grip.tint||C.povDefaults.povTint,povBlade:grip.profileWidth||100};
     if(side===P.mainHand&&!swing&&!used)warmBlock(d,lamp);
     const pilot=C.cameraGrip(d,used,swing,s.useTicks||1);
+    if(used&&(use.name==='bow'||use.name==='charge')){
+     const stage=C.motion.bowTexture(a,side,resource);
+     if(stage!==resource&&C.tex(stage))d.povDraw=stage;
+    }
     g.setTransform(fit,0,0,fit,left?0:w-1280*fit,h-720*fit);
     C.paintPov(g,d,1,lamp,true,pilot);
    }

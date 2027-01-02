@@ -596,6 +596,7 @@ function begin(d){
  }
  try{startMonitor();draw()}catch(err){close(false,true);throw err}
  return {available,output,camera,world,moments,blocking,volley,effects,joints,cues,grading,shots,proof,brushes,exposures,ride,mixer,select,freeze,holdFrame,draw,look,tick,equip,setMainHand,reset,adjust,add,close,
+  refreshEquipment(){if(!closed){dirty++;draw()}},
   get actor(){const r=current();return draft[r.bucket][r.slot]},
   get outputReady(){return outputReady},get revision(){return dirty},get current(){return current()},
   get sign(){return field.sign},get selected(){return selected},get locked(){return locked},get state(){return state()},

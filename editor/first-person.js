@@ -81,6 +81,12 @@ C.cameraGrip=(d,used,swing,ticks)=>{
  const reach=used&&d.resource!=='item/trident'?C.clamp(ticks/5,0,1):0;
  d.x=x(972-110*reach);d.y=594-53*reach;
  if(used&&d.resource==='item/trident')chargedFork(d,ticks);
+ if(used&&d.resource==='item/bow'){
+  const lift=reach*reach*(3-2*reach);
+  d.x=x(972-220*lift);d.y=592-184*lift;d.width=487-37*lift;
+  d.angle+=(left?-46:46)*lift;
+  return [0,0,125+14*lift,34+12*lift,-5,-20*lift,-41*lift,27*lift];
+ }
  return null;
 };
 // A hand can be moved and scaled after applying the camera preset. Keep
@@ -109,7 +115,7 @@ function frameFor(d,width,lamp,interactive=false,handPose=null,warm=null){
  const a=C.blankActor('pov','',d.povSkin);
  Object.assign(a,{viewHand:side,hideSleeve:!d.povSleeve,slim:d.povSlim,outer:d.povOuter,pose:'calm',
   pitch:0,yaw:0,roll:0,perspective:95,lensShift:-sign*6,exposure:d.povLight,rim:12,
-  angles:{body:[0,0,0],[left?'la':'ra']:[x,sign*y,sign*z]},[side]:d.resource});
+  angles:{body:[0,0,0],[left?'la':'ra']:[x,sign*y,sign*z]},[side]:d.povDraw||d.resource});
  const [p,v,r]=orientation(d.resource),shield=d.resource==='item/shield';
  const display=[p+tip+d.povPitch,sign*(v+turn+d.povYaw),sign*(r+roll*(shield ? .12 : 1)+d.povRoll)];
  const rot=C.wristRotation(a,side,display,shield);
