@@ -21,6 +21,22 @@ A.focusSpaceTool=key=>{
   $('space-search').focus();
  }
 };
+// Rank the idle search list only. Never store searches, item names or project data.
+function frequent(scene){
+ const key='athumbnail.shortcuts.'+(scene?'3d':'2d'),start=['旋转关节与姿势','导入玩家皮肤','手持物附魔','装备与手持物品',
+  '浏览动作库','3D 标题','扮演','定位选中对象','2D 光影与特效','项目库'];
+ let last=[];
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  if(Array.isArray(saved))last=saved.filter(s=>typeof s==='string'&&s.length<64).slice(0,48);
+ }catch{}
+ const score=new Map(start.map((name,i)=>[name,1-i/start.length]));
+ last.forEach((name,i)=>score.set(name,(score.get(name)||0)+2-i/48));
+ return {
+  rank:(a,b)=>(score.get(b.name)||0)-(score.get(a.name)||0),
+  add(name){try{localStorage.setItem(key,JSON.stringify([name,...last.slice(0,47)]))}catch{}}
+ };
+}
 function shortcuts(d){
  const list=[];
  const add=(group,name,glyph,hint,words,action,arg='')=>{
@@ -49,6 +65,29 @@ function shortcuts(d){
   A.run('pose-studio');
   if(translate)document.querySelector('#rig-editor [data-rig="translate"]')?.click();
  };
+ add('角色','手持物附魔','box',d?'布景 → 左右手 · 附魔':'人物 → 装备 · 附魔',
+  '附魔书 父模 附魔效果 风暴 风爆 激流 横扫之刃 火焰附加 发光 光泽 药水箭 箭矢 图腾 enchant enchantment fire aspect riptide wind burst fumo',()=>{
+   if(!d&&!A.actor())A.run('add-actor');
+   if(d)A.run('finder-pane','stage');
+   const a=d?d.draft.actors.find(a=>a.id===d.staging.id()):A.actor();
+   if(!a||a.uid){if(d)shelf('player')();return}
+   const sides=['right','left'];
+   const side=sides.find(k=>C.perform.itemEffect(a[k]))||sides.find(k=>a[k]&&a[k]!=='none')||'right';
+   if(!a[side]||a[side]==='none'){A.run('hand',side);return}
+   if(!d){A.run('actor-tab','gear');A.run('active-hand',side)}
+   const group=document.querySelector(d?'#lens details[data-section="hand-'+side+'"]':'.item-enchant input[data-field],.item-enchant select[data-field]')?.closest('details');
+   // The stage creates hand controls on the details toggle event.
+   const reveal=()=>requestAnimationFrame(()=>{
+    if((A.space||null)!==(d||null)||group&&(!group.open||!group.isConnected))return;
+    const field=(group||document).querySelector('.item-enchant :is(select,input)');
+    if(field){field.scrollIntoView({block:'center'});field.focus({preventScroll:true})}
+   });
+   if(group&&!group.open){
+    group.addEventListener('toggle',reveal,{once:true});
+    group.open=true;
+   }else reveal();
+  });
+ if(d&&document.getElementById('perform-open'))add('角色','扮演','play','布景 → 扮演','物品栏 持物 表演 重锤 风爆 动作 定格 perform act inventory',()=>$('perform-open')?.click());
  add('角色','生物骨骼与动作','bone','选择生物后打开 3D 动作编排','动物 骨架 怪物 翅膀 触手 尾巴 关节 预设 保存动作 mob bones creature',()=>A.mobTarget()?A.mobStudio():d?shelf('mob')():A.run('actor-tab','mob'));
  const actorHelp=hasPlayer?'动作编排':d?'先在左侧选玩家并点地面放置':'添加一个人物并打开动作编排';
  add('角色','绘制皮肤','paint','皮肤 → 绘制与表情','表情 绘制皮肤 画笔 外形 像素 皮肤编辑器 paint skin editor face expressions','skin-studio');
@@ -375,6 +414,7 @@ function launch(options={}){
  scene?.nav.release();
  cue?.();
  const tools=shortcuts(scene),kinds={'all':'全部',...A.searchKinds},where=routes(scene);
+ const usage=frequent(scene);
  const mode=scene?'3D 布景':'2D 画布';
  const all=A.searchCatalog(scene,tools);
  const primary=Object.hasOwn(kinds,options.kind)?options.kind:'all';
@@ -416,7 +456,7 @@ function launch(options={}){
  list.onpointerleave=e=>{if(over!==-1&&!keyButton.contains(e.relatedTarget)){over=-1;locate(active)}};
  const row=(o,i)=>{
   const path=where(o);
-  const thumb=o.photo?`<img alt="" loading="lazy" src="${esc(o.photo)}">`:o.preview?A.thumb(...o.preview,82,74):icon(o.glyph);
+  const thumb=o.name==='手持物附魔'?A.thumb('item','item/enchanted_book',44,44):o.photo?`<img alt="" loading="lazy" src="${esc(o.photo)}">`:o.preview?A.thumb(...o.preview,82,74):icon(o.glyph);
   return `<div id="tool-${i}" role="option" data-command="${i}" data-result-kind="${o.kind}" data-result-id="${esc(o.id||'')}" aria-posinset="${i+1}" aria-setsize="${results.length}" aria-selected="${active===i}">
     <div class="tool-thumb">${thumb}</div><span title="${esc(o.hint||'')}"><b class="cut">${esc(o.name)}</b><small class="cut tool-path">${esc(path.text)}</small></span>${path.label?`<kbd class="tool-shortcut">${esc(path.label)}</kbd>`:''}<small class="tool-bucket">${esc(o.group)}</small>
     ${o.equip?`<div class="tool-hands" aria-hidden="true"><small data-pick-hand="left">左手</small><small data-pick-hand="right">右手</small></div>`:''}<small class="tool-verb">${o.verb}</small>${icon('next')}</div>`;
@@ -470,8 +510,13 @@ function launch(options={}){
   results=kind==='all'?(query?total:total.filter(x=>x.kind==='commands')):
    kind==='ideas'&&!query?A.ideaHits(''):total.filter(x=>x.kind===kind);
   if(group!=='全部')results=results.filter(r=>r.group===group);
+  if(!query&&group==='全部'&&['all','commands'].includes(kind))results=[...results].sort(usage.rank);
+  if(/^(?:附魔(?:书|效果)?|父模|fumo|enchant(?:ment)?s?)$/i.test(query)){
+   const gear=results.findIndex(x=>x.kind==='commands'&&x.name==='手持物附魔');
+   if(gear>0)results=[results[gear],...results.slice(0,gear),...results.slice(gear+1)];
+  }
   const n=results.length;
-  summary.textContent=!query&&kind==='all'?'常用功能 · 输入关键词搜索全部分类':
+  summary.textContent=!query&&kind==='all'?'常用功能':
    n?`${kinds[kind]} · ${n.toLocaleString('zh-CN')} 项`:'没有匹配的结果';
   if(query&&!scene&&(kind==='all'||kind==='commands'&&group==='素材'))results=results.concat({
    name:'在素材库搜「'+query+'」',kind:'commands',group:'素材库',glyph:'search',verb:'浏览',hint:'大屏查看、收藏或导出单个素材',
@@ -488,6 +533,7 @@ function launch(options={}){
   const result=results[i];
   if(!result||A.space!==scene)return;
   const use=sub==='solid'?result.solid:sub&&result.equip?()=>A.prepareHand(sub,result.id):result.exec;
+  if(result.kind==='commands'&&tools.some(tool=>tool.name===result.name))usage.add(result.name);
   A.close();
   try{
    Promise.resolve(use()).catch(A.warn);

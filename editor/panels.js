@@ -487,6 +487,10 @@ function armorControls(a,more=false,stage=null){
  return details(stage?'各部位纹饰与附魔':'盔甲纹饰',content,!stage,'box');
 }
 A.handControls=handControls;
+A.effectBadge=(fx,key)=>{
+ const type=fx?.options.totem?key:fx?.options.flame?'item/tipped_arrow':'item/enchanted_book';
+ return '<span aria-hidden="true" class="hand-effect-icon">'+thumb('item',type,40,40)+'</span>';
+};
 function handControls(a,side,stage=null){
  const {toggle,color,slide,textField,select}=costumeFields(a,stage);
  const tag=side==='right'?'右手':'左手',d=a[side],key='a.hands.'+side;
@@ -494,11 +498,13 @@ function handControls(a,side,stage=null){
  const fx=C.perform?.itemEffect?.(d);
  const arm=side==='right'?'ra':'la';
  const active=d!=='none',name=d==='item/mace'&&inHand.amethyst3d?'紫晶重锤':inHand.cuboids?'立体模型':active?d.startsWith('file-')?'导入物品':C.resourceName(d):'空手';
- const content=line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
+ const effect=fx?select(fx.label,key+'.coverFx',fx.options,'none'):toggle('物品附魔',key+'.glint');
+ const first=active?'<div class="item-enchant">'+(stage?'':A.effectBadge(fx,d))+effect+'</div>':'';
+ const content=first+line(btn('hand',active?'更换物品':'选择物品','box',side),active?btn('reset-hand','重置握持','undo',side):'')+
   (inHand.cuboids?.bb?btn('bb-materials','编辑模型贴图','paint',side,'wide'):'')+
   (a.viewHand?'':slide('手臂与手持 (%)','a.'+arm+'Scale',60,190)+
     line(btn('arm-push','推向镜头','camera',arm),btn('arm-home','肩部归位','undo',arm)))+
-  (active?toggle('随动作调整握持',key+'.auto')+(fx?select(fx.label,key+'.coverFx',fx.options,'none'):'')+toggle(fx?'附魔光泽':'物品附魔',key+'.glint')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
+  (active?toggle('随动作调整握持',key+'.auto')+(fx?toggle('附魔光泽',key+'.glint'):'')+(inHand.glint?slide('光泽倍率 (%)',key+'.shine',0,250)+slide('道具泛光 (%)',key+'.halo',0,160)+toggle('独立光泽色',key+'.ownTint')+(inHand.ownTint?color('物品光泽色',key+'.tint'):''):'')+
     slide('物品亮度 (%)',key+'.brightness',30,190)+
     slide('大小 (%)',key+'.scale',20,240)+(!inHand.cuboids&&!(d==='item/end_crystal'&&inHand.crystal3d)&&!(d==='item/mace'&&inHand.amethyst3d)&&C.extrudedItem(d)?
      line(btn('item-vanilla',C.isLocalModel(d)?'默认厚度':'原版厚度','',side),btn('item-volume','显出侧面','box',side))+

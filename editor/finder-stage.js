@@ -1300,8 +1300,13 @@ C.setupStaging=(d,restore,opts)=>{
   if(!a||a.uid)return '';
   return ['right','left'].map(side=>{
    if(!a[side]||a[side]==='none')return '';
-   const key='hand-'+side;
-   return group(key,side==='right'?'微调右手':'微调左手',
+   const key='hand-'+side,fx=C.perform.itemEffect(a[side]);
+   const english=C.i18n.english;
+   const effect=(fx?.label||(english?'Enchantment':'附魔'));
+   const hand=english?(side==='right'?'Right hand':'Left hand'):(side==='right'?'右手':'左手');
+   const value=fx?.options[C.perform.handEffect(a,side)];
+   const selected=value&&C.perform.handEffect(a,side)!=='none'?value:english?'Grip':'微调握持';
+   return group(key,A.effectBadge(fx,a[side])+esc(hand+' · '+effect)+'<small class="cut">'+esc(selected)+'</small>',
     '<div data-hand-settings="'+side+'">'+(expanded.has(key)?A.handControls(a,side,d):'')+'</div>');
   }).join('');
  }
@@ -1474,7 +1479,7 @@ C.setupStaging=(d,restore,opts)=>{
    $('lens').innerHTML=`<section class="stand-pane">
     ${objectBar(a,p,options,character||imported&&a.cuboids?.rig?.bones.length)}${C.perform.coverTools(d)}${C.perform.entry(d,a,p)}
     <div id="stand-point"></div>
-    ${outfit(a)}
+    ${outfit(a)}${grip(a)}
     ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.quickPoses(a.pose)),a.pose)+'</div>'+
      '<div class="line stage-actions">'+A.btn('pose-browser','浏览动作库','maximize')+A.btn('motion-picker','原版动作定格','play','','mf-open')+'</div>':''}
     ${particle?styling(a,maker):''}
@@ -1502,7 +1507,6 @@ C.setupStaging=(d,restore,opts)=>{
       (a.deathRed===false?'':choice('盔甲','deathArmor',{no:'保持原色',yes:'同步泛红'},a.deathArmor?'yes':'no')+(!a.hurt?maker('变红强度 (%)','stand-hurtStrength',0,100,a.hurtStrength??42):''))+
       (p?A.btn('attached-particle','添加死亡白烟','sun','poof','wide'):''):'')):''}
     ${!particle&&mob?styling(a,maker):''}
-    ${grip(a)}
     ${p?group('transform','位置与大小',
       '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
@@ -1523,6 +1527,7 @@ C.setupStaging=(d,restore,opts)=>{
     click('bones-reset',()=>{for(const b of a.cuboids.rig.bones){b.angles=[0,0,0];delete b.offset}});
     click('model-rings',()=>modelTurn.toggle());
    }
+   for(const row of $('lens').querySelectorAll('.hand-effect-icon'))A.previews(row);
    for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{
     if(section.isConnected){
      if(section.dataset.section==='appearance'){

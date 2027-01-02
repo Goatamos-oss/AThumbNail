@@ -4,7 +4,7 @@
 'use strict';
 const C=window.CoverStudio,P=C.perform,{clamp}=C.performEngine;
 const t=(cn,en)=>C.i18n?.english?en:cn;
-const modeText=mode=>({survival:t('生存','Survival'),creative:t('创造','Creative'),off:t('互动关','Build off')})[mode];
+const modeText=mode=>({survival:t('生存','Survival'),creative:t('创造','Creative'),off:t('建造关','Build off')})[mode];
 const format=P.keys.format;
 const corners=Array.from({length:8},(_,i)=>[i&1,(i>>1)&1,i>>2]);
 const cubeEdges=corners.flatMap((_,i)=>[1,2,4].filter(k=>!(i&k)).map(k=>[i,i+k]));
@@ -40,7 +40,7 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
   if(!q.locked)return;
   const {rows,targets,force}=world.hits;
   el('force-crit').checked=force;
-  el('crit-option').hidden=world.mode==='off';
+  el('crit-option').hidden=world.mode==='off'&&!d.draft.actors.some(a=>a.visible&&a.id!==q.current.p.id&&a.attackable!==false);
   el('hits').hidden=!rows.length;
   if(!rows.length)return;
   const list=el('hit-list'),thin=el('hit-recent');
@@ -53,7 +53,7 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
     const r=rows[i],line=document.createElement('div'),name=document.createElement('strong');
     name.textContent='#'+r.no+' · '+r.name+(r.critical?t(' · 暴击',' · Critical'):'');
     line.append(name);
-    for(const [part,title] of [['red',t('生物变红','Red tint')],['crit',t('暴击粒子','Crit')],['damage',t('伤害粒子','Damage')]]){
+    for(const [part,title] of [['red',t('受击变红','Red tint')],['crit',t('暴击粒子','Crit')],['damage',t('伤害粒子','Damage')]]){
      // One tint per subject, two independent particle layers per strike.
      if(part==='red'&&seen.has(r.id))continue;
      const label=document.createElement('label'),box=document.createElement('input');
@@ -112,7 +112,7 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
   world.set(mode);preferences.mode=mode;
   if(mode!=='off')preferences.buildMode=mode;
   sync();persist();q.draw();
-  notice(mode==='off'?t('已关闭互动 · 只做动作','Interaction off · pose only'):
+  notice(mode==='off'?t('已关闭挖掘与放置','Mining and placement off'):
    mode==='creative'?t('创造 · 空手或工具单击秒挖','Creative · Instant break with a tool or empty hand'):
    t('生存 · 按住'+cap('attack')+'挖掘','Survival · Hold '+cap('attack')+' to mine'),1700);
  }
@@ -192,7 +192,7 @@ P.makeGuide=({d,q,el,on,focus,notice,preferences,persist})=>{
   if(label.textContent!==text)label.textContent=text;
  }
  function aim(cam){
-  const hit=!q.locked&&world.mode!=='off'?world.aim():null;
+  const hit=!q.locked?world.aim():null;
   if(target.hidden!==!hit)target.hidden=!hit;
   const hideMeter=!hit||!!hit.mob||world.progress===0;
   if(meter.hidden!==hideMeter)meter.hidden=hideMeter;

@@ -154,8 +154,9 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
   }
   fx={surface,id:label.uid,label,level,tick};changed();
  }
- function aim(sample=false,players=false){
-  if(!sample&&action==='off')return null;
+ function aim(sample=false,players=true){
+  const playerOnly=!sample&&action==='off';
+  if(playerOnly&&!draft.actors.some(a=>a.attackable!==false&&a.visible&&a.id!==current().p.id))return null;
   const s=here(),eye=s.pos.slice();eye[1]+=P.eyeHeight(actor(),s);
   const at=eye.map((v,i)=>v-d.data.origin[i]);
   const cam={...C.orbitCamera({at,distance:0,angle:E.aim(s,terrain().sign),
@@ -163,6 +164,7 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
   const vector=B.rayAt(field,cam,640,360);
   const hit=B.hit(field,vector,'erase',props(),action==='creative'?5:4.5);
   const target=hits.target(vector,Math.min(hit?.t??Infinity,action==='creative'?5:3),players);
+  if(playerOnly)return target&&!target.mob.uid?target:null;
   if(target)return target;
   if(!hit)return null;
   if(hit.object){
@@ -275,7 +277,15 @@ P.interactions=({d,draft,current,available,original,terrain,changed,refreshTerra
    if(fx&&!dig){
     if(fx.tick>=12)clear();else paint(fx.surface,0,fx.tick+1);
    }
-   if(action==='off')return input;
+   if(action==='off'){
+    // Player contact is per actor. A swing can never mine or place a
+    // block while environment interaction is disabled.
+    if(left&&!pressed&&!right){
+     const h=aim();
+     if(h)hits.strike(h,input);
+    }
+    return input;
+   }
    if(!left&&dig)clear();
    if(left&&!right){
     const h=aim();

@@ -56,8 +56,7 @@ P.makeBlocking=({ride,d,draft,world,current,available,terrain,output,stamp,momen
    r.equipped=v.equipped;r.belt=clone(v.belt);
    draft.stands[r.index]=v.stand;
    const actor=v.actor;
-   const target=world.hits.targets.get(actor.uid);
-   draft[r.bucket][r.slot]=target?world.hits.decorate({...actor,mobState:target.state,mobTint:target.tint}):actor;
+   draft[r.bucket][r.slot]=world.hits.decorate(actor);
   }else{
    const s=r.state,source=v.state;
    for(const key of ['phase','stride','strength','part','override','crouch','action','gaze','pitch','reach','inward','run','attack','stroke','swingSide','useTicks'])

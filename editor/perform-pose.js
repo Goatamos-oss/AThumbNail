@@ -263,7 +263,7 @@ function begin(d){
   if(s.moved)standAnchor(at,field,s);
   at.tilt=0;delete at.poseAxes;delete at.legacyLift;
   if(actor.uid)mobPose(actor,s);else playerPose(actor,s);
-  return {actor:C.perform.sculptLayer(actor,r.sculpt),at};
+  return {actor:world.hits.decorate(C.perform.sculptLayer(actor,r.sculpt)),at};
  }
  const proof=C.perform.makeProof({d,available,output,blocking,canEdit:()=>locked&&!closed,dirty:()=>dirty++,draw});
  const shots=C.perform.makeShots({d,draft,current,output,blocking,available,terrain:()=>field,canEdit:()=>locked&&!closed});
@@ -314,8 +314,8 @@ function begin(d){
     // Use a transient sample in the working camera only. Never persist
     // a fractional clock or hand a stale draft to the shot camera.
     const actor={...(r.equipped||r.source)},sample=E.sample(s,alpha);
-    if(actor.uid){mobPose(actor,sample);Object.assign(actor,world.hits.decorate(actor))}else playerPose(actor,sample);
-    item.actor=C.perform.sculptLayer(actor,r.sculpt);
+    if(actor.uid)mobPose(actor,sample);else playerPose(actor,sample);
+    item.actor=world.hits.decorate(C.perform.sculptLayer(actor,r.sculpt));
    }
    d.performing.interpolated=item;
   }

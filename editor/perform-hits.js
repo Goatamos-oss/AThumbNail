@@ -48,7 +48,7 @@ P.shotCast=({d,draft,current,output},pos,span)=>{
  for(const p of draft.stands){
   if(p.id===current().p.id||p.dim!==d.blocks.field.dim||Math.hypot(...sub(p.at,pos))>span+p.height*5+Math.abs(p.raise||0))continue;
   const a=subjects.get(p.id);
-  if(!a?.visible||a.uid&&!Object.hasOwn(C.mobs,a.id)||!C.sceneVisible(visibility,p.id))continue;
+  if(!a?.visible||(!a.uid&&a.attackable===false)||a.uid&&!Object.hasOwn(C.mobs,a.id)||!C.sceneVisible(visibility,p.id))continue;
   const mesh=meshFor(a,p);
   if(mesh)bodies.push({mesh,p,name:C.sceneTitle(d,a)});
  }
@@ -66,11 +66,11 @@ P.makeHits=({d,draft,current,unlink,reindex,changed,alert})=>{
  const dim=d.blocks.field.dim;
  let force=false,serial=0;
  const fits=()=>draft.labels.length<120&&draft.stands.length<C.stageCapacity;
- function target(vector,limit,players=false){
+ function target(vector,limit,players=true){
   let hit;
   if(!players&&!draft.labels.length)return;
   const cast=new Map(draft.labels.filter(l=>l.visible&&Object.hasOwn(C.mobs,l.id)).map(l=>[l.uid,l]));
-  if(players)for(const a of draft.actors)if(a.visible)cast.set(C.subjectId(a),a);
+  if(players)for(const a of draft.actors)if(a.visible&&a.attackable!==false)cast.set(C.subjectId(a),a);
   if(!cast.size)return;
   const hidden={objects:d.objects,working:true,solo:d.solo?.size?[...d.solo]:undefined};
   for(const p of draft.stands){
@@ -124,21 +124,30 @@ P.makeHits=({d,draft,current,unlink,reindex,changed,alert})=>{
   const src=targets.get(id);
   if(!src||src.red===value)return;
   src.red=value;
-  const i=draft.labels.findIndex(l=>l.uid===id);
+  const list=src.player?draft.actors:draft.labels;
+  const i=list.findIndex(a=>C.subjectId(a)===id);
   if(i<0)return;
-  const a=draft.labels[i];
-  draft.labels[i]={...a,mobState:value?'hurt':src.state,mobTint:value?Math.max(58,src.tint||0):src.tint};
+  list[i]=decorate(list[i]);
   changed();
  }
  function decorate(a){
-  const src=targets.get(a.uid);
-  return src?.red?{...a,mobState:'hurt',mobTint:Math.max(58,src.tint||0)}:a;
+  const src=targets.get(C.subjectId(a));
+  if(!src)return a;
+  // Player tint is part of the actor, not a mob label. Unchecking a hit
+  // restores the author's exact original frame without changing their pose.
+  if(!src.red)return {...a,...src.before};
+  return src.player?{...a,hurt:true,hurtFrame:0,hurtStrength:Math.max(58,src.before.hurtStrength||0)}:
+   {...a,mobState:'hurt',mobTint:Math.max(58,src.before.mobTint||0)};
  }
  function strike(h,input){
   if(h.locked){alert(t('目标已锁定。','Subject is locked.'));return}
-  const s=current().state,id=h.mob.uid;
+  const s=current().state,id=C.subjectId(h.mob),player=!h.mob.uid;
+  if(id===current().p.id||player&&h.mob.attackable===false)return;
   const crit=force||(!s.grounded&&!s.flying&&s.vy<0&&!s.run);
-  if(!targets.has(id))targets.set(id,{state:h.mob.mobState,tint:h.mob.mobTint,red:false});
+  if(!targets.has(id)){
+   const {hurt,hurtFrame,hurtStrength,mobState,mobTint}=h.mob;
+   targets.set(id,{player,before:player?{hurt,hurtFrame,hurtStrength}:{mobState,mobTint},red:false});
+  }
   saved=null;
   const no=++serial;
   const row={id,name:h.name,no,critical:crit,crit:particle(h,true,no),damage:particle(h,false,no)};

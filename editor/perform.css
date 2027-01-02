@@ -198,6 +198,21 @@
 #perform #pt-hand-tabs button :is(strong,small){grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:17px;min-width:0}
 #perform #pt-hand-tabs small{grid-row:1;color:var(--pt-sub);font-size:12px}
 #perform #pt-hand-tabs strong{grid-row:2;font-size:14px;font-weight:600;color:#f0f4fa}
+.item-enchant{display:flex;align-items:center;gap:7px;padding-block:4px}
+.item-enchant>.ctrl{flex:1;min-width:0;margin:0}
+.item-enchant>.ctrl select{min-width:0;max-width:62%}
+.hand-effect-icon{display:inline-flex;align-items:center;flex:none}
+.stage-group>summary .hand-effect-icon{margin-inline:1px 6px}
+.stage-group>summary .hand-effect-icon canvas{width:20px;height:20px}
+#perform #pt-loadout{display:grid;grid-template-columns:1.1fr 1fr;gap:7px;margin-top:8px}
+#perform #pt-loadout button{background:#ffffff0b;border:1px solid #ffffff15;min-width:0;gap:6px;display:flex;align-items:center;justify-content:center}
+#perform #pt-loadout button:hover{background:#ffffff19}
+#perform #pt-loadout canvas,#perform #pt-enchant canvas,.hand-effect-icon canvas{display:block;width:23px;height:23px;image-rendering:pixelated;flex:none}
+#perform #pt-enchant-open canvas,.hand-effect-icon canvas[data-key="item/enchanted_book"]{filter:drop-shadow(0 0 3px #c789f479)}
+#perform #pt-enchant label{display:flex;align-items:center;gap:6px}
+#perform #pt-gear #pt-enchant{background:#c789f410;border:1px solid #c789f435;border-radius:8px;padding:7px 10px}
+#perform #pt-gear .pt-equip-row{flex-wrap:wrap}
+#perform #pt-gear .pt-equip-row input{flex-basis:155px;min-width:120px}
 #perform #pt-enchant{display:flex;align-items:center;gap:10px;padding:0 2px;font-size:13px;flex-wrap:wrap}
 #perform #pt-enchant[hidden]{display:none}
 #perform #pt-enchant label{font-weight:600;color:var(--pt-hi)}

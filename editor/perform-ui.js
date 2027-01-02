@@ -75,10 +75,12 @@ function layout(){
  '<select id="pt-roles" aria-label="'+t('切换角色','Switch character')+'"></select>'+
  '<div id="pt-picker" hidden><div class="pt-find"><input type="search" autocomplete="off" id="pt-find" placeholder="'+t('搜索玩家或生物','Find a player or mob')+'" aria-label="'+t('搜索','Search')+'"></div>'+
  '<div id="pt-palette"></div></div><small id="pt-hidden" hidden>'+t('当前角色在输出机位中已隐藏。','Hidden in the output camera.')+'</small>'+
+ '<div id="pt-loadout"><button type="button" id="pt-inventory">'+t('物品栏','Inventory')+'<kbd>'+esc(cap('inventory'))+'</kbd></button>'+
+ '<button type="button" id="pt-enchant-open">'+t('附魔','Enchant')+'</button></div>'+
  pad('fxFrame','特效帧','Effect frame',1,20,'')+'</section>'+
  P.blockingTabs()+P.shutterUI(cap)+
- '<section id="pt-world"><h3><span>'+t('场景互动','Interaction')+'</span><small id="pt-change-count"></small></h3>'+
- '<div id="pt-interact" role="group" aria-label="'+t('场景互动','Interaction')+'">'+
+ '<section id="pt-world"><h3><span>'+t('场景互动','World interaction')+'</span><small id="pt-change-count"></small></h3>'+
+ '<div id="pt-interact" role="group" aria-label="'+t('挖掘与放置','Mining and placement')+'">'+
  [['off',t('关闭','Off')],['survival',t('生存','Survival')],['creative',t('创造','Creative')]].map(([k,title])=>
   '<button type="button" data-interaction="'+k+'" aria-pressed="false">'+title+'</button>').join('')+'</div>'+
  '<small id="pt-mode-help"></small>'+
@@ -131,7 +133,7 @@ function layout(){
  '<div id="pt-hand-tabs" role="group" aria-label="'+t('更换手持物品','Equip a hand')+'">'+
  ['right','left'].map(side=>'<button type="button" data-pt-hand="'+side+'" aria-pressed="false"><span></span><strong></strong><small></small></button>').join('')+'</div>'+
  '<div id="pt-enchant" hidden><label for="pt-hand-effect"></label><select id="pt-hand-effect"></select><small></small></div>'+
- '<div class="pt-equip-row"><div id="pt-filter">'+[['all','全部','All'],['tools','物品','Items'],['blocks','方块','Blocks']].map(([k,z,e])=>
+ '<div class="pt-equip-row"><div id="pt-filter">'+[['all','全部','All'],['tools','物品','Items'],['blocks','方块','Blocks'],['fx','附魔','Effects']].map(([k,z,e])=>
   '<button type="button" data-pt-filter="'+k+'" aria-pressed="'+(k==='all')+'">'+t(z,e)+'</button>').join('')+'</div>'+
  '<input type="search" id="pt-item-query" placeholder="'+t('搜索物品或方块','Find items or blocks')+'" aria-label="'+t('搜索物品或方块','Find items or blocks')+'" autocomplete="off"></div>'+
  '<div id="pt-items"></div><p id="pt-empty-gear" hidden>'+t('没有匹配的物品','No matches')+'</p>'+

@@ -37,6 +37,11 @@ function icon(key){
 P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
  const bar=el('hotbar'),spare=el('spare'),picker=el('gear'),search=el('item-query'),grid=el('items');
  const layer=el('hands'),g=layer.getContext('2d');
+ const book='item/enchanted_book';
+ el('inventory').prepend(icon('block/chest'));
+ el('enchant-open').prepend(icon(book));
+ on(el('inventory'),'click',()=>open());
+ on(el('enchant-open'),'click',()=>open(true));
  // Anchor to the two lower corners of the actual stage, independently of the
  // output camera aspect ratio. Keep a bounded texture even on a 4K desktop.
  let w=1280,h=720;
@@ -76,7 +81,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
  }
  function slots(){
   const a=q.actor;
-  bar.hidden=!!a.uid;
+  bar.hidden=el('loadout').hidden=!!a.uid;
   if(a.uid){spare.hidden=true;return}
   const {items,index}=belt(),id=[...items,index,P.mainHand,a[P.offHand]].join('|');
   if(id===lastSlots)return;
@@ -173,10 +178,14 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
    const tools=['none',...defaults,...C.defaultItems.map(k=>'item/'+k),...C.paletteItems];
    catalog=Array.from(new Set([...tools.slice(0,10),...hot.map(P.blockKey),...tools,...blocks]))
     .filter(k=>blocks.has(k)||ready(k)||C.texSrc(k))
-    .map(key=>({key,name:itemName(key),kind:blocks.has(key)?'blocks':'tools',
-     term:C.searchTerms(key==='none'?'空手':C.resourceName(key),key+' '+itemName(key),key.split('/').pop())}));
+    .map(key=>{
+     const fx=P.itemEffect(key);
+     const extra=fx?' 附魔 enchant fumo '+fx.label+' '+Object.values(fx.options).slice(1).join(' '):'';
+     return {key,name:itemName(key),kind:blocks.has(key)?'blocks':'tools',fx:!!fx,
+      term:C.searchTerms(key==='none'?'空手':C.resourceName(key),key+' '+itemName(key)+extra,key.split('/').pop())};
+    });
   }
-  const base=filter==='all'?catalog:catalog.filter(row=>row.kind===filter);
+  const base=filter==='all'?catalog:catalog.filter(row=>filter==='fx'?row.fx:row.kind===filter);
   const items=C.findEntries(base,search.value.trim(),r=>r.term);
   for(const {key,name} of items.slice(start,start+54)){
    const b=document.createElement('button');
@@ -206,7 +215,7 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   const pane=el('enchant'),select=el('hand-effect'),fx=P.itemEffect(current);
   pane.hidden=!fx;
   if(fx){
-   pane.querySelector('label').textContent=fx.label;
+   pane.querySelector('label').replaceChildren(icon(fx.options.totem?current:fx.options.flame?'item/tipped_arrow':book),fx.label);
    select.replaceChildren(...Object.entries(fx.options).map(([k,name])=>new Option(name,k)));
    select.value=P.handEffect(q.actor,hand);
    pane.querySelector('small').textContent=fx.hint;
@@ -218,13 +227,18 @@ P.handsUI=({q,d,preferences,el,on,notice,focus,review,resume,refresh})=>{
   job++;picker.hidden=true;focus();
   if(returnToPlay)resume();
  }
- function open(){
+ function open(effectsOnly=false){
   if(q.actor.uid){notice(t('请先定格，再调整生物姿势。','Freeze to pose this mob.'));return}
   job++;returnToPlay=!q.locked;
   review();picker.hidden=false;
   el('slot-title').textContent=t('物品栏','Inventory');
-  selectHand(P.mainHand);
-  search.value='';showItems();search.focus();
+  filter=effectsOnly?'fx':'all';
+  for(const b of el('filter').children)b.setAttribute('aria-pressed',String(b.dataset.ptFilter===filter));
+  const side=effectsOnly&&!P.itemEffect(q.actor[P.mainHand])&&P.itemEffect(q.actor[P.offHand])?P.offHand:P.mainHand;
+  selectHand(side);
+  search.value='';showItems();
+  if(effectsOnly&&P.itemEffect(q.actor[side]))el('hand-effect').focus();
+  else search.focus();
  }
  function choose(button,hand=selectedHand){
   const token=++job;
