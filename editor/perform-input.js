@@ -28,7 +28,7 @@ function aimAxis(vertical){
   return distance*gain;
  };
 }
-P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,preferences,guide,shutter,studio})=>{
+P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,preferences,guide,shutter,studio,monitorKey})=>{
  const pointer=el('focus'),keys=new Set(),tap=new Set();
  const translate=raw=>P.keys.decode(preferences.keys,raw),caption=id=>P.keys.format(preferences.keys[id]);
  let disposed=false,turn=0,nod=0,panning=null,time=0,debt=0,previous=null;
@@ -205,6 +205,9 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
   if(code==='Slash'){eat(e);if(!e.repeat){review();help()}return}
   if(!el('instructions').hidden){if(code!=='Tab')e.stopImmediatePropagation();return}
   if(e.target.matches?.('select,input,button')&&['Enter','Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(raw))return;
+  if(['KeyR','KeyH','KeyM'].includes(code)&&!e.ctrlKey){
+   eat(e);if(!e.repeat)monitorKey(code);return;
+  }
   if(guide.key(e,code)||shutter.key(e,code)){eat(e);return}
   if(code==='KeyQ'){eat(e);if(!e.repeat){if(active())review();else resume()}return}
   if(code==='Enter'||code==='NumpadEnter'){eat(e);if(!e.repeat){settle();leave(true)}return}
@@ -294,7 +297,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
   const gain=E.sensitivity(preferences.sensitivity),invert=preferences.invert?-1:1;
   const now=performance.now(),fresh=now-enter<85;
   if(!captured()){
-   if(mouse!=='free'||!pointer.contains(e.target)||e.target.closest?.('button')){
+   if(mouse!=='free'||!pointer.contains(e.target)||e.target.closest?.('button,#pt-output')){
     freeX=freeY=null;return;
    }
    // Unlocked hosts may deliver a mouse move from the other side of
@@ -325,7 +328,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
  },{capture:true});
  on(pointer,'contextmenu',e=>e.preventDefault(),{capture:true});
  on(pointer,'mousedown',e=>{
-  if(!active()||(!captured()&&e.target.closest('button'))||![0,1,2].includes(e.button))return;
+  if(!active()||(!captured()&&e.target.closest('button,#pt-output'))||![0,1,2].includes(e.button))return;
   eat(e);focus();
   const name=translate('Mouse'+e.button);
   if(name==='Mouse1'){gear.pick();return}
@@ -333,7 +336,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
  },{capture:true});
  on(window,'mouseup',e=>{if(keys.delete(translate('Mouse'+e.button)))eat(e)},{capture:true});
  on(pointer,'pointerdown',e=>{
-  if(active()||panning||![0,2].includes(e.button)||e.target.closest('button'))return;
+  if(active()||panning||![0,2].includes(e.button)||e.target.closest('button,#pt-output'))return;
   if(!el('picker').hidden)picker(false);if(!el('instructions').hidden)help();
   focus();e.preventDefault();
   if(q.camera.mode==='fixed')return;
@@ -355,6 +358,11 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
  on(pointer,'wheel',e=>{
   if(!e.deltaY)return;
   eat(e);
+  if(e.altKey||!captured()&&el('output').contains(e.target)){
+   const now=performance.now();
+   if(now-wheelTime>110){monitorKey('KeyM',-Math.sign(e.deltaY));wheelTime=now;wheel=0}
+   return;
+  }
   if(active()){
    const now=performance.now();
    if(now-wheelTime>180||Math.sign(e.deltaY)!==Math.sign(wheel))wheel=0;
@@ -401,7 +409,7 @@ P.walkControls=({q,modal,el,on,focus,refresh,notice,help,picker,leave,gear,prefe
   if(previous&&previous.some((v,i)=>v!==q.state.pos[i])){
    pos=previous.map((v,i)=>v+(q.state.pos[i]-v)*debt/period);
   }
-  if(!pos&&previous&&q.camera.mode!=='first'&&(q.state.stride||q.state.attack>=0))pos=q.state.pos;
+  if(!pos&&previous&&(q.state.stride||q.state.attack>=0))pos=q.state.pos;
   q.camera.partial=debt/period;
   if(easeView(scaled)||pos||rev!==q.revision)q.draw(pos,q.camera.partial);
   if(rev!==q.revision)refresh(false);

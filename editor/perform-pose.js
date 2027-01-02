@@ -144,16 +144,19 @@ function screen(scene,pic,cam,light,matched,viewport,channel){
   levels.set(w,tile);return tile;
  }
  let cost=0;
- const compose=async(fx,live)=>{
+ const compose=async(fx,live,cover=false)=>{
   if(stopped)return null;
   snapshot.lensFX=fx;
   snapshot.stands=scene.stands.slice();
   snapshot.draft={...scene.draft,actors:scene.draft.actors.slice(),labels:scene.draft.labels.slice()};
   // Only the operator's monitor shares actor workers. Auxiliary proofs
   // and contact sheets still own independent, cancellable queues.
-  const actors=channel?channel.cast(snapshot):(lanes??=C.stageCast(snapshot)),start=performance.now();
+  const start=performance.now();
   const budget=viewport?.preview.active?288:224;
-  const image=live?small(cost>38?176:budget):pic;
+  const image=live?small(cost>22?176:cost>13?208:budget):pic;
+  if(live)channel?.sample?.(snapshot);
+  snapshot.coverProof=cover?C.perform.proofState({...viewport,stands:snapshot.stands,draft:snapshot.draft},snapshot,image,cam,light,matched,fx,live):null;
+  const actors=channel?channel.cast(snapshot):(lanes??=C.stageCast(snapshot));
   const primed=await actors.prime(image.width,cam,light,matched,live);
   if(stopped)return null;
   const result=C.renderStands(snapshot,image,cam,light,matched,live,primed);
@@ -216,8 +219,23 @@ function begin(d){
  let selected=id,locked=false,closed=false,dirty=0,reader=null,outputReady=null,monitor=null;
  // Swap the scene inputs per frame without restarting the actor lanes.
  const inputs={};
- let sharedCast=null;
- const channel={cast(scene){
+ let sharedCast=null,subframe=null,pulse=0;
+ const channel={
+  // Sample only when the monitor accepts a frame. Interpolate movement
+  // between 20 Hz ticks without advancing physics or moving a saved shot.
+  sample(scene){
+   if(!subframe||locked||subframe.id!==selected)return;
+   const {pos,alpha}=subframe,r=current(),s=r.state;
+   const delta=pos.map((v,i)=>v-s.pos[i]);
+   scene.stands=scene.stands.map(p=>p.id===selected||p.id===ride.passenger?
+    {...p,at:p.at.map((v,i)=>v+delta[i])}:p);
+   if(!r.posed||s.override||(!s.stride&&s.attack<0))return;
+   const actor={...(r.equipped||r.source)},sample=E.sample(s,alpha);
+   if(actor.uid)mobPose(actor,sample);else playerPose(actor,sample);
+   const layer=scene.draft[r.bucket][r.slot];
+   scene.draft[r.bucket][r.slot]={...world.hits.decorate(C.perform.sculptLayer(actor,r.sculpt)),exposureSet:layer.exposureSet};
+  },
+  cast(scene){
   Object.assign(inputs,scene);
   return sharedCast??=C.stageCast(inputs);
  }};
@@ -272,6 +290,8 @@ function begin(d){
  }
  function draw(pos,alpha=1){
   if(closed)return;
+  if(subframe||camera.live&&pos)pulse++;
+  subframe=camera.live&&pos?{pos,alpha,id:selected}:null;
   const fixed=camera.mode==='fixed';
   // The active actor is omitted only in the operator's first-person pass.
   // The miniature and final render share the unfiltered cast.
@@ -578,7 +598,7 @@ function begin(d){
    if(!compose||!current()){compose?.stop?.();return null}
    let refined=null,tracing=null;
    monitor={stop(){compose.stop();refined?.stop()}};
-   const render=async live=>{
+   const render=async(live,cover=false)=>{
     if(!current())return null;
     // Never show the fast tier in a frozen shot, proof or final export.
     if(!live&&quick&&!refined){
@@ -586,7 +606,7 @@ function begin(d){
      if(!current()){result?.stop?.();return null}
      refined=result;
     }
-    const picture=await (refined||compose)(output.lensFX,live);
+    const picture=await (refined||compose)(output.lensFX,live,cover);
     return picture&&current()?C.platformCrop(picture,d.draft):null;
    };
    render.preview=quick;render.buildRevision=version;
@@ -598,7 +618,7 @@ function begin(d){
  return {available,output,camera,world,moments,blocking,volley,effects,joints,cues,grading,shots,proof,brushes,exposures,ride,mixer,select,freeze,holdFrame,draw,look,tick,equip,setMainHand,reset,adjust,add,close,
   refreshEquipment(){if(!closed){dirty++;draw()}},
   get actor(){const r=current();return draft[r.bucket][r.slot]},
-  get outputReady(){return outputReady},get revision(){return dirty},get current(){return current()},
+  get pulse(){return pulse},get outputReady(){return outputReady},get revision(){return dirty},get current(){return current()},
   get sign(){return field.sign},get selected(){return selected},get locked(){return locked},get state(){return state()},
   get hidden(){return !C.sceneVisible({objects:d.objects,outputID:output.outputID},selected)}
  };

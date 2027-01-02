@@ -70,14 +70,35 @@
 #perform input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;margin-top:-4px;background:#f2f5f9;border:none;box-shadow:0 0 0 1px #0002;border-radius:100%}
 #perform input[type=range]:focus-visible{outline-offset:6px}
 #perform .pt-aside input:hover{border-color:#525f6e}
-#perform #pt-output{z-index:1;position:absolute;display:flex;flex-direction:column;gap:0;right:16px;bottom:16px;border-radius:9px;padding:3px;box-sizing:border-box;box-shadow:0 6px 22px #05070983,0 0 0 1px #0009;border:1px solid #ffffff3d;background:#14181efa;color:var(--pt-ink);width:clamp(174px,27%,384px);height:auto;overflow:hidden;white-space:normal}
-#perform #pt-output:focus-visible,#perform #pt-output:hover{border-color:#86e1bd;background:#1f282d}
-#perform #pt-output canvas{margin:0;display:block;width:100%;max-height:calc(70cqh - 50px);height:auto;border-radius:5px;object-fit:contain;background:#090b0e;image-rendering:auto}
-#perform #pt-output.pt-portrait{width:clamp(114px,16%,215px)}
-#perform .pt-caption{display:flex;gap:7px;width:100%;align-items:center;padding:6px 5px 3px;font-size:12px}
-#perform .pt-caption svg{color:var(--pt-hi);width:14px;height:14px}
+#perform #pt-output{
+ z-index:1;position:absolute;display:flex;align-items:center;flex-direction:column;right:16px;bottom:16px;height:max-content;
+ border-radius:10px;padding:3px;box-shadow:0 6px 20px #0507095e,0 0 0 1px #0007;border:1px solid #ffffff38;
+ color:var(--pt-ink);background:#11161df5;overflow:hidden;cursor:default;
+ --shot:clamp(186px,26cqw,342px);--cap:54cqh;
+ width:min(90cqw,max(144px,min(var(--shot),var(--ratio,1.778)*var(--cap) + 8px)));
+}
+#perform #pt-output[data-size=s]{--shot:clamp(150px,16cqw,220px);--cap:30cqh}
+#perform #pt-output[data-size=l]{--shot:clamp(240px,42cqw,570px);--cap:66cqh}
+#perform #pt-focus #pt-output[data-corner^=t]{bottom:auto;top:min(60px,12cqh)}
+#perform #pt-focus #pt-output[data-corner$=l]{right:auto;left:16px}
+#perform #pt-output:focus-within,#perform #pt-output:hover{border-color:#86e1bd}
+#perform #pt-screen{touch-action:none;cursor:grab;display:block;width:min(100%,var(--ratio,1.778)*var(--cap));min-height:0;height:auto;padding:0;border:0;background:#090b0e;border-radius:6px;overflow:hidden}
+#perform #pt-screen canvas{margin:0;display:block;width:100%;height:auto;image-rendering:auto}
+#perform #pt-grid-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#perform #pt-grid-overlay :is(path,rect[stroke]){vector-effect:non-scaling-stroke;stroke-width:1;stroke:#ffffffa8}
+#perform .pt-caption{position:absolute;inset:0 0 auto;display:flex;gap:5px;justify-content:flex-start;align-items:center;padding:6px 7px 13px;background:linear-gradient(#030810ad,transparent);font-size:11px;color:white}
+#perform .pt-caption svg{width:13px;height:13px;flex-shrink:0}
 #perform #pt-cam-name{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
-#perform .pt-caption b{margin-left:auto;font-weight:400;color:#9299a6}
+#perform .pt-quick{display:flex;align-items:center;gap:2px;padding-top:3px;width:100%;container-type:inline-size}
+#perform .pt-quick :is(button,label){flex:0 0 auto;display:flex;gap:5px;align-items:center;justify-content:center;height:27px;min-height:0;font-size:12px;position:relative;color:#cad1db;font-weight:500;border:0;margin:0;padding:0 7px;border-radius:5px;background:transparent;cursor:pointer}
+#perform .pt-quick :is(button,label):is(:hover,:focus-within){color:#fff;background:#ffffff19}
+#perform .pt-quick #pt-monitor-source{flex:1 1 auto}
+#perform .pt-quick :is(#pt-monitor-source[aria-pressed=true],label.pt-active){background:#81e6b921;color:var(--pt-hi)}
+#perform .pt-quick svg{width:15px;height:15px}
+#perform .pt-quick kbd{display:block;margin:0;padding:0 4px;min-width:0;background:#ffffff0b;border:1px solid #ffffff26;border-radius:4px;font:10px/15px system-ui;color:#c4ced6}
+#perform #pt-mini-grid{position:absolute;inset:0;width:100%;min-height:0;height:100%;padding:0;opacity:0;cursor:pointer}
+@container (max-width:226px){#perform .pt-quick :is(#pt-size,#pt-lines) kbd{display:none}}
+@container (max-width:179px){#perform .pt-quick #pt-monitor-source svg{display:none}#perform .pt-quick :is(button,label){padding-inline:4px}}
 #perform #pt-error{position:absolute;top:38%;opacity:.85;font-size:12px;padding-inline:8px}
 #perform .pt-foot{display:flex;align-items:center;justify-content:space-between;min-height:60px;gap:16px;border-top:1px solid var(--pt-line);padding:10px 18px}
 #perform .pt-shortcuts,#perform .pt-footer-right{display:flex;gap:16px;align-items:center}
@@ -143,17 +164,11 @@
 #perform #pt-tips span{display:flex;align-items:center;gap:6px;font-size:12px}
 #perform #pt-tips kbd{min-width:20px;justify-content:center;background:#ffffff1f;border:1px solid #ffffff26;color:white}
 #perform[data-mode="move"] #pt-badge{max-width:45%;font-size:13px}
-#perform[data-mode="move"] #pt-output{width:min(17.5%,300px);border:1px solid #ffffff68;border-radius:7px;box-shadow:0 6px 18px #06122252}
-#perform[data-mode="move"] #pt-output.pt-portrait{width:min(15%,196px)}
-/* Match the 1280 × 720 hand space. Keep the monitor fixed while swinging
-   or switching items, independent of the output frame's aspect ratio. */
+#perform[data-mode="move"] #pt-output{--shot:clamp(205px,18cqw,316px);--cap:34cqh}
+#perform[data-mode="move"] #pt-output[data-size=l]{--shot:clamp(266px,34cqw,512px);--cap:46cqh}
 #perform[data-mode="move"] #pt-focus:has(#pt-hands:not([hidden])) #pt-output{
  bottom:calc(min(18cqw,32cqh) + 4px);
- max-width:32cqh;
 }
-#perform[data-mode="move"] #pt-output canvas{max-height:32cqh}
-#perform[data-mode="move"] .pt-caption b{display:none}
-#perform[data-mode="move"] .pt-caption{position:absolute;bottom:3px;left:3px;right:3px;width:auto;padding:4px 6px;background:linear-gradient(transparent,#070b11cf);font-size:11px}
 #perform #pt-grab{position:absolute;top:18%;left:50%;transform:translateX(-50%);background:#101a2bd9;color:#fff;font-weight:600}
 #perform[data-mouse="free"] #pt-notice{top:29%}
 #perform #pt-belt{--cell:min(4.85cqw,8.65cqh,50px);position:absolute;bottom:18px;left:50%;transform:translateX(-50%);pointer-events:none}
@@ -217,7 +232,7 @@
  #perform #pt-items{grid-template-columns:repeat(6,minmax(0,1fr))}
  #perform #pt-tips #pt-cycle b{display:none}
  #perform #pt-belt{--cell:8cqw;bottom:9px}
- #perform[data-mode="move"] #pt-output{bottom:65px;width:33%}
+ #perform[data-mode="move"] #pt-output{bottom:65px}
 }
 
 /* HUD only. These layers never share a surface with the still exporter. */

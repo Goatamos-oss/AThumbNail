@@ -4,6 +4,9 @@ const C=window.CoverStudio,A=C.app,E=C.performEngine,P=C.perform;
 const t=(zh,en)=>C.i18n?.english?en:zh,$=id=>document.getElementById(id);
 const svg=(path)=>'<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
 const icons={
+ layers:svg('<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>'),
+ grid:svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16M15 4v16M2 9.4h20M2 14.6h20"/>'),
+ resize:svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'),
  slate:svg('<path d="M3 9h18v11H3zM3 9l-1-4 18-3 1 4zM8 4l3 3M15 3l3 3M8 9l3 4M16 9l3 4M3 13h18"/>'),
  back:svg('<path d="M19 12H5m6-6-6 6 6 6"/>'),
  pause:svg('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),
@@ -58,9 +61,15 @@ function layout(){
  '<button id="pt-grab" type="button" hidden>'+t('点击锁定鼠标','Click to lock pointer')+'</button>'+
  '<div class="pt-label"><span id="pt-badge"></span><span id="pt-trigger" hidden></span><span id="pt-position"></span></div>'+
  '<div role="status" id="pt-notice" hidden></div>'+
- '<button id="pt-output" type="button" title="'+t('查看输出机位','Inspect the output camera')+'">'+
- '<canvas id="pt-picture" width="384" height="216"></canvas><span class="pt-caption">'+icons.camera+'<span id="pt-cam-name"></span>'+
- '<b aria-hidden="true">↗</b></span><span id="pt-error" role="status">'+t('正在取景…','Framing…')+'</span></button>'+
+ '<div id="pt-output" role="group" aria-label="'+t('小窗预览','Shot monitor')+'">'+
+ '<button id="pt-screen" type="button" title="'+t('单击查看机位，拖动调整位置','Click to inspect. Drag to a corner.')+'">'+
+ '<canvas id="pt-picture" width="384" height="216"></canvas><svg id="pt-grid-overlay" aria-hidden="true" preserveAspectRatio="none"></svg>'+
+ '<span class="pt-caption">'+icons.camera+'<span id="pt-cam-name"></span></span>'+
+ '<span id="pt-error" role="status">'+t('正在取景…','Framing…')+'</span></button>'+
+ '<div class="pt-quick">'+
+ '<button type="button" id="pt-monitor-source"></button>'+
+ '<label id="pt-lines">'+icons.grid+'<select id="pt-mini-grid" aria-label="'+t('小窗构图线','Monitor guides')+'"></select></label>'+
+ '<button type="button" id="pt-size">'+icons.resize+'</button></div></div>'+
  '</div><aside class="pt-aside">'+
  '<section class="pt-actors"><h3><span>'+t('当前角色','Character')+'</span>'+button('add',t('添加玩家或生物','Add a player or mob'),'','＋ '+t('添加','Add'))+'</h3>'+
  '<select id="pt-roles" aria-label="'+t('切换角色','Switch character')+'"></select>'+
@@ -173,6 +182,9 @@ function launch(d){
 
  const saved=P.keys.saved(),keys=P.keys.bindings(saved);
  const preferences={
+  corner:['tl','tr','bl','br'].includes(saved?.corner)?saved.corner:'br',
+  monitor:saved?.monitor==='cover'?'cover':'camera',grid:saved?.grid||'off',
+  size:['s','m','l'].includes(saved?.size)?saved.size:'m',
   keys,freeze:keys.freeze,slowRate:saved?.slowRate,mode:saved?.mode,buildMode:saved?.buildMode,locate:saved?.locate!==false,
   sensitivity:E.clamp(Number(saved?.sensitivity)||d.nav.look?.sensitivity||100,10,250),
   invert:saved?.invert??d.nav.look?.invert??false,
@@ -185,7 +197,7 @@ function launch(d){
  q.camera.fov=preferences.fov;
  if(q.camera.fov!==70)q.draw();
  let monitor=null,lastShot=-1,lastTime=0,drawing=false,quick=false;
- let cost=0;
+ let cost=0,nextShot=0,lastPulse=-1,serial=0,cover=preferences.monitor==='cover',delivered=0;
  el('cam-name').textContent=q.output.name;
  const shotError=e=>{
   if(closed)return;
@@ -207,32 +219,34 @@ function launch(d){
   connectMonitor();
   // Never queue a second miniature or wait for it to present the main view.
   // While moving, take one recent pose. On a pause, refine it exactly once.
-  if(!monitor||drawing)return;
-  const same=lastShot===q.revision;
-  if(same&&(!quick||!q.locked&&now-lastTime<200))return;
-  // During a turn keep the view responsive even if a detailed monitor
-  // render cannot fit alongside the main frame. Do not skip a freeze.
-  const interval=controls.turning?(d.preview.active?80:112)+Math.min(75,Math.max(0,cost-3)*4):d.preview.active?66:92;
-  // A freshly placed block is visible as soon as the camera depth is ready.
-  const changedWorld=lastShot<0&&monitor.preview;
-  if(!q.locked&&now-lastTime<(changedWorld?20:interval))return;
-  const revision=q.revision,live=!q.locked&&!same&&(lastShot>=0||monitor.preview);
+  if(!monitor||drawing||document.hidden||(!q.locked&&modal.classList.contains('pt-clean')))return;
+  const same=lastShot===q.revision&&lastPulse===q.pulse;
+  if(same&&(!quick||!q.locked&&now-lastTime<155))return;
+  // One frame in flight. Run at display pace up to 60 Hz. Keep the
+  // fractional deadline across v-syncs, never replay missed frames.
+  if(!q.locked&&lastShot>=0&&now+.8<nextShot)return;
+  const revision=q.revision,pulse=q.pulse,token=serial;
+  const live=!q.locked&&!same&&(lastShot>=0||monitor.preview);
+  const interval=Math.max(1000/60,Math.min(42,cost*1.2));
+  nextShot=Math.max(now-interval*.5,Math.min(now,nextShot))+interval;
   drawing=true;lastTime=now;
   try{
    const start=performance.now();
-   const picture=await monitor(live);
+   const picture=await monitor(live,cover);
+   if(token!==serial)return;
    if(live)cost=cost*.7+Math.min(60,performance.now()-start)*.3;
    if(!picture||closed||lastReader!==q.outputReady||q.locked&&(live||q.revision!==revision))return;
    const canvas=el('picture');
    if(canvas.width!==picture.width||canvas.height!==picture.height){canvas.width=picture.width;canvas.height=picture.height}
    canvas.getContext('2d',{alpha:false}).drawImage(picture,0,0);
    el('output').classList.toggle('pt-portrait',picture.height>picture.width);
-   lastShot=revision;quick=live;
+   lastShot=revision;lastPulse=pulse;quick=live;delivered++;
+   el('output').dataset.source=cover?'cover':'camera';
    el('output').dataset.build=monitor.buildRevision;
    el('output').dataset.quality=live?'preview':'still';
    el('output').dataset.revision=lastShot;studio?.ready(canvas,revision);
    el('error').hidden=true;
-  }catch(e){monitor=null;shotError(e)}
+  }catch(e){if(token===serial&&lastReader===q.outputReady){monitor=null;shotError(e)}}
   finally{drawing=false}
  }
  const display=r=>r.source.uid?mobileName(r.source.id):r.source.name||r.name;
@@ -297,6 +311,52 @@ function launch(d){
   if(refocus)focus();
  }
  const click=(name,f)=>on(el(name),'click',f);
+ const mini=el('mini-grid'),sizeOptions=['s','m','l'];
+ mini.replaceChildren(...[...el('grid').options].map(o=>o.cloneNode(true)));
+ const cap=id=>P.keys.format(keys[id]);
+ function syncMonitor(){
+  const source=el('monitor-source'),grid=el('lines'),size=el('size');
+  const hint=(b,label,shortcut)=>{
+   b.title=label+' · '+cap(shortcut);
+   b.setAttribute('aria-label',b.title);
+  };
+  el('output').dataset.size=preferences.size;
+  el('output').dataset.corner=preferences.corner;
+  el('output').style.setProperty('--ratio',C.platformBounds(d.draft).width/720);
+  hint(source,t('摄像机 / 最终画面','Camera / Cover'),'compose');
+  source.innerHTML=(cover?icons.layers:icons.camera)+'<span>'+(cover?t('最终画面','Cover'):t('摄像机','Camera'))+'</span><kbd>'+esc(cap('compose'))+'</kbd>';
+  source.setAttribute('aria-pressed',String(cover));
+  studio.setGrid(preferences.grid);
+  preferences.grid=mini.value=el('grid').value;
+  hint(grid,mini.selectedOptions[0].text,'guides');
+  grid.classList.toggle('pt-active',mini.value!=='off');
+  hint(size,t('小窗大小 · Alt + 滚轮','Monitor size · Alt + wheel'),'resize');
+  for(const [btn,id] of [[grid,'guides'],[size,'resize']]){
+   const key=btn.querySelector('kbd')||btn.appendChild(document.createElement('kbd'));
+   key.textContent=cap(id);
+  }
+ }
+ function monitorKey(code,dir){
+  if(code==='KeyR'){
+   cover=!cover;preferences.monitor=cover?'cover':'camera';
+   serial++;lastShot=-1;nextShot=cost=0;
+   if(!monitor)lastReader=null;
+  }else if(code==='KeyM'){
+   const i=sizeOptions.indexOf(preferences.size);
+   preferences.size=sizeOptions[dir?C.clamp(i+dir,0,2):(i+1)%3];
+  }else{
+   mini.selectedIndex=(mini.selectedIndex+1)%mini.options.length;
+   preferences.grid=mini.value;
+   notice(mini.selectedOptions[0].text,780);
+  }
+  syncMonitor();persist();
+ }
+ click('monitor-source',()=>{monitorKey('KeyR');focus()});
+ click('size',()=>{monitorKey('KeyM');focus()});
+ for(const select of [mini,el('grid')])on(select,'change',()=>{
+  preferences.grid=select.value;syncMonitor();persist();
+  if(select===mini)focus();
+ });
  const hold=()=>q.locked?controls.resume():controls.review();
  const picker=v=>{
   el('picker').hidden=!v;el('add').setAttribute('aria-expanded',v+'');
@@ -324,7 +384,36 @@ function launch(d){
  click('face',()=>act(()=>q.blocking.face('lens')));
  click('reset',()=>act(()=>q.reset()));
  click('add',()=>picker(el('picker').hidden));
- click('output',()=>{if(!q.locked)controls.review();camera(q.camera.mode==='fixed'?'follow':'fixed')});
+ const pip=el('output'),screen=el('screen');
+ let drag=null,dragged=false;
+ on(screen,'pointerdown',e=>{
+  if(e.button!==0||document.pointerLockElement===pointer)return;
+  dragged=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,base:pip.getBoundingClientRect(),area:pointer.getBoundingClientRect()};
+  screen.setPointerCapture(e.pointerId);
+ });
+ on(screen,'pointermove',e=>{
+  if(drag?.id!==e.pointerId)return;
+  const {x,y,base,area}=drag;
+  const dx=C.clamp(e.clientX-x,area.left-base.left,area.right-base.right);
+  const dy=C.clamp(e.clientY-y,area.top-base.top,area.bottom-base.bottom);
+  if(!dragged&&Math.abs(dx)+Math.abs(dy)<5)return;
+  dragged=true;pip.style.transform='translate('+dx+'px,'+dy+'px)';
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])on(screen,type,e=>{
+  if(drag?.id!==e.pointerId)return;
+  const {area}=drag;
+  if(dragged&&e.type==='pointerup'){
+   preferences.corner=(e.clientY<area.top+area.height/2?'t':'b')+(e.clientX<area.left+area.width/2?'l':'r');
+   pip.dataset.corner=preferences.corner;persist();
+  }
+  drag=null;pip.style.transform='';
+ });
+ click('screen',e=>{
+  if(dragged&&e.detail){dragged=false;return}
+  if(!q.locked)controls.review();
+  camera(q.camera.mode==='fixed'?'follow':'fixed');
+ });
  on(el('find'),'input',palette);
  on(el('palette'),'click',e=>{
   const value=e.target.closest('[data-cast]')?.dataset.cast;
@@ -352,12 +441,13 @@ function launch(d){
  let sample=0,seen=0,frames=0;
  function measure(now){
   if(stats.hidden){sample=0;return}
-  if(!sample){sample=now;seen=d.presented;frames=0}
+  if(!sample){sample=now;seen=d.presented;frames=delivered=0}
   if(seen!==d.presented){frames++;seen=d.presented}
   if(now-sample<500)return;
   const speed=frames?Math.round(1000*frames/(now-sample))+' FPS':t('静止','Idle');
-  stats.textContent=speed+'  ·  '+(d.preview.active?'GPU':'CPU')+'  ·  '+(d.frame?.pic?.width||0)+' px';
-  frames=0;sample=now;
+  const pip=delivered?'  ·  '+t('小窗 ','PiP ')+Math.round(1000*delivered/(now-sample))+' FPS':'';
+  stats.textContent=speed+pip+'  ·  '+(d.preview.active?'GPU':'CPU')+'  ·  '+(d.frame?.pic?.width||0)+' px';
+  frames=delivered=0;sample=now;
  }
  function frame(now){
   if(closed)return;
@@ -371,8 +461,8 @@ function launch(d){
   guide=P.makeGuide({d,q,el,on,focus,notice,preferences,persist});
   shutter=P.shutter({q,modal,el,on,preferences,notice,focus,refresh:sync,persist,review:v=>controls.review(v),studio:()=>studio});
   studio=P.directUI({d,q,modal,el,on,notice,choices,focus,refresh:sync,cap:id=>P.keys.format(keys[id])});
-  controls=P.walkControls({q,modal,el,on,focus,refresh:sync,notice,help,picker,leave,gear,preferences,guide,shutter,studio});
-  choices();sync();controls.request();raf=requestAnimationFrame(frame);
+  controls=P.walkControls({q,modal,el,on,focus,refresh:sync,notice,help,picker,leave,gear,preferences,guide,shutter,studio,monitorKey});
+  syncMonitor();choices();sync();controls.request();raf=requestAnimationFrame(frame);
  }catch(error){leave(false);A.warn(error);return}
  if(q.state.embedded)notice(t('角色与方块重叠。可先调整站位。','Actor overlaps a block. Try repositioning it.'));
 }

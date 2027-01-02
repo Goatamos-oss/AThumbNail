@@ -81,6 +81,7 @@ C.sceneDraft=(d,cam,light,save=false)=>{
  };
 };
 function standState(d,pic,cam,light,personLight,live){
+ if(d.coverProof)return d.coverProof;
  const view=C.sceneDraft(d,cam,light);
  const b={...C.backdropDefaults(),kind:'world',liveDepth:pic,view,inMotion:live,teamPicking:d.frame?.pic===pic};
  const l={...C.lightDefaults,...d.draft.light,...C.finishGrade(d),...personLight};
@@ -150,7 +151,7 @@ C.stageCast=d=>{
  return {prime,close(){closed=true;stripes.close();for(const lane of pool)lane.close();pool.length=0}};
 };
 C.renderStands=(d,pic,cam,light,personLight,live=false,primed=null,destination=null)=>{
- if(!d.draft.fx?.some(f=>C.isSpot(f)&&f.visible)&&!C.lensActive(d.lensFX)&&!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&(!d.stands.length||!d.delivery&&d.stands.length===1&&d.performing?.eyeActor===d.stands[0].id)&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
+ if(!d.coverProof&&!d.draft.fx?.some(f=>C.isSpot(f)&&f.visible)&&!C.lensActive(d.lensFX)&&!d.teams?.some(t=>t.visible&&t.points.length)&&!d.draft.look?.amount&&(!d.focus||!d.focus.amount||['off','pack'].includes(d.focus.mode))&&(!d.stands.length||!d.delivery&&d.stands.length===1&&d.performing?.eyeActor===d.stands[0].id)&&!d.finish.bloom&&!d.finish.vignette&&!d.finish.lowerFade&&!d.finish.upperFade&&d.finish.saturation===100&&d.finish.contrast===100){d.hitBoxes=[];d.teamHits=null;return pic}
  const s=standState(d,pic,cam,light,personLight,live);
  // Transient frames can reuse a compositor surface. PNG and project
  // captures own their canvas and never alias the next moving frame.

@@ -21,7 +21,10 @@ const newKeys=[
  ['slow','KeyX','切换慢速走位','Toggle slow motion'],['shutter','KeyT','切换抓拍时机','Cycle shutter trigger'],
  ['earlier','Comma','前一个姿势','Previous pose'],['later','Period','后一个姿势','Next pose'],
  ['savePose','KeyK','暂存姿势','Pin a pose'],['nextActor','BracketRight','切换下一位角色','Next actor'],
- ['hideTools','F1','隐藏辅助显示','Hide overlays']
+ ['hideTools','F1','隐藏辅助显示','Hide overlays'],
+ ['compose','KeyR','小窗 · 摄像机 / 成图','Monitor · Camera / Cover'],
+ ['guides','KeyH','小窗 · 切换构图线','Monitor · Cycle guides'],
+ ['resize','KeyM','小窗 · 切换大小','Monitor · Resize']
 ];
 const sections=[
  ['走位','Movement',[

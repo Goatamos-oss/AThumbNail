@@ -62,6 +62,15 @@ P.blockingLayer=()=>P.matchLayer()+'<svg id="pt-guides" viewBox="0 0 1280 720" p
 P.directHistory=()=>'<div class="pt-take-history">'+
  '<button type="button" data-dp="undo" title="'+t('撤销定格调整','Undo pose')+' (Ctrl+Z)" aria-label="'+t('撤销调整','Undo adjustment')+'">↶</button>'+
  '<button type="button" data-dp="redo" title="'+t('重做定格调整','Redo pose')+' (Ctrl+Y)" aria-label="'+t('重做调整','Redo adjustment')+'">↷</button></div>';
+function framing(grid,x,w){
+  let svg='';
+  const line=(a,b)=>'<path fill="none" stroke="#fff9" stroke-width="1.3" d="M'+(x+a*w)+' 0V720M'+x+' '+(720*b)+'h'+w+'"/>';
+  if(grid==='thirds')svg+=line(1/3,1/3)+line(2/3,2/3);
+  if(grid==='center')svg+=line(.5,.5);
+  if(grid==='safe')svg+='<rect fill="none" x="'+(x+w*.075)+'" y="54" width="'+w*.85+'" height="612" stroke="#fff9" stroke-dasharray="6 3" stroke-width="2"/>';
+  if(grid==='video')svg+='<g transform="translate('+(x+w-202)+' 618)"><rect width="181" height="83" rx="12" fill="#090b10d9"/><text x="89" y="58" fill="white" font-family="sans-serif" font-weight="bold" font-size="50" text-anchor="middle">12:34</text></g>';
+  return svg;
+}
 P.directUI=({d,q,modal,el,on,notice,choices,focus,refresh,cap})=>{
  const plan=q.blocking,pages=el('pages'),stage=el('blocking'),lens=el('lens'),partner=el('partner');
  const action=k=>modal.querySelector('[data-dp="'+k+'"]');
@@ -247,12 +256,7 @@ P.directUI=({d,q,modal,el,on,notice,choices,focus,refresh,cap})=>{
   if(guides.dataset.key===key)return;
   guides.dataset.key=key;
   let svg=w<1280?'<path fill="#0009" d="M0 0h'+x+'v720H0ZM1280 0h-'+r+'v720h'+r+'Z"/>':'';
-  const line=(a,b)=>'<path fill="none" stroke="#fff9" stroke-width="1.3" d="M'+(x+a*w)+' 0V720M'+x+' '+(720*b)+'h'+w+'"/>';
-  if(grid==='thirds')svg+=line(1/3,1/3)+line(2/3,2/3);
-  if(grid==='center')svg+=line(.5,.5);
-  if(grid==='safe')svg+='<rect fill="none" x="'+(x+w*.075)+'" y="54" width="'+w*.85+'" height="612" stroke="#fff9" stroke-dasharray="6 3" stroke-width="2"/>';
-  if(grid==='video')svg+='<g transform="translate('+(x+w-202)+' 618)"><rect width="181" height="83" rx="12" fill="#090b10d9"/><text x="89" y="58" fill="white" font-family="sans-serif" font-weight="bold" font-size="50" text-anchor="middle">12:34</text></g>';
-  guides.innerHTML=svg+route;
+  guides.innerHTML=svg+framing(grid,x,w)+route;
  }
  function sync(){
   modal.classList.toggle('pt-main-output',q.locked&&q.camera.mode==='fixed'&&panel!=='direct');
@@ -312,7 +316,14 @@ P.directUI=({d,q,modal,el,on,notice,choices,focus,refresh,cap})=>{
  on(lens,'input',e=>{
   const k=e.target.dataset.lens;if(k)attempt(()=>plan.lens(k,e.target.valueAsNumber),true);
  });
- on(el('grid'),'change',e=>{grid=e.target.value;attempt(()=>{q.camera.mode='fixed';q.draw()})});
+ function setGrid(value){
+  const main=el('grid'),overlay=el('grid-overlay'),{x,width:w}=C.platformBounds(d.draft);
+  main.value=value;grid=main.value||'off';main.value=grid;
+  overlay.setAttribute('viewBox',x+' 0 '+w+' 720');
+  overlay.innerHTML=framing(grid,x,w);
+  renderGuide();
+ }
+ on(el('grid'),'change',e=>{setGrid(e.target.value);attempt(()=>{q.camera.mode='fixed';q.draw()})});
  // Pointer capture belongs to the viewport. A mark can pass outside a
  // narrow platform crop while being dragged without losing the gesture.
  on(marks,'pointerdown',e=>{
@@ -341,6 +352,6 @@ P.directUI=({d,q,modal,el,on,notice,choices,focus,refresh,cap})=>{
   }
  },{capture:true});
  page('direct',false);
- return {sheet,sync,clean,pin,ready,next,hide,resetClean,page};
+ return {sheet,sync,clean,pin,ready,next,hide,resetClean,page,setGrid};
 };
 })();

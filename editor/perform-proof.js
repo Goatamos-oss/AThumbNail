@@ -31,19 +31,25 @@ const coords=items=>items.flatMap(g=>g.items.map(a=>({id:key(a),x:a.x,y:a.y})));
 function changed(list,base){
  return list.filter((v,i)=>base[i]?.id!==v.id||base[i].x!==v.x||base[i].y!==v.y);
 }
-P.proofFrame=async(viewport,scene,pic,cam,light,matched,fx)=>{
+// The monitor and the full proof share the same layer list, placement,
+ // visibility, tone and crop. Never change the editor's actual layers.
+P.proofState=(viewport,scene,pic,cam,light,matched,fx,live=false)=>{
  const src=viewport.draft;
  const s=structuredClone({...src,background:undefined});
  const keep=a=>!viewport.newIDs?.includes(key(a))||viewport.stands.some(p=>p.id===key(a));
  s.actors=s.actors.filter(keep);s.labels=s.labels.filter(keep);
  C.layers.prune(s);
- const view=C.sceneDraft({...scene,draft:src,stands:viewport.stands,delivery:true},cam,light,true);
+ const view=C.sceneDraft({...scene,draft:src,stands:viewport.stands,delivery:true},cam,light,!live);
  view.outputID=scene.outputID||'';
  s.background={...C.backdropDefaults(),...C.backdropTone(src.background),...viewport.reframe,kind:'scene',
-  view,liveDepth:pic,keptFeet:C.keepFeet(src,C.app.frame)};
+  view,liveDepth:pic,inMotion:live,keptFeet:C.keepFeet(src,C.app.frame)};
  if(fx)s.lensFX=structuredClone(fx);else delete s.lensFX;
  Object.assign(s.light,C.finishGrade(scene),matched);
  C.applyStands(s);
+ return s;
+};
+P.proofFrame=async(viewport,scene,pic,cam,light,matched,fx)=>{
+ const s=P.proofState(viewport,scene,pic,cam,light,matched,fx),view=s.background.view;
  await C.prepareActors(s);
  let frame;
  const groups=moveGroups(s,view.stage),initial=coords(groups);

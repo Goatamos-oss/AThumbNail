@@ -1,0 +1,63 @@
+'use strict';
+require('./perform-page.cjs')(async({p,scene,idle,assert,shot})=>{
+ const key=k=>p.keyboard.press(k),pip=p.locator('#pt-output');
+ const wait=(source,quality='still')=>p.waitForFunction(([s,q])=>{
+  const e=document.querySelector('#pt-output');
+  return e.dataset.source===s&&e.dataset.quality===q&&e.dataset.revision===String(control.revision)&&document.getElementById('pt-error').hidden;
+ },[source,quality]);
+ const pixels=()=>p.evaluate(()=>document.querySelector('#pt-picture').toDataURL());
+ const layers=()=>p.evaluate(()=>JSON.stringify([A.space.draft.labels,A.space.draft.fx]));
+ await scene();
+ await p.evaluate(()=>{
+  const s=A.space.draft;
+  s.labels.push(C.labelLayer('power',{x:640,y:127,width:575,text:'FINAL SHOT',color:'#fffba9'}),C.labelLayer('aim-ring',{x:634,y:340,width:240,color:'#ff1300',border:29}));
+  s.fx.push({...C.fxLayer('glow-25'),x:443,y:389,color:'#ffee74',width:346,opacity:90});
+ });
+ const original=await layers();
+ await p.evaluate(()=>{
+  const P=C.perform,begin=P.begin,draw=C.paintPov;
+  window.drawn=[];
+  P.begin=(...args)=>window.control=begin(...args);
+  C.paintPov=(g,d,...args)=>{if(d.povDraw)drawn.push([d.povSide,d.povDraw]);return draw(g,d,...args)};
+ });
+ await p.click('#perform-open');await wait('camera');await idle();
+ const bare=await pixels(),width=(await pip.boundingBox()).width;
+ await key('r');await wait('cover');const cover=await pixels();
+ assert.notEqual(cover,bare);await key('h');
+ assert.equal(await p.locator('#pt-grid-overlay path').count(),2);
+ assert.equal(await pixels(),cover);
+ await key('m');assert.ok((await pip.boundingBox()).width>width);
+ assert.equal(await p.evaluate(()=>document.pointerLockElement.id),'pt-focus');
+ await key('4');await p.keyboard.down('g');
+ await p.waitForFunction(()=>drawn.some(([a,b])=>a==='right'&&b==='item/bow_pulling_2'));
+ assert.ok(await p.evaluate(()=>C.tex('item/bow_pulling_2')?.width>0));
+ await key('q');await p.keyboard.up('g');await wait('cover');
+ assert.equal(await p.evaluate(()=>C.motion.bowTexture(control.actor,'right',control.actor.right)),'item/bow_pulling_2');
+ await p.click('#pt-monitor-source');await wait('camera');await p.click('#pt-monitor-source');await wait('cover');
+ await p.selectOption('#pt-mini-grid','safe');
+ assert.equal(await p.locator('#pt-grid').inputValue(),'safe');
+ assert.equal(await p.locator('#pt-grid-overlay rect').count(),1);
+ const box=await p.locator('#pt-screen').boundingBox(),stage=await p.locator('#pt-focus').boundingBox();
+ await p.mouse.move(box.x+33,box.y+22);await p.mouse.down();
+ await p.mouse.move(stage.x+50,stage.y+102,{steps:4});await p.mouse.up();
+ assert.equal(await pip.getAttribute('data-corner'),'tl');
+ await key('q');await key('f');await p.keyboard.down('g');
+ await p.waitForFunction(()=>drawn.some(([a,b])=>a==='left'&&b==='item/bow_pulling_2'));
+ const fit=await p.evaluate(()=>{
+  const rect=s=>document.querySelector(s).getBoundingClientRect();
+  const pip=rect('#pt-output'),bar=rect('#pt-output .pt-quick'),view=rect('#pt-focus');
+  return [pip.bottom-bar.bottom,pip.bottom<=view.bottom&&pip.top>=view.top];
+ });
+ assert.ok(fit[0]>=0&&fit[0]<=8&&fit[1],JSON.stringify(fit));
+ await shot(p,'monitor-overlay');
+ await p.keyboard.up('g');await key('q');await wait('cover');
+ assert.equal(await layers(),original);
+ await p.click('#pt-cancel');await idle();assert.equal(await layers(),original);
+ await p.click('#perform-open');await wait('cover');
+ assert.equal(await pip.getAttribute('data-corner'),'tl');
+ assert.equal(await p.locator('#pt-mini-grid').inputValue(),'safe');
+ assert.equal(await pip.getAttribute('data-size'),'l');
+ await key('r');await key('r');await key('r');await wait('camera');
+ assert.equal(await pixels(),bare);
+ console.log('PASS live 2D composite, guide isolation, placement, persistence, fast switches, both bow hands and cancel');
+});
