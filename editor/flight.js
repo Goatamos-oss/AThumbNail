@@ -222,16 +222,18 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
   if(d.loading||drag||!e.isPrimary||![0,2].includes(e.button))return;
   e.preventDefault();focus();
   const look=e.button===2;
+  const panel=look&&d.staging?.contextPicture?.(e);
   if(lighting()){
    if(!look&&e.pointerType!=='touch')return;
-  }else if(look)flying(true);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,look};
+  }else if(look&&!panel)flying(true);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,look,panel};
   view.setPointerCapture(e.pointerId);view.classList.add('turning');
  });
  listen(view,'pointermove',e=>{
   if(!drag||e.pointerId!==drag.id||!view.hasPointerCapture(e.pointerId)||d.loading)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!dx&&!dy)return;
+  if(drag.panel){if(Math.hypot(dx,dy)<4)return;drag.panel=null;flying(true)}
   drag.x=e.clientX;drag.y=e.clientY;
   const gain=stepScale(slow(e))*keys.motion.sensitivity/100;
   const vertical=keys.motion.invert?-dy:dy;
@@ -245,7 +247,10 @@ C.attachFlight=(d,{view,mode,motion,refresh})=>{
  });
  const up=e=>{
   if(drag?.id!==e.pointerId)return;
+  const prior=drag;
   drag=null;view.classList.remove('turning');
+  if(prior.panel&&e.type==='pointerup'&&e.button===2&&!d.loading&&Math.hypot(e.clientX-prior.x,e.clientY-prior.y)<4)
+   C.app.openPictureMenu(e,prior.panel,d);
  };
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(view,type,up);
  listen(mode,'click',()=>{if(!d.loading&&!lighting()){release();focus();flying(!d.opt.fly);motion()}});

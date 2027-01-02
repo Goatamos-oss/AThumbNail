@@ -1108,6 +1108,11 @@ function movable(){
  if(kind==='bg'||kind==='army'||A.positionLocked(A.selection))return null;
  return obj;
 }
+surface.addEventListener('contextmenu',event=>{
+ if(!A.frame||mini||original||clean||drag||A.maskTool||$('modal').open)return;
+ const k=event.clientX||event.clientY?C.pickAt(A.frame.boxes,...xy(event))?.uid:A.selection;
+ if(k)A.openPictureMenu(event,k);
+});
 surface.onpointerdown=event=>{
  if(!A.frame||mini||original||clean||![0,1].includes(event.button)||drag||!event.isPrimary)return;
  stage.focus({preventScroll:true});

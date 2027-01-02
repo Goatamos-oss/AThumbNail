@@ -95,6 +95,7 @@ C.prepareActors=state=>{
 C.loadBackdrop=async state=>{
  const b=state.background;
  if(b.kind==='plate')return C.loadPlate(b.ref);
+ if(b.kind==='empty'&&b.placeholder&&state.frame?.anchors?.length)return C.printGround(state);
  return (b.kind==='empty'&&b.placeholder?C.pictureSource(b):C.images.get(b.file))||null;
 };
 const coloredMasks=new WeakMap();

@@ -392,6 +392,7 @@ C.setupStaging=(d,restore,opts)=>{
   p.on=key;p.offset=[dx,dz];return true;
  };
  function shift(delta,base=d.stands,hit=null){
+  const startAt=stand()?.at.slice();
   for(const p of placed()){
    const start=base.find(v=>v.id===p.id);
    if(!start||start.dim!==dim())continue;
@@ -402,6 +403,7 @@ C.setupStaging=(d,restore,opts)=>{
    else if(start.on&&Math.abs(delta[1])<1e-6)closeRow(p,start.on,at);
   }
   stack();
+  if(startAt&&stand())d.cameras.moveLayout(selection,stand().at.map((x,i)=>x-startAt[i]));
  }
  function adjust(delta){
   if(!stand())return;
@@ -413,6 +415,91 @@ C.setupStaging=(d,restore,opts)=>{
   if(!packet.count){status('请先选择对象');return}
   if(!silent){A.clip=packet;status('已复制 '+packet.count+' 项 · Ctrl+V 粘贴')}
   return packet;
+ }
+ // Import just the visible 3D objects and their shot. Existing scenery,
+ // cameras and canvas-only layers in the destination remain independent.
+ const L3=(zh,en)=>C.i18n.english?en:zh;
+ const layoutBusy=()=>!canEdit()||!d.frame||grab||d.performing||builder.active()||teams.active()||d.picking||d.id==='pose-grid';
+ function addLayout(source,hit,reuse=false){
+  if(layoutBusy()||hit.dim!==dim())return;
+  const packet=C.layoutPlacement(source,hit.at,d.data);
+  const group=reuse?{actors:[],labels:[],stands:packet.stands,keys:packet.stands.map(p=>p.id)}:A.materialize(d.draft,packet,true);
+  const {actors,labels,stands,keys}=group;
+  if(reuse&&keys.some(k=>stand(k)||locked(k)))throw Error(L3('请先解锁未放置的图层。','Unlock the unplaced layers first.'));
+  if(d.stands.length+keys.length>C.stageCapacity)throw Error(L3('场景对象数量已达上限。','Too many scene objects.'));
+  d.nav.release();d.history.flush();
+  d.cameras.addLayout(packet.opt,keys,source.lensFX);
+  d.draft.actors.push(...actors);d.draft.labels.push(...labels);
+  if(!reuse)d.newIDs.push(...keys);
+  d.stands.push(...stands);stack();changeSelection(keys[0],keys,'select');
+  d.render();d.history.flush();
+  status(L3('已放置 '+keys.length+' 个对象和 1 台摄像机',keys.length+' objects and 1 camera placed'));
+ }
+ function layoutTarget(){
+  if(!d.frame)return null;
+  for(const y of [510,590,656,414,350]){
+   const hit=C.sceneSupport(d.frame.pic,d.frame.cam,d.data,640,y,1.84,!snap);
+   if(hit)return hit;
+  }
+  return null;
+ }
+ function layoutPrompt(source,hit,preview){
+  if(layoutBusy())return;
+  const menu=document.createElement('dialog');
+  menu.className='leave-space layout-picker';
+  const title=document.createElement('b');title.textContent=source.name;
+  const actions=document.createElement('div');
+  const button=(label,primary,fn)=>{
+   const b=document.createElement('button');b.textContent=label;b.type='button';
+   if(primary)b.className='primary';
+   b.onclick=()=>{menu.close();fn?.()};actions.append(b);
+  };
+  menu.setAttribute('aria-label',L3('导入布景','Import layout'));
+  button(L3('取消','Cancel'),false);
+  button(L3('放置布景和机位','Place with camera'),true,()=>{try{addLayout(source,hit)}catch(e){A.warn(e)}});
+  menu.append(title,preview,actions);
+  menu.addEventListener('close',()=>menu.remove(),{once:true});
+  menu.onkeydown=e=>e.stopPropagation();
+  $('space-editor').append(menu);menu.showModal();
+ }
+ let layoutRun=0;
+ function importLayout(hit=layoutTarget()){
+  if(layoutBusy())return;
+  if(!hit){status(L3('请对准地面，或在地面右键导入。','Aim at the ground or right-click a surface.'));return}
+  const token=++layoutRun,owner=d.draft,stamp=d.data;
+  const ready=()=>token===layoutRun&&stamp===d.data&&owner===d.draft&&!layoutBusy();
+  d.nav.release();A.pick('.athumb,.atwork.json,.atw',async([file])=>{
+   if(!ready())return;
+   status(L3('读取布景…','Reading layout…'));
+   try{
+    const W=C.workshop;
+    let q;
+    if(/\.athumb$/i.test(file.name)){
+     q=(await W.copyProject(file,L3('3D 布景','3D layout'))).recipe;
+    }else{
+     if(!file.size||file.size>12*1024*1024)throw Error(L3('工程文件过大。','Project file too large.'));
+     const raw=(await file.text()).trim();
+     q=W.decode(raw.startsWith('ATW1:')?raw:JSON.parse(raw).code);
+    }
+    if(q.type!=='template'||!q.data?.frame?.anchors?.length)throw Error(L3('请选用含 3D 布景的工程。','Choose a project with a 3D layout.'));
+    const preview=await W.preview(q);
+    if(!ready())return;
+    const s=q.data;
+    s.actors.forEach(a=>{C.ensureActor(a);C.syncActorFacing(a)});
+    await C.prepareActors(s);
+    if(ready())layoutPrompt(s,hit,preview);
+   }finally{if(ready())status(hint())}
+  });
+ }
+ function layoutMenu(e,hit){
+  const act=[];
+  if(d.draft.frame?.anchors.some(p=>!p.hidden)&&!d.stands.length)act.push(['place-layout',L3('放置当前布景和机位','Place layout with camera'),'camera',()=>{try{addLayout(d.draft,hit,true)}catch(e){A.warn(e)}}]);
+  act.push(['import-layout',L3('在此导入布景…','Import layout here…'),'folder',()=>importLayout(hit)]);
+  A.layerMenu(e,L3('3D 布景','3D scene'),act);
+ }
+ function layoutCommands(key){
+  const ids=d.cameras?.layoutFor?.(key);
+  return ids?.length>1?[['select-layout',L3('选中整组','Select group'),'layers',()=>changeSelection(key,ids)]]:[];
  }
  function paste(packet){
   if(!packet?.count){status('请先复制人物或道具');return}
@@ -845,6 +932,11 @@ C.setupStaging=(d,restore,opts)=>{
    picker+='<div class="line stage-plane-tools"><button data-panel-picker aria-pressed="'+(itemGroup==='panels')+'">'+A.icon('screen')+
     (C.i18n.english?'Floating UI':'悬浮界面')+'</button><button data-panel-image>'+A.icon('image')+(C.i18n.english?'Image':'导入图片')+'</button></div>';
   }
+  if(!q&&!building&&['player','item'].includes(category)&&d.id!=='pose-grid'){
+   const use=d.draft.frame?.anchors.some(p=>!p.hidden)&&!d.stands.length;
+   picker+='<div class="line stage-plane-tools">'+(use?'<button data-layout-place>'+A.icon('camera')+L3('放置布景','Place layout')+'</button>':'')+
+    '<button data-layout-import>'+A.icon('folder')+L3('导入布景','Import layout')+'</button></div>';
+  }
   shelf.innerHTML=picker+(html||A.blank('没有匹配的素材'));
   const select=shelf.querySelector('.mob-cat select');
   if(select)select.onchange=()=>{
@@ -865,6 +957,13 @@ C.setupStaging=(d,restore,opts)=>{
  });
  on($('space-search'),'input',browse);
  on(shelf,'click',e=>{
+  if(e.target.closest('[data-layout-import]')){importLayout();return}
+  if(e.target.closest('[data-layout-place]')){
+   const hit=layoutTarget();
+   if(!hit)return status(L3('请在地面右键放置。','Right-click the ground to place.'));
+   try{addLayout(d.draft,hit,true);browse()}catch(err){A.warn(err)}
+   return;
+  }
   if(e.target.closest('[data-panel-picker]')){
    itemGroup=itemGroup==='panels'?'':'panels';limits={};browse();return;
   }
@@ -1196,7 +1295,8 @@ C.setupStaging=(d,restore,opts)=>{
   if(!a)return '';
   if(C.isScenePanel(a)){
    const L=(zh,en)=>C.i18n.english?en:zh,o=a.floatPanel;
-   return (a.gui?'<button id="stand-gui" class="wide">'+A.icon('screen')+L('编辑界面与槽位','Edit panel')+'</button>':'')+
+   return (a.id==='file'&&!a.pixelArt?'<button id="stand-replace" class="wide" '+(locked(id)?'disabled':'')+'>'+A.icon('image')+L('替换图片','Replace image')+'</button>':'')+
+    (a.gui?'<button id="stand-gui" class="wide">'+A.icon('screen')+L('编辑界面与槽位','Edit panel')+'</button>':'')+
     (locked(id)?'':handTools())+(stand()?group('screen-style',L('悬浮界面','Floating panel'),
      maker(L('不透明度 (%)','Opacity (%)'),'stand-ui-alpha',0,100,a.opacity)+
      maker(L('染色 (%)','Tint (%)'),'stand-ui-mix',0,100,o?.mix||0)+
@@ -1251,6 +1351,13 @@ C.setupStaging=(d,restore,opts)=>{
   cancelTouch(){modelTurn.cancel();finishGrab(null,true)},turning:modelTurn.busy,
   busy:()=>!!grab||modelTurn.busy()||pose.busy()||handles.busy()||teams.busy()||builder.busy(),close(){A.cancelPlayer?.();builder.close();teams.close();pose.destroy();handles.destroy();controller.abort()},id:()=>id,
   openBuild,chooseBlock,buildWheel:builder.wheel,
+  layoutMenu,layoutCommands,
+  contextPicture(e){
+   if(d.pane!=='stage'||!['select','pose'].includes(mode)||grab||d.loading||d.performing||d.picking)return;
+   const key=C.pickAt(d.hitBoxes||[],...coords(e))?.uid;
+   if(key&&A.pictureCommands(key,d).length)return key;
+   if(!key&&!layoutBusy()&&mode==='select')return C.sceneSupport(d.frame.pic,d.frame.cam,d.data,...coords(e),1.84,snap===e.shiftKey);
+  },
   team:()=>teams.active()?teams.selected():null,openTeams,openWardrobe,
   choose:changeSelection,poseCreature:()=>setTool('pose',true),modelBone:modelTurn.bone,refreshTree:showTrack,frame:()=>frame(0,'full'),
   followHand(){
@@ -1386,6 +1493,7 @@ C.setupStaging=(d,restore,opts)=>{
    if(a&&!mob&&expanded.has('appearance'))fillWardrobe();
    $('stand-person').onchange=e=>changeSelection(e.target.value);
    click('stand-new',()=>add());
+   if($('stand-replace'))$('stand-replace').onclick=()=>A.pictureCommands(a.uid,d)[0]?.[3]();
    if($('stand-gui'))$('stand-gui').onclick=()=>{if(!d.loading&&subject()===a)A.editGameUI(d,a)};
    if($('hand-person'))$('hand-person').onchange=e=>{handTarget=e.target.value};
    for(const side of ['left','right'])if($('place-'+side))$('place-'+side).onclick=()=>nearHand(side);

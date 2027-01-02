@@ -21,6 +21,7 @@ C.validCameraRig=r=>{
  for(const k of r.items){
   if(!validCapture(k)||typeof k.name!=='string'||!k.name.trim()||k.name.length>36||typeof k.locked!=='boolean'||k.hidden!=null&&typeof k.hidden!=='boolean'||
     typeof k.id!=='string'||!/^cam-[a-z0-9_-]{1,64}$/i.test(k.id)||ids.has(k.id))return false;
+  if(k.layout!=null&&(!Array.isArray(k.layout)||k.layout.length>C.stageCapacity||k.layout.some(id=>typeof id!=='string'||id.length>100)))return false;
   ids.add(k.id);
  }
  return (r.active===''||ids.has(r.active))&&(!r.editing||r.editing===r.active&&!r.items.find(k=>k.id===r.active)?.locked);
@@ -324,6 +325,25 @@ C.setupCameras=(d,initial,{controls,preview})=>{
   if(change.name)k.name=change.name.slice(0,36);
   last='';controls();d.history.flush();d.render();
  }
- return {list:()=>items.filter(k=>k.dim===dim()),active:()=>active,refreshList:header,showCover(){mini=true;last='';controls();d.render();},patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
+ function addLayout(opt,keys,lensFX){
+  if(stopped||items.length>=limit)throw Error('当前工程最多放置 16 台摄像机');
+  const item={id:uid(),name:nextName(),locked:false,opt:clone(opt),focus:C.newFocus(),lensFX:clone(lensFX),
+   selected:-1,origin:d.data.origin.slice(),dim:dim(),extend:true,layout:keys.slice()};
+  if(!validCapture(item))throw Error('机位超出可用范围。');
+  write();depart();items.push(item);active=item.id;mini=true;last='';
+ }
+ function moveLayout(keys,delta){
+  const members=new Set(keys);
+  for(const k of items){
+   if(k.dim!==dim()||k.locked||!k.layout?.length||!k.layout.every(id=>members.has(id)))continue;
+   const opt=editing===k.id?d.opt:k.opt;
+   opt.at=opt.at.map((v,i)=>v+delta[i]);last='';
+  }
+ }
+ function layoutFor(id){
+  const k=items.find(k=>k.dim===dim()&&k.layout?.includes(id));
+  return k?.layout?.filter(key=>d.stands.some(p=>p.id===key&&p.dim===dim()));
+ }
+ return {addLayout,moveLayout,layoutFor,list:()=>items.filter(k=>k.dim===dim()),active:()=>active,refreshList:header,showCover(){mini=true;last='';controls();d.render();},patch,save,load,output,settings,lens,setLens,paint,map,grid,command,remote,optics,changed,close(){stopped=true;clearTimeout(delay);body.removeEventListener('click',click)}};
 };
 })();

@@ -129,10 +129,16 @@ function render(im,p,width,interpolate=true){
  }
  g.restore();cache.set(im,{key,img:c});return c;
 }
+// A replaced 3D screen keeps its physical frame. Crop the source into
+// that frame, without resampling the file stored in the project.
+function framed(d,p=settings(d)){
+ const slot=d.panelSize;
+ return slot&&p.ratio==='source'?{...p,ratio:'custom',aspect:100*slot[0]/slot[1]}:p;
+}
 function raster(d,width){
  const source=C.pictureSource(d);
- if(!source||!d.picture)return source;
- const p=settings(d);
+ if(!source||!d.picture&&!d.panelSize)return source;
+ const p=framed(d);
  if(![...cropKeys,...gradeKeys,'flipY','radius','border'].some(k=>p[k]!==defaults[k]))return source;
  return render(source,p,width,smooth(d,source));
 }
@@ -153,5 +159,5 @@ function padding(d,w,h){
  const p=settings(d);
  return Math.ceil(Math.min(w,h)*(Math.max(Math.abs(p.dx),Math.abs(p.dy))+2.2*p.soft)/100)+3;
 }
-C.pictures={styles,presets,defaults,limits,choices,cropKeys,gradeKeys,frameKeys,settings,valid,reset,style,grade,ratio,layout,smooth,render,raster,paint,padding};
+C.pictures={styles,presets,framed,defaults,limits,choices,cropKeys,gradeKeys,frameKeys,settings,valid,reset,style,grade,ratio,layout,smooth,render,raster,paint,padding};
 })();

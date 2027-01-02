@@ -344,6 +344,8 @@ function validate(s){
   }
   else{
    if(l.placeholder!=null)check(l.id==='file'&&C.validSwatch(l.placeholder)&&l.file==null&&!l.pixelArt,'占位图片参数无效');
+   if(l.panelSize!=null)check(l.id==='file'&&l.file&&!l.pixelArt&&Array.isArray(l.panelSize)&&l.panelSize.length===2&&
+    C.validSwatch({w:l.panelSize[0],h:l.panelSize[1],color:'#000000'}),'图片框尺寸无效');
    check(Object.hasOwn(C.byLabel,l.id)||l.id==='file'&&(l.placeholder||typeof l.file==='string'&&l.file.startsWith('file-')),'所选工程的元素版本不可用');
    if(l.mineHit!=null)check(C.isParticle(l),'方块裂纹只可附加在碎片图层');
    if(C.isParticle(l))check(C.particleValid(l),'粒子的时间、形状或贴图参数无效');

@@ -299,6 +299,7 @@ A.mountOutliner=(d,controls)=>{
   const on=targets.every(x=>checked(x,'editor')),lock=targets.every(x=>checked(x,'locked'));
   const L=(cn,en)=>C.i18n.english?en:cn;
   A.layerMenu(e,keys.length===1?row.name:keys.length+L(' 个场景对象',' objects'),[
+   ...(keys.length===1?[...A.pictureCommands(key,d),...d.staging.layoutCommands(key)]:[]),
    ['eye',on?L('隐藏对象','Hide object'):L('显示对象','Show object'),on?'hide':'eye',()=>patch('editor',keys)],
    ['hide-others',restore('editor')?L('恢复之前的显示','Restore visibility'):L('隐藏其他所有图层','Hide other layers'),'eye',()=>set('editor')],
    ['show-all',L('显示所有图层','Show all layers'),'layers',()=>set('editor',true)],

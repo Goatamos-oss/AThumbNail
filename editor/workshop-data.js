@@ -105,6 +105,7 @@ function recipe(scene,name){
  if(b.placeholder!=null){
   check(C.validSwatch(b.placeholder)&&b.kind==='empty'&&b.file==null);
   bg.placeholder=pick(b.placeholder,'w h color');
+  if(scene.frame&&b.stageLight)bg.stageLight=C.copyStageLight(b.stageLight);
  }
  if(b.kind==='plate')check(safe(C.plateByRef,b.ref));
  if(scene.ref)check(safe(C.templateById,scene.ref)||safe(C.plateByRef,scene.ref),'请选择当前版本中的模板。');

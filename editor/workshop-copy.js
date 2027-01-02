@@ -12,7 +12,7 @@ const changeText={
  name:['绑定名牌换成默认名字','Linked name tags reset'],
  pack:['使用内置材质','Bundled textures only'],
  ref:['对照图与外部光影已移除','References and external lighting removed'],
- scene:['存档替换为纯色，保留图层透视','World → solid background with layer perspective preserved']
+ scene:['用示例场景预览，保留机位和布景','Sample world with the original shot and layout']
 };
 const forbidden=new Set(['file','files','originals','trace','player','cookies','packPath','pathOnDisk','localPath',
  'ownerToken','playerToken','customSkins','depthFile','paintFile','access_token','accessToken','refreshToken','custom','cuboids']);
@@ -78,6 +78,10 @@ W.publicCopy=(scene,title,caption='',source={})=>{
   if(frame)s.frame=frame;
   const placeholder=b.file?swatch(b.file,true):{w:1280,h:720,color:'#243244'};
   s.background={kind:'empty',...C.backdropDefaults(),placeholder};
+  if(frame){
+   const v=b.view;
+   s.background.stageLight=v?C.copyStageLight(v.match!==false&&v.render?.environment!==false?v.light:null)||{style:'manual'}:C.copyStageLight(b.stageLight);
+  }
  }
  if(s.ref&&!Object.hasOwn(C.templateById,s.ref)&&!Object.hasOwn(C.plateByRef,s.ref))s.ref='';
  const tag=new Map();
@@ -105,7 +109,10 @@ W.publicCopy=(scene,title,caption='',source={})=>{
   if(d.povSkin)d.povSkin=skin(d.povSkin,d.povSlim);
   if(d.playerName&&d.text){d.text=tag.get(d.bind)||'Steve';mark('name')}
   if(d.id==='file'||d.id==='atlas-model'){
-   if(d.file)d.placeholder=swatch(d.file);
+   if(d.file){
+    d.placeholder=swatch(d.file);
+    if(d.panelSize)[d.placeholder.w,d.placeholder.h]=d.panelSize;
+   }
    if(d.id==='atlas-model'){d.id='file';mark('prop')}
    for(const k of ['file','pixelArt','name','text','cuboids','resource'])delete d[k];
    const placed=s.frame?.anchors.some(a=>a.id===d.uid);

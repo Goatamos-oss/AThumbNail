@@ -63,10 +63,10 @@ function crop(){
  }
  function paint(){
   raf=0;
-  const aspect=P.ratio(im,p),w=Math.max(1,Math.min(board.clientWidth-36,(board.clientHeight-36)*aspect)),h=w/aspect;
+  const mapped=P.framed(layer,p),aspect=P.ratio(im,mapped),w=Math.max(1,Math.min(board.clientWidth-36,(board.clientHeight-36)*aspect)),h=w/aspect;
   frame.style.width=w+'px';frame.style.height=h+'px';
   const q=Math.min(2,window.devicePixelRatio||1);
-  const image=P.render(im,p,Math.ceil(w*q),P.smooth(layer,im));
+  const image=P.render(im,mapped,Math.ceil(w*q),P.smooth(layer,im));
   view.width=image.width;view.height=image.height;ctx.drawImage(image,0,0);
   const visible=P.layout(im,p,w,h);
   for(const el of fields)if(['panX','panY'].includes(el.dataset.photo))el.disabled=(el.dataset.photo==='panX'?visible.rx:visible.ry)<.01;
@@ -126,6 +126,42 @@ function crop(){
  A.disposePanel=()=>{observer.disconnect();controller.abort();cancelAnimationFrame(raf)};
  sync();update();
 }
+const pinned=(s,d)=>s.frame?.anchors.some(a=>a.id===d.uid)||!!C.placedStand(s.background,d);
+function replace(d,scene=A.space){
+ if(!d||d.id!=='file'||d.pixelArt)return;
+ const owner=scene?.draft??A.s;
+ const valid=()=>A.space===scene&&!scene?.loading&&(scene?.draft??A.s)===owner&&owner.labels.includes(d)&&
+  !(scene?C.sceneLocked(scene,d.uid):A.locked(d.uid));
+ if(!valid())return;
+ A.pick('image/png,image/jpeg,image/webp',async([file])=>{
+  if(!valid())return;
+  const key=await C.imageFile(file,'label');
+  if(!valid()){C.discardImage(key);return}
+  const swap=()=>{
+   if(scene||pinned(owner,d)){
+    const old=C.pictureSource(d),p=d.placeholder;
+    if(!d.panelSize&&old)d.panelSize=[p?.w??old.width,p?.h??old.height];
+   }else if(d.placeholder&&d.floatPanel?.glass===100)d.floatPanel.glass=67;
+   d.file=key;delete d.placeholder;
+  };
+  if(!scene){A.change(swap,true);return}
+  scene.history.flush();swap();scene.motionCast.reset();scene.staging.update();scene.history.flush();
+ });
+}
+A.pictureCommands=(key,scene=null)=>{
+ const state=scene?.draft??A.s;
+ const d=state.labels.find(v=>v.uid===key&&v.id==='file'&&!v.pixelArt);
+ if(!d||!scene&&!pinned(state,d)&&!d.placeholder)return [];
+ const disabled=scene?C.sceneLocked(scene,key):A.locked(key);
+ return [['replace-picture',C.i18n.english?'Replace image':'替换图片','image',()=>replace(d,scene||A.space),disabled]];
+};
+A.openPictureMenu=(e,key,scene=null)=>{
+ if(scene&&Array.isArray(key?.at))return scene.staging.layoutMenu(e,key);
+ const actions=A.pictureCommands(key,scene);
+ if(scene)actions.push(...scene.staging.layoutCommands(key));
+ if(!actions.length)return;
+ A.layerMenu(e,C.i18n.english?'Image':'图片',actions);
+};
 A.pictureActions={
  'picture-crop':crop,
  'picture-style':id=>change(p=>P.style(p,id)),
@@ -135,17 +171,6 @@ A.pictureActions={
   const d=current();if(!d||!d.picture)return;
   A.change(()=>{delete d.picture},true);
  },
- 'picture-replace':()=>{
-  const d=current();if(!d||d.pixelArt)return;
-  A.pick('image/png,image/jpeg,image/webp',async([file])=>{
-   const key=await C.imageFile(file,'label');
-   if(!A.s.labels.includes(d)){C.discardImage(key);return}
-    A.change(()=>{
-     d.file=key;
-     if(d.placeholder&&d.floatPanel?.glass===100)d.floatPanel.glass=67;
-     delete d.placeholder;
-    },true);
-  });
- }
+ 'picture-replace':()=>replace(current())
 };
 })();

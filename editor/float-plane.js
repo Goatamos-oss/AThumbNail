@@ -200,7 +200,7 @@ function panelTile(d){
  // A small texture is enough for the fill. Geometry uses the logical
  // ratio, independent of texture downsampling and pixel rounding.
  const source=d.id==='file'&&C.pictureSource(d);
- const aspect=source?C.pictures.ratio(source,C.pictures.settings(d)):w/h;
+ const aspect=source?C.pictures.ratio(source,C.pictures.framed(d)):w/h;
  const tex={width:w,height:h,aspect,p:ctx.getImageData(0,0,w,h).data};
  surfaces.set(image,{key,tex},w*h);return tex;
 }

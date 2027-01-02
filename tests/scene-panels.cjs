@@ -47,6 +47,24 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.equal(view.workspace,'3d');assert.equal(view.stage.length,3);
  assert.equal(view.stage.every(s=>s.brightness.length===2),true);
  assert.equal(Object.keys(project.files).length,3);
+ const layout=await p.evaluate(async data=>{
+  const W=C.workshop;
+  const q=await W.copyProject(new File([JSON.stringify(data)],'Workspace.athumb'),'Layout');
+  const s=W.decode(W.encode(q.recipe)).data;
+  const options={origin:[350,5,110]},where=[377.5,20,149.5];
+  const local=C.layoutPlacement(s,where,options);
+  const java=C.layoutPlacement(s,where,{...options,place:{dim:'minecraft:overworld'}});
+  const project=packet=>packet.stands.map(p=>C.projectPoint(
+    {...C.orbitCamera(packet.opt),java:packet===java},p.at.map((n,i)=>n-options.origin[i])));
+  const a=project(local),b=project(java);
+  const screen=local.labels.find(d=>d.id==='file'),proxy=C.navigationSubject(screen,local.stands.find(p=>p.id===screen.uid));
+  const m=C.floatPlanes.panelTile(proxy.sheet);
+  const sample=await C.loadBackdrop(s);
+  return [local.stands.length,java.stands.length,a.every((v,i)=>Math.hypot(v.x-b[i].x,v.y-b[i].y)<1e-6),
+   !!sample&&sample.width>600,Math.abs(m.aspect-screen.placeholder.w/screen.placeholder.h)<1e-9,
+   C.imageReferences(s).size,!!s.background.view];
+ },project);
+ assert.deepEqual(layout,[3,3,true,true,true,0,false]);
  const png=await save('save-view');assert.equal(png.readUInt32BE(16),1280);
  await p.click('#accept-view');
  await p.waitForFunction(()=>!A.space&&A.s.background.kind==='scene'&&document.getElementById('busy').hidden);

@@ -227,6 +227,7 @@ function context(e){
  };
  const clear=prop=>{isolated.delete(prop);modes(allKeys(),prop,false)};
  A.layerMenu(e,group(k)?v.name:name(v),[
+  ...A.pictureCommands(k),
   ['eye',r.hidden?L('显示图层','Show layer'):L('隐藏图层','Hide layer'),r.hidden?'eye':'hide',()=>toggle(k,'hidden'),r.hiddenBy],
   ['hide-others',restoring('hidden')?L('恢复之前的显示','Restore visibility'):L('隐藏其他所有图层','Hide other layers'),'eye',()=>isolate(k,'hidden')],
   ['show-all',L('显示所有图层','Show all layers'),'layers',()=>clear('hidden')],

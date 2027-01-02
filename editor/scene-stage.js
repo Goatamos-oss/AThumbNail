@@ -549,8 +549,8 @@ function renderProxy(d,q){
  }else if(C.isScenePanel(d)){
   // Public copies have no file key. Forward the swatch to both the
   // viewport and the cover renderer so the panel keeps its original shape.
-  const {id,file,placeholder,picture,gui,floatPanel}=d;
-  Object.assign(a,{sheet:{id,file,placeholder,picture,gui,floatPanel},shadow:0,rim:0,outline:0,glint:false});
+  const {id,file,placeholder,picture,gui,floatPanel,panelSize}=d;
+  Object.assign(a,{sheet:{id,file,placeholder,picture,gui,floatPanel,panelSize},shadow:0,rim:0,outline:0,glint:false});
  }else if(d.id==='atlas-model'){
   Object.assign(a,{right:d.file,modelOnly:true,roll:d.modelRoll});
   a.hands.right.cuboids=d.cuboids;
@@ -582,6 +582,87 @@ const frameKeys=new Set(['lens','crop','anchors','depth','cast']);
 const anchorKeys=new Set(['id','at','height','heading','tilt','poseAxes','legacyLift','cut','pin','hidden','daylight']);
 const only=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.has(k));
 const asCamera=([f,yaw,pitch,bank,java,x,y])=>({pos:[0,0,0],f,yaw,pitch,bank,java:!!java,shift:[x,y]});
+// Store only bounded photometric settings. Do not copy world names,
+// dimensions, terrain samples, camera paths or the original sky texture.
+C.copyStageLight=l=>{
+ if(!l||!['vanilla','studio','manual'].includes(l.style))return;
+ const light={style:l.style};
+ if(l.style==='manual')return light;
+ for(const [k,min,max] of [['daylight',.01,1],['exposure',0,4],['cloudCover',0,1],['skyFloor',0,1]]){
+  if(Number.isFinite(l[k]))light[k]=clamp(l[k],min,max);
+ }
+ if(Array.isArray(l.light)&&l.light.length===3&&l.light.every(n=>ranges(n,0,10)))light.light=l.light.slice();
+ if([8,12,21].includes(l.voxelEra))light.voxelEra=l.voxelEra;
+ if(l.night===true)light.night=true;
+ return light;
+};
+const frameLighting=b=>C.copyStageLight(b.stageLight)??{style:'vanilla',daylight:.86,exposure:1,voxelEra:21};
+C.frameBase=(s,rows)=>{
+ const ids=new Set(s.actors.filter(a=>a.visible).map(a=>a.id));
+ const origin=rows.find(p=>!p.hidden&&ids.has(p.id))||rows.find(p=>!p.hidden);
+ if(!origin)return;
+ const centre=origin.at.slice();
+ if(s.labels.some(l=>l.uid===origin.id&&C.isScenePanel(l)))centre[1]-=origin.height*.5+1;
+ return centre;
+};
+// One ray plane for the shared preview. It uses the actual shot lens,
+// including bank and off-axis crops. No save, resource download or WebGL.
+C.printGround=s=>{
+ const {frame,background:b}=s,base=C.frameBase(s,frame.anchors);
+ if(!base)return C.pictureSource(b);
+ const cam=asCamera(frame.lens),[sx,sy,cx,cy]=frame.crop;
+ const light=frameLighting(b),night=light.night||light.daylight<.55;
+ const sky=night?[25,33,63]:[113,169,235],haze=night?[100,117,153]:[202,225,246];
+ const grass=night?[49,75,66]:[111,157,74];
+ const w=960,h=540,c=C.canvas(w,h),g=c.getContext('2d'),im=g.createImageData(w,h);
+ const ray=(x,y)=>C.unprojectPoint(cam,(x*1280/w-cx)/sx,(y*720/h-cy)/sy,1);
+ const start=ray(.5,.5),du=minus(ray(1.5,.5),start),dv=minus(ray(.5,1.5),start);
+ const surface=Math.min(-.12,base[1]),data=im.data;
+ for(let y=0,k=0;y<h;y++){
+  let rx=start[0]+dv[0]*y,ry=start[1]+dv[1]*y,rz=start[2]+dv[2]*y;
+  for(let x=0;x<w;x++,rx+=du[0],ry+=du[1],rz+=du[2]){
+   const z=ry<0?surface/ry:Infinity;
+   let rgb=sky,blend=Math.min(1,Math.max(0,ry*2.5)),shade=1;
+   if(z<128){
+    const u=rx*z-base[0]+.5,v=rz*z-base[2]+.5,i=Math.floor(u),j=Math.floor(v);
+    let n=Math.imul(Math.floor(u*16),73856093)^Math.imul(Math.floor(v*16),19349663);
+    n=Math.imul(n^(n>>>13),1274126177);
+    const pattern=((i+j)&1)*.035+((n>>>25)-64)*.0012*Math.max(0,1-z/24);
+    shade=.97+pattern-(u-i<.016||v-j<.016?.085:0);
+    rgb=grass;blend=Math.max(0,(1-z/128)/(1+z*z*.0024));
+   }
+   for(let i=0;i<3;i++)data[k++]=haze[i]+(rgb[i]*shade-haze[i])*blend;
+   data[k++]=255;
+  }
+ }
+ g.putImageData(im,0,0);return c;
+};
+// A shared frame contains camera-relative coordinates only. Translate the
+// whole shot once and reflect the world X axis across Java/local views.
+C.layoutPlacement=(s,at,data)=>{
+ const frame=s.frame;
+ if(!frame?.anchors?.length||!C.validPrintFrame(frame)||!array(at))throw Error('请选用含 3D 布景的工程。');
+ const view=C.printBackdrop({...s,background:{...s.background,view:null}}).view;
+ const items=new Map(C.stageSubjects(s).filter(a=>a.visible).map(a=>[C.subjectId(a),a]));
+ const rows=view.stage.filter(p=>items.has(p.id)&&!p.hidden);
+ const base=C.frameBase(s,rows);
+ if(!base)throw Error('工程中没有可放置的 3D 对象。');
+ const dim=C.sceneDimension(data),cam=view.cam;
+ const sign=!!cam.java===!!data.place?1:-1;
+ const convert=a=>[sign*a[0],a[1],a[2]];
+ const eye=minus(at,convert(base)),origin=data.origin;
+ const stands=rows.map(row=>{
+  const {id,height,tilt,poseAxes,cut,heading}=row;
+  return {id,at:plus(eye,convert(row.at)),height,heading:sign*heading,tilt,poseAxes:poseAxes?.slice(),cut,dim,raise:0};
+ });
+ const [sx,sy,x,y]=frame.crop;
+ const opt={at:minus(eye,origin),angle:sign*cam.yaw,elevation:cam.pitch,bank:cam.bank,
+  f:cam.f*sx,side:cam.shift[0]*sx+x-640,shiftY:cam.shift[1]*sy+y,distance:0,fly:true,extend:true};
+ const lens={...C.orbitCamera(opt),java:!!data.place};
+ if(!C.validStage({origin,cam:lens,opt,stage:stands}))throw Error('布景或机位超出可用范围。');
+ const keys=new Set(stands.map(p=>p.id)),filter=a=>keys.has(C.subjectId(a));
+ return {opt,stands,actors:s.actors.filter(filter),labels:s.labels.filter(filter)};
+};
 C.validPrintFrame=frame=>{
  if(frame==null)return true;
  if(!only(frame,frameKeys)||(frame.cast!=null&&typeof frame.cast!=='boolean')||typeof frame.depth!=='boolean'||!array(frame.lens,7,8192)||![0,1].includes(frame.lens[4])||!array(frame.crop,4,8192)||
@@ -621,6 +702,7 @@ C.printBackdrop=s=>{
  if(b.view?.stage?.length||!frame?.anchors?.length)return b;
  const [scale,sy,x,y]=frame.crop,cam=asCamera(frame.lens),stage=[];
  const view={origin:[0,0,0],dimension:'local',cam,stage,render:{fog:false,cast:frame.cast,contact:false}};
+ if(b.placeholder)view.light=frameLighting(b);
  const projection={view,printCrop:{scale,sy,x,y},printDepth:frame.depth};
  const subjects=new Map(C.stageSubjects(s).map(a=>[C.subjectId(a),a]));
  for(const row of frame.anchors){
