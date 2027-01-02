@@ -1292,9 +1292,26 @@ C.setupStaging=(d,restore,opts)=>{
   if(start.moving){
    if(cancel)d.stands=start.stands;
    controls();draw();d.history.flush();status(cancel?'已取消移动':'已移动 · '+label(stand()));
-  }else if(!cancel&&e?.type==='pointerup'&&start.limb===id)selectLimb(start.start);
+  }else if(!cancel&&e?.type==='pointerup'&&start.limb===id&&e.pointerType!=='touch'){
+   // A finger selects the subject first. Keep it under the second tap.
+   selectLimb(start.start);
+  }
  }
  for(const key of ['pointerup','pointercancel','lostpointercapture'])on(view,key,e=>finishGrab(e,key==='pointercancel'));
+ const ground=Symbol('ground');
+ C.touchMenu(view,e=>{
+  if(d.pane!=='stage'||!['select','adjust','pose'].includes(mode)||grab||d.loading||d.performing||d.picking||!d.frame)return;
+  return C.pickAt(d.hitBoxes||[],...coords(e))?.uid??(mode==='select'?ground:null);
+ },(e,key)=>{
+  if(A.space!==d||d.loading||d.performing||d.picking||d.pane!=='stage'||document.querySelector('dialog[open]'))return;
+  if(key!==ground){
+   if(A.playerCommands?.(key)?.length)A.playerMenu(e,key);
+   else d.outliner?.context(e,key);
+   return;
+  }
+  const spot=d.staging?.contextPicture(e);
+  if(spot)A.openPictureMenu(e,spot,d);
+ },controller.signal);
  on(view,'dblclick',e=>{
   if(d.pane!=='stage'||d.loading||mode!=='select')return;
   const hit=C.pickAt(d.hitBoxes||[],...coords(e));

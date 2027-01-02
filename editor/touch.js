@@ -3,6 +3,65 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
+// A touch opens the same menu as a mouse only after two completed taps.
+// Observe in capture phase so drag, pinch and pointer capture stay with the editor.
+const targets=new WeakMap();
+C.touchMenu=(node,pick,open,signal)=>{
+ const rule={node,pick,open};targets.set(node,rule);
+ const drop=()=>{if(targets.get(node)===rule)targets.delete(node)};
+ signal?.addEventListener('abort',drop,{once:true});
+ return drop;
+};
+let down=null,first=null,lastTouch=null,consumed=null;
+const clearTap=()=>{down=null;first=null};
+const closeEnough=(a,e,amount)=>Math.hypot(a.x-e.clientX,a.y-e.clientY)<=amount;
+const host=e=>e.composedPath().find(n=>targets.has(n));
+const mark=e=>({x:e.clientX,y:e.clientY,time:e.timeStamp});
+const recent=(s,e,ms)=>s&&e.timeStamp>=s.time&&e.timeStamp-s.time<=ms&&closeEnough(s,e,26);
+const watch=(event,fn)=>window.addEventListener(event,fn,{capture:true});
+watch('pointerdown',e=>{
+ consumed=null;
+ lastTouch=e.pointerType==='touch'?mark(e):null;
+ if(!lastTouch||!e.isPrimary||e.button!==0||down||e.target.closest?.('input,select,textarea,[contenteditable]')){clearTap();return}
+ const node=host(e),rule=node&&targets.get(node),key=rule?.pick(e);
+ if(key==null){clearTap();return}
+ const interval=window.athInterface.doubleTapMs();
+ const pair=first?.rule===rule&&first.key===key&&recent(first,e,interval);
+ down={...lastTouch,pair,rule,key,id:e.pointerId};first=null;
+});
+watch('pointermove',e=>{
+ if(down?.id===e.pointerId&&!closeEnough(down,e,10))clearTap();
+});
+watch('pointercancel',clearTap);
+window.addEventListener('blur',clearTap);
+document.addEventListener('visibilitychange',clearTap);
+watch('pointerup',e=>{
+ if(!down||down.id!==e.pointerId)return;
+ const {rule,key,pair}=down,ok=recent(down,e,320)&&closeEnough(down,e,10);
+ down=null;
+ if(!ok||!rule.node.isConnected)return;
+ if(!pair){first={...mark(e),rule,key};return}
+ consumed=mark(e);
+ // Let the normal pointer-up path release its handles and finish selection.
+ const token=consumed;
+ setTimeout(()=>{
+  if(consumed===token&&rule.node.isConnected&&targets.get(rule.node)===rule)rule.open(e,key);
+ },0);
+});
+watch('click',e=>{
+ if(e.detail&&recent(consumed,e,700)){e.stopImmediatePropagation();e.preventDefault()}
+});
+watch('dblclick',e=>{
+ if(recent(consumed,e,700)||recent(lastTouch,e,650)&&host(e)){
+  e.stopImmediatePropagation();e.preventDefault();
+ }
+});
+// Leave long presses to the browser, including Save Image on real photos.
+watch('contextmenu',e=>{
+ if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||!e.pointerType&&recent(lastTouch,e,1700)){
+  clearTap();e.stopImmediatePropagation();
+ }
+});
 C.touchPair=(node,active,begin,update,signal)=>{
  const points=new Map();
  let paired=false,start,base,saved;

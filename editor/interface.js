@@ -203,10 +203,20 @@ const labels={
  graphite:'Graphite',blue:'Indigo',berry:'Berry',amber:'Amber',mist:'Mist',basalt:'Basalt',custom:'Custom'
 };
 const label=k=>root.lang==='en'?labels[k]:S.names[k];
+const tapKey='athumbnail.touch.doubletap.ms';
+const doubleTapMs=()=>{
+ try{
+  const ms=Number(localStorage.getItem(tapKey));
+  if(Number.isInteger(ms)&&ms>=180&&ms<=600)return ms;
+ }catch{}
+ return 320;
+};
 function extras(user){
  const t=(a,b)=>root.lang==='en'?b:a;
  const badge=member(user)?'':`<small class="ui-benefit">${t('赞助','Sponsor')}</small>`;
  return `<div class="ui-extras">
+ <label class="ui-slide">${t('触控双击间隔','Double-tap interval')}<input id="object-tap" type="range" min="180" max="600" step="10" aria-describedby="object-tap-help"><output for="object-tap"></output></label>
+ <p id="object-tap-help">${t('双击对象打开右键菜单。长按图片仍可使用系统菜单。','Double-tap an object for its menu. Touch and hold an image for browser options.')}</p>
  <label class="ui-slide">${t('动效强度','Motion')}<input type="range" id="skin-strength" min="0" max="100"><output for="skin-strength"></output></label>
  <label><input type="checkbox" id="skin-tilt">${t('首页卡片微倾','Tilt home cards')}</label>
  <label><input type="checkbox" id="skin-launch">${t('开场动画','Opening animation')}</label>
@@ -226,6 +236,12 @@ function bind(scope,user,draw,validate){
  const active=()=>ownerId&&ownerId===owner(live());
  let value=options(live()),pendingWall,disposed=false,changed=0,reading=false;
  const message=text=>{$('wall-note').textContent=text};
+ const tap=$('object-tap'),initialTap=doubleTapMs();
+ tap.oninput=()=>{
+  tap.nextElementSibling.textContent=tap.value+' ms';
+  tap.style.setProperty('--pct',100*(tap.valueAsNumber-180)/420+'%');
+ };
+ tap.value=initialTap;tap.oninput();
  const cookie=()=>root.lang==='en'?'Unable to read image. Use PNG, JPG or WebP up to 12 MB.':'请选择 12 MB 以内的 PNG、JPG 或 WebP 图片';
  function sync(p){
   const disable=!p.motion||reduce.matches;
@@ -259,7 +275,7 @@ function bind(scope,user,draw,validate){
  };
  reduce.addEventListener('change',draw);
  return {sync,busy:()=>reading,value:()=>value,reset(){
-   clear();value={launch:true,strength:42,tilt:true,opacity:24,intro:false};
+   clear();value={launch:true,strength:42,tilt:true,opacity:24,intro:false};tap.value=320;tap.oninput();
    if(active()){pendingWall=null;previewWall(null)}
   },
   async save(){
@@ -267,6 +283,7 @@ function bind(scope,user,draw,validate){
    try{
     if(pendingWall!==undefined){if(!active())return false;await saveWall(live(),pendingWall)}
     if(disposed)return false;
+    if(initialTap!==tap.valueAsNumber)localStorage.setItem(tapKey,tap.value);
     saveOptions(value,live());return true;
    }catch{if(!disposed)message(root.lang==='en'?'Could not save on this device':'无法保存到本机');return false}
   },
@@ -274,6 +291,6 @@ function bind(scope,user,draw,validate){
  };
 }
 window.athInterface=Object.freeze({S,key,extras,bind,accept,color,material,introduce,recipe,free,member,owner,allowed,canApply,fallback,follow,available,appearance,
- options,saveOptions,motion,reduce,home,label,refreshWall,previewWall,loadWall,saveWall,image,
+ options,saveOptions,motion,reduce,home,label,refreshWall,previewWall,loadWall,saveWall,image,doubleTapMs,
  fontStore:value=>stored('ui-font-v1',value)});
 })();

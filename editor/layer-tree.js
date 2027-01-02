@@ -216,10 +216,12 @@ A.layerMenu=(e,title,actions)=>{
  buttons[0]?.focus({preventScroll:true});
 };
 A.closeLayerMenu=()=>closeMenu();
-function context(e){
+function menuKey(e){
  if(A.space||e.target.closest('input,textarea,select,[contenteditable]'))return;
- const k=e.target.closest('[data-layer-row]')?.dataset.layerRow||
+ return e.target.closest('[data-layer-row]')?.dataset.layerRow||
   e.target.closest('.chip')?.querySelector('[data-action=select],[data-action=layer-select-group]')?.dataset.val;
+}
+function context(e,k=menuKey(e)){
  const v=k&&(group(k)||find(k));if(!v)return;
  const r=view(k),restoring=prop=>{
   const saved=isolated.get(prop);
@@ -236,6 +238,10 @@ function context(e){
   ['unlock-all',L('全部解除锁定','Unlock all layers'),'unlock',()=>clear('locked')]
  ]);
 }
+for(const node of [panel,$('track')])C.touchMenu(node,e=>{
+ if(e.target.closest('.lt-action,[data-layer-do]:not([data-layer-do=pick]),[data-action]:not([data-action=select],[data-action=layer-select-group])'))return;
+ return menuKey(e);
+},context);
 panel.addEventListener('contextmenu',context);
 $('track').addEventListener('contextmenu',context);
 // Reduce a multi-selection to a forest of complete roots before moving
@@ -592,6 +598,6 @@ const actions={
  'layer-select-group':k=>select(k),'layer-eye-group':k=>toggle(k,'hidden'),
  'layer-lock-group':k=>toggle(k,'locked')
 };
-A.layerTree={name,show,heading,reset,paint,select,actions,index,folder,group,groupOf,view,note,match,toggle,guardPanel,
+A.layerTree={context,name,show,heading,reset,paint,select,actions,index,folder,group,groupOf,view,note,match,toggle,guardPanel,
  canvasPick,canvasKeys,reconcile,beginTitle,choose,visible:()=>!panel.hidden};
 })();

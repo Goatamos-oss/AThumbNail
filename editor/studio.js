@@ -1157,6 +1157,15 @@ function movable(){
  if(kind==='bg'||kind==='army'||A.positionLocked(A.selection))return null;
  return obj;
 }
+C.touchMenu(surface,e=>{
+ if(!A.frame||A.space||mini||original||clean||drag||A.maskTool||$('modal').open||e.target.closest('[data-drag]'))return;
+ const [x,y]=xy(e);
+ return (A.canvasStand.active()?A.canvasStand.hit(x,y):C.pickAt(A.frame.boxes,x,y))?.uid;
+},(e,k)=>{
+ if(A.space||$('modal').open||drag)return;
+ if(A.playerCommands?.(k)?.length)A.playerMenu(e,k);
+ else A.layerTree.context(e,k);
+});
 surface.addEventListener('contextmenu',event=>{
  if(drag?.op?.startsWith('axis-')){
   event.preventDefault();const ptr=drag.pointer;stopDrag({type:'pointercancel'});

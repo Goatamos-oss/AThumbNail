@@ -265,9 +265,11 @@ A.mountOutliner=(d,controls)=>{
  // Visibility in this menu affects the editor only. Camera exclusions
  // and the output switch belong to the shot and must survive isolation.
  const saved=new Map(),track=$('space-track');
- function context(e){
+ function menuKey(e){
   const item=e.target.closest('[data-tree-id],[data-entry],[data-team-track]')?.dataset;
-  const key=item&&(item.treeId||item.entry||item.teamTrack);
+  return item&&(item.treeId||item.entry||item.teamTrack);
+ }
+ function context(e,key=menuKey(e)){
   if(!key||d.loading)return;
   const entries=rows(),row=entries.find(x=>x.key===key);if(!row)return;
   const selected=new Set(batch.length?batch:current());
@@ -308,6 +310,10 @@ A.mountOutliner=(d,controls)=>{
    ['unlock-all',L('全部解除锁定','Unlock all layers'),'unlock',()=>set('locked',true)]
   ]);
  }
+ const unbind=[root,track].map(node=>C.touchMenu(node,e=>{
+  if(e.target.closest('[data-tree-action]:not([data-tree-action=pick])'))return;
+  return menuKey(e);
+ },context));
  root.oncontextmenu=context;
  track.addEventListener('contextmenu',context);
  filter.oninput=()=>sync();
@@ -317,6 +323,6 @@ A.mountOutliner=(d,controls)=>{
   if(output)status('相机图标控制所有机位，勾选框只控制当前机位。');
  }
  sync();
- return {open,sync,locate,close(){track.removeEventListener('contextmenu',context);A.closeLayerMenu();viewport.disconnect()}};
+ return {open,sync,locate,context,close(){unbind.forEach(off=>off());track.removeEventListener('contextmenu',context);A.closeLayerMenu();viewport.disconnect()}};
 };
 })();
