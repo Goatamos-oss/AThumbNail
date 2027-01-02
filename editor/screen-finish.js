@@ -8,8 +8,8 @@ const looks={
  foldRight:['右翼屏','Right wing','A322',[-50,-18,50,-50,50,50,-50,36],'#d8fbff',2,13,7,12,0,0,23,0],
  blue:['冰蓝大屏','Blue display','A291',[-45,-50,50,-50,49,50,-50,50],'#a7f0ff',6,62,10,36,0,0,24,7],
  monitor:['暗室屏幕','Studio','A274',[-50,-50,50,-17,49,42,-50,50],'#ffcfa4',5,21,4,10,0,0,41,1],
- glass:['毛玻璃','Frosted','B167',[-50,-50,50,-50,50,50,-50,50],'#dcf0ff',8,3,8,26,85,54,8,12],
- cool:['雾蓝玻璃','Blue glass','B170',[-50,-47,50,-50,48,47,-48,50],'#5488ff',36,39,16,39,80,64,27,15]
+ glass:['毛玻璃','Frosted','B167',[-50,-50,50,-50,50,50,-50,50],'#dcf0ff',8,3,8,14,25,12,8,12],
+ cool:['雾蓝玻璃','Blue glass','B170',[-50,-47,50,-50,48,47,-48,50],'#5488ff',22,21,12,22,32,18,27,15]
 };
 const shapes=['foldLeft','flat','foldRight'];
 function apply(d,id){
@@ -34,7 +34,11 @@ function apply(d,id){
  d.floatPanel={points:(prev?.points||(shapes.includes(id)?points:P.presets.flat)).slice(),tint,mix,glow,rim,sheen,glass,diffuse,thickness};
  if(d.id==='file'){
   d.picture={...C.pictures.settings(d),radius};
-  if(d.placeholder&&!d.file&&glass)d.floatPanel.glass=100;
+  // An empty pane has no artwork. Its fill controls opacity, not an image's alpha.
+  if(d.placeholder&&!d.file&&glass){
+   d.floatPanel.glass=100;
+   d.floatPanel.mix=id==='cool'?48:40;
+  }
  }
 }
 const surface=(g,img,w,h)=>g.drawImage(img,-w/2,-h/2,w,h);
@@ -130,5 +134,11 @@ function finish(g,d,mapped,ink,w,h,unit,scale,fast,scene){
  else surface(g,mapped,w,h);
  g.restore();
 }
-C.screens={looks,shapes,apply,finish};
+function fillSlot(o){
+ if(o?.glass!==100)return;
+ const blue=o.tint===looks.cool[4],look=blue?looks.cool:looks.glass;
+ if(o.mix===(blue?48:40))o.mix=look[5];
+ o.glass=look[9];
+}
+C.screens={looks,shapes,apply,finish,fillSlot};
 })();

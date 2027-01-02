@@ -74,7 +74,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await look('foldLeft').click();
  await look('glass').click();
  const frosted=await panel();
- assert.deepEqual(frosted.points,left);assert.equal(frosted.glass,85);
+ assert.deepEqual(frosted.points,left);assert.equal(frosted.glass,25);assert.equal(frosted.diffuse,12);
  for(const id of ['foldLeft','glass'])assert.equal(await look(id).getAttribute('aria-pressed'),'true');
  await shot(p,'frosted-wing');
  await look('foldRight').click();
@@ -86,6 +86,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.evaluate(()=>A.change(()=>{A.selected().obj.floatPanel.points[1]+=3}));
  const edited=(await panel()).points;
  await look('cool').click();
+ assert.equal((await panel()).glass,32);assert.equal((await panel()).diffuse,18);
  assert.deepEqual((await panel()).points,edited);
  const same=await p.evaluate(async()=>{
   const s=await C.restore(structuredClone(C.serialise(A.s,true)));
@@ -103,6 +104,7 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.waitForFunction(()=>A.selected().obj.floatPanel?.glass===100);
  await p.evaluate(()=>{A.change(()=>Object.assign(A.selected().obj,{x:687,y:380,angle:-6,width:632}))});
  await p.locator('#properties [data-action="screen-look"][data-val="glass"]').click();
+ assert.equal((await panel()).mix,40);assert.equal((await panel()).diffuse,12);
  await shot(p,'glass-ui');
  png(await render(1472),'glass-cover');
  const eq=await p.evaluate(async()=>{
@@ -115,5 +117,11 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
   return [a===b,stamp[3]===0,stamp.some((v,i)=>i%4===3&&v>90)];
  });
  assert.deepEqual(eq,[true,true,true]);
+ const selected=p.waitForEvent('filechooser');
+ await p.evaluate(()=>A.pictureCommands(A.selected().obj.uid)[0][3]());
+ await (await selected).setFiles(first);
+ await p.waitForFunction(()=>A.selected().obj.file&&!A.selected().obj.placeholder);
+ const filled=await panel();
+ assert.deepEqual([filled.glass,filled.mix,filled.diffuse],[25,8,12]);
  console.log('Screen pairs, real backdrop sampling, rotation, blur boundaries, controls, isolated alpha and re-open passed.');
 });

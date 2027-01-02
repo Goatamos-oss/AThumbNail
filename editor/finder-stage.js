@@ -1349,6 +1349,7 @@ C.setupStaging=(d,restore,opts)=>{
     (a.gui?'<button id="stand-gui" class="wide">'+A.icon('screen')+L('编辑界面与槽位','Edit panel')+'</button>':'')+
     (locked(id)?'':handTools())+(stand()?group('screen-style',L('悬浮界面','Floating panel'),
      maker(L('不透明度 (%)','Opacity (%)'),'stand-ui-alpha',0,100,a.opacity)+
+     (o?.glass!=null?maker(L('透出背景 (%)','Show backdrop (%)'),'stand-ui-glass',0,100,o.glass):'')+
      maker(L('染色 (%)','Tint (%)'),'stand-ui-mix',0,100,o?.mix||0)+
      maker(L('边缘发光 (%)','Glow (%)'),'stand-ui-glow',0,100,o?.glow||0)+
      maker(L('边框 (%)','Rim (%)'),'stand-ui-rim',0,100,o?.rim||0)+
@@ -1584,7 +1585,7 @@ C.setupStaging=(d,restore,opts)=>{
     const key=k.slice(9);
     if(key==='angle')a.angle=v;
     else if(key==='alpha')a.opacity=v;
-    else if(['rim','mix','glow','sheen'].includes(key))planeStyle(a)[key]=v;
+    else if(['rim','mix','glow','sheen','glass'].includes(key))planeStyle(a)[key]=v;
    }
    if(k.startsWith('stand-mob-')&&a?.uid&&Object.hasOwn(C.mobs,a.id)){
     const key=k.slice(10);

@@ -141,7 +141,8 @@ function replace(d,scene=A.space){
    if(scene||pinned(owner,d)){
     const old=C.pictureSource(d),p=d.placeholder;
     if(!d.panelSize&&old)d.panelSize=[p?.w??old.width,p?.h??old.height];
-   }else if(d.placeholder&&d.floatPanel?.glass===100)d.floatPanel.glass=67;
+   }
+   if(d.placeholder)C.screens.fillSlot(d.floatPanel);
    d.file=key;delete d.placeholder;
   };
   if(!scene){A.change(swap,true);return}
