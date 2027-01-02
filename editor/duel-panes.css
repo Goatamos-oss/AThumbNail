@@ -3,6 +3,14 @@
 .duel-hand button{padding:4px 8px;flex-shrink:0}
 .screen-looks.impact-looks{grid-template-columns:repeat(2,minmax(0,1fr))}
 .screen-looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.screen-shape,.screen-material{display:flex;align-items:center;gap:5px;margin:9px 0 5px}
+.screen-shape button{display:flex;align-items:center;justify-content:center;flex:1;gap:5px;padding:5px 1px;min-width:0;font-size:12px}
+.screen-shape button svg{height:15px;width:18px;pointer-events:none}
+.screen-material{justify-content:space-between;font-size:12px;min-height:24px}
+.screen-material button{background:transparent;border:none;font-size:11px;padding:2px 4px}
+.screen-looks.screen-surfaces{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px}
+.screen-shape button[aria-pressed=true],.screen-looks.screen-surfaces button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
+.screen-looks.screen-surfaces button span{line-height:1.2;white-space:normal;overflow-wrap:anywhere;padding:3px 0}
 .screen-looks button{min-width:0;height:auto;display:grid;grid-template-columns:1fr;padding:0;gap:0;overflow:hidden;justify-items:stretch;border-radius:7px}
 .screen-looks button canvas{display:block;width:100%;height:auto;pointer-events:none}
 .screen-looks button span{display:block;line-height:20px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

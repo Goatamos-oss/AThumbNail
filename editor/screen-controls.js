@@ -52,7 +52,7 @@ Object.assign(A.planeActions,{
  },
  'screen-glass':glass,
  'screen-look':id=>{
-  const d=current();if(!d||A.locked(d.uid)||!Object.hasOwn(S.looks,id))return;
+  const d=current();if(!d||A.locked(d.uid)||(!Object.hasOwn(S.looks,id)&&id!=='flat'&&id!=='plain'))return;
   A.editPlane='';A.change(()=>S.apply(d,id));A.inspector(true);
  }
 });
@@ -62,14 +62,24 @@ A.screenControls=d=>{
  if(!current())return '';
  const o=d.floatPanel;
  let credit='';
- const grid=Object.entries(S.looks).map(([id,[name,en,key,points,tint]])=>{
-  const selected=!!o&&o.tint===tint&&o.points.every((v,i)=>v===points[i]);
+ const face=o?.points||C.floatPlanes.presets.flat;
+ const shapes=S.shapes.map(id=>{
+  const [name,en,key,points]=S.looks[id]||['正面','Flat','',C.floatPlanes.presets.flat];
+  const selected=face.every((n,i)=>n===points[i]);
+  if(selected)credit=key;
+  return '<button type="button" data-action="screen-look" data-val="'+id+'" aria-pressed="'+selected+'">'+
+   '<svg viewBox="-55 -55 110 110" aria-hidden="true"><polygon points="'+points.join(' ')+'" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="7"/></svg>'+L(name,en)+'</button>';
+ }).join('');
+ const grid=Object.entries(S.looks).filter(([id])=>!S.shapes.includes(id)).map(([id,[name,en,key,,tint,,,,,glass]])=>{
+  const selected=!!o&&o.tint===tint&&!!o.glass===!!glass;
   if(selected)credit=key;
   const title=L(name,en);
   return '<button type="button" data-action="screen-look" data-val="'+id+'" aria-pressed="'+selected+'" title="'+esc(title)+'">'+
    '<canvas data-preview="screen-look" data-key="'+id+'" width="198" height="126"></canvas><span>'+title+'</span></button>';
  }).join('');
- return '<div class="screen-looks">'+grid+'</div>'+
+ return '<div class="screen-shape" role="group" aria-label="'+L('透视','Perspective')+'">'+shapes+'</div>'+
+  '<div class="screen-material">'+L('材质','Surface')+(o?btn('screen-look',L('清除材质','Clear surface'),'undo','plain'):'')+'</div>'+
+  '<div class="screen-looks screen-surfaces" role="group" aria-label="'+L('材质','Surface')+'">'+grid+'</div>'+
   (!d.placeholder&&!d.bind&&!d.mask&&!d.occlusion?btn('screen-pair',L('用作左屏，选择右图','Use as left and pick right'),'screen','selected','wide'):'')+
   (credit?A.studyLinks(credit):'')+
   (o?.glass?note(L('玻璃会模糊下方图层。单独导出透明素材时只保留表面和边框。','Blurs the layers below. An isolated PNG retains only the surface and rim.')):'');
@@ -85,7 +95,7 @@ A.screenPreview=(g,key)=>{
   im=C.canvas(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));
   const t=im.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(src,0,0,im.width,im.height);thumbs.set(src,im);
  }
- const demo={id:'file',placeholder:d.placeholder};
+ const demo={id:'file',placeholder:d.placeholder,floatPanel:d.floatPanel};
  S.apply(demo,key);
  demo.picture.ratio='16:9';
  const {width:w,height:h}=g.canvas;

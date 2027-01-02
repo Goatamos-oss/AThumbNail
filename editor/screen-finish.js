@@ -11,10 +11,27 @@ const looks={
  glass:['毛玻璃','Frosted','B167',[-50,-50,50,-50,50,50,-50,50],'#dcf0ff',8,3,8,26,85,54,8,12],
  cool:['雾蓝玻璃','Blue glass','B170',[-50,-47,50,-50,48,47,-48,50],'#5488ff',36,39,16,39,80,64,27,15]
 };
+const shapes=['foldLeft','flat','foldRight'];
 function apply(d,id){
+ if(id==='flat'||id==='plain'){
+  if(!d.floatPanel||!P.allowed(d))return;
+  if(id==='flat')d.floatPanel.points=P.presets.flat.slice();
+  else {
+   const {points}=d.floatPanel;
+   d.floatPanel={points,tint:'#ffffff',mix:0,glow:0,rim:0,sheen:0,glass:0,diffuse:0,thickness:0};
+   if(d.picture)d.picture.radius=0;
+  }
+  return;
+ }
  if(!Object.hasOwn(looks,id)||!P.allowed(d))return;
  const [,,,points,tint,mix,glow,rim,sheen,glass,diffuse,thickness,radius]=looks[id];
- d.floatPanel={points:points.slice(),tint,mix,glow,rim,sheen,glass,diffuse,thickness};
+ // Perspective and surface presets share a layer but edit different fields.
+ const prev=d.floatPanel;
+ if(shapes.includes(id)&&prev){
+  prev.points=points.slice();
+  return;
+ }
+ d.floatPanel={points:(prev?.points||(shapes.includes(id)?points:P.presets.flat)).slice(),tint,mix,glow,rim,sheen,glass,diffuse,thickness};
  if(d.id==='file'){
   d.picture={...C.pictures.settings(d),radius};
   if(d.placeholder&&!d.file&&glass)d.floatPanel.glass=100;
@@ -113,5 +130,5 @@ function finish(g,d,mapped,ink,w,h,unit,scale,fast,scene){
  else surface(g,mapped,w,h);
  g.restore();
 }
-C.screens={looks,apply,finish};
+C.screens={looks,shapes,apply,finish};
 })();
