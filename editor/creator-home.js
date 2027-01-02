@@ -3,7 +3,9 @@
 (()=>{
 'use strict';
 const css=`
-:host{display:block;width:100%;height:100%;font:14px/1.5 "Segoe UI Variable","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;text-align:left;letter-spacing:normal;text-shadow:none;user-select:auto}
+:host{display:block;width:100%;height:100%;font:14px/1.5 "Segoe UI Variable","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;text-align:left;letter-spacing:normal;text-shadow:none;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable]:not([contenteditable=false]),.qq .number,.news-note,.mail-copy em,.help-more p,.author-header p,code,pre{-webkit-user-select:text;user-select:text}
+img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 a,button,input{border:none;outline:none;text-decoration:none;background:none;color:inherit;font:inherit;line-height:1.4;padding:0;box-shadow:none;letter-spacing:inherit;margin:0}
@@ -123,7 +125,6 @@ kbd{font:500 12px/1.4 system-ui;padding:2px 6px;background:var(--bg);border-radi
 .figures svg{width:18px;height:18px;color:var(--active)}
 .figures .pulse{display:block;width:10px;height:10px;margin:0 4px;background:#48c798;border-radius:100%}
 .qq{position:relative;background:var(--tint);color:var(--active)}
-.qq .number{user-select:text}
 .qq:hover{box-shadow:inset 0 0 0 1px var(--active)}
 .qq-hint:not(:empty){position:absolute;right:0;bottom:100%;padding:5px 9px;color:var(--on);background:var(--accent);border-radius:6px;font-size:13px}
 .sheet.numbers{max-width:420px}
@@ -794,6 +795,9 @@ function make(){
   host=document.createElement('div');shell.append(host);
   shadow=host.attachShadow({mode:'open'});
   shadow.addEventListener('click',clicked);
+  shadow.addEventListener('dragstart',e=>{
+   if(e.target.closest?.('img,a')&&!e.target.closest('[draggable=true],input,textarea,[contenteditable=true]'))e.preventDefault();
+  });
   shadow.addEventListener('focusin',e=>{if(!e.target.closest('.account-details'))closeAccount()});
   shadow.addEventListener('error',e=>{const pic=e.target;
    if(pic.matches?.('.art'))pic.classList.add('unavailable');

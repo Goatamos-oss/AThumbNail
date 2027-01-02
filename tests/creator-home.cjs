@@ -44,6 +44,17 @@ async function check(){
   const root=p.locator('#ath-discover'),s=key=>root.locator(key).first(),cmd=key=>s('[data-cmd="'+key+'"]').click();
   await s('article').waitFor();
   assert.equal(await s('.figures').count(),0);
+  for(const selector of ['.story h2','.issue','.scene-art','article']){
+   assert.equal(await s(selector).evaluate(el=>getComputedStyle(el).userSelect),'none',selector);
+  }
+  const heading=await s('.story h2').boundingBox();
+  await p.mouse.move(heading.x+3,heading.y+heading.height/2);await p.mouse.down();
+  await p.mouse.move(heading.x+heading.width,heading.y-40,{steps:8});await p.mouse.up();
+  assert.equal(await p.evaluate(()=>getSelection().toString()),'');
+  const searchBox=s('#search');
+  await searchBox.fill('查询');await searchBox.press('Control+a');
+  assert.deepEqual(await searchBox.evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,2]);
+  await searchBox.fill('');
   assert.equal(await s('.quick.templates').count(),0);
   await cmd('spot:read');await s('.news-note').waitFor();await p.keyboard.press('Escape');
   await cmd('spot:video');assert.equal(await s('.watch').getAttribute('href'),'https://www.bilibili.com/video/BV17VCSzfEKP/');
@@ -52,6 +63,7 @@ async function check(){
   assert.equal(await s('#readers').textContent(),'7,234');assert.equal(await s('#active').textContent(),'0');
   await p.evaluate(()=>document.getElementById('user-active').textContent='18');
   assert.equal(await s('#active').textContent(),'18');
+  assert.equal(await s('.qq .number').evaluate(el=>getComputedStyle(el).userSelect),'text');
   await cmd('qq');assert.equal(await p.evaluate(()=>testClip),'1140346869');
   await p.keyboard.press('Escape');
   for(const width of [1920,1536,1440,1366,1280,1170,1024,932,820,768,430,390,320]){
