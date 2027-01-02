@@ -183,7 +183,7 @@ function poseTiles(a,army=false){
  return section(arr.length+' 个可调动作')+(arr.length?groupTiles(arr.slice(0,A.page).map(d=>card(army?'army-action':'pose',d.id,
   thumb(army?'pose-army':'pose',d.id,133,157,d.name),d.name,C.poseKey(a)===d.id)),true)+more:blank('没有找到动作，试试其他关键词。'));
 }
-const armors={none:'不穿',...C.armors,tint:'自定义色'};
+const armors={none:'不穿',...C.armorChoices,tint:'自定义色'};
 const gearOptions={none:'空手',...Object.fromEntries(C.defaultItems.map(key=>['item/'+key,C.resourceName('item/'+key)]))};
 const skinList=()=>Object.fromEntries(C.skinStyles.map(v=>[v.id,v.name]));
 const groupTiles=(tiles,three=false)=>`<div class="tilegrid ${three?'three':''}">${tiles.join('')}</div>`;
@@ -258,7 +258,7 @@ A.playerPanel=(a,tab,stage=null)=>{
    html+=slide('披风飘起 (°)','a.capeLift',0,110)+slide('左右摆动 (°)','a.capeSwing',-70,70)+slide('随风弯曲 (%)','a.capeCurve',0,100);
   }
   html+=toggle('鞘翅','a.elytra')+(a.elytra?slide('展开程度 (%)','a.wingSpread',0,100):'');
-  html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armors)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
+  html+=section('一键换装')+groupTiles(['none',...Object.keys(C.armorChoices)].map(key=>card('suit',key,thumb('suit',key,130,142),armors[key],Object.values(a.armor).every(v=>v===key))),true);
   html+=section('独立部位')+Object.entries(C.gearSlots).map(([k,name])=>select(name,'a.armor.'+k,{...armors,...(a.armor[k].startsWith('file-')?{[a.armor[k]]:'导入贴图'}:{})})).join('');
   html+=btn('import-armor','导入装备贴图','download','','wide');
   if(stage)html+=glintControls(a,false,false,stage);
@@ -900,7 +900,7 @@ A.objectPanel=()=>{
     prop+=select('挽具颜色','o.harness',{none:'无挽具',...C.harnessColors});
     if(d.harness!=='none'){
      prop+=slide('乘员人数','o.riders',0,4);
-     if(d.riders)prop+=select('乘员皮肤','o.riderSkin',skinList())+select('乘员盔甲','o.riderArmor',{none:'不穿',...C.armors})+
+     if(d.riders)prop+=select('乘员皮肤','o.riderSkin',skinList())+select('乘员盔甲','o.riderArmor',{none:'不穿',...C.armorChoices})+
       slide('乘员大小 (%)','o.riderScale',35,100);
      else prop+=select('护目镜','o.goggles',{raised:'抬起',lowered:'放下'});
     }

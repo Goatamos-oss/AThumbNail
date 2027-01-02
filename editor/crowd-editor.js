@@ -135,7 +135,7 @@ C.setupTeamStudio=(d,api)=>{
    ${t.follow==='fixed'?slider('角度','heading',0,360,t.heading,'°'):''}
    ${['point','away'].includes(t.follow)?`<div class="team-line">${mode('point',t.target?'重选落点':'在地面选点')}<small>${t.target?t.target.map(x=>+x.toFixed(1)).join(' / '):'点击地面'}</small></div>`:''}
    ${select('动作','pose',poses,t.pose)}
-   ${select('盔甲','armor',{none:'无盔甲',...C.armors},t.armor)}
+   ${select('盔甲','armor',{none:'无盔甲',...C.armorChoices},t.armor)}
    ${select('皮肤','skin',{mix:'多款混排 · '+(t.skins.length>1?t.skins.length:4)+' 款',...pool},t.skins.length===1?t.skins[0]:'mix')}
    ${panel('appearance','服装、手持与皮肤混排',
      select('右手','item',gear,t.item)+select('左手','left',gear,t.left)+

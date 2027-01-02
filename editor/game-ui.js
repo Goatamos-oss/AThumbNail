@@ -3,7 +3,7 @@
 (()=>{
 'use strict';
 const C=window.CoverStudio;
-C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:advancements\/(?:task|goal|challenge)_frame_(?:un)?obtained|recipe_book\/button|widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+))$/.test(key);
+C.gameTexture=key=>/^gui\/(?:container\/(?:crafting_table|anvil|furnace|blast_furnace|smoker|generic_54|shulker_box|hopper|dispenser|grindstone|brewing_stand|inventory|smithing)|sprites\/(?:advancements\/(?:task|goal|challenge)_frame_(?:un)?obtained|recipe_book\/button|widget\/(?:button|locked_button|unlocked_button|slider|slider_handle)(?:_disabled|_highlighted)?|container\/(?:slot\/(?:helmet|chestplate|leggings|boots|shield)|(?:anvil|furnace|blast_furnace|smoker|grindstone|smithing|brewing_stand)\/[a-z_]+)))$/.test(key);
 const G=C.gameUI={specs:{},buttons:{normal:'普通',highlighted:'悬停',disabled:'禁用'},locks:{none:'无',locked:'锁定',unlocked:'解锁'}};
 const stack=(resource='',count=1,glint=false)=>({resource,count,glint});
 G.stack=stack;

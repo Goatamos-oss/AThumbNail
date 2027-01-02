@@ -278,7 +278,9 @@ C.loadPlate=async ref=>{
 const equip='entity/equipment/',hud='gui/sprites/hud/',trims='trims/entity/';
 C.hud=hud;
 C.hudHeart=hud+'heart/';
-C.armors={diamond:'钻石',netherite:'下界合金',iron:'铁',gold:'金',copper:'铜',chainmail:'锁链',leather:'皮革',frostbound:'霜铠'};
+// Keep retired materials readable on existing actors without offering them on new outfits.
+C.armorChoices={diamond:'钻石',netherite:'下界合金',iron:'铁',gold:'金',copper:'铜',chainmail:'锁链',leather:'皮革'};
+C.armors={...C.armorChoices,frostbound:'霜铠'};
 C.trimStyles={none:'无纹饰',sentry:'哨兵',dune:'沙丘',coast:'海岸',wild:'荒野',ward:'监守',eye:'眼眸',vex:'恼鬼',tide:'海洋',snout:'猪鼻',rib:'肋骨',spire:'尖塔',wayfinder:'向导',shaper:'塑造',silence:'幽静',raiser:'牧民',host:'雇主',flow:'涡流',bolt:'镶铆'};
 C.trimColors={redstone:'红石',amethyst:'紫水晶',gold:'金',diamond:'钻石',iron:'铁',netherite:'下界合金',copper:'铜',emerald:'绿宝石',lapis:'青金石',quartz:'石英',resin:'树脂'};
 C.trimItems={redstone:'redstone',amethyst:'amethyst_shard',gold:'gold_ingot',diamond:'diamond',iron:'iron_ingot',netherite:'netherite_ingot',copper:'copper_ingot',emerald:'emerald',lapis:'lapis_lazuli',quartz:'quartz',resin:'resin_brick'};
