@@ -9,27 +9,44 @@ const free={
  icon:['default','glacier','apricot','jade','cobalt']
 };
 // Only the current authenticated session contains the finishing data. Never persist the grant.
-const receipts=new WeakSet();
-function accept(user){
- const g=user?.decoration,p=g?.pack;
- if(user?.supporter!==true||user.blocked||!Number.isSafeInteger(g?.owner)||g.owner===0||
-    (user.id!=null&&g.owner!==Number(user.id))||p?.version!==1||!Number.isInteger(g.seconds)||g.seconds<1||g.seconds>150)return null;
- const list=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
- const percent=v=>Number.isInteger(v)&&v>=0&&v<=100;
- const group=(o,n,test)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length<=64&&
-  Object.entries(o).every(([k,a])=>/^[a-z][a-z0-9-]{0,31}$/.test(k)&&list(a,n,test));
- if(!group(p.palettes,3,S.hex)||!group(p.icons,2,S.hex)||!group(p.layouts,6,percent)||
-    !Array.isArray(p.intro)||p.intro.length<2||p.intro.length>12||!p.intro.every(a=>list(a,4,percent)))return null;
- const pack=structuredClone(p);
- for(const group of Object.values(pack))if(group&&typeof group==='object'){
-  for(const a of Object.values(group))Object.freeze(a);
-  Object.freeze(group);
- }
- const result=Object.freeze({owner:g.owner,until:Date.now()+g.seconds*1000,pack:Object.freeze(pack)});
- receipts.add(result);return result;
+const receipts=new WeakMap();
+const pin='e76d7cc509a0060768f2bf112a0f8a11fecc0559143267f162eb520849ddcd4f';
+const from64=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
+async function checkKey(spki){
+ const raw=from64(spki),subtle=crypto.subtle;
+ const hash=Array.from(new Uint8Array(await subtle.digest('SHA-256',raw)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==pin)return null;
+ return subtle.importKey('spki',raw,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+}
+async function accept(user){
+ if(user?.supporter!==true||user.blocked||!Number.isSafeInteger(user.id)||!user.id)return null;
+ const {body,signature,spki}=user.decoration||{};
+ if(typeof body!=='string'||body.length>20000||typeof signature!=='string'||signature.length!==512||
+    typeof spki!=='string'||spki.length!==564)return null;
+ try{
+  const key=await checkKey(spki);
+  if(!key||!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,from64(signature),new TextEncoder().encode(body)))return null;
+  const {aud,owner,iat,exp,pack:p}=JSON.parse(body),now=Date.now();
+  if(aud!=='athumbnail.appearance.v1'||owner!==user.id||!Number.isSafeInteger(iat)||!Number.isSafeInteger(exp)||
+     exp<=iat||exp-iat>150||iat*1000>now+10000||exp*1000<=now||p?.version!==1)return null;
+  const list=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
+  const percent=v=>Number.isInteger(v)&&v>=0&&v<=100;
+  const group=(o,n,test)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length<=64&&
+   Object.entries(o).every(([k,a])=>/^[a-z][a-z0-9-]{0,31}$/.test(k)&&list(a,n,test));
+  if(!group(p.palettes,3,S.hex)||!group(p.icons,2,S.hex)||!group(p.layouts,6,percent)||
+     !Array.isArray(p.intro)||p.intro.length<2||p.intro.length>12||!p.intro.every(a=>list(a,4,percent)))return null;
+  const pack=structuredClone(p);
+  for(const group of Object.values(pack))if(group&&typeof group==='object'){
+   for(const a of Object.values(group))Object.freeze(a);
+   Object.freeze(group);
+  }
+  const receipt=Object.freeze({owner,until:exp*1000,pack:Object.freeze(pack)});
+  receipts.set(receipt,performance.now()+Math.min(150000,receipt.until-now));
+  return receipt;
+ }catch{return null}
 }
 const member=(user=window.athAccess?.profile)=>user?.supporter===true&&!user.blocked&&
- receipts.has(user.decoration)&&user.decoration.until>Date.now();
+ receipts.get(user.decoration)>performance.now()&&user.id===user.decoration.owner&&user.decoration.until>Date.now();
 const owner=(user=window.athAccess?.profile)=>member(user)?String(user.decoration.owner):'';
 const group={layout:'layouts',icon:'icons',palette:'palettes'};
 function recipe(kind,id,user=window.athAccess?.profile){

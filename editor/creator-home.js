@@ -1341,7 +1341,9 @@ async function account(){
  else try{
   const data=await readURL(base+'api/community/session');
   if(gen!==accountGeneration)return;
-  privateUser=data.user&&!data.user.blocked?{...data.user,decoration:I?.accept(data.user)}:null;
+  const verified=data.user?.supporter===true?await I?.accept(data.user):null;
+  if(gen!==accountGeneration)return;
+  privateUser=data.user&&!data.user.blocked?{...data.user,decoration:verified}:null;
  }catch{if(gen!==accountGeneration)return;privateUser=null}
  if(portal&&last!==privateUser?.id){
   cache.clear();

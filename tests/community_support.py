@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import community_api as fixture
-from community import account, catalog, support, wire
+from community import account, appearance, catalog, support, wire
 
 
 class SupportTests(unittest.TestCase):
@@ -71,7 +71,10 @@ class SupportTests(unittest.TestCase):
                        intro=[[50,50,100,50]]*3, internal='never-serialize')
         path.write_text(json.dumps(example))
         path.chmod(0o600)
-        with patch.object(support, 'CONFIG', self.config()):
+        # Verify the entitlement boundary separately from the service's signing key.
+        with patch.object(support, 'CONFIG', self.config(monthly_plan='plan-001')), \
+             patch.object(appearance, 'grant', lambda uid, seconds: dict(owner=uid, seconds=seconds,
+                          pack=support.CONFIG['interface'], signature='signed-by-dedicated-fixture')):
             self.assertNotIn('decoration', self.a.call('/session')['user'])
             self.initial()
             dec = self.a.call('/session')['user']['decoration']

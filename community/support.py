@@ -123,14 +123,15 @@ def interface_file(path):
 
 def interface_grant(db, uid):
     """Private session response only. Never add this to a public user card."""
-    pack = CONFIG and CONFIG.get('interface')
-    if not pack or not supported(db, uid):
+    if not supported(db, uid):
         return None
-    row = db.execute('SELECT expires,checked FROM support_members WHERE user=?', (uid,)).fetchone()
-    if not row:
+    row = db.execute('SELECT plan,expires,checked FROM support_members WHERE user=?', (uid,)).fetchone()
+    plan = CONFIG.get('monthly_plan') or CONFIG.get('pro_plan')
+    if not row or not plan or not hmac.compare_digest(row['plan'], key('plan', plan)):
         return None
-    ttl = min(150, row['expires'] - now(), row['checked'] + MAX_AGE - now())
-    return dict(pack=pack, seconds=ttl, owner=uid) if ttl > 0 else None
+    from . import appearance
+    t = now()
+    return appearance.grant(uid, min(150, row['expires'] - t, row['checked'] + MAX_AGE - t))
 
 
 def key(kind, value):

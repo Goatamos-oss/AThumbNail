@@ -57,11 +57,13 @@
   return desktop?Number.isSafeInteger(p.expires)&&p.expires*1000>Date.now():
    Number.isSafeInteger(p.id)&&p.id!==0;
  }
- function decide(p){
+ async function decide(p){
+  const epoch=changed,decoration=p?.supporter===true?await window.athInterface?.accept(p):null;
+  if(epoch!==changed)return false;
   if(!active(p)){if(started)lock(p?.blocked?'blocked':'expired');return false}
   if(started&&previous&&tag(p)!==previous){lock('changed');return false}
-  user={name:p.name,id:desktop?null:p.id,color:p.color,unread:p.unread||0,
-   supporter:p.supporter===true,decoration:window.athInterface?.accept(p)};
+  user={name:p.name,id:desktop?(decoration?.owner??null):p.id,color:p.color,unread:p.unread||0,
+   supporter:p.supporter===true,decoration};
   previous=tag(user);refreshTime=Date.now();expires=desktop?p.expires*1000:0;
   clearTimeout(offlineTimer);offlineUntil=0;
   document.getElementById('access-interrupted')?.remove();
@@ -231,7 +233,7 @@
      if(finished)return;
      field.value='';
      if(!active(result)||!/^[A-Za-z0-9_-]{43}$/.test(result.token||'')){status.textContent=messages.invalid;return}
-     if(!decide(result)){status.textContent=messages.changed;return}
+     if(!await decide(result)||finished){status.textContent=messages.changed;return}
      setKey(result.token);end();
     }catch(err){status.textContent=invalid(err)?messages.invalid:messages.offline}
     finally{busy=false;btn.disabled=retry.disabled=false}

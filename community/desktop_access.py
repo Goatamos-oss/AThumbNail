@@ -45,7 +45,7 @@ def read(db, data):
                 result['unread'] = count
             style = support.interface_grant(db, grant['uid'])
             if style:
-                result.update(supporter=True, decoration=style)
+                result.update(id=grant['uid'], supporter=True, decoration=style)
         if op == 'redeem':
             need(grant['issued']>now-LIFETIME, 'auth', 401)
             token = account.token()
