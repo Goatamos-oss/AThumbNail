@@ -6,6 +6,8 @@
  const {titleFor,tr,glyph}=window.athSite,scenes=window.athScenes;
  const W=1280,H=720,canvas=$('artwork'),ctx=canvas.getContext('2d');
  const players=$('people'),frame=$('frame'),bench=$('bench'),poster=$('scene');
+ // The community can open before these deferred homepage images finish.
+ const assets=new URL('.',document.currentScript?.src||document.baseURI);
  const toggles=[...document.querySelectorAll('button[data-mask]')],choose=$('chooseScene'),options=$('sceneOptions');
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const bitmapCache=new Map(),opacity=new WeakMap();
@@ -163,7 +165,7 @@
  }
  function load(url){
   if(!bitmapCache.has(url)){
-   const pic=new Image();pic.decoding='async';pic.src=url;
+   const pic=new Image();pic.decoding='async';pic.src=new URL(url,assets).href;
    const pending=pic.decode().then(()=>pic).catch(error=>{bitmapCache.delete(url);throw error});
    bitmapCache.set(url,pending);
   }
@@ -195,7 +197,7 @@
  }
  for(const [i,s] of scenes.entries()){
   const opt=document.createElement('button'),img=new Image();
-  opt.type='button';img.src='gallery/'+s.id+'.webp';img.alt='';img.width=640;img.height=360;img.loading='lazy';
+  opt.type='button';img.src=new URL('gallery/'+s.id+'.webp',assets).href;img.alt='';img.width=640;img.height=360;img.loading='lazy';
   opt.append(img,document.createElement('span'));
   opt.addEventListener('click',()=>{choose.focus({preventScroll:true});changeScene(i)});
   options.append(opt);
@@ -374,7 +376,7 @@
   finishBuild();
   const job=++serial,s=scene(),ix=index,{mask}=current();
   handleTools();setBusy(true);
-  const light=!!(mask&4),figure=!!(mask&1),file='layers/'+mask+'.webp';
+  const light=!!(mask&4),figure=!!(mask&1),file=new URL('layers/'+mask+'.webp',assets).href;
   const visible=figure?s.actors:[];
   try{
    const [plate,people,veil,backlight]=await Promise.all([

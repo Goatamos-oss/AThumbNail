@@ -88,6 +88,12 @@ function updateAccess(signedOut=false){
  current=signedOut?I.appearance(null):read();paint(current);I.refreshWall(user);
 }
 window.addEventListener('ath-appearance-session',()=>updateAccess());
+function syncSavedLook(){
+ current=read();
+ if(!closePreview)paint(current);
+}
+window.addEventListener('storage',e=>{if(!e.key||e.key===I.key)syncSavedLook()});
+window.addEventListener('ath-look-applied',syncSavedLook);
 window.addEventListener('ath-access-paused',()=>updateAccess(true));
 window.addEventListener('ath-appearance-expired',()=>updateAccess(true));
 I.reduce.addEventListener('change',()=>{if(!closePreview)paint(current)});
@@ -346,6 +352,8 @@ A.openAppearance=(imported=null)=>{
   validate();if(apply.disabled)return;
   current=I.available(draft);
   try{localStorage.setItem(key+'.v2',JSON.stringify(current))}catch{A.toast('无法保存到本机');return}
+  if(I.homeKey)try{localStorage.setItem(I.homeKey,JSON.stringify(current))}catch{}
+  window.dispatchEvent(new Event('ath-look-applied'));
   icons.save();
   A.close();
  };
