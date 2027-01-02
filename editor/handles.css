@@ -31,6 +31,14 @@
  #preview #canvas-tools .axis-strip button{min-height:32px}
 }
 .axis-guide .axis-grip.scrub-axis{cursor:ew-resize}
+.stage-coords label b,.desk-xy label>span,.slide .row>span.scrub-tag{
+ cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.stage-coords label b{display:flex;align-items:center;justify-content:center;min-width:23px;min-height:28px}
+.desk-xy label>span,.slide .row>span.scrub-tag{display:inline-flex;align-items:center;min-height:24px}
+:is(.stage-coords label b,.desk-xy label>span,.slide .row>span.scrub-tag):is(:hover,:active){
+ text-decoration:underline dotted;text-underline-offset:4px;text-decoration-thickness:1px;
+}
 .worldpic>.scene-axis-tool{position:absolute;inset:0;pointer-events:none;z-index:2;touch-action:none;user-select:none}
 #space-editor .space-stage #stage-tools:has(.axis-strip)>button:not([data-stage-tool=adjust],[data-stage-tool=select],[data-stage-tool=pose]){display:none!important}
 #space-editor .space-stage #stage-tools:has(.axis-strip) [data-stage-tool=adjust]{order:-2}

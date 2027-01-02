@@ -311,7 +311,7 @@ A.modelStudio=(target,scene,point)=>{
  A.disposePanel=()=>{ctrl.abort();surface.close()};
  library();select();surface.render();canvas.focus({preventScroll:true});
 };
-C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openOrientation})=>{
+C.modelRotation=(d,{on,view,active,scrubTarget,rollbackMove,project,live,draw,controls,status,shift,openOrientation})=>{
  const lens=$('lens');
  let segments=[],nodes=[],drag=null,rings=true,hot=-1,owner='',bone=-1,query='';
  const joint=a=>a.cuboids?.rig?.bones[bone];
@@ -503,13 +503,14 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
   for(const node of nodes)if(node.forward>.04&&node.i!==bone&&Math.hypot(node.x-x,node.y-y)<7*node.px)return {node:node.i};
  }
  function start(e,el,segment){
-  const pair=active();
+  const pair=active()||(!segment&&scrubTarget(el));
   if(!el||!pair||el.disabled||drag||e.button!==0||!e.isPrimary)return;
-  const axis=slots(pair.a).indexOf(el.dataset.camera),coord=el.dataset.coord;
+  const axis=el.closest('.model-axes')?slots(pair.a).indexOf(el.dataset.camera):-1,coord=el.dataset.coord;
   const target=segment?view:el.closest('.slide,.stage-coords label');
   d.nav.release();d.history.flush();
   drag={...pair,el,target,axis,coord,pointer:e.pointerId,x:e.clientX,y:e.clientY,
-   segment,from:el.valueAsNumber,stands:structuredClone(d.stands),roll:pair.a.modelRoll,angles:joint(pair.a)?.angles.slice()};
+   segment,from:pair.exact??el.valueAsNumber,stands:structuredClone(d.stands),angles:joint(pair.a)?.angles.slice(),
+   original:Object.fromEntries(['modelRoll','angle','rotation','roll',...(el.dataset.camera?.startsWith('stand-mob-')?[el.dataset.camera.slice(10)]:[])].map(k=>[k,pair.a[k]]))};
   if(!Number.isFinite(drag.from)){drag=null;return}
   e.preventDefault();e.stopImmediatePropagation();target.setPointerCapture(e.pointerId);
   if(segment)view.focus({preventScroll:true});
@@ -517,13 +518,17 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
  }
  function move(e){
   const s=drag;if(!s||s.pointer!==e.pointerId)return;
-  if(active()?.p!==s.p||!s.el.isConnected){finish(true);return}
+  if((active()||scrubTarget(s.el))?.p!==s.p||!s.el.isConnected){finish(true);return}
   const dx=e.clientX-s.x,dy=e.clientY-s.y;
   if(!s.moving&&Math.hypot(dx,dy)<3)return;
   s.moving=true;e.preventDefault();e.stopImmediatePropagation();
   const ring=s.segment;
   const delta=ring?(dx*ring.u+dy*ring.v)*ring.px/(ring.size*rad*Math.hypot(ring.u,ring.v)):dx;
-  let n=s.from+delta*(e.shiftKey?.1:1)*(s.axis>=0?1:+s.el.step);
+  const key=s.el.dataset.camera;
+  const blocks=s.coord!=null||['stand-height','height','distance'].includes(key);
+  const rate=blocks?.05:s.axis>=0||key==='stand-scale'||key==='side'||key==='shiftY'?1:.5;
+  const change=ring?delta*(e.shiftKey?.1:1):A.scrubStep(s,e.clientX,e.shiftKey,rate,s.axis>=0?.025:.0025);
+  let n=s.from+change;
   if(s.axis>=0){
    n=round(signed(e.ctrlKey||e.metaKey?Math.round(n/15)*15:n));
   }
@@ -533,6 +538,7 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
    shift(vec,s.stands);
   }else{
    n=C.clamp(+n.toFixed(3),+s.el.min,+s.el.max);
+   if(s.camera){A.camSlider(s.el,n);sync(s.el,n);return}
    d.staging.set(s.el.dataset.camera,n);
   }
   sync(s.el,n);live();
@@ -548,16 +554,23 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
    return;
   }
   if(cancel){
-   if(d.stands.includes(s.p))d.stands=s.stands;
-   s.a.modelRoll=s.roll;if(s.angles&&joint(s.a))joint(s.a).angles=s.angles;
+   if(s.camera){A.camSlider(s.el,s.from);sync(s.el,s.from)}
+   else{
+    if(s.coord!=null)rollbackMove(s.stands.find(v=>v.id===s.p.id));
+    if(d.stands.includes(s.p))d.stands=s.stands;
+    for(const [k,v] of Object.entries(s.original)){
+     if(v===undefined)delete s.a[k];else s.a[k]=v;
+    }
+    if(s.angles&&joint(s.a))joint(s.a).angles=s.angles;
+   }
   }
   view.style.cursor='';
   controls();draw();d.history.flush();view.focus({preventScroll:true});
-  status(cancel?L('已取消变换','Transform cancelled'):L('模型变换已应用','Transform applied'));
+  status(cancel?L('已取消调整','Transform cancelled'):L('已调整','Transform applied'));
  }
  on(lens,'pointerdown',e=>{
-  if(!lens.querySelector('.model-turn')||e.target.type==='range')return;
-  const row=e.target.closest('.model-axes .row,.stage-coords label,[data-section=transform] .slide .row');
+  if(e.target.type==='range'||e.target.type==='number'&&!e.target.closest('.model-axes'))return;
+  const row=e.target.closest('.model-axes .row,.stage-coords label,.slide .row:has(.scrub-tag)');
   if(!row)return;
   start(e,row.querySelector('input[type=number]'));
  });

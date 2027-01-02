@@ -924,6 +924,54 @@ const actions={'creator-home':()=>window.athHome.open(),...A.layerTree.actions,.
 };
 
 let fieldEdit=null;
+// Use the normal field transaction for 2D drags so that one gesture makes
+// one history entry, even when the inspector rebuilds on completion.
+let fieldScrub=null;
+document.addEventListener('pointerdown',e=>{
+ if(A.space||fieldScrub||!e.isPrimary||e.button!==0||!A.s)return;
+ const label=e.target.closest?.('.desk-xy label>span,.slide .row>.scrub-tag');
+ if(!label)return;
+ const el=label.parentElement.querySelector('input[data-field][type=number]');
+ if(!el||el.disabled||!Number.isFinite(el.valueAsNumber))return;
+ if(fieldEdit)completeEdit();
+ if(!label.isConnected)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ fieldScrub={label,el,x:e.clientX,from:el.valueAsNumber,pointer:e.pointerId};
+ label.setPointerCapture(e.pointerId);
+},true);
+window.addEventListener('pointermove',e=>{
+ const s=fieldScrub;if(!s||s.pointer!==e.pointerId)return;
+ if(!s.el.isConnected||A.space){finishScrub(true);return}
+ if(!s.moving&&Math.abs(e.clientX-s.x)<3)return;
+ s.moving=true;e.preventDefault();e.stopImmediatePropagation();
+ const el=s.el;
+ const delta=A.scrubStep(s,e.clientX,e.shiftKey,1,.0025);
+ const n=C.clamp(s.from+delta,+el.min,+el.max);
+ el.value=+n.toFixed(3);
+ field(el);
+ if(fieldEdit)fieldEdit.live=true;
+},true);
+function finishScrub(cancel){
+ const s=fieldScrub;if(!s)return;
+ fieldScrub=null;
+ if(s.label.hasPointerCapture(s.pointer))s.label.releasePointerCapture(s.pointer);
+ if(!s.moving){
+  if(!cancel){s.el.focus({preventScroll:true});s.el.select()}
+  return;
+ }
+ if(cancel&&fieldEdit&&fieldEdit.key===s.el.dataset.field){
+  A.s=fieldEdit.snap.state;fieldEdit=null;
+  editView();A.inspector(true);A.redraw();return;
+ }
+ completeEdit();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{
+ if(fieldScrub?.pointer===e.pointerId&&(type!=='lostpointercapture'||e.target===fieldScrub.label))finishScrub(type!=='pointerup');
+},true);
+window.addEventListener('keydown',e=>{
+ if(fieldScrub&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finishScrub(true)}
+},true);
+window.addEventListener('blur',()=>finishScrub(true));
 function completeEdit(){
  if(!fieldEdit)return;
  const {snap:before,key,live}=fieldEdit;fieldEdit=null;
@@ -984,7 +1032,7 @@ function field(el,finishing=false){
    if(!finishing)return;v=obj[k];
   }
   v=C.clamp(+v,+el.min,+el.max);
-  const step=+el.step||1;v=Number((Math.round(v/step)*step).toFixed(3));
+  const step=fieldScrub?.el===el ? .001 : (+el.step||1);v=Number((Math.round(v/step)*step).toFixed(3));
   if(finishing)el.value=v;
   A.synchronise(el,v);
  }

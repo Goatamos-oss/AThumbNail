@@ -372,7 +372,7 @@ function showControls(){
  $('worldview').classList.toggle('lighting',light);
  mode.setAttribute('aria-pressed',String(!!opt.fly));
  mode.querySelector('span').textContent=opt.fly?'返回环绕':'自由飞行';
- const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,step===1?Math.round(val):+val.toFixed(step<.1?2:1),step,'camera');
+ const maker=(name,k,min,max,val,step=1)=>range(name,k,min,max,/^(?:stand-(?:height|scale|heading|pitch|roll|rotation|ui-angle|prop-roll)|yaw|angle|bank|elevation|height|distance|side|shiftY|fov|azimuth|altitude)$/.test(k)?+val.toFixed(3):step===1?Math.round(val):+val.toFixed(step<.1?2:1),step,'camera');
  $('finder-pane').innerHTML=bar('finder-pane',[['stage','布景'],['camera','摄像机'],['light','光影'],['sky','天空']],d.pane);
  d.outliner?.sync();
  $('map-title').textContent=light?'点击设置光源方向 · 蓝虚线为镜头朝向':'点击地图选择主体';
@@ -546,8 +546,9 @@ function motionFrame(d){
  if(!d.performing&&(relight||d.pane==='camera'&&!d.cameras?.remote()))for(const key of relight?['azimuth','altitude','power']:['angle','yaw','elevation','distance','fov','height']){
   const el=$('lens').querySelector('input[type=range][data-camera="'+key+'"]');
   if(!el||el.closest('.slide').contains(document.activeElement))continue;
-  el.value=relight?d.tune[key].toFixed(key==='power'?0:1):Math.round(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]);
-  A.synchronise(el,el.value);
+  const exact=relight?d.tune[key].toFixed(key==='power'?0:1):+(key==='yaw'?-d.opt.angle:key==='fov'?fov(d.opt):key==='height'?d.data.origin[1]+d.opt.at[1]:d.opt[key]).toFixed(3);
+  const box=el.closest('.slide').querySelector('input[type=number]');
+  if(box){box.value=exact;A.synchronise(box,+box.value)}
  }
  preview(undefined,true).catch(A.warn).finally(()=>{
   d.inFlight=false;

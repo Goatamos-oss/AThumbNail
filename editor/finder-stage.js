@@ -270,7 +270,10 @@ C.setupStaging=(d,restore,opts)=>{
  const blocked=()=>selection.some(locked);
  const explain=()=>status('所选对象或上层对象已锁定。');
  const project=(pos,c)=>C.projectPoint(c,pos.map((x,i)=>x-d.data.origin[i]));
- const label=p=>p.at.map((n,i)=>'XYZ'[i]+' '+(+n.toFixed(2))).join('　');
+ // Older projects keep a separate lift above the support surface.
+ // Always edit the displayed world height without moving that surface twice.
+ const position=p=>p.at.map((n,i)=>i===1?n+(p.raise||0):n);
+ const label=p=>position(p).map((n,i)=>'XYZ'[i]+' '+(+n.toFixed(2))).join('　');
  const status=t=>$('find-status').textContent=t;
  const pasted=new WeakSet();
  let copyPreset=null,selection=id?[id]:[],mode=id&&!stand()?'place':'select',snap=true;
@@ -385,6 +388,24 @@ C.setupStaging=(d,restore,opts)=>{
  const dim=()=>C.sceneDimension(d.data);
  const modelTurn=C.modelRotation(d,{on,view,project,live:opts.live,draw,controls,status,shift,
   openOrientation:()=>modelFolds.delete('orientation'),
+  scrubTarget(el){
+   if(d.loading||d.performing||grab||!el)return;
+   if(!el.dataset.camera?.startsWith('stand-')&&el.dataset.coord==null){
+    if(el.dataset.camera&&d.pane!=='stage'){
+     const k=el.dataset.camera,target=d.cameras?.optics()||d;
+     if(d.pane==='camera'&&target.owner?.locked)return;
+     const o=target.opt,exact=d.pane==='camera'?(k==='height'?o.at[1]+d.data.origin[1]:k==='yaw'?-o.angle:o[k]):d.tune[k];
+     return {a:{},p:o,camera:true,exact:Number.isFinite(exact)&&k!=='fov'?exact:null};
+    }
+    return;
+   }
+   if(d.pane!=='stage'||selection.length!==1||!id||blocked()||!isShown(id)||!stand()||stand().dim!==dim())return;
+   const a=subject();if(a)return {p:stand(),a};
+  },
+  rollbackMove(p){
+   const start=stand(p.id);
+   if(start)d.cameras.moveLayout(selection,position(p).map((v,i)=>v-position(start)[i]));
+  },
   active(){
    if(d.pane!=='stage'||mode!=='select'||selection.length!==1||d.loading)return;
    const a=subject(),p=stand();
@@ -1284,8 +1305,8 @@ C.setupStaging=(d,restore,opts)=>{
  on($('lens'),'change',e=>{
   if(e.target.dataset.coord===undefined||!stand()||!canEdit())return;
   const index=Number(e.target.dataset.coord),v=e.target.valueAsNumber;
-  if(!Number.isFinite(v)||Math.abs(v)>59999999){e.target.value=+stand().at[index].toFixed(3);return}
-  const delta=[0,0,0];delta[index]=v-stand().at[index];
+  if(!Number.isFinite(v)||Math.abs(v)>59999999){e.target.value=+position(stand())[index].toFixed(3);return}
+  const delta=[0,0,0];delta[index]=v-position(stand())[index];
   adjust(delta);
  });
  const click=(id,fn)=>{const el=$(id);if(el)el.onclick=()=>{if(d.loading)return;d.history?.flush();fn();controls();draw();view.focus({preventScroll:true})}};
@@ -1615,9 +1636,8 @@ C.setupStaging=(d,restore,opts)=>{
       (p?A.btn('attached-particle','添加死亡白烟','sun','poof','wide'):''):'')):''}
     ${!particle&&mob?styling(a,maker):''}
     ${p?group('transform','位置与大小',
-      '<div class="stage-coords">'+p.at.map((n,i)=>'<label><b>'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.01" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
+      '<div class="stage-coords">'+position(p).map((n,i)=>'<label><b title="'+A.scrubTitle()+'">'+'XYZ'[i]+'</b><input type="number" aria-label="世界坐标 '+'XYZ'[i]+'" step="0.001" data-coord="'+i+'" value="'+(+n.toFixed(3))+'"></label>').join('')+'</div>'+
       (mob?maker('大小 (%)','stand-scale',Math.ceil(30/C.stageScale(a)),Math.floor(1600/C.stageScale(a)),p.height*100/C.stageScale(a)):maker('身高 (格)','stand-height',.5,8,p.height,.01))+
-      maker('悬空 (格)','stand-raise',-8,48,p.raise||0,.05)+
       (!mob?maker(C.i18n.english?'Ground shadow (%)':'地面投影 (%)','stand-ground-shadow',0,180,p.groundShadow??a.shadow??100):'')+
       (mob?'':maker('头部大小 (%)','stand-head',60,180,a.headScale||100)+
        ['right','left'].map(side=>maker((side==='right'?'右':'左')+'臂粗细 (%)','stand-width-'+side,70,160,a.hands[side].armWidth??100)+
@@ -1687,7 +1707,7 @@ C.setupStaging=(d,restore,opts)=>{
    last='';paint();
   },
   set(k,v){
-   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|raise|prop-roll|ground-shadow|ui-angle)$/.test(k))return;
+   const p=stand();if(!p||locked(id)&&/^stand-(heading|pitch|roll|rotation|height|scale|prop-roll|ground-shadow|ui-angle)$/.test(k))return;
    if(k.startsWith('stand-bone-')){modelTurn.set(k,v);return}
    if(k==='stand-heading')p.heading=C.turn(v);
    if(k==='stand-model-roll'&&subject()?.id==='atlas-model'&&!locked(id))subject().modelRoll=-v;
@@ -1725,7 +1745,6 @@ C.setupStaging=(d,restore,opts)=>{
    if(k.startsWith('stand-twist-'))a.hands[k.slice(12)].twist=v;
    if(k==='stand-height')p.height=v;
    if(k==='stand-scale')p.height=C.clamp(v*C.stageScale(subject())/100,.3,16);
-   if(k==='stand-raise')p.raise=v;
    if(k==='stand-ground-shadow'&&!a.uid)p.groundShadow=v;
    stack();
   }

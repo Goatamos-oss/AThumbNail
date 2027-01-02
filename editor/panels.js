@@ -160,9 +160,21 @@ A.kickFields=scene=>{
 // editor stays mounted behind it and must never receive these edits.
 const costumeFields=(a,stage)=>stage?formFields(key=>key.split('.').slice(1).reduce((obj,k)=>obj?.[k],a),'wear'):canvasFields;
 const pct=(v,min,max)=>C.clamp((v-min)/(max-min||1))*100+'%';
+// Labels stay draggable even when a range is collapsed to a compact number field.
+A.scrubTitle=()=>C.i18n.english?'Drag left or right · Shift for precision · Esc to cancel':'左右拖动 · Shift 微调 · Esc 取消';
+function scrubKey(key,slot){
+ if(slot==='camera')return /^(?:stand-(?:height|scale|heading|pitch|roll|rotation|ui-angle|prop-roll|mob-.*)|angle|yaw|elevation|height|distance|fov|side|shiftY|bank|azimuth|altitude)$/.test(key);
+ return slot==='field'&&/(?:^|\.)(?:x|y|z|angle|elevation|rotation|yaw|pitch|roll|heading|twist|bend|tilt|azimuth|direction|size|scale|width|height|shift|offsetX|offsetY|lensShift|kickAngle|kickHeight|kickBAngle|kickBHeight|modelYaw|modelPitch|modelRoll|mobYaw|mobPitch)$/i.test(key);
+}
+// Accumulate each pointer step at the current precision. Pressing Shift
+// halfway through a drag must not rescale the motion already applied.
+A.scrubStep=(s,x,fine,rate=1,slow=.025)=>{
+ const v=(x-(s.lastX??s.x))*(fine?slow:rate);
+ s.lastX=x;s.delta=(s.delta||0)+v;return s.delta;
+};
 function range(name,key,min,max,v,step=1,slot='field'){
  const attr=`min="${min}" max="${max}" step="${step}" value="${v}" data-${slot}="${key}" aria-label="${esc(name)}"`;
- return `<div class="slide"><div class="row"><span>${esc(name)}</span><input type="number" ${attr}></div><input type="range" ${attr} style="--pct:${pct(v,min,max)}"></div>`;
+ return `<div class="slide"><div class="row"><span${scrubKey(key,slot)?' class="scrub-tag" title="'+A.scrubTitle()+'"':''}>${esc(name)}</span><input type="number" ${attr}></div><input type="range" ${attr} style="--pct:${pct(v,min,max)}"></div>`;
 }
 A.range=range;A.pct=pct;
 A.synchronise=(el,val)=>{
@@ -723,7 +735,7 @@ A.objectPanel=()=>{
    line(btn('mask-line',a.mask?'重设遮挡线':'蒙版遮挡','layers'),btn('advanced','钢笔蒙版','pen'))+A.maskPanel(a,true);
   if(studio){
    if(page==='appearance'){
-    const field=(label,key,min,max,unit='')=>`<label><span>${label}</span><input type="number" min="${min}" max="${max}" step="1" data-field="a.${key}" value="${Math.round(a[key]||0)}">${unit?'<i>'+unit+'</i>':''}</label>`;
+    const field=(label,key,min,max,unit='')=>`<label><span title="${A.scrubTitle()}">${label}</span><input type="number" min="${min}" max="${max}" step="1" data-field="a.${key}" value="${+(a[key]||0).toFixed(3)}">${unit?'<i>'+unit+'</i>':''}</label>`;
     const xy='<div class="desk-xy">'+field('X','x',-480,1760)+field('Y','y',-200,1600)+field('高度','size',55,1550)+field('旋转','rotation',-180,180,'°')+'</div>';
     const anchored=C.placedStand(s.background,a);
     html+=details('位置与大小',xy+lane,true,'move')+
