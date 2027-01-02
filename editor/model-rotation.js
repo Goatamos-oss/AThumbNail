@@ -76,10 +76,12 @@ const studioModel={
  rig(a){
   const {world,root}=C.poseRig(a),{cuboids,scale}=a.hands.right,rig=cuboids.rig;
   const frames=C.modelFrames(rig),joints={},s=C.clamp(scale/100,.2,2.6);
-  frames.forEach(({point:[x,y,z],world:axes},i)=>{
-   const b=rig.bones[i],tip=root([(x-8)*s,(y-8-rig.base)*s,(z-8)*s]);
-   const ringAxes=planesFor(axes.map(root),b.angles);
-   joints[i]={tip,center:joints[b.parent]?.tip||tip,ring(axis,t,r){
+  const place=([x,y,z])=>root([(x-8)*s,(y-8-rig.base)*s,(z-8)*s]);
+  frames.forEach(({point,anchor,world:axes},i)=>{
+   const b=rig.bones[i],tip=place(point),directions=axes.map(root);
+   const ringAxes=planesFor(directions,b.angles);
+   joints[i]={tip,center:tip,parentTip:joints[b.parent]?.tip,anchor:place(anchor),scale:s,
+    basis:directions.map(v=>v.map(q=>q*s)),ring(axis,t,r){
     const [u,v]=ringAxes[axis];
     return tip.map((p,k)=>p+r*(u[k]*Math.cos(t)+v[k]*Math.sin(t)));
    }};
@@ -93,7 +95,7 @@ const studioModel={
   return rig.joints[hit]?hit:-1;
  }
 };
-// Only the rotations are drafts. Do not duplicate imported meshes, textures
+// Only the local bone transforms are drafts. Do not duplicate imported meshes, textures
 // or the world for each undo step, or accidentally mutate the placed copy.
 A.modelStudio=(target,scene,point)=>{
  const {esc,icon,btn}=A,rig=target.cuboids?.rig,bones=rig?.bones;
@@ -102,7 +104,8 @@ A.modelStudio=(target,scene,point)=>{
  const locked=()=>scene?C.objectRule(scene,target.uid).locked:A.locked(target.uid);
  if(locked())return A.toast(L('请先解锁这个模型','Unlock the model first'));
  const base=C.navigationSubject(target,point||{tilt:target.modelPitch||0});
- const initial=bones.map(b=>b.angles.slice()),copy=v=>v.map(r=>r.slice());
+ const zero=()=>[0,0,0,0,0,0];
+ const initial=bones.map(b=>[...b.angles,...b.offset||[0,0,0]]),copy=v=>v.map(r=>r.slice());
  let values=copy(initial),pending=null;
  const undo=[],redo=[],ctrl=new AbortController();
  const first=scene?.staging.modelBone(),camera={yaw:target.modelYaw||0,pitch:0,stagePose:base.stagePose};
@@ -114,9 +117,13 @@ A.modelStudio=(target,scene,point)=>{
    if(!q.hidden)Object.assign(camera,{yaw:q.yaw,pitch:cam.pitch});
   }
  }
- const ui={model:studioModel,joint:String(bones[first]?first:0),axis:0,gear:true,guides:true,skeleton:true,floor:true,
+ const ui={model:studioModel,move:false,joint:String(bones[first]?first:0),axis:0,gear:true,guides:true,skeleton:true,floor:true,
   zoom:1,pan:[0,0],view:{...camera}};
- const model=()=>({...target.cuboids,rig:{...rig,bones:bones.map((b,i)=>({...b,angles:values[i].slice()}))}});
+ const model=()=>({...target.cuboids,rig:{...rig,bones:bones.map((b,i)=>{
+  const local={...b,angles:values[i].slice(0,3)},offset=values[i].slice(3);
+  if(offset.some(Boolean))local.offset=offset;else delete local.offset;
+  return local;
+ })}});
  // Fit once, so changing the lowest or outermost bone never pans the model.
  const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity);
  for(const f of C.navigationModel({...base,stagePose:null}).faces)for(const v of [f.p,f.p1,f.p2,f.p3]){
@@ -129,7 +136,7 @@ A.modelStudio=(target,scene,point)=>{
  const tool=(k,label,i='')=>`<button type="button" data-rig="${k}">${icon(i)}${label}</button>`;
  const tick=(k,label)=>`<label class="atelier-check"><input type="checkbox" id="rig-${k}" checked>${label}</label>`;
  const axes=axisNames().map((label,i)=>`<div class="rig-axis" data-axis="${i}">
-  <label for="rig-deg-${i}"><b>${'XYZ'[i]}</b>${label}</label>
+  <label for="rig-deg-${i}"><b>${'XYZ'[i]}</b><span>${label}</span></label>
   <input type="range" aria-label="${label}" id="rig-range-${i}" min="-180" max="180" step=".1">
   <input type="number" id="rig-deg-${i}" min="-180" max="180" step=".1"></div>`).join('');
  A.modal(L('3D 动作编排 · ','3D Pose studio · ')+(target.layerName||C.elementName(target)),`<div class="atelier rig-editor mob-editor" id="rig-editor">
@@ -150,16 +157,17 @@ A.modelStudio=(target,scene,point)=>{
     <input type="search" id="rig-filter" placeholder="搜索骨骼名称" aria-label="搜索骨骼名称">
     <div class="rig-parts scroll">${bones.map((b,i)=>`<button type="button" data-joint="${i}" title="${esc(b.name)}"><span class="cut">${esc(b.name)}</span></button>`).join('')}</div>
     <div class="atelier-sub"><b id="rig-bone" class="cut"></b><span class="fill"></span>${tool('zero','关节归零')}</div>
+    <div class="bar rig-mode">${tool('rotate',L('旋转关节','Rotate'))}${tool('translate',L('自由移动','Move'),'move')}</div>
     <div class="rig-sliders">${axes}</div>
     <div class="atelier-actions">${tool('clear','骨架归零')}${tool('reset','恢复初始','undo')}</div>
    </div>
    <div class="atelier-section">
     <label class="atelier-label mob-naming">我的动作<div><input type="text" id="rig-name" placeholder="给动作命名" maxlength="30">
       ${tool('save','保存','save')}${tool('forget','移除','trash')}</div></label>
-    <div id="rig-result" class="atelier-hint" role="status">预设保存在本机，可用于同一套骨架。应用动作不会改变模型在场景中的位置与朝向。</div>
+    <div id="rig-result" class="atelier-hint" role="status"></div>
    </div>
   </aside>
- </div>`,`<span class="atelier-help">点肢体选骨骼 · 拖彩环旋转 · Shift 微调 · Ctrl 吸附 · 右键环绕 · 滚轮缩放</span><span class="fill"></span>${btn('close','取消')}<button class="primary" id="rig-apply">${icon('check')}应用动作</button>`,1250);
+ </div>`,`<span class="atelier-help">点模型选骨骼 · 拖彩环旋转 · 拖箭头移动 · Shift 微调 · Ctrl 吸附</span><span class="fill"></span>${btn('close','取消')}<button class="primary" id="rig-apply">${icon('check')}应用动作</button>`,1250);
  const root=$('rig-editor'),canvas=$('rig-canvas'),list=$('rig-presets'),name=$('rig-name'),filter=$('rig-filter');
  const nodes=[...root.querySelectorAll('[data-joint]')],axesUI=[...root.querySelectorAll('[data-axis]')];
  const action=k=>root.querySelector('[data-rig="'+k+'"]');
@@ -170,7 +178,9 @@ A.modelStudio=(target,scene,point)=>{
  try{
   const data=JSON.parse(localStorage.getItem(key)||'[]');
   if(Array.isArray(data))presets=data.filter(v=>v&&typeof v.name==='string'&&v.name.length<=30&&
-    Array.isArray(v.pose)&&v.pose.length===bones.length&&v.pose.every(r=>Array.isArray(r)&&r.length===3&&r.every(n=>Number.isFinite(n)&&Math.abs(n)<=180)));
+    Array.isArray(v.pose)&&v.pose.length===bones.length&&v.pose.every(r=>Array.isArray(r)&&[3,6].includes(r.length)&&
+     r.every((n,i)=>Number.isFinite(n)&&Math.abs(n)<=(i<3?180:32))))
+   .map(v=>({name:v.name,pose:v.pose.map(r=>r.length===3?[...r,0,0,0]:r)}));
  }catch{}
  function library(index=-1){
   list.replaceChildren(new Option('当前动作',''),new Option('初始动作','initial'),new Option('骨架归零','zero'));
@@ -192,14 +202,22 @@ A.modelStudio=(target,scene,point)=>{
   status(remove?'已移除本机预设':'动作已保存到本机');
  }
  function controls(){
-  const v=values[ui.joint];
-  $('rig-readout').textContent=bones[ui.joint].name+' · '+'XYZ'[ui.axis]+' '+v[ui.axis]+'°';
+  const lim=ui.move?32:180,v=values[ui.joint].slice(ui.move?3:0);
+  const labels=ui.move?(C.i18n.english?['Left / right','Up / down','Depth']:['左右','上下','前后']):axisNames();
+  action('rotate').setAttribute('aria-pressed',String(!ui.move));
+  action('translate').setAttribute('aria-pressed',String(ui.move));
+  $('rig-readout').textContent=bones[ui.joint].name+' · '+'XYZ'[ui.axis]+' '+v[ui.axis]+(ui.move?' px':'°');
   $('rig-view').textContent=round(ui.view.yaw)+'° / '+round(ui.view.pitch)+'°';
   $('rig-zoom').textContent=Math.round(ui.zoom*100)+'%';
   axesUI.forEach((row,i)=>{
    row.classList.toggle('is-axis',i===ui.axis);
    const range=$('rig-range-'+i),input=$('rig-deg-'+i);
-   range.value=v[i];range.style.setProperty('--pct',(v[i]+180)/3.6+'%');
+   row.querySelector('label span').textContent=labels[i];
+   for(const el of [range,input]){
+    el.min=-lim;el.max=lim;el.step=.1;
+    el.setAttribute('aria-label',labels[i]+(ui.move?L('位移',' offset'):L('角度',' angle')));
+   }
+   range.value=v[i];range.style.setProperty('--pct',(v[i]+lim)*50/lim+'%');
    if(input!==document.activeElement)input.value=v[i];
   });
   action('undo').disabled=!undo.length;action('redo').disabled=!redo.length;
@@ -223,14 +241,19 @@ A.modelStudio=(target,scene,point)=>{
  }
  function changed(kind,value){
   if(kind==='joint')return select();
-  if(kind==='start')begin();
+  if(kind==='start'){begin();select()}
   if(kind==='angle')values[ui.joint][ui.axis]=value;
+  if(kind==='offset')values[ui.joint].splice(3,3,...value.map(n=>round(C.clamp(n,-32,32))));
   if(kind==='end'||kind==='cancel')finish(kind==='cancel');
   controls();
  }
  function command(k){
   if(surface.active())return;
   finish();
+  if(k==='translate'||k==='rotate'){
+   ui.move=k==='translate';ui.guides=$('rig-guides').checked=true;
+   controls();surface.draw();return;
+  }
   if(k==='save'||k==='forget')return write(k==='forget');
   if(k==='undo'||k==='redo'){
    const from=k==='undo'?undo:redo;
@@ -239,9 +262,9 @@ A.modelStudio=(target,scene,point)=>{
   }else if(['zero','reset','clear','preset'].includes(k)){
    const index=list.selectedIndex-3;
    begin();
-   if(k==='zero')values[ui.joint]=[0,0,0];
+   if(k==='zero')values[ui.joint]=zero();
    else if(k==='preset'&&index>=0){values=copy(presets[index].pose);name.value=presets[index].name}
-   else values=k==='clear'||k==='preset'&&list.value==='zero'?bones.map(()=>[0,0,0]):copy(initial);
+   else values=k==='clear'||k==='preset'&&list.value==='zero'?bones.map(zero):copy(initial);
    finish();
    if(k==='preset'&&index>=0){list.value=String(index);action('forget').disabled=false}
   }else{
@@ -262,10 +285,12 @@ A.modelStudio=(target,scene,point)=>{
   const input=$('rig-deg-'+i);
   row.oninput=e=>{
    if(!Number.isFinite(e.target.valueAsNumber))return;
-   begin();ui.axis=i;values[ui.joint][i]=round(C.clamp(e.target.valueAsNumber,-180,180));controls();surface.render(true);
+   begin();ui.axis=i;
+   const lim=ui.move?32:180;
+   values[ui.joint][i+(ui.move?3:0)]=round(C.clamp(e.target.valueAsNumber,-lim,lim));controls();surface.render(true);
   };
-  row.onchange=()=>{finish();input.value=values[ui.joint][i];surface.render()};
-  input.onblur=()=>{input.value=values[ui.joint][i]};
+  row.onchange=()=>{finish();input.value=values[ui.joint][i+(ui.move?3:0)];surface.render()};
+  input.onblur=()=>{input.value=values[ui.joint][i+(ui.move?3:0)]};
  });
  $('rig-apply').onclick=()=>{
   if(surface.active()||locked())return;
@@ -311,9 +336,9 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
  }
  function branchList(a){
   const depth=[];
-  return a.cuboids.rig.bones.map(({name,parent,angles},i)=>{
+  return a.cuboids.rig.bones.map(({name,parent,angles,offset},i)=>{
    const level=depth[i]=parent<0?0:depth[parent]+1;
-   return '<button type="button" data-joint="'+i+'" class="model-joint'+(angles.some(Boolean)?' adjusted':'')+'" aria-pressed="'+(i===bone)+
+   return '<button type="button" data-joint="'+i+'" class="model-joint'+(angles.some(Boolean)||offset?.some(Boolean)?' adjusted':'')+'" aria-pressed="'+(i===bone)+
     '" style="--level:'+Math.min(level,9)+'" title="'+A.esc(name)+'">'+
     '<span aria-hidden="true">'+(parent<0?'◇':'└')+'</span><span class="cut">'+A.esc(name)+'</span></button>';
   }).join('');
@@ -550,12 +575,12 @@ C.modelRotation=(d,{on,view,active,project,live,draw,controls,status,shift,openO
   if(pair&&i>=0)sync(el,angles(pair.p,pair.a)[i]);
  });
  return {panel,paint,hit,filter,choose,pick,down(e,s,tap){if(s.node!=null)choose(s.node);else start(e,field(s.i),{...s,tap})},hover(s){setHot(s?.i??-1)},
-  bone:()=>bone,reset(p,a){if(joint(a))joint(a).angles=[0,0,0];else{p.heading=0;p.tilt=0;a.modelRoll=0}},
+  bone:()=>bone,reset(p,a){if(joint(a)){joint(a).angles=[0,0,0];delete joint(a).offset}else{p.heading=0;p.tilt=0;a.modelRoll=0}},
   set(k,v){
    const a=active()?.a,index=boneKeys.indexOf(k);if(!a||!joint(a)||index<0)return;
    joint(a).angles[index]=C.clamp(v,-180,180);
-   lens.querySelector('[data-joint="'+bone+'"].model-joint')?.classList.toggle('adjusted',joint(a).angles.some(Boolean));
+   lens.querySelector('[data-joint="'+bone+'"].model-joint')?.classList.toggle('adjusted',joint(a).angles.some(Boolean)||!!joint(a).offset?.some(Boolean));
   },
-  toggle(){rings=!rings},busy:()=>!!drag,cancel:()=>finish(true),key:a=>[rings,hot,bone,joint(a)?.angles]};
+  toggle(){rings=!rings},busy:()=>!!drag,cancel:()=>finish(true),key:a=>[rings,hot,bone,joint(a)?.angles,joint(a)?.offset]};
 };
 })();

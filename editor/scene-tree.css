@@ -50,6 +50,13 @@
 #space-editor .stand-object button:is(:hover,:focus-visible){color:var(--accent);border-color:var(--line);background:var(--hover)}
 #space-editor .stand-object #stand-detach:hover{color:#e76c6c}
 #space-editor .stand-object svg{width:15px;height:15px}
+/* Keep the pose command in view when selecting a bone scrolls the inspector. */
+#space-editor .stand-object:has(#stand-pose){position:sticky;top:var(--desk-pane,54px);z-index:2;padding-top:4px;background:var(--card);box-shadow:0 -3px var(--card)}
+#space-editor .stand-object #stand-pose{flex:none;width:auto;gap:4px;padding:0 7px;font-size:12px;white-space:nowrap;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border-color:color-mix(in srgb,var(--accent) 34%,var(--line))}
+#space-editor .stand-object #stand-pose:enabled:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--card))}
+#space-editor .stand-pane:has(#stand-pose) :is(button,input,select,summary){scroll-margin-top:46px}
+#space-editor #lens .stand-pane:has(#stand-pose) .look-tabs{top:calc(var(--desk-pane,54px) + 44px)}
+@media(max-width:1250px){#space-editor .stand-object #stand-pose{padding-inline:5px}#space-editor .stand-object #stand-pose svg{display:none}}
 #space-editor .stand-pane .stage-group{margin-top:6px}
 #space-editor .stand-pane .stage-group summary{padding:8px 0}
 #space-editor .scene-tree .tree-buttons{padding:3px 5px;gap:0}

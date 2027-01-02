@@ -1047,7 +1047,7 @@ C.setupStaging=(d,restore,opts)=>{
  function group(key,name,content){
   return `<details class="stage-group" data-section="${key}" ${expanded.has(key)?'open':''}><summary>${name}</summary>${content}</details>`;
  }
- function objectBar(a,p,options){
+ function objectBar(a,p,options,canEditPose){
   // The outliner already selects placed subjects. Keep the picker available
   // for waiting subjects, other dimensions and a collapsed outliner.
   const ready=p&&options.every(x=>stand(getID(x))?.dim===C.sceneDimension(d.data));
@@ -1058,6 +1058,7 @@ C.setupStaging=(d,restore,opts)=>{
   return `<div class="stand-object${ready?' all-placed':''}">
    ${ready?`<strong class="cut" title="${esc(key)}">${esc(key)}</strong>`:''}
    <select id="stand-person" aria-label="布景对象" title="切换布景对象">${id?'':'<option value="">选择对象</option>'}${names.join('')}</select>
+   ${canEditPose?'<button type="button" id="stand-pose" data-action="pose-studio">'+A.icon('bone')+(C.i18n.english?'3D Pose studio':'3D 动作编排')+'</button>':''}
    ${a?.uid?'':button('new','plus','新增玩家')}
    ${a?button('copy','copy','复制放置'):''}
    ${a&&(p||detach)?button('detach',detach?'trash':'undo',detach?'从场景移除':'移回 2D 画布'):''}
@@ -1214,8 +1215,7 @@ C.setupStaging=(d,restore,opts)=>{
    const slider=(key,name,min,max)=>maker(name,'stand-mob-'+key,min,max,a[key]??C.flightDefaults[a.id]?.[key]??C.mobDefaults[key]);
    const dials=opts=>Object.entries(opts).map(([k,[title,lo,hi]])=>slider(k,title,lo,hi)).join('');
    const target=choice('看向','gazeTarget',C.gazeChoices(d,a),a.gazeTarget||'');
-   return '<div class="line stage-actions">'+(p?'<button type="button" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
-    '<button type="button" class="rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+' 骨骼编排</button></div>'+
+   return (p?'<button type="button" class="wide" id="mob-direct">'+A.icon('move')+(mode==='pose'?'完成摆姿':'画面摆姿')+'</button>':'')+
     A.btn('skin-studio',C.i18n.english?'Appearance & expressions':'外形与表情','paint','mob','wide')+
     (a.id==='mob-warden'&&p?A.btn('attached-particle','添加音波攻击','sun','sonic_boom','wide'):'')+
     (Object.keys(looks).length>1?choice('外观','mobLook',looks,a.mobLook):'')+
@@ -1313,12 +1313,10 @@ C.setupStaging=(d,restore,opts)=>{
     last='';paint();return;
    }
    $('lens').innerHTML=`<section class="stand-pane">
-    ${objectBar(a,p,options)}${C.perform.coverTools(d)}${C.perform.entry(d,a,p)}
+    ${objectBar(a,p,options,character||imported&&a.cuboids?.rig?.bones.length)}${C.perform.coverTools(d)}${C.perform.entry(d,a,p)}
     <div id="stand-point"></div>
     ${outfit(a)}
-    ${imported&&a.cuboids?.rig?.bones.length?'<button type="button" class="wide rig-open" data-action="pose-studio" id="stand-pose">'+A.icon('bone')+(C.i18n.english?' Pose studio':' 动作编排')+'</button>':''}
-    ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.quickPoses(a.pose)),a.pose)+
-     '<button type="button" data-action="pose-studio" id="stand-pose">'+A.icon('move')+' 动作编排</button></div>'+
+    ${a&&!mob?'<div class="line stage-actions">'+choice('动作','pose',asOptions(C.quickPoses(a.pose)),a.pose)+'</div>'+
      '<div class="line stage-actions">'+A.btn('pose-browser','浏览动作库','maximize')+A.btn('motion-picker','原版动作定格','play','','mf-open')+'</div>':''}
     ${particle?styling(a,maker):''}
     ${a&&!mob?wardrobe(a):''}
@@ -1363,7 +1361,7 @@ C.setupStaging=(d,restore,opts)=>{
     }
     modelTurn.filter();
     click('model-zero',()=>modelTurn.reset(p,a));
-    click('bones-reset',()=>{for(const b of a.cuboids.rig.bones)b.angles=[0,0,0]});
+    click('bones-reset',()=>{for(const b of a.cuboids.rig.bones){b.angles=[0,0,0];delete b.offset}});
     click('model-rings',()=>modelTurn.toggle());
    }
    for(const section of $('lens').querySelectorAll('.stage-group'))section.ontoggle=()=>{

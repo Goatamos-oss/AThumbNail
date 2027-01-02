@@ -55,6 +55,14 @@ require('./editor-page.cjs')(async({p,open,click,assert,shot})=>{
      }
      const m=C.navigationModel(a);
      ok(m.faces.some(f=>f.bendStrip),'missing joint strips');
+     for(const key of [3,4]){
+      const arm=C.navigationModel({...a,pickJoints:true}).faces.filter(q=>q.jointCode===key&&q.base);
+      ok(closed(arm),'open elbow at '+[key,slim,mirror,x,y,z]);
+      ok(arm.filter(q=>q.elbow&&!q.bridge).length===10,'two sealed arm segments');
+      const cap=arm.filter(q=>q.elbow&&['bottom','top'].includes(q.name));
+      ok(cap.length===2&&cap.every(q=>q.uv[3]===0),'elbow caps must use adjacent skin texels');
+      ok(arm.every(q=>q.n.every(Number.isFinite)),'invalid elbow plane');
+     }
      for(const part of [f=>f.base,f=>f.slot==='chest',f=>f.slot==='legs',f=>f.slot==='boots'])
       ok(closed(m.faces.filter(part)),'open compound seam at '+[slim,mirror,x,y,z]);
      samples++;

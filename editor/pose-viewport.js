@@ -68,7 +68,7 @@ function paint(g,w,h,frame,ui){
   for(const j of joints){
    const active=j.id===ui.joint||ui.group?.has(j.id);
    if(active||ui.skeleton){
-    const chain=[j.pivot,j.end];
+    const chain=[j.bone.parentTip?project(j.bone.parentTip):j.pivot,j.end];
     if(j.hinge)chain.splice(1,0,j.hinge);
     line(g,chain,'#07112a9e',4);line(g,chain,active?'#ffedb5':'#e2ecff9a',1.65);
     disk(g,j.pivot,3,active?'#ffe3a1':'#eff4ff','#162840',1.4);
@@ -76,13 +76,13 @@ function paint(g,w,h,frame,ui){
   }
   const size=a.mob||ui.model?C.clamp(67/unit,1,45):(ui.joint==='body'?6.7:ui.joint==='head'?5.8:4.7);
   const distalSelected=ui.hinge===selected.id&&selected.bone.hingeRing;
-  if(!distalSelected&&!ui.model){
+  if(!distalSelected&&(!ui.model||ui.move)){
    const {pivot,bone}=selected,anchor=project(bone.anchor);
    if(sq(anchor,pivot)>3){
     g.setLineDash([4,4]);line(g,[anchor,pivot],'#fff5c4c9',1.5);g.setLineDash([]);
     disk(g,anchor,5,'#0a182eab','#ffecb9',1.6);
    }
-   const length=clamp(87/unit,3.3,13);
+   const length=ui.model?87/(unit*bone.scale):clamp(87/unit,3.3,13);
    for(const [axis,v] of bone.basis.entries()){
     const p=project(bone.center.map((q,j)=>q+length*v[j])),n=sq(p,pivot);
     if(n<20)continue;
@@ -97,7 +97,8 @@ function paint(g,w,h,frame,ui){
    }
    disk(g,pivot,8,'#fff0ba','#271b0f',1.7);
   }
-  for(let axis=0;axis<(distalSelected&&selected.id==='body'?1:3);axis++){
+  const ringCount=ui.model&&ui.move?0:distalSelected&&selected.id==='body'?1:3;
+  for(let axis=0;axis<ringCount;axis++){
    const points=[];
    for(let i=0;i<=96;i++){
     const t=i*Math.PI/48;points.push(project(distalSelected?selected.bone.hingeRing(axis,t,size*.8):selected.bone.ring(axis,t,size)));
@@ -153,16 +154,16 @@ function pick(frame,p,state){
  const active=frame.selected;
  const rings=frame.rings.map(r=>({...r,...hitRing(p,r.points)})).sort((a,b)=>a.d-b.d);
  if(rings[0]?.d<7)return {kind:rings[0].hinge?'bend-ring':'ring',...rings[0]};
- if(state.model){
-  const node=frame.joints.filter(j=>sq(j.end,p)<=10).at(-1);
-  return node?{kind:'select',id:node.id}:null;
- }
  const joints=frame.joints.filter(j=>j.hinge&&(state.skeleton||j.id===state.joint)&&sq(j.hinge,p)<=9);
  joints.sort((a,b)=>sq(a.hinge,p)-sq(b.hinge,p));
  if(joints.length)return {kind:'select-hinge',...joints[0]};
  for(const {axis,p:tip,pivot} of frame.arrows){
   const v=diff(tip,pivot),n=sq(tip,pivot),r=diff(p,pivot),len=(v[0]*r[0]+v[1]*r[1])/n;
   if(len>12&&len<n+19&&Math.abs(r[0]*v[1]-r[1]*v[0])/n<7)return {kind:'axis',axis,...active};
+ }
+ if(state.model){
+  const node=frame.joints.filter(j=>sq(j.end,p)<=10).at(-1);
+  return node?{kind:state.move?'move':'select',...node}:null;
  }
  if(state.move&&state.hinge!==active.id&&sq(p,active.pivot)<11)return {kind:'move',...active};
  const ends=frame.joints.filter(j=>sq(j.end,p)<=12);
@@ -291,7 +292,7 @@ function create(canvas,ui,source,onChange,onError){
   let hit=e.button===0&&pick(guides,p,ui);
   if(ui.model&&ui.guides&&e.button===0&&!hit){
    const bone=ui.model.pick(guides,p);
-   if(bone>=0)hit={kind:'select',id:String(bone)};
+   if(bone>=0)hit={kind:ui.move?'move':'select',...guides.joints.find(j=>j.id===String(bone))};
   }
   if(hit?.id&&ui.group&&!ui.group.has(hit.id))ui.group.clear();
   if(hit?.kind==='select'||hit?.kind==='select-hinge'){
@@ -304,7 +305,7 @@ function create(canvas,ui,source,onChange,onError){
   const a=source();
   if(a.mob&&!Object.hasOwn(C.poseRig(a).joints,ui.joint))return;
   drag={...hit,kind,start:p,prev:p,pointer:e.pointerId,cam:guides.cam,progress:0,at:hit?.index,
-   move:[0,0],startOffset:ui.model?null:a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
+   move:[0,0],startOffset:ui.model?(a.hands.right.cuboids.rig.bones[ui.joint].offset||[0,0,0]):a.mob?C.mobBoneValues(a,ui.joint,true):C.jointOffset(a,ui.joint).slice(),
    startAngle:ui.model?a.hands.right.cuboids.rig.bones[ui.joint].angles[ui.axis]:
     a.mob?C.mobBoneValues(a,ui.joint)[ui.axis]:kind==='bend-ring'?C.flexAngle(a,ui.joint,ui.axis):C.actorAngles(a)[ui.joint][ui.axis]};
   if(ui.group?.size>1&&['move','axis'].includes(kind)){

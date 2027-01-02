@@ -316,6 +316,40 @@ function motionEnvelope(a){
  envelopes.set(key,bounds);
  return bounds;
 }
+// Connect the exposed corners of the two elbow sections without
+// winding the texture around a twisted forearm. Every supporting face
+// contains an edge of one rectangle and a vertex of the other.
+function elbowHull(points,emit){
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ // Front, back, right, left in the order emitted by box(), twice.
+ const next=[3,2,0,1,7,6,4,5],seen=new Set();
+ for(let i=0;i<8;i++){
+  const p=points[i],u=sub(points[next[i]],p);
+  for(let j=i<4?4:0,end=j+4;j<end;j++){
+   const normal=cross(u,sub(points[j],p)),len=Math.hypot(...normal);
+   if(len<1e-8)continue;
+   const eps=len*1e-7,d=dot(p,normal);
+   let mask=0,side=0;
+   for(let k=0;k<8;k++){
+    const dist=dot(points[k],normal)-d;
+    if(Math.abs(dist)<=eps)mask|=1<<k;
+    else side|=dist<0?1:2;
+   }
+   if(!side||side===3||seen.has(mask))continue;
+   seen.add(mask);
+   const n=normal.map(x=>x*(side===1?1:-1)/len);
+   const face=[];
+   for(let k=0;k<8;k++)if(mask&1<<k)face.push(k);
+   if(face.length===3){emit(i,next[i],j,n);continue}
+   const center=[0,1,2].map(axis=>face.reduce((r,k)=>r+points[k][axis],0)/face.length);
+   const v=cross(n,u),angle=k=>{const a=sub(points[k],center);return Math.atan2(dot(v,a),dot(u,a))};
+   face.sort((a,b)=>angle(a)-angle(b));
+   for(let l=2;l<face.length;l++)emit(face[0],face[l-1],face[l],n);
+  }
+ }
+}
 function geometry(a,mounted=false){
  if(a.motes)return C.particleMesh(a,fn);
  const {arm,view,rest,root,body,head,ra,la,rl,ll}=skeleton(a),base=C.skinTexture(a.skin,a.slim);
@@ -357,7 +391,7 @@ function geometry(a,mounted=false){
   const p=f(A),p1=f(B),p2=f(D),p3=options.triangle?p.slice():p1.map((v,i)=>v+p2[i]-p[i]);
   const origin=f([0,0,0]);
   const n=f(normal).map((v,i)=>v-origin[i]);
-  if(options.side||options.cloth||a.mobShape||options.bendStrip){
+  if(options.side||options.cloth||a.mobShape||options.bendStrip||options.miter){
    // Compression across the diagonal makes the basis non-orthogonal.
    // Use the actual plane normal for lighting and backface culling.
    const u=p1.map((x,i)=>x-p[i]),v=p2.map((x,i)=>x-p[i]);
@@ -385,7 +419,10 @@ function geometry(a,mounted=false){
   const rigid=meshScale(f,!!hinge&&Y<=hinge.centre);
   let taper=1;
   let band;
-  if(fold?.steps){
+  // Keep both halves of a twisted arm rigid, with their own UVs
+  // and closed ends. The grip and the forearm share the same pivot.
+  const joint=fold?.steps&&(f===rightArm||f===leftArm)&&!options.faces;
+  if(fold?.steps&&!joint){
    // A single miter only meets its other half for a pure X bend. Sweep
    // a narrow band of texels at the joint through the full rotation.
    // Each section is shared by both adjacent panels, including at a
@@ -398,10 +435,11 @@ function geometry(a,mounted=false){
     const scale=top.map((v,j)=>v+(bottom[j]-v)*t),turn=fold.turn(t);
     return {level,map:p=>turn([p[0]*scale[0],centre+(p[1]-centre)*scale[1],p[2]*scale[2]])};
    });
-  }else if(fold){
+  }else if(fold&&!joint){
    const depth=Math.max(Math.abs(fold.depth([X,0,z])),Math.abs(fold.depth([X,0,Z])));
    taper=Math.min(1,(h/2-.2)/(Math.abs(fold.slope)*depth||1));
   }
+  const ends=joint?[]:null;
   const face=(name,A,B,D,U,V,W,H,axis)=>{
    if(options.faces&&!options.faces.includes(name))return;
    const uv=options.tiles?(options.tiles[name]||options.tiles.side).slice():options.repeat?[0,0,src.width,src.height]:[U,V,W,H];
@@ -418,6 +456,21 @@ function geometry(a,mounted=false){
    }
    const seam=(p,sign)=>[p[0]*taper,fold.centre+sign*fold.slope*fold.depth(p)*taper,p[2]*taper];
    const [tu,tv,tw,th]=uv,half=th*(Y-fold.centre)/(Y-y);
+   if(joint){
+    const level=fold.centre,core={...meta,elbow:true};
+    const upper=rigid,lower=meshScale(f,true);
+    const from=[A[0],level,A[2]],to=[B[0],level,B[2]];
+    addFace(upper,A,B,from,src,[tu,tv,tw,half],axis,core);
+    addFace(lower,from,to,D,src,[tu,tv+half,tw,th-half],axis,core);
+    const row=tv+half;
+    ends.push({p:upper(from),q:lower(from),tex:[tu+tw*.5,row-.01,0,0],core});
+    if(name==='front'){
+     // Close the two ends with adjacent texels of the current layer.
+     addFace(upper,[x,level,Z],[X,level,Z],[x,level,z],src,[tu,row-.01,tw,0],[0,-1,0],{...core,name:'bottom'});
+     addFace(lower,[x,level,z],[X,level,z],[x,level,Z],src,[tu,row+.01,tw,0],[0,1,0],{...core,name:'top'});
+    }
+    return;
+   }
    if(band){
     const row=level=>tv+(Y-level)*th/(Y-y);
     const start=band[0],end=band.at(-1),tile={...meta,triangle:true};
@@ -446,7 +499,7 @@ function geometry(a,mounted=false){
     }
     // A side panel becomes a trapezoid. Both renderers draw the same
     // triangle pair, reversing the UVs at the opposite corner.
-    const tri={...meta,triangle:true};
+    const tri={...meta,triangle:true,miter:true};
     addFace(bone,a,b,c,src,tile,axis,tri);
     addFace(bone,d,c,b,src,[tu+tw,start+span,-tw,-span],axis,tri);
    };
@@ -459,6 +512,13 @@ function geometry(a,mounted=false){
   face('left',[X,Y,Z],[X,Y,z],[X,y,Z],flip?u:u+d+w,v+d,d,h,[1,0,0]);
   face('top',[x,Y,z],[X,Y,z],[x,Y,Z],u+d,v,w,d,[0,1,0]);
   face('bottom',[x,y,Z],[X,y,Z],[x,y,z],u+d+w,v,w,d,[0,-1,0]);
+  if(ends?.length===4){
+   const points=[...ends.map(e=>e.p),...ends.map(e=>e.q)];
+   elbowHull(points,(i,j,k,n)=>{
+    const {tex,core}=ends[i%4];
+    addFace(p=>p,points[i],points[j],points[k],src,tex,n,{...core,triangle:true,bridge:true});
+   });
+  }
  }
  const unroll=fn(0,0,-a.roll),unpitch=fn(-a.pitch,0,0);
  const unview=p=>unpitch(unroll(p));

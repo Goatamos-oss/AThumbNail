@@ -228,15 +228,19 @@ C.modelFrames=rig=>{
  const frames=[],linear=(cols,v)=>[0,1,2].map(j=>cols[0][j]*v[0]+cols[1][j]*v[1]+cols[2][j]*v[2]);
  for(const b of rig.bones){
   const parent=frames[b.parent],basis=axes.map(rotate(b.bind));
-  const point=parent?.transform?parent.transform(b.pivot):b.pivot;
+  const anchor=parent?.transform?parent.transform(b.pivot):b.pivot;
   const world=basis.map(v=>parent?.matrix?linear(parent.matrix,v):v);
-  let matrix=parent?.matrix;
+  // Offset follows the parent in the bone's bind axes. Rotation stays
+  // centred on that translated pivot and children inherit it only once.
+  const shifted=b.offset?.some(Boolean);
+  const point=shifted?plus(anchor,linear(world,b.offset)):anchor;
+  let matrix=parent?.matrix||(shifted?axes:null);
   if(b.angles.some(Boolean)){
    const [x,y,z]=b.angles,turn=rotate([x,y,-z]);
    matrix=axes.map(v=>linear(world,turn(basis.map(axis=>dot(axis,v)))));
   }
   const transform=matrix?v=>plus(point,linear(matrix,minus(v,b.pivot))):null;
-  frames.push({point,world,matrix,transform});
+  frames.push({point,anchor,world,matrix,transform});
  }
  return frames;
 };

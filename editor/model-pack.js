@@ -271,7 +271,7 @@ C.checkGeometry=data=>{
   check(Array.isArray(bones)&&bones.length>0&&bones.length<=4096&&Number.isFinite(base)&&Math.abs(base)<=32,'无效的骨骼数据');
   for(const [i,b] of bones.entries()){
    check(typeof b?.name==='string'&&b.name.length<=64&&Number.isInteger(b.parent)&&b.parent>=-1&&b.parent<i&&
-    vec(b.pivot,3,1024)&&vec(b.bind,3,360)&&vec(b.angles,3,180),'无效的骨骼或旋转角度');
+    vec(b.pivot,3,1024)&&vec(b.bind,3,360)&&vec(b.angles,3,180)&&(b.offset===undefined||vec(b.offset,3,32)),'无效的骨骼、偏移或旋转角度');
    depth[i]=b.parent<0?1:depth[b.parent]+1;check(depth[i]<=48,'骨骼层级过深');
   }
   const owners=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(i=>Number.isInteger(i)&&i>=-1&&i<bones.length);
@@ -456,7 +456,7 @@ C.emitLocalModel=({model,side,at,fn,addFace,extrude,style,s,icon,depth=1,rig})=>
  C.emitElementFaces(model,mount,fn,addFace,style,rig);
 };
 C.emitElementFaces=(model,mount,fn,addFace,style,rig)=>{
- const posed=rig?.bones.some(b=>b.angles.some(Boolean))?C.modelFrames(rig):null;
+ const posed=rig?.bones.some(b=>b.angles.some(Boolean)||b.offset?.some(Boolean))?C.modelFrames(rig):null;
  const attach=index=>posed?.[index]?.transform;
  const surface=lit=>model.bb?{...style,model:true,bb:true,repeat:true,luminous:lit?80:0}:{...style,model:true};
  for(const part of model.parts){

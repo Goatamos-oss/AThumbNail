@@ -84,6 +84,13 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.mouse.click(b.x+taps[0].x*b.width/1280,b.y+taps[0].y*b.height/720);
  const studioReady=()=>p.waitForSelector('#rig-canvas[data-ready=yes]',{timeout:8000});
  const openStudio=async()=>{await p.click('#stand-pose');await studioReady()};
+ assert.ok((await p.textContent('.stand-object #stand-pose')).includes('3D'));
+ const entry=p.locator('.stand-object #stand-pose');
+ await p.locator('.space-inspector').first().evaluate(el=>el.scrollTop=el.scrollHeight);
+ assert.ok(await entry.evaluate(el=>{
+  const b=el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+ }),'pose command should remain accessible after scrolling');
  await openStudio();
  assert.equal(await p.locator('#rig-bone').textContent(),base.bones[taps[0].goal].name);
  await p.click('[data-rig=front]');await studioReady();
@@ -94,6 +101,9 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  await p.mouse.click(v.x+v.width*.645,v.y+v.height*.72);
  assert.equal(await p.locator('#rig-bone').textContent(),'手爪');
  const beforePreview=await preview();
+ await p.click('#rig-editor [data-joint="1"]');
+ await p.click('[data-rig=translate]');await p.fill('#rig-deg-0','1.5');await p.keyboard.press('Tab');await studioReady();
+ await p.click('[data-rig=rotate]');await p.click('#rig-editor [data-joint="2"]');
  await p.fill('#rig-deg-2','-62');await p.keyboard.press('Tab');await studioReady();
  assert.notEqual(await preview(),beforePreview);
  assert.deepEqual(await state(),base);
@@ -107,6 +117,10 @@ require('./editor-page.cjs')(async({p,open,shot,assert})=>{
  assert.deepEqual(await state(),base);
  await openStudio();await p.selectOption('#rig-presets',{label:'挥手'});await studioReady();
  await p.click('#rig-apply');await ready();
+ const shifted=await state();
+ assert.deepEqual(shifted.bones[1].offset,[1.5,0,0]);
+ assert.deepEqual(shifted.at,base.at);
+ assert.deepEqual(shifted.points[2].map((v,i)=>+(v-base.points[2][i]).toFixed(4)),[1.5,0,0]);
  assert.equal(await p.evaluate(()=>f.draft.labels.find(l=>l.id==='atlas-model').cuboids.rig.bones[2].angles[2]),-62);
  await p.keyboard.press('Control+z');await ready();
  assert.deepEqual(await state(),base);
