@@ -393,10 +393,13 @@ async function run(){
    });
    assert.deepEqual(writes,[]);
    assert.equal(await page.locator('.mail-card button:has-text("GitHub")').count(),1);
+   assert.match(await page.innerText('#mail-availability'),/QQ 邮箱暂不可用/);
+   assert.doesNotMatch(await page.getAttribute('input[name=email]','placeholder'),/qq\.com/i);
    await shot(page,'email-signin');
    await page.setViewportSize({width:320,height:790});
    await page.click('#lang');await page.click('.mail-domains summary');
-   assert.match(await page.innerText('.mail-domains'),/qq.com/);await shot(page,'email-en-narrow');
+   assert.match(await page.innerText('#mail-availability'),/QQ Mail is temporarily unavailable/);
+   assert.doesNotMatch(await page.innerText('.mail-domains'),/qq\.com/i);await shot(page,'email-en-narrow');
    await page.click('#lang');
    await page.fill('input[name=email]','wrong@example.invalid');await click(page,'获取验证码');
    await page.getByRole('alert').filter({hasText:'请使用'}).waitFor();
@@ -425,6 +428,8 @@ async function run(){
    const noGit=await visit(-1,'featured');
    await noGit.route(home+'api/community/session',r=>r.fulfill({json:{configured:false,user:null,emailDomains:['qq.com']}}));
    await noGit.goto(app+'?email-only#login');await noGit.locator('.mail-form').waitFor();
+   assert.equal(await noGit.locator('.mail-domains').count(),0);
+   assert(await noGit.locator('#mail-availability').isVisible());
    assert.equal(await noGit.locator('.mail-card button:has-text("GitHub")').count(),0);
    await noGit.route(home+'api/community/session',r=>r.fulfill({json:{configured:true,user:null}}));
    await noGit.goto(app+'?legacy#login');await noGit.locator('.signcard button:has-text("GitHub")').waitFor();

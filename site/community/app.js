@@ -190,13 +190,17 @@
  function emailForm(next,error){
   const form=el('form','compact mail-form');form.method='post';
   const address=input('email',254),code=input('code',6);
-  Object.assign(address,{type:'email',required:true,autocomplete:'email',autocapitalize:'none',spellcheck:false,placeholder:'name@'+session.emailDomains[0]});
+  const available=session.emailDomains.filter(domain=>!/(^|\.)qq\.com$/i.test(domain));
+  const availability=el('p','mail-error',t('QQ 邮箱暂不可用，请用其他邮箱注册。','QQ Mail is temporarily unavailable. Register with another email address.'));
+  availability.id='mail-availability';
+  address.setAttribute('aria-describedby',availability.id);
+  Object.assign(address,{type:'email',required:true,autocomplete:'email',autocapitalize:'none',spellcheck:false,placeholder:available.length?'name@'+available[0]:t('邮箱地址','Email address')});
   Object.assign(code,{inputMode:'numeric',autocomplete:'one-time-code',pattern:'[0-9]{6}',placeholder:t('6 位数字','6 digits')});
   const hint=el('p','mail-hint');hint.setAttribute('role','status');
   const warning=el('p','mail-error',error?message({code:error}):'');warning.setAttribute('role','alert');
   const submit=el('button','btn',t('获取验证码','Send code'));submit.type='submit';
   const supported=group('details','mail-domains',el('summary','text-link',t('支持哪些邮箱？','Supported addresses')),
-   el('p','subtle',session.emailDomains.join(' · ')));
+   el('p','subtle',available.join(' · ')));
   const change=action(t('更换邮箱','Change email'),()=>{
    sent=false;mailUntil=0;clearTimeout(timer);address.readOnly=false;code.required=false;code.value='';
    challenge.hidden=change.hidden=true;supported.hidden=false;
@@ -206,7 +210,7 @@
   const challenge=row('mail-code',labelled(t('验证码','Code'),code),resend);
   challenge.hidden=change.hidden=true;
   const addressField=labelled(t('邮箱','Email address'),address);
-  form.append(row('mail-address',addressField,supported,change),challenge,hint,warning,submit);
+  form.append(row('mail-address',addressField,...(available.length?[supported]:[]),change),availability,challenge,hint,warning,submit);
   let sent=false,busy=false,timer,resuming=false;
   function enterCode(restore){
    sent=true;resuming=restore;code.value='';code.required=true;
