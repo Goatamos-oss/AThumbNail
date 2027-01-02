@@ -122,6 +122,7 @@ class Handler(BaseHTTPRequestHandler):
             if user and not user['blocked'] and (uid == account.OWNER or catalog.reviewer(db, uid)):
                 info['user']['reviewer'] = uid != account.OWNER
                 info['user']['queue'] = dashboard.tasks(db, uid)
+                info['user']['selfReview'] = True
                 info['user']['reviewDetails'] = True
             if email_login.CONFIG and not user:
                 seconds = email_login.pending(db, self.value(email_login.FLOW))

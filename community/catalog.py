@@ -251,13 +251,13 @@ def listing(db, uid, query):
             need(query['state'] in ('draft', 'pending', 'published', 'returned'))
             filters.append('p.state=?')
             args.append(query['state'])
-    elif feed == 'review' and uid != account.OWNER:
-        filters.append("p.state='pending' AND p.owner<>?")
-        args.append(uid)
-        order = 'p.updated ASC,p.id ASC'
     elif feed == 'review':
-        filters.append("""(p.state='pending' OR (p.state='published' AND EXISTS(
-            SELECT 1 FROM project_queue q WHERE q.post=p.id AND q.code<>'')))""")
+        # Reviewers may handle their own attachments, never another author's.
+        attachment = "p.state='published' AND EXISTS(SELECT 1 FROM project_queue q WHERE q.post=p.id AND q.code<>'')"
+        if uid != account.OWNER:
+            attachment += ' AND p.owner=?'
+            args.append(uid)
+        filters.append("(p.state='pending' OR (" + attachment + "))")
         order = 'COALESCE((SELECT created FROM project_queue WHERE post=p.id),p.updated) ASC,p.id ASC'
     else:
         filters.append("p.state='published'")
@@ -451,7 +451,10 @@ def transition(db, user, pid, data):
             if uid != account.OWNER:
                 allowed = ((state == 'pending' and action in ('publish', 'pick', 'return')) or
                            (state == 'published' and action in ('feature', 'unfeature')))
-                need(allowed and uid != row['owner'] and reviewer(db, uid), 'forbidden', 403)
+                # Self-review permits ordinary decisions, not self-promotion.
+                if row['owner'] == uid:
+                    allowed = state == 'pending' and action in ('publish', 'return')
+                need(allowed and reviewer(db, uid), 'forbidden', 403)
             if action in ('publish', 'pick'):
                 need(state == 'pending', 'changed', 409)
                 state, published, featured = 'published', now, now if action == 'pick' else None

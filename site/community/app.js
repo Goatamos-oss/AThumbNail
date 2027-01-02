@@ -46,6 +46,7 @@
  const privateRoute=route=>['me','mine','saved','following','submit','edit','settings','report','admin','notifications','desktop','continue',...queues].includes(route);
  const owner=()=>session.user?.official===true;
  const mayReview=()=>owner()||session.user?.reviewer===true;
+ const mayReviewOwn=()=>owner()||(mayReview()&&session.user?.selfReview===true);
  const reviewBadge=()=>owner()?opBadge():row('op-badge',icon('badge'),t('审核员','Reviewer'));
  const opBadge=()=>row('op-badge',icon('badge'),el('span','','OP'),t('管理员','Admin'));
  function message(e){
@@ -962,6 +963,7 @@
  }
  function projectReview(ctx,p){
   const self=p.author.id===session.user?.id,job=p.attachment;
+  const canReviewProject=owner()||(self&&mayReviewOwn());
   if(!self&&!(owner()&&job))return null;
   const panel=el('section','review-project');
   const label=p.project?t('更新工程','Update project'):t('补传工程','Attach a project');
@@ -986,7 +988,7 @@
     const copy=await publicProject(job.code,p.title);
     if(!ctx.active())return;
     proof.replaceChildren(show(copy));
-    if(owner()){
+    if(canReviewProject){
      const decisions=row('buttons',action(t('通过工程','Approve project'),async()=>{
       if(await confirmBox(t('发布工程','Publish project'),t('只更新附件，封面和精选状态不变。','Update the attachment and retain the cover and featured status.'),t('通过','Approve'))&&ctx.active())await send('approve');
      }));
@@ -998,7 +1000,7 @@
    if(self)tools.append(action(t('撤回补传','Cancel attachment'),async()=>{
     if(await confirmBox(t('撤回补传','Withdraw project'),t('保留原作品，取消本次补传。','This cancels the update but keeps your work online.'),t('撤回','Withdraw'))&&ctx.active())await send('withdraw');
    },'text-link'));
-   if(owner())tools.append(action(t('退回工程','Return project'),async()=>{
+   if(canReviewProject)tools.append(action(t('退回工程','Return project'),async()=>{
     const reason=await confirmBox(t('退回工程','Return project'),t('仅退回附件，说明将发给作者。','Only the attachment will be returned. The author will see the reason.'),t('退回','Return'),true);
     if(reason&&ctx.active())await send('return',{reason});
    },'text-link'));
@@ -1112,7 +1114,8 @@
    tools.append(op(t('删除稿件','Delete post'),'delete',t('将永久删除「'+p.title+'」和附件，无法撤销。','Permanently delete “'+p.title+'” and its attachments? You cannot undo this.'),false,'btn danger'));
    panel.append(el('h2','',t('管理稿件','Manage submission')),tools);
   }
-  if((owner()||mayReview()&&!editable)&&['pending','published'].includes(p.state)){
+  const canFeature=owner()||!editable;
+  if((editable?mayReviewOwn():mayReview())&&(p.state==='pending'||(p.state==='published'&&canFeature))){
    const review=row('buttons');
    panel.append(el('h2','',t('审核','Review')));
    if(p.reports?.length){
@@ -1120,7 +1123,10 @@
     if(p.state==='published')review.append(op(t('忽略举报','Dismiss reports'),'dismiss',t('清空本次举报并保留作品。','Remove these reports and keep the post.')));
    }
    const premise=t('已核对署名、预览及可下载的内容。','I have checked the attribution, preview, and any attachments.');
-   if(p.state==='pending')review.append(op(t('通过','Publish'),'publish',premise,false,'btn'),op(t('通过并精选','Publish & feature'),'pick',premise));
+   if(p.state==='pending'){
+    review.append(op(t('通过','Publish'),'publish',premise,false,'btn'));
+    if(canFeature)review.append(op(t('通过并精选','Publish & feature'),'pick',premise));
+   }
    else review.append(p.featured?
     op(t('移出精选','Unfeature'),'unfeature',t('作品仍会公开。','The entry will still be public.')):
     op(t('加入精选','Feature'),'feature',t('这件作品将出现在官网精选栏目。','Feature this entry in the homepage gallery.')));
@@ -1506,7 +1512,7 @@
    if(route==='notifications'&&!id)return await notifications(ctx);
    if(route==='admin'){
     if(!owner()||session.user.blocked)throw problem('forbidden');
-    const {dashboard}=await import('./dashboard.js?v=1');
+    const {dashboard}=await import('./dashboard.js?v=2');
     if(!active())return;
     return await dashboard({screen,ctx,view:id||'overview',user:session.user,heading,refresh,choose,confirmBox,write});
    }

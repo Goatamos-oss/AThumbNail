@@ -119,7 +119,7 @@ def attachment(db, user, pid, data):
                 need(row['owner'] == uid, 'forbidden', 403)
             else:
                 need(action in ('approve', 'return'))
-                need(uid == account.OWNER, 'forbidden', 403)
+                need(uid == account.OWNER or (uid == row['owner'] and catalog.reviewer(db, uid)), 'forbidden', 403)
             need(waiting and waiting['code'] and waiting['ticket'] == catalog.number(data.get('ticket')), 'changed', 409)
             if action == 'return':
                 reason = string(data.get('reason'), 240, True)

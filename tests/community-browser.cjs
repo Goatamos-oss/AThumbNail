@@ -205,14 +205,16 @@ async function run(){
     assert.equal(response.status(),index===2?502:201);assert.equal(body.state,'pending');
     await maker.getByText('审核中',{exact:true}).first().waitFor();
     assert.equal(await maker.locator('.attachments').count(),0);
-    assert.equal(await maker.getByRole('button',{name:'通过',exact:true}).count(),0);
+    assert.equal(await maker.getByRole('button',{name:'通过',exact:true}).count(),index===0?1:0);
     const mod=await visit(1,'review');await mod.getByText('通关所有类型的世界',{exact:true}).first().waitFor();
     const mine=await maker.evaluate(()=>window.athShelf.read('posts?feed=mine'));
     assert.equal(mine.total,1);
     if(index===0){
-     await route(mod,'post/'+body.id,'.manage');
-     await click(mod,'通过');await click(mod.locator('#ask'),'通过');
-     await mod.waitForURL(app+'#review');
+     await route(maker,'review','article a[href="#post/'+body.id+'"]');
+     await route(maker,'post/'+body.id,'.manage');
+     assert.equal(await maker.getByRole('button',{name:'通过并精选',exact:true}).count(),0);
+     await click(maker,'通过');await click(maker.locator('#ask'),'通过');
+     await maker.waitForURL(app+'#review');
      for(const i of [-1,0,1,2]){
       const view=await visit(i,'post/'+body.id);
       await view.locator('.post-info .reviewer-title').first().waitFor();
@@ -222,11 +224,28 @@ async function run(){
       if(i===0||i===1){
        await view.locator('.post-review summary').click();
        await view.getByText('审核通过时间',{exact:true}).waitFor();
-       assert.match(await view.locator('.review-facts').innerText(),/SiteTester/);
+       assert.match(await view.locator('.review-facts').innerText(),/TestMaker/);
        if(i===1)await shot(view,'post-staff');
       }else if(i===2)await shot(view,'post-guest');
       await view.context().close();
      }
+    }
+    if(index===0){
+     await route(maker,'post/'+body.id,'.attach-more');
+     await maker.locator('.attach-more summary').click();
+     await maker.locator('#project-file').setInputFiles(path.join(root,'docs/guide/ice-rush.athumb'));
+     await maker.locator('.project-proof img').first().waitFor({timeout:67000});
+     await maker.locator('.project-send .tick input').check();
+     await click(maker,'提交工程审核');
+     await maker.locator('.review-project strong').waitFor();
+     await route(maker,'review','article a[href="#post/'+body.id+'"]');
+     await route(maker,'post/'+body.id,'.review-project');
+     assert.equal(await maker.getByRole('button',{name:'通过工程',exact:true}).count(),0);
+     await click(maker,'核对工程');await maker.locator('.project-proof img').first().waitFor({timeout:67000});
+     await shot(maker,'review-own-project');
+     await click(maker,'通过工程');await click(maker.locator('#ask'),'通过');
+     await maker.waitForURL(app+'#review');
+     assert.equal((await maker.evaluate(()=>window.athShelf.read('posts?feed=review'))).total,0);
     }
     await mod.context().close();await maker.context().close();
    }

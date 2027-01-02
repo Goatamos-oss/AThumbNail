@@ -218,7 +218,8 @@ export async function dashboard({screen,ctx,view,user,heading,refresh,choose,con
  async function roleChange(u,enable){
   if(editing||!ctx.active())return;
   const title=enable?t('添加审核员','Add reviewer'):t('移除审核员','Remove reviewer');
-  const text=u.name+'  @'+u.login+'  ·  ID '+u.id+'。'+(enable?t('将可审核他人待审作品及调整精选。','May review submissions by others and manage featured work.'):t('撤销后将立即失去审核权限。','Review access ends immediately.'));
+  const rights=user.selfReview?t('将可审核待审作品和本人补传的工程，能为其他作者设置或移除精选。','May review posts and their own project updates, and feature or unfeature other authors’ work.'):t('将可审核他人待审作品及调整精选。','May review submissions by others and manage featured work.');
+  const text=u.name+'  @'+u.login+'  ·  ID '+u.id+'。'+(enable?rights:t('撤销后将立即失去审核权限。','Review access ends immediately.'));
   editing=true;
   try{
    if(!await confirmBox(title,text,t('确认','Confirm'))||!ctx.active())return;
@@ -248,7 +249,7 @@ export async function dashboard({screen,ctx,view,user,heading,refresh,choose,con
    }catch(e){fail(e)}finally{submit.disabled=false}
   };
   main.insertBefore(card(t('按账号 ID 授权','Assign by account ID'),link(t('查找账号','Find an account'),'#admin/accounts'),form,
-   small(t('审核员可通过、退回他人待审作品，设置或移除精选。账号数据、补传审核、举报处理及下架仍仅限管理员。','Reviewers approve or return others’ pending work and manage featured posts. Accounts, attachments, reports and takedowns remain owner-only.'))),toolbar);
+   small(user.selfReview?t('审核员可通过或退回待审作品，包括自己的投稿和补传工程。只能为他人设置或移除精选。账号管理、他人的补传工程、举报处理和下架仅限管理员。','Reviewers can approve or return posts, including their own, and review their own project updates. They can only feature other creators’ work. Accounts, other creators’ project updates, reports and takedowns remain admin-only.'):t('审核员可通过、退回他人待审作品，设置或移除精选。账号数据、补传审核、举报处理及下架仍仅限管理员。','Reviewers approve or return others’ pending work and manage featured posts. Accounts, attachments, reports and takedowns remain owner-only.'))),toolbar);
  }
  function listing(r){
   const n=Math.ceil(r.total/r.size),controls=box('dev-paging');

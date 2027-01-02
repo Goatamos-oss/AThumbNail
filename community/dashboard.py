@@ -29,7 +29,9 @@ def scalar(db, sql, *values):
 
 def tasks(db, uid):
     if uid != account.OWNER:
-        return dict(pending=scalar(db, "SELECT count(*) FROM posts WHERE state='pending' AND owner<>?", uid))
+        return dict(pending=scalar(db, "SELECT count(*) FROM posts WHERE state='pending'"),
+                    attachment=scalar(db, """SELECT count(*) FROM project_queue q JOIN posts p ON q.post=p.id
+                                              WHERE p.state='published' AND p.owner=? AND q.code<>''""", uid))
     return dict(pending=scalar(db, "SELECT count(*) FROM posts WHERE state='pending'"),
                 attachment=scalar(db, """SELECT count(*) FROM project_queue q JOIN posts p ON q.post=p.id
                                          WHERE p.state='published' AND q.code<>''"""),

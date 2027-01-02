@@ -85,7 +85,7 @@ class Dashboard(unittest.TestCase):
         self.assign()
         self.assertEqual(self.mod.call('/admin/accounts?role=reviewer')['total'], 1)
         self.assertTrue(self.b.call('/session')['user']['reviewer'])
-        self.assertEqual(set(self.b.call('/session')['user']['queue']), {'pending'})
+        self.assertEqual(self.b.call('/session')['user']['queue'], {'pending': 0, 'attachment': 0})
         for url in ('/admin/overview','/admin/accounts','/admin/posts','/admin/reports','/admin/health',
                     '/posts?feed=reports','/comment-reports'):
             self.b.call(url,status=403)
@@ -218,8 +218,10 @@ class Dashboard(unittest.TestCase):
         self.b.call('/posts/'+str(hidden['id']),status=404)
         p = self.a.call('/posts',fixture.post(),201)
         self.assertEqual(self.mod.call('/session')['user']['queue']['pending'],2)
-        self.assertEqual(self.b.call('/session')['user']['queue']['pending'],1)
-        self.assertEqual(self.b.call('/posts?feed=review')['total'],1)
+        self.assertEqual(self.b.call('/session')['user']['queue']['pending'],2)
+        pending = self.b.call('/posts?feed=review')
+        self.assertEqual(pending['total'],2)
+        self.assertEqual({row['id'] for row in pending['items']}, {p['id'], mine['id']})
         self.assertNotIn('Private draft',str(self.mod.call('/admin/posts')))
         url='/posts/'+str(p['id'])+'/action'
         action=lambda key: dict(action=key,version=p['version'])
